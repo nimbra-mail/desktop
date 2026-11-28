@@ -608,6 +608,8 @@ pub struct Nimbra {
     checking_line: crate::ui::LoadingLine,
     /// The line under the reader's toolbar while its message loads.
     reader_line: crate::ui::LoadingLine,
+    /// The line under the search panel's accounts while the server search runs.
+    finder_line: crate::ui::LoadingLine,
     /// The number shown on the Dock icon.
     badge: Option<u32>,
     /// A page waiting to be printed (it is loaded into the print view first).
@@ -1040,6 +1042,7 @@ impl Nimbra {
             fold_gen: 0,
             checking_line: Default::default(),
             reader_line: Default::default(),
+            finder_line: Default::default(),
             badge: None,
             print_pending: None,
             print_job: 0,
@@ -2767,7 +2770,11 @@ impl Render for Nimbra {
         // vanishing.
         let checking = self.shows_checking() && !self.pull_hold && self.pull == 0.;
         let reading = self.reader_loading();
-        if self.checking_line.update(checking) | self.reader_line.update(reading) {
+        let searching = self.finder_open && self.finder_loading;
+        if self.checking_line.update(checking)
+            | self.reader_line.update(reading)
+            | self.finder_line.update(searching)
+        {
             window.request_animation_frame();
         }
         self.frame = Some(window.bounds());

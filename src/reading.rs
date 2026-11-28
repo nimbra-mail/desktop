@@ -106,7 +106,54 @@ fn account_previews(root: &std::path::Path, account: &str) -> Option<std::path::
     mail::is_account_id(account).then(|| root.join(format!("account-{account}")))
 }
 
-/// A private temporary folder for one Quick Look preview of `account`'s mail.
+/// An attachment's look by what it is: the icon on its tile and the tile's two colours
+/// (`0xRRGGBB`, top left to bottom right), from its name's extension or else its type.
+/// Red for PDFs, green for spreadsheets, blue for documents, and so on, as people expect
+/// them; anything else keeps the app's violet.
+pub(super) fn file_look(name: &str, mime: &str) -> (&'static str, (u32, u32)) {
+    const PDF: (&str, (u32, u32)) = ("file-text", (0xff7a7a, 0xd9363e));
+    const IMAGE: (&str, (u32, u32)) = ("image", (0x7cc8ff, 0x2b7fe0));
+    const VIDEO: (&str, (u32, u32)) = ("film", (0xff8fc6, 0xd9468c));
+    const AUDIO: (&str, (u32, u32)) = ("music", (0xffc46b, 0xe5862e));
+    const DOCUMENT: (&str, (u32, u32)) = ("file-text", (0x8fb2ff, 0x3f66e0));
+    const SHEET: (&str, (u32, u32)) = ("sheet", (0x6fdca8, 0x17955f));
+    const SLIDES: (&str, (u32, u32)) = ("presentation", (0xffa46b, 0xe0602e));
+    const ARCHIVE: (&str, (u32, u32)) = ("archive", (0xa3a2ad, 0x55545f));
+    const CALENDAR: (&str, (u32, u32)) = ("calendar", (0x9b8cff, 0x5b47e0));
+    const CODE: (&str, (u32, u32)) = ("file-code", (0x6ee7c8, 0x169a86));
+    const OTHER: (&str, (u32, u32)) = ("file", (0x8b7cff, 0x5b47e0));
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "pdf" => return PDF,
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "heic" | "heif" | "bmp" | "tif" | "tiff"
+        | "svg" => return IMAGE,
+        "mov" | "mp4" | "m4v" | "webm" | "avi" | "mkv" => return VIDEO,
+        "mp3" | "m4a" | "wav" | "aac" | "flac" | "ogg" | "aiff" => return AUDIO,
+        "doc" | "docx" | "pages" | "rtf" | "odt" | "txt" | "md" => return DOCUMENT,
+        "xls" | "xlsx" | "numbers" | "csv" | "ods" | "tsv" => return SHEET,
+        "ppt" | "pptx" | "key" | "odp" => return SLIDES,
+        "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "dmg" => return ARCHIVE,
+        "ics" => return CALENDAR,
+        "json" | "xml" | "html" | "htm" | "css" | "js" | "ts" | "rs" | "py" | "sh" | "swift"
+        | "yml" | "yaml" | "toml" => return CODE,
+        _ => {}
+    }
+    let mime = mime.to_ascii_lowercase();
+    match mime.split('/').next().unwrap_or("") {
+        _ if mime == "application/pdf" => PDF,
+        "image" => IMAGE,
+        "video" => VIDEO,
+        "audio" => AUDIO,
+        _ if mime == "text/calendar" => CALENDAR,
+        "text" => DOCUMENT,
+        _ if mime.contains("zip") || mime.contains("compressed") => ARCHIVE,
+        _ => OTHER,
+    }
+}
+
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
 fn quick_look(path: &std::path::Path) {
     let _ = std::process::Command::new("/usr/bin/qlmanage")
@@ -117,6 +164,7 @@ fn quick_look(path: &std::path::Path) {
         .spawn();
 }
 
+/// A private temporary folder for one Quick Look preview of `account`'s mail.
 pub(super) fn preview_dir(account: &str) -> anyhow::Result<std::path::PathBuf> {
     previews_in(&previews_root(), account)
 }
@@ -1328,7 +1376,12 @@ impl Nimbra {
                                 "edit-draft",
                                 false,
                             ))
-                            .child(div().w(dp(8.)))
+                            // As far from the line after it as from the glyph before it: that
+                            // is the icon's 7 and the glyph's inset, then 6; the line itself
+                            // starts `toolbar_rule`'s margin (with 7 before) further on.
+                            .child(div().w(dp(
+                                7. + GLYPH_INSET + 6. - (LIST_RIGHT - 7. - 2. - GLYPH_INSET)
+                            )))
                     })
                     .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
                     // What is done to a thread: as words, which the narrow pane drops.
@@ -2782,17 +2835,34 @@ impl Nimbra {
                             .justify_center()
                             .size(dp(30.))
                             .rounded(dp(8.))
-                            .bg(gradient(135., c(0x8b7cff, 1.), c(0x5b47e0, 1.)))
-                            .child(icon("file", 16., gpui::white())),
+                            .bg({
+                                let (_, (from, to)) = file_look(&att.name, &att.mime);
+                                gradient(135., c(from, 1.), c(to, 1.))
+                            })
+                            .child(icon(file_look(&att.name, &att.mime).0, 16., gpui::white())),
                     )
                     .child(
                         div()
                             .flex_1()
                             .min_w(dp(0.))
+                            // One line, however long: GPUI's ellipsis where the name is
+                            // plain ASCII (it can panic cutting inside a multi-byte
+                            // character), otherwise cut by `short` and clipped.
                             .child(
                                 div()
+                                    .id(("attachment-name", base + i))
+                                    // The whole name, for when the line cuts it short.
+                                    .tooltip(tip(t.dark, &att.name, ""))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(short(&att.name, 34)),
+                                    .whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .map(|d| {
+                                        if att.name.is_ascii() {
+                                            d.text_ellipsis().child(att.name.clone())
+                                        } else {
+                                            d.child(short(&att.name, 34))
+                                        }
+                                    }),
                             )
                             .child(meta(
                                 [kind, file_size(att.size)]
@@ -2816,7 +2886,7 @@ impl Nimbra {
                     .child({
                         let busy = self.attachment_busy.get(&att.attachment_id) == Some(&true);
                         let saved = self.attachment_saved.contains_key(&att.attachment_id);
-                        attachment_button(t, if saved { "done" } else { "down" }, busy, saved)
+                        attachment_button(t, if saved { "done" } else { "download" }, busy, saved)
                             .id(("attachment-save", base + i))
                             .press(t)
                             .tooltip(tip(
@@ -3672,6 +3742,26 @@ mod tests {
             .permissions()
             .mode()
             & 0o777
+    }
+
+    #[test]
+    fn an_attachment_looks_like_what_it_is() {
+        let icon = |name: &str, mime: &str| file_look(name, mime).0;
+        assert_eq!(file_look("Q4.PDF", ""), file_look("x", "application/pdf"));
+        assert_eq!(
+            file_look("Q4.pdf", "").1,
+            (0xff7a7a, 0xd9363e),
+            "PDFs are red"
+        );
+        assert_eq!(icon("photo.HEIC", ""), "image");
+        assert_eq!(icon("Screen Recording.mov", ""), "film");
+        assert_eq!(icon("budget.xlsx", ""), "sheet");
+        assert_eq!(icon("deck.key", ""), "presentation");
+        assert_eq!(icon("invite.ics", ""), "calendar");
+        assert_eq!(icon("photos.zip", ""), "archive");
+        // No extension: by its type, and otherwise the generic file.
+        assert_eq!(icon("voice", "audio/mpeg"), "music");
+        assert_eq!(icon("README", ""), "file");
     }
 
     #[test]

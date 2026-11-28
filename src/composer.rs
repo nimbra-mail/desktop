@@ -2489,10 +2489,10 @@ impl Nimbra {
         !self.is_demo() && self.settings.accounts.len() >= 2 && self.compose.is_some()
     }
 
-    /// The From row shows: where it can change, and in the sample (with its one address),
-    /// so the sample looks like the real thing.
+    /// The From row shows whenever there is a message: who it is from, always; a menu to
+    /// change it only where there is another account to change to (`can_change_from`).
     fn shows_from(&self) -> bool {
-        self.can_change_from() || (self.is_demo() && self.compose.is_some())
+        self.compose.is_some()
     }
 
     /// The composer's From changes. A draft it already saved is deleted from the old
@@ -3177,6 +3177,7 @@ impl Nimbra {
                                 let face = menus::account_face(&email, photo.as_ref(), 20.);
                                 let anchor = self.from_anchor.clone();
                                 let hover = t.hover;
+                                let changes = self.can_change_from();
                                 // The label is the fields' label column (56 wide, 12 to the
                                 // value) and only the photo and address are the button. This
                                 // row's gap is 8, and the button's padding takes the other 4,
@@ -3200,10 +3201,6 @@ impl Nimbra {
                                         .pr(dp(8.))
                                         .py(dp(3.))
                                         .rounded(dp(7.))
-                                        .cursor_pointer()
-                                        .hover(move |s| s.bg(hover))
-                                        .when(self.menu == Some(Menu::From), |d| d.bg(t.selected))
-                                        .tooltip(tip(t.dark, "Send from another account", ""))
                                         .child(face)
                                         .child(
                                             div()
@@ -3213,50 +3210,50 @@ impl Nimbra {
                                                 .text_color(t.text2)
                                                 .child(email),
                                         )
-                                        .child(icon("down", 12., t.text3))
-                                        // Where it is, for its menu to open under it.
-                                        .child(
-                                            gpui::canvas(
-                                                move |bounds, _, _| {
-                                                    anchor.set((
-                                                        from_screen(bounds.origin.x),
-                                                        from_screen(
-                                                            bounds.origin.y + bounds.size.height,
-                                                        ),
-                                                    ));
-                                                },
-                                                |_, _, _, _| {},
-                                            )
-                                            .absolute()
-                                            .inset_0(),
-                                        )
-                                        // On press, as the header's other buttons (it is also
-                                        // where the card is dragged from).
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _, window, cx| {
-                                                cx.stop_propagation();
-                                                this.toggle_menu(Menu::From, window, cx)
-                                            }),
-                                        ),
+                                        // One account: the address only, nothing to open.
+                                        .when(changes, |d| {
+                                            d.cursor_pointer()
+                                                .hover(move |s| s.bg(hover))
+                                                .when(self.menu == Some(Menu::From), |d| {
+                                                    d.bg(t.selected)
+                                                })
+                                                .tooltip(tip(
+                                                    t.dark,
+                                                    "Send from another account",
+                                                    "",
+                                                ))
+                                                .child(icon("down", 12., t.text3))
+                                                // Where it is, for its menu to open under it.
+                                                .child(
+                                                    gpui::canvas(
+                                                        move |bounds, _, _| {
+                                                            anchor.set((
+                                                                from_screen(bounds.origin.x),
+                                                                from_screen(
+                                                                    bounds.origin.y
+                                                                        + bounds.size.height,
+                                                                ),
+                                                            ));
+                                                        },
+                                                        |_, _, _, _| {},
+                                                    )
+                                                    .absolute()
+                                                    .inset_0(),
+                                                )
+                                                // On press, as the header's other buttons (it
+                                                // is also where the card is dragged from).
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(|this, _, window, cx| {
+                                                        cx.stop_propagation();
+                                                        this.toggle_menu(Menu::From, window, cx)
+                                                    }),
+                                                )
+                                        }),
                                 )
                                 .when(moving, |d| {
                                     d.child(meta("Moving the attachments…".to_string(), t.text3))
                                 })
-                            })
-                            // An answer written from another account than the one shown
-                            // (All inboxes).
-                            .when(!self.can_change_from(), |d| {
-                                d.children(
-                                    composer
-                                        .account
-                                        .as_deref()
-                                        .filter(|a| *a != self.account_id)
-                                        .and_then(|id| {
-                                            self.settings.accounts.iter().find(|a| a.id == id)
-                                        })
-                                        .map(|a| meta(format!("from {}", a.email), t.text3)),
-                                )
                             })
                             .child(div().flex_1())
                             // Their icons end where the fields' text does (Cc Bcc): an icon

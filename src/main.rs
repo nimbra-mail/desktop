@@ -135,6 +135,13 @@ static ICONS: &[(&str, &[u8])] = icons![
     "lock",
     "key",
     "printer",
+    "download",
+    "file-text",
+    "sheet",
+    "presentation",
+    "music",
+    "file-code",
+    "film",
 ];
 
 struct Assets;

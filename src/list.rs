@@ -501,9 +501,16 @@ impl Nimbra {
             })
             // By the list's width, not the text's: the pill keeps its own size.
             .filter(|_| self.list_width - 120. >= 36. * 7.4);
+        // In search results, the mailbox each one is in (Inbox, Done, Sent…), before its
+        // label: the list mixes them. Gives way on a narrow list, as the tag does.
+        let place = (self.mailbox.base() == View::Search)
+            .then(|| mailbox_of(&m.labels))
+            .flatten()
+            .filter(|_| self.list_width - 120. >= 36. * 7.4);
         let tag_chars = tag
             .as_ref()
-            .map_or(0, |(label, _)| label.chars().count() + 6);
+            .map_or(0, |(label, _)| label.chars().count() + 6)
+            + place.map_or(0, |(_, name)| name.chars().count() + 6);
         // The time, the count, the star and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.
@@ -614,6 +621,9 @@ impl Nimbra {
                             .when(m.starred, |d| d.child(icon("star", 13., t.amber)))
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
+                            .children(place.map(|(icon_name, name)| {
+                                place_chip(t, icon_name, name).relative().top(dp(-0.5))
+                            }))
                             .children(tag.map(|(label, a)| {
                                 pill(t, &label, t.accent(a)).relative().top(dp(-0.5))
                             }))
@@ -1435,6 +1445,48 @@ impl HeaderFit {
     }
 }
 
+/// The mailbox a search result is in, as the sidebar names it and with its icon, from the
+/// labels every account gives a thread (an IMAP account's folders are given Gmail's): where
+/// it really is first (Trash, Spam), then Inbox, Drafts, Sent, and otherwise Done. A thread
+/// with no labels at all is not guessed at.
+fn mailbox_of(labels: &[String]) -> Option<(&'static str, &'static str)> {
+    if labels.is_empty() {
+        return None;
+    }
+    let has = |label: &str| labels.iter().any(|l| l == label);
+    Some(if has("TRASH") {
+        ("trash", "Trash")
+    } else if has("SPAM") {
+        ("ban", "Spam")
+    } else if has("INBOX") {
+        ("inbox", "Inbox")
+    } else if has("DRAFT") {
+        ("draft", "Drafts")
+    } else if has("SENT") {
+        ("send", "Sent")
+    } else {
+        ("done", "Done")
+    })
+}
+
+/// A search result's mailbox: shaped as a label's pill, with the mailbox's icon for its dot.
+fn place_chip(t: &Theme, icon_name: &str, name: &str) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(dp(5.))
+        .pl(dp(6.))
+        .pr(dp(9.))
+        .py(dp(2.))
+        .rounded_full()
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border)
+        .child(icon(icon_name, 11., t.text3))
+        .child(meta(name.to_string(), t.text2))
+}
+
 /// The list's fixed heights, so the rows out of view can be left out and stood in for
 /// exactly: a thread's row (its padding, its two lines and the gap between them), a day's
 /// heading, a placeholder row while the next page loads, and the space between any two.
@@ -1640,11 +1692,24 @@ fn waiting_row(t: &Theme, n: usize) -> AnyElement {
 /// How far down Inbox Zero's horizon is.
 pub(super) const HORIZON: f32 = 0.72;
 
-/// The height of an option in the All / Unread switch.
-pub(super) const SEGMENT_H: f32 = 26.;
-
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_search_result_says_which_mailbox_it_is_in() {
+        let of = |labels: &[&str]| {
+            mailbox_of(&labels.iter().map(|l| l.to_string()).collect::<Vec<_>>())
+                .map(|(_, name)| name)
+        };
+        assert_eq!(of(&["INBOX", "SENT", "CATEGORY_PERSONAL"]), Some("Inbox"));
+        assert_eq!(of(&["SENT"]), Some("Sent"));
+        assert_eq!(of(&["DRAFT"]), Some("Drafts"));
+        assert_eq!(of(&["TRASH", "INBOX"]), Some("Trash"));
+        assert_eq!(of(&["SPAM"]), Some("Spam"));
+        // Archived: none of the mailboxes, only a label or a category.
+        assert_eq!(of(&["Label_7", "CATEGORY_UPDATES"]), Some("Done"));
+        assert_eq!(of(&[]), None);
+    }
     use super::*;
     use chrono::{FixedOffset, TimeZone, Utc};
 
