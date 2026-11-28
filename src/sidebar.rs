@@ -459,13 +459,12 @@ impl Nimbra {
         }))
     }
 
-    /// Sidebar toggle, back, forward and reload, sitting beside the traffic lights.
-    /// Drawn above the panes so it stays put when the sidebar is hidden.
+    /// Sidebar toggle, back and forward, sitting beside the traffic lights (reload is at
+    /// the sidebar's other end, `reload_control`). Drawn above the panes.
     pub(super) fn window_controls(
         &self,
         t: &Theme,
         x: f32,
-        list_shown: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
@@ -517,7 +516,23 @@ impl Nimbra {
                     .tooltip(tip(t.dark, "Forward", crate::shortcuts::label("forward")))
                     .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
             )
-            .child(div().w(dp(6.)))
+    }
+
+    /// Check for mail, in the top bar's row but on its own: its right edge is the search
+    /// field's, so it moves with the sidebar (`x` is the sidebar's left edge).
+    pub(super) fn reload_control(
+        &self,
+        t: &Theme,
+        x: f32,
+        list_shown: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let hover = t.hover;
+        div()
+            .absolute()
+            .top(dp(25. / crate::ui::zoom() - 14.))
+            // The sidebar's content is 12 in from its right border (1).
+            .left(dp(x + self.side_w() - 1. - 12. - 28.))
             .child(
                 div()
                     .id("reload")
@@ -940,7 +955,7 @@ impl Nimbra {
             .pb(dp(10.))
             .child(
                 div()
-                    .h(dp(SIDEBAR_CLEAR))
+                    .h(dp(search_clear()))
                     .flex_none()
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
@@ -1470,8 +1485,14 @@ pub(super) const SEARCH_GAP: f32 = 10.;
 /// the buttons or outside the floating panel's round corners.
 pub(super) const SIDEBAR_TOP: f32 = 40.;
 
-/// The room from there to the search field.
+/// The room kept clear over the search field when the sidebar scrolls to a row.
 pub(super) const SIDEBAR_CLEAR: f32 = 12.;
+
+/// The room from `SIDEBAR_TOP` to the search field: its top edge is on the line under the
+/// toolbars to its right (whose height does not zoom, while the sidebar does).
+fn search_clear() -> f32 {
+    (crate::ui::top_bar() - 1. / crate::ui::zoom() - SIDEBAR_TOP).max(0.)
+}
 
 /// Below that row, where what scrolls up fades out.
 pub(super) const SIDEBAR_FADE: f32 = 28.;

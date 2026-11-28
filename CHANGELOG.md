@@ -18,6 +18,7 @@
 - **No flash in the composer.** The message area no longer shows a light strip for a moment when it is resized.
 - **The loading screen matches the list.** All and Unread show while mail loads as they do once it has, with their icons.
 - **Edit draft sits evenly.** The button has the same space on either side in the toolbar.
+- **The sidebar's top lines up.** Reload ends in line with the search field, and the search field starts on the line under the toolbars beside it.
 
 ## [0.1.12] - 2026-11-28
 

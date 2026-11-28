@@ -3238,7 +3238,8 @@ impl Render for Nimbra {
                             }),
                         ),
                 ))
-                .child(self.window_controls(&t, place.x, list_shown, cx))
+                .child(self.window_controls(&t, place.x, cx))
+                .child(self.reload_control(&t, place.x, list_shown, cx))
             })
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(self.compose.is_some() && !composing_elsewhere, |d| {
