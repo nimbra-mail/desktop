@@ -747,6 +747,35 @@ fn row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyEl
     )
 }
 
+/// A row whose control is too wide to sit beside its label: the label and explanation on a
+/// line each, the control under them at its own width, all at the row's left padding.
+fn stacked_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(dp(10.))
+        .min_h(dp(48.))
+        .px(dp(16.))
+        .py(dp(12.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(2.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label.to_string()),
+                )
+                .when(!detail.is_empty(), |d| {
+                    d.child(meta(detail.to_string(), t.text3))
+                }),
+        )
+        .child(control)
+        .into_any_element()
+}
+
 /// A row whose label is more than its words (a button beside them, say).
 fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElement) -> AnyElement {
     div()
@@ -2869,6 +2898,37 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
+        // How far back mail is kept here (and filled in, in the background).
+        let keep_row = {
+            use nimbra_core::mailstore::Window;
+            const WINDOWS: [Window; 6] = Window::ALL;
+            let owner = self.owner.read(cx);
+            let keep = owner.settings.keep_mail;
+            let hint = owner.kept_hint().unwrap_or_default();
+            stacked_row(
+                t,
+                "Keep mail on this Mac for",
+                &hint,
+                self.choice_with(
+                    t,
+                    "keep-mail",
+                    &[
+                        "3 months",
+                        "6 months",
+                        "1 year",
+                        "2 years",
+                        "5 years",
+                        "Everything",
+                    ],
+                    WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
+                    cx,
+                    move |this, i, cx| {
+                        this.owner
+                            .update(cx, |n, cx| n.set_keep_mail(WINDOWS[i], cx));
+                    },
+                ),
+            )
+        };
         let fact = |name: &'static str, title: &'static str, text: &'static str| {
             div()
                 .flex()
@@ -2919,29 +2979,32 @@ impl SettingsWindow {
             group(
                 t,
                 None,
-                vec![row(
-                    t,
-                    "Clear mail kept on this Mac",
-                    "Your mail stays on the server and downloads again as needed.",
-                    button(
+                vec![
+                    keep_row,
+                    row(
                         t,
-                        ButtonKind::Secondary,
-                        if armed {
-                            "Click again to clear"
-                        } else {
-                            "Clear"
-                        },
-                        None,
-                    )
-                    .id("clear-store")
-                    .press_soft()
-                    .when(armed, |d| d.text_color(t.rose))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if this.arm("clear", cx) {
-                            this.owner.update(cx, |n, cx| n.clear_local_mail(cx));
-                        }
-                    })),
-                )],
+                        "Clear mail kept on this Mac",
+                        "Your mail stays on the server and downloads again as needed.",
+                        button(
+                            t,
+                            ButtonKind::Secondary,
+                            if armed {
+                                "Click again to clear"
+                            } else {
+                                "Clear"
+                            },
+                            None,
+                        )
+                        .id("clear-store")
+                        .press_soft()
+                        .when(armed, |d| d.text_color(t.rose))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.arm("clear", cx) {
+                                this.owner.update(cx, |n, cx| n.clear_local_mail(cx));
+                            }
+                        })),
+                    ),
+                ],
             ),
             group(t, None, vec![usage_row, update_row]),
         ]
