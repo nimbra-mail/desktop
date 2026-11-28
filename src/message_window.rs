@@ -21,6 +21,8 @@ pub(super) struct MessageWindow {
     focused_once: bool,
     /// The text blocks as last drawn here, for selecting (`selection.rs`).
     layouts: super::selection::Layouts,
+    /// A message opening or folding here, for the emails under it (`reading::FoldLead`).
+    fold_lead: super::reading::FoldLead,
     /// The line under the toolbar while the thread or its emails load, as in the main
     /// window (`ui::LoadingLine`).
     loading_line: crate::ui::LoadingLine,
@@ -35,8 +37,8 @@ pub(super) struct MessageWindow {
 /// The longest a message window waits, unseen, for its emails before it shows anyway.
 const REVEAL_WITHIN: std::time::Duration = std::time::Duration::from_millis(800);
 
-/// The reader's column padding on either side, in a message window.
-const WINDOW_SIDE: f32 = 36.;
+/// The widest the reader's column gets in a message window.
+const WINDOW_WIDEST: f32 = 860.;
 
 /// The key a thread is known by here.
 pub(super) fn key_of(mail: &Mail) -> String {
@@ -76,6 +78,7 @@ impl MessageWindow {
             focus: cx.focus_handle(),
             focused_once: false,
             layouts: Default::default(),
+            fold_lead: Default::default(),
             loading_line: Default::default(),
             unseen_since: Some(std::time::Instant::now()),
             asked: false,
@@ -131,6 +134,27 @@ impl MessageWindow {
         &self.account
     }
 
+    /// The thread's copy in the app, when it still has it.
+    fn found<'a>(&self, n: &'a Nimbra) -> Option<&'a Mail> {
+        n.mails
+            .iter()
+            .chain(n.cache.values().flatten())
+            .find(|m| key_of(m) == self.key && n.account_of(m) == self.account)
+    }
+
+    /// The thread as this window shows it: fresh from the app when it still has it, else
+    /// as last seen, with the messages opened or folded here since.
+    pub(super) fn current(&self, n: &Nimbra) -> Mail {
+        let found = self.found(n);
+        let mut mail = found.unwrap_or(&self.last).clone();
+        // On a mail no account means the one shown, which may no longer be this one's.
+        mail.account = (self.account != n.account_id).then(|| self.account.clone());
+        if found.is_none() {
+            n.opened_elsewhere(&mut mail);
+        }
+        mail
+    }
+
     /// The thread, fresh from the app when it still has it.
     fn mail(&mut self, cx: &App) -> Mail {
         let n = self.owner.read(cx);
@@ -138,18 +162,10 @@ impl MessageWindow {
         if self.account.is_empty() {
             self.account = n.account_id.clone();
         }
-        if let Some(mail) = n
-            .mails
-            .iter()
-            .chain(n.cache.values().flatten())
-            .find(|m| key_of(m) == self.key && n.account_of(m) == self.account)
-        {
+        if let Some(mail) = self.found(n) {
             self.last = mail.clone();
         }
-        let mut mail = self.last.clone();
-        // On a mail no account means the one shown, which may no longer be this one's.
-        mail.account = (self.account != n.account_id).then(|| self.account.clone());
-        mail
+        self.current(n)
     }
 
     /// Runs `act` on this window's thread, and closes the window if it was done.
@@ -173,25 +189,7 @@ impl MessageWindow {
         let mail = self.mail(cx);
         let here = window.window_handle();
         self.owner.update(cx, |n, cx| {
-            // `open_compose_from` would leave that message as it is, and what follows would
-            // pull it in here, where it looks like the reply to this one.
-            if n.compose.is_some() {
-                if n.compose_host != Some(here) {
-                    n.notice =
-                        Some("Finish or close the message you are writing, then reply.".into());
-                    cx.notify();
-                }
-                return;
-            }
-            n.open_compose_from(kind, Some(Source::latest(&mail)), cx);
-            if let Some(composer) = &mut n.compose {
-                // Floating over the message, as in the main window.
-                composer.full = false;
-                composer.position = None;
-                n.compose_host = Some(here);
-                n.compose_detached = false;
-            }
-            cx.notify();
+            n.reply_in_window(kind, Some(Source::latest(&mail)), here, cx)
         });
     }
 
@@ -201,18 +199,55 @@ impl MessageWindow {
     }
 }
 
+impl Nimbra {
+    /// Reply, reply all or forward to `source`, written in the message window `here`.
+    pub(super) fn reply_in_window(
+        &mut self,
+        kind: ComposeKind,
+        source: Option<Source>,
+        here: gpui::AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) {
+        // `open_compose_from` would leave that message as it is, and what follows would
+        // pull it in here, where it looks like the reply to this one.
+        if self.compose.is_some() {
+            if self.compose_host != Some(here) {
+                self.notice =
+                    Some("Finish or close the message you are writing, then reply.".into());
+                cx.notify();
+            }
+            return;
+        }
+        self.open_compose_from(kind, source, cx);
+        if let Some(composer) = &mut self.compose {
+            // Floating over the message, as in the main window.
+            composer.full = false;
+            composer.position = None;
+            self.compose_host = Some(here);
+            self.compose_detached = false;
+        }
+        cx.notify();
+    }
+}
+
 impl Render for MessageWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        // Messages that have finished folding here are folded, and the last frame's fold
+        // lead is gone, as in the main window (`sync_html_view`).
+        self.owner.update(cx, |n, _| n.settle_folds());
+        self.fold_lead.set(None);
         let m = self.mail(cx);
-        let (dark, darkened, images, text_scale) = {
+        let (dark, darkened, images, text_scale, latest_open, moving) = {
             let n = self.owner.read(cx);
             (
                 n.dark,
                 n.darkens_mail(),
                 n.settings.load_images,
                 crate::webview::zoom_for(n.settings.reader_text),
+                !n.latest_folded(&m),
+                n.folds_moving(),
             )
         };
         let t = if dark { Theme::dark() } else { Theme::light() };
@@ -228,11 +263,18 @@ impl Render for MessageWindow {
         let full_reply = compose.is_some() && reply_rect.is_none();
         let original = self.original && m.has_html() && m.loaded;
         let thread = self.thread();
+        // The open messages' emails, shown, and the folded ones' loaded hidden, as in the
+        // main window.
         let wanted = if original {
-            crate::mail_views::wanted(&m, &thread, true, true)
+            crate::mail_views::wanted(&m, &thread, false, latest_open)
         } else {
             Vec::new()
         };
+        let shown: Vec<String> = wanted
+            .iter()
+            .filter(|w| w.open)
+            .map(|w| w.key.clone())
+            .collect();
         let look = crate::mail_views::Look {
             images,
             dark,
@@ -253,49 +295,18 @@ impl Render for MessageWindow {
         }
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
-        // Each message's email, where it has one (0 the latest, k + 1 `earlier[k]`).
-        let emails: Vec<_> = (0..=m.earlier.len())
-            .map(|index| {
-                let id = match index {
-                    0 => m.header.message_id.as_str(),
-                    k => m.earlier[k - 1].header.message_id.as_str(),
-                };
-                original
-                    .then(|| {
-                        self.mail_views
-                            .slot(&crate::mail_views::message_key(&thread, id, index))
-                    })
-                    .flatten()
-            })
-            .collect();
-        let body_of = |n: &Nimbra,
-                       cx: &mut Context<Nimbra>,
-                       index: usize,
-                       gaps: (f32, f32),
-                       blocks: &[crate::rich::Block],
-                       selectable: &super::selection::Selectable|
-         -> Div {
-            match emails[index].clone() {
-                Some(slot) => super::reading::email_frame(
-                    slot,
-                    super::reading::ORIGINAL_SIDE,
-                    gaps,
-                    0.,
-                    None,
-                    darkened,
-                    false,
-                    &t,
-                ),
-                None => n
-                    .message_body(&t, blocks, index * 1000, selectable, n.account_of(&m), cx)
-                    .pl(dp(40.)),
-            }
-        };
+        // Pictures of the open emails, for while the conversation moves (`email_frame`).
+        self.mail_views.take_snapshots(moving);
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
-        // Loading: the thread's content, or an email not drawn yet. Not once it failed.
-        let loading = !failed && (!m.loaded || emails.iter().flatten().any(|slot| slot.waiting()));
+        // Loading: the thread's content, or an open email not drawn yet. Not once it failed.
+        let loading = !failed
+            && (!m.loaded
+                || shown
+                    .iter()
+                    .filter_map(|key| self.mail_views.slot(key))
+                    .any(|slot| slot.waiting()));
         self.reveal(loading && m.loaded, window);
         if self.loading_line.update(loading) {
             window.request_animation_frame();
@@ -388,160 +399,38 @@ impl Render for MessageWindow {
                 )
             });
 
-        let header = |n: &mut Nimbra, cx: &mut Context<Nimbra>, title_w: f32| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(dp(12.))
-                .child(n.subject_row(&t, &m, 28., title_w, cx))
-                .child(n.thread_banners(&t, &m, cx))
-        };
-
         let body: AnyElement = if !m.loaded && m.body.is_empty() {
             self.owner
                 .read(cx)
                 .loading_pane(&t, &m, self.owner.clone())
                 .into_any_element()
         } else {
-            let column = width.min(860.);
             self.layouts.borrow_mut().clear();
             let selectable = super::selection::Selectable {
                 place: super::selection::Place::Window(self.key.clone()),
                 layouts: self.layouts.clone(),
             };
-            // The original view's lines run across the window, past the column's padding.
-            let across = if original {
-                super::reading::ORIGINAL_SIDE
-            } else {
-                0.
+            // Emails in their own formatting take the window's whole width; the reader
+            // keeps its lines a comfortable length.
+            let widest = (!original).then_some(WINDOW_WIDEST);
+            let conversation = super::reading::Conversation {
+                mail: &m,
+                emails: original.then_some((&self.mail_views, thread.as_str())),
+                selectable: &selectable,
+                column: widest.map_or(width, |widest| width.min(widest)),
+                widest,
+                lead: 0.,
+                fold_lead: &self.fold_lead,
             };
             let content = self.owner.update(cx, |n, cx| {
-                let d = div()
-                    .flex()
-                    .flex_col()
-                    .gap(dp(16.))
-                    .w_full()
-                    // Emails in their own formatting take the window's whole width.
-                    .when(!original, |d| d.max_w(dp(860.)).mx_auto())
-                    .px(dp(if original {
-                        super::reading::ORIGINAL_SIDE
-                    } else {
-                        WINDOW_SIDE
-                    }))
-                    .pt(dp(26.))
-                    // An email last in the window runs to its bottom.
-                    .pb(dp(if !original || emails[0].is_none() {
-                        48.
-                    } else if m.header.attachments.is_empty() {
-                        0.
-                    } else {
-                        super::reading::ORIGINAL_SIDE
-                    }))
-                    .child(header(n, cx, (column - 72.).max(0.)));
-                // Every message, oldest first and the latest last, or the latest first
-                // (Settings › Appearance). `earlier` is newest first.
-                let newest_first = n.settings.newest_first;
-                let mut earlier: Vec<Div> = Vec::with_capacity(m.earlier.len());
-                for (k, e) in m.earlier.iter().enumerate() {
-                    // The message at the bottom has the column's padding under it instead.
-                    let bottom = newest_first && k + 1 == m.earlier.len();
-                    earlier.push(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(dp(12.))
-                            .pt(dp(14.))
-                            // Lines across the window in the original view.
-                            .mx(dp(-across))
-                            .px(dp(across))
-                            .border_t_1()
-                            .border_color(t.border)
-                            .child(n.message_header(&t, &m, k + 1, false, cx))
-                            .child(body_of(
-                                n,
-                                cx,
-                                k + 1,
-                                // The message's gap over it; under it, its gap to the
-                                // attachments, or the column's to the next message.
-                                (
-                                    12.,
-                                    if !e.header.attachments.is_empty() {
-                                        12. - super::reading::ORIGINAL_SIDE
-                                    } else if bottom {
-                                        0.
-                                    } else {
-                                        16.
-                                    },
-                                ),
-                                &e.blocks,
-                                &selectable,
-                            ))
-                            .when(!e.header.attachments.is_empty(), |d| {
-                                d.child(
-                                    n.attachment_row(
-                                        &t,
-                                        &e.header.attachments,
-                                        (k + 1) * 100,
-                                        m.account.as_deref(),
-                                        cx,
-                                    )
-                                    .pl(dp(
-                                        super::reading::attachments_indent(emails[k + 1].is_some()),
-                                    )),
-                                )
-                            }),
-                    );
-                }
-                let latest = div()
-                    .flex()
-                    .flex_col()
-                    .gap(dp(12.))
-                    .pt(dp(14.))
-                    .mx(dp(-across))
-                    .px(dp(across))
-                    .border_t_1()
-                    .border_color(t.border)
-                    .child(n.message_header(&t, &m, 0, false, cx))
-                    .child(body_of(
-                        n,
-                        cx,
-                        0,
-                        (
-                            12.,
-                            if !m.header.attachments.is_empty() {
-                                12. - super::reading::ORIGINAL_SIDE
-                            } else if newest_first {
-                                16.
-                            } else {
-                                0.
-                            },
-                        ),
-                        &m.body,
-                        &selectable,
-                    ))
-                    .when(!m.header.attachments.is_empty(), |d| {
-                        d.child(
-                            n.attachment_row(
-                                &t,
-                                &m.header.attachments,
-                                0,
-                                m.account.as_deref(),
-                                cx,
-                            )
-                            .pl(dp(super::reading::attachments_indent(emails[0].is_some()))),
-                        )
-                    });
-                if newest_first {
-                    d.child(latest).children(earlier)
-                } else {
-                    d.children(earlier.into_iter().rev()).child(latest)
-                }
+                n.conversation(&t, &conversation, None, Vec::new(), cx)
             });
             div()
                 .id("message-window-scroll")
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
+                .when(widest.is_some(), |d| d.flex().flex_col().items_center())
                 .child(content)
                 .into_any_element()
         };

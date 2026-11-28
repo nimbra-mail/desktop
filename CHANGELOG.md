@@ -13,6 +13,7 @@
 - **From with one account.** The composer shows who a message is from even with a single account, as an address without a menu.
 
 ### Fixed
+- **A conversation in its own window reads as in the reading pane.** Earlier messages fold to their lines and open again with the same motion, each open message has its own Reply, Reply all and Forward, and the text, emails and attachments sit as they do in the pane.
 - **Typing scrolls a line at a time.** Pressing Return near the bottom of a long message no longer jumps the page half a screen every few lines.
 - **The link field opens where you write.** In an empty message it opens at the top, not down by the signature, and its shadow is softer in light mode.
 - **No flash in the composer.** The message area no longer shows a light strip for a moment when it is resized.

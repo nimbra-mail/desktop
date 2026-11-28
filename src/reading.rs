@@ -455,7 +455,7 @@ impl Nimbra {
         // An email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
-        let moving = self.folds.borrow().values().any(|fold| !fold.done);
+        let moving = self.folds_moving();
         self.mail_views.take_snapshots(moving);
     }
 
@@ -1236,70 +1236,9 @@ impl Nimbra {
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let original = self.original_on();
         let thread = self.original_thread(m);
-        // In the original view the latest email runs to the bottom of the pane unless
-        // something follows it (its attachments, the sample's extras).
-        let trailing = !m.header.attachments.is_empty() || m.rich;
-        let email_last = original && !trailing;
         // Until the message has been fetched we cannot know whether it has an original
         // (HTML) version, so show a loader, not the reader view that would flash by first.
         let loading = self.original && !is_draft && !m.loaded;
-        let divider = || div().h(dp(1.)).bg(t.border);
-        // The latest message folded to its line (only in a conversation).
-        let latest_folded = self.latest_folded(m);
-        // The conversation's order (Settings › Appearance), and whether the message the
-        // stack ends with is folded: the latest's, or the oldest's when it comes first.
-        let newest_first = self.settings.newest_first;
-        let last_folded = if newest_first {
-            m.earlier.last().is_some_and(|e| !e.expanded)
-        } else {
-            latest_folded
-        };
-        let latest_line = || {
-            self.folded_line(
-                t,
-                column,
-                m.tone,
-                &m.initials,
-                &self.latest_from(m),
-                &m.snippet,
-                &m.time,
-                self.fold_turn(&(self.thread_key(m), LATEST), !latest_folded),
-            )
-        };
-
-        let earlier =
-            |tone: Tone, initials: &str, name: &str, snippet: &str, when: &str, turn: f32| {
-                self.folded_line(t, column, tone, initials, name, snippet, when, turn)
-            };
-
-        let attachment = |name: &str, info: &str, from: u32, to: u32| {
-            card(t)
-                .flex()
-                .items_center()
-                .gap(dp(10.))
-                .pl(dp(8.))
-                .pr(dp(14.))
-                .py(dp(8.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(dp(30.))
-                        .rounded(dp(8.))
-                        .bg(gradient(135., c(from, 1.), c(to, 1.)))
-                        .child(icon("file", 16., gpui::white())),
-                )
-                .child(
-                    div()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(name.to_string()),
-                        )
-                        .child(meta(info.to_string(), t.text3)),
-                )
-        };
 
         // The text blocks drawn this time, for selecting (`selection.rs`).
         self.reader_layouts.borrow_mut().clear();
@@ -1307,6 +1246,68 @@ impl Nimbra {
             place: super::selection::Place::Main(self.thread_key(m)),
             layouts: self.reader_layouts.clone(),
         };
+        let conversation = Conversation {
+            mail: m,
+            emails: original.then_some((&self.mail_views, thread.as_str())),
+            selectable: &selectable,
+            column,
+            // Full view keeps lines a comfortable length.
+            widest: self.focus_restore.is_some().then_some(980.),
+            lead: self.pane_lead(),
+            fold_lead: &self.fold_lead,
+        };
+        // The reader's labels over the subject, and who is in the thread and its Brief
+        // under it.
+        let over = (!original).then(|| {
+            div()
+                .flex()
+                .gap(dp(6.))
+                .when(m.rich, |d| d.child(pill(t, "Product", t.violet)))
+                .children(m.tag.clone().map(|(label, a)| pill(t, &label, t.accent(a))))
+                .when(m.rich, |d| d.child(pill(t, "Due Fri", t.amber)))
+                .when(!m.rich && m.tag.is_none(), |d| {
+                    d.child(pill(t, &self.inbox_name(), t.accent(Accent::Violet)))
+                })
+                .into_any_element()
+        });
+        let mut under = Vec::new();
+        if !original {
+            under.push(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(10.))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .h(dp(28.))
+                            .w(dp(if m.rich { 68. } else { 48. }))
+                            .children(
+                                [
+                                    Some((m.tone, m.initials.clone())),
+                                    m.rich.then(|| (Tone::Mint, SharedString::from("JR"))),
+                                    Some((Tone::Graphite, self.me_initials.clone())),
+                                ]
+                                .into_iter()
+                                .flatten()
+                                .enumerate()
+                                .map(|(n, (tone, initials))| {
+                                    avatar(tone, &initials, 28.)
+                                        .absolute()
+                                        .top_0()
+                                        .left(dp(n as f32 * 20.))
+                                }),
+                            ),
+                    )
+                    .child(meta(m.participants.clone(), t.text3).flex_1())
+                    .child(mono(m.time.clone(), t.text3))
+                    .into_any_element(),
+            );
+            if !m.brief.is_empty() {
+                under.push(self.brief(t, m).into_any_element());
+            }
+        }
         div()
             .flex()
             .flex_col()
@@ -1654,339 +1655,247 @@ impl Nimbra {
                                 this.open_draft(this.selected, false, cx)
                             }))
                         })
+                        .child(self.conversation(t, &conversation, over, under, cx)),
+                )
+            })
+            .children(self.menu_view(t, cx))
+    }
+
+    /// A conversation as the reader draws it, in the main window's reading pane and in a
+    /// window of its own alike: the subject and the thread's banners, then its messages,
+    /// which fold to their lines and open again (a single message is drawn on its own).
+    /// `over` goes over the subject and `under` under the banners (what only the reading
+    /// pane shows).
+    pub(super) fn conversation(
+        &self,
+        t: &Theme,
+        conv: &Conversation,
+        over: Option<AnyElement>,
+        under: Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let m = conv.mail;
+        let original = conv.emails.is_some();
+        let column = conv.column;
+        // In the original view the latest email runs to the bottom of the pane unless
+        // something follows it (its attachments, the sample's extras).
+        let trailing = !m.header.attachments.is_empty() || m.rich;
+        let email_last = original && !trailing;
+        let divider = || div().h(dp(1.)).bg(t.border);
+        // The latest message folded to its line (only in a conversation).
+        let latest_folded = self.latest_folded(m);
+        // The conversation's order (Settings › Appearance), and whether the message the
+        // stack ends with is folded: the latest's, or the oldest's when it comes first.
+        let newest_first = self.settings.newest_first;
+        let last_folded = stack_ends_folded(m, latest_folded, newest_first);
+        let target = self.fold_target(m);
+        let latest_line = || {
+            self.folded_line(
+                t,
+                column,
+                m.tone,
+                &m.initials,
+                &self.latest_from(m),
+                &m.snippet,
+                &m.time,
+                self.fold_turn(&(self.thread_key(m), LATEST), !latest_folded),
+            )
+        };
+
+        let earlier =
+            |tone: Tone, initials: &str, name: &str, snippet: &str, when: &str, turn: f32| {
+                self.folded_line(t, column, tone, initials, name, snippet, when, turn)
+            };
+
+        let attachment = |name: &str, info: &str, from: u32, to: u32| {
+            card(t)
+                .flex()
+                .items_center()
+                .gap(dp(10.))
+                .pl(dp(8.))
+                .pr(dp(14.))
+                .py(dp(8.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(dp(30.))
+                        .rounded(dp(8.))
+                        .bg(gradient(135., c(from, 1.), c(to, 1.)))
+                        .child(icon("file", 16., gpui::white())),
+                )
+                .child(
+                    div()
                         .child(
                             div()
-                                .flex()
-                                .flex_col()
-                                .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                                // The original view takes the pane's whole width, as an email
-                                // in its own formatting does, under a compact head.
-                                .px(dp(if original { ORIGINAL_SIDE } else { READER_SIDE }))
-                                // Full view keeps lines a comfortable length.
-                                .when(self.focus_restore.is_some(), |d| d.w_full().max_w(dp(980.)))
-                                .pt(dp(if original { 16. } else { 40. }))
-                                .pb(dp(if email_last {
-                                    0.
-                                } else if original {
-                                    ORIGINAL_SIDE
-                                } else {
-                                    24.
-                                }))
-                                .when(!original, |d| {
-                                    d.child(
-                                        div()
-                                            .flex()
-                                            .gap(dp(6.))
-                                            .when(m.rich, |d| d.child(pill(t, "Product", t.violet)))
-                                            .children(
-                                                m.tag
-                                                    .clone()
-                                                    .map(|(label, a)| pill(t, &label, t.accent(a))),
-                                            )
-                                            .when(m.rich, |d| d.child(pill(t, "Due Fri", t.amber)))
-                                            .when(!m.rich && m.tag.is_none(), |d| {
-                                                d.child(pill(
-                                                    t,
-                                                    &self.inbox_name(),
-                                                    t.accent(Accent::Violet),
-                                                ))
-                                            }),
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(name.to_string()),
+                        )
+                        .child(meta(info.to_string(), t.text3)),
+                )
+        };
+        // The sample's files, under its latest message.
+        let sample_files = || {
+            div()
+                .flex()
+                .gap(dp(10.))
+                .pl(dp(attachments_indent(original && m.html.is_some())))
+                .child(attachment(
+                    "Q4-Launch-Plan.pdf",
+                    "PDF · 4.2 MB",
+                    0xff7ab6,
+                    0xff4f7b,
+                ))
+                .child(attachment(
+                    "Pricing-tiers.fig",
+                    "Figma · 1.1 MB",
+                    0x8b7cff,
+                    0x5b47e0,
+                ))
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
+            // The original view takes the pane's whole width, as an email in its own
+            // formatting does, under a compact head.
+            .px(dp(if original { ORIGINAL_SIDE } else { READER_SIDE }))
+            .when_some(conv.widest, |d, widest| d.w_full().max_w(dp(widest)))
+            .pt(dp(if original { 16. } else { 40. }))
+            .pb(dp(if email_last {
+                0.
+            } else if original {
+                ORIGINAL_SIDE
+            } else {
+                24.
+            }))
+            .children(over)
+            .child(if original {
+                self.subject_row(t, m, 26., column - 2. * ORIGINAL_SIDE, cx)
+            } else {
+                self.subject_row(t, m, 38., column - 2. * READER_SIDE, cx)
+            })
+            .child(self.thread_banners(t, m, cx))
+            .children(under)
+            // A conversation's messages, each under a line, oldest first and the latest
+            // last (or the latest first, Settings › Appearance), which fold to their lines
+            // and open again alike (a single message is drawn on its own below).
+            .when(!m.earlier.is_empty(), |d| {
+                // In the original view the lines run across the pane, as the one over each
+                // email does.
+                let across = if original { ORIGINAL_SIDE } else { 0. };
+                d.child(
+                    div()
+                        .mx(dp(-across))
+                        // A line closes the stack when the message it ends with is folded
+                        // too.
+                        .when(last_folded, |d| d.border_b_1())
+                        .border_color(t.border)
+                        .children({
+                            // `earlier` is newest first.
+                            let mut earlier_entries: Vec<Option<AnyElement>> = m
+                                .earlier
+                                .iter()
+                                .enumerate()
+                                .map(|(k, e)| {
+                                    let (tone, initials, when) = m.earlier_look(k);
+                                    // Click a folded message to read it in full; open, its
+                                    // header stands in for its line, and the change is
+                                    // animated.
+                                    let turn = self.fold_turn(&(self.thread_key(m), k), e.expanded);
+                                    let line = earlier(
+                                        tone, &initials, &e.sender, &e.snippet, &when, turn,
                                     )
-                                })
-                                .child(if original {
-                                    self.subject_row(t, m, 26., column - 2. * ORIGINAL_SIDE, cx)
-                                } else {
-                                    self.subject_row(t, m, 38., column - 128., cx)
-                                })
-                                .child(self.thread_banners(t, m, cx))
-                                .when(!original, |d| {
-                                    d.child(
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(dp(10.))
-                                            .child(
-                                                div()
-                                                    .relative()
-                                                    .flex_none()
-                                                    .h(dp(28.))
-                                                    .w(dp(if m.rich { 68. } else { 48. }))
-                                                    .children(
-                                                        [
-                                                            Some((m.tone, m.initials.clone())),
-                                                            m.rich.then(|| {
-                                                                (
-                                                                    Tone::Mint,
-                                                                    SharedString::from("JR"),
-                                                                )
-                                                            }),
-                                                            Some((
-                                                                Tone::Graphite,
-                                                                self.me_initials.clone(),
-                                                            )),
-                                                        ]
-                                                        .into_iter()
-                                                        .flatten()
-                                                        .enumerate()
-                                                        .map(|(n, (tone, initials))| {
-                                                            avatar(tone, &initials, 28.)
-                                                                .absolute()
-                                                                .top_0()
-                                                                .left(dp(n as f32 * 20.))
-                                                        }),
-                                                    ),
-                                            )
-                                            .child(meta(m.participants.clone(), t.text3).flex_1())
-                                            .child(mono(m.time.clone(), t.text3)),
-                                    )
-                                })
-                                .when(!original && !m.brief.is_empty(), |d| {
-                                    d.child(self.brief(t, m))
-                                })
-                                // A conversation's messages, each under a line, oldest first
-                                // and the latest last (or the latest first, Settings ›
-                                // Appearance), which fold to their lines and open again alike
-                                // (a single message is drawn on its own below).
-                                .when(!m.earlier.is_empty(), |d| {
-                                    // In the original view the lines run across the pane,
-                                    // as the one over each email does.
-                                    let across = if original { ORIGINAL_SIDE } else { 0. };
-                                    d.child(
-                                        div()
-                                            .mx(dp(-across))
-                                            // A line closes the stack when the message it
-                                            // ends with is folded too.
-                                            .when(last_folded, |d| d.border_b_1())
-                                            .border_color(t.border)
-                                            .children({
-                                                // `earlier` is newest first.
-                                                let mut earlier_entries: Vec<AnyElement> = m
-                                                    .earlier
-                                                    .iter()
-                                                    .enumerate()
-                                                    .map(|(k, e)| {
-                                                        let (tone, initials, when) =
-                                                            m.earlier_look(k);
-                                                        // Click a folded message to read it in
-                                                        // full; open, its header stands in for its
-                                                        // line, and the change is animated.
-                                                        let turn = self.fold_turn(
-                                                            &(self.thread_key(m), k),
-                                                            e.expanded,
-                                                        );
-                                                        let line = earlier(
-                                                            tone, &initials, &e.sender, &e.snippet,
-                                                            &when, turn,
-                                                        )
-                                                        .px(dp(across));
-                                                        if !e.expanded {
-                                                            return self
-                                                                .folded_message(line, k, cx)
-                                                                .into_any_element();
-                                                        }
-                                                        let body = div()
-                                                            .flex()
-                                                            .flex_col()
-                                                            .gap(dp(12.))
-                                                            // Where its line has its text, so it opens
-                                                            // without anything in it moving.
-                                                            .pt(dp(FOLD_LINE_PAD))
-                                                            .pb(dp(14.))
-                                                            .px(dp(across))
-                                                            .border_t_1()
-                                                            .border_color(t.border)
-                                                            .child(self.message_header(
-                                                                t,
-                                                                m,
-                                                                k + 1,
-                                                                true,
-                                                                cx,
-                                                            ))
-                                                            .child(
-                                                                self.message_text(
-                                                                    t,
-                                                                    m,
-                                                                    k + 1,
-                                                                    original.then_some(&thread),
-                                                                    // The gap over it, and the gap or
-                                                                    // padding under it.
-                                                                    (
-                                                                        12.,
-                                                                        if e.header
-                                                                            .attachments
-                                                                            .is_empty()
-                                                                        {
-                                                                            14.
-                                                                        } else {
-                                                                            12. - ORIGINAL_SIDE
-                                                                        },
-                                                                    ),
-                                                                    &selectable,
-                                                                    cx,
-                                                                ),
-                                                            )
-                                                            .when(
-                                                                !e.header.attachments.is_empty(),
-                                                                |d| {
-                                                                    d.child(
-                                                                        self.attachment_row(
-                                                                            t,
-                                                                            &e.header.attachments,
-                                                                            (k + 1) * 100,
-                                                                            m.account.as_deref(),
-                                                                            cx,
-                                                                        )
-                                                                        .pl(dp(attachments_indent(
-                                                                            original
-                                                                                && e.html.is_some(),
-                                                                        ))),
-                                                                    )
-                                                                },
-                                                            );
-                                                        self.fold_block(
-                                                            (self.thread_key(m), k),
-                                                            body,
-                                                            line,
-                                                        )
-                                                    })
-                                                    .collect();
-                                                // The latest, laid out as the earlier ones are, so
-                                                // it folds and opens the same way and nothing
-                                                // around it moves.
-                                                let latest_entry: AnyElement = {
-                                                    let line = latest_line().px(dp(across));
-                                                    if latest_folded {
-                                                        self.folded_message(line, LATEST, cx)
-                                                            .into_any_element()
-                                                    } else {
-                                                        let body = div()
-                                                            .flex()
-                                                            .flex_col()
-                                                            .gap(dp(12.))
-                                                            .pt(dp(FOLD_LINE_PAD))
-                                                            .pb(dp(14.))
-                                                            .px(dp(across))
-                                                            .border_t_1()
-                                                            .border_color(t.border)
-                                                            .child(
-                                                                self.message_header(
-                                                                    t, m, 0, true, cx,
-                                                                ),
-                                                            )
-                                                            .child(
-                                                                self.message_text(
-                                                                    t,
-                                                                    m,
-                                                                    0,
-                                                                    original.then_some(&thread),
-                                                                    (
-                                                                        12.,
-                                                                        if trailing {
-                                                                            12. - ORIGINAL_SIDE
-                                                                        } else {
-                                                                            14.
-                                                                        },
-                                                                    ),
-                                                                    &selectable,
-                                                                    cx,
-                                                                )
-                                                                .when(!m.loaded, |d| {
-                                                                    d.child(self.loading_line(
-                                                                        t,
-                                                                        m,
-                                                                        cx.entity(),
-                                                                    ))
-                                                                })
-                                                                .when(no_content(m), |d| {
-                                                                    d.child(no_content_line(t))
-                                                                }),
-                                                            )
-                                                            .when(
-                                                                !m.header.attachments.is_empty(),
-                                                                |d| {
-                                                                    d.child(
-                                                                        self.attachment_row(
-                                                                            t,
-                                                                            &m.header.attachments,
-                                                                            0,
-                                                                            m.account.as_deref(),
-                                                                            cx,
-                                                                        )
-                                                                        .pl(dp(attachments_indent(
-                                                                            original
-                                                                                && m.html.is_some(),
-                                                                        ))),
-                                                                    )
-                                                                },
-                                                            )
-                                                            .when(m.rich, |d| {
-                                                                d.child(
-                                                                    div()
-                                                                        .flex()
-                                                                        .gap(dp(10.))
-                                                                        .pl(dp(attachments_indent(
-                                                                            original
-                                                                                && m.html.is_some(),
-                                                                        )))
-                                                                        .child(attachment(
-                                                                            "Q4-Launch-Plan.pdf",
-                                                                            "PDF · 4.2 MB",
-                                                                            0xff7ab6,
-                                                                            0xff4f7b,
-                                                                        ))
-                                                                        .child(attachment(
-                                                                            "Pricing-tiers.fig",
-                                                                            "Figma · 1.1 MB",
-                                                                            0x8b7cff,
-                                                                            0x5b47e0,
-                                                                        )),
-                                                                )
-                                                            });
-                                                        self.fold_block(
-                                                            (self.thread_key(m), LATEST),
-                                                            body,
-                                                            line,
-                                                        )
-                                                    }
-                                                };
-                                                let mut entries =
-                                                    Vec::with_capacity(earlier_entries.len() + 1);
-                                                if newest_first {
-                                                    entries.push(latest_entry);
-                                                    entries.extend(earlier_entries);
-                                                } else {
-                                                    earlier_entries.reverse();
-                                                    entries.extend(earlier_entries);
-                                                    entries.push(latest_entry);
-                                                }
-                                                entries
-                                            }),
-                                    )
-                                })
-                                .when(m.earlier.is_empty() && !original, |d| d.child(divider()))
-                                .when(m.earlier.is_empty(), |d| {
+                                    .px(dp(across));
+                                    if !e.expanded {
+                                        return Some(
+                                            self.folded_message(line, &target, k, cx)
+                                                .into_any_element(),
+                                        );
+                                    }
                                     let body = div()
                                         .flex()
                                         .flex_col()
-                                        .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                                        .child(self.message_header(t, m, 0, true, cx))
+                                        .gap(dp(12.))
+                                        // Where its line has its text, so it opens without
+                                        // anything in it moving.
+                                        .pt(dp(FOLD_LINE_PAD))
+                                        .pb(dp(14.))
+                                        .px(dp(across))
+                                        .border_t_1()
+                                        .border_color(t.border)
+                                        .child(self.message_header(t, m, k + 1, original, cx))
+                                        .child(self.message_text(
+                                            t,
+                                            conv,
+                                            k + 1,
+                                            // The gap over it, and the gap or padding
+                                            // under it.
+                                            (
+                                                12.,
+                                                if e.header.attachments.is_empty() {
+                                                    14.
+                                                } else {
+                                                    12. - ORIGINAL_SIDE
+                                                },
+                                            ),
+                                            cx,
+                                        ))
+                                        .when(!e.header.attachments.is_empty(), |d| {
+                                            d.child(
+                                                self.attachment_row(
+                                                    t,
+                                                    &e.header.attachments,
+                                                    (k + 1) * 100,
+                                                    m.account.as_deref(),
+                                                    cx,
+                                                )
+                                                .pl(dp(attachments_indent(
+                                                    original && e.html.is_some(),
+                                                ))),
+                                            )
+                                        });
+                                    Some(self.fold_block(
+                                        (self.thread_key(m), k),
+                                        body,
+                                        line,
+                                        conv.fold_lead,
+                                    ))
+                                })
+                                .collect();
+                            // The latest, laid out as the earlier ones are, so it folds and
+                            // opens the same way and nothing around it moves.
+                            let latest_entry: AnyElement = {
+                                let line = latest_line().px(dp(across));
+                                if latest_folded {
+                                    self.folded_message(line, &target, LATEST, cx)
+                                        .into_any_element()
+                                } else {
+                                    let body = div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(dp(12.))
+                                        .pt(dp(FOLD_LINE_PAD))
+                                        .pb(dp(14.))
+                                        .px(dp(across))
+                                        .border_t_1()
+                                        .border_color(t.border)
+                                        .child(self.message_header(t, m, 0, original, cx))
                                         .child(
                                             self.message_text(
                                                 t,
-                                                m,
+                                                conv,
                                                 0,
-                                                original.then_some(&thread),
-                                                // The column's gap over and under it
-                                                // (emails show only in the original view).
                                                 (
-                                                    ORIGINAL_GAP,
+                                                    12.,
                                                     if trailing {
-                                                        ORIGINAL_GAP - ORIGINAL_SIDE
+                                                        12. - ORIGINAL_SIDE
                                                     } else {
-                                                        0.
+                                                        14.
                                                     },
                                                 ),
-                                                &selectable,
                                                 cx,
                                             )
                                             .when(!m.loaded, |d| {
@@ -2008,35 +1917,69 @@ impl Nimbra {
                                                 ))),
                                             )
                                         })
-                                        .when(m.rich, |d| {
-                                            d.child(
-                                                div()
-                                                    .flex()
-                                                    .gap(dp(10.))
-                                                    .pl(dp(attachments_indent(
-                                                        original && m.html.is_some(),
-                                                    )))
-                                                    .child(attachment(
-                                                        "Q4-Launch-Plan.pdf",
-                                                        "PDF · 4.2 MB",
-                                                        0xff7ab6,
-                                                        0xff4f7b,
-                                                    ))
-                                                    .child(attachment(
-                                                        "Pricing-tiers.fig",
-                                                        "Figma · 1.1 MB",
-                                                        0x8b7cff,
-                                                        0x5b47e0,
-                                                    )),
-                                            )
-                                        });
-                                    // A single message does not fold.
-                                    d.child(body)
-                                }),
-                        ),
+                                        .when(m.rich, |d| d.child(sample_files()));
+                                    self.fold_block(
+                                        (self.thread_key(m), LATEST),
+                                        body,
+                                        line,
+                                        conv.fold_lead,
+                                    )
+                                }
+                            };
+                            let mut latest_entry = Some(latest_entry);
+                            stack_order(m.earlier.len(), newest_first)
+                                .into_iter()
+                                .filter_map(|index| match index {
+                                    0 => latest_entry.take(),
+                                    k => earlier_entries[k - 1].take(),
+                                })
+                                .collect::<Vec<_>>()
+                        }),
                 )
             })
-            .children(self.menu_view(t, cx))
+            .when(m.earlier.is_empty() && !original, |d| d.child(divider()))
+            .when(m.earlier.is_empty(), |d| {
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
+                    .child(self.message_header(t, m, 0, original, cx))
+                    .child(
+                        self.message_text(
+                            t,
+                            conv,
+                            0,
+                            // The column's gap over and under it (emails show only in the
+                            // original view).
+                            (
+                                ORIGINAL_GAP,
+                                if trailing {
+                                    ORIGINAL_GAP - ORIGINAL_SIDE
+                                } else {
+                                    0.
+                                },
+                            ),
+                            cx,
+                        )
+                        .when(!m.loaded, |d| d.child(self.loading_line(t, m, cx.entity())))
+                        .when(no_content(m), |d| d.child(no_content_line(t))),
+                    )
+                    .when(!m.header.attachments.is_empty(), |d| {
+                        d.child(
+                            self.attachment_row(
+                                t,
+                                &m.header.attachments,
+                                0,
+                                m.account.as_deref(),
+                                cx,
+                            )
+                            .pl(dp(attachments_indent(original && m.html.is_some()))),
+                        )
+                    })
+                    .when(m.rich, |d| d.child(sample_files()));
+                // A single message does not fold.
+                d.child(body)
+            })
     }
 
     /// Shown while an email's content is on its way, or could not be fetched.
@@ -2101,13 +2044,14 @@ impl Nimbra {
     }
 
     /// One message's header: sender, a one-line recipient summary that expands into every
-    /// field (From, To, Cc, Reply-To, Date), and, for earlier messages, reply actions.
+    /// field (From, To, Cc, Reply-To, Date), and its reply actions. `original`: the
+    /// conversation shows its emails in their own formatting.
     pub(super) fn message_header(
         &self,
         t: &Theme,
         mail: &Mail,
         index: usize,
-        actions: bool,
+        original: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         let (header, sender, tone, initials, time) = match index {
@@ -2162,22 +2106,31 @@ impl Nimbra {
                     .id(("message-action", id))
                     .press(t)
                     .tooltip(tip(t.dark, tip_text, ""))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         // Not a click on the header row (which folds the message).
                         cx.stop_propagation();
-                        let source =
-                            this.mails
-                                .get(this.selected)
-                                .and_then(|mail| match source_index {
-                                    0 => Some(Source::latest(mail)),
-                                    k => mail.earlier.get(k - 1).map(|e| Source::earlier(mail, e)),
-                                });
-                        this.open_compose_from(kind, source, cx);
+                        let source = |mail: &Mail| match source_index {
+                            0 => Some(Source::latest(mail)),
+                            k => mail.earlier.get(k - 1).map(|e| Source::earlier(mail, e)),
+                        };
+                        // In a message window, written there, to its thread.
+                        match window.root::<MessageWindow>().flatten() {
+                            Some(host) => {
+                                let mail = host.read(cx).current(this);
+                                let here = window.window_handle();
+                                this.reply_in_window(kind, source(&mail), here, cx);
+                            }
+                            None => {
+                                let source = this.mails.get(this.selected).and_then(source);
+                                this.open_compose_from(kind, source, cx);
+                            }
+                        }
                     }))
             };
-        // An open earlier message in the main window folds again from its header row, as it
-        // opened from its line (its buttons and recipients keep their own clicks).
-        let foldable = actions && (index > 0 || !mail.earlier.is_empty());
+        // An open message in a conversation folds again from its header row, as it opened
+        // from its line (its buttons and recipients keep their own clicks).
+        let foldable = index > 0 || !mail.earlier.is_empty();
+        let target = self.fold_target(mail);
         // The details card needs an address to show.
         let has_details = !header.from.address.is_empty();
         div()
@@ -2195,7 +2148,8 @@ impl Nimbra {
                     .when(foldable, |d| {
                         d.cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.fold(index.checked_sub(1).unwrap_or(LATEST), true, cx)
+                                let k = index.checked_sub(1).unwrap_or(LATEST);
+                                this.fold(&target, k, true, cx)
                             }))
                     })
                     .child(if index == 0 {
@@ -2313,34 +2267,32 @@ impl Nimbra {
                             ),
                     )
                     // As close together as the toolbar's icons.
-                    .when(actions, |d| {
-                        d.child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .h(dp(HEADER_LINE))
-                                .items_center()
-                                .gap(dp(2.))
-                                .child(reply_button(
-                                    "reply",
-                                    "Reply to this message",
-                                    ComposeKind::Reply,
-                                    index * 3,
-                                ))
-                                .child(reply_button(
-                                    "reply-all",
-                                    "Reply all to this message",
-                                    ComposeKind::ReplyAll,
-                                    index * 3 + 1,
-                                ))
-                                .child(reply_button(
-                                    "forward",
-                                    "Forward this message",
-                                    ComposeKind::Forward,
-                                    index * 3 + 2,
-                                )),
-                        )
-                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .h(dp(HEADER_LINE))
+                            .items_center()
+                            .gap(dp(2.))
+                            .child(reply_button(
+                                "reply",
+                                "Reply to this message",
+                                ComposeKind::Reply,
+                                index * 3,
+                            ))
+                            .child(reply_button(
+                                "reply-all",
+                                "Reply all to this message",
+                                ComposeKind::ReplyAll,
+                                index * 3 + 1,
+                            ))
+                            .child(reply_button(
+                                "forward",
+                                "Forward this message",
+                                ComposeKind::Forward,
+                                index * 3 + 2,
+                            )),
+                    )
                     // The latest message of a snoozed thread says when it comes back.
                     .children(
                         (index == 0)
@@ -2390,9 +2342,7 @@ impl Nimbra {
                 d.child(
                     self.details_card(t, header, &card_thread, index, &person, cx)
                         .mt(dp(ORIGINAL_SIDE - 8.))
-                        .when(self.original_on(), |card| {
-                            card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))
-                        }),
+                        .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
             })
     }
@@ -3098,21 +3048,19 @@ impl Nimbra {
             })
     }
 
-    /// A message's body in the conversation: its email in its own formatting (`thread`,
-    /// the original view's key for it) when it has HTML and its web view is up, else its
-    /// text drawn natively. `index` is 0 for the latest, `k + 1` for `earlier[k]`; `gaps`
-    /// are the column's space over and under it (see `email_frame`).
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn message_text(
+    /// A message's body in the conversation: its email in its own formatting (from the
+    /// conversation's web views, in the original view) when it has HTML and its web view
+    /// is up, else its text drawn natively. `index` is 0 for the latest, `k + 1` for
+    /// `earlier[k]`; `gaps` are the column's space over and under it (see `email_frame`).
+    fn message_text(
         &self,
         t: &Theme,
-        m: &Mail,
+        conv: &Conversation,
         index: usize,
-        thread: Option<&String>,
         gaps: (f32, f32),
-        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
+        let m = conv.mail;
         let (blocks, message_id) = match index {
             0 => (&m.body[..], m.header.message_id.as_str()),
             k => {
@@ -3120,36 +3068,53 @@ impl Nimbra {
                 (&e.blocks[..], e.header.message_id.as_str())
             }
         };
-        let slot = thread.and_then(|thread| {
-            self.mail_views
-                .slot(&crate::mail_views::message_key(thread, message_id, index))
+        let slot = conv.emails.and_then(|(views, thread)| {
+            views.slot(&crate::mail_views::message_key(thread, message_id, index))
         });
         match slot {
             Some(slot) => email_frame(
                 slot,
                 ORIGINAL_SIDE,
                 gaps,
-                self.pane_lead(),
-                Some(self.fold_lead.clone()),
+                conv.lead,
+                Some(conv.fold_lead.clone()),
                 self.darkens_mail(),
-                self.folds.borrow().values().any(|fold| !fold.done),
+                self.folds_moving(),
                 t,
             ),
             None => self
-                .message_body(t, blocks, index * 1000, selectable, self.account_of(m), cx)
+                .message_body(
+                    t,
+                    blocks,
+                    index * 1000,
+                    conv.selectable,
+                    self.account_of(m),
+                    cx,
+                )
                 .pl(dp(40.)),
         }
     }
 
-    /// Opens (`folded` false) or folds `earlier[k]` of the open thread. Unless motion is
-    /// reduced, the message grows from its line or shrinks back to it (`fold_block`); a
-    /// folding message is folded once it is back to its line (`settle_folds`).
-    pub(super) fn fold(&mut self, k: usize, folded: bool, cx: &mut Context<Self>) {
-        let selected = self.selected;
-        let Some(mail) = self.mails.get(selected) else {
-            return;
-        };
-        let key = (self.thread_key(mail), k);
+    /// What opening and folding the messages of `mail` go by (`FoldTarget`).
+    pub(super) fn fold_target(&self, mail: &Mail) -> FoldTarget {
+        FoldTarget {
+            thread: self.thread_key(mail),
+            latest: mail.header.message_id.clone(),
+        }
+    }
+
+    /// Opens (`folded` false) or folds message `k` of a conversation: `earlier[k]`, or the
+    /// latest (`LATEST`). Unless motion is reduced, the message grows from its line or
+    /// shrinks back to it (`fold_block`); a folding message is folded once it is back to
+    /// its line (`settle_folds`).
+    pub(super) fn fold(
+        &mut self,
+        target: &FoldTarget,
+        k: usize,
+        folded: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let key = (target.thread.clone(), k);
         let animate = !crate::integration::display_options().reduce_motion;
         let line = self.fold_line.get();
         let now = std::time::Instant::now();
@@ -3174,12 +3139,13 @@ impl Nimbra {
                     start: now,
                     closing: true,
                     done: false,
+                    latest: target.latest.clone(),
                 },
             );
             cx.notify();
             return;
         }
-        self.set_open(selected, k, !folded);
+        self.set_open(target, k, !folded);
         if folded || !animate {
             self.folds.borrow_mut().remove(&key);
         } else {
@@ -3192,29 +3158,43 @@ impl Nimbra {
                     start: now,
                     closing: false,
                     done: false,
+                    latest: target.latest.clone(),
                 },
             );
         }
         cx.notify();
     }
 
-    /// Opens or folds message `k` of the thread in row `row`: `earlier[k]`, or the latest
-    /// (`LATEST`), which is folded by its Message-ID so that a newer message comes in open.
-    fn set_open(&mut self, row: usize, k: usize, open: bool) {
-        let Some(m) = self.mails.get_mut(row) else {
-            return;
-        };
+    /// Opens or folds message `k` of a conversation: `earlier[k]` of the thread's copy a
+    /// message window reads first (the open mailbox's, else a cached list's), or when the
+    /// app has none, its window's own (`opened_elsewhere`); or the latest (`LATEST`), which
+    /// is folded by its Message-ID so that a newer message comes in open.
+    fn set_open(&mut self, target: &FoldTarget, k: usize, open: bool) {
+        let (key, account) = &target.thread;
         if k != LATEST {
-            if let Some(e) = m.earlier.get_mut(k) {
-                e.expanded = open;
+            let shown = &self.account_id;
+            let copy = self
+                .mails
+                .iter_mut()
+                .chain(self.cache.values_mut().flatten())
+                .find(|m| {
+                    message_window::key_of(m) == *key
+                        && m.account.as_deref().unwrap_or(shown) == account
+                });
+            match copy {
+                Some(m) => {
+                    if let Some(e) = m.earlier.get_mut(k) {
+                        e.expanded = open;
+                    }
+                }
+                None => {
+                    self.opened_elsewhere
+                        .insert((target.thread.clone(), k), open);
+                }
             }
             return;
         }
-        let latest = (
-            message_window::key_of(m),
-            m.account.clone().unwrap_or_else(|| self.account_id.clone()),
-            m.header.message_id.clone(),
-        );
+        let latest = (key.clone(), account.clone(), target.latest.clone());
         if open {
             self.latest_folded.remove(&latest);
         } else {
@@ -3253,6 +3233,11 @@ impl Nimbra {
             ))
     }
 
+    /// Whether a message is opening or folding anywhere now.
+    pub(super) fn folds_moving(&self) -> bool {
+        self.folds.borrow().values().any(|fold| !fold.done)
+    }
+
     /// Folds the messages whose folding has ended (`fold_block` cannot: it only reads).
     pub(super) fn settle_folds(&mut self) {
         let done: Vec<_> = self
@@ -3260,32 +3245,40 @@ impl Nimbra {
             .borrow()
             .iter()
             .filter(|(_, f)| f.done)
-            .map(|(key, f)| (key.clone(), f.closing))
+            .map(|(key, f)| (key.clone(), f.closing, f.latest.clone()))
             .collect();
-        for (key, closing) in done {
+        for (key, closing, latest) in done {
             self.folds.borrow_mut().remove(&key);
             if !closing {
                 continue;
             }
-            let (thread, k) = &key;
-            if let Some(at) = self
-                .mails
-                .iter()
-                .position(|m| self.thread_key(m) == *thread)
-            {
-                self.set_open(at, *k, false);
-            }
+            let (thread, k) = key;
+            self.set_open(&FoldTarget { thread, latest }, k, false);
         }
     }
 
-    /// A folded earlier message: its line, which opens it on a click, and whose height is
-    /// noted for opening from and folding to.
-    fn folded_message(&self, line: Div, k: usize, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The messages of a thread the app has no copy of, opened or folded in its message
+    /// window since (`set_open`), put on that window's own copy.
+    pub(super) fn opened_elsewhere(&self, mail: &mut Mail) {
+        let thread = self.thread_key(mail);
+        reopen(mail, &thread, &self.opened_elsewhere);
+    }
+
+    /// A folded message: its line, which opens it on a click, and whose height is noted
+    /// for opening from and folding to.
+    fn folded_message(
+        &self,
+        line: Div,
+        target: &FoldTarget,
+        k: usize,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let height = self.fold_line.clone();
+        let target = target.clone();
         line.relative()
             .id(("earlier", k))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| this.fold(k, false, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.fold(&target, k, false, cx)))
             .child(
                 gpui::canvas(
                     move |bounds, _, _| height.set(f32::from(bounds.size.height)),
@@ -3302,7 +3295,14 @@ impl Nimbra {
     /// as much of it shows as it has grown to, with its `line` fading out over it, and what
     /// is under it moves along. The height follows where it is going smoothly, also when
     /// that changes on the way (its email's height arriving).
-    fn fold_block(&self, key: (ThreadKey, usize), body: Div, line: Div) -> AnyElement {
+    /// `lead` is where the conversation notes it for the emails under it (`FoldLead`).
+    fn fold_block(
+        &self,
+        key: (ThreadKey, usize),
+        body: Div,
+        line: Div,
+        lead: &FoldLead,
+    ) -> AnyElement {
         let height = self
             .fold_heights
             .borrow_mut()
@@ -3339,7 +3339,7 @@ impl Nimbra {
         } else {
             at(t + self.frame_interval.get() / FOLD_TIME) - shown
         };
-        let lead = self.fold_lead.clone();
+        let lead = lead.clone();
         let progress = if open <= line_h + 0.5 {
             0.
         } else {
@@ -3394,6 +3394,63 @@ pub(super) type FoldLead = std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>;
 pub(super) type FoldHeights =
     std::cell::RefCell<HashMap<(ThreadKey, usize), std::rc::Rc<std::cell::Cell<f32>>>>;
 
+/// A conversation where it is drawn (`Nimbra::conversation`): the main window's reading
+/// pane, or a window of its own.
+pub(super) struct Conversation<'a> {
+    /// The thread, as that place has it.
+    pub(super) mail: &'a Mail,
+    /// In the original view, the place's web views and the thread's key among them
+    /// (`message_key`); `None` in the reader.
+    pub(super) emails: Option<(&'a crate::mail_views::MailViews, &'a str)>,
+    /// Where its text is selected.
+    pub(super) selectable: &'a super::selection::Selectable,
+    /// The width the place gives it, for the subject's lines and the folded lines' text.
+    pub(super) column: f32,
+    /// The widest its column gets, centred by the place (full view, a window).
+    pub(super) widest: Option<f32>,
+    /// How far the place moves during the next frame, for its emails (`pane_lead`).
+    pub(super) lead: f32,
+    /// A message opening or folding there, for the emails under it.
+    pub(super) fold_lead: &'a FoldLead,
+}
+
+/// What opening and folding a conversation's messages go by: its thread, and its latest
+/// message's Message-ID (the latest is folded by it, so a newer one comes in open).
+#[derive(Clone)]
+pub(super) struct FoldTarget {
+    thread: ThreadKey,
+    latest: String,
+}
+
+/// The messages of a conversation as the stack shows them, top to bottom, by their place
+/// (0 the latest, `k + 1` for `earlier[k]`, which is newest first): oldest first and the
+/// latest last, or the latest first (Settings › Appearance).
+fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
+    if newest_first {
+        (0..=earlier).collect()
+    } else {
+        (1..=earlier).rev().chain([0]).collect()
+    }
+}
+
+/// Whether the message at the bottom of a conversation's stack is folded.
+fn stack_ends_folded(m: &Mail, latest_folded: bool, newest_first: bool) -> bool {
+    if newest_first {
+        m.earlier.last().is_some_and(|e| !e.expanded)
+    } else {
+        latest_folded
+    }
+}
+
+/// Opens and folds `mail`'s earlier messages as noted for its `thread`, by their place.
+fn reopen(mail: &mut Mail, thread: &ThreadKey, opened: &HashMap<(ThreadKey, usize), bool>) {
+    for (k, e) in mail.earlier.iter_mut().enumerate() {
+        if let Some(open) = opened.get(&(thread.clone(), k)) {
+            e.expanded = *open;
+        }
+    }
+}
+
 /// An earlier message opening or folding: how tall it shows (px), as `fold_block` moves it.
 pub(super) struct Fold {
     /// The height it started from, and since when (`FOLD_TIME`).
@@ -3404,6 +3461,8 @@ pub(super) struct Fold {
     closing: bool,
     /// There: `settle_folds` takes it away, and folds the message if it was folding.
     done: bool,
+    /// The thread's latest Message-ID, by which the latest is folded (`FoldTarget`).
+    latest: String,
 }
 
 /// The space before a details chip's copy button.
@@ -3702,6 +3761,49 @@ mod tests {
         // One wider than the room still gets a line of its own.
         assert_eq!(chip_lines(&[500., 10.], 100.), [1, 1]);
         assert!(chip_lines(&[], 100.).is_empty());
+    }
+
+    #[test]
+    fn a_conversation_stacks_oldest_first_unless_newest_first() {
+        // `earlier` is newest first: place 1 is the message before the latest.
+        assert_eq!(stack_order(2, false), [2, 1, 0]);
+        assert_eq!(stack_order(2, true), [0, 1, 2]);
+        assert_eq!(stack_order(0, false), [0]);
+        assert_eq!(stack_order(0, true), [0]);
+    }
+
+    #[test]
+    fn the_stack_ends_folded_as_its_bottom_message_is() {
+        let mut m = crate::data::inbox().remove(0);
+        assert_eq!(m.earlier.len(), 2);
+        // Oldest first: the latest ends it.
+        assert!(stack_ends_folded(&m, true, false));
+        assert!(!stack_ends_folded(&m, false, false));
+        // Newest first: the oldest ends it, folded until opened.
+        assert!(stack_ends_folded(&m, false, true));
+        m.earlier[1].expanded = true;
+        assert!(!stack_ends_folded(&m, true, true));
+    }
+
+    #[test]
+    fn a_window_s_own_copy_takes_the_messages_opened_there() {
+        let mut m = crate::data::inbox().remove(0);
+        let thread: ThreadKey = ("t1".into(), "a1".into());
+        let other: ThreadKey = ("t2".into(), "a1".into());
+        let opened = HashMap::from([
+            ((thread.clone(), 1), true),
+            ((other.clone(), 0), true),
+            ((thread.clone(), 7), true),
+        ]);
+        reopen(&mut m, &thread, &opened);
+        assert_eq!(
+            m.earlier.iter().map(|e| e.expanded).collect::<Vec<_>>(),
+            [false, true]
+        );
+        // Folded there again.
+        let folded = HashMap::from([((thread.clone(), 1), false)]);
+        reopen(&mut m, &thread, &folded);
+        assert!(m.earlier.iter().all(|e| !e.expanded));
     }
 
     #[test]
