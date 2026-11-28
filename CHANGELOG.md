@@ -1,5 +1,18 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Preview what you attach.** Each attachment in the composer has an eye that opens it in Quick Look, and a × that takes it off (only the × does now, not a click anywhere on it). A file carried over from a forward or a draft is downloaded first.
+- **Attachments sit above Send.** They moved to a row at the bottom of the composer, the last thing seen before sending. More than one line of them folds to the first, with an arrow to open the rest, on the same curve as a conversation's messages; open, the row stops at three and a half lines and scrolls, its edges fading into the composer, so the message and Send always keep their room.
+- **Paste without formatting.** ⇧⌘V or ⌥⇧⌘V pastes only the text in the message and in a signature. It can be changed in Settings › Shortcuts, and the ? sheet lists it.
+- **Hide Cc and Bcc again.** An arrow on the line between them folds the two fields away while both are empty.
+
+### Fixed
+- **Typing scrolls a line at a time.** Pressing Return near the bottom of a long message no longer jumps the page half a screen every few lines.
+- **The link field opens where you write.** In an empty message it opens at the top, not down by the signature, and its shadow is softer in light mode.
+- **No flash in the composer.** The message area no longer shows a light strip for a moment when it is resized.
+
 ## [0.1.12] - 2026-11-28
 
 ### New

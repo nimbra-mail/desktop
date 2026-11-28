@@ -7,6 +7,33 @@ use super::*;
 /// A point or a size, in window points.
 type Xy = (f32, f32);
 
+/// What a click on one of an attachment chip's buttons does.
+type OnClick = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
+
+/// The attachment row's fold: how tall its chips are when every line shows, as last laid
+/// out, and the open or fold under way (the height it started from, since when, and whether
+/// it is folding). The composer is drawn from `&self`, so these are cells.
+#[derive(Default)]
+pub(super) struct FilesFold {
+    full: std::cell::Cell<f32>,
+    moving: std::cell::Cell<Option<(f32, std::time::Instant, bool)>>,
+    /// Where the open row is scrolled to, for its fades.
+    scroll: gpui::ScrollHandle,
+    /// Where it was scrolled to when it began to fold (px, negative down the list): the fold
+    /// takes it back to the top on the same curve, so it settles on the first line.
+    scroll_from: std::cell::Cell<f32>,
+}
+
+/// One line of attachment chips: as tall as a chip.
+const FILES_LINE: f32 = 28.;
+
+/// The most the attachment row opens to: three lines and half of the next, which says
+/// there is more to scroll to.
+const FILES_MAX: f32 = FILES_LINE * 3.5 + 8. * 3.;
+
+/// The space over and under the attachment row's chips.
+const FILES_PAD: f32 = 12.;
+
 /// The open composer: two single-line fields and a body made of one field per line.
 pub(super) struct Composer {
     /// Tells composers apart while one is still finishing in the background.
@@ -23,6 +50,9 @@ pub(super) struct Composer {
     pub(super) suggest: Option<Suggest>,
     /// Files picked or dropped in.
     pub(super) files: Vec<mail::OutgoingFile>,
+    /// The attachment row shows every line of chips, not only the first.
+    pub(super) files_open: bool,
+    pub(super) files_fold: std::rc::Rc<FilesFold>,
     /// Files already in Gmail: attached to the draft being edited, or to the message being
     /// forwarded. Only the account they are in can read them.
     pub(super) kept: Vec<mail::Attachment>,
@@ -396,6 +426,8 @@ impl Nimbra {
             chips: Default::default(),
             suggest: None,
             files: Vec::new(),
+            files_open: false,
+            files_fold: Default::default(),
             kept: Vec::new(),
             moving_to: None,
             edits: 0,
@@ -615,6 +647,7 @@ impl Nimbra {
                 "--dim": css(t.text3),
                 "--accent": css(t.violet),
                 "--line": css(t.border_strong),
+                "--shadow": css(t.shadow),
                 "--max": if full { "860px" } else { "none" },
                 "--pad": if full { "24px" } else { "14px" },
             }));
@@ -721,6 +754,13 @@ impl Nimbra {
             EditorEvent::Save => self.save_draft(cx),
             EditorEvent::ToggleFull => self.toggle_full_compose(cx),
             EditorEvent::Dropped(paths) => self.attach_files(paths, cx),
+            // The page asks: it cannot read the clipboard itself.
+            EditorEvent::PastePlain => {
+                let text = cx.read_from_clipboard().and_then(|item| item.text());
+                if let (Some(text), Some(editor)) = (text, &self.editor) {
+                    editor.insert_plain(&text);
+                }
+            }
             EditorEvent::SignatureMenu { session, at } => {
                 if self.compose.as_ref().is_some_and(|c| c.serial == session) {
                     self.open_signature_menu(at, cx);
@@ -2764,6 +2804,56 @@ impl Nimbra {
                 }))
                 .into_any_element()
         });
+        // An arrow on the line between Cc and Bcc folds the two away again; only while both
+        // are empty, so no recipient is ever hidden.
+        let cc_empty = composer.chips[1].is_empty()
+            && composer.chips[2].is_empty()
+            && composer.cc.read(cx).text().trim().is_empty()
+            && composer.bcc.read(cx).text().trim().is_empty();
+        let cc_fold = (composer.show_cc && cc_empty).then(|| {
+            let (hover, ring, bright) = (t.hover, t.border_strong, t.text);
+            let card = if composer.full { t.surface } else { t.raised };
+            // Solid, so the line under it does not show through; the hover tint is a layer
+            // inside it, as the app's other icon buttons have theirs (`ui::icon_button`).
+            div()
+                .id("hide-cc")
+                .group("hide-cc")
+                .absolute()
+                .top(dp(-12.))
+                // The footer's side space, so it ends in line with Send (and the attachment
+                // row's arrow).
+                .right(dp(14.))
+                .size(dp(22.))
+                .rounded_full()
+                .bg(card)
+                .border_1()
+                .border_color(t.border)
+                .cursor_pointer()
+                .hover(move |s| s.border_color(ring))
+                .tooltip(tip(t.dark, "Hide Cc and Bcc", ""))
+                .child(
+                    div()
+                        .size_full()
+                        .rounded_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .group_hover("hide-cc", move |s| s.bg(hover))
+                        .child(
+                            icon("up", 12., t.text3)
+                                .group_hover("hide-cc", move |s| s.text_color(bright)),
+                        ),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(composer) = &mut this.compose {
+                        composer.show_cc = false;
+                        let to = composer.to.clone();
+                        this.pending_focus = Some(to.read(cx).focus_handle(cx));
+                        cx.notify();
+                    }
+                }))
+                .into_any_element()
+        });
         // Address suggestions float over the fields below, in a window of their own (see
         // `suggest_popup`). Under the field, only an anchor that tells it where to be.
         let mut dropdown: Option<(Field, AnyElement)> = composer.suggest.as_ref().map(|s| {
@@ -2805,17 +2895,34 @@ impl Nimbra {
                 None
             }
         };
-        // Attached files, each with a button to take it off.
-        let chip = |id: usize, name: &str, size: u64| {
+        // Attached files, each with an eye to preview it and a × to take it off.
+        let chip = |id: usize, name: &str, size: u64, preview: OnClick, remove: OnClick| {
             let hover = t.hover;
+            // Each button is a square as tall as the chip, with a line on its left in the
+            // chip's border colour.
+            let button = |key: &'static str, label: &'static str| {
+                div()
+                    .id((key, id))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h_full()
+                    .w(dp(28.))
+                    .border_l_1()
+                    .border_color(t.border)
+                    .cursor_pointer()
+                    .text_color(t.text3)
+                    .hover(move |s| s.bg(hover))
+                    .tooltip(tip(t.dark, label, ""))
+            };
             div()
                 .flex()
                 .items_center()
                 .gap(dp(6.))
+                .h(dp(28.))
                 .pl(dp(10.))
-                .pr(dp(4.))
-                .py(dp(4.))
                 .rounded(dp(8.))
+                .overflow_hidden()
                 .bg(t.hover)
                 .border_1()
                 .border_color(t.border)
@@ -2824,26 +2931,43 @@ impl Nimbra {
                 .child(meta(file_size(size), t.text3))
                 .child(
                     div()
-                        .id(("remove-file", id))
                         .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(dp(18.))
-                        .rounded(dp(5.))
-                        .cursor_pointer()
-                        .text_color(t.text3)
-                        .hover(move |s| s.bg(hover))
-                        .child("×"),
+                        .h_full()
+                        .ml(dp(4.))
+                        .child(
+                            button("preview-file", "Preview")
+                                .child(icon("eye", 13., t.text3))
+                                .on_click(preview),
+                        )
+                        .child(
+                            button("remove-file", "Remove")
+                                .child(icon("x", 13., t.text3))
+                                .on_click(remove),
+                        ),
                 )
         };
+        let attached = !composer.files.is_empty() || !composer.kept.is_empty();
         let chips: Vec<AnyElement> = composer
             .files
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                chip(i, &f.name, f.bytes.len() as u64)
-                    .id(("file-chip", i))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                chip(
+                    i,
+                    &f.name,
+                    f.bytes.len() as u64,
+                    // Read at the click, not on every frame: a file can be 25 MB.
+                    Box::new(cx.listener(move |this, _, _, cx| {
+                        let file = this
+                            .compose
+                            .as_ref()
+                            .and_then(|c| c.files.get(i))
+                            .map(|f| (f.name.clone(), f.bytes.clone()));
+                        if let Some((name, bytes)) = file {
+                            this.preview_file(name, bytes, cx)
+                        }
+                    })),
+                    Box::new(cx.listener(move |this, _, _, cx| {
                         if let Some(composer) = &mut this.compose
                             && i < composer.files.len()
                         {
@@ -2851,13 +2975,27 @@ impl Nimbra {
                             this.composer_changed(cx);
                             cx.notify();
                         }
-                    }))
-                    .into_any_element()
+                    })),
+                )
+                .into_any_element()
             })
             .chain(composer.kept.iter().enumerate().map(|(i, att)| {
-                chip(1000 + i, &att.name, att.size)
-                    .id(("kept-chip", i))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                let att_for_preview = att.clone();
+                chip(
+                    1000 + i,
+                    &att.name,
+                    att.size,
+                    // Already in the account: downloaded first, as one in received mail.
+                    Box::new(cx.listener(move |this, _, _, cx| {
+                        let account = this.compose_from();
+                        this.fetch_attachment(
+                            att_for_preview.clone(),
+                            account.as_deref(),
+                            false,
+                            cx,
+                        )
+                    })),
+                    Box::new(cx.listener(move |this, _, _, cx| {
                         if let Some(composer) = &mut this.compose
                             && i < composer.kept.len()
                         {
@@ -2865,8 +3003,9 @@ impl Nimbra {
                             this.composer_changed(cx);
                             cx.notify();
                         }
-                    }))
-                    .into_any_element()
+                    })),
+                )
+                .into_any_element()
             }))
             .collect();
         let accent = t.violet;
@@ -3136,34 +3275,18 @@ impl Nimbra {
             .when(composer.show_cc, |d| {
                 d.child(field("Cc", &composer.cc, pills(Field::Cc, cx), None, None))
                     .children(drop_for(Field::Cc))
+                    // The arrow is the Bcc row's, drawn over the line above it, so it is on
+                    // top of both rows.
                     .child(field(
                         "Bcc",
                         &composer.bcc,
                         pills(Field::Bcc, cx),
-                        None,
+                        cc_fold,
                         None,
                     ))
                     .children(drop_for(Field::Bcc))
             })
             .child(field("Subject", &composer.subject, Vec::new(), None, None))
-            .when(!chips.is_empty(), |d| {
-                d.child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .border_b_1()
-                        .border_color(t.border)
-                        .child(
-                            column(div())
-                                .flex()
-                                .flex_wrap()
-                                .gap(dp(8.))
-                                .px(dp(20.))
-                                .py(dp(10.))
-                                .children(chips),
-                        ),
-                )
-            })
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
@@ -3359,6 +3482,233 @@ impl Nimbra {
                         ),
                 )
             })
+            // The attached files, in a row over the footer with the paperclip that adds them
+            // and Send: they are the last thing seen before sending. None, no row. More
+            // than one line of them folds to the first, with an arrow to open the rest, as
+            // a conversation's messages do (same time, curve and arrow); open, the row is
+            // never taller than `FILES_MAX` and scrolls, so the message and Send always
+            // keep their room.
+            .when(attached, |d| {
+                let fold = composer.files_fold.clone();
+                let open = composer.files_open;
+                let full = fold.full.get().max(FILES_LINE);
+                let more = full > FILES_LINE + 0.5;
+                let target = if open {
+                    full.min(FILES_MAX)
+                } else {
+                    FILES_LINE
+                };
+                let (shown, turn, moving, from) = match fold.moving.get() {
+                    Some((from, start, closing)) => {
+                        let t = (start.elapsed().as_secs_f32() / FOLD_TIME).clamp(0., 1.);
+                        let eased = ease_in_out(t);
+                        if t >= 1. {
+                            fold.moving.set(None);
+                        }
+                        if closing {
+                            fold.scroll.set_offset(gpui::point(
+                                px(0.),
+                                px(fold.scroll_from.get() * (1. - eased)),
+                            ));
+                        }
+                        (
+                            from + (target - from) * eased,
+                            if closing { 1. - eased } else { eased },
+                            t < 1.,
+                            from,
+                        )
+                    }
+                    None => (target, if open { 1. } else { 0. }, false, target),
+                };
+                // The room the row takes stays at its larger height while it moves, so the
+                // message above (a web view, which follows a frame late) is resized once,
+                // not every frame: the row slides within it, against the footer.
+                let room = if moving { from.max(target) } else { target };
+                let scrolls = open && !moving && full > FILES_MAX + 0.5;
+                let noted = fold.clone();
+                let hover = t.hover;
+                let lines = div()
+                    .relative()
+                    .flex_none()
+                    .flex()
+                    .flex_wrap()
+                    .gap(dp(8.))
+                    // Inside what scrolls, so the chips pass under the lines over and
+                    // under the row rather than stopping short of them.
+                    .py(dp(FILES_PAD))
+                    .children(chips)
+                    // Notes how tall every line is, for the fold.
+                    .child(
+                        gpui::canvas(
+                            move |bounds, window, _| {
+                                // Without the room over and under the chips.
+                                let height = from_screen(bounds.size.height) - FILES_PAD * 2.;
+                                // A new height can bring or take away the arrow: draw again.
+                                if (noted.full.get() - height).abs() > 0.5 {
+                                    noted.full.set(height);
+                                    window.refresh();
+                                }
+                                if moving {
+                                    window.request_animation_frame();
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    );
+                // The edges fade into the card where there is more of the list to see, by
+                // how much more (so they come and go with the scroll, never at once): at the
+                // top once scrolled down, at the bottom until its end. Folded, the bottom one
+                // also hides the top of the next line. Solid for the outer part, so nothing
+                // shows through right at the line.
+                let scrolled = -from_screen(fold.scroll.offset().y);
+                let end = from_screen(fold.scroll.max_offset().height);
+                let top = (scrolled / FILES_PAD).clamp(0., 1.);
+                // Not scrolling, the bottom one is always there: it is the card's colour over
+                // empty space, and it must not wait for the chips to be measured, or a line
+                // dropped in shows for a frame before it.
+                let bottom = if scrolls {
+                    ((end - scrolled) / FILES_PAD).clamp(0., 1.)
+                } else {
+                    1.
+                };
+                // The colour the composer is drawn on: the floating card's, or the page's
+                // in full page and in a window of its own.
+                let card = if composer.full { t.surface } else { t.raised };
+                let clear = Hsla { a: 0., ..card };
+                let edge = |angle: f32| {
+                    gpui::linear_gradient(
+                        angle,
+                        gpui::linear_color_stop(card, 0.4),
+                        gpui::linear_color_stop(clear, 1.),
+                    )
+                };
+                // The same size whether it scrolls or not, so nothing jumps when the row
+                // starts to fold: from the line over the row to the line under it.
+                let clip = div()
+                    .relative()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .h(dp(shown + FILES_PAD * 2.))
+                    .child(
+                        div()
+                            .id("files-lines")
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .track_scroll(&fold.scroll)
+                            .map(|d| {
+                                if scrolls {
+                                    d.overflow_y_scroll()
+                                } else {
+                                    d.overflow_hidden()
+                                }
+                            })
+                            // The fades follow the scroll.
+                            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+                            .child(lines),
+                    )
+                    .when(top > 0., |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(dp(FILES_PAD))
+                                .opacity(top)
+                                .bg(edge(180.)),
+                        )
+                    })
+                    .when(bottom > 0., |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .left_0()
+                                .right_0()
+                                .h(dp(FILES_PAD))
+                                .opacity(bottom)
+                                .bg(edge(0.)),
+                        )
+                    });
+                let arrow = div()
+                    .id("files-fold")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(dp(FILES_LINE))
+                    .rounded(dp(8.))
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .tooltip(tip(
+                        t.dark,
+                        if open {
+                            "Show one line"
+                        } else {
+                            "Show every attachment"
+                        },
+                        "",
+                    ))
+                    .child(fold_arrow(turn, t.text3))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(c) = &mut this.compose {
+                            let closing = c.files_open;
+                            c.files_open = !closing;
+                            // Folding scrolls back to the top as it goes; opening starts there.
+                            let at = if closing {
+                                f32::from(c.files_fold.scroll.offset().y)
+                            } else {
+                                0.
+                            };
+                            c.files_fold.scroll_from.set(at);
+                            if !closing {
+                                c.files_fold.scroll.set_offset(gpui::point(px(0.), px(0.)));
+                            }
+                            c.files_fold.moving.set(Some((
+                                shown,
+                                std::time::Instant::now(),
+                                closing,
+                            )));
+                            cx.notify();
+                        }
+                    }));
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .justify_end()
+                        // Gives way when the composer is short (resized, Cc and Bcc open),
+                        // down to one line, so the footer always stays in the card.
+                        .flex_shrink()
+                        .min_h(dp(FILES_LINE + FILES_PAD * 2. + 1.))
+                        .overflow_hidden()
+                        .h(dp(room + FILES_PAD * 2. + 1.))
+                        .child(
+                            div()
+                                .flex_none()
+                                .flex()
+                                .justify_center()
+                                .border_t_1()
+                                .border_color(t.border)
+                                .child(
+                                    column(div())
+                                        .flex()
+                                        .items_start()
+                                        .gap(dp(8.))
+                                        .pl(dp(20.))
+                                        // The footer's, so the arrow ends in line with Send.
+                                        .pr(dp(14.))
+                                        .child(clip)
+                                        .when(more || open, |d| d.child(arrow.mt(dp(FILES_PAD)))),
+                                ),
+                        ),
+                )
+            })
             .child(
                 div()
                     .flex()
@@ -3397,6 +3747,8 @@ impl Nimbra {
                                         None if self.connection.is_none() => {
                                             "Sample mode: nothing is sent.".into()
                                         }
+                                        // The row above says what is attached.
+                                        None if attached => "".into(),
                                         None => "Drop files here to attach them.".into(),
                                     }),
                             )

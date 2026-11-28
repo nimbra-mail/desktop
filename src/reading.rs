@@ -107,6 +107,16 @@ fn account_previews(root: &std::path::Path, account: &str) -> Option<std::path::
 }
 
 /// A private temporary folder for one Quick Look preview of `account`'s mail.
+/// Opens a file in Quick Look, the system's preview: nothing else is opened.
+fn quick_look(path: &std::path::Path) {
+    let _ = std::process::Command::new("/usr/bin/qlmanage")
+        .arg("-p")
+        .arg(path)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+}
+
 pub(super) fn preview_dir(account: &str) -> anyhow::Result<std::path::PathBuf> {
     previews_in(&previews_root(), account)
 }
@@ -588,10 +598,39 @@ impl Nimbra {
         }
     }
 
+    /// Shows a file being attached to a message with Quick Look, from the account's private
+    /// preview folder, as an attachment in received mail is.
+    pub(super) fn preview_file(&mut self, name: String, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        let account = self
+            .compose_from()
+            .unwrap_or_else(|| self.account_id.clone());
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    save_new(
+                        &preview_dir(&account)?,
+                        &mail::safe_file_name(&name),
+                        &bytes,
+                    )
+                })
+                .await;
+            this.update(cx, |this, cx| match result {
+                Ok(path) => quick_look(&path),
+                Err(error) => {
+                    this.notice = Some(format!("Could not preview the file: {error}").into());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Downloads an attachment, then either previews it with Quick Look (from a private
     /// temporary folder) or saves it to Downloads and shows it in Finder. Nothing is opened
     /// with another app automatically.
-    fn fetch_attachment(
+    pub(super) fn fetch_attachment(
         &mut self,
         att: mail::Attachment,
         account: Option<&str>,
@@ -627,17 +666,16 @@ impl Nimbra {
                 this.attachment_busy.remove(&key);
                 match result {
                     Ok(path) => {
-                        let tool = if save {
-                            ("/usr/bin/open", "-R")
+                        if save {
+                            let _ = std::process::Command::new("/usr/bin/open")
+                                .arg("-R")
+                                .arg(&path)
+                                .stdout(std::process::Stdio::null())
+                                .stderr(std::process::Stdio::null())
+                                .spawn();
                         } else {
-                            ("/usr/bin/qlmanage", "-p")
-                        };
-                        let _ = std::process::Command::new(tool.0)
-                            .arg(tool.1)
-                            .arg(&path)
-                            .stdout(std::process::Stdio::null())
-                            .stderr(std::process::Stdio::null())
-                            .spawn();
+                            quick_look(&path);
+                        }
                         if save {
                             // A check mark on the attachment for a moment (Finder also shows it).
                             this.attachment_saved
@@ -3347,11 +3385,11 @@ const COPY_ROOM: f32 = COPY_GAP + 12.;
 const COPY_TIME: f32 = 0.15;
 
 /// How long a message takes to open or fold (seconds).
-const FOLD_TIME: f32 = 0.28;
+pub(super) const FOLD_TIME: f32 = 0.28;
 
 /// A foldable message's arrow, after its time: down when folded, turned up (by `turn`, 0
 /// to 1) as it opens.
-fn fold_arrow(turn: f32, color: Hsla) -> gpui::Svg {
+pub(super) fn fold_arrow(turn: f32, color: Hsla) -> gpui::Svg {
     icon("down", 14., color).with_transformation(Transformation::rotate(gpui::radians(
         turn * std::f32::consts::PI,
     )))
@@ -3361,7 +3399,7 @@ fn fold_arrow(turn: f32, color: Hsla) -> gpui::Svg {
 pub(super) const LATEST: usize = usize::MAX;
 
 /// Slow out, slow in (cubic): no jump at the start, none at the end.
-fn ease_in_out(t: f32) -> f32 {
+pub(super) fn ease_in_out(t: f32) -> f32 {
     if t < 0.5 {
         4. * t * t * t
     } else {

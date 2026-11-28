@@ -403,6 +403,14 @@ pub static TABLE: &[Shortcut] = {
             boxed::<gpui::NoAction>,
         ),
         s(
+            "paste-plain",
+            "Paste without formatting",
+            Writing,
+            &["cmd-shift-v", "alt-cmd-shift-v", "ctrl-shift-v"],
+            E,
+            boxed::<gpui::NoAction>,
+        ),
+        s(
             "focus-search",
             "Search",
             App,
@@ -643,6 +651,7 @@ pub fn editor_keys() -> serde_json::Value {
         "italic": of("italic"),
         "underline": of("underline"),
         "link": of("link"),
+        "plain": of("paste-plain"),
     })
 }
 
@@ -1004,6 +1013,9 @@ mod tests {
         ("ctrl-u", Some("Editor"), "zed::NoAction"),
         ("cmd-k", Some("Editor"), "zed::NoAction"),
         ("ctrl-k", Some("Editor"), "zed::NoAction"),
+        ("cmd-shift-v", Some("Editor"), "zed::NoAction"),
+        ("alt-cmd-shift-v", Some("Editor"), "zed::NoAction"),
+        ("ctrl-shift-v", Some("Editor"), "zed::NoAction"),
         ("/", M, "FocusSearch"),
         ("cmd-f", Some("Mail"), "FocusSearch"),
         ("ctrl-f", Some("Mail"), "FocusSearch"),

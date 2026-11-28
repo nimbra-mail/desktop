@@ -2381,6 +2381,7 @@ impl SettingsWindow {
                 "--dim": css(t.text3),
                 "--accent": css(t.violet),
                 "--line": css(t.border_strong),
+                "--shadow": css(t.shadow),
                 "--max": "none",
                 "--pad": "12px",
             }));
@@ -2456,6 +2457,13 @@ impl SettingsWindow {
                     let html = crate::signature::clean(&text);
                     self.sig_source = Some((id.clone(), text));
                     self.change_signature(&id, cx, |s| s.html = html);
+                }
+            }
+            // The page asks: it cannot read the clipboard itself.
+            EditorEvent::PastePlain => {
+                let text = cx.read_from_clipboard().and_then(|item| item.text());
+                if let (Some(text), Some(editor)) = (text, &self.sig_editor) {
+                    editor.insert_plain(&text);
                 }
             }
             EditorEvent::Focused => {

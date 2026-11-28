@@ -44,6 +44,8 @@ pub enum EditorEvent {
     Send,
     Save,
     ToggleFull,
+    /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
+    PastePlain,
     /// Files dropped on the editor, to attach.
     Dropped(Vec<PathBuf>),
     /// The handle above the signature was clicked: `at` is the handle's bottom left in the
@@ -131,6 +133,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "send" => EditorEvent::Send,
             "save" => EditorEvent::Save,
             "full" => EditorEvent::ToggleFull,
+            "plain" => EditorEvent::PastePlain,
             _ => return None,
         },
         Raw::Sig { s, x, y } => {
@@ -184,6 +187,10 @@ mod platform {
                 .with_incognito(true)
                 .with_devtools(false)
                 .with_visible(false)
+                // No page colour of WebKit's own: where the page has not painted yet (the
+                // strip a resize uncovers, for a frame) the composer's card shows through,
+                // which is the page's colour, instead of a light flash.
+                .with_transparent(true)
                 .with_ipc_handler(move |request| {
                     if let Some(event) = parse(request.body()) {
                         let _ = events.unbounded_send(event);
@@ -252,6 +259,11 @@ mod platform {
         /// What the empty editor says.
         pub fn placeholder(&self, text: &str) {
             self.call("placeholder", &[text.into()]);
+        }
+
+        /// Inserts `text` at the cursor as plain text, with no formatting.
+        pub fn insert_plain(&self, text: &str) {
+            self.call("insertPlain", &[text.into()]);
         }
 
         /// One of the page's formatting commands ("bold", "link", …).
@@ -324,6 +336,7 @@ mod platform {
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
+        pub fn insert_plain(&self, _: &str) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn focus(&self) {}
         pub fn blur(&self) {}

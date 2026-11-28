@@ -29,6 +29,7 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 | `C` / `R` | Compose a new message / reply to the open thread |
 | `⌘↵` | Send (in the composer) |
 | `⌘⇧F` | Full-page composer on or off |
+| `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the composer) |
 | `⌫` or `⌘⌫` | Move to trash |
 | `⌘⇧L` | Toggle light and dark |
 | `⌘B` | Show or hide the sidebar (hidden, it floats in when the pointer reaches the window's left edge) |

@@ -397,6 +397,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "Bold, italic, underline",
             ),
             (&[a("link")], "Add a link (in a message)"),
+            (&[a("paste-plain")], "Paste without formatting"),
             (&[a("undo")], "Undo send"),
         ],
     ),
