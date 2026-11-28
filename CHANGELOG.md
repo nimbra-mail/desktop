@@ -21,6 +21,8 @@
 - **The loading screen matches the list.** All and Unread show while mail loads as they do once it has, with their icons.
 - **Edit draft sits evenly.** The button has the same space on either side in the toolbar.
 - **The sidebar's top lines up.** Reload ends in line with the search field, and the search field starts on the line under the toolbars beside it.
+- **The open mailbox stands out.** Its row in the sidebar has the accent's tint, with its icon and count in the accent; account counts are plain numbers in line with the others.
+- **Done has no count.** What is done needs nothing more from you.
 
 ## [0.1.12] - 2026-11-28
 

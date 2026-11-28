@@ -747,7 +747,9 @@ impl Nimbra {
                                     cx,
                                 )),
                         )
-                        .children(count.map(|n| count_pill(t, n, shown)))
+                        // As every other row's count (All inboxes, the mailboxes): the
+                        // number alone, ending where theirs do.
+                        .children(count.map(|n| mono(n, if shown { t.violet } else { t.text3 })))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if id == this.account_id {
                                 this.select_mailbox(View::Inbox, cx);
@@ -877,10 +879,8 @@ impl Nimbra {
                 View::Reminders => ("bell", fake("2")),
                 View::Drafts => ("draft", if demo { fake("1") } else { drafts.clone() }),
                 View::Sent => ("send", None),
-                View::Done => (
-                    "done",
-                    (!self.history.is_empty()).then(|| self.history.len().to_string()),
-                ),
+                // Done is done: nothing there waits for you, so no count.
+                View::Done => ("done", None),
                 View::AllMail => ("archive", None),
                 View::Spam => ("ban", None),
                 View::Trash => ("trash", None),
@@ -888,7 +888,7 @@ impl Nimbra {
             }
         };
         let look = |view: View| -> (&'static str, Option<String>) {
-            // Every account's: summed over the accounts (Done is this Mac's, as it is).
+            // Every account's: summed over the accounts (Done has none).
             if view.is_every() && view.base() != View::Done {
                 let (icon_name, _) = look_own(view.base());
                 return (icon_name, self.every_count(view));
@@ -1653,7 +1653,7 @@ pub(super) fn nav(
         .child(icon(
             name,
             16.,
-            tint.unwrap_or(if selected { t.text } else { t.text2 }),
+            tint.unwrap_or(if selected { t.violet } else { t.text2 }),
         ))
         .child(
             div()
@@ -1661,8 +1661,8 @@ pub(super) fn nav(
                 .text_color(if selected { t.text } else { t.text2 })
                 .child(label.to_string()),
         )
-        // Not violet, nor is the icon: on glass over a bright desktop it cannot be seen.
-        .children(count.map(|n| mono(n, if selected { t.text } else { t.text3 })))
+        // The open one's icon and count in the accent, on its tint (the Figma kit's NavItem).
+        .children(count.map(|n| mono(n, if selected { t.violet } else { t.text3 })))
 }
 
 /// Laid over a row: once `armed`, scrolls `handle` so the row is in view, at least `top`
@@ -1700,32 +1700,17 @@ pub(super) fn reveal(
 
 /// What is behind the sidebar's open row.
 pub(super) fn active_pill(t: &Theme) -> impl IntoElement {
-    crate::erase::glass(NAV_RADIUS, t.sidebar, t.glass, t.glass_opacity)
+    // The accent's tint (Figma's `surface/selected`) at the sidebar's own see-through, so
+    // the desktop's blur still shows behind it.
+    crate::erase::glass(NAV_RADIUS, t.sidebar, t.selected, t.sidebar.a)
 }
 
 /// An account row's unread count, on a small pill.
-fn count_pill(t: &Theme, count: String, shown: bool) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .h(dp(18.))
-        .px(dp(COUNT_PAD))
-        .rounded_full()
-        .bg(if shown { t.selected } else { t.hover })
-        .child(meta(count, if shown { t.text } else { t.text2 }))
-}
-
-/// Space each side of a count on its pill.
-const COUNT_PAD: f32 = 6.;
-
 /// The room an account row has for its address: the sidebar, less its padding, the
-/// avatar, the gaps and the count's pill.
+/// avatar, the gaps and the count.
 fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
-    let pill = count.map_or(0., |n| {
-        text_width(n, 12., crate::theme::SANS, cx) + 2. * COUNT_PAD + 10.
-    });
-    sidebar - 2. * 12. - 2. * 10. - 18. - 10. - pill
+    let count = count.map_or(0., |n| text_width(n, 11., crate::theme::MONO, cx) + 10.);
+    sidebar - 2. * 12. - 2. * 10. - 18. - 10. - count
 }
 
 /// The text, cut with "…" so that it fits `room` (13 pt, the sidebar's size).
