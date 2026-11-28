@@ -25,6 +25,7 @@
 - **The open mailbox stands out.** Its row in the sidebar has the accent's tint, with its icon and count in the accent; account counts are plain numbers in line with the others.
 - **Done has no count.** What is done needs nothing more from you.
 - **Toolbars keep their edges.** The reading toolbar and a conversation's own window drop their actions' words as soon as they no longer fit, so the last icon never touches the edge.
+- **Actions in a conversation's own window find it.** A conversation from the first Google account, opened in its own window while another account is shown, no longer says it is not in the open mailbox when you star, label, move or open its menu.
 - **Confirmations fit their message.** A dialog such as Delete label is wide enough for its sentence on one line.
 
 ## [0.1.12] - 2026-11-28
