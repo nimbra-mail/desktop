@@ -112,6 +112,9 @@ impl Nimbra {
                             )
                             .into(),
                         );
+                        for (id, account) in &ids {
+                            this.forget_kept(account, id, cx);
+                        }
                         this.persist(cx);
                     }
                     Err((_, account, error)) => {

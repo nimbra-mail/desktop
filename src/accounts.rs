@@ -450,6 +450,7 @@ impl Nimbra {
         let Some(client) = self.others.get(&account).cloned() else {
             return;
         };
+        let window = super::kept::window_of(&self.settings);
         cx.spawn(async move |this, cx| {
             let key = account.clone();
             let opened = cx
@@ -463,10 +464,11 @@ impl Nimbra {
                     let snoozed: Vec<Snooze> =
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
                     let inbox_empty = crate::store::Store::saved_empty(&key, &record(View::Inbox));
-                    anyhow::Ok((store, waiting, snoozed, inbox_empty))
+                    let db = Self::open_db(&store, window);
+                    anyhow::Ok((store, waiting, snoozed, inbox_empty, db))
                 })
                 .await;
-            let Ok((store, waiting, snoozed, inbox_empty)) = opened else {
+            let Ok((store, waiting, snoozed, inbox_empty, db)) = opened else {
                 return;
             };
             this.update(cx, |this, cx| {
@@ -476,6 +478,9 @@ impl Nimbra {
                         this.away_waiting.insert(account.clone());
                     }
                     this.other_stores.insert(account.clone(), store);
+                    if let Some(db) = db {
+                        this.db_opened(account.clone(), db, cx);
+                    }
                     // What this app saved since, if anything, knows better.
                     this.inboxes_saved_empty
                         .entry(account.clone())
@@ -1080,6 +1085,10 @@ impl Nimbra {
         if let Some(store) = &self.store {
             store.clear_soon();
         }
+        // The mail database too, through its writer: what is read after it finds it empty.
+        if let Some(db) = self.db_of(&self.account_id) {
+            db.clear_soon();
+        }
         self.cache.clear();
         self.synced_to.clear();
         self.notify_from = None;
@@ -1130,6 +1139,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         nimbra_core::accounts::remove(&mut self.settings, &account);
+        self.forget_db(&account);
         self.others.remove(&account);
         self.forget_photo(&account);
         self.other_stores.remove(&account);
@@ -1179,6 +1189,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.forget_db(&account);
         self.others.remove(&account);
         self.forget_photo(&account);
         self.other_stores.remove(&account);

@@ -207,6 +207,8 @@ impl Nimbra {
         self.finder_gen += 1;
         let generation = self.finder_gen;
         self.finder_hits = self.local_hits(&query, generation, cx);
+        // Then the mail kept on this Mac, older than what is in memory, offline too.
+        self.kept_hits(&query, generation, cx);
         self.finder_scroll.scroll_to_item(0);
         self.finder_sel = if self.finder_hits.is_empty() { 0 } else { 1 };
         self.finder_loading = false;

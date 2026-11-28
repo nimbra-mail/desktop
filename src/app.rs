@@ -64,6 +64,9 @@ mod accounts;
 #[path = "mailbox.rs"]
 mod mailbox;
 
+#[path = "kept.rs"]
+mod kept;
+
 #[path = "finder.rs"]
 mod finder;
 use finder::*;
@@ -376,6 +379,17 @@ pub struct Nimbra {
     /// The connected accounts' stores that are not the shown one's: what All inboxes does
     /// to their mail is kept in them.
     other_stores: HashMap<String, Arc<crate::store::Store>>,
+    /// Each signed-in account's mail kept on this Mac (`kept.rs`), by account id, once
+    /// its database is open (the shown account's too).
+    dbs: HashMap<String, Arc<nimbra_core::mailstore::MailStore>>,
+    /// The background fill of each account's older mail, while it runs.
+    fills: HashMap<String, nimbra_core::mailstore::Backfill>,
+    /// A mailbox was checked from the kept mail this session: the fills may start.
+    fill_ready: bool,
+    /// Page loads in a row that failed (`page_failed`), tried again quietly at first.
+    page_failures: u32,
+    /// Background checks in a row the server asked to slow down (`check_failed`).
+    check_failures: u32,
     /// The accounts not shown that have changes waiting for a connection.
     away_waiting: HashSet<String>,
     /// Whether each account's saved Inbox is empty, as last saved here.
@@ -953,6 +967,11 @@ impl Nimbra {
             all_next: HashMap::new(),
             shifted: HashSet::new(),
             other_stores: HashMap::new(),
+            dbs: HashMap::new(),
+            fills: HashMap::new(),
+            fill_ready: false,
+            page_failures: 0,
+            check_failures: 0,
             away_waiting: HashSet::new(),
             inboxes_saved_empty: HashMap::new(),
             keychain: Underway::default(),
@@ -1440,6 +1459,7 @@ impl Nimbra {
             .detach();
         this.watch_for_mail(cx);
         this.watch_other_accounts(cx);
+        this.watch_upkeep(cx);
         this.watch_system(cx);
         // Every way out: ⌘Q, the Dock, logging out.
         cx.on_app_quit(|this, cx| {
@@ -2103,6 +2123,7 @@ impl Nimbra {
             self.next_pages.clear();
             self.forget_checked();
             let account = self.account_id.clone();
+            self.forget_db(&account);
             std::thread::spawn(move || {
                 crate::store::wipe(&account);
                 forget_previews(&account);
@@ -2779,19 +2800,20 @@ impl Render for Nimbra {
             })
             .detach();
         }
-        // Infinite list: the next page starts loading as the end of the list comes near
-        // (or straight away when the list does not fill the pane yet).
+        // Infinite list: the next page starts loading a few screens before the end of the
+        // list (or straight away when the list does not fill the pane yet), and one page is
+        // kept ahead: a page that lands within that reach asks for the next one. A check
+        // running meanwhile does not hold it up (`load_more` drops a page it outdated).
         if self.more().is_some()
             && !self.loading_more
-            && !self.fetching()
-            && (self.near_list_end() || self.next_page_coming())
+            && (!self.list_laid_out() || self.near_list_end() || self.next_page_coming())
         {
-            // Asked again once this frame is laid out: until then a list that has just
-            // arrived has no height, and each first listing fetched its second page too.
+            // Decided once this frame is laid out: until then a list that has just arrived
+            // has no height, and it would look as if its end were in view.
             let this = cx.weak_entity();
             window.on_next_frame(move |_, cx| {
                 this.update(cx, |this, cx| {
-                    if !this.fetching() && (this.near_list_end() || this.next_page_coming()) {
+                    if this.near_list_end() || this.next_page_coming() {
                         this.load_more(cx);
                     }
                 })

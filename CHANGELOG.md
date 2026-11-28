@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### New
+- **Your mail, kept on this Mac.** Every mailbox opens from an encrypted store on this Mac, at once and offline too, with no limit of a few hundred threads: scrolling reads it, and asks the server only past what it holds, so loading more goes on where it left off after a restart. What changes elsewhere (read, starred, moved, labelled or deleted on another device) changes every mailbox here at the next check. A conversation opened once opens again without the network, and search finds kept mail offline before the server answers.
+- **Keep mail on this Mac for.** A new row in Settings › Privacy & Security chooses how far back mail is kept: 3 months, 6 months, 1 year (the default), 2 years, 5 years or everything. Older mail fills in quietly in the background, paused while a page loads or a message is sent, and the row says how far it has come. Mail older than the window and the messages of conversations not opened for a while (past 1 GB) are let go each day; signing out removes it all.
 - **Preview what you attach.** Each attachment in the composer has an eye that opens it in Quick Look, and a × that takes it off (only the × does now, not a click anywhere on it). A file carried over from a forward or a draft is downloaded first.
 - **Attachments sit above Send.** They moved to a row at the bottom of the composer, the last thing seen before sending. More than one line of them folds to the first, with an arrow to open the rest, on the same curve as a conversation's messages; open, the row stops at three and a half lines and scrolls, its edges fading into the composer, so the message and Send always keep their room.
 - **Paste without formatting.** ⇧⌘V or ⌥⇧⌘V pastes only the text in the message and in a signature. It can be changed in Settings › Shortcuts, and the ? sheet lists it.
@@ -15,6 +17,7 @@
 - **More in a conversation's own window.** Its toolbar has Star, Label, Move to and More, as the main window's does. Done, Trash and Star work there even while the main window shows another mailbox.
 
 ### Fixed
+- **Scrolling keeps ahead of the list.** The next page of a mailbox starts loading two and a half screens before its end, and one page stays ready below what you see, so a steady scroll no longer stops at the bottom to wait. Measured on a real Gmail account: a page that used to take 2.7 to 3.0 seconds now comes from the store in a few milliseconds, or in 0.24 to 1.3 seconds from the server past what is kept, and it is usually there before you reach it. A check for new mail running in the background no longer holds the next page back.
 - **A conversation in its own window reads as in the reading pane.** Earlier messages fold to their lines and open again with the same motion, each open message has its own Reply, Reply all and Forward, and the text, emails and attachments sit as they do in the pane.
 - **Typing scrolls a line at a time.** Pressing Return near the bottom of a long message no longer jumps the page half a screen every few lines.
 - **The link field opens where you write.** In an empty message it opens at the top, not down by the signature, and its shadow is softer in light mode.

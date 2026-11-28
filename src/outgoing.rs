@@ -554,6 +554,7 @@ impl Nimbra {
             eprintln!("nimbra: the settings may not be saved");
         }
         let at_least = std::time::Instant::now() + Duration::from_secs(5);
+        self.close_kept(deadline.max(at_least));
         if !crate::store::flush(deadline.max(at_least)) {
             eprintln!("nimbra: some of the mail store may not be saved");
         }
