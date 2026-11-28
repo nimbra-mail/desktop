@@ -2304,7 +2304,10 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
         return text.to_string();
     }
     let system = cx.text_system();
-    let font_id = system.resolve_font(&gpui::font(crate::theme::SERIF));
+    let font_id = system.resolve_font(&gpui::Font {
+        weight: SUBJECT_WEIGHT,
+        ..gpui::font(crate::theme::SANS)
+    });
     let measure = |s: &str| -> f32 {
         s.chars()
             .map(|c| {
@@ -2348,7 +2351,9 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
             lo = mid;
         }
     }
-    let starts = fill(hi);
+    // Not quite that narrow: lines fill at least four fifths of the room, so a long title
+    // reads wide rather than as a tall block.
+    let starts = fill(hi.max(limit * 0.8));
     let mut out = String::with_capacity(text.len());
     for (i, word) in words.iter().enumerate() {
         if i > 0 {
@@ -2357,6 +2362,25 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
         out.push_str(word);
     }
     out
+}
+
+/// An open email's subject: Geist in semibold, its lines balanced by `balance_title`.
+fn subject_title(text: &str, size: f32, color: Hsla) -> Div {
+    div()
+        .font_family(crate::theme::SANS)
+        .font_weight(SUBJECT_WEIGHT)
+        .text_size(dp(size))
+        .line_height(dp(subject_line(size)))
+        .text_color(color)
+        .child(text.to_string())
+}
+
+/// The weight of an open email's subject (`subject_title`).
+const SUBJECT_WEIGHT: FontWeight = FontWeight::SEMIBOLD;
+
+/// The height of a line of an open email's subject at `size`.
+fn subject_line(size: f32) -> f32 {
+    (size * 1.25).round()
 }
 
 fn serif(text: &str, size: f32, color: Hsla) -> Div {

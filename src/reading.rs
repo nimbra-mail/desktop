@@ -1849,11 +1849,15 @@ impl Nimbra {
             }))
             .children(over)
             .child(if original {
-                self.subject_row(t, m, 26., column - 2. * ORIGINAL_SIDE, cx)
+                // As much space under the subject as over it (the column's 16pt top), to
+                // the eye: GPUI sets Geist a point lower in its line than the font's metrics
+                // say, so a point more goes under it.
+                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, cx)
+                    .pb(dp(16. - ORIGINAL_GAP + 1.))
             } else {
-                self.subject_row(t, m, 38., column - 2. * READER_SIDE, cx)
+                self.subject_row(t, m, 24., column - 2. * READER_SIDE, cx)
             })
-            .child(self.thread_banners(t, m, cx))
+            .children(self.thread_banners(t, m, cx))
             .children(under)
             // A conversation's messages, each under a line, oldest first and the latest
             // last (or the latest first, Settings › Appearance), which fold to their lines
@@ -2932,7 +2936,14 @@ impl Nimbra {
     }
 
     /// The thread's labels, and the Trash and Spam notes, when they apply.
-    pub(super) fn thread_banners(&self, t: &Theme, mail: &Mail, cx: &mut Context<Self>) -> Div {
+    /// The thread's labels and its Trash or Spam notice, under the subject; nothing when it
+    /// has none, so the column's gap is not taken twice under the subject.
+    pub(super) fn thread_banners(
+        &self,
+        t: &Theme,
+        mail: &Mail,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
         // Labels are gathered from every message in the thread, so one deleted (or spam)
         // message would mark the whole conversation. Like Gmail, only a conversation that is
         // in that mailbox (or no longer in the inbox) gets the banner.
@@ -2952,9 +2963,12 @@ impl Nimbra {
         } else {
             Vec::new()
         };
+        if labels.is_empty() && !trash && !spam {
+            return None;
+        }
         let thread = (key, account);
         let (restore, not_spam) = (thread.clone(), thread.clone());
-        div()
+        let banners = div()
             .flex()
             .flex_col()
             .gap(dp(10.))
@@ -3069,7 +3083,8 @@ impl Nimbra {
                                 })),
                         ),
                 )
-            })
+            });
+        Some(banners)
     }
 
     /// A thread's subject, with Unsubscribe at its top right when it is from a mailing list.
@@ -3091,9 +3106,10 @@ impl Nimbra {
         let account = mail.account.clone();
         div()
             .flex()
-            .items_start()
+            // The button sits in the middle of the subject, however many lines it takes.
+            .items_center()
             .gap(dp(GAP))
-            .child(serif(&title, size, t.text).flex_1().min_w(dp(0.)))
+            .child(subject_title(&title, size, t.text).flex_1().min_w(dp(0.)))
             .when_some(link, |d, link| {
                 // Where it goes is the sender's choice, so the tooltip says.
                 let hint = match url::Url::parse(&link).ok() {
@@ -3109,8 +3125,6 @@ impl Nimbra {
                         .justify_center()
                         .w(dp(BUTTON_W))
                         .h(dp(BUTTON_H))
-                        // Centred on the subject's first line.
-                        .mt(dp(((size * 1.14).round() - BUTTON_H) / 2.))
                         .press_soft()
                         .tooltip(tip(t.dark, hint, ""))
                         .on_click(cx.listener(move |this, _, window, cx| {

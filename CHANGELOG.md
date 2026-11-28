@@ -25,6 +25,7 @@
 - **The open mailbox stands out.** Its row in the sidebar has the accent's tint, with its icon and count in the accent; account counts are plain numbers in line with the others.
 - **Done has no count.** What is done needs nothing more from you.
 - **Toolbars keep their edges.** The reading toolbar and a conversation's own window drop their actions' words as soon as they no longer fit, so the last icon never touches the edge.
+- **Subjects in Geist.** An open email's subject is set in Geist semibold, on screen and on the printed page, in lines that use more of the width, with as much space under it as over it and Unsubscribe centred beside it. Emails that choose no font of their own show in Geist too.
 - **Actions in a conversation's own window find it.** A conversation from the first Google account, opened in its own window while another account is shown, no longer says it is not in the open mailbox when you star, label, move or open its menu.
 - **Confirmations fit their message.** A dialog such as Delete label is wide enough for its sentence on one line.
 
