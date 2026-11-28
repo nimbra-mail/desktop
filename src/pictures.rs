@@ -213,6 +213,14 @@ impl Lookup for Kept {
     }
 }
 
+/// The sources the engine asks only for mail that passed DMARC, as `avatars` does.
+fn needs_pass(source: Source) -> bool {
+    matches!(
+        source,
+        Source::Business | Source::Gravatar | Source::Website
+    )
+}
+
 /// Sample data asks nothing of the network or of the real store: none, or the pictures in a
 /// folder (`NIMBRA_PICTURES`, for screenshots), as `<folder>/<source id>/<address>.png`.
 pub(super) struct Sample(pub(super) Option<std::path::PathBuf>);
@@ -227,9 +235,7 @@ impl Lookup for Sample {
         }
         sources
             .iter()
-            .filter(|source| {
-                **source != Source::Business || face.authenticity == Authenticity::Pass
-            })
+            .filter(|source| face.authenticity == Authenticity::Pass || !needs_pass(**source))
             .find_map(|&source| {
                 let file = folder
                     .join(source.id())
@@ -1011,12 +1017,12 @@ mod tests {
         };
         let both = [Source::Business, Source::Gravatar];
         assert_eq!(ask(Authenticity::Pass, &both), Some(Source::Business));
-        assert_eq!(ask(Authenticity::Unknown, &both), Some(Source::Gravatar));
+        assert_eq!(ask(Authenticity::Unknown, &both), None);
         assert_eq!(ask(Authenticity::Fail, &both), None);
         assert_eq!(ask(Authenticity::Pass, &[]), None);
         let outside = AvatarRequest {
             address: "../gravatar/hi@shop.example".into(),
-            authenticity: Authenticity::Unknown,
+            authenticity: Authenticity::Pass,
             pixels: PIXELS,
         };
         assert!(sample.stored(&[Source::Gravatar], &outside).is_none());

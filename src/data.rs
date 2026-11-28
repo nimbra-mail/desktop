@@ -290,18 +290,22 @@ pub fn inbox() -> Vec<Mail> {
         let (address, authenticity) = sample_sender(&m.sender);
         m.sender_address = address.into();
         m.authenticity = authenticity;
+        if m.header.from.address == address {
+            m.header.authenticity = authenticity;
+        }
     }
     mails
 }
 
-/// Who each sample thread is from, for their picture: the companies' mail passes DMARC.
+/// Who each sample thread is from, for their picture: the companies' mail and that of the
+/// people with a Gravatar passes DMARC.
 fn sample_sender(name: &str) -> (&'static str, mail::Authenticity) {
     use mail::Authenticity::{Pass, Unknown};
     match name {
-        "Mira Kovač" => ("mira@northwind.studio", Unknown),
-        "Jonah Reyes" => ("jonah@northwind.studio", Unknown),
+        "Mira Kovač" => ("mira@northwind.studio", Pass),
+        "Jonah Reyes" => ("jonah@northwind.studio", Pass),
         "Ana Petrović" => ("ana@example.com", Unknown),
-        "Elena Brooks" => ("elena@example.com", Unknown),
+        "Elena Brooks" => ("elena@example.com", Pass),
         "Daniel Osei" => ("daniel@example.com", Unknown),
         "Stripe" => ("payouts@stripe.example", Pass),
         "Linear" => ("notifications@linear.example", Pass),
