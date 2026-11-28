@@ -33,7 +33,7 @@
 /// subject and sender above it have (in line with the toolbar's first icon), whatever margins the email sets (many set none, and
 /// their content would touch the edges). It is the page's padding, so the email's own
 /// background still fills the view (a body's background spreads to the whole page).
-const DEFAULTS: &str = ":where(html){font:14px/1.5 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}\
+const DEFAULTS: &str = ":where(html){font:14px/1.5 Geist,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}\
 html{padding:20px!important}body{margin:0!important}:where(body){display:flow-root}\
 :where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}";
 
@@ -64,11 +64,41 @@ pub fn document(body: &str, images: bool) -> String {
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
-         img-src {img}; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">\
+         img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
+         base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
-         <style>{DEFAULTS}</style>{}",
+         <style>{}</style><style>{DEFAULTS}</style>{}",
+        geist(),
         without_links(body)
     )
+}
+
+/// One of the app's fonts as an `@font-face` rule with a `data:` source: a web view cannot
+/// see the fonts the app registers, and its pages load nothing from outside.
+pub(crate) fn font_face(family: &str, weight: &str, bytes: &[u8]) -> String {
+    use base64::Engine as _;
+    format!(
+        "@font-face{{font-family:'{family}';font-weight:{weight};font-style:normal;\
+         src:url(data:font/ttf;base64,{}) format('truetype')}}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
+}
+
+/// Geist for emails that choose no font of their own (`DEFAULTS`): regular, and semibold
+/// for anything bolder (as the message editor has it), made once.
+fn geist() -> &'static str {
+    static FACES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    FACES.get_or_init(|| {
+        font_face(
+            "Geist",
+            "100 500",
+            include_bytes!("../assets/fonts/Geist-Regular.ttf"),
+        ) + &font_face(
+            "Geist",
+            "600 900",
+            include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
+        )
+    })
 }
 
 /// The mail with each `<link` start tag renamed to `<meta`, which is also empty, also allowed
@@ -1306,6 +1336,9 @@ mod tests {
         let blocked = document("<p>Hi</p>", false);
         assert!(blocked.contains("default-src 'none'"));
         assert!(blocked.contains("img-src data:;"));
+        // Fonts only from inside the page (Geist, for emails that choose none).
+        assert!(blocked.contains("font-src data:;") && !blocked.contains("font-src data: http"));
+        assert!(blocked.contains("@font-face{font-family:'Geist'"));
         assert!(blocked.contains("form-action 'none'") && blocked.contains("base-uri 'none'"));
         assert!(!blocked.contains("script-src"));
         assert!(document("<p>Hi</p>", true).contains("img-src data: https:;"));
