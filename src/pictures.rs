@@ -12,7 +12,8 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
 use futures::channel::mpsc::UnboundedSender;
@@ -121,12 +122,46 @@ pub(super) trait Lookup: Send + Sync {
     fn clear(&self);
 }
 
+/// Keeps lookups out of the store while it is cleared: a lookup already running is waited
+/// for, and one asked meanwhile finds nothing, so nothing asked before is kept again.
+#[derive(Default)]
+pub(super) struct ClearGate {
+    clearing: AtomicBool,
+    clears: AtomicU64,
+    lock: RwLock<()>,
+}
+
+impl ClearGate {
+    /// Leave to use the store, held for as long as the lookup runs; `None` while a clear runs
+    /// or once one started after this was asked.
+    fn enter(&self) -> Option<RwLockReadGuard<'_, ()>> {
+        let clears = self.clears.load(Ordering::SeqCst);
+        if self.clearing.load(Ordering::SeqCst) {
+            return None;
+        }
+        let guard = self.lock.read().unwrap_or_else(|e| e.into_inner());
+        (self.clears.load(Ordering::SeqCst) == clears).then_some(guard)
+    }
+
+    /// Runs `clear` once every lookup already using the store is done.
+    fn clear(&self, clear: impl FnOnce()) {
+        self.clearing.store(true, Ordering::SeqCst);
+        self.clears.fetch_add(1, Ordering::SeqCst);
+        {
+            let _alone = self.lock.write().unwrap_or_else(|e| e.into_inner());
+            clear();
+        }
+        self.clearing.store(false, Ordering::SeqCst);
+    }
+}
+
 /// The shared encrypted store (`Store::open_shared("avatars")`) and the sources behind it.
 #[derive(Default)]
 pub(super) struct Kept {
     /// Opened on first need, off the main thread; `Err` when the keychain refused, so it is
     /// not asked again until the pictures are cleared.
     store: Mutex<Option<Result<Arc<crate::store::Store>, ()>>>,
+    gate: ClearGate,
 }
 
 impl Kept {
@@ -145,6 +180,7 @@ impl Kept {
 
 impl Lookup for Kept {
     fn stored(&self, sources: &[Source], request: &AvatarRequest) -> Option<Picture> {
+        let _entered = self.gate.enter()?;
         avatars::cached(&*self.store()?, sources, request)
     }
 
@@ -153,6 +189,10 @@ impl Lookup for Kept {
         sources: &[Source],
         request: &AvatarRequest,
     ) -> anyhow::Result<Option<Picture>> {
+        let _entered = self
+            .gate
+            .enter()
+            .ok_or_else(|| anyhow::anyhow!("the pictures are being cleared"))?;
         let store = self
             .store()
             .ok_or_else(|| anyhow::anyhow!("the pictures' store could not be opened"))?;
@@ -160,14 +200,16 @@ impl Lookup for Kept {
     }
 
     fn clear(&self) {
-        if let Some(store) = self.store() {
-            avatars::clear(&store);
-        }
-        // Where brand logos were kept before there were other sources.
-        if let Ok(brands) = crate::store::Store::open_shared("brands") {
-            avatars::clear(&brands);
-        }
-        *self.store.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.gate.clear(|| {
+            if let Some(store) = self.store() {
+                avatars::clear(&store);
+            }
+            // Where brand logos were kept before there were other sources.
+            if let Ok(brands) = crate::store::Store::open_shared("brands") {
+                avatars::clear(&brands);
+            }
+            *self.store.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        });
     }
 }
 
@@ -236,6 +278,8 @@ pub(super) struct Pictures {
     /// Could not be asked (offline, a server's error): asked again in the next view.
     failed: HashSet<Face>,
     arrivals: u64,
+    /// Clears of the store still running: nothing is asked until they are done.
+    clearing: usize,
 }
 
 impl Pictures {
@@ -254,6 +298,7 @@ impl Pictures {
             in_flight: 0,
             failed: HashSet::new(),
             arrivals: 0,
+            clearing: 0,
         }
     }
 
@@ -291,6 +336,9 @@ impl Pictures {
     /// The faces noted since last asked: those the store has not been asked about (marked
     /// as being asked); the others go to wait for the sources.
     fn plan(&mut self) -> Vec<Face> {
+        if self.clearing > 0 {
+            return Vec::new();
+        }
         let noted = std::mem::take(&mut *self.noted.borrow_mut());
         let mut check = Vec::new();
         for face in noted {
@@ -338,7 +386,7 @@ impl Pictures {
 
     /// The next face to ask the sources about, while fewer than `AT_ONCE` are out.
     fn next(&mut self) -> Option<Face> {
-        if self.in_flight >= AT_ONCE {
+        if self.in_flight >= AT_ONCE || self.clearing > 0 {
             return None;
         }
         let face = self.waiting.pop_front()?;
@@ -398,6 +446,17 @@ impl Pictures {
         if self.not_stored.len() > MOST_KNOWN {
             self.not_stored.clear();
         }
+    }
+
+    /// A clear of the store began: nothing more is asked until it is done.
+    fn clear_began(&mut self) {
+        self.clearing += 1;
+    }
+
+    /// A clear of the store is done: what was known is forgotten and asked again.
+    fn clear_done(&mut self) {
+        self.clearing = self.clearing.saturating_sub(1);
+        self.reset(&[]);
     }
 
     /// The sources changed (`enabled` are those on now): everything is asked again. Until
@@ -604,14 +663,22 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Forgets every picture, here and in the store (Settings › Privacy › Clear).
+    /// Forgets every picture, here and in the store (Settings › Privacy › Clear). What is
+    /// shown is forgotten once the store is cleared, so nothing is kept again meanwhile.
     pub(super) fn clear_pictures(&mut self, cx: &mut Context<Self>) {
-        self.pictures.reset(&[]);
+        self.pictures.clear_began();
         let lookup = self.pictures.lookup.clone();
-        cx.background_executor()
-            .spawn(async move { lookup.clear() })
-            .detach();
-        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .spawn(async move { lookup.clear() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.pictures.clear_done();
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 }
 
@@ -802,6 +869,64 @@ mod tests {
         assert_eq!(p.next(), None);
         assert!(!p.answered(old, faces[0].clone(), Ok(None), Instant::now()));
         assert_eq!(p.next(), Some(faces[4].clone()));
+    }
+
+    #[test]
+    fn nothing_is_asked_while_the_store_is_cleared_and_all_is_asked_again_after() {
+        let mut p = pictures();
+        let (ana, ben) = (face("ana@example.com"), face("ben@example.com"));
+        let checked = draw(&mut p, &[&ana]);
+        let generation = p.generation;
+        p.stored(
+            generation,
+            vec![(checked[0].clone(), Some(found(Source::Gravatar)))],
+        );
+        p.clear_began();
+        // Ben, drawn meanwhile, waits; Ana's picture stays until the store is cleared.
+        assert!(draw(&mut p, &[&ben]).is_empty());
+        assert_eq!(p.next(), None);
+        assert!(matches!(p.image(&ana), Some((_, None))));
+        p.clear_done();
+        assert!(p.image(&ana).is_none());
+        assert_eq!(draw(&mut p, &[&ana, &ben]), vec![ana, ben]);
+    }
+
+    #[test]
+    fn an_answer_asked_before_a_clear_is_dropped_once_it_is_done() {
+        let mut p = pictures();
+        let ana = face("ana@example.com");
+        let checked = draw(&mut p, &[&ana]);
+        let generation = p.generation;
+        p.clear_began();
+        p.clear_done();
+        assert!(!p.stored(
+            generation,
+            vec![(checked[0].clone(), Some(found(Source::Gravatar)))]
+        ));
+        assert!(p.image(&ana).is_none());
+    }
+
+    #[test]
+    fn a_lookup_asked_while_the_store_is_cleared_finds_nothing() {
+        let gate = Arc::new(ClearGate::default());
+        let running = gate.enter().unwrap();
+        let (began, waiting) = std::sync::mpsc::channel();
+        let clearing = {
+            let gate = gate.clone();
+            std::thread::spawn(move || {
+                gate.clear(|| {});
+                began.send(()).unwrap();
+            })
+        };
+        while !gate.clearing.load(Ordering::SeqCst) {
+            std::thread::yield_now();
+        }
+        assert!(gate.enter().is_none());
+        // The clear waits for the lookup that was already running.
+        assert!(waiting.try_recv().is_err());
+        drop(running);
+        clearing.join().unwrap();
+        assert!(gate.enter().is_some());
     }
 
     #[test]
