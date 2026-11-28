@@ -446,6 +446,9 @@ impl Pictures {
         if self.not_stored.len() > MOST_KNOWN {
             self.not_stored.clear();
         }
+        if self.stale.len() > MOST_KNOWN {
+            self.stale.clear();
+        }
     }
 
     /// A clear of the store began: nothing more is asked until it is done.
@@ -927,6 +930,17 @@ mod tests {
         drop(running);
         clearing.join().unwrap();
         assert!(gate.enter().is_some());
+    }
+
+    #[test]
+    fn pictures_kept_across_a_change_of_sources_are_capped() {
+        let mut p = pictures();
+        for n in 0..=MOST_KNOWN {
+            p.stale
+                .insert(face(&format!("p{n}@example.com")), found(Source::Gravatar));
+        }
+        p.new_view(Instant::now());
+        assert!(p.stale.is_empty());
     }
 
     #[test]
