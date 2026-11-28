@@ -1714,7 +1714,7 @@ fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
 }
 
 /// The text, cut with "…" so that it fits `room` (13 pt, the sidebar's size).
-fn fit(text: &str, room: f32, cx: &App) -> String {
+pub(super) fn fit(text: &str, room: f32, cx: &App) -> String {
     let width = |s: &str| text_width(s, 13., crate::theme::SANS, cx);
     if width(text) <= room {
         return text.to_string();

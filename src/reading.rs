@@ -154,6 +154,85 @@ pub(super) fn file_look(name: &str, mime: &str) -> (&'static str, (u32, u32)) {
     }
 }
 
+/// The strip over an email whose remote images are held back (Settings › Privacy & Security
+/// › Load remote images off), with the button that loads them for that email.
+pub(super) fn images_hidden(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    load: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
+    const SAYS: &str = "Remote images are hidden to protect your privacy.";
+    let id: gpui::ElementId = id.into();
+    let key = format!("{id:?}");
+    // Cut to fit with "…" by the room it had when last drawn: GPUI's own truncation
+    // measures the text before the row has its width, and crops it instead (as the
+    // sidebar's account rows find, `fit`).
+    let room = STRIP_ROOM.with(|rooms| rooms.borrow().get(&key).copied());
+    let shown = room.map_or_else(|| SAYS.to_string(), |room| fit(SAYS, room, cx));
+    card(t)
+        .min_w(dp(0.))
+        .flex()
+        .items_center()
+        .gap(dp(10.))
+        .pl(dp(12.))
+        .pr(dp(6.))
+        .py(dp(6.))
+        .text_size(dp(13.))
+        .line_height(dp(18.))
+        .child(icon("image", 16., t.text3))
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_w(dp(0.))
+                .whitespace_nowrap()
+                .overflow_hidden()
+                .text_color(t.text3)
+                .child(shown)
+                // Notes the room the text has, and draws again when it changed.
+                .child(
+                    gpui::canvas(
+                        move |bounds, window, _| {
+                            let width = from_screen(bounds.size.width);
+                            let changed = STRIP_ROOM.with(|rooms| {
+                                rooms
+                                    .borrow_mut()
+                                    .insert(key.clone(), width)
+                                    .is_none_or(|was| (was - width).abs() > 0.5)
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                ),
+        )
+        .child(
+            button(t, ButtonKind::Secondary, "Load images", None)
+                .id(id)
+                .flex_none()
+                .press_soft()
+                .on_click(load),
+        )
+}
+
+thread_local! {
+    /// The room each strip's text had when last drawn, by the strip's button id.
+    static STRIP_ROOM: std::cell::RefCell<HashMap<String, f32>> = Default::default();
+}
+
+/// Whether any of a thread's messages points at images on the web (its reader's blocks say).
+pub(super) fn has_remote_images(m: &Mail) -> bool {
+    !rich::image_sources(&m.body).is_empty()
+        || m.earlier
+            .iter()
+            .any(|e| !rich::image_sources(&e.blocks).is_empty())
+}
+
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
 fn quick_look(path: &std::path::Path) {
     let _ = std::process::Command::new("/usr/bin/qlmanage")
@@ -876,32 +955,12 @@ impl Nimbra {
             .line_height(dp(self.settings.reader_text.metrics().1))
             .text_color(t.text2)
             .when(pending, |d| {
-                d.child(
-                    card(t)
-                        .flex()
-                        .items_center()
-                        .gap(dp(10.))
-                        .pl(dp(12.))
-                        .pr(dp(6.))
-                        .py(dp(6.))
-                        .text_size(dp(13.))
-                        .line_height(dp(18.))
-                        .child(icon("image", 16., t.text3))
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_color(t.text3)
-                                .child("Remote images are hidden to protect your privacy."),
-                        )
-                        .child(
-                            button(t, ButtonKind::Secondary, "Load images", None)
-                                .id(("load-images", base))
-                                .press_soft()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.load_images(sources.clone(), cx)
-                                })),
-                        ),
-                )
+                d.child(images_hidden(
+                    t,
+                    ("load-images", base),
+                    cx.listener(move |this, _, _, cx| this.load_images(sources.clone(), cx)),
+                    cx,
+                ))
             })
             .children(
                 blocks
@@ -1307,6 +1366,22 @@ impl Nimbra {
             if !m.brief.is_empty() {
                 under.push(self.brief(t, m).into_any_element());
             }
+        }
+        // In its own formatting, with remote images held back: the button that loads them
+        // for this conversation (the next one starts held back again).
+        if original && !self.original_images && has_remote_images(m) {
+            under.push(
+                images_hidden(
+                    t,
+                    "load-original-images",
+                    cx.listener(|this, _, _, cx| {
+                        this.original_images = true;
+                        cx.notify();
+                    }),
+                    cx,
+                )
+                .into_any_element(),
+            );
         }
         div()
             .flex()

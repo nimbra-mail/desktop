@@ -11,6 +11,7 @@
 - **Where a search result lives.** Search results show the mailbox each one is in (Inbox, Done, Sent, Drafts, Spam, Trash), so a match in the trash is not mistaken for one in the inbox.
 - **Searching shows its progress.** While the search panel asks the server, the loading line the list and the reader have glides along the line under the accounts.
 - **From with one account.** The composer shows who a message is from even with a single account, as an address without a menu.
+- **Load images for one email.** With Load remote images off, an email in its own formatting has the same Load images button as the reader view: it shows that conversation's images, in the main window or in its own window, and the next one starts held back again.
 - **More in a conversation's own window.** Its toolbar has Star, Label, Move to and More, as the main window's does. Done, Trash and Star work there even while the main window shows another mailbox.
 
 ### Fixed

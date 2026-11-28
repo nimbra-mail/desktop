@@ -14,6 +14,8 @@ pub(super) struct MessageWindow {
     last: Mail,
     /// Emails in their original formatting (web views) rather than drawn by the reader.
     original: bool,
+    /// Remote images loaded here although Settings holds them back ("Load images").
+    images_loaded: bool,
     /// The emails' web views (`mail_views.rs`).
     mail_views: crate::mail_views::MailViews,
     /// Holds the keyboard so R, A, F, E and ⌫ work here.
@@ -74,6 +76,7 @@ impl MessageWindow {
             account,
             last: mail,
             original,
+            images_loaded: false,
             mail_views,
             focus: cx.focus_handle(),
             focused_once: false,
@@ -301,7 +304,7 @@ impl Render for MessageWindow {
             (
                 n.dark,
                 n.darkens_mail(),
-                n.settings.load_images,
+                n.settings.load_images || self.images_loaded,
                 crate::webview::zoom_for(n.settings.reader_text),
                 !n.latest_folded(&m),
                 n.folds_moving(),
@@ -537,8 +540,24 @@ impl Render for MessageWindow {
                 lead: 0.,
                 fold_lead: &self.fold_lead,
             };
+            // Remote images held back: the button that loads them here, as in the pane.
+            let mut under = Vec::new();
+            if original && !images && super::reading::has_remote_images(&m) {
+                under.push(
+                    super::reading::images_hidden(
+                        &t,
+                        "message-window-load-images",
+                        cx.listener(|this, _, _, cx| {
+                            this.images_loaded = true;
+                            cx.notify();
+                        }),
+                        cx,
+                    )
+                    .into_any_element(),
+                );
+            }
             let content = self.owner.update(cx, |n, cx| {
-                n.conversation(&t, &conversation, None, Vec::new(), cx)
+                n.conversation(&t, &conversation, None, under, cx)
             });
             div()
                 .id("message-window-scroll")
