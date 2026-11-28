@@ -290,6 +290,27 @@ impl Nimbra {
     }
 }
 
+/// How wide this window's toolbar is with Done's and Reply's words: the room left for the
+/// traffic lights and its padding, the two words (`worded_action`), Reply all, Forward and
+/// the five icons on the right, and (for a thread with its own formatting) the line and
+/// the Reader view / Show original button, with the 2pt gaps between them. A narrower
+/// window drops the words, so nothing reaches its edge.
+fn worded_toolbar(original: bool, cx: &App) -> f32 {
+    let mut width = 84.
+        + 14.
+        + super::reading::worded_action("Done", cx)
+        + super::reading::worded_action("Reply", cx)
+        + 2. * 30.
+        + 5. * 30.
+        + 9. * 2.;
+    if original {
+        let view = super::reading::button_width("Reader view", cx)
+            .max(super::reading::button_width("Show original", cx));
+        width += 1. + 2. * 6. + view + 2. * 2.;
+    }
+    width
+}
+
 impl Render for MessageWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
@@ -374,7 +395,7 @@ impl Render for MessageWindow {
         let width = from_screen(window.viewport_size().width);
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
-        let worded = width >= 560.;
+        let worded = width >= worded_toolbar(m.has_html(), cx);
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
         let tool = |name: &'static str, label: &'static str, id: usize| {

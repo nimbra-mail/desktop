@@ -1283,7 +1283,8 @@ impl Nimbra {
         // their words); Reply all and Forward are icons beside it. A narrow pane also drops
         // the previous and next arrows (the list, J and K do that too). Show original is in
         // More actions (and V).
-        let narrow = pane_w < 600.;
+        let narrow =
+            pane_w < worded_toolbar(self.mailbox.base() == View::Drafts && !self.is_demo(), cx);
         let visible = self.visible();
         let pos = visible
             .iter()
@@ -3782,6 +3783,50 @@ fn fit_meta(text: &str, room: f32, cx: &App) -> String {
         }
     }
     "…".to_string()
+}
+
+/// How wide the reading toolbar is with its actions' words (Done, Snooze, Reply) and the
+/// previous and next arrows: a pane narrower than this drops them, so the last icon keeps
+/// its distance from the edge. The words are measured (in the regular face, a little more
+/// for their medium weight); the rest is the toolbar's fixed parts, as `reading` lays them
+/// out: its padding, the icons, the two lines and the 2pt gaps between them.
+fn worded_toolbar(draft: bool, cx: &App) -> f32 {
+    let word = |label: &str| worded_action(label, cx);
+    let rule = |before: f32, after: f32| {
+        1. + (LIST_RIGHT - before - 2. - GLYPH_INSET) + (LIST_RIGHT - after - 2. - GLYPH_INSET)
+    };
+    // The list button, the three words, Reply all and Forward, the five icons on the right,
+    // the arrows, the two lines and the space that pushes the right icons over (16 in all).
+    let mut width = 2. * (LIST_RIGHT - 7.)
+        + 30.
+        + rule(7., 9.)
+        + word("Done")
+        + word("Snooze")
+        + word("Reply")
+        + 2. * 30.
+        + 5. * 30.
+        + rule(7., 7.)
+        + 2. * 30.
+        + 15. * 2.;
+    if draft {
+        // Edit draft between its two spaces (`reading`), in its semibold 13pt.
+        let button = button_width("Edit draft", cx);
+        let after = 7. + GLYPH_INSET + 6. - (LIST_RIGHT - 7. - 2. - GLYPH_INSET);
+        width += 6. + button + after + 3. * 2.;
+    }
+    width
+}
+
+/// How wide an `action_button` is with its word: its padding, icon and gap, and the word
+/// (measured in the regular face, a little more for its medium weight).
+pub(super) fn worded_action(label: &str, cx: &App) -> f32 {
+    9. + 16. + 6. + text_width(label, 13.5, crate::theme::SANS, cx) * 1.05 + 9.
+}
+
+/// How wide a `button` is with `label`: its padding and border, and the label in its
+/// semibold 13pt (measured in the regular face, a little more for the weight).
+pub(super) fn button_width(label: &str, cx: &App) -> f32 {
+    14. + text_width(label, 13., crate::theme::SANS, cx) * 1.07 + 14. + 2.
 }
 
 /// A toolbar action as an icon and a word (Done, Snooze, Reply, Forward); just the icon
