@@ -1580,6 +1580,7 @@ impl SettingsWindow {
                     id: id.clone(),
                     label,
                     dark: t.dark,
+                    grabbed_at: px(0.),
                 };
                 let hover = t.hover;
                 let control = div()
@@ -1618,14 +1619,17 @@ impl SettingsWindow {
                         .when(i == 0, |d| d.rounded_t(dp(13.)))
                         .when(i + 1 == count, |d| d.rounded_b(dp(13.)))
                         .child(row(t, label, detail, control))
-                        .on_drag(dragged, |dragged, _, window, cx| {
+                        .on_drag(dragged, |dragged, grabbed, window, cx| {
                             window.defer(cx, |window, cx| {
                                 cx.set_active_drag_cursor_style(
                                     gpui::CursorStyle::ClosedHand,
                                     window,
                                 );
                             });
-                            cx.new(|_| dragged.clone())
+                            cx.new(|_| DraggedSource {
+                                grabbed_at: grabbed.x,
+                                ..dragged.clone()
+                            })
                         })
                         .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
                         .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
@@ -3776,6 +3780,9 @@ struct DraggedSource {
     id: String,
     label: &'static str,
     dark: bool,
+    /// How far into the row it was picked up (often at the grip, its far end): the card
+    /// ends there, its own grip under the pointer, instead of at the row's start.
+    grabbed_at: gpui::Pixels,
 }
 
 impl Render for DraggedSource {
@@ -3787,22 +3794,28 @@ impl Render for DraggedSource {
         };
         div()
             .flex()
-            .items_center()
-            .gap(dp(10.))
-            .px(dp(12.))
-            .py(dp(8.))
-            .rounded(dp(10.))
-            .bg(t.raised)
-            .border_1()
-            .border_color(t.border_strong)
-            .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
-            .font_family(crate::theme::SANS)
-            .text_size(dp(13.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(t.text)
-            .cursor(gpui::CursorStyle::ClosedHand)
-            .child(icon("grip", 16., t.text3))
-            .child(self.label)
+            .justify_end()
+            .w((self.grabbed_at + px(20.)).max(px(220.)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(10.))
+                    .px(dp(12.))
+                    .py(dp(8.))
+                    .rounded(dp(10.))
+                    .bg(t.raised)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
+                    .font_family(crate::theme::SANS)
+                    .text_size(dp(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.text)
+                    .cursor(gpui::CursorStyle::ClosedHand)
+                    .child(self.label)
+                    .child(icon("grip", 16., t.text3)),
+            )
     }
 }
 
