@@ -168,20 +168,77 @@ impl MessageWindow {
         self.current(n)
     }
 
-    /// Runs `act` on this window's thread, and closes the window if it was done.
+    /// Runs `act` on this window's thread, and closes the window if it was done. Where the
+    /// main window's list does not have the thread (it shows another mailbox, or is still
+    /// loading), `change` is sent for it by its id instead (`change_unlisted`).
     fn act(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
+        change: mail::Change,
         act: impl FnOnce(&mut Nimbra, usize, &mut Context<Nimbra>) -> bool,
     ) {
+        let mail = self.mail(cx);
+        let (key, account) = (self.key.clone(), self.account.clone());
         let done = self.owner.update(cx, |n, cx| {
-            n.row_to_act_on(&self.key, &self.account, cx)
-                .is_some_and(|row| act(n, row, cx))
+            match n.row_of(&key, &account).filter(|i| !n.done[*i]) {
+                Some(row) => act(n, row, cx),
+                None => n.change_unlisted(&mail, &account, change, cx),
+            }
         });
         if done {
             window.remove_window();
         }
+    }
+
+    /// Stars or unstars this window's thread: as the main window does when its list has
+    /// it, otherwise by its id (`change_unlisted`).
+    fn star(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mail = self.mail(cx);
+        let (key, account) = (self.key.clone(), self.account.clone());
+        let listed = {
+            let n = self.owner.read(cx);
+            n.row_of(&key, &account).is_some_and(|i| !n.done[i])
+        };
+        if listed {
+            self.on_thread(window, cx, |n, _, cx| n.toggle_star(cx));
+            return;
+        }
+        let change = if mail.starred {
+            mail::Change::Unstar
+        } else {
+            mail::Change::Star
+        };
+        if self
+            .owner
+            .update(cx, |n, cx| n.change_unlisted(&mail, &account, change, cx))
+        {
+            self.last.starred = !mail.starred;
+            cx.notify();
+        }
+    }
+
+    /// One of the main window's thread actions (star, label, move, the More menu), done to
+    /// this window's thread: it is made the open one there first, which it usually already
+    /// is (double-clicking its row opened this window). Menus open under this window's
+    /// buttons, as `window` is this one.
+    fn on_thread(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Nimbra, &mut Window, &mut Context<Nimbra>),
+    ) {
+        self.owner.update(cx, |n, cx| {
+            let Some(row) = n.row_to_act_on(&self.key, &self.account, cx) else {
+                return;
+            };
+            if n.selected != row || !n.picked.is_empty() {
+                n.picked.clear();
+                n.open(row);
+                n.open_selected(cx);
+            }
+            act(n, window, cx);
+        });
     }
 
     /// Reply, reply all or forward, written right here in this window.
@@ -315,6 +372,8 @@ impl Render for MessageWindow {
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
         let worded = width >= 560.;
+        // Where this window's menu buttons are, for their menus to open under them.
+        let anchors = self.owner.read(cx).menu_anchors.clone();
         let tool = |name: &'static str, label: &'static str, id: usize| {
             let key = crate::shortcuts::label(match id {
                 0 => "reply",
@@ -357,7 +416,11 @@ impl Render for MessageWindow {
             })
             .child(
                 action("done", "Done", "Mark done (archive)", 3).on_click(cx.listener(
-                    |this, _, window, cx| this.act(window, cx, |n, row, cx| n.done_thread(row, cx)),
+                    |this, _, window, cx| {
+                        this.act(window, cx, mail::Change::Archive, |n, row, cx| {
+                            n.done_thread(row, cx)
+                        })
+                    },
                 )),
             )
             // Reply with its word, Reply all and Forward as icons beside it, as in the main
@@ -372,9 +435,61 @@ impl Render for MessageWindow {
                 cx.listener(|this, _, window, cx| this.reply(ComposeKind::Forward, window, cx)),
             ))
             .child(div().flex_1())
+            // Where it goes and what it is, as in the main window's toolbar.
+            .child(
+                icon_button(&t, "star")
+                    .id("message-window-star")
+                    .press(&t)
+                    .tooltip(tip(t.dark, "Star", crate::shortcuts::label("toggle-star")))
+                    .when(m.starred, |d| d.bg(t.selected))
+                    .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
+            )
+            .child(
+                icon_button(&t, "tag")
+                    .id("message-window-label")
+                    .relative()
+                    .child(menus::anchor_for(&anchors, Menu::Labels))
+                    .press(&t)
+                    .tooltip(tip(t.dark, "Add a label", ""))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_thread(window, cx, |n, window, cx| {
+                            n.toggle_menu(Menu::Labels, window, cx)
+                        })
+                    })),
+            )
+            .child(
+                icon_button(&t, "folder")
+                    .id("message-window-move")
+                    .relative()
+                    .child(menus::anchor_for(&anchors, Menu::MoveTo))
+                    .press(&t)
+                    .tooltip(tip(t.dark, "Move to", ""))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_thread(window, cx, |n, window, cx| {
+                            n.toggle_menu(Menu::MoveTo, window, cx)
+                        })
+                    })),
+            )
             .child(tool("trash", "Move to trash", 4).on_click(cx.listener(
-                |this, _, window, cx| this.act(window, cx, |n, row, cx| n.trash_thread(row, cx)),
+                |this, _, window, cx| {
+                    this.act(window, cx, mail::Change::Trash, |n, row, cx| {
+                        n.trash_thread(row, cx)
+                    })
+                },
             )))
+            .child(
+                icon_button(&t, "more")
+                    .id("message-window-more")
+                    .relative()
+                    .child(menus::anchor_for(&anchors, Menu::More))
+                    .press(&t)
+                    .tooltip(tip(t.dark, "More actions", ""))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_thread(window, cx, |n, window, cx| {
+                            n.toggle_menu(Menu::More, window, cx)
+                        })
+                    })),
+            )
             .when(m.has_html(), |d| {
                 d.child(div().w(dp(1.)).h(dp(16.)).mx(dp(6.)).bg(t.border_strong))
             })
@@ -492,10 +607,14 @@ impl Render for MessageWindow {
                 this.reply(ComposeKind::Forward, window, cx)
             }))
             .on_action(cx.listener(|this, _: &MarkDone, window, cx| {
-                this.act(window, cx, |n, row, cx| n.done_thread(row, cx))
+                this.act(window, cx, mail::Change::Archive, |n, row, cx| {
+                    n.done_thread(row, cx)
+                })
             }))
             .on_action(cx.listener(|this, _: &Trash, window, cx| {
-                this.act(window, cx, |n, row, cx| n.trash_thread(row, cx))
+                this.act(window, cx, mail::Change::Trash, |n, row, cx| {
+                    n.trash_thread(row, cx)
+                })
             }))
             .bg(t.surface)
             .font_family(crate::theme::SANS)

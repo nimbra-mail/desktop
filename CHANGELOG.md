@@ -11,6 +11,7 @@
 - **Where a search result lives.** Search results show the mailbox each one is in (Inbox, Done, Sent, Drafts, Spam, Trash), so a match in the trash is not mistaken for one in the inbox.
 - **Searching shows its progress.** While the search panel asks the server, the loading line the list and the reader have glides along the line under the accounts.
 - **From with one account.** The composer shows who a message is from even with a single account, as an address without a menu.
+- **More in a conversation's own window.** Its toolbar has Star, Label, Move to and More, as the main window's does. Done, Trash and Star work there even while the main window shows another mailbox.
 
 ### Fixed
 - **A conversation in its own window reads as in the reading pane.** Earlier messages fold to their lines and open again with the same motion, each open message has its own Reply, Reply all and Forward, and the text, emails and attachments sit as they do in the pane.

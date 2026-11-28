@@ -569,6 +569,35 @@ impl Nimbra {
     /// The same, for acting on it: it has to still be listed, or a notice says why not.
     /// Whatever a message window does starts here, not from `selected`, which is only what
     /// the main window shows.
+    /// A change to a thread the open mailbox's list does not have (a message window's,
+    /// while the main window shows another list): sent by the thread's id and account, and
+    /// shown at once in the mailboxes kept in memory (`reflect`). With no row, there is
+    /// nothing for Undo to put back.
+    pub(super) fn change_unlisted(
+        &mut self,
+        mail: &Mail,
+        account: &str,
+        change: mail::Change,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(id) = mail.id.clone() else {
+            return false;
+        };
+        let Some(client) = self.client_for(Some(account)) else {
+            self.notice = Some("This account is not connected right now.".into());
+            cx.notify();
+            return false;
+        };
+        self.reflect(account, mail, change);
+        let removed = matches!(
+            change,
+            mail::Change::Archive | mail::Change::Trash | mail::Change::Spam
+        );
+        self.sync_thread(client, account.to_string(), id, change, removed, cx);
+        cx.notify();
+        true
+    }
+
     pub(super) fn row_to_act_on(
         &mut self,
         key: &str,
