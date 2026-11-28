@@ -26,6 +26,8 @@ pub(super) struct SuggestPopup {
     /// The window the composer is in, to give the keyboard back to after a click.
     composer_window: AnyWindowHandle,
     people: Vec<mail::Person>,
+    /// Each one's picture, as the app last knew it.
+    faces: Vec<super::pictures::Shown>,
     selected: usize,
     dark: bool,
 }
@@ -58,6 +60,10 @@ impl Nimbra {
             self.close_suggestions(cx);
             return;
         };
+        let faces: Vec<super::pictures::Shown> = people
+            .iter()
+            .map(|p| self.picture(&p.address, mail::Authenticity::Unknown))
+            .collect();
         let rows = people.len();
         let dark = self.dark;
         // `at` is on the screen already; the margins are design points.
@@ -81,8 +87,19 @@ impl Nimbra {
         if let Some((handle, placed, placed_rows, _)) = self.suggest_window {
             let kept = handle
                 .update(cx, |popup, window, cx| {
-                    if popup.people != people || popup.selected != selected || popup.dark != dark {
+                    let same_faces = popup.faces.len() == faces.len()
+                        && popup
+                            .faces
+                            .iter()
+                            .zip(&faces)
+                            .all(|(a, b)| super::pictures::same(a, b));
+                    if popup.people != people
+                        || !same_faces
+                        || popup.selected != selected
+                        || popup.dark != dark
+                    {
                         popup.people = people.clone();
+                        popup.faces = faces.clone();
                         popup.selected = selected;
                         popup.dark = dark;
                         cx.notify();
@@ -168,6 +185,7 @@ impl Nimbra {
                         owner,
                         composer_window,
                         people,
+                        faces,
                         selected,
                         dark,
                     }
@@ -227,7 +245,8 @@ impl Render for SuggestPopup {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
                 .when(i == selected, |d| d.bg(t.hover))
-                .child(avatar(
+                .child(super::pictures::face_of(
+                    self.faces.get(i).cloned().flatten(),
                     crate::data::tone_for(p.label()),
                     &crate::data::initials(p.label()),
                     24.,

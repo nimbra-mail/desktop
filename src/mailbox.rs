@@ -2332,6 +2332,7 @@ impl Nimbra {
 
     /// Fetches the content of the thread on show, without marking it read.
     pub(super) fn load_selected(&mut self, cx: &mut Context<Self>) {
+        self.pictures.new_view(std::time::Instant::now());
         // Edit draft waits on one row: another row opened, it waits no more.
         if let Some(((thread, account), _)) = &self.draft_wanted
             && self.mails.get(self.selected).is_none_or(|m| {

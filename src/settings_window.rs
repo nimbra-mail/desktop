@@ -1554,11 +1554,94 @@ impl SettingsWindow {
             cx,
             |n| n.settings.subject_own_line = !n.settings.subject_own_line,
         );
+        let pictures = self.profile_pictures(t, cx);
         vec![
             group(t, Some("Theme"), vec![tiles]),
             group(t, None, vec![zoom_row, size_row]),
             group(t, None, vec![order_row, lines_row]),
+            group(t, Some("Profile Pictures"), pictures),
         ]
+    }
+
+    /// Where sender pictures come from: one row per source, each with its switch, in the
+    /// order they are asked (dragged to change it).
+    fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let sources = self.owner.read(cx).settings.avatar_sources.clone();
+        let count = sources.len();
+        sources
+            .iter()
+            .enumerate()
+            .filter_map(|(i, setting)| {
+                let source = nimbra_core::avatars::Source::from_id(&setting.id)?;
+                let (label, detail) = source_words(source);
+                let id = setting.id.clone();
+                let flip = id.clone();
+                let dragged = DraggedSource {
+                    id: id.clone(),
+                    label,
+                    dark: t.dark,
+                };
+                let hover = t.hover;
+                let control = div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(10.))
+                    .child(
+                        switch(t, setting.enabled)
+                            .id(("picture-source", i))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let flip = flip.clone();
+                                this.owner.update(cx, |n, cx| {
+                                    let sources =
+                                        super::pictures::flipped(&n.settings.avatar_sources, &flip);
+                                    n.set_avatar_sources(sources, cx);
+                                });
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(("picture-source-grip", i))
+                            .flex_none()
+                            .p(dp(6.))
+                            .rounded(dp(6.))
+                            .cursor(gpui::CursorStyle::OpenHand)
+                            .tooltip(tip(t.dark, "Drag to reorder", ""))
+                            .child(icon("grip", 16., t.text3)),
+                    );
+                Some(
+                    div()
+                        .id(("picture-source-row", i))
+                        .w_full()
+                        // Highlighted while another is dragged over it, rounded like the card
+                        // (14, inside its border) where it is the card's top or bottom.
+                        .when(i == 0, |d| d.rounded_t(dp(13.)))
+                        .when(i + 1 == count, |d| d.rounded_b(dp(13.)))
+                        .child(row(t, label, detail, control))
+                        .on_drag(dragged, |dragged, _, window, cx| {
+                            window.defer(cx, |window, cx| {
+                                cx.set_active_drag_cursor_style(
+                                    gpui::CursorStyle::ClosedHand,
+                                    window,
+                                );
+                            });
+                            cx.new(|_| dragged.clone())
+                        })
+                        .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
+                        .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
+                            let id = dragged.id.clone();
+                            this.owner.update(cx, |n, cx| {
+                                let sources =
+                                    super::pictures::moved(&n.settings.avatar_sources, &id, i);
+                                if sources != n.settings.avatar_sources {
+                                    n.set_avatar_sources(sources, cx);
+                                }
+                            });
+                        }))
+                        .into_any_element(),
+                )
+            })
+            .collect()
     }
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -3673,6 +3756,53 @@ fn bundled() -> bool {
     #[cfg(not(target_os = "macos"))]
     {
         false
+    }
+}
+
+/// A source's name, and what it sends where.
+fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static str) {
+    use nimbra_core::avatars::Source;
+    match source {
+        Source::Business => ("Business Logos", "For mail verified as sent by the company"),
+        Source::Gravatar => ("Gravatar", "Sends gravatar.com a hash of each address"),
+        Source::Website => ("Website Icons", "Fetched from each company's own website"),
+    }
+}
+
+/// A source of profile pictures being dragged to another place in Settings › Appearance,
+/// and what follows the pointer meanwhile.
+#[derive(Clone)]
+struct DraggedSource {
+    id: String,
+    label: &'static str,
+    dark: bool,
+}
+
+impl Render for DraggedSource {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let t = if self.dark {
+            Theme::dark()
+        } else {
+            Theme::light()
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(10.))
+            .px(dp(12.))
+            .py(dp(8.))
+            .rounded(dp(10.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border_strong)
+            .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
+            .font_family(crate::theme::SANS)
+            .text_size(dp(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(t.text)
+            .cursor(gpui::CursorStyle::ClosedHand)
+            .child(icon("grip", 16., t.text3))
+            .child(self.label)
     }
 }
 

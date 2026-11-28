@@ -34,8 +34,6 @@ pub(super) enum Scope {
 #[derive(Clone)]
 pub(super) struct Hit {
     pub(super) sender: SharedString,
-    pub(super) initials: SharedString,
-    pub(super) tone: Tone,
     pub(super) subject: SharedString,
     pub(super) snippet: SharedString,
     pub(super) time: SharedString,
@@ -48,8 +46,6 @@ impl Hit {
     pub(super) fn from_mail(mail: &Mail) -> Self {
         Hit {
             sender: mail.sender.clone().into(),
-            initials: mail.initials.clone(),
-            tone: mail.tone,
             subject: mail.subject.clone().into(),
             snippet: mail.snippet.clone().into(),
             time: mail.time.clone(),
@@ -402,6 +398,7 @@ impl Nimbra {
         };
         self.reset_finder_search();
         self.finder_query = query.clone();
+        self.pictures.new_view(std::time::Instant::now());
         let generation = self.finder_gen;
         let local = self.local_hits(&query, generation, cx);
         // Then the mail kept on this Mac, older than what is in memory, offline too.
@@ -1078,7 +1075,7 @@ impl Nimbra {
                 let (q, mail) = (query.clone(), Some((*hit.mail).clone()));
                 rows.push(
                     row_base(i, self.finder_sel == i)
-                        .child(avatar(hit.tone, &hit.initials, ROW_AVATAR))
+                        .child(self.sender_avatar(&hit.mail, ROW_AVATAR))
                         .child(
                             div()
                                 .flex_1()

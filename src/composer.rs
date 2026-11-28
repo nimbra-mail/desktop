@@ -1380,6 +1380,7 @@ impl Nimbra {
             sender: if name.is_empty() { address } else { name }.to_string(),
             sender_address: address.to_string(),
             brand_domain: None,
+            authenticity: mail::Authenticity::Unknown,
             subject: out.subject.trim().to_string(),
             snippet: snippet.chars().take(200).collect(),
             timestamp_ms: chrono::Utc::now().timestamp_millis(),
@@ -2744,11 +2745,12 @@ impl Nimbra {
                 .enumerate()
                 .map(|(i, address)| {
                     let hover = t.hover;
+                    let person = mail::address_of(address);
                     div()
                         .flex()
                         .items_center()
                         .gap(dp(4.))
-                        .pl(dp(9.))
+                        .pl(dp(2.))
                         .pr(dp(3.))
                         .py(dp(1.))
                         .rounded_full()
@@ -2756,6 +2758,13 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.border_strong)
                         .text_size(dp(13.))
+                        .child(div().mr(dp(1.)).child(self.face(
+                            &person,
+                            mail::Authenticity::Unknown,
+                            crate::data::tone_for(&person),
+                            &crate::data::initials(&person),
+                            16.,
+                        )))
                         .child(short(address, 34))
                         .child(
                             div()

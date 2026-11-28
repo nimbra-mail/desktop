@@ -1208,8 +1208,7 @@ impl Nimbra {
         &self,
         t: &Theme,
         column: f32,
-        tone: Tone,
-        initials: &str,
+        face: AnyElement,
         name: &str,
         snippet: &str,
         when: &str,
@@ -1226,7 +1225,7 @@ impl Nimbra {
             .border_t_1()
             .border_color(t.border)
             // As large as an open message's, so the names line up.
-            .child(avatar(tone, initials, 28.))
+            .child(face)
             .child(
                 div()
                     .flex_none()
@@ -1353,10 +1352,27 @@ impl Nimbra {
                                 .flatten()
                                 .enumerate()
                                 .map(|(n, (tone, initials))| {
-                                    avatar(tone, &initials, 28.)
+                                    let face = if n == 0 {
+                                        self.sender_avatar(m, 28.)
+                                    } else if n == 1
+                                        && m.rich
+                                        && let Some(e) = m.earlier.first()
+                                    {
+                                        self.face(
+                                            &e.header.from.address,
+                                            e.header.authenticity,
+                                            tone,
+                                            &initials,
+                                            28.,
+                                        )
+                                    } else {
+                                        avatar(tone, &initials, 28.).into_any_element()
+                                    };
+                                    div()
                                         .absolute()
                                         .top_0()
                                         .left(dp(n as f32 * 20.))
+                                        .child(face)
                                 }),
                             ),
                     )
@@ -1769,8 +1785,7 @@ impl Nimbra {
             self.folded_line(
                 t,
                 column,
-                m.tone,
-                &m.initials,
+                self.sender_avatar(m, 28.),
                 &self.latest_from(m),
                 &m.snippet,
                 &m.time,
@@ -1778,10 +1793,9 @@ impl Nimbra {
             )
         };
 
-        let earlier =
-            |tone: Tone, initials: &str, name: &str, snippet: &str, when: &str, turn: f32| {
-                self.folded_line(t, column, tone, initials, name, snippet, when, turn)
-            };
+        let earlier = |face: AnyElement, name: &str, snippet: &str, when: &str, turn: f32| {
+            self.folded_line(t, column, face, name, snippet, when, turn)
+        };
 
         let attachment = |name: &str, info: &str, from: u32, to: u32| {
             card(t)
@@ -1885,9 +1899,15 @@ impl Nimbra {
                                     // header stands in for its line, and the change is
                                     // animated.
                                     let turn = self.fold_turn(&(self.thread_key(m), k), e.expanded);
-                                    let line = earlier(
-                                        tone, &initials, &e.sender, &e.snippet, &when, turn,
-                                    )
+                                    let face = self.face(
+                                        &e.header.from.address,
+                                        e.header.authenticity,
+                                        tone,
+                                        &initials,
+                                        28.,
+                                    );
+                                    let line =
+                                        earlier(face, &e.sender, &e.snippet, &when, turn)
                                     .px(dp(across));
                                     if !e.expanded {
                                         return Some(
@@ -2233,10 +2253,15 @@ impl Nimbra {
                             }))
                     })
                     .child(if index == 0 {
-                        // The latest message is the one DMARC was checked for.
                         self.sender_avatar(mail, 28.)
                     } else {
-                        avatar(tone, &initials, 28.).into_any_element()
+                        self.face(
+                            &header.from.address,
+                            header.authenticity,
+                            tone,
+                            &initials,
+                            28.,
+                        )
                     })
                     .child(
                         div()
