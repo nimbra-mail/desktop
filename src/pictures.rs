@@ -520,6 +520,11 @@ pub(super) fn same(a: &Shown, b: &Shown) -> bool {
     }
 }
 
+/// Whether two rows of faces draw the same.
+pub(super) fn all_same(a: &[Shown], b: &[Shown]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+}
+
 /// An avatar: the picture when there is one, else the initials (a picture that just arrived
 /// fades in over them).
 pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> AnyElement {
@@ -612,6 +617,7 @@ impl Nimbra {
                     .await;
                 this.update(cx, |this, cx| {
                     if this.pictures.stored(generation, answers) {
+                        this.sync_suggestions(cx);
                         cx.notify();
                     }
                     this.ask_sources(cx);
@@ -643,6 +649,7 @@ impl Nimbra {
                         .pictures
                         .answered(generation, face, answer, Instant::now())
                     {
+                        this.sync_suggestions(cx);
                         cx.notify();
                     }
                     this.ask_sources(cx);
@@ -677,6 +684,7 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 this.pictures.clear_done();
+                this.sync_suggestions(cx);
                 cx.notify();
             })
             .ok();
@@ -941,6 +949,18 @@ mod tests {
         }
         p.new_view(Instant::now());
         assert!(p.stale.is_empty());
+    }
+
+    #[test]
+    fn rows_of_faces_are_the_same_only_with_the_same_pictures() {
+        let picture: Shown = Some((found(Source::Gravatar).image, None));
+        let other: Shown = Some((found(Source::Gravatar).image, None));
+        assert!(all_same(&[picture.clone(), None], &[picture.clone(), None]));
+        assert!(!all_same(
+            &[picture.clone(), None],
+            &[picture.clone(), other]
+        ));
+        assert!(!all_same(&[picture], &[]));
     }
 
     #[test]

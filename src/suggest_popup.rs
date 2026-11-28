@@ -87,14 +87,8 @@ impl Nimbra {
         if let Some((handle, placed, placed_rows, _)) = self.suggest_window {
             let kept = handle
                 .update(cx, |popup, window, cx| {
-                    let same_faces = popup.faces.len() == faces.len()
-                        && popup
-                            .faces
-                            .iter()
-                            .zip(&faces)
-                            .all(|(a, b)| super::pictures::same(a, b));
                     if popup.people != people
-                        || !same_faces
+                        || !super::pictures::all_same(&popup.faces, &faces)
                         || popup.selected != selected
                         || popup.dark != dark
                     {
@@ -204,7 +198,7 @@ impl Nimbra {
     }
 
     /// Closes the suggestions window once the composer no longer suggests anything (the
-    /// anchor that places it is then not drawn).
+    /// anchor that places it is then not drawn), and gives it the pictures known now.
     pub(super) fn sync_suggestions(&mut self, cx: &mut Context<Self>) {
         // Never over "Save this draft?": that sheet covers the composer.
         let suggesting = !self.compose_ask
@@ -214,7 +208,26 @@ impl Nimbra {
                 .is_some_and(|c| c.suggest.as_ref().is_some_and(|s| !s.people.is_empty()));
         if !suggesting {
             self.close_suggestions(cx);
+            return;
         }
+        let Some((handle, _, _, _)) = self.suggest_window else {
+            return;
+        };
+        let Ok(people) = handle.read_with(cx, |popup, _| popup.people.clone()) else {
+            return;
+        };
+        let faces: Vec<super::pictures::Shown> = people
+            .iter()
+            .map(|p| self.picture(&p.address, mail::Authenticity::Unknown))
+            .collect();
+        handle
+            .update(cx, |popup, _, cx| {
+                if !super::pictures::all_same(&popup.faces, &faces) {
+                    popup.faces = faces;
+                    cx.notify();
+                }
+            })
+            .ok();
     }
 }
 
