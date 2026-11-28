@@ -10,7 +10,6 @@
 
 use std::sync::OnceLock;
 
-use base64::Engine as _;
 use nimbra_core::listing::Header;
 use nimbra_core::mail::Person;
 use nimbra_core::rich::{Block, Kind};
@@ -447,11 +446,7 @@ fn fonts() -> &'static str {
         faces
             .iter()
             .map(|(family, weight, bytes)| {
-                format!(
-                    "@font-face{{font-family:'{family}';font-weight:{weight};font-style:normal;\
-                     src:url(data:font/ttf;base64,{}) format('truetype')}}",
-                    base64::engine::general_purpose::STANDARD.encode(bytes)
-                )
+                crate::webview::font_face(family, &weight.to_string(), bytes)
             })
             .collect()
     })
@@ -476,8 +471,8 @@ border-bottom:1px solid #dcdae0;margin-bottom:28px}\
 .np-word{font:400 21px/1.2 'Instrument Serif',Georgia,serif;color:#17161c}\
 .np-kind{font:500 10px/1.4 'Geist Mono',ui-monospace,monospace;letter-spacing:.06em;\
 text-transform:uppercase;color:#8c8a95}\
-.np-subject{font:400 30px/1.15 'Instrument Serif',Georgia,serif;margin:0;color:#17161c;\
-break-after:avoid}\
+.np-subject{font:600 24px/30px Geist,-apple-system,'Helvetica Neue',sans-serif;margin:0;\
+color:#17161c;text-wrap:balance;break-after:avoid}\
 .np-people{font-size:12px;color:#8c8a95;margin-top:6px}\
 .np-thread{margin-top:4px}\
 .np-msg{padding:24px 0;border-top:1px solid #ebe9ee}\
@@ -526,7 +521,7 @@ color:#8c8a95;break-inside:avoid}";
 /// styling of its own (`webview::DEFAULTS`), at zero specificity so the email's own rules
 /// win, and nothing that changes how its tables size their columns.
 const MAIL: &str = ":host{display:block;color:#17161c;overflow-wrap:break-word;\
-font:14px/1.5 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;\
+font:14px/1.5 Geist,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;\
 color-scheme:light only}\
 :where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}";
 
