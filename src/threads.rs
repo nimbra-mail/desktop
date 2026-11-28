@@ -566,9 +566,6 @@ impl Nimbra {
         }
     }
 
-    /// The same, for acting on it: it has to still be listed, or a notice says why not.
-    /// Whatever a message window does starts here, not from `selected`, which is only what
-    /// the main window shows.
     /// A change to a thread the open mailbox's list does not have (a message window's,
     /// while the main window shows another list): sent by the thread's id and account, and
     /// shown at once in the mailboxes kept in memory (`reflect`). With no row, there is
@@ -598,6 +595,9 @@ impl Nimbra {
         true
     }
 
+    /// The same, for acting on it: it has to still be listed, or a notice says why not.
+    /// Whatever a message window does starts here, not from `selected`, which is only what
+    /// the main window shows.
     pub(super) fn row_to_act_on(
         &mut self,
         key: &str,
