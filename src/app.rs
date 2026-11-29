@@ -590,6 +590,8 @@ pub struct Nimbra {
     finder: Entity<TextInput>,
     _finder_events: gpui::Subscription,
     finder_hits: Vec<Hit>,
+    /// The people offered above the conversations (`finder::people_for`).
+    finder_people: Vec<finder::Person>,
     /// The mail on this Mac, ready to search, while the search panel is open.
     finder_index: Option<Arc<[finder::Searchable]>>,
     finder_sel: usize,
@@ -1018,6 +1020,7 @@ impl Nimbra {
             finder,
             _finder_events: finder_events,
             finder_hits: Vec::new(),
+            finder_people: Vec::new(),
             finder_index: None,
             finder_sel: 0,
             finder_gen: 0,
@@ -2244,11 +2247,7 @@ impl Nimbra {
         match (self.is_demo(), self.mailbox) {
             (true, View::Done) => self.done[i],
             (true, View::Search) => {
-                let mail = &self.mails[i];
-                !self.done[i]
-                    && [&mail.sender, &mail.subject, &mail.snippet]
-                        .iter()
-                        .any(|field| field.to_lowercase().contains(demo_query))
+                !self.done[i] && finder::sample_found(&self.mails[i], demo_query)
             }
             (true, View::Inbox | View::ALL_INBOXES) | (false, _) => {
                 // The open thread stays listed under Unread even once it is read.

@@ -137,6 +137,65 @@ fn add_new<T, K: std::hash::Hash + Eq>(
     list.truncate(cap);
 }
 
+/// Someone the search panel offers above the conversations: picked, it finds all mail
+/// exchanged with them (`person_query`).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Person {
+    pub(super) name: String,
+    /// Lowercase.
+    pub(super) address: String,
+    /// What the mail on this Mac says about them: `Pass` once mail from them passed DMARC,
+    /// so their picture is asked for only as for any other sender.
+    pub(super) authenticity: mail::Authenticity,
+}
+
+/// The most people the search panel offers.
+const PEOPLE: usize = 3;
+
+/// The search for mail exchanged with a person picked in the search panel, on every kind
+/// of account: their address alone when it cannot be one (`people_search_query`).
+fn person_query(address: &str) -> String {
+    nimbra_core::mail::people_search_query(address).unwrap_or_else(|| address.to_string())
+}
+
+/// Whether people are offered for what is typed: not for an empty query, nor one with
+/// search words such as `from:`.
+fn offers_people(query: &str) -> bool {
+    let query = query.trim();
+    !query.is_empty() && !query.contains(':')
+}
+
+/// Where row `sel` (0 is All results, then `people`, then the conversations) is among the
+/// panel's children, which count the section titles. The first row of a section brings its
+/// title into view with it.
+fn finder_child(sel: usize, people: usize) -> usize {
+    let people_rows = if people > 0 { 1 + people } else { 0 };
+    match sel {
+        0 | 1 => 0,
+        _ if sel <= people => 1 + sel,
+        _ if sel == people + 1 => 1 + people_rows,
+        _ => 1 + people_rows + sel - people,
+    }
+}
+
+/// Where the highlight goes when the conversations change from `before` to `after` below
+/// `people`: a person picked stays picked, and so does All results above them; past the
+/// people, as `selection_after`.
+fn selection_with_people<K: PartialEq>(
+    sel: usize,
+    people: usize,
+    before: &[K],
+    after: &[K],
+) -> usize {
+    if people == 0 {
+        return selection_after(sel, before, after);
+    }
+    if sel <= people {
+        return sel;
+    }
+    selection_after(sel - people, before, after) + people
+}
+
 /// Where the highlight goes when the results change from `before` to `after` (their keys).
 /// Row 0 is "All results", then the results, then "See all": a highlighted result stays
 /// on it wherever it went, "See all" stays the last row, and the first result is
@@ -268,6 +327,43 @@ pub(super) fn search_words(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// The address of a `with:` search word (`mail::people_search_query`), lowercased.
+fn with_address(word: &str) -> Option<String> {
+    let (key, value) = word.split_once(':')?;
+    key.eq_ignore_ascii_case("with")
+        .then(|| value.trim_matches('"').to_lowercase())
+}
+
+/// Whether sample mail is found by a search, as a provider would find it: each `with:`
+/// word by an address the thread was from, to or copied to, and the rest of the query as
+/// text in its sender, subject or snippet.
+pub(super) fn sample_found(mail: &Mail, query: &str) -> bool {
+    let query = query.to_lowercase();
+    let mut with = Vec::new();
+    let mut text = Vec::new();
+    for word in query.split_whitespace() {
+        match with_address(word) {
+            Some(address) => with.push(address),
+            None => text.push(word),
+        }
+    }
+    let text = text.join(" ");
+    let headers = || std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
+    let exchanged = |address: &str| {
+        mail.sender_address.eq_ignore_ascii_case(address)
+            || headers().any(|h| {
+                std::iter::once(&h.from)
+                    .chain(&h.to)
+                    .chain(&h.cc)
+                    .any(|p| p.address.eq_ignore_ascii_case(address))
+            })
+    };
+    with.iter().all(|address| exchanged(address))
+        && [&mail.sender, &mail.subject, &mail.snippet]
+            .iter()
+            .any(|field| field.to_lowercase().contains(&text))
+}
+
 /// The entries holding every word, newest first, at most `limit`.
 pub(super) fn matching(index: &[Searchable], words: &[String], limit: usize) -> Vec<usize> {
     let mut found: Vec<usize> = (0..index.len())
@@ -372,6 +468,7 @@ impl Nimbra {
         self.finder_index = None;
         self.reset_finder_search();
         self.finder_hits.clear();
+        self.finder_people.clear();
         self.finder_sel = 0;
         self.pending_focus = Some(self.focus.clone());
         cx.notify();
@@ -399,6 +496,14 @@ impl Nimbra {
         self.reset_finder_search();
         self.finder_query = query.clone();
         self.pictures.new_view(std::time::Instant::now());
+        // The people for what is typed, at once: they are known here, and stay as the
+        // conversations come in under them.
+        let people = self.people_for(&query);
+        if people != self.finder_people {
+            self.finder_people = people;
+            self.finder_sel =
+                usize::from(!self.finder_people.is_empty() || !self.finder_hits.is_empty());
+        }
         let generation = self.finder_gen;
         let local = self.local_hits(&query, generation, cx);
         // Then the mail kept on this Mac, older than what is in memory, offline too.
@@ -559,7 +664,8 @@ impl Nimbra {
     /// Shows this search's own results, from the top, in place of whatever was shown.
     fn show_gathered(&mut self, hits: Vec<Hit>) {
         self.finder_hits = hits;
-        self.finder_sel = usize::from(!self.finder_hits.is_empty());
+        self.finder_sel =
+            usize::from(!self.finder_hits.is_empty() || !self.finder_people.is_empty());
         // At once rather than at the next layout, so that results coming before it see the
         // list at its top (`finder_anchor`).
         self.finder_scroll.set_offset(gpui::point(px(0.), px(0.)));
@@ -584,7 +690,8 @@ impl Nimbra {
             FINDER_HITS,
         );
         let after: Vec<HitKey> = hits.iter().map(|h| self.hit_key(h)).collect();
-        self.finder_sel = selection_after(self.finder_sel, &before, &after);
+        let people = self.finder_people.len();
+        self.finder_sel = selection_with_people(self.finder_sel, people, &before, &after);
         // Rows that are new above the one held move it down by their heights; each is as
         // tall as a row drawn before with a preview line, or without one, like it.
         if let Some((key, height)) = anchor
@@ -592,7 +699,8 @@ impl Nimbra {
         {
             let drawn = |preview: bool| {
                 let k = previews.iter().position(|p| *p == preview)?;
-                self.finder_scroll.bounds_for_item(k + 2)
+                self.finder_scroll
+                    .bounds_for_item(k + self.first_hit_child())
             };
             let moved: f32 = inserted_above(&before, &after, now)
                 .into_iter()
@@ -607,6 +715,59 @@ impl Nimbra {
             }
         }
         self.finder_hits = hits;
+    }
+
+    /// The people offered for what is typed, best first, at most `PEOPLE`, never the user's
+    /// own addresses: those the accounts learnt from mail (`match_contacts`, as the
+    /// composer suggests them). The one place the panel's people come from, so another
+    /// source can join them here. From memory alone: no network.
+    fn people_for(&self, query: &str) -> Vec<Person> {
+        if !offers_people(query) {
+            return Vec::new();
+        }
+        let mut people: Vec<Person> = self
+            .match_contacts(query.trim(), &[])
+            .into_iter()
+            .filter(|p| nimbra_core::mail::people_search_query(&p.address).is_some())
+            .take(PEOPLE)
+            .map(|p| Person {
+                address: p.address.to_lowercase(),
+                name: p.name,
+                authenticity: mail::Authenticity::Unknown,
+            })
+            .collect();
+        for person in &mut people {
+            person.authenticity = self.vouched(&person.address);
+        }
+        people
+    }
+
+    /// `Pass` when mail on this Mac from `address` passed DMARC, else `Unknown`: someone
+    /// known only from mail that did not wears no picture that needs a pass.
+    fn vouched(&self, address: &str) -> mail::Authenticity {
+        let passed = self
+            .mails
+            .iter()
+            .chain(self.cache.values().flatten())
+            .flat_map(|mail| {
+                std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header))
+            })
+            .any(|header| {
+                header.authenticity == mail::Authenticity::Pass
+                    && header.from.address.eq_ignore_ascii_case(address)
+            });
+        if passed {
+            mail::Authenticity::Pass
+        } else {
+            mail::Authenticity::Unknown
+        }
+    }
+
+    /// The panel's child that is the first conversation: after "All results", the people
+    /// (with their title) and the Conversations title.
+    fn first_hit_child(&self) -> usize {
+        let people = self.finder_people.len();
+        2 + if people > 0 { 1 + people } else { 0 }
     }
 
     /// What tells a result apart: its thread and its account.
@@ -629,13 +790,14 @@ impl Nimbra {
         {
             return None;
         }
-        // The results' rows come after "All results" and the Conversations title.
+        // The results' rows come after "All results", the people and the Conversations title.
+        let first = self.first_hit_child();
         let in_view = |k: usize| {
             scroll
-                .bounds_for_item(k + 2)
+                .bounds_for_item(k + first)
                 .filter(|b| b.bottom() > view.top() && b.top() < view.bottom())
         };
-        let highlighted = self.finder_sel.checked_sub(1);
+        let highlighted = self.finder_sel.checked_sub(1 + self.finder_people.len());
         if self.finder_sel == 0
             && scroll
                 .bounds_for_item(0)
@@ -749,7 +911,10 @@ impl Nimbra {
         let rows = if empty {
             self.settings.recent_searches.len() + SEARCH_TIPS.len()
         } else {
-            self.finder_hits.len() + 1 + usize::from(self.see_all_row().is_some())
+            self.finder_hits.len()
+                + self.finder_people.len()
+                + 1
+                + usize::from(self.see_all_row().is_some())
         };
         if rows == 0 {
             return;
@@ -765,16 +930,8 @@ impl Nimbra {
             } else {
                 recent_title + recent + 1 + (self.finder_sel - recent)
             }
-        } else if self.finder_sel == 0 {
-            0
         } else {
-            1 + self.finder_sel // "All results", then the Conversations title
-        };
-        // The first row brings the section title above it into view too.
-        let child = if self.finder_sel == 0 || (!empty && self.finder_sel == 1) {
-            0
-        } else {
-            child
+            finder_child(self.finder_sel, self.finder_people.len())
         };
         self.reveal_finder_row(child);
         cx.notify();
@@ -840,10 +997,20 @@ impl Nimbra {
             }
             return;
         }
+        // A person: all mail exchanged with them.
+        if let Some(person) = self
+            .finder_sel
+            .checked_sub(1)
+            .and_then(|i| self.finder_people.get(i))
+        {
+            let query = person_query(&person.address);
+            self.search_for(&query, None, cx);
+            return;
+        }
         // "See all results", after the last result, is "All results" again.
         let hit = self
             .finder_sel
-            .checked_sub(1)
+            .checked_sub(1 + self.finder_people.len())
             .and_then(|i| self.finder_hits.get(i))
             .cloned();
         self.open_hit(&query, hit.map(|h| *h.mail), cx);
@@ -1067,15 +1234,64 @@ impl Nimbra {
                     .on_click(cx.listener(move |this, _, _, cx| this.search_for(&q, None, cx)))
                     .into_any_element(),
             );
+            if !self.finder_people.is_empty() {
+                rows.push(section("PEOPLE").into_any_element());
+            }
+            for (k, person) in self.finder_people.iter().enumerate() {
+                let i = k + 1;
+                let label = if person.name.is_empty() {
+                    &person.address
+                } else {
+                    &person.name
+                };
+                let address = person.address.clone();
+                rows.push(
+                    row_base(i, self.finder_sel == i)
+                        .child(self.face(
+                            &person.address,
+                            person.authenticity,
+                            crate::data::tone_for(label),
+                            &crate::data::initials(label),
+                            ROW_AVATAR,
+                        ))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(short(label, 60)),
+                                )
+                                .when(!person.name.is_empty(), |d| {
+                                    d.child(
+                                        div()
+                                            .truncate()
+                                            .text_size(dp(12.))
+                                            .text_color(t.text3)
+                                            .child(short(&person.address, 70)),
+                                    )
+                                }),
+                        )
+                        .when(self.finder_sel == i, |d| d.child(kbd(t, "↵")))
+                        .tooltip(tip(t.dark, "All mail exchanged with them", ""))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.search_for(&person_query(&address), None, cx)
+                        }))
+                        .into_any_element(),
+                );
+            }
             if !self.finder_hits.is_empty() {
                 rows.push(section("CONVERSATIONS").into_any_element());
             }
+            let people = self.finder_people.len();
             for (k, hit) in self.finder_hits.iter().enumerate() {
-                let i = k + 1;
+                let i = k + 1 + people;
                 let (q, mail) = (query.clone(), Some((*hit.mail).clone()));
                 rows.push(
                     row_base(i, self.finder_sel == i)
-                        .child(self.sender_avatar(&hit.mail, ROW_AVATAR))
+                        .child(self.sender_avatar(&hit.mail, false, ROW_AVATAR))
                         .child(
                             div()
                                 .flex_1()
@@ -1127,7 +1343,7 @@ impl Nimbra {
             }
             // The panel shows the newest few; the rest are in the full results.
             if let Some(label) = self.see_all_row() {
-                let i = self.finder_hits.len() + 1;
+                let i = self.finder_hits.len() + 1 + people;
                 let q = query.clone();
                 rows.push(
                     row_base(i, self.finder_sel == i)
@@ -1152,7 +1368,7 @@ impl Nimbra {
                         .into_any_element(),
                 );
             }
-            if self.finder_hits.is_empty() && !self.finder_coming.any() {
+            if self.finder_hits.is_empty() && people == 0 && !self.finder_coming.any() {
                 rows.push(
                     div()
                         .px(dp(12.))
@@ -1537,6 +1753,73 @@ impl Nimbra {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_person_picked_is_searched_for_mail_from_to_or_copied_to_them() {
+        assert_eq!(person_query("ana@example.com"), "with:ana@example.com");
+        assert_eq!(person_query("not an address"), "not an address");
+    }
+
+    #[test]
+    fn people_are_offered_for_plain_words_only() {
+        assert!(offers_people("ana"));
+        assert!(offers_people("ana petrović"));
+        assert!(!offers_people("  "));
+        assert!(!offers_people("from:ana"));
+        assert!(!offers_people("ana has:attachment"));
+    }
+
+    #[test]
+    fn sample_mail_is_found_with_a_person_from_to_or_cc() {
+        let inbox = crate::data::inbox();
+        let found = |query: &str| {
+            inbox
+                .iter()
+                .filter(|m| sample_found(m, query))
+                .map(|m| m.subject.as_str())
+                .collect::<Vec<_>>()
+        };
+        let launch = inbox[0].subject.as_str();
+        // From, To and Cc of the same thread, in any case.
+        for query in [
+            "with:mira@northwind.studio",
+            "with:jonah@northwind.studio",
+            "WITH:Launch@Northwind.Studio",
+        ] {
+            assert!(found(query).contains(&launch), "{query}");
+        }
+        assert!(found("with:nobody@example.com").is_empty());
+        // With other words, both must match.
+        assert_eq!(found("with:mira@northwind.studio Q4"), [launch]);
+        assert!(found("with:mira@northwind.studio payout").is_empty());
+        // A plain word is still text.
+        assert_eq!(found("q4 launch"), [launch]);
+    }
+
+    #[test]
+    fn people_put_in_keep_the_row_picked() {
+        let (before, after) = (["a", "b"], ["n", "a", "b"]);
+        // All results and the people stay as they were.
+        assert_eq!(selection_with_people(0, 3, &before, &after), 0);
+        assert_eq!(selection_with_people(2, 3, &before, &after), 2);
+        // A conversation picked stays on it as others go in above it.
+        assert_eq!(selection_with_people(4, 3, &before, &after), 5);
+        // With no people, as before: the first conversation once they come.
+        assert_eq!(selection_with_people(0, 0, &[] as &[&str], &after), 1);
+    }
+
+    #[test]
+    fn the_highlighted_row_is_found_past_the_people() {
+        // No people: All results, then the Conversations title and the results.
+        assert_eq!(finder_child(0, 0), 0);
+        assert_eq!(finder_child(1, 0), 0);
+        assert_eq!(finder_child(2, 0), 3);
+        // Two people: their title, the people, then the Conversations title.
+        assert_eq!(finder_child(1, 2), 0);
+        assert_eq!(finder_child(2, 2), 3);
+        assert_eq!(finder_child(3, 2), 4);
+        assert_eq!(finder_child(4, 2), 6);
+    }
 
     #[test]
     fn the_total_adds_the_accounts_and_is_exact_only_if_all_are() {
