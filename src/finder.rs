@@ -5,6 +5,18 @@ use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
 
+/// The app's icon for the search panel's footer, flat (no system glass or glare, which is
+/// noise this small): 36 pixels, for 18 pt on a Retina screen, shrunk smoothly ahead of
+/// time (`sips -Z 36`) from the 1024 pixel flat icon. GPUI scales an image down without
+/// smoothing, so a large icon drawn this small comes out jagged.
+static SMALL_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
+    std::sync::LazyLock::new(|| {
+        std::sync::Arc::new(gpui::Image::from_bytes(
+            gpui::ImageFormat::Png,
+            include_bytes!("../assets/app-icon-36.png").to_vec(),
+        ))
+    });
+
 /// The search panel's width.
 const FINDER_WIDTH: f32 = 680.;
 
@@ -1680,13 +1692,12 @@ impl Nimbra {
                                     .items_center()
                                     .gap(dp(6.))
                                     .child(
-                                        gpui::img(if t.dark {
-                                            super::settings_window::APP_ICON_DARK.clone()
-                                        } else {
-                                            super::settings_window::APP_ICON.clone()
-                                        })
-                                        .flex_none()
-                                        .size(dp(18.)),
+                                        gpui::img(SMALL_ICON.clone())
+                                            .flex_none()
+                                            .size(dp(18.))
+                                            // Centred on the wordmark's capitals, not its
+                                            // line box: the serif sits low in its line.
+                                            .mb(dp(1.5)),
                                     )
                                     .child(serif("Nimbra", 18., t.text2)),
                             ),
