@@ -1906,9 +1906,8 @@ impl Nimbra {
                                         &initials,
                                         28.,
                                     );
-                                    let line =
-                                        earlier(face, &e.sender, &e.snippet, &when, turn)
-                                    .px(dp(across));
+                                    let line = earlier(face, &e.sender, &e.snippet, &when, turn)
+                                        .px(dp(across));
                                     if !e.expanded {
                                         return Some(
                                             self.folded_message(line, &target, k, cx)
