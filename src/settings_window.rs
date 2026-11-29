@@ -3317,10 +3317,11 @@ impl SettingsWindow {
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (on, sound, badge) = (
+        let (on, sound, badge, pictures) = (
             n.settings.notifications,
             n.settings.notify_sound,
             n.settings.dock_badge,
+            n.settings.notification_pictures,
         );
         // Said only when macOS is the reason nothing shows (read again on activation).
         const BLOCKED: &str = "Turned off for Nimbra in System Settings › Notifications.";
@@ -3379,6 +3380,25 @@ impl SettingsWindow {
                 switch(t, sound).opacity(0.45).cursor_default(),
             )
         };
+        // Like the sound, it belongs to a notification: inert while there are none.
+        let pictures_row = if on {
+            self.toggle(
+                t,
+                "notification-pictures",
+                "Show sender pictures",
+                "",
+                pictures,
+                cx,
+                |n| n.settings.notification_pictures = !n.settings.notification_pictures,
+            )
+        } else {
+            row(
+                t,
+                "Show sender pictures",
+                "",
+                switch(t, pictures).opacity(0.45).cursor_default(),
+            )
+        };
         let badge_row = self.toggle(
             t,
             "dock-badge",
@@ -3392,7 +3412,11 @@ impl SettingsWindow {
             cx,
             |n| n.settings.dock_badge = !n.settings.dock_badge,
         );
-        vec![group(t, None, vec![notify_row, sound_row, badge_row])]
+        vec![group(
+            t,
+            None,
+            vec![notify_row, sound_row, pictures_row, badge_row],
+        )]
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

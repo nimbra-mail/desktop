@@ -506,7 +506,8 @@ pub fn show_with_picture(id: &str, title: &str, body: &str, sound: bool, picture
 }
 
 /// Attaches `picture` to `content`: the system takes it from a file, which it moves into its
-/// own store, so it is written to one of its own first.
+/// own store when the request is added, so it is written to one of its own first and left
+/// for the system to take.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 unsafe fn attach(content: *mut objc::runtime::Object, picture: &[u8]) {
@@ -536,13 +537,14 @@ unsafe fn attach(content: *mut objc::runtime::Object, picture: &[u8]) {
         let mut error: *mut Object = std::ptr::null_mut();
         let attachment: *mut Object = msg_send![class!(UNNotificationAttachment),
             attachmentWithIdentifier: ns_string("sender") URL: url options: nil error: &mut error];
-        if !attachment.is_null() {
-            let attachments: *mut Object = msg_send![class!(NSArray), arrayWithObject: attachment];
-            let _: () = msg_send![content, setAttachments: attachments];
+        if attachment.is_null() {
+            // Refused: the system will not take it.
+            let _ = std::fs::remove_file(&path);
+            return;
         }
+        let attachments: *mut Object = msg_send![class!(NSArray), arrayWithObject: attachment];
+        let _: () = msg_send![content, setAttachments: attachments];
     }
-    // Moved when it was taken; left here only when it was refused.
-    let _ = std::fs::remove_file(&path);
 }
 
 /// Takes a thread's notification out of Notification Center (read, archived or deleted

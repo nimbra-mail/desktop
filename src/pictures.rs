@@ -772,8 +772,7 @@ impl Nimbra {
 
     /// What notifications look their senders' pictures up with, while they show at all.
     pub(super) fn notification_pictures(&self) -> Option<super::mailbox::NotificationPictures> {
-        self.settings
-            .notifications
+        (self.settings.notifications && self.settings.notification_pictures)
             .then(|| (self.pictures.lookup(), self.settings.avatar_order()))
     }
 
