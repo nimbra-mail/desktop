@@ -627,7 +627,11 @@ impl Nimbra {
                                     .child(short(&sender, sender_max)),
                             )
                             .children(m.thread.clone().map(|n| mono(n, t.text3)))
-                            .when(m.starred, |d| d.child(icon("star", 13., t.amber)))
+                            // A point up: the star's points weigh its glyph low in its box, so centred it
+                            // sat under the count and the pills beside it.
+                            .when(m.starred, |d| {
+                                d.child(div().relative().top(dp(-1.)).child(icon("star", 13., t.amber)))
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             .children(place.map(|(icon_name, name)| {
