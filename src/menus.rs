@@ -197,6 +197,16 @@ pub(super) fn account_row(
     account: &AccountChoice,
 ) -> Stateful<Div> {
     let hover = t.hover;
+    account_row_unlit(t, id, account).hover(move |s| s.bg(hover))
+}
+
+/// The same row without a look of its own under the pointer: for a menu whose one lit
+/// row follows both the pointer and the keys.
+pub(super) fn account_row_unlit(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    account: &AccountChoice,
+) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -207,7 +217,6 @@ pub(super) fn account_row(
         .px(dp(8.))
         .rounded(dp(7.))
         .cursor_pointer()
-        .hover(move |s| s.bg(hover))
         .press(t)
         .child(account_face(&account.email, account.photo.as_ref(), 24.))
         .child(
@@ -743,6 +752,15 @@ impl MenuPopup {
             .ok();
     }
 
+    /// The pointer onto a row: it is the one lit, and the keys go on from it. Leaving it
+    /// keeps it lit, as the keys left it.
+    fn hover_row(&mut self, index: usize, hovered: bool, cx: &mut Context<Self>) {
+        if hovered && self.active != Some(index) {
+            self.active = Some(index);
+            cx.notify();
+        }
+    }
+
     /// A key while the menu is open; whether the menu took it.
     fn key_down(
         &mut self,
@@ -788,8 +806,11 @@ impl Render for MenuPopup {
         let active = self.active;
         if !self.accounts.is_empty() {
             let rows = self.accounts.iter().enumerate().map(|(index, account)| {
-                account_row(&t, ("menu-account", index), account)
+                account_row_unlit(&t, ("menu-account", index), account)
                     .when(active == Some(index), |d| d.bg(t.hover))
+                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                        this.hover_row(index, *hovered, cx)
+                    }))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.choose(index, window, cx)),
                     )
@@ -835,7 +856,11 @@ impl Render for MenuPopup {
                                     .when(enabled && active == Some(index), |d| d.bg(hover))
                                     .when(enabled, |d| {
                                         d.cursor_pointer()
-                                            .hover(move |s| s.bg(hover))
+                                            .on_hover(cx.listener(
+                                                move |this, hovered: &bool, _, cx| {
+                                                    this.hover_row(index, *hovered, cx)
+                                                },
+                                            ))
                                             .press(&t)
                                             .on_click(cx.listener(move |this, _, window, cx| {
                                                 this.choose(index, window, cx)

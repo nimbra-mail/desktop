@@ -46,6 +46,32 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
 `esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` and `esc`.
 
+### Snooze and Send later
+
+The Snooze menu (`H`) and Send later's (`⌘⇧↵`) work start to finish without the mouse.
+
+| Where | Key | What it does |
+| --- | --- | --- |
+| The list of times | `↑` `↓` or `Tab` `⇧Tab` | Move between the times, Pick a date and (Snooze) Only if nobody replies |
+| | `↵` or `Space` | Pick the time, open Pick a date, or flip the switch |
+| | `→` | Open Pick a date |
+| | `esc` | Close the menu |
+| Pick a date | `Tab` / `⇧Tab` | Move through the month before and after, the days, Time, the time field and the hours (while open), Quick times and Snooze or Schedule, wrapping around; the one the keyboard is on has a violet ring |
+| | `↵` | Snooze or schedule for the day and time picked (on the hours, picks the hour) |
+| | `Space` | Press what the keyboard is on: change the month, open or fold the hours, pick an hour, go back to Quick times |
+| | `esc` or `⌫` | Back to the list of times |
+| | `PgUp` / `PgDn` | The same day a month before or after |
+| The days | `←` `→` / `↑` `↓` | A day / a week before or after; the month shown follows, and a day gone by can't be picked |
+| | `Home` / `End` | The week's Monday / Sunday |
+| The time field | type `9:30`, `21:00`, `4:45 PM`… | The time, as you type it |
+| | `↑` / `↓` | The next / previous quarter hour |
+| | `↵` | Snooze or schedule for it, if it reads as a time |
+| The hours | `←` `→` / `↑` `↓` | The hour before or after / a row up or down |
+| | `↵` or `Space` | Pick it |
+
+In every menu, the pointer and the keys move the same highlight: the row under the pointer is the one `↑` and `↓`
+move from.
+
 Shortcuts with a bare letter (E, R, S…) work in the list and the reading pane, not while you're typing in a field.
 The menu bar has the same actions under Message, without the single-letter shortcuts, so they never fire while you
 type.

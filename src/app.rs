@@ -798,6 +798,9 @@ pub struct Nimbra {
     snooze_time: (u32, u32),
     /// The day last picked in the snooze calendar, while the menu is open.
     snooze_day: Option<chrono::NaiveDate>,
+    /// Where the keyboard was in the Snooze menu's calendar as it changed (its month or its
+    /// hours open the menu again), if a key had moved it there.
+    snooze_keys: Option<snooze_menu::Stop>,
     /// NIMBRA_SCREEN=snooze opens the Snooze menu once the window is drawn, and
     /// snooze-time its calendar with the hours open (screenshots).
     snooze_on_start: Option<bool>,
@@ -1249,6 +1252,7 @@ impl Nimbra {
             snooze_alert: false,
             snooze_time: (9, 0),
             snooze_day: None,
+            snooze_keys: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
             send_later_on_start: match screen.as_str() {
