@@ -708,8 +708,10 @@ impl Nimbra {
             return;
         }
         self.palette_for = Some(self.meant_for(&self.targets()));
-        // A fresh menu starts from the first open day again.
+        // A fresh menu starts from the first open day again, and as a snooze: "only if
+        // nobody replies" is for the menu it was switched on in, not every one after it.
         self.snooze_day = None;
+        self.snooze_alert = fresh_menu_alert();
         let viewport = window.viewport_size();
         let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
         let height = Mode::List.height(quick_times().len());
@@ -892,7 +894,7 @@ impl Nimbra {
         }
         self.snooze(
             SnoozeChoice {
-                no_reply: alert,
+                no_reply: picked_no_reply(&choice, alert),
                 ..choice
             },
             cx,
@@ -900,9 +902,33 @@ impl Nimbra {
     }
 }
 
+/// The "only if nobody replies" switch as a newly opened menu shows it: off.
+fn fresh_menu_alert() -> bool {
+    false
+}
+
+/// Whether a time picked in the menu is a reminder: the switch is on, or the time is one
+/// of the reminders itself.
+fn picked_no_reply(choice: &SnoozeChoice, alert: bool) -> bool {
+    alert || choice.no_reply
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_reply_switch_is_off_in_each_new_menu_and_kept_within_one() {
+        assert!(!fresh_menu_alert());
+        let time = quick_times().remove(0);
+        assert!(!picked_no_reply(&time, false));
+        assert!(picked_no_reply(&time, true));
+        let reminder = SnoozeChoice {
+            no_reply: true,
+            ..time
+        };
+        assert!(picked_no_reply(&reminder, false));
+    }
 
     #[test]
     fn a_time_reads_on_the_macs_own_clock() {
