@@ -4,6 +4,8 @@
 
 ### Added
 - **A paperclip shows which threads have files.** A small neutral pill with a paperclip sits right after a thread's subject in the list and in the search panel's results when its messages carry attached files (images shown in the body don't count). A long subject is cut shorter to make room for it, the time never moves, and on a list too narrow to keep enough of the subject it gives way. IMAP and Microsoft accounts show it with the rows; for Gmail it is asked in the background once the rows are shown, so lists open as fast as before and the paperclips appear a moment later.
+- **Scheduled.** A mailbox under Snoozed lists the messages waiting to be sent later, soonest first, with who each goes to and when it sends. It is there only while something is scheduled (every account's under All inboxes) and goes away with the last one. Open one to Send now (⇧⌘S), Change time (H) or Cancel schedule (⌫, which leaves it in Drafts; Z undoes it). G then L goes there, and the Send later notice has a View button that opens it.
+- **Scheduled drafts stay scheduled.** In Drafts a scheduled draft shows when it sends. Opening it there says so and keeps the time for your edits (it is not sent while you edit it); sending it from the composer sends it now, and deleting it ends the schedule instead of leaving a send that finds nothing.
 
 ### Changed
 - **The reader keeps a readable width.** In a wide window, a message in the native reader stays a comfortable column in the middle of the pane, as it already did in a message's own window, instead of running across the whole pane. An email in its original formatting still takes the pane's width.

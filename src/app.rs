@@ -55,6 +55,10 @@ use composer::*;
 #[path = "outgoing.rs"]
 mod outgoing;
 
+#[path = "scheduled_view.rs"]
+mod scheduled_view;
+use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
+
 #[path = "menus.rs"]
 mod menus;
 use menus::*;
@@ -211,7 +215,9 @@ actions!(
         GoSnoozed,
         GoSent,
         GoDrafts,
-        GoAllMail
+        GoAllMail,
+        GoScheduled,
+        SendScheduledNow
     ]
 );
 
@@ -219,6 +225,21 @@ actions!(
 #[derive(Clone, PartialEq, Debug, gpui::Action)]
 #[action(namespace = nimbra, no_json)]
 pub struct GoNumber(pub usize);
+
+/// What a notice's button beside Dismiss does.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum NoticeAction {
+    /// Opens Scheduled (a Send later notice).
+    ViewScheduled,
+}
+
+impl NoticeAction {
+    pub fn label(self) -> &'static str {
+        match self {
+            NoticeAction::ViewScheduled => "View",
+        }
+    }
+}
 
 /// Where the app is in connecting to a mailbox.
 #[derive(Clone, PartialEq)]
@@ -545,6 +566,18 @@ pub struct Nimbra {
     scheduled: Vec<Scheduled>,
     /// Scheduled drafts being sent right now.
     sending_scheduled: HashSet<String>,
+    /// The other accounts' send-later lists, as last read, by the account keeping each.
+    scheduled_away: HashMap<String, Vec<Scheduled>>,
+    /// The drafts of the scheduled messages, by (account, draft id), for Scheduled's rows.
+    scheduled_drafts: HashMap<(String, String), mail::Draft>,
+    /// Drafts being fetched for that, or that could not be (not asked again).
+    scheduled_fetching: HashSet<(String, String)>,
+    /// What Scheduled was last drawn from (`scheduled_changed`).
+    waiting_shown: Vec<(String, String, i64)>,
+    /// A schedule just cancelled, by the account keeping it: what Undo puts back.
+    undo_unscheduled: Option<(String, Scheduled)>,
+    /// The scheduled message Change time's menu is open for: (account, draft id).
+    rescheduling: Option<(String, String)>,
     schedule_watch: bool,
     /// The account shown: "" for the first one, else its id (see `mail::is_account_id`).
     account_id: String,
@@ -610,6 +643,8 @@ pub struct Nimbra {
     /// The accounts whose first look for people to suggest runs (`contacts.rs`).
     contacts_scans: HashSet<String>,
     notice_shown: Option<SharedString>,
+    /// The button the notice with this text offers; any other notice has none.
+    notice_action: Option<(SharedString, NoticeAction)>,
     notice_gen: usize,
     /// The search panel (opened with / or ⌘F): its field, the results so far (from the mail
     /// on this Mac, then Gmail's), the highlighted row (0 is "All results"), and whether
@@ -1085,7 +1120,7 @@ impl Nimbra {
             } else {
                 Status::SignedOut
             },
-            // NIMBRA_MAILBOX=sent (or starred, snoozed, drafts, done, all, important, spam, trash,
+            // NIMBRA_MAILBOX=sent (or starred, snoozed, scheduled, drafts, done, all, important, spam, trash,
             // or a Split Inbox tab: primary, updates, promotions, social) opens that mailbox first.
             mailbox: match std::env::var("NIMBRA_MAILBOX").as_deref() {
                 Ok("starred") => View::Starred,
@@ -1098,6 +1133,7 @@ impl Nimbra {
                 Ok("important") => View::Important,
                 Ok("spam") => View::Spam,
                 Ok("trash") => View::Trash,
+                Ok("scheduled") => View::Scheduled,
                 Ok("primary") => View::Primary,
                 Ok("updates") => View::Updates,
                 Ok("promotions") => View::Promotions,
@@ -1138,6 +1174,7 @@ impl Nimbra {
             update_window_for: None,
             update_status: None,
             notice_shown: None,
+            notice_action: None,
             notice_gen: 0,
             focus_restore: None,
             sidebar_toggled: None,
@@ -1219,6 +1256,12 @@ impl Nimbra {
             composer_serial: 0,
             scheduled: Vec::new(),
             sending_scheduled: HashSet::new(),
+            scheduled_away: HashMap::new(),
+            scheduled_drafts: HashMap::new(),
+            scheduled_fetching: HashSet::new(),
+            waiting_shown: Vec::new(),
+            undo_unscheduled: None,
+            rescheduling: None,
             schedule_watch: false,
             details: None,
             folds: Default::default(),
@@ -1374,6 +1417,27 @@ impl Nimbra {
             back: Vec::new(),
             forward: Vec::new(),
         };
+        // The sample's scheduled messages, so Scheduled shows.
+        if this.is_demo() {
+            this.seed_sample_scheduled();
+            // Opened in Scheduled (NIMBRA_MAILBOX): on its first message.
+            if this.in_scheduled() {
+                this.selected = this.visible().first().copied().unwrap_or(0);
+            }
+        }
+        // NIMBRA_SCREEN=scheduled-toast: the notice Send later shows, with its View.
+        if screen == "scheduled-toast" {
+            this.notice = Some(
+                outgoing::scheduled_notice(&long_date(
+                    this.scheduled.first().map_or(0, |s| s.at_ms),
+                ))
+                .into(),
+            );
+            this.notice_action = this
+                .notice
+                .clone()
+                .map(|text| (text, NoticeAction::ViewScheduled));
+        }
         // NIMBRA_SCREEN=compose opens a new message on the sample data (screenshots), as
         // Compose does.
         if matches!(
@@ -2330,6 +2394,10 @@ impl Nimbra {
     }
 
     fn shows(&self, i: usize, demo_query: &str) -> bool {
+        // The sample's scheduled messages are in Scheduled only.
+        if self.is_demo() && self.mails[i].labels.iter().any(|l| l == SCHEDULED_LABEL) {
+            return self.mailbox.base() == View::Scheduled && !self.done[i];
+        }
         match (self.is_demo(), self.mailbox) {
             (true, View::Done) => self.done[i] && !self.mails[i].is_sample_draft(),
             (true, View::Search) => {
@@ -2956,10 +3024,15 @@ impl Render for Nimbra {
         if self.notice != self.notice_shown {
             self.notice_shown = self.notice.clone();
             let room = from_screen(window.bounds().size.width);
+            let action = self
+                .notice_action
+                .as_ref()
+                .filter(|(text, _)| self.notice.as_ref() == Some(text))
+                .map(|(_, action)| *action);
             let toast = self
                 .notice
                 .as_ref()
-                .map(|text| Toast::new(text, room, window.text_system()));
+                .map(|text| Toast::with_action(text, action, room, window.text_system()));
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| this.sync_notice_window(toast, cx))
                     .ok();
@@ -3119,6 +3192,17 @@ impl Render for Nimbra {
             .on_action(cx.listener(|this, _: &GoSnoozed, _, cx| this.go_to(View::Snoozed, cx)))
             .on_action(cx.listener(|this, _: &GoSent, _, cx| this.go_to(View::Sent, cx)))
             .on_action(cx.listener(|this, _: &GoDrafts, _, cx| this.go_to(View::Drafts, cx)))
+            // Only while something is scheduled: Scheduled is not listed otherwise.
+            .on_action(cx.listener(|this, _: &GoScheduled, _, cx| {
+                if this.waiting_count() > 0 {
+                    this.go_to(View::Scheduled, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &SendScheduledNow, _, cx| {
+                if this.in_scheduled() && !this.palette {
+                    this.send_scheduled_now(cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &GoAllMail, _, cx| {
                 if !this.is_demo() {
                     this.go_to(View::AllMail, cx)

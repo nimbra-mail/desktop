@@ -1288,6 +1288,7 @@ impl Nimbra {
         // Only switch panes when this thread really has HTML to show.
         // Drafts always use the reader, so a click on the text can open the editor.
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
+        let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
         let thread = self.original_thread(m);
         // Full view keeps every column narrow; the reader keeps its lines a comfortable
@@ -1439,272 +1440,287 @@ impl Nimbra {
                             .when(!self.list_open, |d| d.bg(t.selected))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_list(cx))),
                     )
-                    .when(is_draft, |d| {
-                        d.child(div().w(dp(6.)))
-                            .child(crate::ui::glow(
-                                button(t, ButtonKind::Primary, "Edit draft", None)
-                                    .id("edit-draft")
-                                    .press_soft()
-                                    .tooltip(tip(t.dark, "Open this draft in the editor", ""))
-                                    .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
-                                        crate::ui::glow_hovered("edit-draft", *hovered, window);
-                                        this.set_hint(
-                                            *hovered,
-                                            "Open this draft in the editor",
-                                            "",
-                                            cx,
-                                        )
-                                    }))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_draft(this.selected, false, cx)
-                                    })),
-                                "edit-draft",
-                                false,
-                            ))
-                            // As far from the line after it as from the glyph before it: that
-                            // is the icon's 7 and the glyph's inset, then 6; the line itself
-                            // starts `toolbar_rule`'s margin (with 7 before) further on.
-                            .child(div().w(dp(
-                                7. + GLYPH_INSET + 6. - (LIST_RIGHT - 7. - 2. - GLYPH_INSET)
-                            )))
-                    })
-                    .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
-                    // What is done to a thread: as words, which the narrow pane drops.
-                    .child(
-                        action_button(t, "done", "Done", !narrow)
-                            .id("mark-done")
-                            .press(t)
-                            .tooltip(tip(
-                                t.dark,
-                                "Mark done",
-                                crate::shortcuts::label("mark-done"),
-                            ))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
+                    // A message waiting to be sent: what can be done to it, and no more.
+                    .when(scheduled, |d| self.scheduled_actions(d, t, narrow, cx))
+                    .when(!scheduled, |d| {
+                        d.when(is_draft, |d| {
+                            d.child(div().w(dp(6.)))
+                                .child(crate::ui::glow(
+                                    button(t, ButtonKind::Primary, "Edit draft", None)
+                                        .id("edit-draft")
+                                        .press_soft()
+                                        .tooltip(tip(t.dark, "Open this draft in the editor", ""))
+                                        .on_hover(cx.listener(
+                                            |this, hovered: &bool, window, cx| {
+                                                crate::ui::glow_hovered(
+                                                    "edit-draft",
+                                                    *hovered,
+                                                    window,
+                                                );
+                                                this.set_hint(
+                                                    *hovered,
+                                                    "Open this draft in the editor",
+                                                    "",
+                                                    cx,
+                                                )
+                                            },
+                                        ))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.open_draft(this.selected, false, cx)
+                                        })),
+                                    "edit-draft",
+                                    false,
+                                ))
+                                // As far from the line after it as from the glyph before it: that
+                                // is the icon's 7 and the glyph's inset, then 6; the line itself
+                                // starts `toolbar_rule`'s margin (with 7 before) further on.
+                                .child(
+                                    div().w(dp(7. + GLYPH_INSET + 6.
+                                        - (LIST_RIGHT - 7. - 2. - GLYPH_INSET))),
+                                )
+                        })
+                        .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
+                        // What is done to a thread: as words, which the narrow pane drops.
+                        .child(
+                            action_button(t, "done", "Done", !narrow)
+                                .id("mark-done")
+                                .press(t)
+                                .tooltip(tip(
+                                    t.dark,
                                     "Mark done",
                                     crate::shortcuts::label("mark-done"),
-                                    cx,
+                                ))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Mark done",
+                                        crate::shortcuts::label("mark-done"),
+                                        cx,
+                                    )
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
+                        )
+                        .child({
+                            // Where the Snooze menu drops from, also when opened with H.
+                            let anchor = self.snooze_anchor.clone();
+                            action_button(t, "clock", "Snooze", !narrow)
+                                .id("snooze")
+                                .relative()
+                                .press(t)
+                                .tooltip(tip(t.dark, "Snooze", crate::shortcuts::label("snooze")))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Snooze",
+                                        crate::shortcuts::label("snooze"),
+                                        cx,
+                                    )
+                                }))
+                                .child(
+                                    gpui::canvas(
+                                        move |bounds, _, _| {
+                                            anchor.set(Some(gpui::point(
+                                                bounds.left(),
+                                                bounds.bottom() + to_screen(6.),
+                                            )))
+                                        },
+                                        |_, _, _, _| {},
+                                    )
+                                    .absolute()
+                                    .size_full(),
                                 )
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
-                    )
-                    .child({
-                        // Where the Snooze menu drops from, also when opened with H.
-                        let anchor = self.snooze_anchor.clone();
-                        action_button(t, "clock", "Snooze", !narrow)
-                            .id("snooze")
-                            .relative()
-                            .press(t)
-                            .tooltip(tip(t.dark, "Snooze", crate::shortcuts::label("snooze")))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
-                                    "Snooze",
-                                    crate::shortcuts::label("snooze"),
-                                    cx,
-                                )
-                            }))
-                            .child(
-                                gpui::canvas(
-                                    move |bounds, _, _| {
-                                        anchor.set(Some(gpui::point(
-                                            bounds.left(),
-                                            bounds.bottom() + to_screen(6.),
-                                        )))
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full(),
-                            )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_snooze(this.snooze_anchor.get(), window, cx)
-                            }))
-                    })
-                    .child(
-                        action_button(t, "reply", "Reply", !narrow)
-                            .id("reply")
-                            .press(t)
-                            .tooltip(tip(t.dark, "Reply", crate::shortcuts::label("reply")))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
-                                    "Reply",
-                                    crate::shortcuts::label("reply"),
-                                    cx,
-                                )
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_compose(ComposeKind::Reply, cx)
-                            })),
-                    )
-                    .child(
-                        action_button(t, "reply-all", "Reply all", false)
-                            .id("reply-all")
-                            .press(t)
-                            .tooltip(tip(
-                                t.dark,
-                                "Reply all",
-                                crate::shortcuts::label("reply-all"),
-                            ))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.open_snooze(this.snooze_anchor.get(), window, cx)
+                                }))
+                        })
+                        .child(
+                            action_button(t, "reply", "Reply", !narrow)
+                                .id("reply")
+                                .press(t)
+                                .tooltip(tip(t.dark, "Reply", crate::shortcuts::label("reply")))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Reply",
+                                        crate::shortcuts::label("reply"),
+                                        cx,
+                                    )
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.open_compose(ComposeKind::Reply, cx)
+                                })),
+                        )
+                        .child(
+                            action_button(t, "reply-all", "Reply all", false)
+                                .id("reply-all")
+                                .press(t)
+                                .tooltip(tip(
+                                    t.dark,
                                     "Reply all",
                                     crate::shortcuts::label("reply-all"),
-                                    cx,
-                                )
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_compose(ComposeKind::ReplyAll, cx)
-                            })),
-                    )
-                    .child(
-                        action_button(t, "forward", "Forward", false)
-                            .id("forward")
-                            .press(t)
-                            .tooltip(tip(
-                                t.dark,
-                                "Forward",
-                                crate::shortcuts::label("forward-message"),
-                            ))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
+                                ))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Reply all",
+                                        crate::shortcuts::label("reply-all"),
+                                        cx,
+                                    )
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.open_compose(ComposeKind::ReplyAll, cx)
+                                })),
+                        )
+                        .child(
+                            action_button(t, "forward", "Forward", false)
+                                .id("forward")
+                                .press(t)
+                                .tooltip(tip(
+                                    t.dark,
                                     "Forward",
                                     crate::shortcuts::label("forward-message"),
-                                    cx,
-                                )
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_compose(ComposeKind::Forward, cx)
-                            })),
-                    )
-                    .child(div().flex_1())
-                    // Where it goes and what it is, as icons.
-                    .child(
-                        icon_button(t, "star")
-                            .id("star")
-                            .press(t)
-                            .tooltip(tip(t.dark, "Star", crate::shortcuts::label("toggle-star")))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
+                                ))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Forward",
+                                        crate::shortcuts::label("forward-message"),
+                                        cx,
+                                    )
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.open_compose(ComposeKind::Forward, cx)
+                                })),
+                        )
+                        .child(div().flex_1())
+                        // Where it goes and what it is, as icons.
+                        .child(
+                            icon_button(t, "star")
+                                .id("star")
+                                .press(t)
+                                .tooltip(tip(
+                                    t.dark,
                                     "Star",
                                     crate::shortcuts::label("toggle-star"),
-                                    cx,
-                                )
-                            }))
-                            .when(m.starred, |d| d.bg(t.selected))
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
-                    )
-                    .child(
-                        icon_button(t, "tag")
-                            .id("label")
-                            .relative()
-                            .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
-                            .press(t)
-                            .tooltip(tip(t.dark, "Add a label", ""))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(*hovered, "Add a label", "", cx)
-                            }))
-                            .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_menu(Menu::Labels, window, cx)
-                            })),
-                    )
-                    .child(
-                        icon_button(t, "folder")
-                            .id("move-to")
-                            .relative()
-                            .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
-                            .press(t)
-                            .tooltip(tip(t.dark, "Move to", ""))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(*hovered, "Move to", "", cx)
-                            }))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_menu(Menu::MoveTo, window, cx)
-                            })),
-                    )
-                    .child(
-                        icon_button(t, "trash")
-                            .id("trash")
-                            .press(t)
-                            .tooltip(tip(
-                                t.dark,
-                                "Move to trash",
-                                crate::shortcuts::label("trash"),
-                            ))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(
-                                    *hovered,
+                                ))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Star",
+                                        crate::shortcuts::label("toggle-star"),
+                                        cx,
+                                    )
+                                }))
+                                .when(m.starred, |d| d.bg(t.selected))
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                        )
+                        .child(
+                            icon_button(t, "tag")
+                                .id("label")
+                                .relative()
+                                .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
+                                .press(t)
+                                .tooltip(tip(t.dark, "Add a label", ""))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(*hovered, "Add a label", "", cx)
+                                }))
+                                .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.toggle_menu(Menu::Labels, window, cx)
+                                })),
+                        )
+                        .child(
+                            icon_button(t, "folder")
+                                .id("move-to")
+                                .relative()
+                                .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
+                                .press(t)
+                                .tooltip(tip(t.dark, "Move to", ""))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(*hovered, "Move to", "", cx)
+                                }))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.toggle_menu(Menu::MoveTo, window, cx)
+                                })),
+                        )
+                        .child(
+                            icon_button(t, "trash")
+                                .id("trash")
+                                .press(t)
+                                .tooltip(tip(
+                                    t.dark,
                                     "Move to trash",
                                     crate::shortcuts::label("trash"),
-                                    cx,
-                                )
-                            }))
-                            .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
-                    )
-                    .child(
-                        icon_button(t, "more")
-                            .id("more")
-                            .relative()
-                            .child(menus::anchor_for(&self.menu_anchors, Menu::More))
-                            .press(t)
-                            .tooltip(tip(t.dark, "More actions", ""))
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                this.set_hint(*hovered, "More actions", "", cx)
-                            }))
-                            .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_menu(Menu::More, window, cx)
-                            })),
-                    )
-                    // The previous and next thread (also J and K, and the list).
-                    .when(!narrow, |d| {
-                        d.child(toolbar_rule(t, 7., 7.))
-                            .child(
-                                icon_button(t, "up")
-                                    .id("prev")
-                                    .press(t)
-                                    .tooltip(tip(
-                                        t.dark,
-                                        "Previous thread",
-                                        crate::shortcuts::label("prev"),
-                                    ))
-                                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                        this.set_hint(
-                                            *hovered,
+                                ))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(
+                                        *hovered,
+                                        "Move to trash",
+                                        crate::shortcuts::label("trash"),
+                                        cx,
+                                    )
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
+                        )
+                        .child(
+                            icon_button(t, "more")
+                                .id("more")
+                                .relative()
+                                .child(menus::anchor_for(&self.menu_anchors, Menu::More))
+                                .press(t)
+                                .tooltip(tip(t.dark, "More actions", ""))
+                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                    this.set_hint(*hovered, "More actions", "", cx)
+                                }))
+                                .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.toggle_menu(Menu::More, window, cx)
+                                })),
+                        )
+                        // The previous and next thread (also J and K, and the list).
+                        .when(!narrow, |d| {
+                            d.child(toolbar_rule(t, 7., 7.))
+                                .child(
+                                    icon_button(t, "up")
+                                        .id("prev")
+                                        .press(t)
+                                        .tooltip(tip(
+                                            t.dark,
                                             "Previous thread",
                                             crate::shortcuts::label("prev"),
-                                            cx,
-                                        )
-                                    }))
-                                    .when(pos <= 1, |d| d.opacity(0.4))
-                                    .on_click(cx.listener(|this, _, _, cx| this.step(-1, cx))),
-                            )
-                            .child(
-                                icon_button(t, "down")
-                                    .id("next")
-                                    .press(t)
-                                    .tooltip(tip(
-                                        t.dark,
-                                        "Next thread",
-                                        crate::shortcuts::label("next"),
-                                    ))
-                                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                        this.set_hint(
-                                            *hovered,
+                                        ))
+                                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                            this.set_hint(
+                                                *hovered,
+                                                "Previous thread",
+                                                crate::shortcuts::label("prev"),
+                                                cx,
+                                            )
+                                        }))
+                                        .when(pos <= 1, |d| d.opacity(0.4))
+                                        .on_click(cx.listener(|this, _, _, cx| this.step(-1, cx))),
+                                )
+                                .child(
+                                    icon_button(t, "down")
+                                        .id("next")
+                                        .press(t)
+                                        .tooltip(tip(
+                                            t.dark,
                                             "Next thread",
                                             crate::shortcuts::label("next"),
-                                            cx,
-                                        )
-                                    }))
-                                    .when(pos >= visible.len(), |d| d.opacity(0.4))
-                                    .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
-                            )
+                                        ))
+                                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                            this.set_hint(
+                                                *hovered,
+                                                "Next thread",
+                                                crate::shortcuts::label("next"),
+                                                cx,
+                                            )
+                                        }))
+                                        .when(pos >= visible.len(), |d| d.opacity(0.4))
+                                        .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
+                                )
+                        })
                     }),
             )
             // While the message loads, the line the list has while mail is checked.

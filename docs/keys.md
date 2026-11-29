@@ -17,6 +17,7 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 | `O` | Open the thread in its own window |
 | `Space` / `⇧Space` | Page down / up through the message |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All mail |
+| `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
 | `?` | Every shortcut on one sheet |
 | `E` | Mark done (clear them all to reach Inbox Zero) |
@@ -30,6 +31,7 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 | `⌘↵` | Send (in the composer) |
 | `⌘⇧↵` | Send later: opens its menu of times and Pick a date (in the composer) |
 | `⌘⇧A` | Attach files (in the composer) |
+| `⌘⇧S` | Send the open scheduled message now (in Scheduled); there `H` changes its time and `⌫` cancels its schedule |
 | `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
 | `⌘⇧F` | Full-page composer on or off |
 | `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the composer) |

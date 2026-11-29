@@ -225,6 +225,12 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        // Listed from what is waiting here, at once.
+        if view.base() == View::Scheduled {
+            self.enter_mailbox(view);
+            self.show_listed(view, Some(self.scheduled_rows()), cx);
+            return;
+        }
         // Show what we already have for this mailbox, then refresh it quietly.
         // A mailbox seen before (this session or on disk) shows at once, even when it
         // was empty: "Nothing in …" is known, so there is no loading screen for it.
@@ -587,6 +593,11 @@ impl Nimbra {
     /// that is known, otherwise a full fetch of its newest threads.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
         self.more_failed.remove(&self.mailbox);
+        if self.in_scheduled() {
+            self.reread_scheduled(cx);
+            self.show_scheduled(cx);
+            return;
+        }
         if !self.sync_view(cx) {
             self.fetch_inbox(cx);
         }
@@ -953,6 +964,8 @@ impl Nimbra {
                 this.scheduled = later;
                 this.snoozed = snoozed;
                 this.store = Some(store);
+                // Scheduled follows this account's list, and the others'.
+                this.read_scheduled_away(cx);
                 // Snoozes kept here for another account, or elsewhere for this one.
                 this.refile_snoozes();
                 if let Some(db) = db {
@@ -1801,12 +1814,20 @@ impl Nimbra {
                     })
                     .ok();
                 }
+                // What the other accounts' stores sent meanwhile leaves Scheduled.
+                this.update(cx, |this, cx| this.read_scheduled_away(cx))
+                    .ok();
             }
         })
         .detach();
     }
 
     pub(super) fn fetch_inbox(&mut self, cx: &mut Context<Self>) {
+        // Scheduled is listed from this Mac's lists: nothing to fetch.
+        if self.in_scheduled() {
+            self.show_scheduled(cx);
+            return;
+        }
         if self.mailbox.is_every() {
             self.fetch_every(cx);
             return;

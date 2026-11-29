@@ -48,6 +48,9 @@ pub struct Sidebar<'a> {
     pub hidden: &'a [String],
     /// Sections showing their hidden mailboxes for now ("split", "mailbox").
     pub revealing: &'a [&'static str],
+    /// Something is scheduled to send (for the account shown, or under All inboxes for
+    /// any): Scheduled is listed, under Snoozed.
+    pub scheduled: bool,
 }
 
 /// A mailbox's name in the settings (its place in the sidebar, or that it is hidden).
@@ -125,6 +128,18 @@ impl Sidebar<'_> {
     }
 
     fn own_defaults(&self, section: &str) -> Vec<View> {
+        let mut views = self.listed_defaults(section);
+        if section == "mailbox" && self.scheduled {
+            let at = views
+                .iter()
+                .position(|view| *view == View::Snoozed)
+                .map_or(views.len(), |at| at + 1);
+            views.insert(at, View::Scheduled);
+        }
+        views
+    }
+
+    fn listed_defaults(&self, section: &str) -> Vec<View> {
         match section {
             "split" if self.demo => vec![View::Inbox],
             "split" => nimbra_core::listing::split_mailboxes(self.folders),
@@ -173,7 +188,19 @@ impl Sidebar<'_> {
             .get(&self.order_key(section))
             .map(Vec::as_slice)
             .unwrap_or_default();
-        arrange(&self.defaults(section), order, |view| self.name(view))
+        let mut arranged = arrange(&self.defaults(section), order, |view| self.name(view));
+        // Not in an order dragged while it was not listed: under Snoozed, where it comes.
+        if !order.iter().any(|name| name == "scheduled")
+            && let Some(at) = arranged.iter().position(|v| v.base() == View::Scheduled)
+        {
+            let scheduled = arranged.remove(at);
+            let under = arranged
+                .iter()
+                .position(|v| v.base() == View::Snoozed)
+                .map_or(arranged.len().min(at), |at| at + 1);
+            arranged.insert(under, scheduled);
+        }
+        arranged
             .into_iter()
             .filter(|view| {
                 self.revealing.contains(&section) || !self.is_hidden(*view) || *view == self.mailbox
@@ -450,6 +477,7 @@ mod tests {
             order: &NO_ORDER,
             hidden: &[],
             revealing: &[],
+            scheduled: false,
         }
     }
 
@@ -716,5 +744,66 @@ mod tests {
         assert_eq!(extend(2, 2, -1, 6), (1, vec![1, 2]));
         assert_eq!(extend(2, 3, -1, 6), (2, vec![2]));
         assert_eq!(extend(5, 5, 1, 6), (5, vec![5]));
+    }
+
+    #[test]
+    fn scheduled_is_listed_under_snoozed_only_while_something_waits() {
+        let one = ids(1);
+        let bar = sidebar(&one, &[], View::Inbox);
+        assert!(!bar.section("mailbox").contains(&View::Scheduled));
+        let waiting = Sidebar {
+            scheduled: true,
+            ..sidebar(&one, &[], View::Inbox)
+        };
+        let views = waiting.section("mailbox");
+        let snoozed = views.iter().position(|v| *v == View::Snoozed).unwrap();
+        assert_eq!(views[snoozed + 1], View::Scheduled);
+        assert!(waiting.rows().contains(&Row::Mailbox(View::Scheduled)));
+        // Every account's, under All inboxes.
+        let two = ids(2);
+        let every = Sidebar {
+            scheduled: true,
+            ..sidebar(&two, &[], View::ALL_INBOXES)
+        };
+        assert!(
+            every
+                .section("mailbox")
+                .contains(&View::every(View::Scheduled))
+        );
+    }
+
+    #[test]
+    fn scheduled_comes_under_snoozed_in_an_order_dragged_without_it() {
+        let one = ids(1);
+        let mut order = std::collections::HashMap::new();
+        order.insert(
+            "mailbox".to_string(),
+            vec![
+                "sent".to_string(),
+                "snoozed".to_string(),
+                "starred".to_string(),
+            ],
+        );
+        let bar = Sidebar {
+            scheduled: true,
+            order: &order,
+            ..sidebar(&one, &[], View::Inbox)
+        };
+        let views = bar.section("mailbox");
+        assert_eq!(
+            &views[..4],
+            [View::Sent, View::Snoozed, View::Scheduled, View::Starred]
+        );
+        // Dragged somewhere itself, it stays there.
+        order.insert(
+            "mailbox".to_string(),
+            vec!["scheduled".to_string(), "sent".to_string()],
+        );
+        let bar = Sidebar {
+            scheduled: true,
+            order: &order,
+            ..sidebar(&one, &[], View::Inbox)
+        };
+        assert_eq!(bar.section("mailbox")[0], View::Scheduled);
     }
 }

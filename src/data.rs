@@ -658,6 +658,46 @@ fn sample_threads() -> Vec<Mail> {
     ]
 }
 
+/// The sample data's scheduled messages (Scheduled's rows with NIMBRA_DEMO=1): each draft,
+/// in how many days it sends and at what hour.
+pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
+    let draft = |id: &str, to: &str, subject: &str, body: &str| mail::Draft {
+        id: id.into(),
+        thread_id: String::new(),
+        to: to.into(),
+        cc: String::new(),
+        bcc: String::new(),
+        attachments: Vec::new(),
+        subject: subject.into(),
+        body: body.into(),
+        quoted: None,
+        html: None,
+        reply: None,
+    };
+    vec![
+        (
+            draft(
+                "sample-scheduled-1",
+                "Mira Kovač <mira@northwind.studio>",
+                "Launch notes for Monday",
+                "Hi Mira,\n\nHere are the launch notes for Monday: the pricing tiers are final, and the press embargo lifts at 9:00.\n\nLuan",
+            ),
+            1,
+            9,
+        ),
+        (
+            draft(
+                "sample-scheduled-2",
+                "Daniel Osei <daniel@example.com>, Elena Park <elena@example.com>",
+                "Quarterly review agenda",
+                "Hi both,\n\nAgenda for the review: roadmap, hiring, and the Q1 budget. Thirty minutes each.\n\nLuan",
+            ),
+            4,
+            14,
+        ),
+    ]
+}
+
 /// The label that keeps the sample draft in Drafts and out of the other sample mailboxes.
 const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 

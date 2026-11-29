@@ -568,6 +568,10 @@ impl Nimbra {
 
     /// Opens the composer, empty or as a reply to the open thread.
     pub(super) fn open_compose(&mut self, kind: ComposeKind, cx: &mut Context<Self>) {
+        // A scheduled message is the user's own: nothing to reply to or forward.
+        if kind != ComposeKind::New && self.in_scheduled() {
+            return;
+        }
         self.leave_sidebar(cx);
         let source = self
             .mails
@@ -1457,10 +1461,13 @@ impl Nimbra {
         in_window: bool,
         cx: &mut Context<Self>,
     ) {
-        self.edit_draft(draft, Some(account), cx);
+        let draft_id = draft.id.clone();
+        self.edit_draft(draft, Some(account.clone()), cx);
         if let Some(composer) = &mut self.compose {
             composer.listed_as = Some(thread);
         }
+        // Scheduled to send: editing it keeps its time (`draft_resaved`).
+        self.opening_scheduled_draft(&account, &draft_id);
         if in_window {
             self.detach_compose(cx);
         }
@@ -2108,6 +2115,8 @@ impl Nimbra {
             return;
         };
         let now_from = composer.account.clone().unwrap_or(shown);
+        let previous = composer.draft_id.clone();
+        let mut resaved: Option<String> = None;
         let mut moved: Option<(String, String)> = None;
         let mut elsewhere = false;
         let ok = match result {
@@ -2136,6 +2145,7 @@ impl Nimbra {
                         moved = Some((old, saved.thread_id.clone()));
                     }
                 }
+                resaved = Some(saved.id.clone());
                 composer.draft_id = Some(saved.id);
                 composer.saved_edits = composer.saved_edits.max(edits);
                 composer.saved = !composer.dirty();
@@ -2157,6 +2167,9 @@ impl Nimbra {
         }
         if let Some((thread, draft_id)) = known {
             self.remember_saved_draft(&now_from, thread, draft_id);
+        }
+        if let Some(now) = &resaved {
+            self.draft_resaved(&saved_in, previous.as_deref(), now, cx);
         }
         let Some(composer) = self.composer_mut(serial) else {
             return;
@@ -2554,12 +2567,22 @@ impl Nimbra {
         match self.parked[pos].0 {
             Parked::Sending => {
                 let (_, composer) = self.parked.remove(pos);
+                // Sent now: a schedule it had is over.
+                if let Some(id) = composer.draft_id.clone() {
+                    let account = composer.account.clone().unwrap_or(self.account_id.clone());
+                    self.draft_used(&account, &id, cx);
+                }
                 // On its way: Undo can't stop it any more, and the pill waits for "Sent".
                 self.update_sending_toast(|toast| toast.can_undo = false, cx);
                 self.dispatch(composer, cx);
             }
             Parked::Discarded => {
                 let (_, composer) = self.parked.remove(pos);
+                // Deleted: nothing is left to send at its time.
+                if let Some(id) = composer.draft_id.clone() {
+                    let account = composer.account.clone().unwrap_or(self.account_id.clone());
+                    self.draft_used(&account, &id, cx);
+                }
                 let (listed, account) = (composer.listed_as.clone(), composer.account.clone());
                 if let (Some(id), Some(client)) = (
                     composer.draft_id.clone(),

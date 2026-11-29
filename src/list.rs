@@ -480,6 +480,8 @@ impl Nimbra {
         );
         let picked = self.picked.contains(&i);
         let selected = i == self.selected && self.picked.len() < 2;
+        let quick = selected && !self.in_scheduled();
+        let scheduled_at = self.scheduled_draft_at(m);
         let hover = t.hover;
         // How many characters fit on a row at the list's current width (the text is cut
         // with an ellipsis by character count, so this follows the resize handle).
@@ -653,14 +655,31 @@ impl Nimbra {
                                     .children(snoozed.as_ref().map(|(name, when)| {
                                         super::threads::snooze_chip(t, name, when.clone())
                                     }))
-                                    .when(snoozed.is_none(), |d| {
+                                    // A draft scheduled to send: when, in place of its date.
+                                    .children(scheduled_at.filter(|_| snoozed.is_none()).map(
+                                        |at| {
+                                            super::threads::snooze_chip(
+                                                t,
+                                                "clock-arrow-up",
+                                                crate::scheduled_box::when(at).into(),
+                                            )
+                                            .id(("draft-scheduled", i))
+                                            .tooltip(tip(
+                                                t.dark,
+                                                "Scheduled to send",
+                                                "",
+                                            ))
+                                        },
+                                    ))
+                                    .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
                                         d.child(mono(m.time.clone(), t.text3))
                                     })
-                                    .when(selected, |d| d.group_hover("row", |s| s.invisible())),
+                                    .when(quick, |d| d.group_hover("row", |s| s.invisible())),
                             )
                             // Quick actions on the open row, under the pointer: done, snooze,
-                            // remind me. (The keyboard has E and H.)
-                            .when(selected, |d| {
+                            // remind me. (The keyboard has E and H.) None on a scheduled
+                            // message: its actions are in the reading pane.
+                            .when(quick, |d| {
                                 let quick = |id: &'static str, name: &'static str| {
                                     let (hover, bright) = (t.hover, t.text);
                                     div()
@@ -1103,10 +1122,15 @@ impl Nimbra {
 
     /// The list's entries for the `visible` rows.
     fn list_slots(&self, visible: &[usize]) -> Vec<Slot> {
-        slots(
+        let mut slots = slots(
             visible.iter().map(|&i| (i, self.mails[i].yesterday)),
             self.more().is_some(),
-        )
+        );
+        // Scheduled is ahead in time, soonest first: no Today or Earlier over it.
+        if self.in_scheduled() {
+            slots.retain(|slot| !matches!(slot, Slot::Header(_)));
+        }
+        slots
     }
 
     /// A thread row's height, in points.
@@ -1195,6 +1219,7 @@ impl Nimbra {
                 format!("Nothing in {}", self.inbox_name()),
                 match self.mailbox.base() {
                     View::Snoozed => "Press H on a thread to put it away until later.",
+                    View::Scheduled => "Messages you Send later wait here until they go.",
                     View::Reminders => {
                         "Press H and pick “Remind me if no reply” to be told when nobody answers."
                     }

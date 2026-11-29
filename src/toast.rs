@@ -9,6 +9,9 @@ pub const GAP: f32 = 16.;
 pub const LEFT: f32 = 16.;
 pub const RIGHT: f32 = 8.;
 pub const DISMISS: (f32, f32) = (84., 32.);
+/// An action's button beside Dismiss (View, on a Send later notice), and the room between.
+pub const ACTION: f32 = 64.;
+pub const ACTION_GAP: f32 = 8.;
 const PAD_Y: f32 = 12.;
 const BORDER: f32 = 1.;
 const WIDEST: f32 = 620.;
@@ -20,6 +23,8 @@ const MOST_CHARS: usize = 1000;
 #[derive(Clone)]
 pub struct Toast {
     pub text: SharedString,
+    /// A button beside Dismiss, when the notice offers one.
+    pub action: Option<crate::app::NoticeAction>,
     pub text_width: f32,
     pub width: f32,
     pub height: f32,
@@ -28,7 +33,18 @@ pub struct Toast {
 impl Toast {
     /// `room` is how wide the window under it is.
     pub fn new(text: &str, room: f32, text_system: &WindowTextSystem) -> Self {
-        let chrome = LEFT + GAP + DISMISS.0 + RIGHT + 2. * BORDER;
+        Self::with_action(text, None, room, text_system)
+    }
+
+    /// The same, with an action's button beside Dismiss.
+    pub fn with_action(
+        text: &str,
+        action: Option<crate::app::NoticeAction>,
+        room: f32,
+        text_system: &WindowTextSystem,
+    ) -> Self {
+        let buttons = DISMISS.0 + action.map_or(0., |_| ACTION + ACTION_GAP);
+        let chrome = LEFT + GAP + buttons + RIGHT + 2. * BORDER;
         let wrap = ((room - 48.).min(WIDEST) - chrome).max(LEAST_TEXT);
         let width_of = |line: &str| -> f32 {
             let run = TextRun {
@@ -57,6 +73,7 @@ impl Toast {
         let text_width = (widest.ceil() + 1.).clamp(LEAST_TEXT, wrap);
         Self {
             text: text.into(),
+            action,
             text_width,
             width: text_width + chrome,
             height: (lines as f32 * LINE).max(DISMISS.1) + 2. * (PAD_Y + BORDER),

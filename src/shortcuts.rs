@@ -18,11 +18,12 @@ use gpui::{Action, KeyBinding, KeyBindingContextPredicate, Keystroke, SharedStri
 
 use crate::app::{
     AttachFiles, Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
-    GoAllMail, GoDrafts, GoInbox, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last,
-    MarkDone, MarkUnread, Minimize, Next, OpenInWindow, OpenSettings, PageDown, PageUp, PickDown,
-    PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, SaveDraft,
-    SelectAllThreads, SendLaterMenu, SendMail, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
+    Last, MarkDone, MarkUnread, Minimize, Next, OpenInWindow, OpenSettings, PageDown, PageUp,
+    PickDown, PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, SaveDraft,
+    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash,
+    Undo,
 };
 
 /// The mail view, while no text field has the keyboard.
@@ -218,6 +219,14 @@ pub static TABLE: &[Shortcut] = {
             boxed::<GoSnoozed>,
         ),
         s(
+            "go-scheduled",
+            "Go to Scheduled",
+            Reading,
+            &["g l"],
+            M,
+            boxed::<GoScheduled>,
+        ),
+        s(
             "go-sent",
             "Go to Sent",
             Reading,
@@ -361,6 +370,14 @@ pub static TABLE: &[Shortcut] = {
             &["cmd-shift-enter", "ctrl-shift-enter"],
             C,
             boxed::<SendLaterMenu>,
+        ),
+        s(
+            "send-scheduled-now",
+            "Send a scheduled message now",
+            Writing,
+            &["cmd-shift-s", "ctrl-shift-s"],
+            M,
+            boxed::<SendScheduledNow>,
         ),
         s(
             "save-draft",
@@ -1097,6 +1114,10 @@ mod tests {
         ("ctrl-shift-a", Some("Composer"), "AttachFiles"),
         ("cmd-shift-enter", Some("Composer"), "SendLaterMenu"),
         ("ctrl-shift-enter", Some("Composer"), "SendLaterMenu"),
+        // And for Scheduled.
+        ("g l", M, "GoScheduled"),
+        ("cmd-shift-s", M, "SendScheduledNow"),
+        ("ctrl-shift-s", M, "SendScheduledNow"),
     ];
 
     fn spelled(key: &str) -> Vec<String> {
@@ -1270,7 +1291,7 @@ mod tests {
         assert_eq!(taken(&none, "reply", "r", &fixed), Taken::Own);
         assert_eq!(taken(&none, "reply", "y", &fixed), Taken::Free);
         // G starts every Go to.
-        assert!(matches!(taken(&none, "reply", "g", &fixed), Taken::Used(ids) if ids.len() == 6));
+        assert!(matches!(taken(&none, "reply", "g", &fixed), Taken::Used(ids) if ids.len() == 7));
 
         // Replacing: Reply takes E alone, and Mark done is left with no key.
         let moved = replace(&none, "reply", "e");
@@ -1293,7 +1314,7 @@ mod tests {
         assert!(keys_in(&none_left, find("snooze").unwrap()).is_empty());
         assert!(reset_taking(&none_left, "snooze").is_empty());
         // A two-step key clashes with its first step: G takes every Go to's key.
-        assert_eq!(losers(&none, "reply", &["g".into()]).len(), 6);
+        assert_eq!(losers(&none, "reply", &["g".into()]).len(), 7);
     }
 
     #[test]

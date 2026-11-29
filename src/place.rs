@@ -20,7 +20,7 @@ pub struct Place {
 }
 
 /// The mailboxes kept by number: each one, and each one of every account's.
-const PLAIN: [View; 15] = [
+const PLAIN: [View; 16] = [
     View::Inbox,
     View::Primary,
     View::Updates,
@@ -29,6 +29,7 @@ const PLAIN: [View; 15] = [
     View::Starred,
     View::Snoozed,
     View::Reminders,
+    View::Scheduled,
     View::Drafts,
     View::Sent,
     View::Done,

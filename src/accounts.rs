@@ -577,7 +577,12 @@ impl Nimbra {
     pub(super) fn client_at(&self, index: usize) -> Option<Arc<mail::Client>> {
         let mail = self.mails.get(index)?;
         // A row made up for a new draft is not in the provider: nothing to ask it.
-        if mail.id.as_deref().is_some_and(super::composer::made_up) {
+        // Nor is a scheduled message's row (`scheduled_view`).
+        if mail
+            .id
+            .as_deref()
+            .is_some_and(|id| super::composer::made_up(id) || super::scheduled_row(id))
+        {
             return None;
         }
         self.client_for(mail.account.as_deref())

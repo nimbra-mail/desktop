@@ -603,6 +603,22 @@ impl Render for NoticeToast {
                             .line_height(dp(toast::LINE))
                             .child(self.toast.text.clone()),
                     )
+                    .children(self.toast.action.map(|action| {
+                        let owner = owner.clone();
+                        button(&t, ButtonKind::Primary, action.label(), None)
+                            .id("notice-action")
+                            .justify_center()
+                            .flex_none()
+                            .w(dp(toast::ACTION))
+                            .h(dp(toast::DISMISS.1))
+                            .mr(dp(toast::ACTION_GAP - toast::GAP))
+                            .press_soft()
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                owner
+                                    .update(cx, |owner, cx| owner.notice_acted(action, cx))
+                                    .ok();
+                            }))
+                    }))
                     .child(
                         button(&t, ButtonKind::Secondary, "Dismiss", None)
                             .id("dismiss-notice")
@@ -880,6 +896,10 @@ impl Nimbra {
     /// button. A separate window floats above the email's native web view, so the menu can
     /// overlap the email without moving or hiding it.
     pub(super) fn toggle_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        // A scheduled message has no labels or folder to change.
+        if self.in_scheduled() && matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More) {
+            return;
+        }
         let just_dismissed = self.menu_dismissed.take().is_some_and(|(closed, at)| {
             closed == menu && at.elapsed() < Duration::from_millis(400)
         });
@@ -1546,6 +1566,8 @@ impl Nimbra {
         countdown: Option<Duration>,
         cx: &mut Context<Self>,
     ) {
+        // Something else to undo now: Z no longer schedules a cancelled message again.
+        self.undo_unscheduled = None;
         // A message being sent stays until it is sent (`show_sent`); this is in case it
         // never says.
         let shown = countdown.map_or(Duration::from_secs(6), |c| c + Duration::from_secs(60));
