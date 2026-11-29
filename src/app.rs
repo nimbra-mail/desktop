@@ -1925,13 +1925,15 @@ impl Nimbra {
         // Opened after this update: the new window reads the app as it draws.
         cx.defer(move |cx| {
             let size = gpui::size(to_screen(900.), to_screen(780.));
-            let mut bounds = gpui::Bounds::centered(None, size, cx);
+            // Over the main window, on its display, each further one a step down and right.
+            let (display_id, mut bounds) = crate::popup::over_main_window(size, cx);
             bounds.origin.x += to_screen(offset);
             bounds.origin.y += to_screen(offset);
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                    display_id,
                     titlebar: Some(gpui::TitlebarOptions {
                         title: Some(mail.subject.clone().into()),
                         appears_transparent: true,
@@ -2100,12 +2102,14 @@ impl Nimbra {
         let dark = self.dark;
         // Opened once this update is over: the new window reads the app as it draws.
         cx.defer(move |cx| {
-            let bounds =
-                gpui::Bounds::centered(None, gpui::size(to_screen(860.), to_screen(620.)), cx);
+            // Over the main window, on its display.
+            let (display_id, bounds) =
+                crate::popup::over_main_window(gpui::size(to_screen(860.), to_screen(620.)), cx);
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                    display_id,
                     titlebar: Some(gpui::TitlebarOptions {
                         title: Some("Settings".into()),
                         appears_transparent: true,

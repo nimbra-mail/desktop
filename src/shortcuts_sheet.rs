@@ -292,11 +292,13 @@ impl Nimbra {
         // Opened once this update is over, as Settings is.
         cx.defer(move |cx| {
             let size = gpui::size(to_screen(CARD_W), to_screen(CARD_CHROME + tallest));
-            let bounds = gpui::Bounds::centered(None, size, cx);
+            // Over the main window, on its display.
+            let (display_id, bounds) = crate::popup::over_main_window(size, cx);
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                    display_id,
                     titlebar: Some(gpui::TitlebarOptions {
                         title: Some("Keyboard Shortcuts".into()),
                         appears_transparent: true,

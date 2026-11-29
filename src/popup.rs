@@ -307,6 +307,54 @@ mod platform {
             None
         }
     }
+
+    /// The part of display `number` (CGDirectDisplayID) windows may use, clear of the menu
+    /// bar and the Dock: (left, top, width, height) from the display's top left, in points.
+    pub fn visible_area(number: u32) -> Option<(f64, f64, f64, f64)> {
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Rect {
+            x: f64,
+            y: f64,
+            width: f64,
+            height: f64,
+        }
+        unsafe impl objc::Encode for Rect {
+            fn encode() -> objc::Encoding {
+                // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
+                unsafe { objc::Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
+            }
+        }
+        // SAFETY: class methods and getters on live AppKit objects, on the main thread.
+        unsafe {
+            let screens: *mut Object = msg_send![class!(NSScreen), screens];
+            let count: usize = msg_send![screens, count];
+            for i in 0..count {
+                let screen: *mut Object = msg_send![screens, objectAtIndex: i];
+                let description: *mut Object = msg_send![screen, deviceDescription];
+                let key: *mut Object = msg_send![class!(NSString),
+                    stringWithUTF8String: c"NSScreenNumber".as_ptr()];
+                let value: *mut Object = msg_send![description, objectForKey: key];
+                if value.is_null() {
+                    continue;
+                }
+                let value: u32 = msg_send![value, unsignedIntValue];
+                if value != number {
+                    continue;
+                }
+                let frame: Rect = msg_send![screen, frame];
+                let visible: Rect = msg_send![screen, visibleFrame];
+                // AppKit measures from the bottom left; the display's top left is wanted.
+                return Some((
+                    visible.x - frame.x,
+                    (frame.y + frame.height) - (visible.y + visible.height),
+                    visible.width,
+                    visible.height,
+                ));
+            }
+            None
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -315,6 +363,9 @@ mod platform {
     pub fn enter(_window: &gpui::Window, _attach: bool) {}
     pub fn leave(_window: &gpui::Window) {}
     pub fn screen_number_at(_at: (f64, f64)) -> Option<u32> {
+        None
+    }
+    pub fn visible_area(_number: u32) -> Option<(f64, f64, f64, f64)> {
         None
     }
 }
@@ -334,6 +385,53 @@ pub fn enter(window: &gpui::Window, attach: bool) {
 /// by `menus::remove_popup`).
 pub fn leave(window: &gpui::Window) {
     platform::leave(window);
+}
+
+/// Where a window of `size` opens: on the main window's display, centred over the main
+/// window, and kept inside the part of that display windows may use (clear of the menu bar
+/// and the Dock). With no main window, centred on the primary display. Called outside the
+/// main window's own update (from a `defer`), since it reads that window.
+pub fn over_main_window(
+    size: gpui::Size<gpui::Pixels>,
+    cx: &mut gpui::App,
+) -> (Option<gpui::DisplayId>, gpui::Bounds<gpui::Pixels>) {
+    use gpui::{Bounds, point, px};
+    let main = crate::main_window(cx).and_then(|handle| {
+        handle
+            .update(cx, |_, window, cx| {
+                (window.bounds(), window.display(cx).map(|d| d.id()))
+            })
+            .ok()
+    });
+    let Some((main, Some(display))) = main else {
+        return (None, Bounds::centered(None, size, cx));
+    };
+    // The display's usable part, in the display's own coordinates (as a window's are).
+    let whole = cx.find_display(display).map(|d| d.bounds()).unwrap_or(main);
+    let area = platform::visible_area(u32::from(display))
+        .map(|(x, y, w, h)| {
+            Bounds::new(
+                point(px(x as f32), px(y as f32)),
+                gpui::size(px(w as f32), px(h as f32)),
+            )
+        })
+        .unwrap_or(whole);
+    let centred = Bounds::centered_at(main.center(), size);
+    // Inside the area; one wider or taller than it starts at its top left.
+    let fit = |start: f32, len: f32, lo: f32, room: f32| start.min(lo + room - len).max(lo);
+    let x = fit(
+        f32::from(centred.origin.x),
+        f32::from(size.width),
+        f32::from(area.origin.x),
+        f32::from(area.size.width),
+    );
+    let y = fit(
+        f32::from(centred.origin.y),
+        f32::from(size.height),
+        f32::from(area.origin.y),
+        f32::from(area.size.height),
+    );
+    (Some(display), Bounds::new(point(px(x), px(y)), size))
 }
 
 /// The display `window` is on. A pop-up placed by a window's bounds opens on that display:

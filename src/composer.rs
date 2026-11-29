@@ -949,12 +949,14 @@ impl Nimbra {
         let owner = cx.entity();
         self.compose_home = self.compose_host;
         cx.defer(move |cx| {
-            let bounds =
-                gpui::Bounds::centered(None, gpui::size(to_screen(820.), to_screen(700.)), cx);
+            // Over the main window, on its display.
+            let (display_id, bounds) =
+                crate::popup::over_main_window(gpui::size(to_screen(820.), to_screen(700.)), cx);
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                    display_id,
                     titlebar: Some(gpui::TitlebarOptions {
                         title: Some("New message".into()),
                         appears_transparent: true,
