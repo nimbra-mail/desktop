@@ -528,20 +528,6 @@ impl Pictures {
     }
 }
 
-/// The sources in a new order: `id` moved to where `to` is.
-pub(super) fn moved(
-    sources: &[AvatarSourceSetting],
-    id: &str,
-    to: usize,
-) -> Vec<AvatarSourceSetting> {
-    let mut sources = sources.to_vec();
-    if let Some(from) = sources.iter().position(|s| s.id == id) {
-        let source = sources.remove(from);
-        sources.insert(to.min(sources.len()), source);
-    }
-    sources
-}
-
 /// The sources with `id` turned on or off.
 pub(super) fn flipped(sources: &[AvatarSourceSetting], id: &str) -> Vec<AvatarSourceSetting> {
     sources
@@ -1028,18 +1014,8 @@ mod tests {
     }
 
     #[test]
-    fn sources_move_and_flip() {
+    fn a_source_flips_on_and_off() {
         let all = nimbra_core::avatars::normalize(&[]);
-        let ids = |s: &[AvatarSourceSetting]| s.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
-        assert_eq!(
-            ids(&moved(&all, "website", 0)),
-            ["website", "business", "gravatar"]
-        );
-        assert_eq!(
-            ids(&moved(&all, "business", 9)),
-            ["gravatar", "website", "business"]
-        );
-        assert_eq!(ids(&moved(&all, "nothing", 0)), ids(&all));
         let flipped = flipped(&all, "gravatar");
         assert_eq!(
             flipped.iter().map(|s| s.enabled).collect::<Vec<_>>(),
