@@ -450,9 +450,14 @@ fn mail_sound() -> Option<&'static str> {
 
 /// Shows a notification. `id` identifies it (see the module), so the same thread never
 /// stacks up twice; `sound` plays Nimbra's mail sound with it.
+pub fn show(id: &str, title: &str, body: &str, sound: bool) {
+    show_with_picture(id, title, body, sound, None);
+}
+
+/// As `show`, with the sender's picture (PNG, JPEG or GIF bytes) beside it.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
-pub fn show(id: &str, title: &str, body: &str, sound: bool) {
+pub fn show_with_picture(id: &str, title: &str, body: &str, sound: bool, picture: Option<&[u8]>) {
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
     if !available() {
@@ -479,6 +484,9 @@ pub fn show(id: &str, title: &str, body: &str, sound: bool) {
             };
             let _: () = msg_send![content, setSound: sound];
         }
+        if let Some(picture) = picture {
+            attach(content, picture);
+        }
         if let Some(about) = &about {
             let group = format!("acct:{}", about.account.as_deref().unwrap_or_default());
             let _: () = msg_send![content, setThreadIdentifier: ns_string(&group)];
@@ -495,6 +503,46 @@ pub fn show(id: &str, title: &str, body: &str, sound: bool) {
         }
         let _: () = msg_send![content, release];
     }
+}
+
+/// Attaches `picture` to `content`: the system takes it from a file, which it moves into its
+/// own store, so it is written to one of its own first.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+unsafe fn attach(content: *mut objc::runtime::Object, picture: &[u8]) {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+    let extension = match picture {
+        [0x89, b'P', b'N', b'G', ..] => "png",
+        [0xff, 0xd8, ..] => "jpg",
+        [b'G', b'I', b'F', ..] => "gif",
+        _ => return,
+    };
+    let mut name = [0u8; 8];
+    if getrandom::getrandom(&mut name).is_err() {
+        return;
+    }
+    let name: String = name.iter().map(|b| format!("{b:02x}")).collect();
+    let path = std::env::temp_dir().join(format!("nimbra-sender-{name}.{extension}"));
+    if std::fs::write(&path, picture).is_err() {
+        return;
+    }
+    // SAFETY: called from `show_with_picture` on the main thread with a live content object;
+    // the URL and array are autoreleased.
+    unsafe {
+        let url: *mut Object =
+            msg_send![class!(NSURL), fileURLWithPath: ns_string(&path.to_string_lossy())];
+        let nil: *mut Object = std::ptr::null_mut();
+        let mut error: *mut Object = std::ptr::null_mut();
+        let attachment: *mut Object = msg_send![class!(UNNotificationAttachment),
+            attachmentWithIdentifier: ns_string("sender") URL: url options: nil error: &mut error];
+        if !attachment.is_null() {
+            let attachments: *mut Object = msg_send![class!(NSArray), arrayWithObject: attachment];
+            let _: () = msg_send![content, setAttachments: attachments];
+        }
+    }
+    // Moved when it was taken; left here only when it was refused.
+    let _ = std::fs::remove_file(&path);
 }
 
 /// Takes a thread's notification out of Notification Center (read, archived or deleted
@@ -525,7 +573,14 @@ pub fn request_permission() {}
 pub fn show_while_active() {}
 
 #[cfg(not(target_os = "macos"))]
-pub fn show(_id: &str, _title: &str, _body: &str, _sound: bool) {}
+pub fn show_with_picture(
+    _id: &str,
+    _title: &str,
+    _body: &str,
+    _sound: bool,
+    _picture: Option<&[u8]>,
+) {
+}
 
 #[cfg(not(target_os = "macos"))]
 pub fn withdraw(_account: &str, _thread: &str) {}

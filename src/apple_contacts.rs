@@ -342,7 +342,7 @@ impl AppleContacts {
 fn count_words(count: u32) -> String {
     match count {
         0 => "No contacts with an email address on this Mac.".into(),
-        1 => "1 contact on this Mac.".into(),
+        1 => "1 contact with an email address.".into(),
         n => {
             let digits = n.to_string();
             let mut grouped = String::new();
@@ -352,7 +352,7 @@ fn count_words(count: u32) -> String {
                 }
                 grouped.push(digit);
             }
-            format!("{grouped} contacts on this Mac.")
+            format!("{grouped} contacts with an email address.")
         }
     }
 }
@@ -878,7 +878,7 @@ mod tests {
         let row = apple.row();
         assert_eq!(
             (row.detail.as_str(), row.problem),
-            ("1,204 contacts on this Mac.", false)
+            ("1,204 contacts with an email address.", false)
         );
     }
 
@@ -894,8 +894,11 @@ mod tests {
             count_words(0),
             "No contacts with an email address on this Mac."
         );
-        assert_eq!(count_words(1), "1 contact on this Mac.");
-        assert_eq!(count_words(50_000), "50,000 contacts on this Mac.");
+        assert_eq!(count_words(1), "1 contact with an email address.");
+        assert_eq!(
+            count_words(50_000),
+            "50,000 contacts with an email address."
+        );
     }
 
     #[test]

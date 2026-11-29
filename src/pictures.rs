@@ -267,7 +267,7 @@ impl Lookup for Kept {
             .store()
             .ok_or_else(|| anyhow::anyhow!("the pictures' store could not be opened"))?;
         // Apple Contacts' photos are read from the engine's book each time (only for mail
-        // that passed DMARC, as the engine decides), never copied into the store.
+        // that did not fail DMARC, as the engine decides), never copied into the store.
         let book = crate::system_contacts::book();
         let contacts = book.as_deref().map(|b| b as &dyn avatars::ContactPhotos);
         avatars::picture_with(&store, sources, request, contacts)
@@ -287,13 +287,36 @@ impl Lookup for Kept {
     }
 }
 
+/// The picture for a new mail's notification from `address`: the store's, else asked of
+/// the sources (and kept, so the list has it too), as a PNG, JPEG or GIF. Blocking (disk,
+/// network on a miss).
+pub(super) fn for_notification(
+    lookup: &dyn Lookup,
+    sources: &[Source],
+    address: &str,
+    authenticity: Authenticity,
+) -> Option<Vec<u8>> {
+    let request = Face::new(address, authenticity)?.request();
+    let picture = lookup
+        .stored(sources, &request)
+        .or_else(|| lookup.fetch(sources, &request).ok().flatten())?;
+    if let Some(png) = on_white(&picture.bytes) {
+        return Some(png);
+    }
+    matches!(
+        picture.kind,
+        ImageKind::Png | ImageKind::Jpeg | ImageKind::Gif
+    )
+    .then_some(picture.bytes)
+}
+
 /// The sources the engine asks only for mail that passed DMARC. A copy of
 /// `avatars::Source::needs_pass`, which the engine keeps to itself: the two must agree
 /// (the engine's is what decides; this one only spares asking it in vain, and sample data).
 fn needs_pass(source: Source) -> bool {
     matches!(
         source,
-        Source::Apple | Source::Business | Source::Gravatar | Source::Website
+        Source::Business | Source::Gravatar | Source::Website
     )
 }
 
@@ -374,6 +397,11 @@ pub(super) struct Pictures {
 }
 
 impl Pictures {
+    /// Where pictures are looked up, for work off the main thread (`for_notification`).
+    pub(super) fn lookup(&self) -> Arc<dyn Lookup> {
+        self.lookup.clone()
+    }
+
     pub(super) fn new(lookup: Arc<dyn Lookup>, wake: Option<UnboundedSender<()>>) -> Self {
         Pictures {
             lookup,
@@ -743,6 +771,13 @@ impl Nimbra {
         };
         let held = held(m.header.own_copy || drafts, m.authenticity);
         self.face_held(address, held, m.tone, initials, size)
+    }
+
+    /// What notifications look their senders' pictures up with, while they show at all.
+    pub(super) fn notification_pictures(&self) -> Option<super::mailbox::NotificationPictures> {
+        self.settings
+            .notifications
+            .then(|| (self.pictures.lookup(), self.settings.avatar_order()))
     }
 
     /// Whether the mailbox shown is Drafts (`sender_avatar`).
@@ -1209,8 +1244,7 @@ mod tests {
     }
 
     #[test]
-    fn mail_its_provider_said_nothing_of_is_not_asked_about() {
-        // Every source needs a pass, on or off: nothing to ask for such a sender.
+    fn mail_its_provider_said_nothing_of_is_asked_only_of_apple_contacts() {
         let all = |enabled| {
             Source::ALL
                 .iter()
@@ -1220,9 +1254,13 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        assert!(!asks_unvouched(&all(true)));
+        assert!(asks_unvouched(&all(true)));
         assert!(!asks_unvouched(&all(false)));
-        assert!(Source::ALL.into_iter().all(needs_pass));
+        assert_eq!(
+            Source::ALL.map(needs_pass),
+            [false, true, true, true],
+            "Apple Contacts alone also on mail its provider said nothing of"
+        );
         // An id this version does not know is never a source.
         let unknown = [AvatarSourceSetting {
             id: "elsewhere".into(),

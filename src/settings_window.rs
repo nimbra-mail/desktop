@@ -1831,25 +1831,62 @@ impl SettingsWindow {
         out
     }
 
+    /// Settings › Privacy & Security › Profile Pictures: how picture requests leave this Mac
+    /// (`private_net`).
+    fn picture_privacy(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let settings = &self.owner.read(cx).settings;
+        let (secure_dns, warp) = (settings.secure_dns, settings.warp);
+        let rows = vec![
+            self.toggle(
+                t,
+                "secure-dns",
+                "Encrypted DNS",
+                "Picture lookups go to 1.1.1.1 over HTTPS.",
+                secure_dns,
+                cx,
+                |n| n.settings.secure_dns = !n.settings.secure_dns,
+            ),
+            self.toggle(
+                t,
+                "warp",
+                "Cloudflare WARP",
+                "Pictures download through Cloudflare, so websites never see your IP address.",
+                warp,
+                cx,
+                |n| n.settings.warp = !n.settings.warp,
+            ),
+        ];
+        group(t, Some("Profile Pictures"), rows)
+    }
+
     /// Where sender pictures come from: one row per source, each with its switch, in the
-    /// order they are asked (dragged to change it).
+    /// order they are asked (dragged to change it). Apple Contacts shows only while it can
+    /// give photos (on in Privacy & Security, and allowed); hidden, it keeps its place.
     fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let sources = self.owner.read(cx).settings.avatar_sources.clone();
-        let apple_on = self.owner.read(cx).apple.on;
-        let count = sources.len();
-        sources
+        let apple = self.owner.read(cx).apple.wanted();
+        // Indexes stay those of the whole list, which a drop moves within.
+        let shown: Vec<(
+            usize,
+            &nimbra_core::settings::AvatarSourceSetting,
+            nimbra_core::avatars::Source,
+        )> = sources
             .iter()
             .enumerate()
             .filter_map(|(i, setting)| {
                 let source = nimbra_core::avatars::Source::from_id(&setting.id)?;
-                let (label, words) = source_words(source);
-                // Apple Contacts gives nothing until it is turned on: said where it shows.
-                let detail = if source == nimbra_core::avatars::Source::Apple && !apple_on {
-                    format!("{words} {APPLE_CONTACTS_OFF}")
-                } else {
-                    words.to_string()
-                };
-                let detail = detail.as_str();
+                (apple || source != nimbra_core::avatars::Source::Apple)
+                    .then_some((i, setting, source))
+            })
+            .collect();
+        let (first, last) = (
+            shown.first().map(|(i, ..)| *i),
+            shown.last().map(|(i, ..)| *i),
+        );
+        shown
+            .into_iter()
+            .map(|(i, setting, source)| {
+                let (label, detail) = source_words(source);
                 let id = setting.id.clone();
                 let flip = id.clone();
                 let dragged = DraggedSource {
@@ -1886,40 +1923,35 @@ impl SettingsWindow {
                             .tooltip(tip(t.dark, "Drag to reorder", ""))
                             .child(icon("grip", 16., t.text3)),
                     );
-                Some(
-                    div()
-                        .id(("picture-source-row", i))
-                        .w_full()
-                        // Highlighted while another is dragged over it, rounded like the card
-                        // (14, inside its border) where it is the card's top or bottom.
-                        .when(i == 0, |d| d.rounded_t(dp(13.)))
-                        .when(i + 1 == count, |d| d.rounded_b(dp(13.)))
-                        .child(row(t, label, detail, control))
-                        .on_drag(dragged, |dragged, grabbed, window, cx| {
-                            window.defer(cx, |window, cx| {
-                                cx.set_active_drag_cursor_style(
-                                    gpui::CursorStyle::ClosedHand,
-                                    window,
-                                );
-                            });
-                            cx.new(|_| DraggedSource {
-                                grabbed_at: grabbed.x,
-                                ..dragged.clone()
-                            })
+                div()
+                    .id(("picture-source-row", i))
+                    .w_full()
+                    // Highlighted while another is dragged over it, rounded like the card
+                    // (14, inside its border) where it is the card's top or bottom.
+                    .when(first == Some(i), |d| d.rounded_t(dp(13.)))
+                    .when(last == Some(i), |d| d.rounded_b(dp(13.)))
+                    .child(row(t, label, detail, control))
+                    .on_drag(dragged, |dragged, grabbed, window, cx| {
+                        window.defer(cx, |window, cx| {
+                            cx.set_active_drag_cursor_style(gpui::CursorStyle::ClosedHand, window);
+                        });
+                        cx.new(|_| DraggedSource {
+                            grabbed_at: grabbed.x,
+                            ..dragged.clone()
                         })
-                        .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
-                        .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
-                            let id = dragged.id.clone();
-                            this.owner.update(cx, |n, cx| {
-                                let sources =
-                                    super::pictures::moved(&n.settings.avatar_sources, &id, i);
-                                if sources != n.settings.avatar_sources {
-                                    n.set_avatar_sources(sources, cx);
-                                }
-                            });
-                        }))
-                        .into_any_element(),
-                )
+                    })
+                    .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
+                    .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
+                        let id = dragged.id.clone();
+                        this.owner.update(cx, |n, cx| {
+                            let sources =
+                                super::pictures::moved(&n.settings.avatar_sources, &id, i);
+                            if sources != n.settings.avatar_sources {
+                                n.set_avatar_sources(sources, cx);
+                            }
+                        });
+                    }))
+                    .into_any_element()
             })
             .collect()
     }
@@ -3464,6 +3496,7 @@ impl SettingsWindow {
             ],
         )];
         out.extend(contacts);
+        out.push(self.picture_privacy(t, cx));
         out.extend([
             group(
                 t,
@@ -4161,10 +4194,6 @@ fn bundled() -> bool {
         false
     }
 }
-
-/// What the Apple Contacts picture source says while Apple Contacts is off.
-const APPLE_CONTACTS_OFF: &str =
-    "Turn on Apple Contacts in Settings › Privacy & Security to use it.";
 
 /// A source's name, and what it sends where.
 fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static str) {
