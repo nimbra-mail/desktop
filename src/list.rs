@@ -388,50 +388,45 @@ impl Nimbra {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        const SLIDE: Duration = Duration::from_millis((PANEL_SLIDE_SECONDS * 1000.) as u64);
-        let moving = self.list_toggled.is_some_and(|at| at.elapsed() < SLIDE);
-        if !self.list_open && !moving {
+        // On the reading pane's clock (`list_shown`), not an animation of its own that
+        // starts a frame later: the pane's column and its emails follow the same width.
+        let shown = self.list_shown();
+        if shown <= 0. {
             return None;
         }
         let width = self.list_width;
         // The list keeps its width while the slot around it grows or shrinks, so its rows
         // slide instead of re-wrapping on every frame.
-        let slot = div()
-            .flex()
-            .justify_end()
-            .flex_none()
-            .h_full()
-            .overflow_hidden()
-            .child(
-                div()
-                    .flex_none()
-                    .w(dp(width))
-                    .h_full()
-                    .child(self.list(t, window, cx)),
-            );
-        if !moving {
-            return Some(slot.w(dp(width)).into_any_element());
-        }
-        let (from, to) = if self.list_open { (0., 1.) } else { (1., 0.) };
         Some(
-            slot.with_animation(
-                ("list-width", self.list_gen),
-                Animation::new(SLIDE).with_easing(panel_ease),
-                move |slot, delta| slot.w(dp(width * (from + (to - from) * delta))),
-            )
-            .into_any_element(),
+            div()
+                .flex()
+                .justify_end()
+                .flex_none()
+                .w(dp(width * shown))
+                .h_full()
+                .overflow_hidden()
+                .child(
+                    div()
+                        .flex_none()
+                        .w(dp(width))
+                        .h_full()
+                        .child(self.list(t, window, cx)),
+                )
+                .into_any_element(),
         )
     }
 
     /// Hides or shows the message list, leaving the reading pane the full width.
     pub(super) fn toggle_list(&mut self, cx: &mut Context<Self>) {
+        // A toggle while it slides turns back from where it is.
+        self.list_from = self.list_shown();
+        self.pane_from = self.pane_left();
         self.list_open = !self.list_open;
         if self.list_open {
             self.focus_restore = None;
         }
         self.list_grab = None;
         self.list_toggled = (!crate::system::reduces_motion()).then(std::time::Instant::now);
-        self.list_gen += 1;
         cx.notify();
     }
 
@@ -1909,6 +1904,26 @@ mod tests {
     }
     use super::*;
     use chrono::{FixedOffset, TimeZone, Utc};
+
+    #[test]
+    fn the_list_slides_on_one_curve_and_turns_back_from_where_it_is() {
+        // Before, at and after the slide.
+        assert_eq!(slid(0., 1., Some(0.)), 0.);
+        assert_eq!(slid(0., 1., Some(PANEL_SLIDE_SECONDS)), 1.);
+        assert_eq!(slid(1., 0., None), 0.);
+        // Halfway through, halfway there; and it only moves one way.
+        assert!((slid(0., 1., Some(PANEL_SLIDE_SECONDS / 2.)) - 0.5).abs() < 1e-6);
+        let mut last = 0.;
+        for i in 0..=30 {
+            let now = slid(0., 1., Some(PANEL_SLIDE_SECONDS * i as f32 / 30.));
+            assert!(now >= last);
+            last = now;
+        }
+        // Toggled again a third of the way out: it goes back from there, not from the end.
+        let there = slid(1., 0., Some(PANEL_SLIDE_SECONDS / 3.));
+        assert!(there > 0. && there < 1.);
+        assert_eq!(slid(there, 1., Some(0.)), there);
+    }
 
     fn sample() -> Vec<Slot> {
         // Rows 0..3 today, 3..50 earlier, more to come.

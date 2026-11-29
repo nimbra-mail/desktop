@@ -945,9 +945,13 @@ pub struct Nimbra {
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
     sidebar_grab: Option<(f32, f32)>,
-    /// When the list was last shown or hidden, to animate it and restart the animation.
+    /// When the list was last shown or hidden, to animate it, and how much of it was shown
+    /// then (a toggle in the middle of a slide turns back from where the list is).
     list_toggled: Option<std::time::Instant>,
-    list_gen: usize,
+    list_from: f32,
+    /// Where the reading pane started when the sidebar or the list last began to slide, so
+    /// its column can move from its layout there to its layout at the end (`pane_column`).
+    pane_from: f32,
     /// Pull to refresh: the list's scroll position, how far it has been pulled past the
     /// top, and whether the current trackpad gesture started at the top.
     list_scroll: gpui::ScrollHandle,
@@ -1383,7 +1387,8 @@ impl Nimbra {
             list_grab: None,
             sidebar_grab: None,
             list_toggled: None,
-            list_gen: 0,
+            list_from: 1.,
+            pane_from: 0.,
             list_scroll: gpui::ScrollHandle::new(),
             sidebar_scroll: gpui::ScrollHandle::new(),
             checked: HashMap::new(),
@@ -1961,40 +1966,75 @@ impl Nimbra {
     /// Where the reading pane starts right now (following a sidebar or list slide), and
     /// where it will start once the slide ends.
     fn pane_layout(&self) -> (f32, f32) {
-        self.pane_layout_at(0.)
-    }
-
-    /// `pane_layout` as it will be `ahead` seconds from now.
-    fn pane_layout_at(&self, ahead: f32) -> (f32, f32) {
-        const SLIDE: f32 = PANEL_SLIDE_SECONDS;
-        // The same curve as the slide itself.
-        let ease = panel_ease;
-        let part = |open: bool, at: Option<std::time::Instant>, size: f32| {
-            let to = if open { 1. } else { 0. };
-            match at.map(|at| at.elapsed().as_secs_f32() + ahead) {
-                Some(elapsed) if elapsed < SLIDE => {
-                    let from = 1. - to;
-                    size * (from + (to - from) * ease(elapsed / SLIDE))
-                }
-                _ => size * to,
-            }
-        };
-        let side_now = part(self.sidebar_open, self.sidebar_toggled, self.side_w());
-        let list_now = part(self.list_open, self.list_toggled, self.list_width);
+        let side_to = if self.sidebar_open { 1. } else { 0. };
+        let side_now = self.side_w()
+            * slid(
+                1. - side_to,
+                side_to,
+                self.sidebar_toggled.map(|at| at.elapsed().as_secs_f32()),
+            );
+        let list_now = self.list_width * self.list_shown();
         let end = if self.sidebar_open { self.side_w() } else { 0. }
             + if self.list_open { self.list_width } else { 0. };
         (side_now + list_now, end)
     }
 
-    /// How far the reading pane's left edge will move during the next frame of a sidebar or
-    /// list slide. The email is a native view that is placed one frame after the rest of the
-    /// window is drawn; moving it by this much in advance keeps it in step with the slide.
-    fn pane_lead(&self) -> f32 {
+    /// How much of the message list's width is shown (0 to 1), following its slide. The
+    /// list's slot and the reading pane both read it, so they move on one clock and in step
+    /// with each other.
+    fn list_shown(&self) -> f32 {
+        slid(
+            self.list_from,
+            if self.list_open { 1. } else { 0. },
+            self.list_toggled.map(|at| at.elapsed().as_secs_f32()),
+        )
+    }
+
+    /// Whether the list is sliding open or shut.
+    fn list_sliding(&self) -> bool {
+        self.list_toggled
+            .is_some_and(|at| at.elapsed().as_secs_f32() < PANEL_SLIDE_SECONDS)
+    }
+
+    /// The reader's column, also while the sidebar or the list slides: how wide it is now,
+    /// and the widths its subject is laid out by. `window_w` is the window's width, `widest`
+    /// the cap on the column (`None`: the pane's width).
+    ///
+    /// Capped and centred, the column would follow the pane's edge until the cap, then move
+    /// at half its pace; instead its width and place go from where they were when the slide
+    /// began to where they will be once it ends, in proportion to how far the pane has
+    /// moved, so they move with the panes' curve and arrive exactly where the layout puts
+    /// them at rest. The subject is not broken into lines anew on every frame: it keeps
+    /// those of the narrower end, until the ones it will have at the end fit
+    /// (`subject_row`).
+    fn pane_column(&self, window_w: f32, widest: Option<f32>) -> PaneColumn {
         let (now, end) = self.pane_layout();
+        let pane_w = window_w - now;
+        let cap = |w: f32| widest.map_or(w, |widest| w.min(widest));
         if (now - end).abs() < 0.5 {
-            return 0.;
+            return PaneColumn {
+                column: cap(pane_w),
+                title: cap(pane_w),
+                end: cap(pane_w),
+                pane: (pane_w, pane_w, pane_w),
+                sliding: false,
+            };
         }
-        self.pane_layout_at(self.frame_interval.get()).0 - now
+        let (from_w, to_w) = (window_w - self.pane_from, window_w - end);
+        let (from, to) = (cap(from_w), cap(to_w));
+        let moved = if (to_w - from_w).abs() < 0.5 {
+            1.
+        } else {
+            ((pane_w - from_w) / (to_w - from_w)).clamp(0., 1.)
+        };
+        PaneColumn {
+            // Never wider than the pane, should the sidebar and the list move apart.
+            column: (from + (to - from) * moved).min(cap(pane_w)),
+            title: from.min(to).min(cap(pane_w)),
+            end: to,
+            pane: (from_w, pane_w, to_w),
+            sliding: true,
+        }
     }
 
     /// Where the reading pane starts right now, following any slide in progress.
@@ -2523,6 +2563,31 @@ impl Nimbra {
 
 // ---------------------------------------------------------------- helpers
 
+/// How wide a subject's text is at `size`, in points (by its characters' advances).
+fn title_measure(size: f32, cx: &App) -> impl Fn(&str) -> f32 + '_ {
+    let system = cx.text_system();
+    let font_id = system.resolve_font(&gpui::Font {
+        weight: SUBJECT_WEIGHT,
+        ..gpui::font(crate::theme::SANS)
+    });
+    move |s: &str| -> f32 {
+        s.chars()
+            .map(|c| {
+                system
+                    .advance(font_id, px(size), c)
+                    .map_or(size * 0.45, |a| f32::from(a.width))
+            })
+            .sum()
+    }
+}
+
+/// Whether a title already broken into lines (`balance_title`) fits in `width`, with the
+/// same slack `balance_title` leaves.
+fn title_fits(lines: &str, size: f32, width: f32, cx: &App) -> bool {
+    let measure = title_measure(size, cx);
+    lines.split('\n').all(|line| measure(line) <= width * 0.97)
+}
+
 /// Breaks a title into lines for `width` (in points) at `size`, the way a typesetter
 /// would: only at spaces (so "(PR #3345)" or "owner/repo" never split), and balanced, so
 /// the lines are about even and the last is never a lone word. The breaks are returned as
@@ -2531,20 +2596,7 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
     if width <= 0. || !text.contains(' ') {
         return text.to_string();
     }
-    let system = cx.text_system();
-    let font_id = system.resolve_font(&gpui::Font {
-        weight: SUBJECT_WEIGHT,
-        ..gpui::font(crate::theme::SANS)
-    });
-    let measure = |s: &str| -> f32 {
-        s.chars()
-            .map(|c| {
-                system
-                    .advance(font_id, px(size), c)
-                    .map_or(size * 0.45, |a| f32::from(a.width))
-            })
-            .sum()
-    };
+    let measure = title_measure(size, cx);
     let words: Vec<&str> = text.split(' ').collect();
     let widths: Vec<f32> = words.iter().map(|w| measure(w)).collect();
     let space = measure(" ");
@@ -3128,7 +3180,7 @@ impl Render for Nimbra {
                 place.map(|place| 18. + place.x * zoom())
             },
         );
-        if self.peek.moving() || self.sidebar_sliding() {
+        if self.peek.moving() || self.sidebar_sliding() || self.list_sliding() {
             window.request_animation_frame();
         }
         let empty = !self.any_visible();

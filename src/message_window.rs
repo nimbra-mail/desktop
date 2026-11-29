@@ -582,13 +582,19 @@ impl Render for MessageWindow {
             // Emails in their own formatting take the window's whole width; the reader
             // keeps its lines a comfortable length.
             let widest = (!original).then_some(super::reading::READER_WIDEST);
+            let column = widest.map_or(width, |widest| width.min(widest));
             let conversation = super::reading::Conversation {
                 mail: &m,
                 emails: original.then_some((&self.mail_views, thread.as_str())),
                 selectable: &selectable,
-                column: widest.map_or(width, |widest| width.min(widest)),
+                column,
+                title: super::reading::TitleWidth {
+                    now: column,
+                    keep: column,
+                    end: column,
+                },
+                sized: false,
                 widest,
-                lead: 0.,
                 fold_lead: &self.fold_lead,
             };
             // Remote images held back: the button that loads them here, as in the pane.

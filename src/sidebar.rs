@@ -338,6 +338,7 @@ impl Nimbra {
             .filter(|place| !self.sidebar_open && place.inset > 0.)
             .map(|place| place.x);
         self.peek.reset();
+        self.pane_from = self.pane_left();
         self.sidebar_open = !self.sidebar_open;
         self.sidebar_toggled = (!crate::system::reduces_motion()).then(std::time::Instant::now);
         if self.sidebar_open {
@@ -1533,6 +1534,17 @@ pub(super) fn panel_ease(t: f32) -> f32 {
         4. * t * t * t
     } else {
         1. - (-2. * t + 2.).powi(3) / 2.
+    }
+}
+
+/// Where a panel sliding from `from` to `to` (how much of it is shown, 0 to 1) is
+/// `elapsed` seconds into its slide (`None`: it has not slid since it was opened).
+pub(super) fn slid(from: f32, to: f32, elapsed: Option<f32>) -> f32 {
+    match elapsed {
+        Some(elapsed) if elapsed < PANEL_SLIDE_SECONDS => {
+            from + (to - from) * panel_ease(elapsed / PANEL_SLIDE_SECONDS)
+        }
+        _ => to,
     }
 }
 

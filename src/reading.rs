@@ -500,7 +500,7 @@ impl Nimbra {
             darkened: self.darkens_mail(),
         };
         // The emails are above all the app draws, so they are clipped short of the floating
-        // sidebar, a frame ahead while it moves (see `pane_lead`).
+        // sidebar, a frame ahead while it moves.
         let ahead = if self.peek.moving() || self.sidebar_sliding() {
             self.frame_interval.get()
         } else {
@@ -1270,15 +1270,25 @@ impl Nimbra {
 
     pub(super) fn reading(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let m = &self.mails[self.selected];
-        // The subject is broken into lines by hand (see `balance_title`), for the width the
-        // reader gives it.
-        let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width)) - self.pane_left();
+        // Full view keeps every column narrow; the reader keeps its lines a comfortable
+        // length in any pane (an email in its own formatting takes the pane's width).
+        let original = self.original_on();
+        let widest = if self.focus_restore.is_some() {
+            Some(FULL_VIEW_WIDEST)
+        } else {
+            (!original).then_some(READER_WIDEST)
+        };
+        let window_w = self.frame.map_or(0., |f| from_screen(f.size.width));
+        let place = self.pane_column(window_w, widest);
         // Reply is the one answer with its word (a narrow pane keeps every action but drops
         // their words); Reply all and Forward are icons beside it. A narrow pane also drops
         // the previous and next arrows (the list, J and K do that too). Show original is in
-        // More actions (and V).
-        let narrow =
-            pane_w < worded_toolbar(self.mailbox.base() == View::Drafts && !self.is_demo(), cx);
+        // More actions (and V). Changed at most once in a slide, while it moves
+        // (`PaneColumn::narrower_than`).
+        let narrow = place.narrower_than(worded_toolbar(
+            self.mailbox.base() == View::Drafts && !self.is_demo(),
+            cx,
+        ));
         let visible = self.visible();
         let pos = visible
             .iter()
@@ -1289,16 +1299,7 @@ impl Nimbra {
         // Drafts always use the reader, so a click on the text can open the editor.
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
-        let original = self.original_on();
         let thread = self.original_thread(m);
-        // Full view keeps every column narrow; the reader keeps its lines a comfortable
-        // length in any pane (an email in its own formatting takes the pane's width).
-        let widest = if self.focus_restore.is_some() {
-            Some(FULL_VIEW_WIDEST)
-        } else {
-            (!original).then_some(READER_WIDEST)
-        };
-        let column = widest.map_or(pane_w, |widest| pane_w.min(widest));
         // Until the message has been fetched we cannot know whether it has an original
         // (HTML) version, so show a loader, not the reader view that would flash by first.
         let loading = self.original && !is_draft && !m.loaded;
@@ -1313,9 +1314,14 @@ impl Nimbra {
             mail: m,
             emails: original.then_some((&self.mail_views, thread.as_str())),
             selectable: &selectable,
-            column,
+            column: place.column,
+            title: TitleWidth {
+                now: place.column,
+                keep: place.title,
+                end: place.end,
+            },
+            sized: place.sliding,
             widest,
-            lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
         };
         // Who is in the thread and its Brief, under the subject.
@@ -1856,7 +1862,14 @@ impl Nimbra {
             // The original view takes the pane's whole width, as an email in its own
             // formatting does, under a compact head.
             .px(dp(if original { ORIGINAL_SIDE } else { READER_SIDE }))
-            .when_some(conv.widest, |d, widest| d.w_full().max_w(dp(widest)))
+            .when_some(conv.widest, |d, widest| {
+                let d = d.max_w(dp(widest));
+                if conv.sized {
+                    d.flex_none().w(dp(conv.column))
+                } else {
+                    d.w_full()
+                }
+            })
             .pt(dp(if original { 16. } else { 40. }))
             .pb(dp(if email_last {
                 0.
@@ -1869,10 +1882,10 @@ impl Nimbra {
                 // As much space under the subject as over it (the column's 16pt top), to
                 // the eye: GPUI sets Geist a point lower in its line than the font's metrics
                 // say, so a point more goes under it.
-                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, cx)
+                self.subject_row(t, m, 20., conv.title.inset(ORIGINAL_SIDE), cx)
                     .pb(dp(16. - ORIGINAL_GAP + 1.))
             } else {
-                self.subject_row(t, m, 24., column - 2. * READER_SIDE, cx)
+                self.subject_row(t, m, 24., conv.title.inset(READER_SIDE), cx)
             })
             .children(self.thread_banners(t, m, cx))
             .children(under)
@@ -3126,7 +3139,7 @@ impl Nimbra {
         t: &Theme,
         mail: &Mail,
         size: f32,
-        width: f32,
+        width: TitleWidth,
         cx: &mut Context<Self>,
     ) -> Div {
         const BUTTON_W: f32 = 112.;
@@ -3134,7 +3147,15 @@ impl Nimbra {
         const GAP: f32 = 16.;
         let link = mail.header.unsubscribe.clone();
         let taken = if link.is_some() { BUTTON_W + GAP } else { 0. };
-        let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
+        let room = |width: f32| (width - taken).max(0.);
+        let subject = mail.shown_subject();
+        // While the panes slide, the lines it will have at the end as soon as they fit, else
+        // those of the narrower end: they change once, while it moves, never at every frame
+        // nor once it has come to rest.
+        let settled = (width.end > width.keep + 0.5)
+            .then(|| balance_title(&subject, size, room(width.end), cx))
+            .filter(|lines| title_fits(lines, size, room(width.now), cx));
+        let title = settled.unwrap_or_else(|| balance_title(&subject, size, room(width.keep), cx));
         let account = mail.account.clone();
         div()
             .flex()
@@ -3198,7 +3219,6 @@ impl Nimbra {
                 slot,
                 ORIGINAL_SIDE,
                 gaps,
-                conv.lead,
                 Some(conv.fold_lead.clone()),
                 self.darkens_mail(),
                 self.folds_moving(),
@@ -3533,6 +3553,57 @@ pub(super) type FoldLead = std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>;
 pub(super) type FoldHeights =
     std::cell::RefCell<HashMap<(ThreadKey, usize), std::rc::Rc<std::cell::Cell<f32>>>>;
 
+/// The widths a subject is laid out by (`Nimbra::subject_row`): the room it has now, the
+/// width whose lines it keeps while the panes slide, and the room it will have at the end.
+/// At rest, all three are the same.
+#[derive(Clone, Copy)]
+pub(super) struct TitleWidth {
+    pub(super) now: f32,
+    pub(super) keep: f32,
+    pub(super) end: f32,
+}
+
+impl TitleWidth {
+    /// The same widths, short of a padding on either side.
+    fn inset(self, side: f32) -> Self {
+        Self {
+            now: self.now - 2. * side,
+            keep: self.keep - 2. * side,
+            end: self.end - 2. * side,
+        }
+    }
+}
+
+/// The reading pane's column, following a slide of the sidebar or the list
+/// (`Nimbra::pane_column`).
+pub(super) struct PaneColumn {
+    /// The column's width now.
+    pub(super) column: f32,
+    /// The width whose lines the subject keeps while the panes slide: the narrower end's.
+    pub(super) title: f32,
+    /// The column's width once the slide ends.
+    pub(super) end: f32,
+    /// The pane's width when the slide began, now, and once it ends (all three its width
+    /// now, at rest).
+    pub(super) pane: (f32, f32, f32),
+    /// The panes are sliding.
+    pub(super) sliding: bool,
+}
+
+impl PaneColumn {
+    /// Whether the pane counts as narrower than `width` (for what it drops when narrow).
+    /// While it slides: as it will be at the end once that fits now, else as at the
+    /// narrower end. So it changes at most once in a slide, and while the panes move, not
+    /// at every frame nor once they have stopped.
+    pub(super) fn narrower_than(&self, width: f32) -> bool {
+        let (from, now, to) = self.pane;
+        if to >= width && now >= width {
+            return false;
+        }
+        from.min(to) < width
+    }
+}
+
 /// A conversation where it is drawn (`Nimbra::conversation`): the main window's reading
 /// pane, or a window of its own.
 pub(super) struct Conversation<'a> {
@@ -3543,12 +3614,17 @@ pub(super) struct Conversation<'a> {
     pub(super) emails: Option<(&'a crate::mail_views::MailViews, &'a str)>,
     /// Where its text is selected.
     pub(super) selectable: &'a super::selection::Selectable,
-    /// The width the place gives it, for the subject's lines and the folded lines' text.
+    /// The width the place gives it, for the folded lines' text.
     pub(super) column: f32,
+    /// The widths its subject is broken into lines for: the column's, but while the panes
+    /// slide, the narrower end's, until the lines it will have at the end fit
+    /// (`TitleWidth`).
+    pub(super) title: TitleWidth,
+    /// The column is `column` wide exactly (while the panes slide), rather than as wide as
+    /// the place up to `widest`.
+    pub(super) sized: bool,
     /// The widest its column gets, centred by the place (full view, a window).
     pub(super) widest: Option<f32>,
-    /// How far the place moves during the next frame, for its emails (`pane_lead`).
-    pub(super) lead: f32,
     /// A message opening or folding there, for the emails under it.
     pub(super) fold_lead: &'a FoldLead,
 }
@@ -3709,21 +3785,22 @@ const GLYPH_INSET: f32 = 16. * 2. / 24.;
 /// Where a message's email shows in the conversation: room as tall as the email, which
 /// places its web view each frame inside what of the pane is on screen. The email takes
 /// the pane's whole width, as in its own formatting it was made to, past the column's
-/// `side` padding (its page has padding of its own). `lead` moves it a frame ahead while a
-/// panel slides (`pane_lead`); under it is the page's own background, while it loads.
+/// `side` padding (its page has padding of its own). It is placed where the pane is in the
+/// frame being drawn, also while a panel slides: the web view's frame and the window's
+/// drawing reach the screen together, so placing it a frame ahead put it out of step;
+/// under it is the page's own background, while it loads.
 ///
 /// `gaps` are the space the column leaves over and under it: the email takes it, so the
 /// room around its text is its page's padding, as at its sides, and over it a line across
 /// the pane, as far under the header as the header is under the line over it.
 ///
 /// `below` is where a message over it is opening or folding (`FoldLead`): an email under
-/// it moves with it a frame ahead, as for `lead`, so it does not shake.
+/// it moves with it a frame ahead, so it does not shake.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn email_frame(
     slot: std::rc::Rc<crate::mail_views::Slot>,
     side: f32,
     gaps: (f32, f32),
-    lead: f32,
     below: Option<FoldLead>,
     darkened: bool,
     moving: bool,
@@ -3782,9 +3859,9 @@ pub(super) fn email_frame(
                                 );
                                 slot.place(
                                     (
-                                        f32::from(bounds.origin.x) + lead,
+                                        f32::from(bounds.origin.x),
                                         f32::from(bounds.origin.y),
-                                        f32::from(bounds.size.width) - lead,
+                                        f32::from(bounds.size.width),
                                         full,
                                     ),
                                     none,
@@ -3805,15 +3882,15 @@ pub(super) fn email_frame(
                             let clip = window.content_mask().bounds.intersect(&bounds);
                             slot.place(
                                 (
-                                    f32::from(bounds.origin.x) + lead,
+                                    f32::from(bounds.origin.x),
                                     f32::from(bounds.origin.y),
-                                    f32::from(bounds.size.width) - lead,
+                                    f32::from(bounds.size.width),
                                     full,
                                 ),
                                 (
-                                    f32::from(clip.origin.x) + lead,
+                                    f32::from(clip.origin.x),
                                     f32::from(clip.origin.y),
-                                    f32::from(clip.size.width) - lead,
+                                    f32::from(clip.size.width),
                                     f32::from(clip.size.height),
                                 ),
                             );
@@ -3962,6 +4039,35 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pane(from: f32, now: f32, to: f32) -> PaneColumn {
+        PaneColumn {
+            column: now,
+            title: from.min(to),
+            end: to,
+            pane: (from, now, to),
+            sliding: from != to,
+        }
+    }
+
+    #[test]
+    fn the_toolbar_changes_once_in_a_slide_and_while_it_moves() {
+        const WORDED: f32 = 600.;
+        // At rest: by the pane's width.
+        assert!(pane(500., 500., 500.).narrower_than(WORDED));
+        assert!(!pane(700., 700., 700.).narrower_than(WORDED));
+        // Narrowing: narrow from the first frame, not halfway.
+        for now in [700., 650., 599., 500.] {
+            assert!(pane(700., now, 500.).narrower_than(WORDED));
+        }
+        // Widening: narrow until the words fit, then worded for the rest of the slide.
+        assert!(pane(500., 520., 700.).narrower_than(WORDED));
+        assert!(!pane(500., 600., 700.).narrower_than(WORDED));
+        assert!(!pane(500., 690., 700.).narrower_than(WORDED));
+        // Wide all along, or narrow all along: never changes.
+        assert!(!pane(800., 750., 700.).narrower_than(WORDED));
+        assert!(pane(300., 400., 500.).narrower_than(WORDED));
+    }
 
     fn own_texts(blocks: &[Block]) -> Vec<&str> {
         own_part(blocks).iter().map(|b| b.text.as_str()).collect()
