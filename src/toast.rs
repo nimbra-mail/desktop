@@ -30,35 +30,30 @@ impl Toast {
     pub fn new(text: &str, room: f32, text_system: &WindowTextSystem) -> Self {
         let chrome = LEFT + GAP + DISMISS.0 + RIGHT + 2. * BORDER;
         let wrap = ((room - 48.).min(WIDEST) - chrome).max(LEAST_TEXT);
-        let measure = |text: &str| -> (usize, f32) {
+        let width_of = |line: &str| -> f32 {
             let run = TextRun {
-                len: text.len(),
+                len: line.len(),
                 font: gpui::font(crate::theme::SANS),
                 color: gpui::black(),
                 background_color: None,
                 underline: None,
                 strikethrough: None,
             };
-            let shaped = text_system.shape_text(
-                text.to_string().into(),
-                px(FONT),
-                &[run],
-                Some(px(wrap)),
-                None,
-            );
-            let Ok(shaped) = shaped else {
-                return (1, wrap);
-            };
-            shaped
-                .iter()
-                .fold((0, 0.), |(lines, widest): (usize, f32), line| {
-                    (
-                        lines + line.wrap_boundaries().len() + 1,
-                        widest.max(line.width().into()),
-                    )
-                })
+            text_system
+                .shape_line(line.to_string().into(), px(FONT), &[run], None)
+                .width
+                .into()
+        };
+        let measure = |text: &str| -> (usize, f32) {
+            let lines = break_lines(text, width_of, wrap);
+            let widest = lines.iter().map(|line| width_of(line)).fold(0., f32::max);
+            (lines.len(), widest)
         };
         let (text, lines, widest) = fit(text.trim(), measure);
+        // Broken here, not by GPUI: its wrapper may break before any character it does not
+        // count as part of a word, such as the ’ in "it’s". The toast draws these lines
+        // as they are, without wrapping them again.
+        let text = break_lines(&text, width_of, wrap).join("\n");
         let text_width = (widest.ceil() + 1.).clamp(LEAST_TEXT, wrap);
         Self {
             text: text.into(),
@@ -67,6 +62,41 @@ impl Toast {
             height: (lines as f32 * LINE).max(DISMISS.1) + 2. * (PAD_Y + BORDER),
         }
     }
+}
+
+/// The text in lines no wider than `wrap`, broken only at spaces (and at its own line
+/// breaks), so a word is never split; a word wider than a line on its own is broken where
+/// it reaches the edge.
+fn break_lines(text: &str, width_of: impl Fn(&str) -> f32, wrap: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.split('\n') {
+        let mut line = String::new();
+        for word in paragraph.split(' ').filter(|word| !word.is_empty()) {
+            let joined = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            if width_of(&joined) <= wrap {
+                line = joined;
+                continue;
+            }
+            if !line.is_empty() {
+                lines.push(std::mem::take(&mut line));
+            }
+            // Too wide on its own: as many characters as fit on each line.
+            for c in word.chars() {
+                line.push(c);
+                if line.chars().count() > 1 && width_of(&line) > wrap {
+                    line.pop();
+                    lines.push(std::mem::take(&mut line));
+                    line.push(c);
+                }
+            }
+        }
+        lines.push(line);
+    }
+    lines
 }
 
 /// As much of the text as fits in `MOST_LINES`, with the lines it takes and the widest one.
@@ -102,5 +132,32 @@ mod tests {
         assert_eq!(fit(&full, ten_a_line).0, full);
         let (shown, lines, _) = fit(&"é".repeat(5000), ten_a_line);
         assert!(shown.ends_with('…') && lines == MOST_LINES);
+    }
+
+    /// Ten pixels a character.
+    fn ten_each(text: &str) -> f32 {
+        text.chars().count() as f32 * 10.
+    }
+
+    #[test]
+    fn a_line_breaks_between_words_never_inside_one() {
+        // GPUI's own wrapper would break before the ’, leaving "it" on the first line.
+        let lines = break_lines("Keep it open; if it’s closed", ten_each, 140.);
+        assert_eq!(lines, ["Keep it open;", "if it’s closed"]);
+        assert!(lines.iter().all(|line| ten_each(line) <= 140.));
+        assert_eq!(
+            break_lines("“Plan” is ready.", ten_each, 100.),
+            ["“Plan” is", "ready."]
+        );
+    }
+
+    #[test]
+    fn a_word_wider_than_a_line_is_cut_at_the_edge() {
+        assert_eq!(
+            break_lines("see abcdefghij", ten_each, 50.),
+            ["see", "abcde", "fghij"]
+        );
+        assert_eq!(break_lines("one\ntwo", ten_each, 500.), ["one", "two"]);
+        assert_eq!(break_lines("", ten_each, 500.), [""]);
     }
 }

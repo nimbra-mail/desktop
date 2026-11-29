@@ -10,12 +10,10 @@ use crate::outbox::{CaughtUp, catch_up, with_caught_up};
 const MOVING_ATTACHMENTS: &str =
     "The attachments are still moving to the account you picked. Try again in a moment.";
 
-/// What the toast says once a message is scheduled for `when` (a date as `long_date` writes
-/// it): it is sent from this Mac, so Nimbra has to be open then.
+/// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
+/// it is sent from this Mac, so Nimbra has to be open then.
 fn scheduled_notice(when: &str) -> String {
-    format!(
-        "Scheduled for {when}. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
-    )
+    format!("Scheduled for {when}. Keep Nimbra open to send it.")
 }
 
 impl Nimbra {
@@ -877,7 +875,11 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         if added {
-            self.notice = Some(scheduled_notice(&long_date(at)).into());
+            let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, at)
+                .single()
+                .map(|when| crate::when::soon(when, chrono::Local::now()))
+                .unwrap_or_else(|| long_date(at));
+            self.notice = Some(scheduled_notice(&when).into());
         } else {
             self.tell(format!("“{subject}” was not scheduled. It is in Drafts."));
         }
@@ -1088,10 +1090,10 @@ mod tests {
 
     #[test]
     fn the_scheduled_toast_says_to_keep_nimbra_open() {
-        let text = scheduled_notice("Mon, Dec 1, 2026, 8:00 AM");
+        let text = scheduled_notice("tomorrow at 9:00 AM");
         assert_eq!(
             text,
-            "Scheduled for Mon, Dec 1, 2026, 8:00 AM. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
+            "Scheduled for tomorrow at 9:00 AM. Keep Nimbra open to send it."
         );
         assert!(!text.contains('—'));
     }

@@ -592,11 +592,13 @@ impl Render for NoticeToast {
                     .border_1()
                     .border_color(t.border_strong)
                     .shadow(vec![popup_shadow(&t)])
-                    // As wide as it was measured, so that it wraps as it was measured.
+                    // As wide as it was measured, in the lines it was broken into
+                    // (`toast::break_lines`), never wrapped again.
                     .child(
                         div()
                             .flex_none()
                             .w(dp(self.toast.text_width))
+                            .whitespace_nowrap()
                             .text_size(dp(toast::FONT))
                             .line_height(dp(toast::LINE))
                             .child(self.toast.text.clone()),
