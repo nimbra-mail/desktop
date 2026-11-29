@@ -1091,19 +1091,26 @@ impl Nimbra {
                 Some(image) => {
                     div().child(gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.)))
                 }
+                // A long description wraps in the column, under itself, beside the icon
+                // (set on its first line).
                 None => div()
                     .flex()
-                    .items_center()
+                    .items_start()
                     .gap(dp(8.))
                     .text_size(dp(13.))
                     .line_height(dp(18.))
                     .text_color(t.text3)
-                    .child(icon("image", 15., t.text3))
-                    .child(if alt.is_empty() {
+                    .child(
+                        div()
+                            .flex_none()
+                            .mt(dp(1.5))
+                            .child(icon("image", 15., t.text3)),
+                    )
+                    .child(div().flex_1().min_w(dp(0.)).child(if alt.is_empty() {
                         "Image".to_string()
                     } else {
                         format!("Image: {alt}")
-                    }),
+                    })),
             },
         };
         // Quoted text gets a bar on the left, one step per nesting level.
