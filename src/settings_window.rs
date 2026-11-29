@@ -1865,6 +1865,7 @@ impl SettingsWindow {
     fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let sources = self.owner.read(cx).settings.avatar_sources.clone();
         let apple = self.owner.read(cx).apple.wanted();
+        let warp = self.owner.read(cx).settings.warp;
         // Indexes stay those of the whole list, which a drop moves within.
         let shown: Vec<(
             usize,
@@ -1886,7 +1887,7 @@ impl SettingsWindow {
         shown
             .into_iter()
             .map(|(i, setting, source)| {
-                let (label, detail) = source_words(source);
+                let (label, detail) = source_words(source, warp);
                 let id = setting.id.clone();
                 let flip = id.clone();
                 let dragged = DraggedSource {
@@ -4196,7 +4197,9 @@ fn bundled() -> bool {
 }
 
 /// A source's name, and what it sends where.
-fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static str) {
+/// A source's name, and what it sends where: with WARP on (`warp`), sites see Cloudflare's
+/// address rather than the user's, so that is not said.
+fn source_words(source: nimbra_core::avatars::Source, warp: bool) -> (&'static str, &'static str) {
     use nimbra_core::avatars::Source;
     match source {
         Source::Apple => (
@@ -4208,11 +4211,17 @@ fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static
             "Business Logos",
             "A company's own logo, only on mail proven to come from it.",
         ),
+        Source::Gravatar if warp => (
+            "Gravatar",
+            "The picture people set on Gravatar. Gravatar gets a hash of their address, \
+             which can be matched to it.",
+        ),
         Source::Gravatar => (
             "Gravatar",
             "The picture people set on Gravatar. Gravatar gets a hash of their address, \
              which can be matched to it, and your IP address.",
         ),
+        Source::Website if warp => ("Website Icons", "The icon of the sender's company website."),
         Source::Website => (
             "Website Icons",
             "The icon of the sender's company website. That website sees your IP address.",
@@ -4586,6 +4595,24 @@ fn preview_block(t: &Theme, block: &Block) -> AnyElement {
             .into_any_element()
     } else {
         element.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod source_words_tests {
+    use super::*;
+    use nimbra_core::avatars::Source;
+
+    #[test]
+    fn with_warp_no_source_says_sites_see_your_ip_address() {
+        for source in Source::ALL {
+            let (_, direct) = source_words(source, false);
+            let (_, warp) = source_words(source, true);
+            assert!(!warp.contains("IP address"), "{warp}");
+            if matches!(source, Source::Gravatar | Source::Website) {
+                assert!(direct.contains("IP address"), "{direct}");
+            }
+        }
     }
 }
 
