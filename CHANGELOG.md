@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Profile pictures from more places.** People show a picture instead of initials wherever they appear: the list, the conversation, search and the composer. Settings › Appearance › Profile Pictures lists the sources, each with its own switch: Business Logos (the brand's BIMI logo, on as before), Gravatar and Website Icons, both off until you turn them on, since Gravatar is sent a hash of the sender's address and your IP address and a company site sees your IP address. Pictures show only for mail that passed DMARC; initials show at once and the picture fades in when it arrives. Thanks, [slukedev](https://github.com/slukedev).
 - **See all results.** When a search finds more than the search panel shows, its last row says how many there are, "See all N results" ("about N" when the server can only estimate), and opens them all.
 
 ### Fixed

@@ -3709,8 +3709,15 @@ fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static
     use nimbra_core::avatars::Source;
     match source {
         Source::Business => ("Business Logos", "For mail verified as sent by the company"),
-        Source::Gravatar => ("Gravatar", "Sends gravatar.com a hash of each address"),
-        Source::Website => ("Website Icons", "Fetched from each company's own website"),
+        Source::Gravatar => (
+            "Gravatar",
+            "Sends Gravatar a hash of the sender's address, easy to reverse for a known \
+             address, and your IP address",
+        ),
+        Source::Website => (
+            "Website Icons",
+            "From the sender's company website, which sees your IP address",
+        ),
     }
 }
 
