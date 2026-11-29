@@ -225,12 +225,15 @@ impl Nimbra {
     }
 
     /// An account signed out or removed: its database and its fill are let go (the
-    /// engine closes the database before its folder is removed).
+    /// engine closes the database before its folder is removed). Let go off the main
+    /// thread: the last hold on a database waits for the writes handed to it.
     pub(super) fn forget_db(&mut self, account: &str) {
         if let Some(fill) = self.fills.remove(account) {
             fill.stop();
         }
-        self.dbs.remove(account);
+        if let Some(db) = self.dbs.remove(account) {
+            std::thread::spawn(move || drop(db));
+        }
     }
 
     /// Starts, pauses or resumes each account's background fill. It runs once a mailbox

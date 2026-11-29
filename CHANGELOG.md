@@ -24,6 +24,7 @@
 - **Snooze in a conversation's own window.** Its toolbar has Snooze next to Done, and H, ⌘K and Message › Snooze… work there too.
 - **"Remind me if no reply" no longer sticks.** Each time the Snooze menu opens it starts as a plain snooze.
 - **A snooze that cannot come back waits before trying again.** While offline or refused by the server it tries again later and later, up to every 10 minutes, instead of every 20 seconds.
+- **Signing out finishes cleanly.** The account's mail kept on this Mac is closed once its last writes are done, before its files are removed, so signing out no longer risks writing into a removed store, and quitting right after no longer risks a crash. It happens in the background, so the window never waits for it.
 
 ## [0.1.13] - 2026-11-29
 
