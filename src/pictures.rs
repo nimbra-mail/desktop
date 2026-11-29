@@ -314,10 +314,7 @@ pub(super) fn for_notification(
 /// `avatars::Source::needs_pass`, which the engine keeps to itself: the two must agree
 /// (the engine's is what decides; this one only spares asking it in vain, and sample data).
 fn needs_pass(source: Source) -> bool {
-    matches!(
-        source,
-        Source::Business | Source::Gravatar | Source::Website
-    )
+    source == Source::Business
 }
 
 /// Whether any source on would be asked about a sender whose mail its provider said nothing
@@ -1244,7 +1241,7 @@ mod tests {
     }
 
     #[test]
-    fn mail_its_provider_said_nothing_of_is_asked_only_of_apple_contacts() {
+    fn mail_its_provider_said_nothing_of_is_asked_of_all_but_brand_logos() {
         let all = |enabled| {
             Source::ALL
                 .iter()
@@ -1258,8 +1255,8 @@ mod tests {
         assert!(!asks_unvouched(&all(false)));
         assert_eq!(
             Source::ALL.map(needs_pass),
-            [false, true, true, true],
-            "Apple Contacts alone also on mail its provider said nothing of"
+            [false, true, false, false],
+            "Brand logos alone need a pass"
         );
         // An id this version does not know is never a source.
         let unknown = [AvatarSourceSetting {
@@ -1332,7 +1329,8 @@ mod tests {
         };
         let both = [Source::Business, Source::Gravatar];
         assert_eq!(ask(Authenticity::Pass, &both), Some(Source::Business));
-        assert_eq!(ask(Authenticity::Unknown, &both), None);
+        // Unverified: past the brand logo to Gravatar.
+        assert_eq!(ask(Authenticity::Unknown, &both), Some(Source::Gravatar));
         assert_eq!(ask(Authenticity::Fail, &both), None);
         assert_eq!(ask(Authenticity::Pass, &[]), None);
         let outside = AvatarRequest {
