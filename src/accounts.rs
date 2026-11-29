@@ -880,7 +880,8 @@ impl Nimbra {
             .contains(&nimbra_core::avatars::Source::Gravatar)
     }
 
-    /// Notes whether the account has a picture the user chose (Settings › Remove picture).
+    /// Notes whether the account has a picture the user chose (Settings › Accounts: the ×
+    /// on a chosen picture).
     fn set_chosen(&mut self, account: &str, chosen: bool) {
         if chosen {
             self.chosen_photos.insert(account.to_string());
@@ -906,7 +907,8 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Settings › Accounts › Choose a picture…: the macOS open panel, for an image file.
+    /// Settings › Accounts, a click on an account's picture: the macOS open panel, for an
+    /// image file.
     /// The file is read and checked off the main thread (`accounts::choose_photo`: a PNG,
     /// JPEG, GIF or WebP of at most 1 MB), kept in the account's encrypted store and never
     /// sent anywhere. What went wrong is said plainly.
@@ -981,8 +983,8 @@ impl Nimbra {
         self.sign_in_to_microsoft_again(cx);
     }
 
-    /// Settings › Accounts › Remove picture: forgets the picture the user chose, and the
-    /// provider's or Gravatar's shows again.
+    /// Settings › Accounts, the × on a chosen picture: forgets the picture the user chose,
+    /// and the provider's or Gravatar's shows again.
     pub(super) fn remove_account_picture(&mut self, account: String, cx: &mut Context<Self>) {
         let Some(store) = self.store_of(&account) else {
             return;

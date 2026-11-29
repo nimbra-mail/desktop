@@ -154,6 +154,9 @@ impl Tone {
     }
 }
 
+/// How much of a control shows while it can do nothing.
+pub const DISABLED: f32 = 0.5;
+
 pub const SANS: &str = "Geist";
 pub const MONO: &str = "Geist Mono";
 pub const SERIF: &str = "Instrument Serif";

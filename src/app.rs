@@ -838,7 +838,8 @@ pub struct Nimbra {
     apple_watch: Option<crate::system_contacts::ChangeWatch>,
     /// Coming to the front checks Apple Contacts' access (set up with the first frame).
     _activation: Option<gpui::Subscription>,
-    /// The accounts with a picture the user chose (Settings › Accounts › Remove picture).
+    /// The accounts with a picture the user chose (Settings › Accounts, the × on a chosen
+    /// picture removes it).
     chosen_photos: HashSet<String>,
     /// Why the picture last chosen for an account (its id) was not taken, shown under it in
     /// Settings › Accounts.
@@ -1482,11 +1483,17 @@ impl Nimbra {
         // it on Add account, settings-remove asks to remove an account.
         if let Some(tab) = settings_window::screen_tab(&screen) {
             let form = screen == "settings-account";
+            // settings-accounts-picture: the first account shows as having a picture of the
+            // user's own, in memory only, for its ×.
+            let chosen = screen == "settings-accounts-picture";
             // After the main window is up.
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
                     if form {
                         this.open_account_form_in_settings(cx);
+                    }
+                    if chosen && let Some(first) = this.settings.accounts.first() {
+                        this.chosen_photos.insert(first.id.clone());
                     }
                     this.open_settings_on(Some(tab), None, cx)
                 })

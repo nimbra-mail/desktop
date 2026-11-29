@@ -3,12 +3,13 @@
 //! for address suggestions, the people search offers, the `apple` source of sender
 //! pictures and the photo on the user's own card as their account's picture.
 //!
-//! Opt-in: off until the user turns it on in Settings › Accounts, and only then does macOS
-//! ask for access. While it is on and allowed, Contacts is read in the background after the
-//! first frame, when it changes, and on coming to the front at most every `ACTIVATION_READ`:
-//! one read at a time, and a reason to read during one makes exactly one more. What is kept
-//! is forgotten when the switch goes off, when access goes, on Settings › Privacy › Clear
-//! and when the last account signs out (the last two also turn the switch off).
+//! Opt-in: off until the user turns it on in Settings › Privacy & Security, and only then
+//! does macOS ask for access. While it is on and allowed, Contacts is read in the background
+//! after the first frame, when it changes, and on coming to the front at most every
+//! `ACTIVATION_READ`: one read at a time, and a reason to read during one makes exactly one
+//! more. What is kept is forgotten when the switch goes off, when access goes, on Settings ›
+//! Privacy & Security › Clear and when the last account signs out (the last two also turn
+//! the switch off).
 
 use std::hash::{Hash as _, Hasher as _};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -46,12 +47,14 @@ pub(super) enum Fix {
     OpenSettings,
 }
 
-/// What the Apple Contacts row in Settings › Accounts shows.
+/// What the Apple Contacts row in Settings › Privacy & Security shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
     pub(super) on: bool,
     /// The switch can be used (not on a Mac where Contacts is restricted).
     pub(super) available: bool,
+    /// macOS was told no: the switch can go off, but not on (System Settings first).
+    pub(super) refused: bool,
     pub(super) detail: String,
     /// The detail says something went wrong.
     pub(super) problem: bool,
@@ -262,8 +265,8 @@ impl AppleContacts {
         }
     }
 
-    /// Forgets everything and turns the switch off (Settings › Privacy › Clear, the last
-    /// account signed out).
+    /// Forgets everything and turns the switch off (Settings › Privacy & Security › Clear,
+    /// the last account signed out).
     pub(super) fn reset(&mut self) -> Step {
         if !self.on && !self.ready {
             // Never on this run, and forgotten when it was last turned off.
@@ -302,6 +305,7 @@ impl AppleContacts {
         let row = |detail: &str, problem, fix| Row {
             on: self.on,
             available: true,
+            refused: self.access == Access::Denied,
             detail: detail.to_string(),
             problem,
             fix,
@@ -312,6 +316,10 @@ impl AppleContacts {
                 available: false,
                 ..row(RESTRICTED, false, Fix::None)
             };
+        }
+        // Off, but macOS was told no: the switch cannot turn it on, so the row says why.
+        if !self.on && self.access == Access::Denied {
+            return row(DENIED, true, Fix::OpenSettings);
         }
         if !self.on {
             return row(ABOUT, false, Fix::None);
@@ -412,17 +420,18 @@ fn save_to(path: &std::path::Path) {
 }
 
 /// The state a screenshot shows (`NIMBRA_APPLE_CONTACTS`): `off` (the default),
-/// `waiting`, `authorized`, `reading`, `denied`, `failed` or `restricted`. Sample data
+/// `waiting`, `authorized`, `reading`, `denied` (`denied-off`: turned off since), `failed`
+/// or `restricted`. Sample data
 /// never reads the real Contacts.
 pub(super) fn sample() -> AppleContacts {
     let state = std::env::var("NIMBRA_APPLE_CONTACTS").unwrap_or_default();
     let access = match state.as_str() {
         "authorized" | "reading" | "failed" => Access::Authorized,
-        "denied" => Access::Denied,
+        "denied" | "denied-off" => Access::Denied,
         "restricted" => Access::Restricted,
         _ => Access::NotDetermined,
     };
-    let on = !matches!(state.as_str(), "" | "off" | "restricted");
+    let on = !matches!(state.as_str(), "" | "off" | "restricted" | "denied-off");
     let mut apple = AppleContacts::new(access, on);
     apple.ready = true;
     match state.as_str() {
@@ -514,7 +523,7 @@ impl Nimbra {
         self.apply_apple(step, cx);
     }
 
-    /// Settings › Accounts › Apple Contacts › Try Again or Allow Access.
+    /// Settings › Privacy & Security › Apple Contacts › Try Again or Allow Access.
     pub(super) fn retry_apple_contacts(&mut self, cx: &mut Context<Self>) {
         if self.is_demo() {
             self.apple.error = None;
@@ -529,7 +538,7 @@ impl Nimbra {
         self.apply_apple(step, cx);
     }
 
-    /// Settings › Accounts › Apple Contacts: the switch.
+    /// Settings › Privacy & Security › Apple Contacts: the switch.
     pub(super) fn set_apple_contacts_on(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.is_demo() {
             self.apple.on = on;
@@ -548,8 +557,8 @@ impl Nimbra {
             .detach();
     }
 
-    /// Settings › Privacy › Clear and signing out of the last account: what Nimbra keeps
-    /// from Apple Contacts is deleted, and the switch goes off.
+    /// Settings › Privacy & Security › Clear and signing out of the last account: what Nimbra
+    /// keeps from Apple Contacts is deleted, and the switch goes off.
     pub(super) fn reset_apple_contacts(&mut self, cx: &mut Context<Self>) {
         if self.is_demo() {
             return;
@@ -559,7 +568,7 @@ impl Nimbra {
         self.apply_apple(step, cx);
     }
 
-    /// Settings › Accounts › Apple Contacts › Open System Settings.
+    /// Settings › Privacy & Security › Apple Contacts › Open System Settings.
     pub(super) fn open_contacts_privacy(&self) {
         if !self.is_demo() {
             system_contacts::open_privacy_settings();
@@ -724,12 +733,13 @@ mod tests {
             let mut apple = AppleContacts::new(access, false);
             assert_eq!(apple.launch(), Step::Nothing);
             assert_eq!(apple.ask(), Step::Nothing);
+            // Off, it says what it does; refused, why it cannot be turned on.
             assert_eq!(
                 apple.row().detail,
-                if access == Access::Restricted {
-                    RESTRICTED
-                } else {
-                    ABOUT
+                match access {
+                    Access::Restricted => RESTRICTED,
+                    Access::Denied => DENIED,
+                    _ => ABOUT,
                 }
             );
         }

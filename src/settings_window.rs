@@ -37,6 +37,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings", Tab::General),
     ("settings-account", Tab::Accounts),
     ("settings-accounts", Tab::Accounts),
+    ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -185,6 +186,13 @@ pub(super) struct SettingsWindow {
     sig_drag: Option<crate::drag_scroll::DragScroll>,
     sig_dragged: bool,
     sig_picker: Option<gpui::WindowHandle<AccountPicker>>,
+    /// The width a card's row has inside its padding, at the window's width now: what a
+    /// segmented choice must fit in (beside its label), or it is drawn as a list field.
+    room: f32,
+    /// Each list field's place in the window (left, bottom, width), by the choice's id.
+    choice_anchors: std::cell::RefCell<HashMap<&'static str, ChoiceAnchor>>,
+    /// The "Send new messages from" field's place in the window, as `sig_anchor`.
+    send_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// A first click on a destructive button arms it; a second within 4 s does it.
     armed: Option<(&'static str, Instant)>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
@@ -300,6 +308,9 @@ impl SettingsWindow {
             sig_drag: None,
             sig_dragged: false,
             sig_picker: None,
+            room: f32::MAX,
+            choice_anchors: Default::default(),
+            send_anchor: Default::default(),
             armed: None,
             confirm_remove: asking,
             dialog_focus,
@@ -582,6 +593,10 @@ impl Render for SettingsWindow {
         let dark = self.owner.read(cx).dark;
         let t = if dark { Theme::dark() } else { Theme::light() };
         let tab = self.tab;
+        // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
+        // side), then inside a card's border (1 a side) and a row's padding (16 a side).
+        let pane = from_screen(window.viewport_size().width) - 210.;
+        self.room = pane.min(680.) - 2. * 40. - 2. * 1. - 2. * 16.;
         let content = match tab {
             Tab::General => self.general(&t, cx),
             Tab::Accounts => self.accounts(&t, cx),
@@ -854,32 +869,39 @@ impl SettingsWindow {
 
     /// A segmented choice of a preference; `pick` receives the index chosen and the
     /// preference is saved.
+    #[allow(clippy::too_many_arguments)]
     fn choice(
         &self,
         t: &Theme,
         id: &'static str,
+        beside: &str,
         options: &[&str],
         selected: usize,
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Nimbra, usize) + Clone + 'static,
-    ) -> Div {
-        self.choice_with(t, id, options, selected, cx, move |this, i, cx| {
+    ) -> AnyElement {
+        self.choice_with(t, id, beside, options, selected, cx, move |this, i, cx| {
             let pick = pick.clone();
             this.set(cx, move |n| pick(n, i))
         })
     }
 
     /// A segmented choice; `pick` receives the index chosen. Like the inbox's All/Unread
-    /// switch, the highlight slides from the old option to the new one.
+    /// switch, the highlight slides from the old option to the new one. `beside` is the
+    /// label it sits next to in its row ("" when it has the row's width): when it does not
+    /// fit there at the window's width, it is a field showing the option picked, with a
+    /// list of them all.
+    #[allow(clippy::too_many_arguments)]
     fn choice_with(
         &self,
         t: &Theme,
         id: &'static str,
+        beside: &str,
         options: &[&str],
         selected: usize,
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
-    ) -> Div {
+    ) -> AnyElement {
         const SIZE: f32 = 12.5;
         const H: f32 = 22.;
         const GAP: f32 = 2.;
@@ -894,6 +916,20 @@ impl SettingsWindow {
             let x: f32 = widths[..i].iter().map(|w| w + GAP).sum();
             (x, widths[i])
         };
+        // Its own width (the options, their gaps, its padding and border), and the label's
+        // with the row's gap when it sits beside one.
+        let natural: f32 = widths.iter().sum::<f32>()
+            + GAP * (options.len().saturating_sub(1)) as f32
+            + 2. * 2.
+            + 2. * 1.;
+        let label = if beside.is_empty() {
+            0.
+        } else {
+            16. + label_width(cx, beside, 13.).ceil()
+        };
+        if natural + label > self.room {
+            return self.choice_list(t, id, options, selected, cx, pick);
+        }
         let (to_x, to_w) = spot(selected.min(options.len() - 1));
         let pill = div()
             .absolute()
@@ -964,13 +1000,91 @@ impl SettingsWindow {
                         pick(this, i, cx)
                     }))
             }))
+            .into_any_element()
+    }
+
+    /// A choice too wide for its row: a field with the option picked and a chevron, opening
+    /// the list of options under it (the account fields' list), the picked one checked.
+    fn choice_list(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        options: &[&str],
+        selected: usize,
+        cx: &mut Context<Self>,
+        pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
+    ) -> AnyElement {
+        let anchor = self
+            .choice_anchors
+            .borrow_mut()
+            .entry(id)
+            .or_default()
+            .clone();
+        let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
+        let current = labels.get(selected).cloned().unwrap_or_default();
+        let place = anchor.clone();
+        div()
+            .id(id)
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(8.))
+            .h(dp(30.))
+            .pl(dp(12.))
+            .pr(dp(10.))
+            .rounded(dp(8.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .cursor_pointer()
+            .hover(|s| s.border_color(t.border_strong))
+            .press(t)
+            .text_size(dp(12.5))
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .child(current)
+            .child(icon("down", 14., t.text2))
+            .child(
+                gpui::canvas(
+                    move |bounds, _, _| {
+                        place.set((
+                            from_screen(bounds.origin.x),
+                            from_screen(bounds.origin.y + bounds.size.height),
+                            from_screen(bounds.size.width),
+                        ));
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let pick = pick.clone();
+                let pick: OptionPick = std::rc::Rc::new(move |this, i, cx| pick(this, i, cx));
+                let options = labels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, label)| (label.clone(), i == selected))
+                    .collect();
+                this.open_list(
+                    ListPick::Option(pick),
+                    Vec::new(),
+                    options,
+                    anchor.get(),
+                    window,
+                    cx,
+                );
+            }))
+            .into_any_element()
     }
 
     // ------------------------------------------------------------ sections
 
     fn general(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (login, mark, every) = (n.login_item, n.settings.mark_read, n.settings.check_every);
+        let (login, every, updating) =
+            (n.login_item, n.settings.check_every, n.settings.auto_update);
         let login_row = row(
             t,
             "Open Nimbra at login",
@@ -987,23 +1101,6 @@ impl SettingsWindow {
                     });
                 })),
         );
-        let mark_row = row(
-            t,
-            "Mark as read",
-            "",
-            self.choice(
-                t,
-                "mark",
-                &["When opened", "After 2 seconds", "Manually"],
-                match mark {
-                    MarkRead::Open => 0,
-                    MarkRead::Delay => 1,
-                    MarkRead::Never => 2,
-                },
-                cx,
-                |n, i| n.settings.mark_read = [MarkRead::Open, MarkRead::Delay, MarkRead::Never][i],
-            ),
-        );
         let every_row = row(
             t,
             "Check for new mail",
@@ -1011,6 +1108,7 @@ impl SettingsWindow {
             self.choice(
                 t,
                 "every",
+                "Check for new mail",
                 &["10 s", "30 s", "1 min", "5 min"],
                 match every {
                     0..=20 => 0,
@@ -1022,7 +1120,16 @@ impl SettingsWindow {
                 |n, i| n.settings.check_every = [10, 30, 60, 300][i],
             ),
         );
-        let mut rows = vec![login_row, mark_row, every_row];
+        let update_row = self.toggle(
+            t,
+            "auto-update",
+            "Update automatically",
+            "Checks nimbra.me for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.",
+            updating,
+            cx,
+            |n| n.settings.auto_update = !n.settings.auto_update,
+        );
+        let mut rows = vec![login_row, every_row, update_row];
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
         }
@@ -1121,7 +1228,6 @@ impl SettingsWindow {
             .copied()
             .filter(|_| connected && !chosen.contains(&active));
         let several = accounts.len() >= 2;
-        let default = n.settings.default_account().map(str::to_string);
         // A row about the photo goes under the accounts (see the end).
         let google = matches!(active_provider, Some(Provider::Gmail));
         let microsoft = matches!(active_provider, Some(Provider::Microsoft));
@@ -1134,10 +1240,8 @@ impl SettingsWindow {
             .iter()
             .enumerate()
             .map(|(i, account)| {
-                let shown = account.id == active;
-                let is_default = several && default.as_deref() == Some(account.id.as_str());
-                let id = account.id.clone();
-                let make_default = account.id.clone();
+                // The account whose mail the window has: its avatar is drawn as the user's own.
+                let current = account.id == active;
                 let remove = (account.id.clone(), account.email.clone());
                 let choose_for = account.id.clone();
                 let unchoose_for = account.id.clone();
@@ -1169,19 +1273,46 @@ impl SettingsWindow {
                     dark: t.dark,
                 };
                 let (kind, provider) = provider_of(account);
-                // The photo, with where its mail comes from in a badge on its corner.
+                // The photo, with where its mail comes from in a badge on its corner. Hovered,
+                // it says it can be changed: a click chooses a picture of the user's own
+                // (kept on this Mac, sent nowhere), and on one chosen an × takes the provider
+                // badge's place to remove it.
+                let hover_group = SharedString::from(format!("account-photo-{i}"));
+                let scrim = t.scrim;
                 let photo = div()
+                    .id(("account-photo", i))
+                    .group(hover_group.clone())
                     .relative()
                     .flex_none()
                     .size(dp(36.))
+                    .cursor_pointer()
+                    .tooltip(tip(t.dark, "Choose a picture", ""))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let id = choose_for.clone();
+                        this.owner
+                            .update(cx, |n, cx| n.choose_account_picture(id, cx));
+                    }))
                     .child(if let Some(photo) = photos.get(&account.id) {
                         me_avatar(Some(photo), &initials, 36.)
-                    } else if shown {
+                    } else if current {
                         me_avatar(None, &initials, 36.)
                     } else {
                         avatar(crate::data::tone_for(&account.email), &initials, 36.)
                             .into_any_element()
                     })
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .bg(scrim)
+                            .invisible()
+                            .group_hover(hover_group.clone(), |s| s.visible())
+                            .child(icon("image", 14., t.text)),
+                    )
                     .child(
                         div()
                             .id(("account-provider", i))
@@ -1196,9 +1327,41 @@ impl SettingsWindow {
                             .bg(t.raised)
                             .border_1()
                             .border_color(t.border_strong)
+                            .when(has_chosen, |d| {
+                                d.group_hover(hover_group.clone(), |s| s.invisible())
+                            })
                             .tooltip(tip(t.dark, provider.clone(), ""))
                             .child(provider_logo(t, kind, 10.)),
-                    );
+                    )
+                    .when(has_chosen, |d| {
+                        d.child(
+                            div()
+                                .id(("remove-picture", i))
+                                .absolute()
+                                .right(dp(-4.))
+                                .bottom(dp(-4.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(dp(18.))
+                                .rounded_full()
+                                .bg(t.raised)
+                                .border_1()
+                                .border_color(t.border_strong)
+                                .cursor_pointer()
+                                .invisible()
+                                .group_hover(hover_group, |s| s.visible())
+                                .tooltip(tip(t.dark, "Remove picture", ""))
+                                .child(icon("x", 10., t.text2))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    // The photo under it would choose a picture.
+                                    cx.stop_propagation();
+                                    let id = unchoose_for.clone();
+                                    this.owner
+                                        .update(cx, |n, cx| n.remove_account_picture(id, cx));
+                                })),
+                        )
+                    });
                 // Small text buttons, quieter than the card's other buttons.
                 let quiet = |label: &'static str| {
                     let hover = t.hover;
@@ -1223,42 +1386,6 @@ impl SettingsWindow {
                     .gap(dp(2.))
                     // The provider in words, then what can be done with it.
                     .child(div().mr(dp(6.)).child(meta(provider, t.text3)))
-                    .when(!shown, |d| {
-                        d.child(
-                            quiet("Switch to")
-                                .id(("switch-account", i))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let id = id.clone();
-                                    this.owner.update(cx, |n, cx| n.switch_account(id, cx));
-                                })),
-                        )
-                    })
-                    .when(several && !is_default, |d| {
-                        d.child(
-                            quiet("Make default")
-                                .id(("default-account", i))
-                                .tooltip(tip(
-                                    t.dark,
-                                    "Its profile in the sidebar, and new messages from it",
-                                    "",
-                                ))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let id = make_default.clone();
-                                    this.owner.update(cx, |n, cx| n.set_default_account(id, cx));
-                                })),
-                        )
-                    })
-                    // A picture of the user's own, kept on this Mac and sent nowhere.
-                    .child(
-                        quiet("Choose a picture…")
-                            .id(("choose-picture", i))
-                            .tooltip(tip(t.dark, "Shown for this account in Nimbra only", ""))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let id = choose_for.clone();
-                                this.owner
-                                    .update(cx, |n, cx| n.choose_account_picture(id, cx));
-                            })),
-                    )
                     .when(photo_refused, |d| {
                         d.child(
                             quiet("Sign in again")
@@ -1270,15 +1397,6 @@ impl SettingsWindow {
                                         .update(cx, |n, cx| n.sign_in_again_for_photo(id, cx));
                                 })),
                         )
-                    })
-                    .when(has_chosen, |d| {
-                        d.child(quiet("Remove picture").id(("remove-picture", i)).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                let id = unchoose_for.clone();
-                                this.owner
-                                    .update(cx, |n, cx| n.remove_account_picture(id, cx));
-                            }),
-                        ))
                     });
                 let text = div()
                     .flex()
@@ -1286,23 +1404,15 @@ impl SettingsWindow {
                     .flex_1()
                     .min_w(dp(0.))
                     .gap(dp(4.))
-                    // The address, with Default and Shown now as pills by it.
+                    // The address.
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .h(dp(22.))
-                            .gap(dp(8.))
-                            .min_w(dp(0.))
-                            .child(
-                                div()
-                                    .min_w(dp(0.))
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(account.email.clone()),
-                            )
-                            .when(is_default, |d| d.child(pill(t, "Default", t.violet)))
-                            .when(shown, |d| d.child(pill(t, "Shown now", t.mint))),
+                        div().flex().items_center().h(dp(22.)).min_w(dp(0.)).child(
+                            div()
+                                .min_w(dp(0.))
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(account.email.clone()),
+                        ),
                     )
                     .child(details)
                     .when_some(error, |d, error| {
@@ -1450,10 +1560,8 @@ impl SettingsWindow {
             )),
             Some(PhotoAnswer::Theirs) | None => {}
         }
-        let apple = self.apple_contacts_row(t, cx);
         vec![
             group(t, None, rows),
-            group(t, Some("Contacts"), vec![apple]),
             div()
                 .flex()
                 .flex_col()
@@ -1577,6 +1685,7 @@ impl SettingsWindow {
             self.choice(
                 t,
                 "text-size",
+                "Mail text size",
                 &["Small", "Default", "Large", "Extra large"],
                 match size {
                     TextSize::Small => 0,
@@ -1603,6 +1712,7 @@ impl SettingsWindow {
             self.choice_with(
                 t,
                 "interface-size",
+                "Interface size",
                 &steps
                     .map(|s| format!("{s}%"))
                     .iter()
@@ -1643,70 +1753,82 @@ impl SettingsWindow {
         ]
     }
 
-    /// Settings › Accounts › Contacts: Apple Contacts, off until turned on (turning it on
-    /// asks macOS for access the first time), with what it does or what went wrong, in full
-    /// sentences, and the way to put it right.
-    fn apple_contacts_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        use super::apple_contacts::Fix;
+    /// Settings › Privacy & Security › Contacts: Apple Contacts, off until turned on (turning
+    /// it on asks macOS for access the first time). The row says what it does or how many
+    /// contacts are kept; what went wrong shows in full sentences in a callout under the card,
+    /// with the way to put it right. Restricted (or not available, as in a build without
+    /// the entitlement), the switch can do nothing, so the row is greyed out and takes no
+    /// clicks. Refused, the row stays as it is: the switch can still go off, but not on
+    /// (the callout's Open System Settings is the way to allow it).
+    fn apple_contacts(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        use super::apple_contacts::{ABOUT, Fix};
         let state = self.owner.read(cx).apple.row();
-        let fix = match state.fix {
-            Fix::None => None,
-            Fix::Retry => Some(("Try Again", "apple-contacts-retry")),
-            Fix::Ask => Some(("Allow Access", "apple-contacts-ask")),
-            Fix::OpenSettings => Some(("Open System Settings", "apple-contacts-settings")),
+        let disabled = !state.available;
+        // Refused and off, a click could only ask again for what macOS was told no.
+        let inert = disabled || (state.refused && !state.on);
+        let problem = state.problem || !state.available;
+        let detail = if problem {
+            ABOUT
+        } else {
+            state.detail.as_str()
         };
-        let control = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(dp(10.))
-            .children(fix.map(|(label, id)| {
-                let open_settings = state.fix == Fix::OpenSettings;
-                button(t, ButtonKind::Secondary, label, None)
-                    .id(id)
-                    .press_soft()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.owner.update(cx, |n, cx| {
-                            if open_settings {
-                                n.open_contacts_privacy();
-                            } else {
-                                n.retry_apple_contacts(cx);
-                            }
-                        });
+        let control = switch(t, state.on)
+            .id("apple-contacts-switch")
+            .when(inert, |d| d.cursor_default())
+            .when(!inert, |d| {
+                let on = !state.on;
+                d.on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_apple_contacts_on(on, cx));
+                }))
+            });
+        let label = div()
+            .font_weight(FontWeight::MEDIUM)
+            .child("Apple Contacts")
+            .into_any_element();
+        let card = div()
+            .when(disabled, |d| {
+                d.opacity(crate::theme::DISABLED).cursor_default()
+            })
+            .child(row_with(t, label, detail, control))
+            .into_any_element();
+        let mut out = vec![group(t, Some("Contacts"), vec![card])];
+        if problem {
+            let fix = match state.fix {
+                Fix::None => None,
+                Fix::Retry => Some(("Try Again", "apple-contacts-retry")),
+                Fix::Ask => Some(("Allow Access", "apple-contacts-ask")),
+                Fix::OpenSettings => Some(("Open System Settings", "apple-contacts-settings")),
+            };
+            let message = SharedString::from(state.detail.clone());
+            out.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(8.))
+                    .child(crate::ui::error_callout(t, &message))
+                    // Its action under it, at the end, as in the Add account sheet.
+                    .children(fix.map(|(label, id)| {
+                        let open_settings = state.fix == Fix::OpenSettings;
+                        div().flex().justify_end().child(
+                            button(t, ButtonKind::Secondary, label, None)
+                                .id(id)
+                                .press_soft()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.owner.update(cx, |n, cx| {
+                                        if open_settings {
+                                            n.open_contacts_privacy();
+                                        } else {
+                                            n.retry_apple_contacts(cx);
+                                        }
+                                    });
+                                })),
+                        )
                     }))
-            }))
-            .child(
-                switch(t, state.on)
-                    .id("apple-contacts-switch")
-                    .when(!state.available, |d| d.opacity(0.4).cursor_default())
-                    .when(state.available, |d| {
-                        let on = !state.on;
-                        d.on_click(cx.listener(move |this, _, _, cx| {
-                            this.owner
-                                .update(cx, |n, cx| n.set_apple_contacts_on(on, cx));
-                        }))
-                    }),
+                    .into_any_element(),
             );
-        let detail = meta(
-            state.detail.clone(),
-            if state.problem { t.rose } else { t.text3 },
-        );
-        row_with(
-            t,
-            div()
-                .flex()
-                .flex_col()
-                .gap(dp(2.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child("Apple Contacts"),
-                )
-                .child(detail)
-                .into_any_element(),
-            "",
-            control,
-        )
+        }
+        out
     }
 
     /// Where sender pictures come from: one row per source, each with its switch, in the
@@ -1804,12 +1926,32 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (original, images, dark_emails) = (
+        let (mark, original, images, dark_emails) = (
+            n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
             n.settings.dark_emails,
         );
+        let mark_row = row(
+            t,
+            "Mark as read",
+            "",
+            self.choice(
+                t,
+                "mark",
+                "Mark as read",
+                &["When opened", "After 2 seconds", "Manually"],
+                match mark {
+                    MarkRead::Open => 0,
+                    MarkRead::Delay => 1,
+                    MarkRead::Never => 2,
+                },
+                cx,
+                |n, i| n.settings.mark_read = [MarkRead::Open, MarkRead::Delay, MarkRead::Never][i],
+            ),
+        );
         let mut rows = vec![
+            mark_row,
             self.toggle(
                 t,
                 "original",
@@ -1838,7 +1980,7 @@ impl SettingsWindow {
         // Darkening needs WebKit (see webview.rs), so the switch is only where it works.
         if cfg!(target_os = "macos") {
             rows.insert(
-                1,
+                2,
                 self.toggle(
                     t,
                     "dark-emails",
@@ -1863,6 +2005,7 @@ impl SettingsWindow {
             self.choice(
                 t,
                 "undo",
+                "Undo send",
                 &["Off", "5 s", "10 s", "20 s", "30 s"],
                 match undo {
                     0 => 0,
@@ -1884,9 +2027,29 @@ impl SettingsWindow {
             cx,
             |n| n.settings.quote_replies = !n.settings.quote_replies,
         );
+        let mut rows = vec![undo_row, quote_row];
+        // With several accounts: the one All inboxes and links from other apps write from.
+        let n = self.owner.read(cx);
+        if n.settings.accounts.len() >= 2
+            && let Some(id) = n.settings.default_account().map(str::to_string)
+        {
+            let email = n.settings.default_email().unwrap_or_default().to_string();
+            let photo = n.photos.get(&id).cloned();
+            let field =
+                self.account_field(t, AccountPick::SendFrom, &email, photo.as_ref(), true, cx);
+            rows.insert(
+                0,
+                row(
+                    t,
+                    "Send new messages from",
+                    "Used on All inboxes and for links from other apps. On a single account, its own address is used.",
+                    field,
+                ),
+            );
+        }
         let signatures = self.signatures(t, cx);
         vec![
-            group(t, None, vec![undo_row, quote_row]),
+            group(t, None, rows),
             group(t, Some("Signatures"), signatures),
         ]
     }
@@ -2045,6 +2208,75 @@ impl SettingsWindow {
             .update(cx, |input, cx| input.set(name, usize::MAX, cx));
     }
 
+    /// An account's photo and address in a field; with several accounts, a click opens the
+    /// list to pick another (for `pick`).
+    fn account_field(
+        &self,
+        t: &Theme,
+        pick: AccountPick,
+        email: &str,
+        photo: Option<&std::sync::Arc<gpui::Image>>,
+        several: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let face = super::menus::account_face(email, photo, 24.);
+        let anchor = match pick {
+            AccountPick::Signatures => self.sig_anchor.clone(),
+            AccountPick::SendFrom => self.send_anchor.clone(),
+        };
+        div()
+            .id(match pick {
+                AccountPick::Signatures => "signature-account",
+                AccountPick::SendFrom => "send-from-account",
+            })
+            .relative()
+            .flex()
+            .items_center()
+            .gap(dp(10.))
+            // As wide as the address, up to a limit (a longer one ends in "…").
+            .max_w(dp(320.))
+            .h(dp(36.))
+            .pl(dp(6.))
+            .pr(dp(10.))
+            .rounded(dp(9.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .child(face)
+            .child(
+                div()
+                    .flex_initial()
+                    .min_w(dp(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(email.to_string()),
+            )
+            .when(several, |d| {
+                d.cursor_pointer()
+                    .hover(|s| s.border_color(t.border_strong))
+                    .press(t)
+                    .child(icon("down", 14., t.text2))
+                    .child(
+                        gpui::canvas(
+                            move |bounds, _, _| {
+                                anchor.set((
+                                    from_screen(bounds.origin.x),
+                                    from_screen(bounds.origin.y + bounds.size.height),
+                                    from_screen(bounds.size.width),
+                                ));
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.toggle_account_picker(pick, window, cx)
+                    }))
+            })
+    }
+
     /// Account, chips, the picked signature's name and actions, and its editor.
     fn signatures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some((account, email)) = self.sig_account(cx) else {
@@ -2070,56 +2302,14 @@ impl SettingsWindow {
         let hover = t.hover;
 
         // The account: its photo and address, and with several a list to pick another.
-        let face = super::menus::account_face(&email, photo.as_ref(), 24.);
-        let anchor = self.sig_anchor.clone();
-        let field = div()
-            .id("signature-account")
-            .relative()
-            .flex()
-            .items_center()
-            .gap(dp(10.))
-            // As wide as the address, up to a limit (a longer one ends in "…").
-            .max_w(dp(320.))
-            .h(dp(36.))
-            .pl(dp(6.))
-            .pr(dp(10.))
-            .rounded(dp(9.))
-            .bg(t.hover)
-            .border_1()
-            .border_color(t.border)
-            .child(face)
-            .child(
-                div()
-                    .flex_initial()
-                    .min_w(dp(0.))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(email.clone()),
-            )
-            .when(several, |d| {
-                d.cursor_pointer()
-                    .hover(|s| s.border_color(t.border_strong))
-                    .press(t)
-                    .child(icon("down", 14., t.text2))
-                    .child(
-                        gpui::canvas(
-                            move |bounds, _, _| {
-                                anchor.set((
-                                    from_screen(bounds.origin.x),
-                                    from_screen(bounds.origin.y + bounds.size.height),
-                                    from_screen(bounds.size.width),
-                                ));
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.toggle_account_picker(window, cx)),
-                    )
-            });
+        let field = self.account_field(
+            t,
+            AccountPick::Signatures,
+            &email,
+            photo.as_ref(),
+            several,
+            cx,
+        );
         let account_row = row(
             t,
             "Account",
@@ -2433,6 +2623,7 @@ impl SettingsWindow {
         let switch = self.choice_with(
             t,
             "sig-mode",
+            "",
             &["Text", "HTML", "Preview"],
             match mode {
                 SigMode::Text => 0,
@@ -2746,13 +2937,22 @@ impl SettingsWindow {
     }
 
     /// Opens (or closes) the list of accounts under the account field.
-    fn toggle_account_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_account_picker(
+        &mut self,
+        pick: AccountPick,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(handle) = self.sig_picker.take() {
             super::menus::remove_popup(handle, cx);
             return;
         }
         let n = self.owner.read(cx);
-        let selected = self.sig_account(cx).map(|(id, _)| id).unwrap_or_default();
+        let selected = match pick {
+            AccountPick::Signatures => self.sig_account(cx).map(|(id, _)| id),
+            AccountPick::SendFrom => n.settings.default_account().map(str::to_string),
+        }
+        .unwrap_or_default();
         let accounts: Vec<super::menus::AccountChoice> = n
             .signature_accounts()
             .into_iter()
@@ -2763,11 +2963,54 @@ impl SettingsWindow {
                 email,
             })
             .collect();
-        let dark = n.dark;
-        let (left, bottom, width) = self.sig_anchor.get();
-        let width = width.max(280.);
-        let height =
-            accounts.len() as f32 * super::menus::ACCOUNT_ROW + super::menus::ACCOUNT_LIST_CHROME;
+        let anchor = match pick {
+            AccountPick::Signatures => self.sig_anchor.get(),
+            AccountPick::SendFrom => self.send_anchor.get(),
+        };
+        self.open_list(
+            ListPick::Account(pick),
+            accounts,
+            Vec::new(),
+            anchor,
+            window,
+            cx,
+        );
+    }
+
+    /// Opens a list under a field at `anchor` (left, bottom, width): accounts, or a
+    /// choice's options (label, picked). Another list open closes instead.
+    fn open_list(
+        &mut self,
+        pick: ListPick,
+        accounts: Vec<super::menus::AccountChoice>,
+        options: Vec<(String, bool)>,
+        anchor: ChoiceAnchorPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(handle) = self.sig_picker.take() {
+            super::menus::remove_popup(handle, cx);
+            return;
+        }
+        let dark = self.owner.read(cx).dark;
+        let (left, bottom, width) = anchor;
+        let (width, height) = if options.is_empty() {
+            (
+                width.max(280.),
+                accounts.len() as f32 * super::menus::ACCOUNT_ROW
+                    + super::menus::ACCOUNT_LIST_CHROME,
+            )
+        } else {
+            // As wide as the field, or the longest option with its padding and check.
+            let longest = options
+                .iter()
+                .map(|(label, _)| label_width(cx, label, 13.).ceil())
+                .fold(0., f32::max);
+            (
+                width.max(longest + OPTION_ROW_CHROME),
+                options.len() as f32 * OPTION_ROW + super::menus::ACCOUNT_LIST_CHROME,
+            )
+        };
         let margin = super::menus::MENU_MARGIN;
         let origin = window.bounds().origin;
         let bounds = gpui::Bounds::new(
@@ -2828,7 +3071,9 @@ impl SettingsWindow {
                     .detach();
                     AccountPicker {
                         owner,
+                        pick,
                         accounts,
+                        options,
                         dark,
                     }
                 })
@@ -3135,16 +3380,6 @@ impl SettingsWindow {
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
         );
-        let updating = self.owner.read(cx).settings.auto_update;
-        let update_row = self.toggle(
-            t,
-            "auto-update",
-            "Update automatically",
-            "Checks nimbra.me for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.",
-            updating,
-            cx,
-            |n| n.settings.auto_update = !n.settings.auto_update,
-        );
         // How far back mail is kept here (and filled in, in the background).
         let keep_row = {
             use nimbra_core::mailstore::Window;
@@ -3159,6 +3394,7 @@ impl SettingsWindow {
                 self.choice_with(
                     t,
                     "keep-mail",
+                    "",
                     &[
                         "3 months",
                         "6 months",
@@ -3196,7 +3432,39 @@ impl SettingsWindow {
                 )
                 .into_any_element()
         };
-        vec![
+        let contacts = self.apple_contacts(t, cx);
+        let mut out = vec![group(
+            t,
+            Some("Mail on this Mac"),
+            vec![
+                keep_row,
+                row(
+                    t,
+                    "Clear mail kept on this Mac",
+                    clear_detail,
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        if armed {
+                            "Click again to clear"
+                        } else {
+                            "Clear"
+                        },
+                        None,
+                    )
+                    .id("clear-store")
+                    .press_soft()
+                    .when(armed, |d| d.text_color(t.rose))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.arm("clear", cx) {
+                            this.owner.update(cx, |n, cx| n.clear_local_mail(cx));
+                        }
+                    })),
+                ),
+            ],
+        )];
+        out.extend(contacts);
+        out.extend([
             group(
                 t,
                 None,
@@ -3219,42 +3487,13 @@ impl SettingsWindow {
                     fact(
                         "eye",
                         "Mail is shown safely",
-                        "Scripts never run, images wait until allowed, links open in your browser.",
+                        "Scripts never run and links open in your browser. Remote images, which can tell senders you opened their mail, are your choice in Settings › Reading.",
                     ),
                 ],
             ),
-            group(
-                t,
-                None,
-                vec![
-                    keep_row,
-                    row(
-                        t,
-                        "Clear mail kept on this Mac",
-                        clear_detail,
-                        button(
-                            t,
-                            ButtonKind::Secondary,
-                            if armed {
-                                "Click again to clear"
-                            } else {
-                                "Clear"
-                            },
-                            None,
-                        )
-                        .id("clear-store")
-                        .press_soft()
-                        .when(armed, |d| d.text_color(t.rose))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.arm("clear", cx) {
-                                this.owner.update(cx, |n, cx| n.clear_local_mail(cx));
-                            }
-                        })),
-                    ),
-                ],
-            ),
-            group(t, None, vec![usage_row, update_row]),
-        ]
+            group(t, None, vec![usage_row]),
+        ]);
+        out
     }
 
     fn shortcuts(
@@ -3924,7 +4163,8 @@ fn bundled() -> bool {
 }
 
 /// What the Apple Contacts picture source says while Apple Contacts is off.
-const APPLE_CONTACTS_OFF: &str = "Turn on Apple Contacts in Settings › Accounts to use it.";
+const APPLE_CONTACTS_OFF: &str =
+    "Turn on Apple Contacts in Settings › Privacy & Security to use it.";
 
 /// A source's name, and what it sends where.
 fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static str) {
@@ -4110,12 +4350,43 @@ fn provider_logo(t: &Theme, kind: Provider, size: f32) -> AnyElement {
     }
 }
 
-/// Each account's row in the signature account list.
-/// The list of accounts under Settings › Composing's account field: a window of its own,
-/// like the menus, so it can hang over the signature editor (a native view).
+/// What the list of accounts under an account field picks.
+#[derive(Clone, Copy, PartialEq)]
+enum AccountPick {
+    /// The account whose signatures Settings › Composing shows.
+    Signatures,
+    /// The account new messages are sent from (`Settings::default_account`).
+    SendFrom,
+}
+
+/// A choice's own `pick`, run with the option's index.
+type OptionPick = std::rc::Rc<dyn Fn(&mut SettingsWindow, usize, &mut Context<SettingsWindow>)>;
+
+/// Where a list field is in the window (left, bottom, width), set as it draws.
+type ChoiceAnchorPlace = (f32, f32, f32);
+type ChoiceAnchor = std::rc::Rc<std::cell::Cell<ChoiceAnchorPlace>>;
+
+/// A row of a choice's list: its height, and what it has besides the label (its padding,
+/// 8 a side, the check, 14, and the gap before it, 10, inside the list's own 4 and 1).
+const OPTION_ROW: f32 = 32.;
+const OPTION_ROW_CHROME: f32 = 2. * 8. + 10. + 14. + 2. * (4. + 1.);
+
+/// What a list under a Settings field picks.
+#[derive(Clone)]
+enum ListPick {
+    Account(AccountPick),
+    Option(OptionPick),
+}
+
+/// The list under a field in Settings (an account field, or a choice too wide for its row):
+/// a window of its own, like the menus, so it can hang over the signature editor (a native
+/// view).
 pub(super) struct AccountPicker {
     owner: gpui::WeakEntity<SettingsWindow>,
+    pick: ListPick,
     accounts: Vec<super::menus::AccountChoice>,
+    /// A choice's options (label, picked), when it lists those.
+    options: Vec<(String, bool)>,
     dark: bool,
 }
 
@@ -4137,13 +4408,60 @@ impl Render for AccountPicker {
         } else {
             Theme::light()
         };
+        if let ListPick::Option(pick) = &self.pick {
+            let hover = t.hover;
+            let rows: Vec<Stateful<Div>> = self
+                .options
+                .iter()
+                .enumerate()
+                .map(|(i, (label, on))| {
+                    let pick = pick.clone();
+                    div()
+                        .id(("picker-option", i))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(dp(10.))
+                        .h(dp(OPTION_ROW))
+                        .px(dp(8.))
+                        .rounded(dp(7.))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .press(&t)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .whitespace_nowrap()
+                                .child(label.clone()),
+                        )
+                        .when(*on, |d| d.child(icon("done", 14., t.violet)))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            let pick = pick.clone();
+                            this.owner
+                                .update(cx, |settings, cx| pick(settings, i, cx))
+                                .ok();
+                            this.close(window, cx);
+                        }))
+                })
+                .collect();
+            return super::menus::account_list(&t, rows);
+        }
+        let ListPick::Account(pick) = self.pick.clone() else {
+            unreachable!()
+        };
         let rows = self.accounts.iter().enumerate().map(|(i, account)| {
             let picked = account.id.clone();
-            super::menus::account_row(&t, ("signature-account", i), account).on_click(cx.listener(
+            super::menus::account_row(&t, ("picker-account", i), account).on_click(cx.listener(
                 move |this, _, window, cx| {
                     let picked = picked.clone();
                     this.owner
-                        .update(cx, |settings, cx| settings.pick_account(picked, cx))
+                        .update(cx, |settings, cx| match pick {
+                            AccountPick::Signatures => settings.pick_account(picked, cx),
+                            AccountPick::SendFrom => settings
+                                .owner
+                                .update(cx, |n, cx| n.set_default_account(picked, cx)),
+                        })
                         .ok();
                     this.close(window, cx);
                 },
