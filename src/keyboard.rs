@@ -320,10 +320,11 @@ pub enum Piece {
 }
 
 /// The Go to actions, in the sheet's order.
-const GO_TO: [&str; 6] = [
+const GO_TO: [&str; 7] = [
     "go-inbox",
     "go-starred",
     "go-snoozed",
+    "go-scheduled",
     "go-sent",
     "go-drafts",
     "go-all-mail",
@@ -358,7 +359,7 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
                     .iter()
                     .map(|key| key.split_whitespace().collect())
                     .collect();
-                // G, then I S B T D A: every one is G and a letter.
+                // G, then I S B L T D A: every one is G and a letter.
                 let shared = steps
                     .first()
                     .filter(|first| first.len() == 2)
@@ -436,10 +437,18 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("toggle-list")], "Show or hide the message list"),
             (&[a("reload")], "Check for mail"),
             (&[a("toggle-theme")], "Light or dark"),
+            (
+                &[a("print"), w("/"), a("print-message")],
+                "Print the conversation / message",
+            ),
             (&[a("settings")], "Settings"),
             (
                 &[a("close-window")],
                 "Close the window (Nimbra keeps checking mail)",
+            ),
+            (
+                &[a("minimise"), w("/"), a("hide-app")],
+                "Minimise / hide Nimbra",
             ),
             (&[k("⌘Q")], "Quit"),
             (&[a("shortcuts")], "These shortcuts"),
@@ -708,6 +717,7 @@ mod tests {
                 key("I"),
                 key("S"),
                 key("B"),
+                key("L"),
                 key("T"),
                 key("D"),
                 key("A")
