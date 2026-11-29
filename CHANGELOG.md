@@ -10,6 +10,7 @@
 - **A composer in its own window closes with its window.** Esc, the close button, Save draft, Discard, Send and Send later close the window too, instead of leaving the message's text showing in an otherwise empty window.
 - **Save this draft? answers to the keyboard.** Esc cancels and Return saves.
 - **A draft opens again right after it is saved.** Gmail puts a draft that is not a reply in a new thread each time it is saved, so opening its row in Drafts just after (Edit draft, or only selecting it) said "That draft is no longer in Gmail." and then "That draft is still saving." over and over. Its row now follows the draft to its new thread, in every list, and a draft saved in this session is opened by its own id, which a save never changes.
+- **The hidden sidebar shows in full over an email in its original formatting.** Bringing it in from the window's left edge while reading a long email showed only its top, as the email covered the rest. The email is now cut short of the sidebar as it slides in and out, without moving or laying out the email again.
 - **A draft closed while it was saving no longer stays dimmed.** Closing a composer with Esc just as it saved on its own left its row in Drafts dimmed as "Saving to Drafts" for good, and it could not be opened.
 
 ## [0.1.15] - 2026-11-29

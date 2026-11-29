@@ -101,6 +101,15 @@ fn geist() -> &'static str {
     })
 }
 
+/// What of `seen` (x, y, width, height in window points) is right of `left`, where the
+/// app's own drawing floats over the window from its left edge: the floating sidebar.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn right_of(seen: (f32, f32, f32, f32), left: f32) -> (f32, f32, f32, f32) {
+    let (x, y, w, h) = seen;
+    let from = x.max(left).min(x + w);
+    (from, y, (x + w - from).max(0.), h)
+}
+
 /// The mail with each `<link` start tag renamed to `<meta`, which is also empty, also allowed
 /// in the head, and ignores `rel` and `href`. Nothing is lost, as the policy blocks all a
 /// link could load. No parser is needed: a tag's name can only be written out literally
@@ -188,6 +197,13 @@ mod platform {
         frame: std::cell::Cell<Bounds>,
         hole: std::cell::Cell<Option<Bounds>>,
         applied: std::cell::Cell<Option<(Bounds, Option<Bounds>)>>,
+        /// How far from the window's left edge the app draws over the view (`set_left`),
+        /// and where the view was last placed (full, clip), to place it again when that
+        /// changes.
+        #[cfg(target_os = "macos")]
+        left: std::cell::Cell<f32>,
+        #[cfg(target_os = "macos")]
+        last: std::cell::Cell<Option<(Bounds, Bounds)>>,
         /// Whether the view is on screen (`set_visible`), so ⌘C goes to it only then.
         shown: std::cell::Cell<bool>,
         /// Whether its column has put it in place (`place`). Until then it sits where wry
@@ -277,6 +293,10 @@ mod platform {
                 hole: std::cell::Cell::new(None),
                 applied: std::cell::Cell::new(None),
                 #[cfg(target_os = "macos")]
+                left: std::cell::Cell::new(0.),
+                #[cfg(target_os = "macos")]
+                last: std::cell::Cell::new(None),
+                #[cfg(target_os = "macos")]
                 account,
                 #[cfg(target_os = "macos")]
                 clip: std::cell::Cell::new(None),
@@ -290,6 +310,25 @@ mod platform {
             self.hole.set(hole);
             self.apply_hole();
         }
+
+        /// Something of the app's own floats over the window from its left edge to `left`
+        /// (window points; 0 for nothing), such as the hidden sidebar sliding in: the view is
+        /// clipped short of it, so the app shows there in full and takes the clicks. Only
+        /// the clip moves, never the page, so the email is not laid out again. (A hole's
+        /// mask is not kept on an email taller than what of it is on screen.)
+        #[cfg(target_os = "macos")]
+        pub fn set_left(&self, left: f32) {
+            if (self.left.replace(left) - left).abs() < 0.01 {
+                return;
+            }
+            if let Some((full, clip)) = self.last.get() {
+                self.place(full, clip);
+            }
+        }
+
+        /// WebView2 cannot be clipped: cutting the view short would lay the email out again.
+        #[cfg(not(target_os = "macos"))]
+        pub fn set_left(&self, _left: f32) {}
 
         #[cfg(target_os = "macos")]
         fn apply_hole(&self) {
@@ -374,7 +413,11 @@ mod platform {
             let top = y.max(clip.1);
             let right = (x + w).min(clip.0 + clip.2);
             let bottom = (y + h).min(clip.1 + clip.3);
-            let seen = (left, top, (right - left).max(0.), (bottom - top).max(0.));
+            let seen = super::right_of(
+                (left, top, (right - left).max(0.), (bottom - top).max(0.)),
+                self.left.get(),
+            );
+            self.last.set(Some((full, clip)));
             self.frame.set(full);
             let webview = self.view.webview();
             let webview = &*webview as *const _ as *mut Object;
@@ -1282,6 +1325,7 @@ mod platform {
         pub fn set_visible(&self, _visible: bool) {}
         pub fn set_zoom(&self, _zoom: f32) {}
         pub fn set_hole(&self, _hole: Option<(f32, f32, f32, f32)>) {}
+        pub fn set_left(&self, _left: f32) {}
         pub fn set_dark(&self, _dark: bool, _darken: bool) {}
         pub fn print(&self) {}
         pub fn copy(&self) -> bool {
@@ -1330,6 +1374,21 @@ unsafe fn tiff_of(image: *mut objc::runtime::Object) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_email_is_clipped_short_of_what_floats_in_from_the_left() {
+        let seen = (0., 100., 800., 500.);
+        // Nothing over it, or something left of it: all of it shows.
+        assert_eq!(right_of(seen, 0.), seen);
+        assert_eq!(
+            right_of((300., 100., 500., 500.), 260.),
+            (300., 100., 500., 500.)
+        );
+        // The sidebar 260 pt in: the rest shows, where it was, as tall.
+        assert_eq!(right_of(seen, 260.), (260., 100., 540., 500.));
+        // Past its right edge: none of it.
+        assert_eq!(right_of(seen, 900.), (800., 100., 0., 500.));
+    }
 
     #[test]
     fn policy_blocks_remote_content_until_images_are_allowed() {

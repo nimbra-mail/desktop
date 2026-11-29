@@ -373,14 +373,16 @@ impl Render for MessageWindow {
             dark,
             darkened,
         };
-        let hole = if compose.is_some() { reply_rect } else { None };
+        let cover = reply_rect
+            .filter(|_| compose.is_some())
+            .map(crate::mail_views::Cover::Hole);
         if !self.mail_views.sync(
             wanted,
             look,
             &self.account,
             text_scale,
             !full_reply,
-            hole,
+            cover,
             window,
         ) {
             self.original = false;

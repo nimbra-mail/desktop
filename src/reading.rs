@@ -499,32 +499,24 @@ impl Nimbra {
             dark: self.dark,
             darkened: self.darkens_mail(),
         };
-        // The emails are above all the app draws, so the floating sidebar gets a hole in
-        // them, a frame ahead while it moves (see `pane_lead`).
+        // The emails are above all the app draws, so they are clipped short of the floating
+        // sidebar, a frame ahead while it moves (see `pane_lead`).
         let ahead = if self.peek.moving() || self.sidebar_sliding() {
             self.frame_interval.get()
         } else {
             0.
         };
-        let height = from_screen(window.viewport_size().height);
-        let hole = self
+        let cover = self
             .sidebar_place(ahead)
             .filter(|place| place.inset > 0.)
-            .map(|place| {
-                (
-                    place.x,
-                    place.inset,
-                    self.side_w(),
-                    height - 2. * place.inset,
-                )
-            });
+            .map(|place| crate::mail_views::Cover::Left(place.x + self.side_w()));
         let account = self.account_of(mail).to_string();
         let shown = self.original_shown();
         // The mail text size reaches emails in their own formatting too.
         let zoom = crate::webview::zoom_for(self.settings.reader_text);
         if !self
             .mail_views
-            .sync(wanted, look, &account, zoom, shown, hole, window)
+            .sync(wanted, look, &account, zoom, shown, cover, window)
         {
             // No web view on this platform: the native reader.
             self.original = false;

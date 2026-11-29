@@ -1500,7 +1500,7 @@ pub(super) const SIDEBAR_FADE: f32 = 28.;
 /// The gap around the sidebar while it floats over the content.
 pub(super) const FLOAT_INSET: f32 = 6.;
 
-/// Its corners then. The hole it cuts in the email's web view is rounded the same.
+/// Its corners then.
 pub(super) const FLOAT_RADIUS: f32 = 18.;
 
 /// Where the sidebar is drawn: its left edge, and its gap from the window's top and bottom

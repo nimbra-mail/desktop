@@ -24,6 +24,18 @@ pub struct Look {
     pub darkened: bool,
 }
 
+/// Something of the app's own drawn over the emails, which are native views above all the
+/// app draws.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Cover {
+    /// A rounded hole (window points) where it sits on top of an email, such as a floating
+    /// reply: the email shows around it.
+    Hole((f32, f32, f32, f32)),
+    /// It floats in from the window's left edge as far as this (window points), as the
+    /// hidden sidebar does: the emails are clipped short of it.
+    Left(f32),
+}
+
 /// A message to show: its key (`message_key`) and its HTML. A message's HTML never
 /// changes under its key, so it is only read when the view is made or its look changes.
 pub struct Wanted<'a> {
@@ -210,7 +222,7 @@ impl MailViews {
         account: &str,
         zoom: f32,
         shown: bool,
-        hole: Option<(f32, f32, f32, f32)>,
+        cover: Option<Cover>,
         window: &gpui::Window,
     ) -> bool {
         // Left now: hidden, and kept among the last few left; older ones go.
@@ -298,7 +310,13 @@ impl MailViews {
                 slot.measure();
             }
             if open {
+                let (hole, left) = match cover {
+                    Some(Cover::Hole(hole)) => (Some(hole), 0.),
+                    Some(Cover::Left(left)) => (None, left),
+                    None => (None, 0.),
+                };
                 slot.view.set_hole(hole);
+                slot.view.set_left(left);
                 slot.view.set_visible(shown);
                 continue;
             }
