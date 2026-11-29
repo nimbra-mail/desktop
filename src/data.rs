@@ -70,6 +70,12 @@ impl From<Row> for Mail {
 }
 
 impl Mail {
+    /// Whether this is the sample data's draft, listed in Drafts (and nowhere else) when
+    /// the app shows the sample data.
+    pub fn is_sample_draft(&self) -> bool {
+        self.id.is_none() && self.labels.iter().any(|l| l == SAMPLE_DRAFT_LABEL)
+    }
+
     /// The subject to show: "Untitled" when it has none (a draft just begun, say), also
     /// in place of the "(no subject)" a listing may have put there.
     pub fn shown_subject(&self) -> SharedString {
@@ -585,8 +591,63 @@ fn sample_threads() -> Vec<Mail> {
             m.body = paragraphs(&["12 pages updated and 4 new comments in Roadmap 2027."]).into();
             m
         },
+        // Listed in Drafts only (`Mail::is_sample_draft`): a reply being written, saved as
+        // the composer saves it, with the message it answers quoted under it.
+        {
+            let mut m = mail(
+                "Daniel Osei",
+                "DO",
+                Tone::Graphite,
+                "Re: Contract v3",
+                "Thanks Daniel, I will countersign this afternoon.",
+                "Wed",
+            );
+            m.yesterday = true;
+            m.labels = vec![SAMPLE_DRAFT_LABEL.into()];
+            m.participants = "Daniel and you · 2 messages".into();
+            m.header = Header {
+                from: person("Luan Gjokaj", "luan@example.com"),
+                to: vec![person("Daniel Osei", "daniel@example.com")],
+                own_copy: true,
+                ..Header::default()
+            };
+            m.sample = vec![(Tone::Graphite, "Wed")];
+            m.earlier = vec![Earlier {
+                sender: "Daniel Osei".into(),
+                snippet: "Clause 4.2 is updated per legal. Ready to countersign when you are."
+                    .into(),
+                blocks: paragraphs(&[
+                    "Clause 4.2 is updated per legal. Ready to countersign when you are.",
+                ]),
+                expanded: false,
+                header: Header {
+                    from: person("Daniel Osei", "daniel@example.com"),
+                    to: vec![person("Luan Gjokaj", "luan@example.com")],
+                    ..Header::default()
+                },
+                html: None,
+            }]
+            .into();
+            let html = nimbra_core::composing::message_html(
+                "Thanks Daniel, I will countersign this afternoon.<br><br>Luan",
+                None,
+                Some(
+                    "On Wed, 25 Nov 2026 at 16:20, Daniel Osei <daniel@example.com> wrote:\n\
+                     > Clause 4.2 is updated per legal. Ready to countersign when you are.\n\
+                     >\n\
+                     > Daniel Osei\n\
+                     > Legal, Northwind Studio",
+                ),
+            );
+            m.body = rich::from_html(&html).into();
+            m.html = Some(html);
+            m
+        },
     ]
 }
+
+/// The label that keeps the sample draft in Drafts and out of the other sample mailboxes.
+const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 
 /// (icon, label, hint, key, section header shown above this row)
 pub const COMMANDS: &[(&str, &str, &str, &str, Option<&str>)] = &[

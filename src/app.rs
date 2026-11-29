@@ -2274,10 +2274,12 @@ impl Nimbra {
 
     fn shows(&self, i: usize, demo_query: &str) -> bool {
         match (self.is_demo(), self.mailbox) {
-            (true, View::Done) => self.done[i],
+            (true, View::Done) => self.done[i] && !self.mails[i].is_sample_draft(),
             (true, View::Search) => {
                 !self.done[i] && finder::sample_found(&self.mails[i], demo_query)
             }
+            (true, View::Drafts) => self.mails[i].is_sample_draft(),
+            (true, View::Inbox | View::ALL_INBOXES) if self.mails[i].is_sample_draft() => false,
             (true, View::Inbox | View::ALL_INBOXES) | (false, _) => {
                 // The open thread stays listed under Unread even once it is read.
                 !self.done[i] && (!self.unread_only || self.mails[i].unread || i == self.selected)

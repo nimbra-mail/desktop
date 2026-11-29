@@ -3185,7 +3185,7 @@ impl Nimbra {
     ) -> Div {
         let m = conv.mail;
         let (blocks, message_id) = match index {
-            0 => (&m.body[..], m.header.message_id.as_str()),
+            0 => (self.latest_blocks(m), m.header.message_id.as_str()),
             k => {
                 let e = &m.earlier[k - 1];
                 (&e.blocks[..], e.header.message_id.as_str())
@@ -3215,6 +3215,17 @@ impl Nimbra {
                     cx,
                 )
                 .pl(dp(40.)),
+        }
+    }
+
+    /// The latest message's blocks as the reader draws them. In Drafts, the thread's draft
+    /// (the latest message, the account's own copy) shows only what was written, without
+    /// the message it quotes (`own_part`); what is kept, edited and sent is unchanged.
+    pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
+        if self.in_drafts() && m.header.own_copy {
+            own_part(&m.body)
+        } else {
+            &m.body
         }
     }
 
@@ -3911,6 +3922,27 @@ fn no_content(m: &Mail) -> bool {
             .is_none_or(|html| nimbra_core::rich::from_html(html).is_empty())
 }
 
+/// A draft's own blocks: those before the quote of the message it answers or forwards,
+/// found as core's `mail::split_quote` finds it in a draft's text (crate-private there, so
+/// its rule is repeated here, by block): a line starting with ">", an "On …, … wrote:"
+/// line, a forwarded message's or an "Original Message" line. An attribution without the
+/// "On " ("Ana wrote:", as the composer writes it when the date is unknown) counts when
+/// quoted text follows it. Gmail's own quote block never reaches the blocks (`rich`). With
+/// no quote recognised, every block is kept.
+pub(super) fn own_part(blocks: &[Block]) -> &[Block] {
+    let cut = blocks.iter().enumerate().position(|(i, block)| {
+        let line = block.text.lines().next().unwrap_or("").trim();
+        block.quote == 0
+            && (line.starts_with('>')
+                || (line.ends_with("wrote:")
+                    && (line.starts_with("On ")
+                        || blocks.get(i + 1).is_some_and(|next| next.quote > 0)))
+                || line.contains("Forwarded message")
+                || line.starts_with("-----Original Message"))
+    });
+    &blocks[..cut.unwrap_or(blocks.len())]
+}
+
 fn no_content_line(t: &Theme) -> Div {
     div().text_color(t.text3).child("No content")
 }
@@ -3918,6 +3950,86 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn own_texts(blocks: &[Block]) -> Vec<&str> {
+        own_part(blocks).iter().map(|b| b.text.as_str()).collect()
+    }
+
+    #[test]
+    fn a_draft_saved_here_shows_what_was_written_not_its_quote() {
+        let html = nimbra_core::composing::message_html(
+            "Sounds good, see you then.",
+            Some("Luan"),
+            Some(
+                "On Fri, 27 Nov 2026 at 11:54, Kristina Gjokaj <kristina@example.com> wrote:\n\
+                 > Lunch on Friday?\n> --\n> Kristina",
+            ),
+        );
+        let blocks = rich::from_html(&html);
+        assert_eq!(own_texts(&blocks), ["Sounds good, see you then.", "Luan"]);
+        // Without a date the attribution has no "On ": the quote under it gives it away.
+        let html =
+            nimbra_core::composing::message_html("Yes.", None, Some("Kristina wrote:\n> Lunch?"));
+        assert_eq!(own_texts(&rich::from_html(&html)), ["Yes."]);
+    }
+
+    #[test]
+    fn gmail_s_quote_block_and_its_attribution_are_left_out() {
+        let html = "<div dir=\"ltr\">Thanks!</div><br><div class=\"gmail_quote gmail_quote_container\">\
+                    <div dir=\"ltr\" class=\"gmail_attr\">On Fri, 27 Nov 2026 at 11:54, Kristina \
+                    &lt;kristina@example.com&gt; wrote:<br></div><blockquote class=\"gmail_quote\">\
+                    Lunch?<br>-- <br>Kristina</blockquote></div>";
+        assert_eq!(own_texts(&rich::from_html(html)), ["Thanks!"]);
+    }
+
+    #[test]
+    fn a_plain_text_draft_stops_at_its_quote() {
+        let blocks = rich::from_text(vec![
+            "Hi Ana,".into(),
+            "See below.".into(),
+            "On Tue, Ana wrote:".into(),
+            "> old\n> text".into(),
+        ]);
+        assert_eq!(own_texts(&blocks), ["Hi Ana,", "See below."]);
+        let blocks = rich::from_text(vec!["Have a look.".into(), "> quoted".into()]);
+        assert_eq!(own_texts(&blocks), ["Have a look."]);
+        let blocks = rich::from_text(vec![
+            "FYI".into(),
+            "---------- Forwarded message ---------\nFrom: Stripe".into(),
+            "Your payment failed.".into(),
+        ]);
+        assert_eq!(own_texts(&blocks), ["FYI"]);
+        let blocks = rich::from_text(vec![
+            "Noted.".into(),
+            "-----Original Message-----\nFrom: Ben".into(),
+        ]);
+        assert_eq!(own_texts(&blocks), ["Noted."]);
+    }
+
+    #[test]
+    fn a_draft_without_a_quote_is_shown_whole() {
+        let blocks = rich::from_html(
+            "<p>Notes</p><blockquote>A quote I wrote myself</blockquote><p>Ana wrote: nothing yet</p>",
+        );
+        assert_eq!(own_part(&blocks).len(), blocks.len());
+        let blocks = rich::from_text(vec!["Just this.".into()]);
+        assert_eq!(own_texts(&blocks), ["Just this."]);
+        assert!(own_part(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_sample_draft_shows_only_what_was_written() {
+        let draft = crate::data::inbox()
+            .into_iter()
+            .find(Mail::is_sample_draft)
+            .expect("a sample draft");
+        assert!(draft.header.own_copy);
+        assert!(draft.body.iter().any(|b| b.text.ends_with("wrote:")));
+        assert_eq!(
+            own_texts(&draft.body),
+            ["Thanks Daniel, I will countersign this afternoon.\n\nLuan"]
+        );
+    }
 
     #[test]
     fn chip_lines_keep_room_for_a_copy_button() {

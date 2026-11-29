@@ -295,7 +295,7 @@ impl Nimbra {
                 blocks.push(((k + 1) * 1000 + i, block.text.as_str()));
             }
         }
-        for (i, block) in mail.body.iter().enumerate() {
+        for (i, block) in self.latest_blocks(mail).iter().enumerate() {
             blocks.push((i, block.text.as_str()));
         }
         let parts: Vec<&str> = blocks
