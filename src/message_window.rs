@@ -33,6 +33,8 @@ pub(super) struct MessageWindow {
     unseen_since: Option<std::time::Instant>,
     /// The thread's content was asked for (`fetch_if_missing`), until it is here.
     asked: bool,
+    /// Where this window's Snooze button's menu drops from (its bottom-left), as last drawn.
+    snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
     _observe: gpui::Subscription,
 }
 
@@ -85,6 +87,7 @@ impl MessageWindow {
             loading_line: Default::default(),
             unseen_since: Some(std::time::Instant::now()),
             asked: false,
+            snooze_anchor: Default::default(),
             _observe: observe,
         }
     }
@@ -245,6 +248,13 @@ impl MessageWindow {
         });
     }
 
+    /// The Snooze menu for this window's thread, under this window's Snooze button: as in
+    /// the main window, which acts on it (it is made the open one there first).
+    fn snooze(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let at = self.snooze_anchor.get();
+        self.on_thread(window, cx, |n, window, cx| n.open_snooze(at, window, cx));
+    }
+
     /// Reply, reply all or forward, written right here in this window.
     pub(super) fn reply(&mut self, kind: ComposeKind, window: &mut Window, cx: &mut Context<Self>) {
         let mail = self.mail(cx);
@@ -291,19 +301,20 @@ impl Nimbra {
     }
 }
 
-/// How wide this window's toolbar is with Done's and Reply's words: the room left for the
-/// traffic lights and its padding, the two words (`worded_action`), Reply all, Forward and
-/// the five icons on the right, and (for a thread with its own formatting) the line and
+/// How wide this window's toolbar is with Done's, Snooze's and Reply's words: the room left
+/// for the traffic lights and its padding, the three words (`worded_action`), Reply all,
+/// Forward and the five icons on the right, and (for a thread with its own formatting) the line and
 /// the Reader view / Show original button, with the 2pt gaps between them. A narrower
 /// window drops the words, so nothing reaches its edge.
 fn worded_toolbar(original: bool, cx: &App) -> f32 {
     let mut width = 84.
         + 14.
         + super::reading::worded_action("Done", cx)
+        + super::reading::worded_action("Snooze", cx)
         + super::reading::worded_action("Reply", cx)
         + 2. * 30.
         + 5. * 30.
-        + 9. * 2.;
+        + 10. * 2.;
     if original {
         let view = super::reading::button_width("Reader view", cx)
             .max(super::reading::button_width("Show original", cx));
@@ -422,6 +433,7 @@ impl Render for MessageWindow {
                     crate::shortcuts::label(match id {
                         0 => "reply",
                         2 => "forward-message",
+                        5 => "snooze",
                         _ => "mark-done",
                     }),
                 ))
@@ -446,6 +458,26 @@ impl Render for MessageWindow {
                     })
                 },
             )))
+            // Snooze beside Done, as in the main window; its menu drops from under it.
+            .child({
+                let anchor = self.snooze_anchor.clone();
+                action("clock", "Snooze", "Snooze", 5)
+                    .relative()
+                    .child(
+                        gpui::canvas(
+                            move |bounds, _, _| {
+                                anchor.set(Some(gpui::point(
+                                    bounds.left(),
+                                    bounds.bottom() + to_screen(6.),
+                                )))
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| this.snooze(window, cx)))
+            })
             // Reply with its word, Reply all and Forward as icons beside it, as in the main
             // window.
             .child(action("reply", "Reply", "Reply", 0).on_click(
@@ -655,6 +687,9 @@ impl Render for MessageWindow {
                     n.trash_thread(row, cx)
                 })
             }))
+            // H (or ⌘K), and Message › Snooze… in the menu bar, while this window is key.
+            .on_action(cx.listener(|this, _: &TogglePalette, window, cx| this.snooze(window, cx)))
+            .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| this.snooze(window, cx)))
             .bg(t.surface)
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))

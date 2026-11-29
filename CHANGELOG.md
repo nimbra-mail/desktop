@@ -18,6 +18,7 @@
 - **Accounts with the same conversation no longer mix up snoozes.** When two mail accounts both have a message, snoozing, a reply ending a snooze and opening from a notification act on the right account's copy.
 - **Snooze has Undo everywhere.** Snoozing from All Mail, Starred, a label or search results offers Undo, which cancels the snooze and puts the conversation back in its inbox, and the inbox's unread count goes down at once.
 - **Reminders updates when one comes back.** A reminder or snooze that wakes leaves Reminders and Snoozed right away.
+- **Snooze in a conversation's own window.** Its toolbar has Snooze next to Done, and H, ⌘K and Message › Snooze… work there too.
 - **"Remind me if no reply" no longer sticks.** Each time the Snooze menu opens it starts as a plain snooze.
 - **A snooze that cannot come back waits before trying again.** While offline or refused by the server it tries again later and later, up to every 10 minutes, instead of every 20 seconds.
 
