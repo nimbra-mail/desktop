@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **A paperclip shows which threads have files.** A small neutral pill with a paperclip sits right after a thread's subject in the list and in the search panel's results when its messages carry attached files (images shown in the body don't count). A long subject is cut shorter to make room for it, the time never moves, and on a list too narrow to keep enough of the subject it gives way. IMAP and Microsoft accounts show it with the rows; for Gmail it is asked in the background once the rows are shown, so lists open as fast as before and the paperclips appear a moment later.
+
 ### Changed
 - **The reader keeps a readable width.** In a wide window, a message in the native reader stays a comfortable column in the middle of the pane, as it already did in a message's own window, instead of running across the whole pane. An email in its original formatting still takes the pane's width.
 - **Split Inbox tabs reach Inbox zero too.** Clearing Primary, Updates, Promotions or Social shows the Inbox zero screen, as the Inbox does, instead of "Nothing in Primary". Not while Unread hides read mail there, or before all of it was checked. Drafts, Sent, labels and the other mailboxes still say "Nothing in …".

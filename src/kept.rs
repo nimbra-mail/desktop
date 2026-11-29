@@ -839,6 +839,7 @@ mod tests {
             labels: Vec::new(),
             message_labels: Vec::new(),
             senders: Vec::new(),
+            has_attachments: None,
             people: Vec::new(),
         });
         row.account = Some(account.into());

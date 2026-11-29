@@ -304,6 +304,13 @@ pub fn inbox() -> Vec<Mail> {
         if m.header.from.address == address {
             m.header.authenticity = authenticity;
         }
+        // Whether its messages carry files, as a listed row says. The rich sample's latest
+        // message shows two, drawn by the reading pane (`sample_files`).
+        m.has_attachments = Some(
+            m.rich
+                || !m.header.attachments.is_empty()
+                || m.earlier.iter().any(|e| !e.header.attachments.is_empty()),
+        );
     }
     mails
 }

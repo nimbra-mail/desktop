@@ -63,6 +63,7 @@ pub fn view_name(view: View) -> Option<&'static str> {
         View::Important => "important",
         View::Snoozed => "snoozed",
         View::Reminders => "reminders",
+        View::Scheduled => "scheduled",
         View::Drafts => "drafts",
         View::Sent => "sent",
         View::Done => "done",

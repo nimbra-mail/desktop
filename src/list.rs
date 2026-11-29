@@ -520,15 +520,17 @@ impl Nimbra {
             13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
         let extras = (extras as f32 * 7.4 / text.char_w()).ceil() as usize;
         let sender_max = line.saturating_sub(extras).max(6);
+        let files = files_beside_subject(m.has_attachments, line, text.char_w());
+        let subject_max = line - files.unwrap_or(0);
         let subject = m.shown_subject();
-        let subject = short(subject.split(',').next().unwrap_or(&subject), line);
+        let subject = short(subject.split(',').next().unwrap_or(&subject), subject_max);
         let sender = m.shown_sender(self.mailbox.base() == View::Drafts);
         // On a line of its own the start of the email has the whole line; beside the
         // subject, what the subject leaves.
         let snippet_max = if text.own_lines {
             line
         } else {
-            line.saturating_sub(subject.chars().count() + 2)
+            line.saturating_sub(subject.chars().count() + 2 + files.unwrap_or(0))
         };
         let snippet = if snippet_max >= 8 {
             short(&m.snippet, snippet_max)
@@ -772,6 +774,15 @@ impl Nimbra {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(if selected { t.text } else { t.text2 })
                             .child(subject);
+                        // The paperclip keeps its size; the line keeps its height.
+                        let files = files.map(|_| {
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .h(dp(text.second))
+                                .child(attachment_pill(t))
+                        });
                         let snippet = div()
                             .flex_1()
                             .min_w(dp(0.))
@@ -780,8 +791,15 @@ impl Nimbra {
                             .text_color(t.text3)
                             .child(snippet);
                         if text.own_lines {
-                            d.child(div().flex().h(dp(text.second)).child(subject))
-                                .child(div().flex().h(dp(text.second)).child(snippet))
+                            d.child(
+                                div()
+                                    .flex()
+                                    .h(dp(text.second))
+                                    .gap(dp(6.))
+                                    .child(subject)
+                                    .children(files),
+                            )
+                            .child(div().flex().h(dp(text.second)).child(snippet))
                         } else {
                             d.child(
                                 div()
@@ -789,6 +807,7 @@ impl Nimbra {
                                     .h(dp(text.second))
                                     .gap(dp(6.))
                                     .child(subject)
+                                    .children(files)
                                     .child(snippet),
                             )
                         }
@@ -1578,6 +1597,17 @@ pub(super) const ROW_H: f32 = 12. + 22. + LINE_GAP + 18. + 12.;
 /// Between a row's two lines: with the room above the subject's letters, as much as a
 /// label on the first line has beside it (8).
 pub(super) const LINE_GAP: f32 = 5.;
+/// The fewest characters of a subject kept beside the paperclip: a narrower list drops the
+/// paperclip instead.
+const MIN_SUBJECT: usize = 10;
+
+/// A row's paperclip, right after its subject: the characters of the line (`line` of them,
+/// `char_w` wide) it takes with the gap before it, which the subject gives up. `None` without
+/// files (or not known), or when the subject would keep under `MIN_SUBJECT`.
+fn files_beside_subject(has: Option<bool>, line: usize, char_w: f32) -> Option<usize> {
+    let chars = ((ATTACHMENT_PILL_WIDTH + 6.) / char_w).ceil() as usize;
+    (has == Some(true) && line >= chars + MIN_SUBJECT).then_some(chars)
+}
 
 /// A thread row's text at the mail text size: its size and line height, and the heights
 /// of its two lines (the sender's, and the subject's). Default is the one `ROW_H` is for.
@@ -1817,6 +1847,25 @@ pub(super) const HORIZON: f32 = 0.72;
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_paperclip_fits_the_narrowest_list_and_gives_way_below_it() {
+        use crate::settings::TextSize::{Default, ExtraLarge, Large, Small};
+        for size in [Small, Default, Large, ExtraLarge] {
+            let char_w = super::RowText::of(size).char_w();
+            // As `row` counts the line at the list's narrowest width.
+            let line = ((super::LIST_MIN - 120.) / char_w).max(8.) as usize;
+            let chars = super::files_beside_subject(Some(true), line, char_w)
+                .unwrap_or_else(|| panic!("the paperclip at {size:?} on the narrowest list"));
+            assert!(line - chars >= super::MIN_SUBJECT);
+        }
+        // No files, or not known: nothing.
+        assert_eq!(super::files_beside_subject(None, 40, 7.4), None);
+        assert_eq!(super::files_beside_subject(Some(false), 40, 7.4), None);
+        // Too little line for the subject beside it: the paperclip goes.
+        assert_eq!(super::files_beside_subject(Some(true), 12, 7.4), None);
+        assert!(super::files_beside_subject(Some(true), 16, 7.4).is_some());
+    }
 
     #[test]
     fn a_search_result_says_which_mailbox_it_is_in() {

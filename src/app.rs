@@ -23,8 +23,8 @@ use crate::sending::{Job, QueuedMail, Stage};
 use crate::theme::{Accent, SERIF, Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
-    ButtonKind, Press, avatar, button, dp, from_screen, icon, icon_button, kbd, meta, mono,
-    overline, pill, shadow, tip, to_screen, zoom,
+    ATTACHMENT_PILL_WIDTH, ButtonKind, Press, attachment_pill, avatar, button, dp, from_screen,
+    icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
 };
 use crate::webview::HtmlView;
 
@@ -70,6 +70,10 @@ mod mailbox;
 
 #[path = "kept.rs"]
 mod kept;
+
+#[path = "attachment_flags.rs"]
+mod attachment_flags;
+use attachment_flags::FilesAsked;
 
 #[path = "finder.rs"]
 mod finder;
@@ -419,6 +423,10 @@ pub struct Nimbra {
     day_timer: Option<gpui::Task<()>>,
     /// What deciding whether the Inbox emptied went by last time (see `zero_inputs`).
     zero_seen: Option<ZeroInputs>,
+    /// Rows asked whether they have files attached (`attachment_flags`).
+    files_asked: HashSet<FilesAsked>,
+    /// Accounts with a run of rows being asked about (`attachment_flags`): one at a time.
+    files_asking: HashSet<String>,
     /// The message whose full header (all recipients, date) is expanded: thread id and
     /// message index (0 is the latest).
     details: Option<(String, usize)>,
@@ -1049,6 +1057,8 @@ impl Nimbra {
             sky: None,
             sky_timer: None,
             zero_seen: None,
+            files_asked: HashSet::new(),
+            files_asking: HashSet::new(),
             day_ends: None,
             day_timer: None,
             finder_open: false,
@@ -1631,6 +1641,8 @@ impl Nimbra {
                     this.zero_seen = Some(now);
                     this.save_if_zero_changed(cx);
                 }
+                // Gmail rows shown that do not say whether they have files: asked apart.
+                this.ask_attachment_flags(cx);
             })
             .detach();
             this.connect(false, cx);
@@ -1688,6 +1700,7 @@ impl Nimbra {
             View::Starred => "Starred".into(),
             View::Snoozed => "Snoozed".into(),
             View::Reminders => "Reminders".into(),
+            View::Scheduled => "Scheduled".into(),
             View::Drafts => "Drafts".into(),
             View::Sent => "Sent".into(),
             View::Done => "Done".into(),
