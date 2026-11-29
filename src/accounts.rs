@@ -1007,8 +1007,9 @@ impl Nimbra {
                 self.done.insert(0, false);
                 self.history.iter_mut().for_each(|row| *row += 1);
                 self.picked = self.picked.iter().map(|row| row + 1).collect();
-                self.selected += 1;
-                self.open(0);
+                // Opened in place, not as a step to go Back from: the history was just
+                // cleared, and the row that was open may not exist (an empty listing).
+                self.selected = 0;
                 self.open_selected(cx);
             } else if wanted.missed() {
                 // Not listed yet (the server lags behind a notification): the next ones.
