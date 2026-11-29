@@ -3221,8 +3221,14 @@ impl Nimbra {
     /// The latest message's blocks as the reader draws them. In Drafts, the thread's draft
     /// (the latest message, the account's own copy) shows only what was written, without
     /// the message it quotes (`own_part`); what is kept, edited and sent is unchanged.
+    /// A message kept before `own_copy` was (false until read again) counts when it is from
+    /// the account's own address.
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
-        if self.in_drafts() && m.header.own_copy {
+        let own = m.header.own_copy
+            || self
+                .email_of(self.account_of(m))
+                .is_some_and(|me| m.header.from.address.trim().eq_ignore_ascii_case(&me));
+        if self.in_drafts() && own {
             own_part(&m.body)
         } else {
             &m.body

@@ -107,6 +107,9 @@ pub(super) struct Composer {
     /// The earlier message a draft quotes or forwards. Kept out of the editor behind a
     /// "…" toggle and added back when the message is saved or sent.
     pub(super) quoted: Option<String>,
+    /// A saved draft's own quote block, as it was in its HTML (`editor::draft_parts`): sent
+    /// as it is under what was written, so saving again never rebuilds or repeats it.
+    pub(super) quoted_html: Option<String>,
     pub(super) show_quoted: bool,
     pub(super) saving: bool,
     /// What the last save left in Gmail, set by the thread that saved it (for quitting).
@@ -295,8 +298,15 @@ impl Composer {
 
     /// The message as it would be saved or sent.
     pub(super) fn outgoing(&self, cx: &App) -> mail::Outgoing {
-        let html = self.rich.then(|| {
-            crate::editor::message_html(&self.html, self.signature_html(), self.quoted.as_deref())
+        let html = self.rich.then(|| match &self.quoted_html {
+            Some(quote) => {
+                crate::editor::message_html_quoting(&self.html, self.signature_html(), quote)
+            }
+            None => crate::editor::message_html(
+                &self.html,
+                self.signature_html(),
+                self.quoted.as_deref(),
+            ),
         });
         mail::Outgoing {
             to: self.recipients(Field::To, cx),
@@ -466,6 +476,7 @@ impl Nimbra {
                 source.as_ref().and_then(|s| s.account.clone())
             },
             quoted: None,
+            quoted_html: None,
             show_quoted: false,
             saving: false,
             saved_as: SavedAs::default(),
@@ -1465,7 +1476,11 @@ impl Nimbra {
             .filter(|m| m.account.as_deref().unwrap_or(&shown) == account)
         {
             mail.sender = row.sender.clone();
-            mail.subject = row.subject.clone();
+            // Gmail's row has its thread's subject ("Plan" for a reply "Re: Plan"), which its
+            // next listing brings back: left as it is.
+            if new {
+                mail.subject = row.subject.clone();
+            }
             mail.snippet = row.snippet.clone();
             mail.timestamp_ms = row.timestamp_ms;
             mail.refresh_time();
@@ -1571,12 +1586,17 @@ impl Nimbra {
             composer.chipify(field, true, cx);
         }
         composer.kept = draft.attachments;
+        // With a quote: what was written goes in the editor, and the draft's own quote block
+        // stays as it is, to go back under it on every save.
+        let mut quoted_html = None;
         let html = draft
             .html
             .as_deref()
             .and_then(|html| {
                 if draft.quoted.is_some() {
-                    crate::editor::own_html(html)
+                    let (own, quote) = crate::editor::draft_parts(html)?;
+                    quoted_html = Some(quote);
+                    Some(own)
                 } else {
                     Some(html.to_string())
                 }
@@ -1605,6 +1625,7 @@ impl Nimbra {
         composer.focus_body = composer.rich;
         composer.draft_id = Some(draft.id);
         composer.quoted = draft.quoted;
+        composer.quoted_html = quoted_html;
         composer.reply = draft.reply;
         composer.full = true;
         self.pending_focus = Some(if composer.rich {
@@ -2008,6 +2029,21 @@ impl Nimbra {
                     let excess = self.closed_drafts.len().saturating_sub(8);
                     self.closed_drafts.drain(..excess);
                 }
+            }
+        } else if composer.draft_id.is_some()
+            && composer.saved_edits > 0
+            && !composer.listed_new
+            && composer.listed_as.is_some()
+        {
+            // A draft from Drafts, its edits saved as typing paused: its row there still
+            // has what it had when it was opened. Brought up to date, and read again.
+            let serial = composer.serial;
+            self.parked.push((Parked::Closing, composer));
+            self.show_in_drafts(serial, cx);
+            self.parked.retain(|(_, c)| c.serial != serial);
+            if self.mailbox.base() == View::Drafts {
+                self.load_selected(cx);
+                self.refresh(cx);
             }
         }
         cx.notify();

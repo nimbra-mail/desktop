@@ -162,7 +162,9 @@ fn page(nonce: &str) -> String {
 }
 
 // The HTML part sent and a draft's signature: the engine's (both apps send the same).
-pub use nimbra_core::composing::{message_html, own_html, split_signature};
+pub use nimbra_core::composing::{
+    draft_parts, message_html, message_html_quoting, split_signature,
+};
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {

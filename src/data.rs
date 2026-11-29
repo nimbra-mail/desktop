@@ -141,9 +141,14 @@ impl Mail {
 }
 
 /// Combines a freshly fetched mailbox listing with what is already in memory (the
-/// engine's `listing::merge`).
+/// engine's `listing::merge`, which also reads again a draft thread whose date moved).
 pub fn merge(cached: &[Mail], fresh: Vec<Mail>) -> Vec<Mail> {
     nimbra_core::listing::merge(cached, fresh)
+}
+
+/// Whether a thread has a draft in it (Gmail's DRAFT label on the thread).
+pub fn has_draft(mail: &Mail) -> bool {
+    mail.labels.iter().any(|label| label == "DRAFT")
 }
 
 /// Up to two initials: "Mira Kovač" gives "MK", "stripe" gives "S".
@@ -680,6 +685,30 @@ pub const COMMANDS: &[(&str, &str, &str, &str, Option<&str>)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_draft_saved_again_is_read_again_though_its_snippet_and_count_are_the_same() {
+        let row = |at: i64, loaded: bool, labels: &[&str], body: &'static str| {
+            let mut m = mail("Ana", "A", Tone::Mint, "Plan", "1x PLA", "11:50");
+            m.row.id = Some("t1".into());
+            m.row.timestamp_ms = at;
+            m.row.thread = Some("4".into());
+            m.row.loaded = loaded;
+            m.row.labels = labels.iter().map(|l| l.to_string()).collect();
+            m.row.body = paragraphs(&[if body.is_empty() { "1x PLA" } else { body }]).into();
+            m
+        };
+        let kept = [row(1_000, true, &["DRAFT"], "1x PLA")];
+        // Saved again: a later date, the same snippet and count. Read again.
+        let merged = merge(&kept, vec![row(61_000, false, &["DRAFT"], "")]);
+        assert!(!merged[0].loaded);
+        // Not saved again: what was read stays.
+        let merged = merge(&kept, vec![row(1_000, false, &["DRAFT"], "")]);
+        assert!(merged[0].loaded);
+        // Not a draft: as before (the date alone never drops what was read).
+        let kept = [row(1_000, true, &["INBOX"], "1x PLA")];
+        assert!(merge(&kept, vec![row(61_000, false, &["INBOX"], "")])[0].loaded);
+    }
 
     #[test]
     fn an_empty_draft_shows_placeholders() {

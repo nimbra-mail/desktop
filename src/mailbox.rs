@@ -2393,18 +2393,34 @@ impl Nimbra {
                 self.mails[row].thread.clone(),
             )
         });
+        // A draft changes in place (same message count, often the same snippet): its kept
+        // copy may be from before its last save, so it is asked of the server first.
+        let draft = self
+            .row_of(&id, &account)
+            .is_some_and(|row| crate::data::has_draft(&self.mails[row]));
         cx.spawn(async move |this, cx| {
             let thread_id = id.clone();
             let result = within(cx.background_executor(), async move {
-                if let (Some(db), Some((snippet, count))) = (&db, &listed)
-                    && let Ok(Some(row)) = db.thread(&thread_id)
-                    && row.loaded
-                    && row.snippet == *snippet
-                    && row.thread == *count
-                {
+                let kept = || {
+                    let (Some(db), Some((snippet, count))) = (&db, &listed) else {
+                        return None;
+                    };
+                    db.thread(&thread_id)
+                        .ok()
+                        .flatten()
+                        .filter(|row| row.loaded && row.snippet == *snippet && row.thread == *count)
+                };
+                if !draft && let Some(row) = kept() {
                     return Ok(Opened::Kept(Box::new(row)));
                 }
-                client.thread(&thread_id).map(Opened::Fetched)
+                match client.thread(&thread_id) {
+                    Ok(messages) => Ok(Opened::Fetched(messages)),
+                    // Offline: the kept copy is better than nothing.
+                    Err(error) => match kept().filter(|_| draft) {
+                        Some(row) => Ok(Opened::Kept(Box::new(row))),
+                        None => Err(error),
+                    },
+                }
             })
             .await;
             this.update(cx, |this, cx| {

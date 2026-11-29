@@ -4,6 +4,9 @@
 
 ### Fixed
 - **Drafts lists only what Gmail has.** A draft moved to Trash (or sent or discarded where Nimbra could not see it) no longer stays in Drafts with nothing behind it, and the sidebar's count and the list agree. Drafts kept on this Mac this way are taken out once, at the next launch; Sent, Starred and labels leave out what is in Trash or Spam too. Opening such a row takes it out of the list.
+- **Editing a draft keeps its quote as it was.** Saving a draft opened from Drafts sends the message it quotes exactly as the draft had it (its formatting and its "On … wrote:" line included), under what you wrote, once. Before, the quote of a draft written in Gmail could lose its attribution and its formatting, and each save added an empty line and another wrapper around what you wrote.
+- **Drafts show your latest edit.** A draft saved again shows what you saved in Drafts, not the copy kept on this Mac from before, and its row keeps its subject while it saves.
+- **Drafts show what you wrote for drafts kept from before 0.1.14** too, without the message they quote.
 
 ## [0.1.14] - 2026-11-29
 
