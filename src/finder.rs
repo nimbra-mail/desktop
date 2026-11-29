@@ -1673,7 +1673,23 @@ impl Nimbra {
                             .when(several, |d| d.child(hint(&["tab"], "Account")))
                             .child(hint(&["esc"], "Close"))
                             .child(div().flex_1())
-                            .child(serif("Nimbra", 18., t.text2)),
+                            // The app's icon beside its name, in the theme's appearance.
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(dp(6.))
+                                    .child(
+                                        gpui::img(if t.dark {
+                                            super::settings_window::APP_ICON_DARK.clone()
+                                        } else {
+                                            super::settings_window::APP_ICON.clone()
+                                        })
+                                        .flex_none()
+                                        .size(dp(18.)),
+                                    )
+                                    .child(serif("Nimbra", 18., t.text2)),
+                            ),
                     ),
             )
     }
