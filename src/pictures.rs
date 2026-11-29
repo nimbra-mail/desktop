@@ -26,8 +26,9 @@ use super::*;
 
 /// The most pictures asked of the sources at a time.
 pub(super) const AT_ONCE: usize = 4;
-/// The size pictures are asked for: the largest avatar (36 pt) on a Retina screen, as the
-/// store keeps them.
+/// The size pictures are asked for, one the store keeps: close to an avatar's size on a
+/// Retina screen (28 to 36 pt, 56 to 72 pixels). Much larger is shrunk too far to draw
+/// smoothly: GPUI scales images without mipmaps, so their edges go jagged.
 const PIXELS: u32 = 64;
 /// How long a picture that just arrived takes to cover the initials.
 const FADE: Duration = Duration::from_millis(180);
@@ -575,17 +576,33 @@ pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> An
     let Some((image, arrived)) = shown else {
         return avatar(tone, initials, size).into_any_element();
     };
-    // Square, made to be cut to a circle; white under any see-through parts. GPUI clips
-    // children to a rectangle, so the image is rounded itself.
+    // Framed as every avatar is (`ui::avatar`): a white hairline on its edge. The picture
+    // is cut to a circle, white under any see-through parts; the white disc stops well
+    // inside it, so its edge never shows round the image's. The hairline is a ring drawn
+    // over the picture, not a border on its box, which would move it off centre.
+    const UNDER: f32 = 2.;
     let picture = div()
         .absolute()
         .inset_0()
-        .rounded_full()
-        .overflow_hidden()
-        .bg(gpui::white())
-        .border_1()
-        .border_color(c(0xffffff, 0.18))
-        .child(gpui::img(image).size_full().rounded_full());
+        // Each sized, not only placed by its edges: an image keeps its own size otherwise.
+        .child(
+            div()
+                .absolute()
+                .top(dp(UNDER))
+                .left(dp(UNDER))
+                .size(dp(size - 2. * UNDER))
+                .rounded_full()
+                .bg(gpui::white()),
+        )
+        .child(
+            gpui::img(image)
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(dp(size))
+                .rounded_full(),
+        )
+        .child(crate::ui::avatar_ring(size));
     let fading = arrived
         .filter(|(at, _)| at.elapsed() < FADE)
         .filter(|_| !crate::system::reduces_motion());

@@ -3375,14 +3375,20 @@ fn photo_image(bytes: Vec<u8>) -> Option<Arc<gpui::Image>> {
 /// The signed-in account's avatar: its profile photo, or its initial.
 fn me_avatar(photo: Option<&Arc<gpui::Image>>, initials: &str, size: f32) -> AnyElement {
     match photo {
+        // The photo full size, the hairline over it (`ui::avatar_ring`), so it stays centred.
         Some(photo) => div()
+            .relative()
             .flex_none()
             .size(dp(size))
-            .rounded_full()
-            .overflow_hidden()
-            .border_1()
-            .border_color(c(0xffffff, 0.18))
-            .child(gpui::img(photo.clone()).size_full().rounded_full())
+            .child(
+                gpui::img(photo.clone())
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size(dp(size))
+                    .rounded_full(),
+            )
+            .child(crate::ui::avatar_ring(size))
             .into_any_element(),
         None => avatar(Tone::Graphite, initials, size).into_any_element(),
     }

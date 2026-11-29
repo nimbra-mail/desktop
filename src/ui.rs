@@ -129,6 +129,21 @@ pub fn avatar(tone: Tone, initials: &str, size: f32) -> Div {
         .child(initials.to_string())
 }
 
+/// The hairline on an avatar's edge, as a ring to lay over a picture of `size` points
+/// (the initials' circle has it as its border, `avatar`). A ring rather than a border on
+/// the picture's own box, which would move the picture in by its width at the top and
+/// left, off centre.
+pub fn avatar_ring(size: f32) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size(dp(size))
+        .rounded_full()
+        .border_1()
+        .border_color(c(0xffffff, 0.18))
+}
+
 pub fn pill(t: &Theme, label: &str, dot: Hsla) -> Div {
     div()
         .flex()
