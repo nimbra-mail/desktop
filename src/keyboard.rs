@@ -380,6 +380,9 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
     out
 }
 
+/// Triage's last row: the thread's menu, which is the mouse's, not a key.
+const RIGHT_CLICK: Cap = w("Right-click");
+
 /// The shortcuts sheet (?), one tab each.
 pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
     (
@@ -406,28 +409,37 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("mark-unread")], "Mark unread or read"),
             (&[a("trash")], "Move to trash"),
             (&[a("undo")], "Undo"),
+            (&[a("select-all")], "Select all"),
             (&[a("focus-search")], "Search"),
             (&[a("toggle-original")], "Original formatting or reader"),
-            (&[a("full-view")], "Read in full view"),
-            (&[k("esc")], "Back to the list"),
+            (&[RIGHT_CLICK], "More actions"),
         ],
     ),
     (
         "Write",
         &[
             (&[a("compose")], "New message"),
-            (&[a("reply")], "Reply"),
-            (&[a("reply-all")], "Reply all"),
+            (&[a("reply"), w("/"), a("reply-all")], "Reply / reply all"),
             (&[a("forward-message")], "Forward"),
+            (&[a("undo")], "Undo send"),
+            (&[a("send-scheduled-now")], "Send a scheduled message now"),
+        ],
+    ),
+    (
+        "Compose",
+        &[
             (&[a("send")], "Send"),
+            (&[a("send-later")], "Send later"),
+            (&[a("save-draft")], "Save draft"),
+            (&[a("attach-files")], "Attach files"),
+            (&[k("⇥"), w("/"), k("⇧⇥")], "Next / previous field"),
             (&[a("full-compose")], "Full-page composer"),
             (
                 &[a("bold"), a("italic"), a("underline")],
                 "Bold, italic, underline",
             ),
-            (&[a("link")], "Add a link (in a message)"),
+            (&[a("link")], "Add a link"),
             (&[a("paste-plain")], "Paste without formatting"),
-            (&[a("undo")], "Undo send"),
         ],
     ),
     (
@@ -441,17 +453,26 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 &[a("print"), w("/"), a("print-message")],
                 "Print the conversation / message",
             ),
-            (&[a("settings")], "Settings"),
             (
-                &[a("close-window")],
-                "Close the window (Nimbra keeps checking mail)",
+                &[k("⌘="), w("/"), k("⌘-"), w("/"), k("⌘0")],
+                "Zoom in / out / actual size",
+            ),
+            (
+                &[a("full-view"), w("/"), k("esc")],
+                "Read in full view / back to the list",
+            ),
+            (
+                &[a("settings"), w("/"), a("shortcuts")],
+                "Settings / these shortcuts",
+            ),
+            (
+                &[a("close-window"), w("/"), k("⌘Q")],
+                "Close the window / quit",
             ),
             (
                 &[a("minimise"), w("/"), a("hide-app")],
                 "Minimise / hide Nimbra",
             ),
-            (&[k("⌘Q")], "Quit"),
-            (&[a("shortcuts")], "These shortcuts"),
         ],
     ),
 ];
@@ -684,12 +705,16 @@ mod tests {
 
     #[test]
     fn every_tab_has_rows_and_each_row_a_key() {
-        assert_eq!(SHORTCUT_TABS.len(), 4);
+        let names: Vec<&str> = SHORTCUT_TABS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["Move", "Triage", "Write", "Compose", "Window"]);
         for (name, rows) in SHORTCUT_TABS {
             assert!(!rows.is_empty(), "{name}");
+            // The window is as tall as the tallest tab: ten rows at most.
+            assert!(rows.len() <= 10, "{name}");
             for (caps, action) in *rows {
                 assert!(
-                    pieces(caps).iter().any(|p| matches!(p, Piece::Key(_))),
+                    pieces(caps).iter().any(|p| matches!(p, Piece::Key(_)))
+                        || *caps == [RIGHT_CLICK],
                     "{action}"
                 );
                 for cap in *caps {

@@ -19,7 +19,6 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `Home` / `End` (or `⌘↑` / `⌘↓`) | First / last thread, or sidebar row |
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
-| `⌘A` | Pick every thread in the list |
 | `O` | Open the thread in its own window |
 | `Space` / `⇧Space` | Page down / up through the message |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
@@ -37,11 +36,10 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `U` | Mark the open thread as unread, or read again |
 | `⌫`, `⌦` or `⌘⌫` | Move to trash |
 | `Z` or `⌘Z` | Undo the last archive, move or trash (an Undo pill also appears for a few seconds) |
+| `⌘A` | Pick every thread in the list |
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
 | `V` | Switch between the reader view and the email's original formatting |
-| `↵` | Read the open thread in full view |
-| `esc` | Back to the list |
-| Right-click a thread | Mark read or unread, star, mark done, trash, report spam, open in Gmail |
+| Right-click a thread | More actions: mark read or unread, star, mark done, trash, report spam, open in Gmail |
 
 ## Write
 
@@ -50,17 +48,24 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `C` or `⌘N` | New message |
 | `R` / `A` | Reply / reply all to the open thread |
 | `F` | Forward the open thread |
-| `⌘↵` | Send (in the composer) |
-| `⇧⌘↵` | Send later: opens its menu of times and Pick a date (in the composer) |
-| `⌘S` | Save the draft now (in the composer; drafts also save themselves) |
-| `⇧⌘A` | Attach files (in the composer) |
+| `⌘Z` | Undo send, for six seconds after Send |
+| `⇧⌘S` | Send the open scheduled message now (in Scheduled); there `H` changes its time and `⌫` cancels its schedule |
+
+## Compose
+
+The keys for writing, in the composer.
+
+| Key | Action |
+| --- | --- |
+| `⌘↵` | Send |
+| `⇧⌘↵` | Send later: opens its menu of times and Pick a date |
+| `⌘S` | Save the draft now (drafts also save themselves) |
+| `⇧⌘A` | Attach files |
 | `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
 | `⇧⌘F` | Full-page composer on or off |
 | `⌘B` / `⌘I` / `⌘U` | Bold / italic / underline (in the message) |
 | `⌘K` | Add a link (in the message) |
 | `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the message) |
-| `⌘Z` | Undo send, for six seconds after Send |
-| `⇧⌘S` | Send the open scheduled message now (in Scheduled); there `H` changes its time and `⌫` cancels its schedule |
 
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
 `esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` or `Space`,
@@ -75,11 +80,14 @@ and `esc`.
 | `⌘R` or pull the list down | Check for mail |
 | `⇧⌘L` | Switch light and dark |
 | `⌘P` / `⇧⌘P` | Print the conversation / the message you're reading |
+| `⌘=` (or `⌘+`) / `⌘-` / `⌘0` | Zoom in / out / actual size |
+| `↵` | Read the open thread in full view |
+| `esc` | Back to the list |
 | `⌘,` | Settings |
 | `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
 | `⌘M` | Minimise |
 | `⌘H` | Hide Nimbra |
-| `?` | Every shortcut on one sheet (`←` `→` or `1` to `4` switch its tabs, `esc` or `?` closes it) |
+| `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |
 
 ## Always the same
 
