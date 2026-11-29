@@ -763,9 +763,14 @@ impl Nimbra {
         sources: Vec<AvatarSourceSetting>,
         cx: &mut Context<Self>,
     ) {
+        let gravatar_was = self.own_gravatar_on();
         self.settings.set_avatar_sources(&sources);
         self.save_settings(cx);
         self.pictures.reset(&self.settings.avatar_order());
+        // Gravatar also answers for the user's own addresses: asked, or let go of, at once.
+        if self.own_gravatar_on() != gravatar_was {
+            self.reload_photos(cx);
+        }
         cx.notify();
     }
 

@@ -1106,14 +1106,30 @@ impl SettingsWindow {
         // Google's sign-in needs its setup; any other address does not.
         let can_add = true;
         let photos = n.photos.clone();
-        let photo_answer = n.photo_answers.get(&active).copied().filter(|_| connected);
+        let chosen = n.chosen_photos.clone();
+        let picture_error = n.picture_error.clone();
+        let account_hint = n.account_hint.clone();
+        let photo_answers = n.photo_answers.clone();
+        let active_provider = accounts
+            .iter()
+            .find(|a| a.id == active)
+            .map(|a| provider_of(a).0);
+        // A chosen picture answers for the account: nothing to say about the provider's.
+        let photo_answer = n
+            .photo_answers
+            .get(&active)
+            .copied()
+            .filter(|_| connected && !chosen.contains(&active));
         let several = accounts.len() >= 2;
         let default = n.settings.default_account().map(str::to_string);
         // A row about the photo goes under the accounts (see the end).
-        let photo_row = matches!(
-            photo_answer,
-            Some(PhotoAnswer::NotAllowed | PhotoAnswer::Unchecked | PhotoAnswer::None)
-        );
+        let google = matches!(active_provider, Some(Provider::Gmail));
+        let microsoft = matches!(active_provider, Some(Provider::Microsoft));
+        let photo_row = match photo_answer {
+            Some(PhotoAnswer::NotAllowed) => google || microsoft,
+            Some(PhotoAnswer::Unchecked | PhotoAnswer::None) => google,
+            _ => false,
+        };
         let mut rows: Vec<AnyElement> = accounts
             .iter()
             .enumerate()
@@ -1123,6 +1139,23 @@ impl SettingsWindow {
                 let id = account.id.clone();
                 let make_default = account.id.clone();
                 let remove = (account.id.clone(), account.email.clone());
+                let choose_for = account.id.clone();
+                let unchoose_for = account.id.clone();
+                let has_chosen = chosen.contains(&account.id);
+                // A Microsoft sign-in made before Nimbra asked for the profile: signing in
+                // again lets Microsoft share the photo.
+                let photo_refused = provider_of(account).0 == Provider::Microsoft
+                    && !has_chosen
+                    && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
+                let sign_in_for = account.id.clone();
+                let hint = account_hint
+                    .as_ref()
+                    .filter(|(id, _)| *id == account.id)
+                    .map(|(_, hint)| hint.clone());
+                let error = picture_error
+                    .as_ref()
+                    .filter(|(id, _)| *id == account.id)
+                    .map(|(_, error)| error.clone());
                 let initials = account
                     .email
                     .chars()
@@ -1214,6 +1247,38 @@ impl SettingsWindow {
                                     this.owner.update(cx, |n, cx| n.set_default_account(id, cx));
                                 })),
                         )
+                    })
+                    // A picture of the user's own, kept on this Mac and sent nowhere.
+                    .child(
+                        quiet("Choose a picture…")
+                            .id(("choose-picture", i))
+                            .tooltip(tip(t.dark, "Shown for this account in Nimbra only", ""))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let id = choose_for.clone();
+                                this.owner
+                                    .update(cx, |n, cx| n.choose_account_picture(id, cx));
+                            })),
+                    )
+                    .when(photo_refused, |d| {
+                        d.child(
+                            quiet("Sign in again")
+                                .id(("photo-sign-in", i))
+                                .tooltip(tip(t.dark, "To show your Microsoft photo", ""))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let id = sign_in_for.clone();
+                                    this.owner
+                                        .update(cx, |n, cx| n.sign_in_again_for_photo(id, cx));
+                                })),
+                        )
+                    })
+                    .when(has_chosen, |d| {
+                        d.child(quiet("Remove picture").id(("remove-picture", i)).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                let id = unchoose_for.clone();
+                                this.owner
+                                    .update(cx, |n, cx| n.remove_account_picture(id, cx));
+                            }),
+                        ))
                     });
                 let text = div()
                     .flex()
@@ -1239,7 +1304,13 @@ impl SettingsWindow {
                             .when(is_default, |d| d.child(pill(t, "Default", t.violet)))
                             .when(shown, |d| d.child(pill(t, "Shown now", t.mint))),
                     )
-                    .child(details);
+                    .child(details)
+                    .when_some(error, |d, error| {
+                        d.child(div().text_size(dp(12.5)).text_color(t.rose).child(error))
+                    })
+                    .when_some(hint, |d, hint| {
+                        d.child(div().text_size(dp(12.5)).text_color(t.text3).child(hint))
+                    });
                 let rose = t.rose;
                 let ends = div()
                     .flex()
@@ -1347,6 +1418,13 @@ impl SettingsWindow {
                 }))
         };
         match photo_answer {
+            Some(PhotoAnswer::NotAllowed) if microsoft => rows.push(row(
+                t,
+                "Show your Microsoft photo",
+                "Click Sign in again above so Microsoft shares it. Until then, you can choose a picture of your own.",
+                div(),
+            )),
+            _ if !google => {}
             Some(PhotoAnswer::NotAllowed) => rows.push(row(
                 t,
                 "Show your Google photo",

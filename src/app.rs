@@ -256,8 +256,6 @@ const KEYCHAIN_REFUSED: &str = "Nimbra could not read your sign-in from the Keyc
 const KEYCHAIN_WAIT: Duration = Duration::from_secs(8);
 const KEYCHAIN_WAITING: &str = "macOS may be asking for your password or for permission, perhaps behind another window. Nimbra carries on as soon as it has an answer.";
 const QUIT_WOULD_LOSE: &str = "Nimbra can’t keep your unsent mail: it can’t read its Keychain key. Quit again to quit and lose it.";
-/// The store record of an account's profile photo.
-const PHOTO: &str = "profile-photo";
 const STORE_UNAVAILABLE: &str = "Nimbra could not open what it keeps on this Mac. Nothing was deleted. Allow Keychain access and reopen Nimbra.";
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
@@ -830,6 +828,13 @@ pub struct Nimbra {
     photo_answers: HashMap<String, PhotoAnswer>,
     /// The accounts whose photo was asked for this session.
     photos_asked: HashSet<String>,
+    /// The accounts with a picture the user chose (Settings › Accounts › Remove picture).
+    chosen_photos: HashSet<String>,
+    /// Why the picture last chosen for an account (its id) was not taken, shown under it in
+    /// Settings › Accounts.
+    picture_error: Option<(String, SharedString)>,
+    /// What an action on an account (its id) in Settings › Accounts goes on to do elsewhere.
+    account_hint: Option<(String, SharedString)>,
     /// A short message shown at the bottom of the window (errors, hints).
     notice: Option<SharedString>,
     mails: Vec<Mail>,
@@ -1239,6 +1244,9 @@ impl Nimbra {
             pictures: pictures::Pictures::new(picture_lookup, Some(wake_pictures)),
             photo_answers: HashMap::new(),
             photos_asked: HashSet::new(),
+            chosen_photos: HashSet::new(),
+            picture_error: None,
+            account_hint: None,
             notice: None,
             done: vec![zero; mails.len()],
             history: if zero {

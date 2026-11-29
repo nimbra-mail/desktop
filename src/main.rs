@@ -171,7 +171,7 @@ fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
 }
 
 /// Shows the main window again (Dock icon click while it is hidden).
-fn show_main_window(cx: &mut App) {
+pub(crate) fn show_main_window(cx: &mut App) {
     if let Some(handle) = MAIN_WINDOW.with(|main| main.get()) {
         handle
             .update(cx, |_, window, _| blur::set_visible(window, true))

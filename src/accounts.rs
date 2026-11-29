@@ -768,48 +768,61 @@ impl Nimbra {
         self.save_settings(cx);
     }
 
-    /// An account's profile photo: the copy kept on this Mac first, then Google's current
-    /// one (kept for next time). Once per account per session, shown or not.
+    /// An account's picture: the one shown from what is kept on this Mac first (the one the
+    /// user chose, else the provider's, else its Gravatar while that source is on), then the
+    /// provider's current one, kept for next time (`accounts::refresh_photo`, which also asks
+    /// Gravatar for the account's own address when the provider has none and the source is
+    /// on). Once per account per session, shown or not.
     pub(super) fn load_photo(&mut self, account: String, cx: &mut Context<Self>) {
-        let Some(client) = self.client_for(Some(&account)) else {
-            return;
-        };
-        if !self.photos_asked.insert(account.clone()) {
+        let client = self.client_for(Some(&account));
+        let store = self.store_of(&account);
+        if (client.is_none() && store.is_none()) || !self.photos_asked.insert(account.clone()) {
             return;
         }
-        let store = self.store_of(&account);
+        let gravatar_on = self.own_gravatar_on();
+        let email = self.email_of(&account).unwrap_or_default();
         cx.spawn(async move |this, cx| {
             if let Some(store) = store.clone() {
-                let kept = cx
+                let (shown, chosen) = cx
                     .background_executor()
-                    .spawn(async move { store.load::<Vec<u8>>(PHOTO) })
-                    .await;
-                if let Some(image) = kept.and_then(photo_image) {
-                    this.update(cx, |this, cx| {
-                        if this.keeps(&account) {
-                            this.photos.insert(account.clone(), image);
-                            cx.notify();
-                        }
+                    .spawn(async move {
+                        (
+                            nimbra_core::accounts::shown_photo(&store, gravatar_on),
+                            nimbra_core::accounts::chosen_photo(&store).is_some(),
+                        )
                     })
-                    .ok();
-                }
+                    .await;
+                this.update(cx, |this, cx| {
+                    if !this.keeps(&account) {
+                        return;
+                    }
+                    this.set_chosen(&account, chosen);
+                    match shown.and_then(|(_, bytes)| photo_image(bytes)) {
+                        Some(image) => this.photos.insert(account.clone(), image),
+                        None => this.photos.remove(&account),
+                    };
+                    cx.notify();
+                })
+                .ok();
             }
+            let Some(client) = client else {
+                // Not connected yet: asked again once it is.
+                this.update(cx, |this, _| this.photos_asked.remove(&account))
+                    .ok();
+                return;
+            };
             let fetched = cx
                 .background_executor()
                 .spawn(async move {
-                    let photo = client.profile_photo()?;
-                    if let Some(store) = &store {
-                        match &photo {
-                            mail::Photo::Image(bytes) | mail::Photo::Unchecked(bytes) => {
-                                if store.save(PHOTO, bytes).is_err() {
-                                    eprintln!("nimbra: could not keep the profile photo");
-                                }
-                            }
-                            mail::Photo::NoPhoto => store.remove(PHOTO),
-                            mail::Photo::NotAllowed => {}
-                        }
+                    match &store {
+                        Some(store) => nimbra_core::accounts::refresh_photo(
+                            store,
+                            &*client,
+                            &email,
+                            gravatar_on,
+                        ),
+                        None => client.profile_photo(),
                     }
-                    anyhow::Ok(photo)
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -837,7 +850,149 @@ impl Nimbra {
                 } else if answer == PhotoAnswer::None {
                     this.photos.remove(&account);
                 }
+                // Whatever Settings said was coming has come.
+                if this
+                    .account_hint
+                    .as_ref()
+                    .is_some_and(|(id, _)| *id == account)
+                {
+                    this.account_hint = None;
+                }
                 this.photo_answers.insert(account, answer);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Whether the Gravatar source is on (Settings › Appearance › Profile Pictures), which
+    /// also asks Gravatar for the picture of the user's own addresses.
+    pub(super) fn own_gravatar_on(&self) -> bool {
+        nimbra_core::avatars::enabled(&self.settings.avatar_sources)
+            .contains(&nimbra_core::avatars::Source::Gravatar)
+    }
+
+    /// Notes whether the account has a picture the user chose (Settings › Remove picture).
+    fn set_chosen(&mut self, account: &str, chosen: bool) {
+        if chosen {
+            self.chosen_photos.insert(account.to_string());
+        } else {
+            self.chosen_photos.remove(account);
+        }
+    }
+
+    /// Every account's picture asked for again: the Gravatar source was turned on or off.
+    pub(super) fn reload_photos(&mut self, cx: &mut Context<Self>) {
+        let accounts: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .map(|a| a.id.clone())
+            .collect();
+        for account in accounts {
+            self.photo_answers.remove(&account);
+            self.photos_asked.remove(&account);
+            // What is kept answers first (`shown_photo`), Gravatar's left out once it is off.
+            self.load_photo(account, cx);
+        }
+        cx.notify();
+    }
+
+    /// Settings › Accounts › Choose a picture…: the macOS open panel, for an image file.
+    /// The file is read and checked off the main thread (`accounts::choose_photo`: a PNG,
+    /// JPEG, GIF or WebP of at most 1 MB), kept in the account's encrypted store and never
+    /// sent anywhere. What went wrong is said plainly.
+    pub(super) fn choose_account_picture(&mut self, account: String, cx: &mut Context<Self>) {
+        let Some(store) = self.store_of(&account) else {
+            self.picture_error = Some((
+                account,
+                "Nimbra can’t keep a picture for this account yet. Try again in a moment.".into(),
+            ));
+            cx.notify();
+            return;
+        };
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let chosen =
+                cx.background_executor()
+                    .spawn(async move {
+                        read_picture(&path).and_then(|bytes| keep_picture(&store, bytes))
+                    })
+                    .await;
+            this.update(cx, |this, cx| {
+                if !this.keeps(&account) {
+                    return;
+                }
+                match chosen {
+                    Ok(bytes) => {
+                        this.set_chosen(&account, true);
+                        if let Some(image) = photo_image(bytes) {
+                            this.photos.insert(account.clone(), image);
+                        }
+                        // The chosen picture answers for the account now.
+                        this.photo_answers.insert(account, PhotoAnswer::Theirs);
+                        this.picture_error = None;
+                    }
+                    Err(error) => this.picture_error = Some((account, error.to_string().into())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Settings › Accounts › Sign in again, on a Microsoft account that signed in before
+    /// Nimbra asked for its profile: Microsoft's sign-in again (in the browser, from the main
+    /// window, which comes forward), after which its photo is asked for anew.
+    pub(super) fn sign_in_again_for_photo(&mut self, account: String, cx: &mut Context<Self>) {
+        if !self.is_microsoft(&account) {
+            return;
+        }
+        if account != self.account_id {
+            self.switch_account(account.clone(), cx);
+        }
+        self.photo_answers.remove(&account);
+        self.photos_asked.remove(&account);
+        self.account_hint = Some((
+            account,
+            "Nimbra continues in its main window and your browser.".into(),
+        ));
+        crate::show_main_window(cx);
+        self.sign_in_to_microsoft_again(cx);
+    }
+
+    /// Settings › Accounts › Remove picture: forgets the picture the user chose, and the
+    /// provider's or Gravatar's shows again.
+    pub(super) fn remove_account_picture(&mut self, account: String, cx: &mut Context<Self>) {
+        let Some(store) = self.store_of(&account) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .spawn(async move { nimbra_core::accounts::clear_chosen_photo(&store) })
+                .await;
+            this.update(cx, |this, cx| {
+                if !this.keeps(&account) {
+                    return;
+                }
+                this.chosen_photos.remove(&account);
+                this.picture_error = None;
+                this.photo_answers.remove(&account);
+                this.photos_asked.remove(&account);
+                this.load_photo(account, cx);
                 cx.notify();
             })
             .ok();
@@ -857,6 +1012,7 @@ impl Nimbra {
     /// Forgets an account's photo, as it is signed out.
     pub(super) fn forget_photo(&mut self, account: &str) {
         self.photos.remove(account);
+        self.chosen_photos.remove(account);
         self.photo_answers.remove(account);
         self.photos_asked.remove(account);
     }
@@ -1092,7 +1248,13 @@ impl Nimbra {
     /// the open mailbox again.
     pub(super) fn clear_local_mail(&mut self, cx: &mut Context<Self>) {
         if let Some(store) = &self.store {
+            // The picture the user chose is theirs, not kept mail: written back after the
+            // clear, in the writer's order (as `accounts::clear_kept_mail` does).
+            let chosen = store.load::<serde_json::Value>(nimbra_core::accounts::CHOSEN_PHOTO);
             store.clear_soon();
+            if let Some(chosen) = chosen {
+                store.save_soon(nimbra_core::accounts::CHOSEN_PHOTO, chosen);
+            }
         }
         // The mail database too, through its writer: what is read after it finds it empty.
         if let Some(db) = self.db_of(&self.account_id) {
@@ -1253,5 +1415,51 @@ impl Nimbra {
         error
             .downcast_ref::<mail::SignedOut>()
             .is_some_and(|e| e.account.is_empty() || e.account == self.account_id)
+    }
+}
+
+/// The file the user picked as a picture, read no further than the largest one taken
+/// (`accounts::MAX_CHOSEN_PHOTO`), so a huge file is refused without being read whole.
+fn read_picture(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path)
+        .map_err(|_| anyhow::anyhow!("Nimbra could not open that file. Choose another picture."))?;
+    let mut bytes = Vec::new();
+    file.take(nimbra_core::accounts::MAX_CHOSEN_PHOTO as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| anyhow::anyhow!("Nimbra could not read that file. Choose another picture."))?;
+    Ok(bytes)
+}
+
+/// Keeps a picture the user chose (`accounts::choose_photo`, which checks it), giving its
+/// bytes back to be shown.
+fn keep_picture(store: &crate::store::Store, bytes: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+    nimbra_core::accounts::choose_photo(store, &bytes)?;
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picked_file_is_read_no_further_than_the_largest_picture_taken() {
+        let dir = std::env::temp_dir().join(format!("nimbra-picture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let most = nimbra_core::accounts::MAX_CHOSEN_PHOTO;
+        let small = dir.join("small.png");
+        std::fs::write(&small, b"picture").unwrap();
+        assert_eq!(read_picture(&small).unwrap(), b"picture");
+        // One byte past the most is read, so the engine refuses it as too large.
+        let big = dir.join("big.png");
+        std::fs::write(&big, vec![0u8; most + 4096]).unwrap();
+        assert_eq!(read_picture(&big).unwrap().len(), most + 1);
+        // A file that is not there is said plainly.
+        let error = read_picture(&dir.join("gone.png")).unwrap_err().to_string();
+        assert!(
+            error.starts_with("Nimbra could not open that file."),
+            "{error}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
