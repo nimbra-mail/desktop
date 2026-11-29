@@ -28,6 +28,9 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 | `V` | Switch between the reader view and the email's original formatting |
 | `C` / `R` | Compose a new message / reply to the open thread |
 | `⌘↵` | Send (in the composer) |
+| `⌘⇧↵` | Send later: opens its menu of times and Pick a date (in the composer) |
+| `⌘⇧A` | Attach files (in the composer) |
+| `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
 | `⌘⇧F` | Full-page composer on or off |
 | `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the composer) |
 | `⌫` or `⌘⌫` | Move to trash |
@@ -39,6 +42,9 @@ zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
 | `⌘R` or pull the list down | Check for mail |
 | `⌘P` / `⌘⇧P` | Print the conversation / the message you're reading |
 | Right-click a thread | Mark read or unread, star, mark done, trash, report spam, open in Gmail |
+
+Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
+`esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` and `esc`.
 
 Shortcuts with a bare letter (E, R, S…) work in the list and the reading pane, not while you're typing in a field.
 The menu bar has the same actions under Message, without the single-letter shortcuts, so they never fire while you
