@@ -154,6 +154,10 @@ impl Nimbra {
         clicks: usize,
         cx: &mut Context<Self>,
     ) {
+        // A draft being saved does not open until its save is answered.
+        if self.mails.get(i).is_some_and(|m| self.draft_saving(m)) {
+            return;
+        }
         // A row chosen: a thread asked for earlier does not take over when it is listed.
         self.open_when_listed = None;
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
@@ -206,9 +210,7 @@ impl Nimbra {
             return;
         }
         for &index in &targets {
-            if self.mails[index].unread {
-                self.adjust_counts(index, Self::count_change(change));
-            }
+            self.recount(index, change);
             self.done[index] = true;
             self.history.push(index);
             if let Some(id) = self.mails[index].id.clone() {
@@ -323,9 +325,7 @@ impl Nimbra {
                 // here, its inbox's unread count going down at once as Done's does.
                 let inbox = self.mails[index].labels.iter().any(|l| l == "INBOX");
                 if inbox {
-                    if self.mails[index].unread {
-                        self.adjust_counts(index, Self::count_change(mail::Change::Archive));
-                    }
+                    self.recount(index, mail::Change::Archive);
                     self.mails[index].labels.retain(|l| l != "INBOX");
                     self.sync(index, mail::Change::Archive, false, cx);
                 }
@@ -379,10 +379,8 @@ impl Nimbra {
             match row {
                 Some(index) => {
                     if !self.mails[index].labels.iter().any(|l| l == "INBOX") {
+                        self.recount(index, mail::Change::Unarchive);
                         self.mails[index].labels.push("INBOX".into());
-                        if self.mails[index].unread {
-                            self.adjust_counts(index, -Self::count_change(mail::Change::Archive));
-                        }
                     }
                     self.sync(index, mail::Change::Unarchive, false, cx);
                 }
@@ -767,6 +765,7 @@ impl Nimbra {
             cx.notify();
             return false;
         };
+        self.recount_mail(mail, change);
         self.reflect(account, mail, change);
         let removed = matches!(
             change,
@@ -816,48 +815,52 @@ impl Nimbra {
         }
     }
 
-    /// Moves the sidebar's unread counts (and the Dock badge) at once, before Gmail's own
-    /// numbers come back with the next sync. `delta` is +1 or -1 for one unread thread.
-    fn adjust_counts(&mut self, index: usize, delta: i32) {
-        let Some(mail) = self.mails.get(index) else {
-            return;
-        };
-        let inbox = mail.labels.iter().any(|l| l == "INBOX")
-            || (mail.labels.is_empty() && inbox_like(self.mailbox));
-        if !inbox {
-            return;
-        }
-        // `counts` are the shown account's; the others have their inbox's number, and the
-        // counts their last listing in every account's mailboxes found.
-        if let Some(other) = mail.account.as_deref().filter(|a| *a != self.account_id) {
-            if let Some(unread) = self.account_unread.get_mut(other) {
-                *unread = (*unread as i32 + delta).max(0) as u32;
-            }
-            if let Some(counts) = self.account_counts.get_mut(other) {
-                for id in mail.labels.iter().filter(|l| *l != "INBOX") {
-                    if let Some((unread, _)) = counts.get_mut(id) {
-                        *unread = (*unread as i32 + delta).max(0) as u32;
-                    }
-                }
-            }
-            return;
-        }
-        let mut ids: Vec<String> = mail.labels.clone();
-        if !ids.iter().any(|l| l == "INBOX") {
-            ids.push("INBOX".into());
-        }
-        for id in ids {
-            if let Some((unread, _)) = self.counts.get_mut(&id) {
-                *unread = (*unread as i32 + delta).max(0) as u32;
-            }
+    /// Moves the sidebar's counts (and the Dock badge) at once for `change` to the thread in
+    /// this row, as its row moves, before Gmail's own numbers come back with the next check.
+    /// Called before the row itself changes.
+    pub(super) fn recount(&mut self, index: usize, change: mail::Change) {
+        if let Some(mail) = self.mails.get(index).cloned() {
+            self.recount_mail(&mail, change);
         }
     }
 
-    /// How a change moves an unread thread's inbox counts: leaving the inbox takes it off.
-    fn count_change(change: mail::Change) -> i32 {
-        match change {
-            mail::Change::Archive | mail::Change::Trash | mail::Change::Spam => -1,
-            _ => 0,
+    /// The same for a thread by its row's copy, listed or not (a message window's).
+    pub(super) fn recount_mail(&mut self, mail: &Mail, change: mail::Change) {
+        let inbox = mail.labels.iter().any(|l| l == "INBOX")
+            || (mail.labels.is_empty() && inbox_like(self.mailbox));
+        let mut labels = mail.labels.clone();
+        // Every row in Drafts is a draft, whatever its labels say.
+        if self.mailbox.base() == View::Drafts && !labels.iter().any(|l| l == "DRAFT") {
+            labels.push("DRAFT".into());
+        }
+        let moves = crate::tally::moves(&labels, mail.unread, inbox, change);
+        let account = self.account_of(mail).to_string();
+        self.shift_counts(&account, &moves);
+    }
+
+    /// Moves `account`'s counts by (label id, unread, total), in every place they are kept:
+    /// `counts` for the account shown, the others' inbox number and the counts their last
+    /// listing in every account's mailboxes found. A count asked for before this is older.
+    pub(super) fn shift_counts(&mut self, account: &str, moves: &[(String, i32, i32)]) {
+        if moves.is_empty() {
+            return;
+        }
+        self.tally.touch(account);
+        if account == self.account_id {
+            for (label, unread, total) in moves {
+                crate::tally::shift(&mut self.counts, label, *unread, *total);
+            }
+            return;
+        }
+        if let Some(count) = self.account_unread.get_mut(account) {
+            for (_, unread, _) in moves.iter().filter(|(label, _, _)| label == "INBOX") {
+                *count = count.saturating_add_signed(*unread);
+            }
+        }
+        if let Some(counts) = self.account_counts.get_mut(account) {
+            for (label, unread, total) in moves {
+                crate::tally::shift(counts, label, *unread, *total);
+            }
         }
     }
 
@@ -871,13 +874,13 @@ impl Nimbra {
             };
         }
         if self.visible().contains(&index) && self.mails[index].unread != unread {
-            self.mails[index].unread = unread;
-            self.adjust_counts(index, if unread { 1 } else { -1 });
             let change = if unread {
                 mail::Change::MarkUnread
             } else {
                 mail::Change::MarkRead
             };
+            self.recount(index, change);
+            self.mails[index].unread = unread;
             self.sync(index, change, false, cx);
         }
         cx.notify();
@@ -996,9 +999,7 @@ impl Nimbra {
             if !mail.labels.iter().any(|l| l == "INBOX") {
                 continue;
             }
-            if mail.unread {
-                self.adjust_counts(index, Self::count_change(mail::Change::Archive));
-            }
+            self.recount(index, mail::Change::Archive);
             self.mails[index].labels.retain(|l| l != "INBOX");
             self.sync(index, mail::Change::Archive, false, cx);
             any = true;
@@ -1112,9 +1113,7 @@ impl Nimbra {
     /// Takes one thread off the list and sends the change. Opens nothing.
     fn remove_row(&mut self, index: usize, change: mail::Change, cx: &mut Context<Self>) {
         let visible = self.visible();
-        if self.mails[index].unread {
-            self.adjust_counts(index, Self::count_change(change));
-        }
+        self.recount(index, change);
         self.done[index] = true;
         self.history.push(index);
         self.history_groups.push(1);
@@ -1220,9 +1219,6 @@ impl Nimbra {
             .as_ref()
             .and_then(|id| self.removed_by.remove(id))
             .unwrap_or(mail::Change::Archive);
-        if self.mails[index].unread {
-            self.adjust_counts(index, -Self::count_change(change));
-        }
         // Undoing a snooze cancels it.
         self.forget_snoozes(&[index]);
         // The label it was moved to comes off first: going back to its mailbox (`sync`
@@ -1243,7 +1239,9 @@ impl Nimbra {
                     .detach();
             }
         }
+        // Counted back once the label it was moved to is off again, as it was before.
         if let Some(inverse) = change.inverse() {
+            self.recount(index, inverse);
             self.sync(index, inverse, false, cx);
         }
     }

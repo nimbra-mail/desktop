@@ -518,6 +518,7 @@ impl Nimbra {
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let depth = self.listed().len().clamp(listing::PAGE, 500);
         let generation = self.account_gen;
+        let stamp = self.tally.stamp();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
@@ -575,10 +576,7 @@ impl Nimbra {
                             Some(next) => this.next_pages.insert(view, next),
                             None => this.next_pages.remove(&view),
                         };
-                        if !counts.is_empty() {
-                            this.counts = counts;
-                            this.counted = Some(asked);
-                        }
+                        this.take_counts(counts, stamp, asked);
                         if let Some(labels) = labels {
                             this.labels = labels;
                         }

@@ -791,6 +791,10 @@ impl Nimbra {
         let Some(mail) = self.mails.get_mut(index) else {
             return;
         };
+        // An unread thread in the inbox counts in its labels' unread counts.
+        let counted = !mail.labels.contains(&label_id)
+            && mail.unread
+            && mail.labels.iter().any(|l| l == "INBOX");
         if !mail.labels.contains(&label_id) {
             mail.labels.push(label_id.clone());
         }
@@ -801,6 +805,9 @@ impl Nimbra {
             self.account_of(&self.mails[index]).to_string(),
             self.mails[index].clone(),
         );
+        if counted {
+            self.shift_counts(&account, &[(label_id.clone(), 1, 0)]);
+        }
         if account == self.account_id
             && let Some(position) = self.labels.iter().position(|l| l.id == label_id)
         {

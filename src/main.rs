@@ -35,6 +35,7 @@ mod system;
     )
 )]
 mod system_contacts;
+mod tally;
 mod theme;
 mod toast;
 mod tooltip;

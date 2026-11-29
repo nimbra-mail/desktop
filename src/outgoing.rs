@@ -365,8 +365,21 @@ impl Nimbra {
             Ok(()) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
                 if let Some(at) = parked {
-                    self.parked.remove(at);
+                    let (_, composer) = self.parked.remove(at);
+                    // Sent from a draft: it is out of Drafts, as is its count.
+                    if composer.draft_id.is_some()
+                        && let Some(id) = composer.listed_as.clone()
+                    {
+                        let account = composer.account.clone();
+                        self.show_draft_row(account.clone(), &id, false, cx);
+                        let account = account.unwrap_or_else(|| self.account_id.clone());
+                        if let Some(deleted) = self.hidden_drafts.get_mut(&(id, account)) {
+                            *deleted = true;
+                        }
+                    }
                 }
+                // A count asked for while it was on its way may still have its draft.
+                self.tally.touch(&job.account);
                 match serial {
                     // Its sending pill says it, if it's still there.
                     Some(_) if self.show_sent(cx) => {}
@@ -395,6 +408,7 @@ impl Nimbra {
         let room = parked.is_some() && self.compose.is_none();
         if self.shown_signed_out(&error) {
             self.compose = None;
+            self.composer_gone(cx);
             self.fail(error, cx);
         } else if offline && !unsure && (shown || !room) {
             if let Some(at) = parked {
@@ -811,6 +825,7 @@ impl Nimbra {
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        self.composer_gone(cx);
         composer.suggest = None;
         composer.after_save = Some(After::Schedule(at));
         let (serial, saving) = (composer.serial, composer.saving);
@@ -1023,6 +1038,7 @@ impl Nimbra {
         if demo {
             // Sample data: nothing leaves this computer.
             self.compose = None;
+            self.composer_gone(cx);
             self.pending_focus = Some(self.focus.clone());
             self.notice = Some("Sample mode: the message was not sent anywhere.".into());
             cx.notify();
@@ -1048,6 +1064,7 @@ impl Nimbra {
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        self.composer_gone(cx);
         self.sends.push(job.clone());
         cx.background_executor()
             .spawn(async move { job.keep_asking() })

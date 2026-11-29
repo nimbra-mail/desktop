@@ -536,6 +536,8 @@ impl Nimbra {
             SharedString::default()
         };
 
+        // Its draft being saved: dimmed, and it does not open until the save is answered.
+        let saving = self.draft_saving(m);
         div()
             .id(("row", row_id(m, self.account_of(m))))
             .group("row")
@@ -550,7 +552,12 @@ impl Nimbra {
             .px(dp(ROW_PAD))
             .py(dp(12.))
             .rounded(dp(12.))
-            .cursor_pointer()
+            .when(!saving, |d| d.cursor_pointer())
+            .when(saving, |d| {
+                d.cursor_default()
+                    .opacity(crate::theme::DISABLED)
+                    .tooltip(crate::ui::tip(t.dark, "Saving to Drafts", ""))
+            })
             .when(selected || picked, |d| d.bg(t.selected))
             // Drawn over the row rather than as its border, which would take up space and
             // make the row (and those below it) jump.

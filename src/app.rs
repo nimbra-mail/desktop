@@ -362,6 +362,9 @@ pub struct Nimbra {
     /// Each account's next page in every account's mailboxes (All inboxes is one), by
     /// mailbox and then account.
     all_next: HashMap<View, HashMap<String, String>>,
+    /// The accounts the last listing of each of every account's mailboxes reached: with no
+    /// next page, theirs is listed whole there, and counted from it (`count_listed`).
+    every_reached: HashMap<View, HashSet<String>>,
     /// Every account's labels, one per name: what every account's `View::Label(i)` is.
     every_labels: Vec<nimbra_core::listing::NamedLabel>,
     /// The other accounts' labels, as their stores last kept them (`refresh_every_labels`),
@@ -433,6 +436,13 @@ pub struct Nimbra {
     /// Rows of discarded drafts, hidden through every listing (`install`) until a listing
     /// after their delete (`true` once it went through) no longer has them.
     hidden_drafts: HashMap<ThreadKey, bool>,
+    /// Drafts saved here this session, by the row (thread id, account) Drafts lists each in
+    /// now: their draft ids, which stay the same across saves, so their rows are opened by
+    /// id (`prefetch_draft`) rather than looked for in Drafts by a thread just changed.
+    saved_drafts: HashMap<ThreadKey, String>,
+    /// Rows a change here took out of the lists kept for a return (`reflect`), for Undo
+    /// to put back, by (thread id, account).
+    pruned: HashMap<ThreadKey, Vec<(View, Mail)>>,
     /// The latest messages folded in their conversations: thread, account, Message-ID.
     latest_folded: std::collections::HashSet<(String, String, String)>,
     /// The height of an open earlier message as last laid out, by thread and place.
@@ -895,6 +905,8 @@ pub struct Nimbra {
     counted: Option<Asked>,
     /// How often the change feeds have brought something.
     feed_changes: u64,
+    /// When each account's sidebar counts were last changed here: older answers are dropped.
+    tally: crate::tally::Tally,
     /// The open mailbox has to be brought up to date from the shown account's change feed,
     /// and that has not been done yet: it was busy loading, a message was being written, or
     /// the account was only just opened. Kept until it is done, so no new mail is left out.
@@ -1011,6 +1023,7 @@ impl Nimbra {
             all_inboxes_saved_empty: false,
             all_inboxes_reached: false,
             all_next: HashMap::new(),
+            every_reached: HashMap::new(),
             shifted: HashSet::new(),
             other_stores: HashMap::new(),
             dbs: HashMap::new(),
@@ -1190,6 +1203,8 @@ impl Nimbra {
             draft_wanted: None,
             closed_drafts: Vec::new(),
             hidden_drafts: HashMap::new(),
+            saved_drafts: HashMap::new(),
+            pruned: HashMap::new(),
             latest_folded: Default::default(),
             fold_heights: Default::default(),
             fold_line: std::rc::Rc::new(std::cell::Cell::new(53.)),
@@ -1301,6 +1316,7 @@ impl Nimbra {
             checked: HashMap::new(),
             counted: None,
             feed_changes: 0,
+            tally: crate::tally::Tally::default(),
             sync_owed: false,
             paged: HashSet::new(),
             finder_scroll: gpui::ScrollHandle::new(),
@@ -1442,6 +1458,7 @@ impl Nimbra {
             this.edit_draft(
                 mail::Draft {
                     id: "sample".into(),
+                    thread_id: String::new(),
                     to: "mira@example.com".into(),
                     cc: String::new(),
                     bcc: String::new(),

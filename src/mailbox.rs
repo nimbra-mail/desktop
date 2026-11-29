@@ -276,9 +276,22 @@ impl Nimbra {
         // With what was changed here since it was kept (`pending`).
         if let Some(mails) = known.as_mut() {
             let shown = self.account_id.clone();
-            self.pending.apply(view, &shown, mails, false, true, |m| {
-                m.account.clone().unwrap_or_else(|| shown.clone())
-            });
+            self.pending.apply(
+                view,
+                &shown,
+                mails,
+                false,
+                |_| false,
+                |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+            );
+            // Discarded drafts, until a listing no longer has them.
+            if !self.hidden_drafts.is_empty() {
+                mails.retain(|m| {
+                    let account = m.account.clone().unwrap_or_else(|| shown.clone());
+                    m.id.clone()
+                        .is_none_or(|id| !self.hidden_drafts.contains_key(&(id, account)))
+                });
+            }
         }
         if let Some(mails) = &known {
             self.cache.insert(view, mails.clone());
@@ -561,6 +574,7 @@ impl Nimbra {
         self.all_inboxes_whole = false;
         self.all_inboxes_reached = false;
         self.all_next.clear();
+        self.every_reached.clear();
         self.shifted.clear();
     }
 
@@ -612,6 +626,7 @@ impl Nimbra {
         cx.notify();
         let count_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let generation = self.account_gen;
+        let stamp = self.tally.stamp();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let synced = listing::sync(
@@ -653,9 +668,8 @@ impl Nimbra {
                                 this.next_pages.insert(view, next);
                             }
                         }
-                        if let Some(counts) = counts.filter(|c| !c.is_empty()) {
-                            this.counts = counts;
-                            this.counted = Some(asked);
+                        if let Some(counts) = counts {
+                            this.take_counts(counts, stamp, asked);
                         }
                         // Count only; never log subjects or addresses.
                         eprintln!(
@@ -976,7 +990,14 @@ impl Nimbra {
                     }
                     this.account = saved.account.into();
                     this.me_initials = saved.initials.into();
-                    this.counts = saved.counts;
+                    // What is saved only fills in: what was counted this session is newer,
+                    // here or while another account was shown.
+                    if this.counts.is_empty() {
+                        this.counts = saved.counts;
+                    }
+                    if let Some(newer) = this.account_counts.get(&this.account_id) {
+                        this.counts.extend(newer.clone());
+                    }
                     this.labels = saved.labels;
                     this.synced_to = saved.synced_to;
                 }
@@ -985,10 +1006,14 @@ impl Nimbra {
                 this.refresh_labels(true, cx);
                 if let Some(mut mails) = mails {
                     let shown = this.account_id.clone();
-                    this.pending
-                        .apply(view, &shown, &mut mails, false, true, |m| {
-                            m.account.clone().unwrap_or_else(|| shown.clone())
-                        });
+                    this.pending.apply(
+                        view,
+                        &shown,
+                        &mut mails,
+                        false,
+                        |_| false,
+                        |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+                    );
                     if mails.is_empty() {
                         // Known to be empty, so checking it again needs no loading screen.
                         this.cache.insert(view, Vec::new());
@@ -1272,9 +1297,14 @@ impl Nimbra {
             .collect();
         for view in kept {
             if let Some(list) = self.cache.get_mut(&view) {
-                self.pending.apply(view, &shown, list, false, true, |m| {
-                    m.account.clone().unwrap_or_else(|| shown.clone())
-                });
+                self.pending.apply(
+                    view,
+                    &shown,
+                    list,
+                    false,
+                    |_| false,
+                    |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+                );
             }
         }
         let here = inbox_like(self.mailbox) && (self.mailbox.is_every() || account == shown);
@@ -1282,10 +1312,14 @@ impl Nimbra {
             return;
         }
         let mut fresh = self.listed();
-        self.pending
-            .apply(self.mailbox, &shown, &mut fresh, false, true, |m| {
-                m.account.clone().unwrap_or_else(|| shown.clone())
-            });
+        self.pending.apply(
+            self.mailbox,
+            &shown,
+            &mut fresh,
+            false,
+            |_| false,
+            |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+        );
         // Put in as a listing would be, without counting as one: what is kept in `pending`
         // stays until Gmail's own listing agrees, and a notice on screen stays up. A
         // thread asked for stays asked for.
@@ -1365,6 +1399,7 @@ impl Nimbra {
             self.mails[index].unread = true;
             self.mails[index].labels = mail.labels.clone();
         }
+        self.tally.touch(account);
         if account == shown {
             counted(&mut self.counts);
         } else {
@@ -1644,6 +1679,7 @@ impl Nimbra {
                             )
                         })
                         .unwrap_or_default();
+                    let stamp = this.update(cx, |this, _| this.tally.stamp()).unwrap_or(0);
                     let checked = cx
                         .background_executor()
                         .spawn(async move {
@@ -1701,7 +1737,10 @@ impl Nimbra {
                         if !this.others.contains_key(&id) {
                             return;
                         }
-                        this.account_unread.insert(id.clone(), unread);
+                        // Not over a change made here since it was asked.
+                        if this.tally.fresh(&id, stamp) {
+                            this.account_unread.insert(id.clone(), unread);
+                        }
                         if !woken.is_empty() {
                             // Its store's list changed: the chips and Snoozed follow it.
                             this.reread_snoozed_of(id.clone(), cx);
@@ -1802,6 +1841,7 @@ impl Nimbra {
         // A label is only known to hold by its id.
         let syncs = view.syncs(label_id.as_deref());
         let generation = self.account_gen;
+        let stamp = self.tally.stamp();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let page = listing::first_page(
@@ -1852,10 +1892,7 @@ impl Nimbra {
                         if syncs {
                             this.synced_to.insert(this.record_for(view), history_id);
                         }
-                        if !counts.is_empty() {
-                            this.counts = counts;
-                            this.counted = Some(asked);
-                        }
+                        this.take_counts(counts, stamp, asked);
                         if let Some(labels) = labels {
                             this.labels = labels;
                         }
@@ -2025,6 +2062,7 @@ impl Nimbra {
             view,
             check,
             seen,
+            stamp: self.tally.stamp(),
             generation,
             asked: accounts.len(),
             answered: 0,
@@ -2119,13 +2157,29 @@ impl Nimbra {
             return false;
         }
         let mut parts = Vec::new();
+        if !listing.listed {
+            self.every_reached.remove(&view);
+        }
         for (id, result) in results {
             listing.answered += 1;
+            if result.is_ok() {
+                self.every_reached
+                    .entry(view)
+                    .or_default()
+                    .insert(id.clone());
+            }
             parts.push((
                 id.clone(),
                 result.map(|(part, counts)| {
-                    if id != self.account_id {
-                        self.account_counts.insert(id.clone(), counts);
+                    // Not over a change made here since it was asked.
+                    if self.tally.fresh(&id, listing.stamp) {
+                        crate::tally::keep(
+                            &self.account_id,
+                            &id,
+                            counts,
+                            &mut self.counts,
+                            &mut self.account_counts,
+                        );
                     }
                     part
                 }),
@@ -2161,7 +2215,12 @@ impl Nimbra {
         }
         let inbox = view == View::ALL_INBOXES;
         if inbox {
-            self.account_unread.extend(unread);
+            let stamp = listing.stamp;
+            let fresh: Vec<_> = unread
+                .into_iter()
+                .filter(|(id, _)| self.tally.fresh(id, stamp))
+                .collect();
+            self.account_unread.extend(fresh);
             self.all_inboxes_reached =
                 listing.failed == 0 && listing.asked >= self.settings.accounts.len();
         }
@@ -2253,6 +2312,80 @@ impl Nimbra {
         }
     }
 
+    /// The account shown's sidebar counts as the server has them, asked for at `stamp`
+    /// (`Tally::stamp`): dropped if a change made here since is not in them, so they are
+    /// asked for again with the next check.
+    pub(super) fn take_counts(&mut self, counts: crate::tally::Counts, stamp: u64, asked: Asked) {
+        if counts.is_empty() || !self.tally.fresh(&self.account_id, stamp) {
+            return;
+        }
+        self.counts = counts;
+        self.counted = Some(asked);
+        // A mailbox on screen listed whole says better than the server's count of it.
+        self.count_listed();
+    }
+
+    /// The open mailbox, when it is listed whole (every row in, no next page), gives its
+    /// own sidebar count: Drafts its rows, the inbox, its tabs and the labels their unread
+    /// rows in the inbox. Under every account's mailbox, each account listed whole gives
+    /// its own. The server's count is for what changed elsewhere, and comes later.
+    pub(super) fn count_listed(&mut self) {
+        let view = self.mailbox;
+        if self.status != Status::Ready || !self.query.is_empty() || self.is_demo() {
+            return;
+        }
+        let label_id = match view.base() {
+            View::Label(index) if !view.is_every() => {
+                self.labels.get(index).map(|label| label.id.clone())
+            }
+            _ => None,
+        };
+        let Some((label, total)) = listing::count_of(view, label_id.as_deref()) else {
+            return;
+        };
+        let in_inbox = matches!(view.base(), View::Label(_));
+        // The accounts listed whole here.
+        let whole: Vec<String> = if view.is_every() {
+            let more = self.all_next.get(&view);
+            self.every_reached
+                .get(&view)
+                .into_iter()
+                .flatten()
+                .filter(|account| more.is_none_or(|pages| !pages.contains_key(*account)))
+                .cloned()
+                .collect()
+        } else if self.paged.contains(&view) && !self.next_pages.contains_key(&view) {
+            vec![self.account_id.clone()]
+        } else {
+            Vec::new()
+        };
+        let visible = self.visible();
+        let found: Vec<(String, u32)> = whole
+            .into_iter()
+            .map(|account| {
+                let rows = visible
+                    .iter()
+                    .map(|&i| &self.mails[i])
+                    .filter(|m| self.account_of(m) == account);
+                let value = crate::tally::listed(rows, total, in_inbox);
+                (account, value)
+            })
+            .collect();
+        for (account, value) in found {
+            let changed = if account == self.account_id {
+                crate::tally::set(&mut self.counts, &label, total, value)
+            } else if label == "INBOX" {
+                self.account_unread.insert(account.clone(), value) != Some(value)
+            } else {
+                let counts = self.account_counts.entry(account.clone()).or_default();
+                crate::tally::set(counts, &label, total, value)
+            };
+            if changed {
+                self.tally.touch(&account);
+            }
+        }
+    }
+
     /// The labels every account's mailboxes are counted by in the sidebar: the system ones
     /// with a count (see `listing::count_of`).
     fn every_count_ids(&self) -> Vec<String> {
@@ -2341,6 +2474,14 @@ impl Nimbra {
         {
             self.draft_wanted = None;
         }
+        let Some(mail) = self.mails.get(self.selected) else {
+            return;
+        };
+        // A draft being saved is not asked for until its save is answered
+        // (`composer_saved` opens it then): what Gmail lists for it is about to change.
+        if self.draft_saving(mail) {
+            return;
+        }
         if self.mailbox.base() == View::Drafts && !self.is_demo() {
             self.prefetch_draft(self.selected, cx);
         }
@@ -2413,7 +2554,17 @@ impl Nimbra {
                 if !draft && let Some(row) = kept() {
                     return Ok(Opened::Kept(Box::new(row)));
                 }
-                match client.thread(&thread_id) {
+                // A draft just saved has a new message: asked for once more if not found.
+                let fetched = if draft {
+                    super::composer::once_more(
+                        || client.thread(&thread_id),
+                        mail::is_gone,
+                        || std::thread::sleep(std::time::Duration::from_millis(1500)),
+                    )
+                } else {
+                    client.thread(&thread_id)
+                };
+                match fetched {
                     Ok(messages) => Ok(Opened::Fetched(messages)),
                     // Offline: the kept copy is better than nothing.
                     Err(error) => match kept().filter(|_| draft) {
@@ -2487,6 +2638,8 @@ impl Nimbra {
             && let Some(id) = self.mails.get(index).and_then(|m| m.id.clone())
             && super::composer::made_up(&id)
         {
+            let account = self.account_of(&self.mails[index]).to_string();
+            self.pending.remove(View::Drafts, &account, &id);
             self.trash_made_up(&id, cx);
             return;
         }
@@ -2530,22 +2683,45 @@ impl Nimbra {
             }
         }
         let pending = &mut self.pending;
-        let (into, out_of): (&[View], &[View]) = match change {
-            Star => (&[View::Starred], &[]),
-            Unstar => (&[], &[View::Starred]),
-            Archive => (&[View::Done], &[View::Inbox]),
-            Unarchive => (&[View::Inbox], &[View::Done]),
-            Trash => (&[View::Trash], &[View::Inbox, View::Starred, View::Done]),
-            Untrash => (&[], &[View::Trash]),
-            Spam => (&[View::Spam], &[View::Inbox, View::Starred, View::Done]),
-            NotSpam => (&[View::Inbox], &[View::Spam]),
-            MarkRead | MarkUnread => (&[], &[]),
-        };
+        let (into, out_of) = reflected(change);
         for &view in into {
             pending.add(view, account, &now);
         }
         for &view in out_of {
             pending.remove(view, account, &thread);
+        }
+        // Undone (or put back): no longer kept out of where the change it undoes took it
+        // from, so those lists show it again as they list it.
+        if let Some(undone) = change.inverse() {
+            let (_, left) = reflected(undone);
+            for &view in left.iter().filter(|view| !into.contains(view)) {
+                pending.forget(view, account, &thread);
+            }
+        }
+        // Out of the lists kept for a return at once, not only when one is shown: a listing
+        // of one of them can agree with the change (and end it in `pending`) before another
+        // is shown from memory. Undo puts it back in them.
+        let key = (thread.clone(), account.to_string());
+        if matches!(change, Untrash | NotSpam | Unarchive) {
+            if let Some(taken) = self.pruned.remove(&key) {
+                crate::pending::put_back(&mut self.cache, taken);
+            }
+        } else if !out_of.is_empty() {
+            let taken = crate::pending::prune(
+                &mut self.cache,
+                out_of,
+                self.mailbox,
+                &shown,
+                account,
+                &thread,
+            );
+            if !taken.is_empty() {
+                // Kept for Undo, which is soon or not at all.
+                if self.pruned.len() >= 256 {
+                    self.pruned.clear();
+                }
+                self.pruned.entry(key).or_default().extend(taken);
+            }
         }
     }
 
@@ -2654,6 +2830,10 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 let settled = this.steps.settle(&account, &id);
+                // A count asked for while it was on its way may not have it yet.
+                if !matches!(change, mail::Change::Star | mail::Change::Unstar) {
+                    this.tally.touch(&account);
+                }
                 // Offline: keep the change in its account's queue and send it when the
                 // connection is back. Asked now, not when it was made: the account shown may
                 // have changed.
@@ -3009,10 +3189,43 @@ enum Opened {
 type EveryPart = listing::AccountInbox<Mail>;
 
 /// A listing of every account's mailbox (`fetch_every`) while its answers come in.
+/// The mailboxes a change to a thread puts it in, and the ones it takes it out of, before
+/// their listings show it (`Nimbra::reflect`). Trash and Spam take it out of every mailbox
+/// that does not list them, Drafts too.
+fn reflected(change: mail::Change) -> (&'static [View], &'static [View]) {
+    use mail::Change::*;
+    const LEFT: &[View] = &[
+        View::Inbox,
+        View::Primary,
+        View::Updates,
+        View::Promotions,
+        View::Social,
+        View::Starred,
+        View::Important,
+        View::Drafts,
+        View::Sent,
+        View::Done,
+        View::AllMail,
+    ];
+    match change {
+        Star => (&[View::Starred], &[]),
+        Unstar => (&[], &[View::Starred]),
+        Archive => (&[View::Done], &[View::Inbox]),
+        Unarchive => (&[View::Inbox], &[View::Done]),
+        Trash => (&[View::Trash], LEFT),
+        Untrash => (&[], &[View::Trash]),
+        Spam => (&[View::Spam], LEFT),
+        NotSpam => (&[View::Inbox], &[View::Spam]),
+        MarkRead | MarkUnread => (&[], &[]),
+    }
+}
+
 struct EveryListing {
     view: View,
     check: u64,
     seen: Asked,
+    /// When the counts were asked for (`Tally::stamp`).
+    stamp: u64,
     generation: u64,
     /// How many accounts were asked, and how many have answered.
     asked: usize,
@@ -3141,6 +3354,18 @@ fn page_still_next(next: Option<&String>, asked: &str) -> bool {
 #[cfg(test)]
 mod paging_tests {
     use super::*;
+
+    #[test]
+    fn trash_and_spam_take_a_thread_out_of_drafts_as_well() {
+        let (into, left) = reflected(mail::Change::Trash);
+        assert_eq!(into, &[View::Trash]);
+        assert!(left.contains(&View::Drafts) && left.contains(&View::Inbox));
+        assert!(!left.contains(&View::Trash));
+        assert!(reflected(mail::Change::Spam).1.contains(&View::Drafts));
+        // Undone, it only leaves Trash: what Trash took it out of is forgotten instead.
+        assert_eq!(reflected(mail::Change::Untrash).1, &[View::Trash]);
+        assert!(reflected(mail::Change::MarkRead).1.is_empty());
+    }
 
     #[test]
     fn the_next_page_starts_two_and_a_half_screens_before_the_end() {

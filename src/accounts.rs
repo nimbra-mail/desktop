@@ -722,7 +722,9 @@ impl Nimbra {
         self.search_opened = None;
         self.html_shown = None;
         self.mail_views.clear();
-        self.pending.clear();
+        // Other accounts' changes stay (every account's mailboxes still list them); label
+        // mailboxes go by position, which is another account's now.
+        self.pending.forget_labels();
         self.print_view = None;
         self.account = "".into();
         self.me_initials = "".into();
@@ -1079,12 +1081,29 @@ impl Nimbra {
     /// threads cleared in the meantime, then saves it.
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let mut fresh = fresh;
-        // With what was changed here and is not listed yet (`pending`).
+        // With what was changed here and is not listed yet (`pending`): what left this
+        // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
-        self.pending
-            .apply(self.mailbox, &shown, &mut fresh, true, false, |m| {
-                m.account.clone().unwrap_or_else(|| shown.clone())
-            });
+        let cleared: HashSet<ThreadKey> = self
+            .history
+            .iter()
+            .filter_map(|&i| self.mails.get(i))
+            .filter_map(|m| Some((m.id.clone()?, self.account_of(m).to_string())))
+            .collect();
+        let key_of = |m: &Mail| -> Option<ThreadKey> {
+            Some((
+                m.id.clone()?,
+                m.account.clone().unwrap_or_else(|| shown.clone()),
+            ))
+        };
+        self.pending.apply(
+            self.mailbox,
+            &shown,
+            &mut fresh,
+            true,
+            |m| key_of(m).is_some_and(|key| cleared.contains(&key)),
+            |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+        );
         // Rows made up for new drafts give way to Gmail's own once it lists them.
         self.drop_made_up_listed(&mut fresh);
         // For the chips of other accounts' snoozed threads (All inboxes), and Snoozed.
@@ -1156,6 +1175,7 @@ impl Nimbra {
         }
         self.status = Status::Ready;
         self.cache.insert(self.mailbox, self.listed());
+        self.count_listed();
         self.persist(cx);
         self.prefetch(cx);
         let opened = self.search_opened.take();
@@ -1329,6 +1349,7 @@ impl Nimbra {
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
         self.account_unread.remove(&account);
+        self.tally.forget(&account);
         self.account_counts.remove(&account);
         self.inboxes_saved_empty.remove(&account);
         self.snoozed_elsewhere
@@ -1379,6 +1400,7 @@ impl Nimbra {
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
         self.account_unread.remove(&account);
+        self.tally.forget(&account);
         self.inboxes_saved_empty.remove(&account);
         // Another account is signed in: show that one.
         if let Some(next) = self.settings.accounts.first().map(|a| a.id.clone()) {
@@ -1414,6 +1436,7 @@ impl Nimbra {
         self.scheduled.clear();
         self.parked.clear();
         self.compose = None;
+        self.composer_gone(cx);
         self.selected = 0;
         self.palette = false;
         self.account = "".into();

@@ -1,5 +1,17 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Sidebar counts keep up with the list.** Trashing, deleting or discarding a draft, saving a new one, sending one, marking done, snoozing, archiving, labelling and marking read or unread now change the Drafts and unread counts at once, for the account and for All inboxes, and Undo puts them back. A mailbox listed whole is counted from its rows, and a count the server sent from before your change no longer brings the old number back for a few seconds.
+- **Trashed drafts stay gone.** A draft moved to Trash from one account's Drafts no longer shows again for a moment in All inboxes › Drafts, or any other list kept from before; Undo brings it back there too.
+- **Counts under All inboxes match the lists.** The account on screen's Drafts and unread counts are taken from every account's listing too, so they no longer stay at what they were when Nimbra opened (or before a draft was sent or discarded) while you stay under All inboxes.
+- **A draft still saving waits in Drafts.** Its row shows dimmed with "Saving to Drafts" and does not open until the save is done, and a draft asked for just as Gmail gives it a new message is asked for once more instead of showing "Requested entity was not found".
+- **A composer in its own window closes with its window.** Esc, the close button, Save draft, Discard, Send and Send later close the window too, instead of leaving the message's text showing in an otherwise empty window.
+- **Save this draft? answers to the keyboard.** Esc cancels and Return saves.
+- **A draft opens again right after it is saved.** Gmail puts a draft that is not a reply in a new thread each time it is saved, so opening its row in Drafts just after (Edit draft, or only selecting it) said "That draft is no longer in Gmail." and then "That draft is still saving." over and over. Its row now follows the draft to its new thread, in every list, and a draft saved in this session is opened by its own id, which a save never changes.
+- **A draft closed while it was saving no longer stays dimmed.** Closing a composer with Esc just as it saved on its own left its row in Drafts dimmed as "Saving to Drafts" for good, and it could not be opened.
+
 ## [0.1.15] - 2026-11-29
 
 ### Fixed

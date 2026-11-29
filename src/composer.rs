@@ -63,8 +63,6 @@ pub(super) struct Composer {
     pub(super) edits: u64,
     /// The edit count the saved draft has.
     pub(super) saved_edits: u64,
-    /// A save was asked for while one was running.
-    pub(super) resave: bool,
     /// What to do once the draft is saved.
     pub(super) after_save: Option<After>,
     /// Written in the formatted editor (a web view) rather than the plain line fields.
@@ -102,6 +100,9 @@ pub(super) struct Composer {
     /// `listed_new`: a row made up for it until Drafts is listed again (a new draft).
     pub(super) listed_as: Option<String>,
     pub(super) listed_new: bool,
+    /// The thread its last save put it in, as Gmail answered (`SavedDraft`): what Drafts
+    /// lists it under from then on.
+    pub(super) saved_thread: Option<String>,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
     pub(super) account: Option<String>,
     /// The earlier message a draft quotes or forwards. Kept out of the editor behind a
@@ -180,10 +181,72 @@ fn same_subject(a: &str, b: &str) -> bool {
     plain(a) == plain(b)
 }
 
+/// Moves the rows of thread `old` of `account` (rows name their account when it is not
+/// `shown`) to thread `new`, in place. One of them, as it is now.
+fn rethread<'a>(
+    rows: impl Iterator<Item = &'a mut Mail>,
+    shown: &str,
+    account: &str,
+    old: &str,
+    new: &str,
+) -> Option<Mail> {
+    let mut moved = None;
+    for mail in rows
+        .filter(|m| m.id.as_deref() == Some(old))
+        .filter(|m| m.account.as_deref().unwrap_or(shown) == account)
+    {
+        mail.id = Some(new.to_string());
+        moved.get_or_insert_with(|| mail.clone());
+    }
+    moved
+}
+
 /// Whether a row's thread id is one made up for a new draft: never sent to the provider.
 pub(super) fn made_up(id: &str) -> bool {
     id.starts_with(MADE_UP)
 }
+
+/// Gmail gave a draft that was just saved a new message, so asking for it by what was
+/// listed can be answered "not found" for a moment.
+#[derive(Debug)]
+pub(super) struct StillSaving;
+
+impl std::fmt::Display for StillSaving {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("That draft is still saving. Try again in a moment.")
+    }
+}
+
+impl std::error::Error for StillSaving {}
+
+/// A draft asked for right after a save: `call`, and once more after `wait` if the answer
+/// was "not found" (`gone`), as its new message may not have been listed yet. Not found
+/// twice, it is `StillSaving` rather than the server's own words. Blocking.
+pub(super) fn once_more<T>(
+    mut call: impl FnMut() -> anyhow::Result<T>,
+    gone: impl Fn(&anyhow::Error) -> bool,
+    wait: impl FnOnce(),
+) -> anyhow::Result<T> {
+    match call() {
+        Err(error) if gone(&error) => {
+            wait();
+            call().map_err(|error| {
+                if gone(&error) {
+                    StillSaving.into()
+                } else {
+                    error
+                }
+            })
+        }
+        answer => answer,
+    }
+}
+
+/// How many drafts saved this session are opened by their id (`saved_drafts`).
+const SAVED_DRAFTS_KEPT: usize = 256;
+
+/// How long a draft asked for just after a save waits before it is asked for again.
+const ONCE_MORE_AFTER: Duration = Duration::from_millis(1500);
 
 /// A composer that is off screen but still has work to finish.
 #[derive(Clone, Copy, PartialEq)]
@@ -447,7 +510,6 @@ impl Nimbra {
             moving_to: None,
             edits: 0,
             saved_edits: 0,
-            resave: false,
             after_save: None,
             rich: !self.editor_failed && cfg!(any(target_os = "macos", target_os = "windows")),
             html: String::new(),
@@ -469,6 +531,7 @@ impl Nimbra {
             keep_draft: false,
             listed_as: None,
             listed_new: false,
+            saved_thread: None,
             // A new message is from the account shown; an answer from its message's.
             account: if kind == ComposeKind::New {
                 self.new_message_account()
@@ -958,6 +1021,41 @@ impl Nimbra {
         )
     }
 
+    /// The composer is gone, by whatever way it closed (Esc, ×, ⌘W, Save draft, Discard,
+    /// Send, Send later): a window of its own closes with it, and the editor, a native view
+    /// that a window no longer drawing the composer would leave showing, is hidden and let
+    /// go of. In the main window or a message window it is hidden as before.
+    pub(super) fn composer_gone(&mut self, cx: &mut Context<Self>) {
+        if self.compose.is_some() {
+            return;
+        }
+        self.compose_ask = false;
+        if let Some(editor) = &self.editor {
+            editor.set_visible(false);
+            editor.blur();
+        }
+        self.editor_shown = None;
+        let detached = std::mem::take(&mut self.compose_detached);
+        let Some(host) = self.compose_host.take() else {
+            return;
+        };
+        if !detached {
+            return;
+        }
+        // Its editor lived in that window: the next composer makes one where it opens.
+        if self.editor_window == Some(host) {
+            self.editor = None;
+            self.editor_window = None;
+            self.editor_ready = false;
+            self.editor_painted = false;
+            self.editor_theme = None;
+            self.editor_keys = false;
+        }
+        cx.defer(move |cx| {
+            host.update(cx, |_, window, _| window.remove_window()).ok();
+        });
+    }
+
     /// Moves the composer into a window of its own.
     fn detach_compose(&mut self, cx: &mut Context<Self>) {
         if self.compose.is_none() {
@@ -1058,7 +1156,7 @@ impl Nimbra {
         let Some(thread_id) = mail.id.clone() else {
             return;
         };
-        if self.compose.is_some() {
+        if self.compose.is_some() || self.draft_saving(mail) {
             return;
         }
         // A row made up for a draft written here: its own composer comes back.
@@ -1117,24 +1215,44 @@ impl Nimbra {
         }
         let shown = self.account_id.clone();
         let account_of = |m: &Mail| m.account.clone().unwrap_or_else(|| shown.clone());
+        // The thread Gmail said a made-up row's draft was saved in, from its composer.
+        let saved_in = |id: &str| {
+            self.compose
+                .iter()
+                .chain(self.parked.iter().map(|(_, c)| c))
+                .chain(self.closed_drafts.iter().map(|(_, c)| c))
+                .find(|c| c.listed_as.as_deref() == Some(id))
+                .and_then(|c| c.saved_thread.clone())
+        };
         let mut replaced: Vec<(String, String, String)> = Vec::new();
         for made in fresh
             .iter()
             .filter(|m| m.id.as_deref().is_some_and(made_up))
         {
             let account = account_of(made);
-            let real = fresh
-                .iter()
-                .filter(|m| m.id.as_deref().is_some_and(|id| !made_up(id)))
-                .filter(|m| account_of(m) == account)
-                .filter(|m| same_subject(&m.subject, &made.subject))
-                .filter(|m| {
-                    m.sender_address
-                        .trim()
-                        .eq_ignore_ascii_case(made.sender_address.trim())
-                })
-                .filter(|m| m.timestamp_ms >= made.timestamp_ms - 120_000)
-                .max_by_key(|m| m.timestamp_ms);
+            let listed = |m: &&Mail| {
+                m.id.as_deref().is_some_and(|id| !made_up(id)) && account_of(m) == account
+            };
+            // Its own thread when Gmail lists it; otherwise the row most like it.
+            let exact = saved_in(made.id.as_deref().unwrap_or_default()).and_then(|thread| {
+                fresh
+                    .iter()
+                    .filter(listed)
+                    .find(|m| m.id.as_deref() == Some(thread.as_str()))
+            });
+            let real = exact.or_else(|| {
+                fresh
+                    .iter()
+                    .filter(listed)
+                    .filter(|m| same_subject(&m.subject, &made.subject))
+                    .filter(|m| {
+                        m.sender_address
+                            .trim()
+                            .eq_ignore_ascii_case(made.sender_address.trim())
+                    })
+                    .filter(|m| m.timestamp_ms >= made.timestamp_ms - 120_000)
+                    .max_by_key(|m| m.timestamp_ms)
+            });
             if let (Some(real), Some(id)) = (real.and_then(|m| m.id.clone()), made.id.clone()) {
                 replaced.push((id, real, account));
             }
@@ -1245,10 +1363,23 @@ impl Nimbra {
         }
         let generation = self.account_gen;
         let (checker, thread) = (client.clone(), thread_id.clone());
+        // Saved here: asked for by its id, which a save keeps, as its thread may have just
+        // changed. Not found by its id, it is gone.
+        let by_id = self.saved_drafts.get(&key).cloned();
         cx.spawn(async move |this, cx| {
+            let asked_by_id = by_id.is_some();
             let result = cx
                 .background_executor()
-                .spawn(async move { client.draft_for_thread(&thread_id) })
+                .spawn(async move {
+                    match by_id {
+                        Some(id) => client.draft(&id),
+                        None => once_more(
+                            || client.draft_for_thread(&thread_id),
+                            mail::is_gone,
+                            || std::thread::sleep(ONCE_MORE_AFTER),
+                        ),
+                    }
+                })
                 .await;
             this.update(cx, |this, cx| {
                 this.drafts_fetching.remove(&key);
@@ -1276,6 +1407,9 @@ impl Nimbra {
                         // Sent, discarded or trashed where the change feed did not say:
                         // its row goes, rather than staying in Drafts with nothing behind it.
                         if error.is::<mail::DraftGone>() {
+                            if asked_by_id {
+                                this.saved_drafts.remove(&key);
+                            }
                             this.recheck_kept(&key.1, checker, thread, cx);
                         }
                         if wanted.is_some() {
@@ -1319,7 +1453,7 @@ impl Nimbra {
 
     /// Hides (or shows again) a discarded draft's row in Drafts while its delete waits out
     /// the undo delay; the listing after the delete has it gone for good.
-    fn show_draft_row(
+    pub(super) fn show_draft_row(
         &mut self,
         account: Option<String>,
         id: &str,
@@ -1329,10 +1463,18 @@ impl Nimbra {
         let shown = self.account_id.clone();
         let account = account.unwrap_or_else(|| shown.clone());
         let key = (id.to_string(), account.clone());
-        if show {
-            self.hidden_drafts.remove(&key);
+        // Out of Drafts, or back: its count moves with it, and every list of Drafts kept
+        // for a return (the account's, every account's) leaves it out until it is undone.
+        let moved = if show {
+            self.pending.forget(View::Drafts, &account, id);
+            self.hidden_drafts.remove(&key).is_some()
         } else {
-            self.hidden_drafts.insert(key, false);
+            self.pending.remove(View::Drafts, &account, id);
+            self.hidden_drafts.insert(key, false).is_none()
+        };
+        if moved {
+            let total = if show { 1 } else { -1 };
+            self.shift_counts(&account, &[("DRAFT".to_string(), 0, total)]);
         }
         let mut changed = false;
         for index in 0..self.mails.len() {
@@ -1388,14 +1530,23 @@ impl Nimbra {
         let Some(composer) = self.composer_mut(serial) else {
             return;
         };
+        let mut made_now = false;
         let id = match composer.listed_as.clone() {
             Some(id) => id,
             None => {
                 composer.listed_new = true;
+                made_now = true;
                 let id = format!("{MADE_UP}{serial}");
                 composer.listed_as = Some(id.clone());
                 id
             }
+        };
+        // A new draft in Drafts: counted there as its row shows.
+        if made_now {
+            self.shift_counts(&account, &[("DRAFT".to_string(), 0, 1)]);
+        }
+        let Some(composer) = self.composer_mut(serial) else {
+            return;
         };
         let new = composer.listed_new;
         let first = out.to.split(',').next().unwrap_or_default().trim();
@@ -1507,9 +1658,14 @@ impl Nimbra {
                 continue;
             }
             if let Some(list) = self.cache.get_mut(&view) {
-                self.pending.apply(view, &shown, list, false, true, |m| {
-                    m.account.clone().unwrap_or_else(|| shown.clone())
-                });
+                self.pending.apply(
+                    view,
+                    &shown,
+                    list,
+                    false,
+                    |_| false,
+                    |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+                );
             }
         }
         let here = self.mailbox == View::every(View::Drafts)
@@ -1522,10 +1678,14 @@ impl Nimbra {
             return;
         }
         let mut fresh = self.listed();
-        self.pending
-            .apply(self.mailbox, &shown, &mut fresh, false, true, |m| {
-                m.account.clone().unwrap_or_else(|| shown.clone())
-            });
+        self.pending.apply(
+            self.mailbox,
+            &shown,
+            &mut fresh,
+            false,
+            |_| false,
+            |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+        );
         let pending = std::mem::take(&mut self.pending);
         let notice = self.notice.clone();
         self.install(fresh, cx);
@@ -1536,6 +1696,25 @@ impl Nimbra {
             self.refresh(cx);
         }
         cx.notify();
+    }
+
+    /// The draft in this row is being saved now (its composer open and saving, or closed
+    /// and its last edits on their way): the row is drawn dimmed and does not open until
+    /// the save is answered, as what it lists is about to change.
+    pub(super) fn draft_saving(&self, mail: &Mail) -> bool {
+        let Some(id) = mail.id.as_deref() else {
+            return false;
+        };
+        let account = self.account_of(mail);
+        let shown = self.account_id.as_str();
+        let its = |c: &Composer| {
+            c.listed_as.as_deref() == Some(id) && c.account.as_deref().unwrap_or(shown) == account
+        };
+        self.compose.iter().any(|c| its(c) && c.saving)
+            || self
+                .parked
+                .iter()
+                .any(|(kind, c)| its(c) && (c.saving || *kind == Parked::Closing))
     }
 
     /// Opens `draft` in the composer, from `account` (whose draft it is; `None`: as a new
@@ -1718,8 +1897,8 @@ impl Nimbra {
         if composer.sending {
             return;
         }
+        // Asked for while one runs: that one's answer saves again if it missed edits.
         if composer.saving {
-            composer.resave = true;
             return;
         }
         if !explicit
@@ -1732,7 +1911,6 @@ impl Nimbra {
         let draft_id = composer.draft_id.clone();
         let edits = composer.edits;
         composer.saving = true;
-        composer.resave = false;
         if explicit {
             composer.error = None;
         }
@@ -1748,8 +1926,8 @@ impl Nimbra {
                 .spawn(async move {
                     let _working = working;
                     let saved = client.save_draft(draft_id.as_deref(), &outgoing);
-                    if let Ok(id) = &saved {
-                        *saved_as.lock().unwrap() = Some((id.clone(), edits));
+                    if let Ok(saved) = &saved {
+                        *saved_as.lock().unwrap() = Some((saved.id.clone(), edits));
                     }
                     saved
                 })
@@ -1774,13 +1952,14 @@ impl Nimbra {
         serial: u64,
         edits: u64,
         explicit: bool,
-        result: anyhow::Result<String>,
+        result: anyhow::Result<mail::SavedDraft>,
         (saved_in, saved_with): (String, Arc<mail::Client>),
         cx: &mut Context<Self>,
     ) {
         let result = match result {
             Err(error) if self.shown_signed_out(&error) => {
                 self.compose = None;
+                self.composer_gone(cx);
                 self.fail(error, cx);
                 return;
             }
@@ -1796,26 +1975,41 @@ impl Nimbra {
         };
         composer.saving = false;
         let shown = self.account_id.clone();
+        // Drafts' count asked for while it was saving may not have it yet.
+        self.tally.touch(&saved_in);
         let Some(composer) = self.composer_mut(serial) else {
             return;
         };
         let now_from = composer.account.clone().unwrap_or(shown);
+        let mut moved: Option<(String, String)> = None;
+        let mut elsewhere = false;
         let ok = match result {
             // Its From changed while this was saving: that draft is in the wrong account's
             // Drafts. Delete it there and save again from the account chosen.
-            Ok(id) if now_from != saved_in => {
+            Ok(saved) if now_from != saved_in => {
                 std::thread::spawn(move || {
-                    if let Err(error) = saved_with.delete_draft(&id)
+                    if let Err(error) = saved_with.delete_draft(&saved.id)
                         && !mail::is_gone(&error)
                     {
                         eprintln!("nimbra: a draft left in the account it was moved from");
                     }
                 });
-                composer.resave = true;
+                elsewhere = true;
                 true
             }
-            Ok(id) => {
-                composer.draft_id = Some(id);
+            Ok(saved) => {
+                // Gmail may have put it in another thread (a draft that is not a reply gets
+                // a new one at every save): its row is listed under that one from now on.
+                if !saved.thread_id.is_empty() {
+                    composer.saved_thread = Some(saved.thread_id.clone());
+                    if !composer.listed_new
+                        && let Some(old) = composer.listed_as.clone()
+                        && old != saved.thread_id
+                    {
+                        moved = Some((old, saved.thread_id.clone()));
+                    }
+                }
+                composer.draft_id = Some(saved.id);
                 composer.saved_edits = composer.saved_edits.max(edits);
                 composer.saved = !composer.dirty();
                 true
@@ -1826,6 +2020,22 @@ impl Nimbra {
                 false
             }
         };
+        let known = composer
+            .saved_thread
+            .clone()
+            .zip(composer.draft_id.clone())
+            .filter(|_| ok);
+        if let Some((old, new)) = &moved {
+            self.redraft_row(&now_from, old, new, cx);
+        }
+        if let Some((thread, draft_id)) = known {
+            self.remember_saved_draft(&now_from, thread, draft_id);
+        }
+        let Some(composer) = self.composer_mut(serial) else {
+            return;
+        };
+        // Its row in Drafts opens again: on screen, it is read again as it is now.
+        let row = composer.listed_as.clone();
         // Saved: its made-up row in Drafts goes with the next listing, which has the real
         // one (it shows until then).
         let made_up = if ok && composer.listed_new {
@@ -1833,7 +2043,11 @@ impl Nimbra {
         } else {
             None
         };
-        let again = ok && (composer.dirty() || std::mem::take(&mut composer.resave));
+        // Saved again when there are edits this save did not have, or it went to the wrong
+        // account (then whether or not it has edits: `explicit`). A save asked for while this one ran has nothing left to do
+        // otherwise: asking for it would leave a composer closed meanwhile parked for good
+        // (with nothing to save, `save_composer` saves nothing), its row in Drafts dimmed.
+        let again = ok && (composer.dirty() || elsewhere);
         let after = if ok && !again {
             composer.after_save.take()
         } else {
@@ -1858,7 +2072,7 @@ impl Nimbra {
                 }
             }
             (Some(Parked::Closing), _) if !ok => self.unpark(serial, cx),
-            (Some(Parked::Closing), _) if again => self.save_composer(serial, false, cx),
+            (Some(Parked::Closing), _) if again => self.save_composer(serial, elsewhere, cx),
             (Some(Parked::Closing), _) => {
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
                     let (_, composer) = self.parked.remove(pos);
@@ -1873,7 +2087,7 @@ impl Nimbra {
                 }
                 refresh = true;
             }
-            (None, _) if again => self.save_composer(serial, false, cx),
+            (None, _) if again => self.save_composer(serial, elsewhere, cx),
             _ => {}
         }
         if let Some((id, account)) = made_up {
@@ -1885,6 +2099,81 @@ impl Nimbra {
         }
         if refresh && self.mailbox.base() == View::Drafts {
             self.refresh(cx);
+        }
+        // The row was open while it saved, so its content was not asked for: now it is.
+        if let Some(id) = row
+            && self.mailbox.base() == View::Drafts
+            && self
+                .mails
+                .get(self.selected)
+                .is_some_and(|m| m.id.as_deref() == Some(id.as_str()) && !self.draft_saving(m))
+        {
+            self.load_selected(cx);
+        }
+        cx.notify();
+    }
+
+    /// A draft saved here is listed under its thread `thread` now: opened by its id from
+    /// then on (`prefetch_draft`).
+    fn remember_saved_draft(&mut self, account: &str, thread: String, draft_id: String) {
+        self.saved_drafts
+            .retain(|(_, a), id| !(a == account && *id == draft_id));
+        // A session's worth: an old one only means a lookup by thread again.
+        if self.saved_drafts.len() >= SAVED_DRAFTS_KEPT {
+            self.saved_drafts.clear();
+        }
+        self.saved_drafts
+            .insert((thread, account.to_string()), draft_id);
+    }
+
+    /// A save put the draft listed in Drafts as thread `old` (of `account`) in thread `new`:
+    /// everything that knows its row by `old` (the row on screen and in every list kept for
+    /// a return, what is pending for Drafts, the composers, a hidden discard, a fetch asked
+    /// for) knows it by `new` now, so opening it finds the draft.
+    fn redraft_row(&mut self, account: &str, old: &str, new: &str, cx: &mut Context<Self>) {
+        let shown = self.account_id.clone();
+        let lists = self
+            .mails
+            .iter_mut()
+            .chain(self.cache.values_mut().flatten());
+        let listed = rethread(lists, &shown, account, old, new);
+        // Lists shown later (from the store, or listed before Gmail caught up) have it
+        // under `new` and not under `old` too, until a listing agrees.
+        self.pending.rename(View::Drafts, account, old, new);
+        self.pending.remove(View::Drafts, account, old);
+        if let Some(mut mail) = listed {
+            mail.account = (account != shown).then(|| account.to_string());
+            self.pending.add(View::Drafts, account, &mail);
+        }
+        let point = |c: &mut Composer| {
+            if c.listed_as.as_deref() == Some(old)
+                && c.account.as_deref().unwrap_or(&shown) == account
+            {
+                c.listed_as = Some(new.to_string());
+            }
+        };
+        if let Some(c) = &mut self.compose {
+            point(c);
+        }
+        for (_, c) in &mut self.parked {
+            point(c);
+        }
+        for (_, c) in &mut self.closed_drafts {
+            point(c);
+        }
+        let (was, now) = (
+            (old.to_string(), account.to_string()),
+            (new.to_string(), account.to_string()),
+        );
+        if let Some(deleted) = self.hidden_drafts.remove(&was) {
+            self.hidden_drafts.insert(now.clone(), deleted);
+        }
+        self.saved_drafts.remove(&was);
+        self.drafts_ready.remove(&was);
+        if let Some((key, _)) = &mut self.draft_wanted
+            && *key == was
+        {
+            *key = now;
         }
         cx.notify();
     }
@@ -2011,6 +2300,7 @@ impl Nimbra {
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        self.composer_gone(cx);
         composer.suggest = None;
         let unsaved = composer.saving || (composer.dirty() && composer.has_content(cx));
         if self.connection.is_some() && unsaved {
@@ -2058,6 +2348,7 @@ impl Nimbra {
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        self.composer_gone(cx);
         composer.suggest = None;
         if !composer.has_content(cx) && composer.draft_id.is_none() && !composer.saving {
             cx.notify();
@@ -2145,6 +2436,9 @@ impl Nimbra {
                             })
                             .await;
                         this.update(cx, |this, cx| {
+                            // A count asked for while it was on its way may still have it.
+                            let whose = account.clone().unwrap_or_else(|| this.account_id.clone());
+                            this.tally.touch(&whose);
                             // Already gone from the server: deleted all the same.
                             let result = match result {
                                 Err(error) if mail::is_gone(&error) => Ok(()),
@@ -4115,6 +4409,97 @@ fn take_over(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Debug)]
+    struct NotFound;
+    impl std::fmt::Display for NotFound {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Gmail error 404: Requested entity was not found.")
+        }
+    }
+    impl std::error::Error for NotFound {}
+
+    fn gone(error: &anyhow::Error) -> bool {
+        error.is::<NotFound>()
+    }
+
+    #[test]
+    fn a_draft_saved_into_another_thread_moves_its_rows_there() {
+        let row = |id: &str, account: Option<&str>| Mail {
+            row: crate::data::Row {
+                id: Some(id.into()),
+                account: account.map(String::from),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // On screen (the account shown), kept for every account's Drafts, and another
+        // account's row with the same id.
+        let mut shown = vec![row("t1", None), row("t9", None)];
+        let mut every = vec![row("t1", Some("a")), row("t1", Some("b"))];
+        let rows = shown.iter_mut().chain(every.iter_mut());
+        let moved = rethread(rows, "a", "a", "t1", "t2").unwrap();
+        assert_eq!(moved.id.as_deref(), Some("t2"));
+        let ids =
+            |list: &[Mail]| -> Vec<String> { list.iter().filter_map(|m| m.id.clone()).collect() };
+        assert_eq!(ids(&shown), ["t2", "t9"]);
+        assert_eq!(ids(&every), ["t2", "t1"]);
+        assert_eq!(every[1].account.as_deref(), Some("b"));
+        // Another account's draft: only its own rows.
+        let mut rows = vec![row("t1", None), row("t1", Some("b"))];
+        rethread(rows.iter_mut(), "a", "b", "t1", "t3").unwrap();
+        assert_eq!(ids(&rows), ["t1", "t3"]);
+        // Nothing listed under it: nothing moves.
+        assert!(rethread(rows.iter_mut(), "a", "a", "t7", "t8").is_none());
+    }
+
+    #[test]
+    fn a_draft_not_found_just_after_a_save_is_asked_for_once_more() {
+        // Found the second time: that answer, after one wait.
+        let mut calls = 0;
+        let mut waited = 0;
+        let found = once_more(
+            || {
+                calls += 1;
+                if calls == 1 {
+                    Err(NotFound.into())
+                } else {
+                    Ok(7)
+                }
+            },
+            gone,
+            || waited += 1,
+        );
+        assert_eq!(found.unwrap(), 7);
+        assert_eq!((calls, waited), (2, 1));
+        // Not found twice: said plainly, not in Gmail's words.
+        let still = once_more(
+            || -> anyhow::Result<()> { Err(NotFound.into()) },
+            gone,
+            || {},
+        );
+        let error = still.unwrap_err();
+        assert!(error.is::<StillSaving>());
+        assert_eq!(
+            error.to_string(),
+            "That draft is still saving. Try again in a moment."
+        );
+        // Another failure is not tried again, and found at once needs no wait.
+        let mut calls = 0;
+        let other = once_more(
+            || -> anyhow::Result<()> {
+                calls += 1;
+                Err(anyhow::anyhow!("offline"))
+            },
+            gone,
+            || panic!("no wait"),
+        );
+        assert_eq!(
+            (other.unwrap_err().to_string(), calls),
+            ("offline".to_string(), 1)
+        );
+        assert_eq!(once_more(|| Ok(1), gone, || panic!("no wait")).unwrap(), 1);
+    }
 
     fn attachment(name: &str) -> mail::Attachment {
         mail::Attachment {
