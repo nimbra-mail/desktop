@@ -26,7 +26,7 @@ Your Google profile photo comes from the People API (turn it on in your Cloud pr
 
 ### Account pictures
 
-Each account shows a picture in the sidebar, the composer's From and Settings: the one you chose, else your provider's profile photo (Google's, or Microsoft's for Outlook and Microsoft 365), else the Gravatar of your address while **Gravatar** is on in **Settings › Appearance › Profile Pictures**, else your initial. **Settings › Accounts › Choose a picture…** takes a PNG, JPEG, GIF or WebP of at most 1 MB for that account; it is kept encrypted on this Mac, sent nowhere, and stays when you clear the mail kept on this Mac. **Remove picture** shows the provider's again. A Microsoft account signed in before Nimbra asked for your profile shows its photo once you sign in to it again: **Sign in again** in its row opens Microsoft in your browser, from the main window.
+Each account shows a picture in the sidebar, the composer's From and Settings: the one you chose, else your provider's profile photo (Google's, or Microsoft's for Outlook and Microsoft 365), else the photo on your own card in Apple Contacts when it lists the account's address and [Apple Contacts](#apple-contacts) is on (read on this Mac; Gravatar is then not asked), else the Gravatar of your address while **Gravatar** is on in **Settings › Appearance › Profile Pictures**, else your initial. **Settings › Accounts › Choose a picture…** takes a PNG, JPEG, GIF or WebP of at most 1 MB for that account; it is kept encrypted on this Mac, sent nowhere, and stays when you clear the mail kept on this Mac. **Remove picture** shows the provider's again. A Microsoft account signed in before Nimbra asked for your profile shows its photo once you sign in to it again: **Sign in again** in its row opens Microsoft in your browser, from the main window.
 
 Your own mail wears your account's picture: in Sent, Drafts and anything waiting to be sent, and on your own messages in a conversation. Mail that arrives with your address in its From shows it only when it passed DMARC, so a forged message from "you" never looks like yours. This uses what is already on this Mac: nothing is asked of the network for it.
 
@@ -37,6 +37,12 @@ Your own mail wears your account's picture: in Sent, Drafts and anything waiting
 Such an account's folders are its labels and archiving moves to its Archive folder. New mail arrives at once where the server can say so (IMAP IDLE), and only what changed is asked for (CONDSTORE).
 
 Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (**Continue with Microsoft**). That needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`; the sign-in is kept in the keychain, and IMAP and SMTP use it (XOAUTH2).
+
+## Apple Contacts
+
+**Settings › Accounts › Contacts › Apple Contacts** is off until you turn it on. Turning it on asks macOS for permission to read your contacts, the first time only. While it is on, Nimbra uses their names, addresses and photos to suggest people as you write, to find them in search, and to show their photo on mail that passed DMARC; the photo on your own card becomes an account's picture when its provider has none. Contacts are read on this Mac and never sent anywhere; Nimbra never syncs contacts from Google, Microsoft or any other server. They are read again moments after Contacts changes, and when Nimbra comes to the front (every 15 minutes at most).
+
+The row says how many contacts are kept, or what is wrong in a full sentence: if macOS was told no, **Open System Settings** goes to Privacy & Security › Contacts to allow it; if they could not be read, **Try Again** reads them again. What Nimbra keeps from your contacts is encrypted like your mail, and deleted when you turn the switch off, when you take the permission away in System Settings, when you choose **Clear** in Privacy & Security, and when you sign out of your last account (the last two also turn the switch off).
 
 ## Several accounts
 
