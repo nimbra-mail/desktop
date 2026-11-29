@@ -15,6 +15,9 @@ chrono = "0.4.45"
 futures = "0.3"
 getrandom = "0.2"
 gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+# Already built for gpui (same version and formats): pictures are laid onto white once,
+# when they arrive (`pictures::on_white`).
+image = { version = "0.25", default-features = false }
 raw-window-handle = "0.6"
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }

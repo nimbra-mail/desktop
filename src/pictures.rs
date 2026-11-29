@@ -90,18 +90,57 @@ pub(super) struct Found {
 }
 
 impl Found {
+    /// Off the main thread (where pictures arrive): laid onto white here, once, rather than
+    /// over a white disc each time it is drawn.
     fn of(picture: Picture) -> Found {
-        let format = match picture.kind {
-            ImageKind::Png => gpui::ImageFormat::Png,
-            ImageKind::Jpeg => gpui::ImageFormat::Jpeg,
-            ImageKind::Gif => gpui::ImageFormat::Gif,
-            ImageKind::Webp => gpui::ImageFormat::Webp,
+        let image = match on_white(&picture.bytes) {
+            Some(png) => gpui::Image::from_bytes(gpui::ImageFormat::Png, png),
+            None => {
+                let format = match picture.kind {
+                    ImageKind::Png => gpui::ImageFormat::Png,
+                    ImageKind::Jpeg => gpui::ImageFormat::Jpeg,
+                    ImageKind::Gif => gpui::ImageFormat::Gif,
+                    ImageKind::Webp => gpui::ImageFormat::Webp,
+                };
+                gpui::Image::from_bytes(format, picture.bytes)
+            }
         };
         Found {
-            image: Arc::new(gpui::Image::from_bytes(format, picture.bytes)),
+            image: Arc::new(image),
             source: picture.source,
         }
     }
+}
+
+/// A picture with see-through parts laid onto white, as a PNG with none: a logo drawn for a
+/// light page stays readable, and nothing under the picture (its initials, the list) shows
+/// through it. One solid image has a single smooth edge; a white disc drawn under it would
+/// add a second one, which shows as a light fringe round a dark picture or, made smaller,
+/// leaves a band at the edge where whatever is under it shows. `None` for a picture with
+/// nothing see-through (drawn as it came) or one that can't be read (the store already
+/// checked it; drawn as it came, as before). An animated GIF keeps its first frame.
+fn on_white(bytes: &[u8]) -> Option<Vec<u8>> {
+    let picture = image::load_from_memory(bytes).ok()?;
+    if !picture.color().has_alpha() {
+        return None;
+    }
+    let mut pixels = picture.to_rgba8();
+    if pixels.pixels().all(|p| p[3] == u8::MAX) {
+        return None;
+    }
+    for p in pixels.pixels_mut() {
+        let alpha = u32::from(p[3]);
+        for channel in &mut p.0[..3] {
+            // Over white: c·a + 255·(1 − a), rounded.
+            *channel = ((u32::from(*channel) * alpha + 255 * (255 - alpha) + 127) / 255) as u8;
+        }
+        p[3] = u8::MAX;
+    }
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(pixels)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .ok()?;
+    Some(png)
 }
 
 enum Known {
@@ -577,23 +616,13 @@ pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> An
         return avatar(tone, initials, size).into_any_element();
     };
     // Framed as every avatar is (`ui::avatar`): a white hairline on its edge. The picture
-    // is cut to a circle, white under any see-through parts; the white disc stops well
-    // inside it, so its edge never shows round the image's. The hairline is a ring drawn
-    // over the picture, not a border on its box, which would move it off centre.
-    const UNDER: f32 = 2.;
+    // is solid (laid onto white when it arrived, `on_white`) and cut to a circle; the
+    // hairline is a ring drawn over it, not a border on its box, which would move it off
+    // centre.
     let picture = div()
         .absolute()
         .inset_0()
-        // Each sized, not only placed by its edges: an image keeps its own size otherwise.
-        .child(
-            div()
-                .absolute()
-                .top(dp(UNDER))
-                .left(dp(UNDER))
-                .size(dp(size - 2. * UNDER))
-                .rounded_full()
-                .bg(gpui::white()),
-        )
+        // Sized, not only placed by its edges: an image keeps its own size otherwise.
         .child(
             gpui::img(image)
                 .absolute()
@@ -606,22 +635,25 @@ pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> An
     let fading = arrived
         .filter(|(at, _)| at.elapsed() < FADE)
         .filter(|_| !crate::system::reduces_motion());
-    let picture = match fading {
-        Some((_, serial)) => picture
-            .with_animation(
-                ("face", serial as usize),
-                Animation::new(FADE).with_easing(ease_out_quint()),
-                |d, delta| d.opacity(delta),
-            )
-            .into_any_element(),
-        None => picture.into_any_element(),
+    // The initials are under the picture only while it fades in over them.
+    let Some((_, serial)) = fading else {
+        return div()
+            .relative()
+            .flex_none()
+            .size(dp(size))
+            .child(picture)
+            .into_any_element();
     };
     div()
         .relative()
         .flex_none()
         .size(dp(size))
         .child(avatar(tone, initials, size))
-        .child(picture)
+        .child(picture.with_animation(
+            ("face", serial as usize),
+            Animation::new(FADE).with_easing(ease_out_quint()),
+            |d, delta| d.opacity(delta),
+        ))
         .into_any_element()
 }
 
@@ -1025,6 +1057,44 @@ mod tests {
             &[picture.clone(), other]
         ));
         assert!(!all_same(&[picture], &[]));
+    }
+
+    /// A PNG of `pixels` (RGBA, `side` × `side`).
+    fn png(side: u32, pixels: &[[u8; 4]]) -> Vec<u8> {
+        let flat: Vec<u8> = pixels.iter().flatten().copied().collect();
+        let picture = image::RgbaImage::from_raw(side, side, flat).unwrap();
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(picture)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        png
+    }
+
+    #[test]
+    fn see_through_pictures_are_laid_onto_white() {
+        // Clear, half-clear blue, solid black, solid red.
+        let laid = on_white(&png(
+            2,
+            &[
+                [0, 0, 0, 0],
+                [0, 0, 255, 128],
+                [0, 0, 0, 255],
+                [255, 0, 0, 255],
+            ],
+        ))
+        .unwrap();
+        let laid = image::load_from_memory(&laid).unwrap().to_rgba8();
+        let at = |x, y| laid.get_pixel(x, y).0;
+        assert_eq!(at(0, 0), [255, 255, 255, 255]);
+        assert_eq!(at(1, 0), [127, 127, 255, 255]);
+        assert_eq!(at(0, 1), [0, 0, 0, 255]);
+        assert_eq!(at(1, 1), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn solid_and_unreadable_pictures_are_drawn_as_they_came() {
+        assert_eq!(on_white(&png(1, &[[10, 20, 30, 255]])), None);
+        assert_eq!(on_white(b"not a picture"), None);
     }
 
     #[test]
