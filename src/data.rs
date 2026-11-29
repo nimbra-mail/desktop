@@ -345,6 +345,7 @@ fn sample_threads() -> Vec<Mail> {
                 unsubscribe: None,
                 message_id: String::new(),
                 authenticity: mail::Authenticity::Unknown,
+                own_copy: false,
             };
             m.participants = "Mira, Jonah and you · 3 messages".into();
             m.sample = vec![(Tone::Mint, "Yesterday"), (Tone::Violet, "Tue")];
