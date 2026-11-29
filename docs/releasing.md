@@ -46,7 +46,8 @@ pushed until the notarized disk image exists, so a failed run leaves nothing hal
 3. **Version.** Sets it in `Cargo.toml` and `Cargo.lock`.
 4. **App.** Builds `Nimbra.app` (`scripts/bundle-macos.sh`) with the PostHog key, signs it for distribution
    (hardened runtime, secure timestamp: `scripts/sign-macos.sh`), and notarizes and staples it
-   (`scripts/notarize-macos.sh`).
+   (`scripts/notarize-macos.sh`). Export `NIMBRA_PROVISIONING_PROFILE` first to ship notifications that show the
+   sender in place of the app's icon ([Developing](development.md#building)).
 5. **Disk image.** Packs `dist/Nimbra-<version>.dmg` (`scripts/dmg-macos.sh`): it opens on the Inbox zero sky
    (`assets/dmg/background.png` and `@2x`), with Nimbra and an Applications shortcut either side of an arrow. Then it
    signs, notarizes and staples it too, and checks both with Gatekeeper. The window's layout is in

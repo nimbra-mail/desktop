@@ -28,9 +28,38 @@ fi
 # in its own processes, and nothing here loads other code. A Developer ID signature also gets a
 # secure timestamp, which notarization needs too; a disk image takes only the timestamp. A
 # release (NIMBRA_RELEASE=1) has checked above that the identity is a Developer ID.
+# With NIMBRA_PROVISIONING_PROFILE (a Developer ID profile for com.riangle.nimbra with
+# Communication Notifications), the profile is embedded and the app also gets that
+# entitlement, so new-mail notifications show the sender in the icon's place. Without a
+# profile the entitlement would stop the app from launching, so it is only added with one.
+ENTITLEMENTS="$(dirname "$0")/entitlements.plist"
+PROFILE="${NIMBRA_PROVISIONING_PROFILE:-}"
+case "$TARGET" in
+  *.app)
+    if [ -n "$PROFILE" ]; then
+      DECODED="$(mktemp)"
+      security cms -D -i "$PROFILE" > "$DECODED"
+      TEAM="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$DECODED")"
+      if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.usernotifications.communication' "$DECODED" >/dev/null 2>&1; then
+        echo "$PROFILE has no Communication Notifications entitlement." >&2
+        exit 1
+      fi
+      cp "$PROFILE" "$TARGET/Contents/embedded.provisionprofile"
+      MERGED="$(mktemp).plist"
+      cp "$ENTITLEMENTS" "$MERGED"
+      /usr/libexec/PlistBuddy \
+        -c "Add :com.apple.application-identifier string $TEAM.com.riangle.nimbra" \
+        -c "Add :com.apple.developer.team-identifier string $TEAM" \
+        -c "Add :com.apple.developer.usernotifications.communication bool true" \
+        "$MERGED"
+      ENTITLEMENTS="$MERGED"
+      echo "Embedding $PROFILE (team $TEAM) with Communication Notifications"
+    fi
+    ;;
+esac
 OPTIONS=()
 case "$TARGET" in
-  *.app) OPTIONS+=(--options runtime --entitlements "$(dirname "$0")/entitlements.plist") ;;
+  *.app) OPTIONS+=(--options runtime --entitlements "$ENTITLEMENTS") ;;
 esac
 case "$IDENTITY" in "Developer ID Application"*) OPTIONS+=(--timestamp) ;; esac
 codesign --force ${OPTIONS[@]+"${OPTIONS[@]}"} --sign "$IDENTITY" --identifier com.riangle.nimbra "$TARGET"

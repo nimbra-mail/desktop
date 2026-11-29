@@ -451,13 +451,23 @@ fn mail_sound() -> Option<&'static str> {
 /// Shows a notification. `id` identifies it (see the module), so the same thread never
 /// stacks up twice; `sound` plays Nimbra's mail sound with it.
 pub fn show(id: &str, title: &str, body: &str, sound: bool) {
-    show_with_picture(id, title, body, sound, None);
+    show_from(id, title, body, sound, None);
 }
 
-/// As `show`, with the sender's picture (PNG, JPEG or GIF bytes) beside it.
+/// Who a new mail is from, for its notification.
+pub struct Sender<'a> {
+    pub name: &'a str,
+    pub address: &'a str,
+    /// Their picture: PNG, JPEG or GIF bytes.
+    pub picture: Option<&'a [u8]>,
+}
+
+/// As `show`, for mail from `sender`: with the app's Communication Notifications
+/// entitlement (`communicates`), the sender's picture stands in for the app's icon, as in
+/// Messages; without it, the picture shows beside the text.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
-pub fn show_with_picture(id: &str, title: &str, body: &str, sound: bool, picture: Option<&[u8]>) {
+pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
     if !available() {
@@ -484,9 +494,6 @@ pub fn show_with_picture(id: &str, title: &str, body: &str, sound: bool, picture
             };
             let _: () = msg_send![content, setSound: sound];
         }
-        if let Some(picture) = picture {
-            attach(content, picture);
-        }
         if let Some(about) = &about {
             let group = format!("acct:{}", about.account.as_deref().unwrap_or_default());
             let _: () = msg_send![content, setThreadIdentifier: ns_string(&group)];
@@ -494,14 +501,143 @@ pub fn show_with_picture(id: &str, title: &str, body: &str, sound: bool, picture
                 let _: () = msg_send![content, setCategoryIdentifier: ns_string(CATEGORY)];
             }
         }
+        let mut shown: *mut Object = content;
+        if let Some(sender) = &sender {
+            let conversation = about.as_ref().map_or(id, |about| about.thread.as_str());
+            let from = if communicates() {
+                from_sender(content, sender, conversation)
+            } else {
+                std::ptr::null_mut()
+            };
+            if from.is_null() {
+                if let Some(picture) = sender.picture {
+                    attach(content, picture);
+                }
+            } else {
+                shown = from;
+            }
+        }
         let nil: *mut Object = std::ptr::null_mut();
         let request: *mut Object = msg_send![class!(UNNotificationRequest),
-            requestWithIdentifier: ns_string(id) content: content trigger: nil];
+            requestWithIdentifier: ns_string(id) content: shown trigger: nil];
         if !request.is_null() {
             let _: () =
                 msg_send![center(), addNotificationRequest: request withCompletionHandler: nil];
         }
         let _: () = msg_send![content, release];
+    }
+}
+
+/// Whether this copy of the app was signed with the Communication Notifications entitlement
+/// (from a provisioning profile: `scripts/sign-macos.sh`). Without it macOS shows no sender
+/// in the icon's place, so the picture is attached instead.
+#[cfg(target_os = "macos")]
+fn communicates() -> bool {
+    use std::ffi::c_void;
+    #[link(name = "Security", kind = "framework")]
+    unsafe extern "C" {
+        fn SecTaskCreateFromSelf(allocator: *const c_void) -> *mut c_void;
+        fn SecTaskCopyValueForEntitlement(
+            task: *mut c_void,
+            entitlement: *const c_void,
+            error: *mut *mut c_void,
+        ) -> *const c_void;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(object: *const c_void);
+        fn CFBooleanGetValue(boolean: *const c_void) -> bool;
+        fn CFGetTypeID(object: *const c_void) -> usize;
+        fn CFBooleanGetTypeID() -> usize;
+    }
+    static COMMUNICATES: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *COMMUNICATES.get_or_init(|| {
+        // SAFETY: the task and the value are released once read; an NSString is a CFString.
+        unsafe {
+            let task = SecTaskCreateFromSelf(std::ptr::null());
+            if task.is_null() {
+                return false;
+            }
+            let name = ns_string("com.apple.developer.usernotifications.communication");
+            let value =
+                SecTaskCopyValueForEntitlement(task, name as *const c_void, std::ptr::null_mut());
+            CFRelease(task);
+            if value.is_null() {
+                return false;
+            }
+            let on = CFGetTypeID(value) == CFBooleanGetTypeID() && CFBooleanGetValue(value);
+            CFRelease(value);
+            on
+        }
+    })
+}
+
+/// `content` as a message from `sender` (Intents' `INSendMessageIntent`, donated as an
+/// incoming interaction): its picture in the icon's place. Null when the system refuses it.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+unsafe fn from_sender(
+    content: *mut objc::runtime::Object,
+    sender: &Sender<'_>,
+    conversation: &str,
+) -> *mut objc::runtime::Object {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+    #[link(name = "Intents", kind = "framework")]
+    unsafe extern "C" {}
+    /// `INPersonHandleTypeEmailAddress`, `INOutgoingMessageTypeOutgoingMessageText` and
+    /// `INInteractionDirectionIncoming`.
+    const EMAIL: isize = 1;
+    const TEXT: isize = 1;
+    const INCOMING: isize = 2;
+    let nil: *mut Object = std::ptr::null_mut();
+    // SAFETY: main thread; every object made here is autoreleased or released, and the
+    // classes exist from macOS 12, which the app requires for notifications.
+    unsafe {
+        let handle: *mut Object = msg_send![class!(INPersonHandle), alloc];
+        let handle: *mut Object =
+            msg_send![handle, initWithValue: ns_string(sender.address) type: EMAIL];
+        let image: *mut Object = match sender.picture {
+            Some(bytes) => {
+                let data: *mut Object = msg_send![class!(NSData),
+                    dataWithBytes: bytes.as_ptr() length: bytes.len()];
+                msg_send![class!(INImage), imageWithImageData: data]
+            }
+            None => nil,
+        };
+        let person: *mut Object = msg_send![class!(INPerson), alloc];
+        let person: *mut Object = msg_send![person,
+            initWithPersonHandle: handle
+            nameComponents: nil
+            displayName: ns_string(sender.name)
+            image: image
+            contactIdentifier: nil
+            customIdentifier: ns_string(sender.address)];
+        let intent: *mut Object = msg_send![class!(INSendMessageIntent), alloc];
+        let intent: *mut Object = msg_send![intent,
+            initWithRecipients: nil
+            outgoingMessageType: TEXT
+            content: nil
+            speakableGroupName: nil
+            conversationIdentifier: ns_string(conversation)
+            serviceName: nil
+            sender: person
+            attachments: nil];
+        if !image.is_null() {
+            let _: () = msg_send![intent, setImage: image forParameterNamed: ns_string("sender")];
+        }
+        let interaction: *mut Object = msg_send![class!(INInteraction), alloc];
+        let interaction: *mut Object = msg_send![interaction, initWithIntent: intent response: nil];
+        let _: () = msg_send![interaction, setDirection: INCOMING];
+        let _: () = msg_send![interaction, donateInteractionWithCompletion: nil];
+        let mut error: *mut Object = nil;
+        let updated: *mut Object =
+            msg_send![content, contentByUpdatingWithProvider: intent error: &mut error];
+        let _: () = msg_send![interaction, release];
+        let _: () = msg_send![intent, release];
+        let _: () = msg_send![person, release];
+        let _: () = msg_send![handle, release];
+        updated
     }
 }
 
@@ -575,14 +711,7 @@ pub fn request_permission() {}
 pub fn show_while_active() {}
 
 #[cfg(not(target_os = "macos"))]
-pub fn show_with_picture(
-    _id: &str,
-    _title: &str,
-    _body: &str,
-    _sound: bool,
-    _picture: Option<&[u8]>,
-) {
-}
+pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
 
 #[cfg(not(target_os = "macos"))]
 pub fn withdraw(_account: &str, _thread: &str) {}

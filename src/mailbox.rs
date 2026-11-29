@@ -1617,12 +1617,16 @@ impl Nimbra {
                         return;
                     }
                     for (mail, face) in summaries.iter().zip(&faces) {
-                        crate::notify::show_with_picture(
+                        crate::notify::show_from(
                             &format!("acct:{account}:{}", mail.id),
                             &mail.sender,
                             &mail.subject,
                             this.settings.notify_sound,
-                            face.as_deref(),
+                            Some(crate::notify::Sender {
+                                name: &mail.sender,
+                                address: &mail.sender_address,
+                                picture: face.as_deref(),
+                            }),
                         );
                     }
                     if extra > 0 {
@@ -1783,12 +1787,16 @@ impl Nimbra {
                         this.arrived(&id, rows, cx);
                         if this.settings.notifications {
                             for (mail, face) in summaries.iter().zip(&faces) {
-                                crate::notify::show_with_picture(
+                                crate::notify::show_from(
                                     &format!("acct:{id}:{}", mail.id),
                                     &mail.sender,
                                     &mail.subject,
                                     this.settings.notify_sound,
-                                    face.as_deref(),
+                                    Some(crate::notify::Sender {
+                                        name: &mail.sender,
+                                        address: &mail.sender_address,
+                                        picture: face.as_deref(),
+                                    }),
                                 );
                             }
                             // Back from a snooze, as when the account is the one shown.
