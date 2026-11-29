@@ -4,6 +4,7 @@
 
 ### Changed
 - **The reader keeps a readable width.** In a wide window, a message in the native reader stays a comfortable column in the middle of the pane, as it already did in a message's own window, instead of running across the whole pane. An email in its original formatting still takes the pane's width.
+- **Split Inbox tabs reach Inbox zero too.** Clearing Primary, Updates, Promotions or Social shows the Inbox zero screen, as the Inbox does, instead of "Nothing in Primary". Not while Unread hides read mail there, or before all of it was checked. Drafts, Sent, labels and the other mailboxes still say "Nothing in …".
 - **No mailbox pill over the subject.** The reader no longer repeats the mailbox you opened the thread from (such as Starred or All Mail) over its subject; the thread's labels still show under it, as in the original formatting.
 - **Cc Bcc is a button the keyboard reaches.** Tab stops on it, and Space or Return opens the Cc and Bcc fields with the cursor in Cc, as a click does.
 - **Attach files and Send later have shortcuts.** ⇧⌘A opens the file picker, as the paperclip does, and ⇧⌘↵ opens the Send later menu (it sends nothing until a time is picked). Both can be changed in Settings › Shortcuts, and the Send later button and the paperclip's tooltip show them.

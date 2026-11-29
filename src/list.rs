@@ -45,13 +45,13 @@ pub(super) const LIST_MAX: f32 = 720.;
 impl Nimbra {
     /// Whether nothing on screen means Inbox Zero, rather than nothing in this mailbox.
     pub(super) fn is_zero(&self) -> bool {
-        match self.mailbox {
-            View::Inbox if self.is_demo() => true,
-            View::Inbox => self.all_cleared() && !self.next_pages.contains_key(&View::Inbox),
-            // Not while mail is filtered away (Unread), unchecked or past an account's last page.
-            View::ALL_INBOXES => self.all_inboxes_whole && self.all_cleared(),
-            _ => false,
-        }
+        shows_zero(
+            self.mailbox,
+            self.is_demo(),
+            self.all_cleared(),
+            self.next_pages.contains_key(&self.mailbox),
+            self.all_inboxes_whole,
+        )
     }
 
     /// Every thread that is listed was cleared, rather than some being filtered away.
@@ -1143,7 +1143,7 @@ impl Nimbra {
             .map(|(from, to, start)| settle(from, to, start).max(0.))
     }
 
-    /// An empty mailbox other than the inbox (which gets the Inbox Zero screen).
+    /// An empty mailbox other than an inbox (which gets the Inbox Zero screen, see `shows_zero`).
     pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let search = self.mailbox.base() == View::Search;
         // Not empty at all: filtered, or the rest could not be had.
@@ -1434,6 +1434,25 @@ pub(super) fn next_day_start<Tz: chrono::TimeZone>(
             })
         })
         .unwrap_or_else(|| now.clone() + chrono::Duration::days(1))
+}
+
+/// Whether an empty `view` is Inbox Zero rather than "Nothing in …": an account's Inbox or
+/// one of its Split Inbox tabs, or All inboxes. Never while mail is filtered away (Unread:
+/// not everything listed was `cleared`), while a page of it is still unchecked
+/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole.
+pub(super) fn shows_zero(
+    view: View,
+    demo: bool,
+    cleared: bool,
+    unchecked_page: bool,
+    all_inboxes_whole: bool,
+) -> bool {
+    match view {
+        View::ALL_INBOXES => all_inboxes_whole && cleared,
+        view if view.is_every() || !inbox_like(view) => false,
+        _ if demo => true,
+        _ => cleared && !unchecked_page,
+    }
 }
 
 /// See `Nimbra::zero_inputs`. The rows are told apart by where they are kept, which changes
@@ -1964,5 +1983,51 @@ mod tests {
             next_day_start(&tokyo),
             zone.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap()
         );
+    }
+
+    #[test]
+    fn inbox_and_split_tabs_empty_to_inbox_zero() {
+        let tabs = [
+            View::Inbox,
+            View::Primary,
+            View::Updates,
+            View::Promotions,
+            View::Social,
+        ];
+        for view in tabs {
+            assert!(shows_zero(view, false, true, false, false), "{view:?}");
+            // Read mail filtered away by Unread is still there.
+            assert!(!shows_zero(view, false, false, false, false), "{view:?}");
+            // A page of it not checked yet.
+            assert!(!shows_zero(view, false, true, true, false), "{view:?}");
+        }
+    }
+
+    #[test]
+    fn other_mailboxes_say_nothing_in() {
+        let others = [
+            View::Drafts,
+            View::Sent,
+            View::Snoozed,
+            View::Reminders,
+            View::Starred,
+            View::Done,
+            View::Label(0),
+            View::Search,
+            View::Trash,
+            View::every(View::Drafts),
+            View::every(View::Primary),
+        ];
+        for view in others {
+            assert!(!shows_zero(view, false, true, false, true), "{view:?}");
+            assert!(!shows_zero(view, true, true, false, true), "{view:?}");
+        }
+    }
+
+    #[test]
+    fn all_inboxes_is_zero_only_when_listed_whole() {
+        assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
+        assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
+        assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
     }
 }
