@@ -463,6 +463,9 @@ pub struct Nimbra {
     editor_theme: Option<(bool, bool)>,
     /// GPUI's keyboard focus while typing in the editor (its "Editor" key context).
     editor_focus: FocusHandle,
+    /// "Save this draft?" over the composer: holds the keyboard while it shows (Esc
+    /// cancels, Return saves), since the editor steps aside for it.
+    ask_focus: FocusHandle,
     /// The editor had the keyboard at the last frame.
     editor_keys: bool,
     settings: crate::settings::Settings,
@@ -1148,6 +1151,7 @@ impl Nimbra {
             editor_shown: None,
             editor_theme: None,
             editor_focus: cx.focus_handle(),
+            ask_focus: cx.focus_handle(),
             editor_keys: false,
             settings,
             settings_window: None,

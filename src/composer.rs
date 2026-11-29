@@ -1954,6 +1954,7 @@ impl Nimbra {
             }
             self.sync_suggestions(cx);
             self.compose_ask_at = Some(std::time::Instant::now());
+            self.pending_focus = Some(self.ask_focus.clone());
         } else {
             self.close_compose(cx);
             return;
@@ -1982,6 +1983,7 @@ impl Nimbra {
                 }
                 self.sync_suggestions(cx);
                 self.compose_ask_at = Some(std::time::Instant::now());
+                self.pending_focus = Some(self.ask_focus.clone());
                 cx.notify();
             }
             return false;
@@ -3928,6 +3930,26 @@ impl Nimbra {
                 d.child(
                     div()
                         .id("compose-ask")
+                        // The keyboard is here while the question shows: Esc cancels (back
+                        // to writing), Return saves the draft, as the buttons say.
+                        .track_focus(&self.ask_focus)
+                        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                            let keys = &event.keystroke;
+                            if keys.modifiers.modified() {
+                                return;
+                            }
+                            match keys.key.as_str() {
+                                "escape" => {
+                                    cx.stop_propagation();
+                                    this.request_close_compose(cx);
+                                }
+                                "enter" => {
+                                    cx.stop_propagation();
+                                    this.answer_close_compose(true, cx);
+                                }
+                                _ => {}
+                            }
+                        }))
                         .absolute()
                         // Over the composer's border too, which would stay bright around the
                         // dimmed composer otherwise.
@@ -3946,7 +3968,7 @@ impl Nimbra {
                                 .flex()
                                 .flex_col()
                                 .gap(dp(14.))
-                                .w(dp(340.))
+                                .w(dp(380.))
                                 .p(dp(22.))
                                 .rounded(dp(16.))
                                 .bg(t.raised)
@@ -3983,7 +4005,7 @@ impl Nimbra {
                                                 })),
                                         )
                                         .child(crate::ui::glow(
-                                            button(t, ButtonKind::Primary, "Save draft", None)
+                                            button(t, ButtonKind::Primary, "Save draft", Some("↵"))
                                                 .id("ask-save")
                                                 .press_soft()
                                                 .on_click(cx.listener(|this, _, _, cx| {
