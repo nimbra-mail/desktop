@@ -786,10 +786,7 @@ impl Nimbra {
     fn list(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let visible = self.visible();
         let unread = visible.iter().filter(|i| self.mails[**i].unread).count();
-        let slots = slots(
-            visible.iter().map(|&i| (i, self.mails[i].yesterday)),
-            self.more().is_some(),
-        );
+        let slots = self.list_slots(&visible);
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
         // fixed width, so the active look behind them can slide from one to the other (and
@@ -1000,9 +997,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let pull = self.pull_indicator(t);
-        let row_h = RowText::of(self.settings.reader_text)
-            .with_own_lines(self.settings.subject_own_line)
-            .height();
+        let row_h = self.row_height();
         let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
         let view_h = from_screen(self.list_scroll.bounds().size.height);
         let target = self.pick_end.unwrap_or(self.selected);
@@ -1072,6 +1067,62 @@ impl Nimbra {
                     .child(el)
             }))
             .child(div().flex_none().h(dp(below)))
+    }
+
+    /// The list's entries for the `visible` rows.
+    fn list_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        slots(
+            visible.iter().map(|&i| (i, self.mails[i].yesterday)),
+            self.more().is_some(),
+        )
+    }
+
+    /// A thread row's height, in points.
+    fn row_height(&self) -> f32 {
+        RowText::of(self.settings.reader_text)
+            .with_own_lines(self.settings.subject_own_line)
+            .height()
+    }
+
+    /// The thread to hold in place while rows come in above it (`hold_anchor`), and where it
+    /// starts in the list: the open one if it is in view, or the first in view. None at the
+    /// top of the list (rows that come in show there) and before it is laid out.
+    pub(super) fn list_anchor(&self) -> Option<(ThreadKey, f32)> {
+        let height = from_screen(self.list_scroll.bounds().size.height);
+        if height <= 0. {
+            return None;
+        }
+        let slots = self.list_slots(&self.visible());
+        let row_h = self.row_height();
+        let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
+        let scroll = -from_screen(self.list_scroll.offset().y) - lead;
+        let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
+        let Slot::Row(row) = slots[k] else {
+            return None;
+        };
+        Some((
+            self.thread_key(&self.mails[row]),
+            slot_top(&slots, k, row_h),
+        ))
+    }
+
+    /// Scrolls the list by as much as the anchor's thread (`list_anchor`) moved, so it stays
+    /// where it was on screen.
+    pub(super) fn hold_anchor(&self, (key, top): (ThreadKey, f32)) {
+        let slots = self.list_slots(&self.visible());
+        let Some(k) = slots
+            .iter()
+            .position(|s| matches!(*s, Slot::Row(i) if self.thread_key(&self.mails[i]) == key))
+        else {
+            return;
+        };
+        let moved = slot_top(&slots, k, self.row_height()) - top;
+        if moved.abs() < 0.5 {
+            return;
+        }
+        let scroll = (-from_screen(self.list_scroll.offset().y) + moved).max(0.);
+        self.list_scroll
+            .set_offset(gpui::point(px(0.), to_screen(-scroll)));
     }
 
     /// The pull-to-refresh strip's height now, when it is drawn.
@@ -1633,6 +1684,46 @@ pub(super) fn window_of(
     (start..end, above, (total - rendered_end).max(0.))
 }
 
+/// Whether a list scrolled `scroll` points down from its top is away from it (more than
+/// within a pixel). At the top, rows that come in above simply show there.
+pub(super) fn scrolled_down(scroll: f32) -> bool {
+    scroll > 0.5
+}
+
+/// The entry to hold in place on screen while rows are put in above it: thread row
+/// `selected`'s when it is in a view `height` tall scrolled to `scroll` (from the top of the
+/// first entry), otherwise the first thread row in view. None at the top of the list: rows
+/// that come in above show there.
+pub(super) fn anchor_slot(
+    slots: &[Slot],
+    selected: usize,
+    scroll: f32,
+    height: f32,
+    row_h: f32,
+) -> Option<usize> {
+    if !scrolled_down(scroll) {
+        return None;
+    }
+    let mut first = None;
+    let mut top = 0.;
+    for (k, slot) in slots.iter().enumerate() {
+        if top >= scroll + height {
+            break;
+        }
+        let bottom = top + slot.height(row_h);
+        if let Slot::Row(row) = *slot
+            && bottom > scroll
+        {
+            if row == selected {
+                return Some(k);
+            }
+            first.get_or_insert(k);
+        }
+        top = bottom + SLOT_GAP;
+    }
+    first
+}
+
 /// The scroll position that brings `top..bottom` into a view `height` tall, scrolled to
 /// `scroll`: the least move, or none when it is in view already.
 pub(super) fn reveal_scroll(top: f32, bottom: f32, scroll: f32, height: f32) -> Option<f32> {
@@ -1730,6 +1821,50 @@ mod tests {
             Slot::Header(true)
         );
         assert!(slots(std::iter::empty(), false).is_empty());
+    }
+
+    #[test]
+    fn the_anchor_is_the_open_thread_in_view_or_else_the_first_thread_in_view() {
+        let s = sample();
+        let view = 3. * ROW_H;
+        // Scrolled a little: Today's heading, then rows 0, 1, 2 in view.
+        assert_eq!(anchor_slot(&s, 1, 2., view, ROW_H), Some(2));
+        // The open thread scrolled out of view: the first thread in view.
+        let below = slot_top(&s, 10, ROW_H) + 1.;
+        assert_eq!(anchor_slot(&s, 1, below, view, ROW_H), Some(10));
+        // Half a row of the first in view still counts as in view.
+        assert_eq!(
+            anchor_slot(&s, 0, slot_top(&s, 1, ROW_H) + ROW_H / 2., view, ROW_H),
+            Some(1)
+        );
+        assert_eq!(anchor_slot(&[], 0, 0., view, ROW_H), None);
+    }
+
+    #[test]
+    fn at_the_top_nothing_is_held_so_rows_that_come_in_above_show_there() {
+        let s = sample();
+        let view = 3. * ROW_H;
+        for top in [0., 0.4, -20.] {
+            assert!(!scrolled_down(top));
+            assert_eq!(anchor_slot(&s, 1, top, view, ROW_H), None);
+        }
+        assert!(scrolled_down(1.));
+        assert_eq!(anchor_slot(&s, 1, 1., view, ROW_H), Some(2));
+    }
+
+    #[test]
+    fn holding_the_anchor_keeps_it_where_it_was_on_screen_when_rows_come_in_above() {
+        // Rows 0..5, all earlier; row 3 is open and in view.
+        let before = slots((0..5).map(|i| (i, true)), false);
+        let at = before.iter().position(|s| *s == Slot::Row(3)).unwrap();
+        let scroll = slot_top(&before, at, ROW_H) - 50.;
+        let k = anchor_slot(&before, 3, scroll, 400., ROW_H).unwrap();
+        assert_eq!(before[k], Slot::Row(3));
+        // Two late rows come in above it, one today: it is row 5 now, under a new heading.
+        let after = slots((0..7).map(|i| (i, i != 0)), false);
+        let now = after.iter().position(|s| *s == Slot::Row(5)).unwrap();
+        let held = scroll + slot_top(&after, now, ROW_H) - slot_top(&before, k, ROW_H);
+        assert!((slot_top(&after, now, ROW_H) - held - 50.).abs() < 0.01);
     }
 
     #[test]

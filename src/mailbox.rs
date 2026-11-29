@@ -2,6 +2,7 @@
 //! loading more, opening a thread and fetching its content, and watching for new mail.
 
 use super::*;
+use futures::StreamExt as _;
 use nimbra_core::listing;
 
 /// A mailbox clicked whose stored list is being read off the main thread. Kept by mailbox,
@@ -1808,14 +1809,27 @@ impl Nimbra {
         cx.notify();
         let generation = self.account_gen;
         let counted = self.every_count_ids();
+        let mut listing = EveryListing {
+            view,
+            check,
+            seen,
+            generation,
+            asked: accounts.len(),
+            answered: 0,
+            failed: 0,
+            first_error: None,
+            listed: false,
+        };
         cx.spawn(async move |this, cx| {
-            let executor = cx.background_executor();
+            let executor = cx.background_executor().clone();
             // A deadline each, so that one account cannot hold up the others.
-            let results = futures::future::join_all(accounts.into_iter().map(
-                |(id, client, label, count, db)| {
+            let mut pending: futures::stream::FuturesUnordered<_> = accounts
+                .into_iter()
+                .enumerate()
+                .map(|(order, (id, client, label, count, db))| {
                     let account = id.clone();
                     let ids = counted.clone();
-                    let listing = within(executor, async move {
+                    let listing = within(&executor, async move {
                         let part = match db {
                             // Kept: the account's feed applied, then its kept rows.
                             Some(db)
@@ -1838,98 +1852,193 @@ impl Nimbra {
                         // The sidebar's counts of every account's mailboxes, while here.
                         Ok((part, client.counts(&ids)))
                     });
-                    async move { (id, listing.await) }
-                },
-            ))
-            .await;
-            this.update(cx, |this, cx| {
-                if this.account_gen != generation {
+                    async move { (order, id, listing.await) }
+                })
+                .collect();
+            // A search shows what has come after a moment, and puts in the slower accounts'
+            // results as they come; any other mailbox waits for every account.
+            let mut answers = if view.base() == View::Search {
+                crate::checking::answered_within(
+                    &executor,
+                    &mut pending,
+                    crate::checking::SEARCH_GRACE,
+                )
+                .await
+            } else {
+                pending.by_ref().collect().await
+            };
+            loop {
+                // In the accounts' order, whatever order they answered in.
+                answers.sort_by_key(|(order, _, _)| *order);
+                let results = answers.into_iter().map(|(_, id, result)| (id, result));
+                let more = this
+                    .update(cx, |this, cx| {
+                        this.every_answered(&mut listing, results, cx)
+                    })
+                    .unwrap_or(false);
+                if !more {
                     return;
                 }
-                let shown = this.shows_checking();
-                if !this.finish_check(check, cx) {
+                let Some(answer) = pending.next().await else {
                     return;
-                }
-                let asked = results.len();
-                let mut parts = Vec::new();
-                for (id, result) in results {
-                    let result: anyhow::Result<_> = result;
-                    parts.push((
-                        id.clone(),
-                        result.map(|(part, counts)| {
-                            if id != this.account_id {
-                                this.account_counts.insert(id.clone(), counts);
-                            }
-                            part
-                        }),
-                    ));
-                }
-                let listing::AllInboxes {
-                    rows: fresh,
-                    pages,
-                    unread,
-                    failed,
-                    first_error,
-                } = listing::all_inboxes(parts);
-                if inbox {
-                    this.account_unread.extend(unread);
-                    this.all_inboxes_reached = failed == 0 && asked >= this.settings.accounts.len();
-                }
-                this.set_all_pages(view, pages);
-                if !this.writes.any() {
-                    this.shifted.remove(&view);
-                }
-                if this.mailbox != view {
-                    return;
-                }
-                // Some accounts asking to slow down, in the background: said like the rest
-                // only once it keeps happening.
-                let busy = first_error.as_ref().is_some_and(kept::is_busy);
-                if failed == asked
-                    && let Some(error) = first_error
-                {
-                    this.check_failed(shown, error, cx);
-                    return;
-                }
-                let quiet = if failed == 0 {
-                    this.check_failures = 0;
-                    false
-                } else if busy {
-                    this.check_failures += 1;
-                    let quiet = kept::quiet_failure(shown, true, this.check_failures);
-                    if !quiet {
-                        this.check_failures = 0;
-                    }
-                    quiet
-                } else {
-                    false
                 };
-                this.install(fresh, cx);
-                if failed == 0 {
-                    this.checked.insert(this.record_for(view), seen);
-                }
-                // Checked: the background fills may start (they wait for a first check).
-                this.fill_ready = true;
-                this.tend_fills(cx);
-                // After the listing, which clears the notice.
-                if quiet {
-                    this.sync_owed = true;
-                } else if failed > 0 {
-                    this.notice = Some(
-                        format!("{failed} account(s) could not be checked; showing the rest.")
-                            .into(),
-                    );
-                }
-                // Count only; never addresses or subjects.
-                eprintln!(
-                    "nimbra: every account's {:?} listed ({} threads)",
-                    view.base(),
-                    this.mails.len()
-                );
-            })
-            .ok();
+                answers = vec![answer];
+            }
         })
         .detach();
+    }
+
+    /// Some of every account's answers to `fetch_every` are in (all of them, but for a
+    /// search): put on screen, the slower accounts' rows going in at their dates. Whether
+    /// more are still wanted.
+    fn every_answered(
+        &mut self,
+        listing: &mut EveryListing,
+        results: impl Iterator<
+            Item = (
+                String,
+                anyhow::Result<(EveryPart, HashMap<String, (u32, u32)>)>,
+            ),
+        >,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let view = listing.view;
+        if self.account_gen != listing.generation {
+            return false;
+        }
+        let mut parts = Vec::new();
+        for (id, result) in results {
+            listing.answered += 1;
+            parts.push((
+                id.clone(),
+                result.map(|(part, counts)| {
+                    if id != self.account_id {
+                        self.account_counts.insert(id.clone(), counts);
+                    }
+                    part
+                }),
+            ));
+        }
+        // The check runs (and its line shows) until the last account has answered.
+        let done = listing.answered >= listing.asked;
+        let shown = self.shows_checking();
+        if done {
+            if !self.finish_check(listing.check, cx) {
+                return false;
+            }
+        } else if !self
+            .checks
+            .is_current(listing.check, self.mailbox, &self.query)
+        {
+            return false;
+        }
+        let listing::AllInboxes {
+            rows,
+            pages,
+            unread,
+            failed,
+            first_error,
+        } = listing::all_inboxes(parts);
+        listing.failed += failed;
+        if listing.first_error.is_none() {
+            listing.first_error = first_error;
+        }
+        // Nothing to show yet, and more to come: the list keeps loading.
+        if !done && !listing.listed && rows.is_empty() {
+            return true;
+        }
+        let inbox = view == View::ALL_INBOXES;
+        if inbox {
+            self.account_unread.extend(unread);
+            self.all_inboxes_reached =
+                listing.failed == 0 && listing.asked >= self.settings.accounts.len();
+        }
+        // A late account's next page goes with the others'.
+        let mut all_pages = if listing.listed {
+            self.all_next.get(&view).cloned().unwrap_or_default()
+        } else {
+            HashMap::new()
+        };
+        all_pages.extend(pages);
+        self.set_all_pages(view, all_pages);
+        if !self.writes.any() {
+            self.shifted.remove(&view);
+        }
+        if self.mailbox != view {
+            return false;
+        }
+        let mut quiet = false;
+        if done {
+            // Some accounts asking to slow down, in the background: said like the rest only
+            // once it keeps happening.
+            let busy = listing.first_error.as_ref().is_some_and(kept::is_busy);
+            if listing.failed == listing.asked
+                && let Some(error) = listing.first_error.take()
+            {
+                self.check_failed(shown, error, cx);
+                return false;
+            }
+            quiet = if listing.failed == 0 {
+                self.check_failures = 0;
+                false
+            } else if busy {
+                self.check_failures += 1;
+                let quiet = kept::quiet_failure(shown, true, self.check_failures);
+                if !quiet {
+                    self.check_failures = 0;
+                }
+                quiet
+            } else {
+                false
+            };
+        }
+        if !listing.listed {
+            self.install(rows, cx);
+            listing.listed = true;
+        } else if !rows.is_empty() {
+            // Late rows: in at their dates, with what is on screen held where it is.
+            self.insert_late_rows(rows, cx);
+        }
+        if done && listing.failed == 0 {
+            self.checked.insert(self.record_for(view), listing.seen);
+        }
+        // Checked: the background fills may start (they wait for a first check).
+        self.fill_ready = true;
+        self.tend_fills(cx);
+        // After the listing, which clears the notice.
+        if quiet {
+            self.sync_owed = true;
+        } else if done && listing.failed > 0 {
+            self.notice = Some(
+                format!(
+                    "{} account(s) could not be checked; showing the rest.",
+                    listing.failed
+                )
+                .into(),
+            );
+        }
+        // Count only; never addresses or subjects.
+        eprintln!(
+            "nimbra: every account's {:?} listed ({} threads, {} of {} accounts in)",
+            view.base(),
+            self.mails.len(),
+            listing.answered,
+            listing.asked
+        );
+        !done
+    }
+
+    /// A slower account's rows, put in at their dates (`fetch_every`); the open thread, the
+    /// picked ones and the undo history follow their threads, and the thread held in place
+    /// (`list_anchor`) stays where it is on screen.
+    fn insert_late_rows(&mut self, rows: Vec<Mail>, cx: &mut Context<Self>) {
+        let anchor = self.list_anchor();
+        let mut list = self.listed();
+        crate::listing::insert_by_date(&mut list, rows, |m| self.thread_key(m), |m| m.timestamp_ms);
+        self.install(list, cx);
+        if let Some(anchor) = anchor {
+            self.hold_anchor(anchor);
+        }
     }
 
     /// The labels every account's mailboxes are counted by in the sidebar: the system ones
@@ -2666,6 +2775,26 @@ enum Opened {
     Fetched(Vec<mail::Message>),
 }
 
+/// One account's part of every account's mailbox: its rows, where its next page starts,
+/// and its count (`listing::AccountInbox`).
+type EveryPart = listing::AccountInbox<Mail>;
+
+/// A listing of every account's mailbox (`fetch_every`) while its answers come in.
+struct EveryListing {
+    view: View,
+    check: u64,
+    seen: Asked,
+    generation: u64,
+    /// How many accounts were asked, and how many have answered.
+    asked: usize,
+    answered: usize,
+    /// How many of them failed, and the first error.
+    failed: usize,
+    first_error: Option<anyhow::Error>,
+    /// Whether some of it is on screen.
+    listed: bool,
+}
+
 /// One account's part of every account's `view` from its kept mail: its change feed
 /// applied, then its newest `count` kept rows (listed from the server the first time),
 /// where its next page starts, and its count. Blocking (network).
@@ -2676,7 +2805,7 @@ fn every_kept(
     view: View,
     label_id: Option<&str>,
     count: usize,
-) -> anyhow::Result<listing::AccountInbox<Mail>> {
+) -> anyhow::Result<EveryPart> {
     let view = view.base();
     nimbra_core::mailstore::sync(client, db, &[])?;
     let page = nimbra_core::mailstore::page(client, db, view, label_id, None, count)?;
