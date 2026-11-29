@@ -1266,11 +1266,6 @@ impl Nimbra {
         // The subject is broken into lines by hand (see `balance_title`), for the width the
         // reader gives it.
         let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width)) - self.pane_left();
-        let column = if self.focus_restore.is_some() {
-            pane_w.min(980.)
-        } else {
-            pane_w
-        };
         // Reply is the one answer with its word (a narrow pane keeps every action but drops
         // their words); Reply all and Forward are icons beside it. A narrow pane also drops
         // the previous and next arrows (the list, J and K do that too). Show original is in
@@ -1288,6 +1283,14 @@ impl Nimbra {
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let original = self.original_on();
         let thread = self.original_thread(m);
+        // Full view keeps every column narrow; the reader keeps its lines a comfortable
+        // length in any pane (an email in its own formatting takes the pane's width).
+        let widest = if self.focus_restore.is_some() {
+            Some(FULL_VIEW_WIDEST)
+        } else {
+            (!original).then_some(READER_WIDEST)
+        };
+        let column = widest.map_or(pane_w, |widest| pane_w.min(widest));
         // Until the message has been fetched we cannot know whether it has an original
         // (HTML) version, so show a loader, not the reader view that would flash by first.
         let loading = self.original && !is_draft && !m.loaded;
@@ -1303,25 +1306,11 @@ impl Nimbra {
             emails: original.then_some((&self.mail_views, thread.as_str())),
             selectable: &selectable,
             column,
-            // Full view keeps lines a comfortable length.
-            widest: self.focus_restore.is_some().then_some(980.),
+            widest,
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
         };
-        // The reader's labels over the subject, and who is in the thread and its Brief
-        // under it.
-        let over = (!original).then(|| {
-            div()
-                .flex()
-                .gap(dp(6.))
-                .when(m.rich, |d| d.child(pill(t, "Product", t.violet)))
-                .children(m.tag.clone().map(|(label, a)| pill(t, &label, t.accent(a))))
-                .when(m.rich, |d| d.child(pill(t, "Due Fri", t.amber)))
-                .when(!m.rich && m.tag.is_none(), |d| {
-                    d.child(pill(t, &self.inbox_name(), t.accent(Accent::Violet)))
-                })
-                .into_any_element()
-        });
+        // Who is in the thread and its Brief, under the subject.
         let mut under = Vec::new();
         if !original {
             under.push(
@@ -1723,10 +1712,8 @@ impl Nimbra {
                         .min_h(dp(0.))
                         .overflow_y_scroll()
                         .track_scroll(&self.reader_scroll)
-                        // Full view centres the column it keeps narrow.
-                        .when(self.focus_restore.is_some(), |d| {
-                            d.flex().flex_col().items_center()
-                        })
+                        // A column kept narrow is centred in the pane.
+                        .when(widest.is_some(), |d| d.flex().flex_col().items_center())
                         // Clicking the text of a thread counts as opening it: it is marked read.
                         // (Not when it was just marked unread: that stays until you move on.)
                         .when(!is_draft, |d| {
@@ -1743,7 +1730,7 @@ impl Nimbra {
                                 this.open_draft(this.selected, false, cx)
                             }))
                         })
-                        .child(self.conversation(t, &conversation, over, under, cx)),
+                        .child(self.conversation(t, &conversation, under, cx)),
                 )
             })
             .children(self.menu_view(t, cx))
@@ -1752,13 +1739,11 @@ impl Nimbra {
     /// A conversation as the reader draws it, in the main window's reading pane and in a
     /// window of its own alike: the subject and the thread's banners, then its messages,
     /// which fold to their lines and open again (a single message is drawn on its own).
-    /// `over` goes over the subject and `under` under the banners (what only the reading
-    /// pane shows).
+    /// `under` goes under the banners (what only the reading pane shows).
     pub(super) fn conversation(
         &self,
         t: &Theme,
         conv: &Conversation,
-        over: Option<AnyElement>,
         under: Vec<AnyElement>,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -1857,7 +1842,6 @@ impl Nimbra {
             } else {
                 24.
             }))
-            .children(over)
             .child(if original {
                 // As much space under the subject as over it (the column's 16pt top), to
                 // the eye: GPUI sets Geist a point lower in its line than the font's metrics
@@ -3610,6 +3594,13 @@ type ChipFn<'a> = dyn FnMut(&mail::Person, &mut Context<Nimbra>) -> (String, Sta
 /// is taken to be before it was ever shown (design points).
 const COPIED_KEY: &str = "copied";
 const COPIED_GUESS: f32 = 66.;
+
+/// The widest the reader's column gets (in the pane and in a message window), so its lines
+/// stay a comfortable length.
+pub(super) const READER_WIDEST: f32 = 860.;
+
+/// The widest every column gets in full view.
+const FULL_VIEW_WIDEST: f32 = 980.;
 
 /// The space between details chips.
 const CHIP_GAP: f32 = 2.;

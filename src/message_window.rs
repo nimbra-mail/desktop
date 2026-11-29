@@ -41,9 +41,6 @@ pub(super) struct MessageWindow {
 /// The longest a message window waits, unseen, for its emails before it shows anyway.
 const REVEAL_WITHIN: std::time::Duration = std::time::Duration::from_millis(800);
 
-/// The widest the reader's column gets in a message window.
-const WINDOW_WIDEST: f32 = 860.;
-
 /// The key a thread is known by here.
 pub(super) fn key_of(mail: &Mail) -> String {
     mail.id.clone().unwrap_or_else(|| mail.subject.to_string())
@@ -584,7 +581,7 @@ impl Render for MessageWindow {
             };
             // Emails in their own formatting take the window's whole width; the reader
             // keeps its lines a comfortable length.
-            let widest = (!original).then_some(WINDOW_WIDEST);
+            let widest = (!original).then_some(super::reading::READER_WIDEST);
             let conversation = super::reading::Conversation {
                 mail: &m,
                 emails: original.then_some((&self.mail_views, thread.as_str())),
@@ -610,9 +607,9 @@ impl Render for MessageWindow {
                     .into_any_element(),
                 );
             }
-            let content = self.owner.update(cx, |n, cx| {
-                n.conversation(&t, &conversation, None, under, cx)
-            });
+            let content = self
+                .owner
+                .update(cx, |n, cx| n.conversation(&t, &conversation, under, cx));
             div()
                 .id("message-window-scroll")
                 .flex_1()

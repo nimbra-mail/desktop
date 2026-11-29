@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- **The reader keeps a readable width.** In a wide window, a message in the native reader stays a comfortable column in the middle of the pane, as it already did in a message's own window, instead of running across the whole pane. An email in its original formatting still takes the pane's width.
+- **No mailbox pill over the subject.** The reader no longer repeats the mailbox you opened the thread from (such as Starred or All Mail) over its subject; the thread's labels still show under it, as in the original formatting.
+
 ### Fixed
 - **Sidebar counts keep up with the list.** Trashing, deleting or discarding a draft, saving a new one, sending one, marking done, snoozing, archiving, labelling and marking read or unread now change the Drafts and unread counts at once, for the account and for All inboxes, and Undo puts them back. A mailbox listed whole is counted from its rows, and a count the server sent from before your change no longer brings the old number back for a few seconds.
 - **Trashed drafts stay gone.** A draft moved to Trash from one account's Drafts no longer shows again for a moment in All inboxes › Drafts, or any other list kept from before; Undo brings it back there too.
