@@ -2758,9 +2758,10 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.border_strong)
                         .text_size(dp(13.))
-                        .child(div().mr(dp(1.)).child(self.face(
+                        // Typed here by the user: their own address wears their picture.
+                        .child(div().mr(dp(1.)).child(self.face_held(
                             &person,
-                            mail::Authenticity::Unknown,
+                            nimbra_core::accounts::Held::OwnCopy,
                             crate::data::tone_for(&person),
                             &crate::data::initials(&person),
                             16.,

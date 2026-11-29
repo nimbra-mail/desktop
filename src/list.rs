@@ -596,7 +596,7 @@ impl Nimbra {
                     .flex_none()
                     .items_center()
                     .h(dp(text.first + LINE_GAP + text.second))
-                    .child(self.sender_avatar(m, 28.)),
+                    .child(self.sender_avatar(m, self.in_drafts(), 28.)),
             )
             .child(
                 div()

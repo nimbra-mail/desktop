@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
 use futures::channel::mpsc::UnboundedSender;
+use nimbra_core::accounts::Held;
 use nimbra_core::avatars::{self, AvatarRequest, Picture, Source};
 use nimbra_core::mail::Authenticity;
 use nimbra_core::rich::ImageKind;
@@ -592,6 +593,16 @@ pub(super) fn flipped(sources: &[AvatarSourceSetting], id: &str) -> Vec<AvatarSo
         .collect()
 }
 
+/// How a message is held, for its writer's picture (`accounts::Held`): the user's own copy,
+/// or mail that arrived with the authenticity its provider found.
+pub(super) fn held(own_copy: bool, authenticity: Authenticity) -> Held {
+    if own_copy {
+        Held::OwnCopy
+    } else {
+        Held::Received(authenticity)
+    }
+}
+
 /// A picture to draw, and when it arrived (and the count naming its fade), if lately.
 pub(super) type Shown = Option<(Arc<gpui::Image>, Option<(Instant, u64)>)>;
 
@@ -666,7 +677,29 @@ impl Nimbra {
         Face::new(address, authenticity).and_then(|face| self.pictures.image(&face))
     }
 
-    /// A person's avatar: their picture when one is known, else their initials.
+    /// The picture of the user's own account for mail from `address` held as `held`
+    /// (`accounts::own_account`): only on their own copies, or on received mail that passed
+    /// DMARC, so a forged "From: me" never wears it. From what is in memory alone: no network.
+    pub(super) fn own_picture(&self, address: &str, held: Held) -> Shown {
+        let account = nimbra_core::accounts::own_account(&self.settings.accounts, address, held)?;
+        Some((self.photos.get(&account.id)?.clone(), None))
+    }
+
+    /// What to draw for whoever wrote a message held as `held`: their account's picture when
+    /// it is one of the user's own (`own_picture`), else their sender picture.
+    pub(super) fn picture_held(&self, address: &str, held: Held) -> Shown {
+        let authenticity = match held {
+            Held::Received(authenticity) => authenticity,
+            // Someone else's address on the user's own copy (an alias that is no account):
+            // nothing says more about it than about any other.
+            Held::OwnCopy => Authenticity::Unknown,
+        };
+        self.own_picture(address, held)
+            .or_else(|| self.picture(address, authenticity))
+    }
+
+    /// A person's avatar on mail that arrived: their picture when one is known (the user's
+    /// own account's, for their own address on mail that passed), else their initials.
     pub(super) fn face(
         &self,
         address: &str,
@@ -675,11 +708,25 @@ impl Nimbra {
         initials: &str,
         size: f32,
     ) -> AnyElement {
-        face_of(self.picture(address, authenticity), tone, initials, size)
+        self.face_held(address, Held::Received(authenticity), tone, initials, size)
     }
 
-    /// The avatar of whoever a row is from, by the latest message's sender.
-    pub(super) fn sender_avatar(&self, m: &Mail, size: f32) -> AnyElement {
+    /// The avatar of whoever wrote a message held as `held` (`picture_held`).
+    pub(super) fn face_held(
+        &self,
+        address: &str,
+        held: Held,
+        tone: Tone,
+        initials: &str,
+        size: f32,
+    ) -> AnyElement {
+        face_of(self.picture_held(address, held), tone, initials, size)
+    }
+
+    /// The avatar of whoever a row is from, by the latest message's sender. `drafts`: the
+    /// row is listed in Drafts, where everything is the user's own (with what waits in the
+    /// outbox or to be sent later).
+    pub(super) fn sender_avatar(&self, m: &Mail, drafts: bool, size: f32) -> AnyElement {
         // No one named (a draft with no recipients yet): no initials made from a stand-in
         // such as "Unknown sender".
         let initials = if m.names_someone() { &m.initials } else { "" };
@@ -688,7 +735,13 @@ impl Nimbra {
         } else {
             &m.sender_address
         };
-        self.face(address, m.authenticity, m.tone, initials, size)
+        let held = held(m.header.own_copy || drafts, m.authenticity);
+        self.face_held(address, held, m.tone, initials, size)
+    }
+
+    /// Whether the mailbox shown is Drafts (`sender_avatar`).
+    pub(super) fn in_drafts(&self) -> bool {
+        self.mailbox.base() == View::Drafts
     }
 
     /// Asks about the faces drawn and not known: the store, then the sources.
@@ -1100,6 +1153,19 @@ mod tests {
     fn solid_and_unreadable_pictures_are_drawn_as_they_came() {
         assert_eq!(on_white(&png(1, &[[10, 20, 30, 255]])), None);
         assert_eq!(on_white(b"not a picture"), None);
+    }
+
+    #[test]
+    fn only_the_users_own_copies_are_held_as_their_own() {
+        assert_eq!(held(true, Authenticity::Unknown), Held::OwnCopy);
+        assert_eq!(held(true, Authenticity::Fail), Held::OwnCopy);
+        assert_eq!(
+            held(false, Authenticity::Pass),
+            Held::Received(Authenticity::Pass)
+        );
+        // Mail that arrived wears the user's picture only once it passed.
+        assert!(!held(false, Authenticity::Unknown).vouched_for());
+        assert!(held(false, Authenticity::Pass).vouched_for());
     }
 
     #[test]

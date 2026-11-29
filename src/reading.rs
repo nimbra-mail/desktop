@@ -1353,14 +1353,17 @@ impl Nimbra {
                                 .enumerate()
                                 .map(|(n, (tone, initials))| {
                                     let face = if n == 0 {
-                                        self.sender_avatar(m, 28.)
+                                        self.sender_avatar(m, self.in_drafts(), 28.)
                                     } else if n == 1
                                         && m.rich
                                         && let Some(e) = m.earlier.first()
                                     {
-                                        self.face(
+                                        self.face_held(
                                             &e.header.from.address,
-                                            e.header.authenticity,
+                                            super::pictures::held(
+                                                e.header.own_copy,
+                                                e.header.authenticity,
+                                            ),
                                             tone,
                                             &initials,
                                             28.,
@@ -1785,7 +1788,7 @@ impl Nimbra {
             self.folded_line(
                 t,
                 column,
-                self.sender_avatar(m, 28.),
+                self.sender_avatar(m, self.in_drafts(), 28.),
                 &self.latest_from(m),
                 &m.snippet,
                 &m.time,
@@ -1899,9 +1902,12 @@ impl Nimbra {
                                     // header stands in for its line, and the change is
                                     // animated.
                                     let turn = self.fold_turn(&(self.thread_key(m), k), e.expanded);
-                                    let face = self.face(
+                                    let face = self.face_held(
                                         &e.header.from.address,
-                                        e.header.authenticity,
+                                        super::pictures::held(
+                                            e.header.own_copy,
+                                            e.header.authenticity,
+                                        ),
                                         tone,
                                         &initials,
                                         28.,
@@ -2252,11 +2258,11 @@ impl Nimbra {
                             }))
                     })
                     .child(if index == 0 {
-                        self.sender_avatar(mail, 28.)
+                        self.sender_avatar(mail, self.in_drafts(), 28.)
                     } else {
-                        self.face(
+                        self.face_held(
                             &header.from.address,
-                            header.authenticity,
+                            super::pictures::held(header.own_copy, header.authenticity),
                             tone,
                             &initials,
                             28.,
