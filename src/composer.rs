@@ -41,8 +41,12 @@ pub(super) struct Composer {
     pub(super) to: Entity<TextInput>,
     pub(super) cc: Entity<TextInput>,
     pub(super) bcc: Entity<TextInput>,
-    /// The Cc and Bcc fields are shown (after "Cc Bcc" is clicked, or when they have text).
+    /// The Cc and Bcc fields are shown (after "Cc Bcc" is pressed, or when they have text).
     pub(super) show_cc: bool,
+    /// The "Cc Bcc" button, which Tab stops on.
+    pub(super) cc_pill: FocusHandle,
+    /// The From account button, a Tab stop when there is an account to change to.
+    pub(super) from_focus: FocusHandle,
     /// Finished addresses in To, Cc and Bcc, shown as pills; the fields hold only what is
     /// still being typed.
     pub(super) chips: [Vec<String>; 3],
@@ -437,6 +441,101 @@ pub(super) enum Field {
     Line(usize),
 }
 
+actions!(
+    compose_pill,
+    [
+        /// Tab on the "Cc Bcc" button (or From): the next place in the composer.
+        PillNext,
+        /// Shift-Tab on it: the place before.
+        PillPrev,
+        /// Space or Return on it: show Cc and Bcc and go into Cc (From: open its menu).
+        PillOpen,
+    ]
+);
+
+/// The keys of the composer's "Cc Bcc" and From buttons. In their own context, the
+/// deepest there, so they win over the app's (Space pages the reader).
+pub(crate) fn pill_bindings() -> Vec<gpui::KeyBinding> {
+    let mut keys = Vec::new();
+    for context in [Some("ComposePill"), Some("ComposeFrom")] {
+        keys.extend([
+            gpui::KeyBinding::new("tab", PillNext, context),
+            gpui::KeyBinding::new("shift-tab", PillPrev, context),
+            gpui::KeyBinding::new("space", PillOpen, context),
+            gpui::KeyBinding::new("enter", PillOpen, context),
+        ]);
+    }
+    // From is a pop-up button: ↑ and ↓ open its menu too, as on the Mac.
+    keys.push(gpui::KeyBinding::new("down", PillOpen, Some("ComposeFrom")));
+    keys.push(gpui::KeyBinding::new("up", PillOpen, Some("ComposeFrom")));
+    keys
+}
+
+/// A place the keyboard can be in the composer, in the order Tab walks them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Stop {
+    /// The From account button, when there is another account to send from.
+    From,
+    To,
+    /// The "Cc Bcc" button, while the two fields are hidden.
+    ShowCc,
+    Cc,
+    Bcc,
+    Subject,
+    Body,
+}
+
+/// What the Tab order depends on.
+#[derive(Clone, Copy)]
+pub(super) struct Places {
+    /// From can change (more than one account).
+    pub(super) from: bool,
+    /// The Cc and Bcc fields are shown.
+    pub(super) cc: bool,
+}
+
+impl Stop {
+    /// Every place in order. `buttons` false leaves From and "Cc Bcc" out: Return and the
+    /// arrows go field to field.
+    fn order(places: Places, buttons: bool) -> Vec<Stop> {
+        [
+            (Stop::From, buttons && places.from),
+            (Stop::To, true),
+            (Stop::ShowCc, buttons && !places.cc),
+            (Stop::Cc, places.cc),
+            (Stop::Bcc, places.cc),
+            (Stop::Subject, true),
+            (Stop::Body, true),
+        ]
+        .into_iter()
+        .filter_map(|(stop, shown)| shown.then_some(stop))
+        .collect()
+    }
+
+    /// The place `by` steps from this one (1 next, -1 before), round from the end to the
+    /// start. A place not in the order (a button just hidden) counts from To.
+    pub(super) fn step(self, places: Places, buttons: bool, by: isize) -> Stop {
+        let order = Self::order(places, buttons);
+        let at = order
+            .iter()
+            .position(|s| *s == self)
+            .or_else(|| order.iter().position(|s| *s == Stop::To))
+            .unwrap_or(0) as isize;
+        let n = order.len() as isize;
+        order[(at + by).rem_euclid(n) as usize]
+    }
+
+    fn of(field: Field) -> Stop {
+        match field {
+            Field::To => Stop::To,
+            Field::Cc => Stop::Cc,
+            Field::Bcc => Stop::Bcc,
+            Field::Subject => Stop::Subject,
+            Field::Line(_) => Stop::Body,
+        }
+    }
+}
+
 impl Nimbra {
     fn new_field(
         &mut self,
@@ -501,6 +600,8 @@ impl Nimbra {
             cc,
             bcc,
             show_cc: false,
+            cc_pill: cx.focus_handle(),
+            from_focus: cx.focus_handle(),
             chips: Default::default(),
             suggest: None,
             files: Vec::new(),
@@ -831,6 +932,20 @@ impl Nimbra {
             EditorEvent::Up => self.focus_field(Field::Subject, None, cx),
             EditorEvent::Escape => self.request_close_compose(cx),
             EditorEvent::Send => self.send_mail(cx),
+            EditorEvent::Attach => self.pick_files(cx),
+            // The menu opens in the window, which this event does not come with.
+            EditorEvent::SendLater => {
+                if let Some(handle) = self.editor_window {
+                    let this = cx.entity().downgrade();
+                    cx.defer(move |cx| {
+                        handle
+                            .update(cx, |_, window, cx| {
+                                this.update(cx, |this, cx| this.open_send_later(window, cx))
+                            })
+                            .ok();
+                    });
+                }
+            }
             EditorEvent::Save => self.save_draft(cx),
             EditorEvent::ToggleFull => self.toggle_full_compose(cx),
             EditorEvent::Dropped(paths) => self.attach_files(paths, cx),
@@ -993,6 +1108,12 @@ impl Nimbra {
             }
         }
         if let Some(focus) = self.pending_focus.take() {
+            // The question takes the keyboard: remember where it was, for Cancel.
+            if focus == self.ask_focus {
+                self.ask_return = window
+                    .focused(cx)
+                    .filter(|focused| *focused != self.ask_focus);
+            }
             self.apply_focus(&focus, window);
         }
         self.sync_editor(window, cx);
@@ -1004,6 +1125,10 @@ impl Nimbra {
                 .key_context("Composer")
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
+                .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                .on_action(cx.listener(|this, _: &SendLaterMenu, window, cx| {
+                    this.open_send_later(window, cx)
+                }))
                 .on_action(
                     cx.listener(|this, _: &ToggleFullCompose, _, cx| this.toggle_full_compose(cx)),
                 )
@@ -2231,7 +2356,18 @@ impl Nimbra {
                 return;
             }
             self.compose_ask = false;
-            self.pending_focus = Some(self.editor_focus.clone());
+            // Back to writing where you were: the field that had the keyboard (the
+            // message's text when it was the editor, or nothing else was).
+            let back = self
+                .ask_return
+                .take()
+                .unwrap_or_else(|| self.editor_focus.clone());
+            if back == self.editor_focus
+                && let Some(composer) = &mut self.compose
+            {
+                composer.focus_body = composer.rich;
+            }
+            self.pending_focus = Some(back);
         } else if composer.keep_draft {
             // A draft the user already chose to keep: closing saves it, no question.
             self.close_compose(cx);
@@ -2283,6 +2419,7 @@ impl Nimbra {
     /// The answer to "Save this draft?".
     fn answer_close_compose(&mut self, save: bool, cx: &mut Context<Self>) {
         self.compose_ask = false;
+        self.ask_return = None;
         if save {
             if let Some(composer) = &mut self.compose {
                 composer.keep_draft = true;
@@ -2629,7 +2766,7 @@ impl Nimbra {
     }
 
     /// Opens the file picker to attach files.
-    fn pick_files(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn pick_files(&mut self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
             files: true,
             directories: false,
@@ -2740,18 +2877,84 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The keyboard to `stop`: a field, the body, From or the "Cc Bcc" button.
+    pub(super) fn focus_stop(&mut self, stop: Stop, cx: &mut Context<Self>) {
+        let field = match stop {
+            Stop::To => Field::To,
+            Stop::Cc => Field::Cc,
+            Stop::Bcc => Field::Bcc,
+            Stop::Subject => Field::Subject,
+            Stop::Body => Field::Line(0),
+            Stop::From | Stop::ShowCc => {
+                if let Some(editor) = &self.editor {
+                    editor.blur();
+                }
+                let Some(composer) = &mut self.compose else {
+                    return;
+                };
+                composer.suggest = None;
+                let button = if stop == Stop::From {
+                    &composer.from_focus
+                } else {
+                    &composer.cc_pill
+                };
+                self.pending_focus = Some(button.clone());
+                cx.notify();
+                return;
+            }
+        };
+        self.focus_field(field, None, cx)
+    }
+
+    /// From `from`, `by` places along the composer's Tab order (1 next, -1 before);
+    /// `buttons` false skips From and the "Cc Bcc" button, for Return and the arrows.
+    pub(super) fn step_stop(
+        &mut self,
+        from: Stop,
+        by: isize,
+        buttons: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = &self.compose else {
+            return;
+        };
+        let places = Places {
+            from: self.can_change_from(),
+            cc: composer.show_cc,
+        };
+        self.focus_stop(from.step(places, buttons, by), cx)
+    }
+
+    /// Send later's menu, as its button opens it (the keys only open it: nothing is sent
+    /// until a time in it is picked).
+    pub(super) fn open_send_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.compose.is_some() && self.snooze_window.is_none() {
+            self.open_send_later_menu(window, cx)
+        }
+    }
+
+    /// "Cc Bcc" pressed: the two fields show, with the keyboard in Cc.
+    pub(super) fn open_cc(&mut self, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.show_cc = true;
+        self.focus_field(Field::Cc, None, cx)
+    }
+
     /// Enter, arrows, Tab and Backspace-at-start make the separate fields behave like one
-    /// form with a multi-line body.
+    /// form with a multi-line body. Tab and Shift-Tab walk every place in order (`Stop`),
+    /// the "Cc" and "Bcc" buttons too; Return and the arrows go field to field.
     fn field_event(&mut self, field: Field, event: &InputEvent, cx: &mut Context<Self>) {
         let Some(line_count) = self.compose.as_ref().map(|c| c.lines.len()) else {
             return;
         };
-        let show_cc = self.compose.as_ref().is_some_and(|c| c.show_cc);
         let suggesting = self
             .compose
             .as_ref()
             .and_then(|c| c.suggest.as_ref())
             .is_some_and(|s| s.field == field);
+        let stop = Stop::of(field);
         match (field, event) {
             (_, InputEvent::Enter | InputEvent::Tab) if suggesting => {
                 self.accept_suggestion(None, cx)
@@ -2772,28 +2975,28 @@ impl Nimbra {
                     cx.notify();
                 }
             }
+            // Leaving a recipient field, what was typed there becomes a pill.
             (
                 Field::To | Field::Cc | Field::Bcc,
-                InputEvent::Enter | InputEvent::Tab | InputEvent::Down,
+                InputEvent::Enter | InputEvent::Tab | InputEvent::BackTab | InputEvent::Down,
             ) => {
                 if let Some(composer) = &mut self.compose {
                     composer.chipify(field, true, cx);
                 }
-                let next = match field {
-                    Field::To if show_cc => Field::Cc,
-                    Field::Cc => Field::Bcc,
-                    _ => Field::Subject,
-                };
-                self.focus_field(next, None, cx)
+                match event {
+                    InputEvent::Tab => self.step_stop(stop, 1, true, cx),
+                    InputEvent::BackTab => self.step_stop(stop, -1, true, cx),
+                    _ => self.step_stop(stop, 1, false, cx),
+                }
             }
-            (Field::Cc, InputEvent::Up) => self.focus_field(Field::To, None, cx),
-            (Field::Bcc, InputEvent::Up) => self.focus_field(Field::Cc, None, cx),
-            (Field::Subject, InputEvent::Enter | InputEvent::Tab | InputEvent::Down) => {
-                self.focus_field(Field::Line(0), None, cx)
+            (Field::Cc | Field::Bcc | Field::Subject, InputEvent::Up) => {
+                self.step_stop(stop, -1, false, cx)
             }
-            (Field::Subject, InputEvent::Up) => {
-                self.focus_field(if show_cc { Field::Bcc } else { Field::To }, None, cx)
+            (Field::Subject, InputEvent::Enter | InputEvent::Down) => {
+                self.step_stop(stop, 1, false, cx)
             }
+            (Field::Subject, InputEvent::Tab) => self.step_stop(stop, 1, true, cx),
+            (_, InputEvent::BackTab) => self.step_stop(stop, -1, true, cx),
             (Field::Line(0), InputEvent::Up) => self.focus_field(Field::Subject, None, cx),
             (Field::Line(index), InputEvent::Up) => {
                 let cursor = self
@@ -3167,24 +3370,37 @@ impl Nimbra {
                 })
                 .collect()
         };
-        // "Cc Bcc" opens the two extra recipient fields.
+        // "Cc Bcc" opens the two extra recipient fields: a small pill the keyboard stops on
+        // (Tab), pressed with Space or Return; gone once they show.
         let cc_toggle = (!composer.show_cc).then(|| {
-            let (dim, bright) = (t.text3, t.text);
+            let (hover, ring, bright, held) = (t.hover, t.border_strong, t.text, t.selected);
+            let accent = t.violet;
             div()
                 .id("show-cc")
+                .key_context("ComposePill")
+                .track_focus(&composer.cc_pill)
                 .flex_none()
-                .text_color(dim)
+                .px(dp(8.))
+                .py(dp(1.))
+                .rounded_full()
+                .border_1()
+                .border_color(t.border)
+                .text_size(dp(12.))
+                .text_color(t.text3)
                 .cursor_pointer()
-                .hover(move |s| s.text_color(bright))
+                .hover(move |s| s.bg(hover).border_color(ring).text_color(bright))
+                .active(move |s| s.bg(held))
+                .focus(move |s| s.border_color(accent).text_color(bright))
+                .tooltip(tip(t.dark, "Add Cc and Bcc", ""))
                 .child("Cc Bcc")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(composer) = &mut this.compose {
-                        composer.show_cc = true;
-                        let cc = composer.cc.clone();
-                        this.pending_focus = Some(cc.read(cx).focus_handle(cx));
-                        cx.notify();
-                    }
+                .on_action(cx.listener(|this, _: &PillOpen, _, cx| this.open_cc(cx)))
+                .on_action(cx.listener(|this, _: &PillNext, _, cx| {
+                    this.step_stop(Stop::ShowCc, 1, true, cx)
                 }))
+                .on_action(cx.listener(|this, _: &PillPrev, _, cx| {
+                    this.step_stop(Stop::ShowCc, -1, true, cx)
+                }))
+                .on_click(cx.listener(|this, _, _, cx| this.open_cc(cx)))
                 .into_any_element()
         });
         // An arrow on the line between Cc and Bcc folds the two away again; only while both
@@ -3560,6 +3776,7 @@ impl Nimbra {
                                 let face = menus::account_face(&email, photo.as_ref(), 20.);
                                 let anchor = self.from_anchor.clone();
                                 let hover = t.hover;
+                                let (ring, from_focus) = (t.violet, composer.from_focus.clone());
                                 let changes = self.can_change_from();
                                 // The label is the fields' label column (56 wide, 12 to the
                                 // value) and only the photo and address are the button. This
@@ -3580,10 +3797,14 @@ impl Nimbra {
                                         .relative()
                                         .gap(dp(8.))
                                         .min_w(dp(0.))
-                                        .pl(dp(menus::FROM_PHOTO_INSET))
-                                        .pr(dp(8.))
-                                        .py(dp(3.))
+                                        // A clear border, for the focus ring; the padding is
+                                        // 1 less to keep the photo where it was.
+                                        .pl(dp(menus::FROM_PHOTO_INSET - 1.))
+                                        .pr(dp(7.))
+                                        .py(dp(2.))
                                         .rounded(dp(7.))
+                                        .border_1()
+                                        .border_color(gpui::transparent_black())
                                         .child(face)
                                         .child(
                                             div()
@@ -3595,7 +3816,28 @@ impl Nimbra {
                                         )
                                         // One account: the address only, nothing to open.
                                         .when(changes, |d| {
-                                            d.cursor_pointer()
+                                            // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
+                                            d.key_context("ComposeFrom")
+                                                .track_focus(&from_focus)
+                                                .focus(move |s| s.border_color(ring))
+                                                .on_action(cx.listener(
+                                                    |this, _: &PillOpen, window, cx| {
+                                                        if this.menu_window.is_none() {
+                                                            this.toggle_menu(Menu::From, window, cx)
+                                                        }
+                                                    },
+                                                ))
+                                                .on_action(cx.listener(
+                                                    |this, _: &PillNext, _, cx| {
+                                                        this.step_stop(Stop::From, 1, true, cx)
+                                                    },
+                                                ))
+                                                .on_action(cx.listener(
+                                                    |this, _: &PillPrev, _, cx| {
+                                                        this.step_stop(Stop::From, -1, true, cx)
+                                                    },
+                                                ))
+                                                .cursor_pointer()
                                                 .hover(move |s| s.bg(hover))
                                                 .when(self.menu == Some(Menu::From), |d| {
                                                     d.bg(t.selected)
@@ -3620,8 +3862,13 @@ impl Nimbra {
                                                         },
                                                         |_, _, _, _| {},
                                                     )
+                                                    // Over the border too: the button's
+                                                    // outer edge, as before it had one.
                                                     .absolute()
-                                                    .inset_0(),
+                                                    .top(dp(-1.))
+                                                    .left(dp(-1.))
+                                                    .right(dp(-1.))
+                                                    .bottom(dp(-1.)),
                                                 )
                                                 // On press, as the header's other buttons (it
                                                 // is also where the card is dragged from).
@@ -4106,7 +4353,11 @@ impl Nimbra {
                                 icon_button(t, "clip")
                                     .id("attach")
                                     .press(t)
-                                    .tooltip(tip(t.dark, "Attach files", ""))
+                                    .tooltip(tip(
+                                        t.dark,
+                                        "Attach files",
+                                        crate::shortcuts::label("attach-files"),
+                                    ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
                             .child(
@@ -4142,17 +4393,23 @@ impl Nimbra {
                                     ),
                             )
                             .child(
-                                button(t, ButtonKind::Secondary, "Send later", None)
-                                    .id("send-later")
-                                    .press_soft()
-                                    .tooltip(tip(
-                                        t.dark,
-                                        "Sent from this Mac while Nimbra is running",
-                                        "",
-                                    ))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.toggle_menu(Menu::SendLater, window, cx)
-                                    })),
+                                button(
+                                    t,
+                                    ButtonKind::Secondary,
+                                    "Send later",
+                                    Some(crate::shortcuts::label("send-later").as_str())
+                                        .filter(|k| !k.is_empty()),
+                                )
+                                .id("send-later")
+                                .press_soft()
+                                .tooltip(tip(
+                                    t.dark,
+                                    "Sent from this Mac while Nimbra is running",
+                                    "",
+                                ))
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| this.open_send_later_menu(window, cx),
+                                )),
                             )
                             .child(crate::ui::glow(
                                 button(t, ButtonKind::Primary, "Send", Some("⌘↵"))
@@ -4225,10 +4482,20 @@ impl Nimbra {
                     div()
                         .id("compose-ask")
                         // The keyboard is here while the question shows: Esc cancels (back
-                        // to writing), Return saves the draft, as the buttons say.
+                        // to writing), Return saves the draft and ⌘⌫ discards it, as the
+                        // buttons say.
                         .track_focus(&self.ask_focus)
                         .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                             let keys = &event.keystroke;
+                            let m = keys.modifiers;
+                            if keys.key == "backspace"
+                                && m.platform
+                                && !(m.control || m.alt || m.shift || m.function)
+                            {
+                                cx.stop_propagation();
+                                this.answer_close_compose(false, cx);
+                                return;
+                            }
                             if keys.modifiers.modified() {
                                 return;
                             }
@@ -4262,7 +4529,7 @@ impl Nimbra {
                                 .flex()
                                 .flex_col()
                                 .gap(dp(14.))
-                                .w(dp(380.))
+                                .w(dp(410.))
                                 .p(dp(22.))
                                 .rounded(dp(16.))
                                 .bg(t.raised)
@@ -4281,7 +4548,7 @@ impl Nimbra {
                                         .gap(dp(8.))
                                         .pt(dp(4.))
                                         .child(
-                                            button(t, ButtonKind::Ghost, "Discard", None)
+                                            button(t, ButtonKind::Ghost, "Discard", Some("⌘⌫"))
                                                 .id("ask-discard")
                                                 .press_soft()
                                                 .text_color(t.rose)
@@ -4409,6 +4676,64 @@ fn take_over(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every place Tab reaches from To, in order, back to To.
+    fn tab_walk(from: bool, cc: bool, by: isize) -> Vec<Stop> {
+        let places = Places { from, cc };
+        let mut walk = vec![Stop::To];
+        loop {
+            let next = walk[walk.len() - 1].step(places, true, by);
+            if next == Stop::To {
+                return walk;
+            }
+            walk.push(next);
+        }
+    }
+
+    #[test]
+    fn tab_walks_every_place_in_order() {
+        use Stop::*;
+        assert_eq!(tab_walk(false, false, 1), [To, ShowCc, Subject, Body]);
+        assert_eq!(tab_walk(false, true, 1), [To, Cc, Bcc, Subject, Body]);
+        assert_eq!(tab_walk(true, false, 1), [To, ShowCc, Subject, Body, From]);
+        assert_eq!(tab_walk(true, true, 1), [To, Cc, Bcc, Subject, Body, From]);
+        // Shift-Tab is the same order backwards: From before To, round to the body.
+        assert_eq!(tab_walk(true, false, -1), [To, From, Body, Subject, ShowCc]);
+        let (one, several) = (
+            Places {
+                from: false,
+                cc: false,
+            },
+            Places {
+                from: true,
+                cc: true,
+            },
+        );
+        assert_eq!(To.step(one, true, -1), Body);
+        assert_eq!(Body.step(several, true, -1), Subject);
+        assert_eq!(Subject.step(one, true, -1), ShowCc);
+        assert_eq!(Subject.step(several, true, -1), Bcc);
+        assert_eq!(From.step(several, true, 1), To);
+    }
+
+    #[test]
+    fn return_and_arrows_skip_the_buttons() {
+        use Stop::*;
+        let hidden = Places {
+            from: true,
+            cc: false,
+        };
+        let shown = Places {
+            from: true,
+            cc: true,
+        };
+        assert_eq!(To.step(hidden, false, 1), Subject);
+        assert_eq!(To.step(shown, false, 1), Cc);
+        assert_eq!(Subject.step(shown, false, -1), Bcc);
+        assert_eq!(Subject.step(hidden, false, -1), To);
+        // The button that just went away (the fields shown) counts from To.
+        assert_eq!(ShowCc.step(shown, true, 1), Cc);
+    }
 
     #[derive(Debug)]
     struct NotFound;

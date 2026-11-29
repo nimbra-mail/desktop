@@ -10,6 +10,14 @@ use crate::outbox::{CaughtUp, catch_up, with_caught_up};
 const MOVING_ATTACHMENTS: &str =
     "The attachments are still moving to the account you picked. Try again in a moment.";
 
+/// What the toast says once a message is scheduled for `when` (a date as `long_date` writes
+/// it): it is sent from this Mac, so Nimbra has to be open then.
+fn scheduled_notice(when: &str) -> String {
+    format!(
+        "Scheduled for {when}. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
+    )
+}
+
 impl Nimbra {
     /// The reconnect loop is no longer wanted: its account was left, or Gmail is back.
     pub(super) fn stop_retrying(&mut self) {
@@ -760,36 +768,24 @@ impl Nimbra {
         }
     }
 
-    /// The times offered by Send later (`scheduled::later_times`), with their labels.
-    pub(super) fn send_later_choices() -> Vec<(String, i64)> {
+    /// The times offered by Send later (`scheduled::later_times`): what each is, when that
+    /// is (as the Snooze menu shows its times), and the moment.
+    pub(super) fn send_later_choices() -> Vec<(String, String, i64)> {
         use crate::scheduled::Later;
+        use crate::when::{DAY_MONTH, TIME, WEEKDAY_TIME, local};
         crate::scheduled::later_times(chrono::Local::now())
             .into_iter()
             .map(|(kind, when)| {
-                let label = match kind {
-                    Later::InAnHour => {
-                        format!(
-                            "In an hour · {}",
-                            crate::when::local(when, crate::when::TIME)
-                        )
-                    }
-                    Later::ThisEvening => {
-                        format!(
-                            "This evening · {}",
-                            crate::when::local(when, crate::when::TIME)
-                        )
-                    }
-                    Later::TomorrowMorning => format!(
-                        "Tomorrow morning · {}",
-                        crate::when::local(when, crate::when::WEEKDAY_TIME)
-                    ),
-                    Later::MondayMorning => format!(
-                        "Monday morning · {}, {}",
-                        crate::when::local(when, crate::when::DAY_MONTH),
-                        crate::when::local(when, crate::when::TIME)
+                let (label, hint) = match kind {
+                    Later::InAnHour => ("In an hour", local(when, TIME)),
+                    Later::ThisEvening => ("This evening", local(when, TIME)),
+                    Later::TomorrowMorning => ("Tomorrow morning", local(when, WEEKDAY_TIME)),
+                    Later::MondayMorning => (
+                        "Monday morning",
+                        format!("{}, {}", local(when, DAY_MONTH), local(when, TIME)),
                     ),
                 };
-                (label, when.timestamp_millis())
+                (label.to_string(), hint, when.timestamp_millis())
             })
             .collect()
     }
@@ -881,7 +877,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         if added {
-            self.notice = Some(format!("Scheduled for {}.", long_date(at)).into());
+            self.notice = Some(scheduled_notice(&long_date(at)).into());
         } else {
             self.tell(format!("“{subject}” was not scheduled. It is in Drafts."));
         }
@@ -1083,5 +1079,34 @@ impl Nimbra {
             self.finish_parked_later(serial, hold, cx);
         }
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_scheduled_toast_says_to_keep_nimbra_open() {
+        let text = scheduled_notice("Mon, Dec 1, 2026, 8:00 AM");
+        assert_eq!(
+            text,
+            "Scheduled for Mon, Dec 1, 2026, 8:00 AM. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
+        );
+        assert!(!text.contains('—'));
+    }
+
+    #[test]
+    fn send_later_offers_its_times_ahead_in_order() {
+        let now = chrono::Utc::now().timestamp_millis();
+        let times = Nimbra::send_later_choices();
+        let labels: Vec<_> = times.iter().map(|(label, _, _)| label.as_str()).collect();
+        assert!(labels.starts_with(&["In an hour"]), "{labels:?}");
+        assert!(
+            times
+                .iter()
+                .all(|(_, hint, at)| *at > now && !hint.is_empty())
+        );
+        assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
     }
 }

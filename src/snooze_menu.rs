@@ -1,6 +1,7 @@
 //! The Snooze menu: quick times with the date each comes back, a calendar to pick a day, and
 //! a switch to come back only if nobody has replied. A small window of its own, like the
-//! toolbar menus, so it floats above the email's web view.
+//! toolbar menus, so it floats above the email's web view. The composer's Send later is the
+//! same menu, with its own times and no switch (`Purpose`).
 
 use chrono::{Datelike, Duration as Days, Local, NaiveDate};
 
@@ -31,6 +32,56 @@ const CHIP_INSET: f32 = 4.;
 const HOURS: std::ops::RangeInclusive<u32> = 6..=21;
 const TIME_GRID: f32 = 4. * CHIP + 5. * CHIP_GAP;
 
+/// What a time picked in the menu is for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Purpose {
+    /// Snoozing the threads it was opened for.
+    Snooze,
+    /// Sending the open composer's message then (`Nimbra::schedule_send`).
+    SendLater,
+}
+
+impl Purpose {
+    /// The menu's title, over its times.
+    fn title(self) -> &'static str {
+        match self {
+            Purpose::Snooze => "Snooze",
+            Purpose::SendLater => "Send later",
+        }
+    }
+
+    /// The button under the calendar.
+    fn confirm(self) -> &'static str {
+        match self {
+            Purpose::Snooze => "Snooze",
+            Purpose::SendLater => "Schedule",
+        }
+    }
+
+    /// Only a snooze can wait for a reply.
+    fn has_switch(self) -> bool {
+        self == Purpose::Snooze
+    }
+
+    /// The times at the top of the list.
+    fn times(self) -> Vec<SnoozeChoice> {
+        match self {
+            Purpose::Snooze => quick_times(),
+            Purpose::SendLater => Nimbra::send_later_choices()
+                .into_iter()
+                .map(|(label, hint, at)| SnoozeChoice {
+                    icon: "clock",
+                    label,
+                    hint,
+                    header: None,
+                    until_ms: at,
+                    no_reply: false,
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Mode {
     List,
@@ -39,9 +90,17 @@ pub(super) enum Mode {
 }
 
 impl Mode {
-    fn height(self, rows: usize) -> f32 {
+    /// How tall the menu is with `rows` times, and the reply switch under them or not.
+    fn height(self, rows: usize, switch: bool) -> f32 {
         match self {
-            Mode::List => CHROME + HEADER + rows as f32 * ROW + DIVIDER + ROW + DIVIDER + ROW,
+            Mode::List => {
+                CHROME
+                    + HEADER
+                    + rows as f32 * ROW
+                    + DIVIDER
+                    + ROW
+                    + if switch { DIVIDER + ROW } else { 0. }
+            }
             Mode::Calendar(_, hours) => {
                 CHROME
                     + CAL_HEAD
@@ -119,6 +178,7 @@ fn time_text((hour, minute): (u32, u32)) -> String {
 
 pub(super) struct SnoozeMenu {
     owner: gpui::WeakEntity<Nimbra>,
+    purpose: Purpose,
     mode: Mode,
     choices: Vec<SnoozeChoice>,
     /// Come back only if nobody replied (a reminder).
@@ -132,7 +192,7 @@ pub(super) struct SnoozeMenu {
     /// What is typed there is not a time.
     typed_bad: bool,
     _typing: gpui::Subscription,
-    /// The row lit for the keyboard: the times, then Pick a date, then the switch.
+    /// The row lit for the keyboard: the times, then Pick a date, then the switch (Snooze).
     sel: usize,
     dark: bool,
     focus: gpui::FocusHandle,
@@ -143,14 +203,17 @@ pub(super) struct SnoozeMenu {
 
 impl SnoozeMenu {
     fn rows(&self) -> usize {
-        self.choices.len() + 2
+        self.choices.len() + 1 + usize::from(self.purpose.has_switch())
     }
 
     fn pick(&mut self, choice: SnoozeChoice, window: &mut Window, cx: &mut Context<Self>) {
-        let alert = self.alert;
+        let (alert, purpose) = (self.alert, self.purpose);
         window.remove_window();
         self.owner
-            .update(cx, |owner, cx| owner.snooze_picked(choice, alert, cx))
+            .update(cx, |owner, cx| match purpose {
+                Purpose::Snooze => owner.snooze_picked(choice, alert, cx),
+                Purpose::SendLater => owner.send_later_picked(choice.until_ms, cx),
+            })
             .ok();
     }
 
@@ -161,12 +224,12 @@ impl SnoozeMenu {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let origin = window.bounds().origin;
+        let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
-                owner.open_snooze_window(origin, display, Mode::Calendar(month, hours), cx)
+                owner.open_snooze_window(origin, display, Mode::Calendar(month, hours), purpose, cx)
             })
             .ok();
     }
@@ -176,7 +239,8 @@ impl SnoozeMenu {
         day_time(self.day, self.time)
     }
 
-    /// Snoozes until the day and time picked in the calendar.
+    /// Snoozes (or schedules) for the day and time picked in the calendar; nothing while
+    /// that time is already gone.
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(when) = self.chosen() else {
             return;
@@ -233,12 +297,12 @@ impl SnoozeMenu {
 
     /// From the calendar back to the quick times.
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let origin = window.bounds().origin;
+        let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
-                owner.open_snooze_window(origin, display, Mode::List, cx)
+                owner.open_snooze_window(origin, display, Mode::List, purpose, cx)
             })
             .ok();
     }
@@ -258,7 +322,7 @@ impl SnoozeMenu {
         } else if index == self.choices.len() {
             let today = Local::now().date_naive();
             self.calendar(today.with_day(1).unwrap_or(today), false, window, cx);
-        } else {
+        } else if self.purpose.has_switch() {
             self.toggle_alert(cx);
         }
     }
@@ -282,6 +346,10 @@ impl SnoozeMenu {
                 cx.notify();
             }
             (Mode::List, "enter" | "space") => self.activate(self.sel, window, cx),
+            // → opens Pick a date, as a submenu opens.
+            (Mode::List, "right") if self.sel == self.choices.len() => {
+                self.activate(self.sel, window, cx)
+            }
             (Mode::Calendar(..), "backspace")
                 if !self.typed.focus_handle(cx).is_focused(window) =>
             {
@@ -361,7 +429,7 @@ impl SnoozeMenu {
                     .flex()
                     .items_center()
                     .px(dp(10.))
-                    .child(meta("Snooze", t.text3)),
+                    .child(meta(self.purpose.title(), t.text3)),
             )
             .children(times)
             .child(divider())
@@ -376,14 +444,15 @@ impl SnoozeMenu {
                         }),
                     ),
             )
-            .child(divider())
-            .child(
-                row(alert_row)
-                    .child(icon("bell", 16., t.amber))
-                    .child(div().flex_1().child("Only if nobody replies"))
-                    .child(switch)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_alert(cx))),
-            )
+            .when(self.purpose.has_switch(), |d| {
+                d.child(divider()).child(
+                    row(alert_row)
+                        .child(icon("bell", 16., t.amber))
+                        .child(div().flex_1().child("Only if nobody replies"))
+                        .child(switch)
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_alert(cx))),
+                )
+            })
     }
 
     fn month(&self, first: NaiveDate, hours: bool, t: &Theme, cx: &mut Context<Self>) -> Div {
@@ -620,7 +689,11 @@ impl SnoozeMenu {
                     )
                     .child({
                         let ready = self.chosen().is_some();
-                        let label = if ready { "Snooze" } else { "Pick a later time" };
+                        let label = if ready {
+                            self.purpose.confirm()
+                        } else {
+                            "Pick a later time"
+                        };
                         let button = button(t, ButtonKind::Primary, label, Some("↵"))
                             .text_size(dp(12.))
                             .h(dp(FOOT_BUTTON))
@@ -714,7 +787,7 @@ impl Nimbra {
         self.snooze_alert = fresh_menu_alert();
         let viewport = window.viewport_size();
         let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
-        let height = Mode::List.height(quick_times().len());
+        let height = Mode::List.height(quick_times().len(), true);
         let (x, y) = match at.or(self.snooze_anchor.get()) {
             Some(point) => (from_screen(point.x), from_screen(point.y)),
             // Under the reading pane's toolbar.
@@ -732,7 +805,61 @@ impl Nimbra {
             origin.y + to_screen(top - MENU_MARGIN),
         );
         let display = crate::popup::display_of(window, cx);
-        self.open_snooze_window(origin, display, mode, cx);
+        self.open_snooze_window(origin, display, mode, Purpose::Snooze, cx);
+    }
+
+    /// Opens Send later's menu above the composer's Send later button (its times, then
+    /// Pick a date), or closes it when it is open.
+    pub(super) fn open_send_later_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_send_later_in(Mode::List, window, cx)
+    }
+
+    /// The same, showing `mode` first.
+    pub(super) fn open_send_later_in(
+        &mut self,
+        mode: Mode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((full, size, position)) =
+            self.compose.as_ref().map(|c| (c.full, c.size, c.position))
+        else {
+            return;
+        };
+        if self.snooze_window.is_some() {
+            self.close_snooze_window(cx);
+            return;
+        }
+        self.close_menu_window(cx);
+        self.snooze_day = None;
+        let viewport = window.viewport_size();
+        let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
+        let height = Mode::List.height(Purpose::SendLater.times().len(), false);
+        // Its right edge near the Send later button's, above the footer.
+        let (left, top) = if full {
+            (vw - WIDTH - 110., vh - height - 64.)
+        } else {
+            let (w, h) = size;
+            let (l, t) = position.unwrap_or((((vw - w) / 2.).max(0.), 96.));
+            (l + w - WIDTH - 90., t + h - height - 56.)
+        };
+        let left = left.min(vw - WIDTH - 8.).max(8.);
+        let top = top.min(vh - height - 8.).max(8.);
+        let origin = window.bounds().origin;
+        let origin = gpui::point(
+            origin.x + to_screen(left - MENU_MARGIN),
+            origin.y + to_screen(top - MENU_MARGIN),
+        );
+        let display = crate::popup::display_of(window, cx);
+        self.open_snooze_window(origin, display, mode, Purpose::SendLater, cx);
+    }
+
+    /// A Send later time was picked: the open message is scheduled for it.
+    fn send_later_picked(&mut self, at: i64, cx: &mut Context<Self>) {
+        self.snooze_window = None;
+        if at > chrono::Utc::now().timestamp_millis() {
+            self.schedule_send(at, cx);
+        }
     }
 
     /// The menu's window, its top-left corner (margin included) at `origin` on screen.
@@ -741,11 +868,12 @@ impl Nimbra {
         origin: gpui::Point<gpui::Pixels>,
         display: Option<gpui::DisplayId>,
         mode: Mode,
+        purpose: Purpose,
         cx: &mut Context<Self>,
     ) {
         self.close_snooze_window(cx);
-        let choices = quick_times();
-        let height = mode.height(choices.len());
+        let choices = purpose.times();
+        let height = mode.height(choices.len(), purpose.has_switch());
         let bounds = gpui::Bounds::new(
             origin,
             gpui::size(
@@ -847,6 +975,7 @@ impl Nimbra {
                     }
                     SnoozeMenu {
                         owner,
+                        purpose,
                         mode,
                         choices,
                         alert,

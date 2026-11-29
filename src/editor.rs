@@ -36,12 +36,16 @@ pub enum EditorEvent {
     Painted,
     /// The editor got keyboard focus.
     Focused,
-    /// Arrow up at the very start (or Shift-Tab): go to the Subject field.
+    /// Arrow up at the very start, or Shift-Tab (but in a nested list item, which it takes
+    /// back out): go to the Subject field.
     Up,
     /// Escape in the editor.
     Escape,
-    /// ⌘↵, ⌘S or ⌘⇧F in the editor.
+    /// ⌘↵, ⌘S or ⌘⇧F in the editor (or the keys Settings gives them), and ⇧⌘↵ (Send
+    /// later's menu) and ⇧⌘A (Attach files).
     Send,
+    SendLater,
+    Attach,
     Save,
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
@@ -132,6 +136,8 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "esc" => EditorEvent::Escape,
             "send" => EditorEvent::Send,
             "save" => EditorEvent::Save,
+            "later" => EditorEvent::SendLater,
+            "attach" => EditorEvent::Attach,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
             _ => return None,

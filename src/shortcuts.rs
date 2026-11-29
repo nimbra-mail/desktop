@@ -17,12 +17,12 @@ use std::sync::{LazyLock, Mutex, RwLock};
 use gpui::{Action, KeyBinding, KeyBindingContextPredicate, Keystroke, SharedString};
 
 use crate::app::{
-    Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail,
-    GoDrafts, GoInbox, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone,
-    MarkUnread, Minimize, Next, OpenInWindow, OpenSettings, PageDown, PageUp, PickDown, PickThread,
-    PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, SaveDraft, SelectAllThreads,
-    SendMail, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleShortcuts,
-    ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    AttachFiles, Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
+    GoAllMail, GoDrafts, GoInbox, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last,
+    MarkDone, MarkUnread, Minimize, Next, OpenInWindow, OpenSettings, PageDown, PageUp, PickDown,
+    PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, SaveDraft,
+    SelectAllThreads, SendLaterMenu, SendMail, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The mail view, while no text field has the keyboard.
@@ -355,12 +355,28 @@ pub static TABLE: &[Shortcut] = {
             boxed::<SendMail>,
         ),
         s(
+            "send-later",
+            "Send later",
+            Writing,
+            &["cmd-shift-enter", "ctrl-shift-enter"],
+            C,
+            boxed::<SendLaterMenu>,
+        ),
+        s(
             "save-draft",
             "Save draft",
             Writing,
             &["cmd-s", "ctrl-s"],
             C,
             boxed::<SaveDraft>,
+        ),
+        s(
+            "attach-files",
+            "Attach files",
+            Writing,
+            &["cmd-shift-a", "ctrl-shift-a"],
+            C,
+            boxed::<AttachFiles>,
         ),
         s(
             "full-compose",
@@ -638,7 +654,8 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
 }
 
 /// The keys the message editor's page runs itself, as GPUI writes them, by what the page
-/// calls them: Send, Save draft and Full page composer (reported to the app) and the
+/// calls them: Send, Send later, Save draft, Attach files and Full page composer (reported
+/// to the app) and the
 /// formatting. One-step keys only: the page sees one key at a time.
 pub fn editor_keys() -> serde_json::Value {
     let of =
@@ -646,6 +663,8 @@ pub fn editor_keys() -> serde_json::Value {
     serde_json::json!({
         "send": of("send"),
         "save": of("save-draft"),
+        "later": of("send-later"),
+        "attach": of("attach-files"),
         "full": of("full-compose"),
         "bold": of("bold"),
         "italic": of("italic"),
@@ -1073,6 +1092,11 @@ mod tests {
         ("g a", M, "GoAllMail"),
         ("cmd-a", M, "SelectAllThreads"),
         ("ctrl-a", M, "SelectAllThreads"),
+        // Added since, in the composer.
+        ("cmd-shift-a", Some("Composer"), "AttachFiles"),
+        ("ctrl-shift-a", Some("Composer"), "AttachFiles"),
+        ("cmd-shift-enter", Some("Composer"), "SendLaterMenu"),
+        ("ctrl-shift-enter", Some("Composer"), "SendLaterMenu"),
     ];
 
     fn spelled(key: &str) -> Vec<String> {
@@ -1138,6 +1162,10 @@ mod tests {
             "ctrl-s",
             "cmd-shift-f",
             "ctrl-shift-f",
+            "cmd-shift-a",
+            "ctrl-shift-a",
+            "cmd-shift-enter",
+            "ctrl-shift-enter",
         ] {
             expected.push((spelled(key), "zed::NoAction".to_string()));
         }

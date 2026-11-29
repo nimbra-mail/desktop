@@ -454,7 +454,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     }
     // The app's own shortcuts, while typing here.
     else if (is(event, 'send')) { event.preventDefault(); post({ t: 'key', k: 'send' }); }
+    else if (is(event, 'later')) { event.preventDefault(); post({ t: 'key', k: 'later' }); }
     else if (is(event, 'save')) { event.preventDefault(); post({ t: 'key', k: 'save' }); }
+    else if (is(event, 'attach')) { event.preventDefault(); post({ t: 'key', k: 'attach' }); }
     else if (is(event, 'full')) { event.preventDefault(); post({ t: 'key', k: 'full' }); }
     else if (is(event, 'bold')) run('bold');
     else if (is(event, 'italic')) run('italic');
@@ -468,7 +470,14 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       changed();
     } else if (event.key === 'Tab') {
       event.preventDefault();
-      if (document.queryCommandState('insertUnorderedList') || document.queryCommandState('insertOrderedList')) {
+      // In a list Tab nests the item and Shift-Tab takes a nested one back out. Anywhere
+      // else (a top-level item too) Shift-Tab goes back to the Subject field.
+      const list = document.queryCommandState('insertUnorderedList') || document.queryCommandState('insertOrderedList');
+      const at = window.getSelection().anchorNode;
+      // WebKit nests a list in its parent list (or in an item): either way, a list in a list.
+      const inner = at && (at.nodeType === 1 ? at : at.parentElement)?.closest('ul, ol');
+      const nested = !!inner?.parentElement?.closest('ul, ol');
+      if (list && (!event.shiftKey || nested)) {
         document.execCommand(event.shiftKey ? 'outdent' : 'indent');
         changed();
       } else if (event.shiftKey) {

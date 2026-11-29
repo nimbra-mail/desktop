@@ -56,8 +56,6 @@ pub(super) enum Menu {
     More,
     /// Which account a new message is from (the composer's From).
     From,
-    /// Times to send the open composer's message at.
-    SendLater,
     /// Inbox, a label or Spam, for the open thread.
     MoveTo,
     /// Rename or delete a label (right-click in the sidebar), by index.
@@ -261,6 +259,12 @@ pub(super) struct MenuPopup {
     pub(super) was_active: bool,
     pub(super) opened: std::time::Instant,
     pub(super) _activation: gpui::Subscription,
+    /// The row ↑ and ↓ are on, if they were pressed.
+    pub(super) active: Option<usize>,
+    /// The keys, while it is open: ↑ and ↓ move, Return or Space picks, Esc closes. A
+    /// pop-up never has the keyboard itself, so they are taken on their way to the window
+    /// that has it, before its own keys (Esc would close the composer too).
+    pub(super) _keys: gpui::Subscription,
 }
 
 /// Where an update's progress is shown: over the main window's `frame`, in its look, and
@@ -718,6 +722,58 @@ impl MenuPopup {
             .ok();
         window.remove_window();
     }
+
+    /// How many rows the keyboard can move through.
+    fn rows(&self) -> usize {
+        if !self.accounts.is_empty() {
+            self.accounts.len()
+        } else if self.enabled {
+            self.items.len()
+        } else {
+            0
+        }
+    }
+
+    /// Picks row `index`, as a click on it does.
+    fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let menu = self.menu;
+        window.remove_window();
+        self.owner
+            .update(cx, |owner, cx| owner.menu_choice(menu, index, cx))
+            .ok();
+    }
+
+    /// A key while the menu is open; whether the menu took it.
+    fn key_down(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if keystroke.modifiers.modified() {
+            return false;
+        }
+        let rows = self.rows();
+        match keystroke.key.as_str() {
+            "escape" => self.dismiss(window, cx),
+            "down" | "up" if rows > 0 => {
+                let by = if keystroke.key == "down" { 1 } else { rows - 1 };
+                self.active = Some(match self.active {
+                    Some(at) => (at + by) % rows,
+                    None if by == 1 => 0,
+                    None => rows - 1,
+                });
+                cx.notify();
+            }
+            "enter" | "space" => {
+                if let Some(index) = self.active.filter(|i| *i < rows) {
+                    self.choose(index, window, cx)
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
 }
 
 impl Render for MenuPopup {
@@ -729,17 +785,14 @@ impl Render for MenuPopup {
         } else {
             Theme::light()
         };
+        let active = self.active;
         if !self.accounts.is_empty() {
             let rows = self.accounts.iter().enumerate().map(|(index, account)| {
-                account_row(&t, ("menu-account", index), account).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        let menu = this.menu;
-                        window.remove_window();
-                        this.owner
-                            .update(cx, |owner, cx| owner.menu_choice(menu, index, cx))
-                            .ok();
-                    },
-                ))
+                account_row(&t, ("menu-account", index), account)
+                    .when(active == Some(index), |d| d.bg(t.hover))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.choose(index, window, cx)),
+                    )
             });
             return account_list(&t, rows).into_any_element();
         }
@@ -779,18 +832,13 @@ impl Render for MenuPopup {
                                     .child(icon(name, 16., *tint))
                                     .child(div().flex_1().child(label.clone()))
                                     .when(!enabled, |d| d.text_color(t.text3))
+                                    .when(enabled && active == Some(index), |d| d.bg(hover))
                                     .when(enabled, |d| {
                                         d.cursor_pointer()
                                             .hover(move |s| s.bg(hover))
                                             .press(&t)
                                             .on_click(cx.listener(move |this, _, window, cx| {
-                                                let menu = this.menu;
-                                                window.remove_window();
-                                                this.owner
-                                                    .update(cx, |owner, cx| {
-                                                        owner.menu_choice(menu, index, cx)
-                                                    })
-                                                    .ok();
+                                                this.choose(index, window, cx)
                                             }))
                                     })
                             }),
@@ -940,14 +988,6 @@ impl Nimbra {
                 ("trash", "Delete label…".into(), t.rose),
             ],
             Menu::EveryLabel(_) => vec![("trash", "Delete label…".into(), t.rose)],
-            Menu::SendLater => {
-                let choices = Self::send_later_choices();
-                self.send_later_times = choices.iter().map(|(_, at)| *at).collect();
-                choices
-                    .into_iter()
-                    .map(|(label, _)| ("clock", label.into(), t.text2))
-                    .collect()
-            }
             Menu::Mailbox(view) => {
                 let section = if matches!(
                     view,
@@ -1093,18 +1133,6 @@ impl Nimbra {
                 let (left, bottom) = self.from_anchor.get();
                 (left - ACCOUNT_ROW_INSET + FROM_PHOTO_INSET, bottom + 4.)
             }
-            // Above the composer's Send later button.
-            Menu::SendLater => {
-                let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
-                match &self.compose {
-                    Some(c) if !c.full => {
-                        let (w, h) = c.size;
-                        let (l, t) = c.position.unwrap_or((((vw - w) / 2.).max(0.), 96.));
-                        (l + w - width - 90., t + h - height - 56.)
-                    }
-                    _ => (vw - width - 110., vh - height - 64.),
-                }
-            }
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
             | Menu::Label(_)
@@ -1195,6 +1223,29 @@ impl Nimbra {
                         dark,
                         was_active: false,
                         opened: std::time::Instant::now(),
+                        active: None,
+                        _keys: {
+                            let own = window.window_handle();
+                            let this = cx.weak_entity();
+                            cx.intercept_keystrokes(move |event, window, cx| {
+                                let key = &event.keystroke;
+                                // In the menu's own window (it has the keyboard, and is busy
+                                // with this key) or another one of the app's.
+                                let taken = if window.window_handle() == own {
+                                    this.update(cx, |this, cx| this.key_down(key, window, cx))
+                                        .unwrap_or(false)
+                                } else {
+                                    own.update(cx, |_, window, cx| {
+                                        this.update(cx, |this, cx| this.key_down(key, window, cx))
+                                            .unwrap_or(false)
+                                    })
+                                    .unwrap_or(false)
+                                };
+                                if taken {
+                                    cx.stop_propagation();
+                                }
+                            })
+                        },
                         // Losing focus (switching apps with the keyboard, say) closes it too.
                         _activation: cx.observe_window_activation(
                             window,
@@ -1368,11 +1419,6 @@ impl Nimbra {
                 }
                 None => {}
             },
-            (Menu::SendLater, index) => {
-                if let Some(at) = self.send_later_times.get(index).copied() {
-                    self.schedule_send(at, cx);
-                }
-            }
             (Menu::Row(_), index) => {
                 let Some(action) = self.row_actions.get(index).copied() else {
                     return;
@@ -1821,7 +1867,6 @@ impl Nimbra {
         Some(match menu {
             // These menus only exist as pop-up windows.
             Menu::Row(_)
-            | Menu::SendLater
             | Menu::MoveTo
             | Menu::Label(_)
             | Menu::EveryLabel(_)

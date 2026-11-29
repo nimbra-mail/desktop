@@ -49,6 +49,7 @@ use settings_window::SettingsWindow;
 
 #[path = "composer.rs"]
 mod composer;
+pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
 
 #[path = "outgoing.rs"]
@@ -140,6 +141,8 @@ actions!(
         SendMail,
         SaveDraft,
         ToggleFullCompose,
+        AttachFiles,
+        SendLaterMenu,
         ToggleOriginal,
         FocusSearch,
         HideWindow,
@@ -476,6 +479,9 @@ pub struct Nimbra {
     /// "Save this draft?" over the composer: holds the keyboard while it shows (Esc
     /// cancels, Return saves), since the editor steps aside for it.
     ask_focus: FocusHandle,
+    /// The field that had the keyboard when "Save this draft?" was asked, which Cancel
+    /// gives it back to.
+    ask_return: Option<FocusHandle>,
     /// The editor had the keyboard at the last frame.
     editor_keys: bool,
     settings: crate::settings::Settings,
@@ -532,8 +538,6 @@ pub struct Nimbra {
     /// Scheduled drafts being sent right now.
     sending_scheduled: HashSet<String>,
     schedule_watch: bool,
-    /// The times offered by the open Send later menu.
-    send_later_times: Vec<i64>,
     /// The account shown: "" for the first one, else its id (see `mail::is_account_id`).
     account_id: String,
     /// Bumped on every account switch, so answers for the previous account are dropped.
@@ -797,6 +801,9 @@ pub struct Nimbra {
     /// NIMBRA_SCREEN=snooze opens the Snooze menu once the window is drawn, and
     /// snooze-time its calendar with the hours open (screenshots).
     snooze_on_start: Option<bool>,
+    /// NIMBRA_SCREEN=send-later (false) or send-later-date (true): Send later's menu, or its
+    /// calendar, over a new message (screenshots).
+    send_later_on_start: Option<bool>,
     /// NIMBRA_SCREEN=shortcuts opens the shortcuts sheet once the window is drawn.
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
@@ -1184,6 +1191,7 @@ impl Nimbra {
             compose_home: None,
             compose_ask: false,
             compose_ask_at: None,
+            ask_return: None,
             editor_window: None,
             editor_origin: Default::default(),
             signature_choices: Vec::new(),
@@ -1195,7 +1203,6 @@ impl Nimbra {
             scheduled: Vec::new(),
             sending_scheduled: HashSet::new(),
             schedule_watch: false,
-            send_later_times: Vec::new(),
             details: None,
             folds: Default::default(),
             drafts_ready: HashMap::new(),
@@ -1240,6 +1247,11 @@ impl Nimbra {
             snooze_day: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
+            send_later_on_start: match screen.as_str() {
+                "send-later" => Some(false),
+                "send-later-date" => Some(true),
+                _ => None,
+            },
             snooze_on_start: match screen.as_str() {
                 "snooze" => Some(false),
                 "snooze-time" => Some(true),
@@ -1346,7 +1358,10 @@ impl Nimbra {
         };
         // NIMBRA_SCREEN=compose opens a new message on the sample data (screenshots), as
         // Compose does.
-        if screen == "compose" || screen == "compose-full" {
+        if matches!(
+            screen.as_str(),
+            "compose" | "compose-full" | "send-later" | "send-later-date"
+        ) {
             this.open_compose(ComposeKind::New, cx);
             if let Some(composer) = &mut this.compose {
                 composer.full = screen == "compose-full";
@@ -2847,6 +2862,20 @@ impl Render for Nimbra {
                 this.open_snooze_in(None, mode, window, cx)
             });
         }
+        if let Some(date) = self.send_later_on_start.take() {
+            cx.defer_in(window, move |this, window, cx| {
+                let mode = if date {
+                    let today = chrono::Local::now().date_naive();
+                    snooze_menu::Mode::Calendar(
+                        chrono::Datelike::with_day(&today, 1).unwrap_or(today),
+                        false,
+                    )
+                } else {
+                    snooze_menu::Mode::List
+                };
+                this.open_send_later_in(mode, window, cx)
+            });
+        }
         // The composer shown in another window: closing that window closes the composer
         // (keeping the draft), and a finished composer frees it.
         if let Some(host) = self.compose_host
@@ -3098,6 +3127,14 @@ impl Render for Nimbra {
             )
             .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
             .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
+            .on_action(cx.listener(|this, _: &AttachFiles, _, cx| {
+                if this.compose.is_some() {
+                    this.pick_files(cx)
+                }
+            }))
+            .on_action(
+                cx.listener(|this, _: &SendLaterMenu, window, cx| this.open_send_later(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             .on_action(cx.listener(|this, _: &FocusSearch, _, cx| this.focus_search(cx)))
             .on_action(
