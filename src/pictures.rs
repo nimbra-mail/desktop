@@ -159,23 +159,50 @@ impl ClearGate {
 #[derive(Default)]
 pub(super) struct Kept {
     /// Opened on first need, off the main thread; `Err` when the keychain refused, so it is
-    /// not asked again until the pictures are cleared.
+    /// not asked again until the pictures are cleared. Held only to read or set it.
     store: Mutex<Option<Result<Arc<crate::store::Store>, ()>>>,
+    /// Held while the store is opened, which can wait on a Keychain prompt: one opening at a
+    /// time (one prompt), without holding `store` meanwhile.
+    opening: Mutex<()>,
     gate: ClearGate,
 }
 
 impl Kept {
     fn store(&self) -> Option<Arc<crate::store::Store>> {
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        store
-            .get_or_insert_with(|| {
-                crate::store::Store::open_shared("avatars")
-                    .map(Arc::new)
-                    .map_err(|_| ())
-            })
-            .clone()
-            .ok()
+        once_opened(&self.store, &self.opening, || {
+            crate::store::Store::open_shared("avatars").map(Arc::new)
+        })
     }
+}
+
+/// What `slot` holds, opening it first (`open`) if it holds nothing yet. `open` runs with
+/// only `opening` held, so a caller reading `slot` never waits for it, and runs once however
+/// many ask at the same time; a failure is kept, so it is not asked again.
+fn once_opened<T: Clone, E>(
+    slot: &Mutex<Option<Result<T, ()>>>,
+    opening: &Mutex<()>,
+    open: impl FnOnce() -> Result<T, E>,
+) -> Option<T> {
+    let read = || {
+        slot.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .map(Result::ok)
+    };
+    if let Some(kept) = read() {
+        return kept;
+    }
+    let _opening = opening.lock().unwrap_or_else(|e| e.into_inner());
+    // Another caller may have opened it while this one waited.
+    if let Some(kept) = read() {
+        return kept;
+    }
+    let opened = open().map_err(|_| ());
+    slot.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert(opened)
+        .clone()
+        .ok()
 }
 
 impl Lookup for Kept {
@@ -213,12 +240,23 @@ impl Lookup for Kept {
     }
 }
 
-/// The sources the engine asks only for mail that passed DMARC, as `avatars` does.
+/// The sources the engine asks only for mail that passed DMARC. A copy of
+/// `avatars::Source::needs_pass`, which the engine keeps to itself: the two must agree
+/// (the engine's is what decides; this one only spares asking it in vain, and sample data).
 fn needs_pass(source: Source) -> bool {
     matches!(
         source,
         Source::Business | Source::Gravatar | Source::Website
     )
+}
+
+/// Whether any source on would be asked about a sender whose mail its provider said nothing
+/// of (`Authenticity::Unknown`). When none would, such a sender is not asked about at all,
+/// rather than once more beside the same person's passed mail only to find nothing.
+pub(super) fn asks_unvouched(sources: &[AvatarSourceSetting]) -> bool {
+    sources.iter().any(|setting| {
+        setting.enabled && Source::from_id(&setting.id).is_some_and(|source| !needs_pass(source))
+    })
 }
 
 /// Sample data asks nothing of the network or of the real store: none, or the pictures in a
@@ -573,6 +611,9 @@ pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> An
 impl Nimbra {
     /// What to draw for a person: their picture once known (asked for if not yet).
     pub(super) fn picture(&self, address: &str, authenticity: Authenticity) -> Shown {
+        if authenticity == Authenticity::Unknown && !asks_unvouched(&self.settings.avatar_sources) {
+            return None;
+        }
         Face::new(address, authenticity).and_then(|face| self.pictures.image(&face))
     }
 
@@ -992,11 +1033,83 @@ mod tests {
     }
 
     #[test]
-    fn a_new_user_has_website_icons_off() {
+    fn a_new_user_has_only_business_logos_on() {
         let all = nimbra_core::avatars::normalize(&[]);
-        let website = all.iter().find(|s| s.id == "website").unwrap();
-        assert!(!website.enabled);
-        assert!(all.iter().filter(|s| s.id != "website").all(|s| s.enabled));
+        let on: Vec<&str> = all
+            .iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.id.as_str())
+            .collect();
+        assert_eq!(on, ["business"]);
+        assert_eq!(all.len(), Source::ALL.len());
+    }
+
+    #[test]
+    fn mail_its_provider_said_nothing_of_is_not_asked_about() {
+        // Every source needs a pass, on or off: nothing to ask for such a sender.
+        let all = |enabled| {
+            Source::ALL
+                .iter()
+                .map(|s| AvatarSourceSetting {
+                    id: s.id().to_string(),
+                    enabled,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(!asks_unvouched(&all(true)));
+        assert!(!asks_unvouched(&all(false)));
+        assert!(Source::ALL.into_iter().all(needs_pass));
+        // An id this version does not know is never a source.
+        let unknown = [AvatarSourceSetting {
+            id: "elsewhere".into(),
+            enabled: true,
+        }];
+        assert!(!asks_unvouched(&unknown));
+    }
+
+    #[test]
+    fn the_store_is_opened_once_and_a_refusal_is_kept() {
+        let (slot, opening) = (Mutex::new(None), Mutex::new(()));
+        let mut opens = 0;
+        let mut open = |answer: Result<u32, ()>| {
+            once_opened(&slot, &opening, || {
+                opens += 1;
+                answer
+            })
+        };
+        assert_eq!(open(Ok(7)), Some(7));
+        assert_eq!(open(Ok(8)), Some(7));
+        assert_eq!(opens, 1);
+
+        let (slot, opening) = (Mutex::new(None), Mutex::new(()));
+        assert_eq!(once_opened(&slot, &opening, || Err::<u32, ()>(())), None);
+        assert_eq!(once_opened(&slot, &opening, || Ok::<u32, ()>(9)), None);
+        // Cleared (as Clear does): opened again.
+        *slot.lock().unwrap() = None;
+        assert_eq!(once_opened(&slot, &opening, || Ok::<u32, ()>(9)), Some(9));
+    }
+
+    #[test]
+    fn many_asking_at_once_open_the_store_once() {
+        let slot = Arc::new(Mutex::new(None));
+        let opening = Arc::new(Mutex::new(()));
+        let opens = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let (slot, opening, opens) = (slot.clone(), opening.clone(), opens.clone());
+                std::thread::spawn(move || {
+                    once_opened(&slot, &opening, || {
+                        opens.fetch_add(1, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(20));
+                        Ok::<u32, ()>(1)
+                    })
+                })
+            })
+            .collect();
+        for thread in threads {
+            assert_eq!(thread.join().unwrap(), Some(1));
+        }
+        assert_eq!(opens.load(Ordering::SeqCst), 1);
     }
 
     #[test]

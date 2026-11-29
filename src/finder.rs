@@ -1670,6 +1670,7 @@ mod tests {
             sender: String::new(),
             sender_address: String::new(),
             brand_domain: None,
+            authenticity: mail::Authenticity::Unknown,
             subject: String::new(),
             snippet: String::new(),
             timestamp_ms,
