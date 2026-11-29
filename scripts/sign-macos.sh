@@ -23,12 +23,15 @@ if [ -z "$IDENTITY" ]; then
   exit 0
 fi
 # The app gets the hardened runtime, needed for notarization (a bare dev binary does not, so a
-# debugger can still attach). No entitlements: WebKit runs its JIT in its own processes, and
-# nothing here loads other code. A Developer ID signature also gets a secure timestamp, which
-# notarization needs too; a disk image takes only the timestamp. A release (NIMBRA_RELEASE=1)
-# has checked above that the identity is a Developer ID.
+# debugger can still attach). Its one entitlement is Contacts (Apple Contacts, opt-in in
+# Settings), which the hardened runtime refuses without asking otherwise; WebKit runs its JIT
+# in its own processes, and nothing here loads other code. A Developer ID signature also gets a
+# secure timestamp, which notarization needs too; a disk image takes only the timestamp. A
+# release (NIMBRA_RELEASE=1) has checked above that the identity is a Developer ID.
 OPTIONS=()
-case "$TARGET" in *.app) OPTIONS+=(--options runtime) ;; esac
+case "$TARGET" in
+  *.app) OPTIONS+=(--options runtime --entitlements "$(dirname "$0")/entitlements.plist") ;;
+esac
 case "$IDENTITY" in "Developer ID Application"*) OPTIONS+=(--timestamp) ;; esac
 codesign --force ${OPTIONS[@]+"${OPTIONS[@]}"} --sign "$IDENTITY" --identifier com.riangle.nimbra "$TARGET"
 echo "Signed $TARGET as: $IDENTITY"

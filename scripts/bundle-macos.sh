@@ -77,6 +77,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>© 2026 Luan Gjokaj</string>
   <key>LSFileQuarantineEnabled</key><true/>
+  <key>NSContactsUsageDescription</key><string>Nimbra reads your contacts on this Mac to suggest addresses, find people in search and show their photos. Your contacts stay on this Mac and are never sent anywhere.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
