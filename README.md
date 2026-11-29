@@ -47,7 +47,10 @@
 - **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works for Gmail and IMAP.
 - **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
 - **Every account in one place.** Several Gmail, Microsoft and IMAP accounts, All inboxes merged newest first, one search across every account (or just the ones you pick), and replies that go out from the right address. Nimbra opens again on the account and mailbox you left.
-- **Conversations that read well.** Every message folds to one line, the latest included, and can show newest first. Emails you have read, and the ones next to the open conversation, open at once. People show their profile picture instead of initials, from brand logos (BIMI) and, once you turn them on, Gravatar or company sites, in the order you choose.
+- **Conversations that read well.** Every message folds to one line, the latest included, and can show newest first. Emails you have read, and the ones next to the open conversation, open at once. People show their profile picture instead of initials, from Apple Contacts, brand logos (BIMI) and, once you turn them on, Gravatar or company sites, in the order you choose.
+- **Find people fast.** As you type a name in search, People offers the people you write with (and your Apple Contacts, when on); picking one, or typing `with:` and an address, finds all mail with them.
+- **Apple Contacts, if you want it.** Off by default; turned on in Settings › Privacy & Security, it suggests your contacts as you write and shows their photos. Read on this Mac and never sent anywhere.
+- **Your mail, kept on this Mac.** Choose how far back (1 year by default, up to everything) and older mail fills in quietly in the background, so it opens and searches offline.
 - **Writing that gets out of the way.** A formatted editor, address suggestions, attachments by drag and drop, drafts that save themselves, undo send and send later.
 - **Works offline.** Archive, star, read and send while offline; Nimbra sends it all once it can.
 - **At home on the Mac.** Nimbra can be the default mail app for email links, notifications can be archived or marked read where they appear, the Dock icon has a menu and the unread count, and mail is checked the moment the Mac wakes or the network returns.
@@ -91,6 +94,7 @@ The full list is in [docs/keys.md](docs/keys.md). Every key can be changed in **
 - **Your mail stays on your Mac.** Nimbra talks straight to your mail servers. There is no Nimbra server in between.
 - **Encrypted at rest.** Everything Nimbra keeps is encrypted, with a key that lives only in the Keychain.
 - **Secrets in the Keychain.** Sign-ins and passwords are never written anywhere else.
+- **Apple Contacts stays local.** Off by default. When on, contacts are read on your Mac and never sent anywhere.
 - **Locked-down email.** No scripts, no navigation, nothing remote but images; and in the reader, images only when you ask.
 - **TLS everywhere,** with certificates always checked.
 
