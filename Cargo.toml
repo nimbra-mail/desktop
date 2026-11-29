@@ -5,8 +5,9 @@ edition = "2024"
 
 [dependencies]
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
-# release tag (for now a commit on main, until the next release). To build against a local checkout in ../core instead, run
-# `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
+# release tag (for now a commit on its main, until the next release). To build against a
+# local checkout in ../core instead, run `scripts/local-core.sh on` (a gitignored Cargo
+# patch; see docs/development.md).
 nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "b20002166f74d3042cfcd70b47b122b90cfa3f32" }
 anyhow = "1.0.105"
 base64 = "0.22"
