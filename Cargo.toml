@@ -8,7 +8,7 @@ edition = "2024"
 # release tag (for now a commit on its main, until the next release). To build against a
 # local checkout in ../core instead, run `scripts/local-core.sh on` (a gitignored Cargo
 # patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "e5e61e82b1ea57268e002075c42ddde2b14466a3" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "242eb42ebeb7e253f8f74d724463ba3282c80d34" }
 anyhow = "1.0.105"
 base64 = "0.22"
 chrono = "0.4.45"
@@ -29,11 +29,17 @@ url = "2.5.9"
 
 [dev-dependencies]
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "e5e61e82b1ea57268e002075c42ddde2b14466a3", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "242eb42ebeb7e253f8f74d724463ba3282c80d34", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"
 block = "0.1"
+# Apple Contacts (`system_contacts_macos.rs`), at the versions wry and GPUI already use.
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "block2", "CNContact", "CNContactFetchRequest", "CNContactFormatter", "CNContactStore", "CNFetchRequest", "CNLabeledValue"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSError", "NSNotification", "NSObject", "NSOperation", "NSString", "NSThread", "NSURL"] }
 
 # The same versions wry uses, for what it does not pass on (see `webview.rs`).
 [target.'cfg(target_os = "windows")'.dependencies]

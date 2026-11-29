@@ -61,6 +61,9 @@ use menus::*;
 #[path = "accounts.rs"]
 mod accounts;
 
+#[path = "apple_contacts.rs"]
+mod apple_contacts;
+
 #[path = "mailbox.rs"]
 mod mailbox;
 
@@ -830,6 +833,11 @@ pub struct Nimbra {
     photo_answers: HashMap<String, PhotoAnswer>,
     /// The accounts whose photo was asked for this session.
     photos_asked: HashSet<String>,
+    /// Apple Contacts (`apple_contacts`), and the watch on it while it may be read.
+    apple: apple_contacts::AppleContacts,
+    apple_watch: Option<crate::system_contacts::ChangeWatch>,
+    /// Coming to the front checks Apple Contacts' access (set up with the first frame).
+    _activation: Option<gpui::Subscription>,
     /// The accounts with a picture the user chose (Settings › Accounts › Remove picture).
     chosen_photos: HashSet<String>,
     /// Why the picture last chosen for an account (its id) was not taken, shown under it in
@@ -1247,6 +1255,16 @@ impl Nimbra {
             pictures: pictures::Pictures::new(picture_lookup, Some(wake_pictures)),
             photo_answers: HashMap::new(),
             photos_asked: HashSet::new(),
+            apple: if demo {
+                apple_contacts::sample()
+            } else {
+                apple_contacts::AppleContacts::new(
+                    crate::system_contacts::status(),
+                    apple_contacts::load_on(),
+                )
+            },
+            apple_watch: None,
+            _activation: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
             account_hint: None,
@@ -2759,6 +2777,19 @@ impl Render for Nimbra {
         self.display = crate::popup::display_of(window, cx);
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        if self._activation.is_none() {
+            self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.apple_contacts_activated(cx);
+                }
+            }));
+            // After the first frame: nothing of it waits on the Keychain or Contacts.
+            let this = cx.weak_entity();
+            window.on_next_frame(move |_, cx| {
+                this.update(cx, |this, cx| this.start_apple_contacts(cx))
+                    .ok();
+            });
+        }
         if std::mem::take(&mut self.more_on_start) {
             cx.defer_in(window, |this, window, cx| {
                 this.toggle_menu(Menu::More, window, cx)

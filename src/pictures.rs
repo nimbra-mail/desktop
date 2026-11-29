@@ -249,7 +249,9 @@ fn once_opened<T: Clone, E>(
 impl Lookup for Kept {
     fn stored(&self, sources: &[Source], request: &AvatarRequest) -> Option<Picture> {
         let _entered = self.gate.enter()?;
-        avatars::cached(&*self.store()?, sources, request)
+        let book = crate::system_contacts::book();
+        let contacts = book.as_deref().map(|b| b as &dyn avatars::ContactPhotos);
+        avatars::cached_with(&*self.store()?, sources, request, contacts)
     }
 
     fn fetch(
@@ -264,7 +266,11 @@ impl Lookup for Kept {
         let store = self
             .store()
             .ok_or_else(|| anyhow::anyhow!("the pictures' store could not be opened"))?;
-        avatars::picture(&store, sources, request)
+        // Apple Contacts' photos are read from the engine's book each time (only for mail
+        // that passed DMARC, as the engine decides), never copied into the store.
+        let book = crate::system_contacts::book();
+        let contacts = book.as_deref().map(|b| b as &dyn avatars::ContactPhotos);
+        avatars::picture_with(&store, sources, request, contacts)
     }
 
     fn clear(&self) {
@@ -287,7 +293,7 @@ impl Lookup for Kept {
 fn needs_pass(source: Source) -> bool {
     matches!(
         source,
-        Source::Business | Source::Gravatar | Source::Website
+        Source::Apple | Source::Business | Source::Gravatar | Source::Website
     )
 }
 
@@ -549,7 +555,7 @@ impl Pictures {
 
     /// The sources changed (`enabled` are those on now): everything is asked again. Until
     /// then, a picture from a source still on stays.
-    fn reset(&mut self, enabled: &[Source]) {
+    pub(super) fn reset(&mut self, enabled: &[Source]) {
         self.generation += 1;
         let mut stale = std::mem::take(&mut self.stale);
         for (face, known) in self.known.drain() {
@@ -1174,11 +1180,11 @@ mod tests {
         let ids = |s: &[AvatarSourceSetting]| s.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
         assert_eq!(
             ids(&moved(&all, "website", 0)),
-            ["website", "business", "gravatar"]
+            ["website", "apple", "business", "gravatar"]
         );
         assert_eq!(
             ids(&moved(&all, "business", 9)),
-            ["gravatar", "website", "business"]
+            ["apple", "gravatar", "website", "business"]
         );
         assert_eq!(ids(&moved(&all, "nothing", 0)), ids(&all));
         let flipped = flipped(&all, "gravatar");
@@ -1191,14 +1197,14 @@ mod tests {
     }
 
     #[test]
-    fn a_new_user_has_only_business_logos_on() {
+    fn a_new_user_has_only_apple_contacts_and_business_logos_on() {
         let all = nimbra_core::avatars::normalize(&[]);
         let on: Vec<&str> = all
             .iter()
             .filter(|s| s.enabled)
             .map(|s| s.id.as_str())
             .collect();
-        assert_eq!(on, ["business"]);
+        assert_eq!(on, ["apple", "business"]);
         assert_eq!(all.len(), Source::ALL.len());
     }
 

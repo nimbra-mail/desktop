@@ -4061,6 +4061,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "block",
+ "block2",
  "chrono",
  "futures",
  "getrandom 0.2.17",
@@ -4068,6 +4069,10 @@ dependencies = [
  "image",
  "nimbra-core",
  "objc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-contacts",
+ "objc2-foundation",
  "raw-window-handle",
  "scraper",
  "serde",
@@ -4084,7 +4089,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.11"
-source = "git+https://github.com/nimbra-mail/core?rev=e5e61e82b1ea57268e002075c42ddde2b14466a3#e5e61e82b1ea57268e002075c42ddde2b14466a3"
+source = "git+https://github.com/nimbra-mail/core?rev=242eb42ebeb7e253f8f74d724463ba3282c80d34#242eb42ebeb7e253f8f74d724463ba3282c80d34"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4360,6 +4365,17 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-quartz-core",
+]
+
+[[package]]
+name = "objc2-contacts"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b034b578389f89a85c055eacc8d8b368be5f04a6c1b07f672bf3aec21d0ef621"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]

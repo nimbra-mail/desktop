@@ -27,6 +27,14 @@ mod shortcuts;
 mod signature_images;
 mod sky;
 mod system;
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        dead_code,
+        reason = "only the macOS Contacts reader uses its card helpers"
+    )
+)]
+mod system_contacts;
 mod theme;
 mod toast;
 mod tooltip;

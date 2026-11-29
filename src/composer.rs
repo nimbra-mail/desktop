@@ -2174,8 +2174,9 @@ impl Nimbra {
 
     /// The people whose name, address or domain starts with `token`, best first: from
     /// what each account's connection learnt of the people it writes with (`contacts.rs`),
-    /// the account the message is written from counting double, and from the mail open on
-    /// screen. Never the user's own addresses, nor anyone already in the field.
+    /// the account the message is written from counting double, from Apple Contacts while
+    /// it is on (first, with the name saved there), and from the mail open on screen. Never
+    /// the user's own addresses, nor anyone already in the field. Memory only.
     pub(super) fn match_contacts(&self, token: &str, present: &[String]) -> Vec<mail::Person> {
         let from = self
             .compose
@@ -2210,7 +2211,9 @@ impl Nimbra {
                     .chain(&header.to)
                     .chain(&header.cc)
             });
-        crate::contacts::rank(token, &from, books, seen, &mine, present)
+        // Apple Contacts, while it is on: they count for more and give the name shown.
+        let saved = crate::system_contacts::matches(token, crate::contacts::SHOWN * 4);
+        crate::contacts::rank_with(token, &from, saved, books, seen, &mine, present)
     }
 
     /// Puts the chosen suggestion in place of what was being typed.

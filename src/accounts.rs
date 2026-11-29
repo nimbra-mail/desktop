@@ -769,10 +769,12 @@ impl Nimbra {
     }
 
     /// An account's picture: the one shown from what is kept on this Mac first (the one the
-    /// user chose, else the provider's, else its Gravatar while that source is on), then the
-    /// provider's current one, kept for next time (`accounts::refresh_photo`, which also asks
-    /// Gravatar for the account's own address when the provider has none and the source is
-    /// on). Once per account per session, shown or not.
+    /// user chose, else the provider's, else the photo on the user's own card in Apple
+    /// Contacts while it is on and the card lists the address, else its Gravatar while that
+    /// source is on), then the provider's current one, kept for next time
+    /// (`accounts::refresh_photo`, which asks Gravatar for the account's own address only
+    /// when neither the provider nor the card has one and the source is on). Once per
+    /// account per session, shown or not.
     pub(super) fn load_photo(&mut self, account: String, cx: &mut Context<Self>) {
         let client = self.client_for(Some(&account));
         let store = self.store_of(&account);
@@ -783,11 +785,13 @@ impl Nimbra {
         let email = self.email_of(&account).unwrap_or_default();
         cx.spawn(async move |this, cx| {
             if let Some(store) = store.clone() {
+                let email_kept = email.clone();
                 let (shown, chosen) = cx
                     .background_executor()
                     .spawn(async move {
+                        let card = crate::system_contacts::my_photo(&email_kept);
                         (
-                            nimbra_core::accounts::shown_photo(&store, gravatar_on),
+                            nimbra_core::accounts::shown_photo(&store, card, gravatar_on),
                             nimbra_core::accounts::chosen_photo(&store).is_some(),
                         )
                     })
@@ -814,11 +818,14 @@ impl Nimbra {
             let fetched = cx
                 .background_executor()
                 .spawn(async move {
+                    // Read on this Mac, off the main thread.
+                    let card = crate::system_contacts::my_photo(&email);
                     match &store {
                         Some(store) => nimbra_core::accounts::refresh_photo(
                             store,
                             &*client,
                             &email,
+                            card,
                             gravatar_on,
                         ),
                         None => client.profile_photo(),
@@ -1268,6 +1275,8 @@ impl Nimbra {
             client.forget_rows();
         }
         self.clear_pictures(cx);
+        // What Nimbra kept from Apple Contacts goes too, and the switch goes off.
+        self.reset_apple_contacts(cx);
         self.notice =
             Some("Cleared the mail kept on this Mac. It is downloaded again as needed.".into());
         self.fetch_inbox(cx);
@@ -1379,6 +1388,8 @@ impl Nimbra {
         self.settings.active = String::new();
         self.account_id = String::new();
         self.save_settings(cx);
+        // The last account: what Nimbra kept from Apple Contacts goes, and the switch goes off.
+        self.reset_apple_contacts(cx);
         self.connection = None;
         self.store = None;
         // An answer still on its way must not bring the removed mail back.

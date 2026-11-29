@@ -1450,8 +1450,10 @@ impl SettingsWindow {
             )),
             Some(PhotoAnswer::Theirs) | None => {}
         }
+        let apple = self.apple_contacts_row(t, cx);
         vec![
             group(t, None, rows),
+            group(t, Some("Contacts"), vec![apple]),
             div()
                 .flex()
                 .flex_col()
@@ -1641,17 +1643,91 @@ impl SettingsWindow {
         ]
     }
 
+    /// Settings › Accounts › Contacts: Apple Contacts, off until turned on (turning it on
+    /// asks macOS for access the first time), with what it does or what went wrong, in full
+    /// sentences, and the way to put it right.
+    fn apple_contacts_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use super::apple_contacts::Fix;
+        let state = self.owner.read(cx).apple.row();
+        let fix = match state.fix {
+            Fix::None => None,
+            Fix::Retry => Some(("Try Again", "apple-contacts-retry")),
+            Fix::Ask => Some(("Allow Access", "apple-contacts-ask")),
+            Fix::OpenSettings => Some(("Open System Settings", "apple-contacts-settings")),
+        };
+        let control = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(10.))
+            .children(fix.map(|(label, id)| {
+                let open_settings = state.fix == Fix::OpenSettings;
+                button(t, ButtonKind::Secondary, label, None)
+                    .id(id)
+                    .press_soft()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            if open_settings {
+                                n.open_contacts_privacy();
+                            } else {
+                                n.retry_apple_contacts(cx);
+                            }
+                        });
+                    }))
+            }))
+            .child(
+                switch(t, state.on)
+                    .id("apple-contacts-switch")
+                    .when(!state.available, |d| d.opacity(0.4).cursor_default())
+                    .when(state.available, |d| {
+                        let on = !state.on;
+                        d.on_click(cx.listener(move |this, _, _, cx| {
+                            this.owner
+                                .update(cx, |n, cx| n.set_apple_contacts_on(on, cx));
+                        }))
+                    }),
+            );
+        let detail = meta(
+            state.detail.clone(),
+            if state.problem { t.rose } else { t.text3 },
+        );
+        row_with(
+            t,
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(2.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("Apple Contacts"),
+                )
+                .child(detail)
+                .into_any_element(),
+            "",
+            control,
+        )
+    }
+
     /// Where sender pictures come from: one row per source, each with its switch, in the
     /// order they are asked (dragged to change it).
     fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let sources = self.owner.read(cx).settings.avatar_sources.clone();
+        let apple_on = self.owner.read(cx).apple.on;
         let count = sources.len();
         sources
             .iter()
             .enumerate()
             .filter_map(|(i, setting)| {
                 let source = nimbra_core::avatars::Source::from_id(&setting.id)?;
-                let (label, detail) = source_words(source);
+                let (label, words) = source_words(source);
+                // Apple Contacts gives nothing until it is turned on: said where it shows.
+                let detail = if source == nimbra_core::avatars::Source::Apple && !apple_on {
+                    format!("{words} {APPLE_CONTACTS_OFF}")
+                } else {
+                    words.to_string()
+                };
+                let detail = detail.as_str();
                 let id = setting.id.clone();
                 let flip = id.clone();
                 let dragged = DraggedSource {
@@ -3043,6 +3119,12 @@ impl SettingsWindow {
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let armed = self.is_armed("clear");
+        let clear_detail = if self.owner.read(cx).apple.on {
+            "Your mail stays on the server and downloads again as needed. What Nimbra keeps \
+             from Apple Contacts is deleted too, and Apple Contacts is turned off."
+        } else {
+            "Your mail stays on the server and downloads again as needed."
+        };
         let counting = self.owner.read(cx).settings.usage_counts;
         let usage_row = self.toggle(
             t,
@@ -3149,7 +3231,7 @@ impl SettingsWindow {
                     row(
                         t,
                         "Clear mail kept on this Mac",
-                        "Your mail stays on the server and downloads again as needed.",
+                        clear_detail,
                         button(
                             t,
                             ButtonKind::Secondary,
@@ -3841,10 +3923,18 @@ fn bundled() -> bool {
     }
 }
 
+/// What the Apple Contacts picture source says while Apple Contacts is off.
+const APPLE_CONTACTS_OFF: &str = "Turn on Apple Contacts in Settings › Accounts to use it.";
+
 /// A source's name, and what it sends where.
 fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static str) {
     use nimbra_core::avatars::Source;
     match source {
+        Source::Apple => (
+            "Apple Contacts",
+            "The photo on a person's card in your contacts. Read on this Mac and never sent \
+             anywhere.",
+        ),
         Source::Business => (
             "Business Logos",
             "A company's own logo, only on mail proven to come from it.",

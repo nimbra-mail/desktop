@@ -718,9 +718,9 @@ impl Nimbra {
     }
 
     /// The people offered for what is typed, best first, at most `PEOPLE`, never the user's
-    /// own addresses: those the accounts learnt from mail (`match_contacts`, as the
-    /// composer suggests them). The one place the panel's people come from, so another
-    /// source can join them here. From memory alone: no network.
+    /// own addresses: Apple Contacts while it is on, then those the accounts learnt from
+    /// mail (`match_contacts`, as the composer suggests them). The one place the panel's
+    /// people come from. From memory alone: no network.
     fn people_for(&self, query: &str) -> Vec<Person> {
         if !offers_people(query) {
             return Vec::new();
