@@ -1072,8 +1072,8 @@ impl Nimbra {
             } else {
                 Status::SignedOut
             },
-            // NIMBRA_MAILBOX=sent (or starred, snoozed, drafts, done, all, important, spam, trash)
-            // opens that mailbox first.
+            // NIMBRA_MAILBOX=sent (or starred, snoozed, drafts, done, all, important, spam, trash,
+            // or a Split Inbox tab: primary, updates, promotions, social) opens that mailbox first.
             mailbox: match std::env::var("NIMBRA_MAILBOX").as_deref() {
                 Ok("starred") => View::Starred,
                 Ok("snoozed") => View::Snoozed,
@@ -1085,6 +1085,10 @@ impl Nimbra {
                 Ok("important") => View::Important,
                 Ok("spam") => View::Spam,
                 Ok("trash") => View::Trash,
+                Ok("primary") => View::Primary,
+                Ok("updates") => View::Updates,
+                Ok("promotions") => View::Promotions,
+                Ok("social") => View::Social,
                 _ => View::Inbox,
             },
             cache: HashMap::new(),
