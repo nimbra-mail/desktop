@@ -2,7 +2,20 @@
 //! listed), and running the search in Gmail.
 
 use super::*;
+use futures::StreamExt as _;
 use nimbra_core::listing;
+
+/// The search panel's width.
+const FINDER_WIDTH: f32 = 680.;
+
+/// The space around the results inside their scrolling list, kept in view when the arrow
+/// keys move to the first or last row (`reveal_finder_row`).
+const FINDER_PAD: f32 = 8.;
+
+/// A row's padding at each side, its avatar (or icon) and the gap after it (`row_base`).
+const ROW_PAD: f32 = 12.;
+const ROW_AVATAR: f32 = 28.;
+const ROW_GAP: f32 = 12.;
 
 /// The accounts a search looks in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,7 +29,6 @@ pub(super) enum Scope {
 /// One result in the search panel.
 #[derive(Clone)]
 pub(super) struct Hit {
-    pub(super) id: Option<String>,
     pub(super) sender: SharedString,
     pub(super) initials: SharedString,
     pub(super) tone: Tone,
@@ -31,7 +43,6 @@ pub(super) struct Hit {
 impl Hit {
     pub(super) fn from_mail(mail: &Mail) -> Self {
         Hit {
-            id: mail.id.clone(),
             sender: mail.sender.clone().into(),
             initials: mail.initials.clone(),
             tone: mail.tone,
@@ -41,6 +52,11 @@ impl Hit {
             unread: mail.unread,
             mail: Box::new(mail.clone()),
         }
+    }
+
+    /// Whether its row has a line for the preview (rows without one are shorter).
+    fn has_preview(&self) -> bool {
+        !self.snippet.trim().is_empty()
     }
 }
 
@@ -58,6 +74,166 @@ pub(super) const SEARCH_TIPS: &[(&str, &str)] = &[
 const LOCAL_HITS: usize = 8;
 /// Up to this many mails are searched on the spot; more go to a background thread.
 const SEARCH_INLINE: usize = 2000;
+/// Results shown at most, from this Mac and the accounts' servers.
+pub(super) const FINDER_HITS: usize = 12;
+
+/// How many of a new search's results replace the last search's held ones while more are
+/// still coming: about what the panel shows without scrolling.
+const FINDER_FILL: usize = 5;
+
+/// How many results the panel asks each account's server for.
+const PANEL_PAGE: usize = 10;
+
+/// What tells a result apart: its thread (or, for sample mail, its subject) and its
+/// account.
+type HitKey = (String, String);
+
+/// An account's answer to a search: by account (`None`, the account shown), its results.
+type Answer = (
+    Option<String>,
+    anyhow::Result<(Vec<mail::Summary>, Option<String>)>,
+);
+
+/// What the panel's search is still waiting for: the mail on this Mac searched off the
+/// main thread, the mail kept on this Mac, and the accounts' servers.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Coming {
+    local: bool,
+    pub(super) kept: bool,
+    pub(super) server: bool,
+}
+
+impl Coming {
+    fn any(self) -> bool {
+        self.local || self.kept || self.server
+    }
+}
+
+/// The last search's results held on screen while a new search gathers its own.
+pub(super) struct Held {
+    /// The new search's results so far, newest first.
+    pending: Vec<Hit>,
+    /// The "See all" row's words as they were when the hold began; None if there was no
+    /// such row.
+    see_all: Option<String>,
+}
+
+/// Whether a search's results wait, the last search's staying on screen: it has fewer
+/// than fill the panel so far, and more is still coming.
+fn holds(found: usize, coming: bool) -> bool {
+    found < FINDER_FILL && coming
+}
+
+/// `found` put into `list` at their dates, newest first, leaving out any already there
+/// (by `key`), keeping at most `cap`.
+fn add_new<T, K: std::hash::Hash + Eq>(
+    list: &mut Vec<T>,
+    found: Vec<T>,
+    key: impl Fn(&T) -> K,
+    at: impl Fn(&T) -> i64,
+    cap: usize,
+) {
+    crate::listing::insert_by_date(list, found, key, at);
+    list.truncate(cap);
+}
+
+/// Where the highlight goes when the results change from `before` to `after` (their keys).
+/// Row 0 is "All results", then the results, then "See all": a highlighted result stays
+/// on it wherever it went, "See all" stays the last row, and the first result is
+/// highlighted when the first ones come.
+fn selection_after<K: PartialEq>(sel: usize, before: &[K], after: &[K]) -> usize {
+    match sel.checked_sub(1).map(|k| before.get(k)) {
+        None => usize::from(before.is_empty() && !after.is_empty()),
+        Some(Some(key)) => after
+            .iter()
+            .position(|k| k == key)
+            .map_or(sel.min(after.len()), |k| k + 1),
+        Some(None) => after.len() + 1,
+    }
+}
+
+/// The search's results in all, from every account's count: exact only when every one
+/// was. None when any account could not say, rather than a number short by its share.
+fn total_count(counts: &[Option<mail::SearchCount>]) -> Option<(usize, bool)> {
+    counts.iter().try_fold((0, true), |(n, exact), count| {
+        count.map(|c| (n + c.results, exact && c.exact))
+    })
+}
+
+/// The last row's words: "See all results for “q”", with how many when the accounts said:
+/// "about" when any of them could only estimate.
+fn see_all_label(query: &str, count: Option<(usize, bool)>) -> String {
+    let query = short(query, 40);
+    match count {
+        Some((1, true)) => format!("See the 1 result for “{query}”"),
+        Some((n, true)) => format!("See all {} results for “{query}”", thousands(n)),
+        Some((n, false)) => format!("See all about {} results for “{query}”", thousands(n)),
+        None => format!("See all results for “{query}”"),
+    }
+}
+
+/// The "See all" row's words (`see_all_row`), if the results end in one: the held ones'
+/// as they were, or, when the search found more than the panel shows (an account had more,
+/// or `shown` fills it), this search's.
+fn see_all_words(
+    held: Option<&Held>,
+    more: bool,
+    shown: usize,
+    query: &str,
+    count: Option<(usize, bool)>,
+) -> Option<String> {
+    match held {
+        Some(held) => held.see_all.clone(),
+        None => (more || shown >= FINDER_HITS).then(|| see_all_label(query, count)),
+    }
+}
+
+/// A count with thousands separated: 4120 is "4,120".
+fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (k, ch) in digits.chars().enumerate() {
+        if k > 0 && (digits.len() - k).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Whether an account said it has more than it answered with: a next page, or a full
+/// page of `asked`.
+fn has_more(answers: &[Answer], asked: usize) -> bool {
+    answers.iter().any(|(_, result)| {
+        result
+            .as_ref()
+            .is_ok_and(|(summaries, next)| next.is_some() || summaries.len() >= asked)
+    })
+}
+
+/// The accounts' answers to a search as rows, newest first, each marked with its account
+/// (`None`: the account shown). An account that failed is left out.
+fn found_mails(answers: Vec<Answer>) -> Vec<Mail> {
+    let mut mails: Vec<Mail> = answers
+        .into_iter()
+        .filter_map(|(account, result)| Some((account, result.ok()?.0)))
+        .flat_map(|(account, summaries)| {
+            summaries.into_iter().map(move |summary| match &account {
+                Some(id) => listing::of_account::<Mail>(summary, id),
+                None => Mail::from_summary(summary),
+            })
+        })
+        .collect();
+    mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
+    mails
+}
+
+/// The rows of `after` above row `now` that were not in `before`: what went in above it.
+fn inserted_above<K: PartialEq>(before: &[K], after: &[K], now: usize) -> Vec<usize> {
+    (0..now.min(after.len()))
+        .filter(|&k| !before.contains(&after[k]))
+        .collect()
+}
 
 /// A mail's text to search, lowercased once when the panel is first typed in, and where
 /// the mail is: in the list on screen (`view` None) or kept for a mailbox.
@@ -189,31 +365,58 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Closes the search panel. The accounts picked there stay for the search it runs
-    /// (`run_search` lets go of them) and are let go when it opens again.
+    /// Closes the search panel, its results with it. The accounts picked there stay for the
+    /// search it runs (`run_search` lets go of them) and are let go when it opens again.
     pub(super) fn close_finder(&mut self, cx: &mut Context<Self>) {
         self.finder_open = false;
         self.finder_index = None;
-        self.finder_gen += 1;
-        self.finder_loading = false;
+        self.reset_finder_search();
+        self.finder_hits.clear();
+        self.finder_sel = 0;
         self.pending_focus = Some(self.focus.clone());
         cx.notify();
     }
 
-    /// What was typed changed: results from the mail on this Mac at once, then (after a
-    /// short pause) Gmail's own search, merged in below.
+    /// Lets go of the panel's search: answers still on their way are no longer wanted.
+    fn reset_finder_search(&mut self) {
+        self.finder_gen += 1;
+        self.finder_coming = Coming::default();
+        self.finder_held = None;
+        self.finder_more = false;
+        self.finder_count = None;
+    }
+
+    /// What was typed changed: results from the mail on this Mac at once, then the mail kept
+    /// on this Mac and (after a short pause) the accounts' own search, each put in at its
+    /// dates.
     pub(super) fn finder_changed(&mut self, cx: &mut Context<Self>) {
         let query = self.finder.read(cx).text().trim().to_string();
-        self.finder_gen += 1;
+        // The "See all" row as it is, kept with the results on screen if they are held.
+        let see_all = match &self.finder_held {
+            Some(held) => held.see_all.clone(),
+            None => self.see_all_row(),
+        };
+        self.reset_finder_search();
+        self.finder_query = query.clone();
         let generation = self.finder_gen;
-        self.finder_hits = self.local_hits(&query, generation, cx);
+        let local = self.local_hits(&query, generation, cx);
         // Then the mail kept on this Mac, older than what is in memory, offline too.
         self.kept_hits(&query, generation, cx);
-        self.finder_scroll.scroll_to_item(0);
-        self.finder_sel = if self.finder_hits.is_empty() { 0 } else { 1 };
-        self.finder_loading = false;
+        let searching = query.chars().count() >= 2 && self.connection.is_some();
+        self.finder_coming.server = searching;
+        // Too few yet to fill the panel, with more on its way: the last results stay and
+        // these wait with whatever comes next (`add_hits`), so the panel does not drop to a
+        // row or two between letters.
+        if !self.finder_hits.is_empty() && holds(local.len(), self.finder_coming.any()) {
+            self.finder_held = Some(Held {
+                pending: local,
+                see_all,
+            });
+        } else {
+            self.show_gathered(local);
+        }
         cx.notify();
-        if query.chars().count() < 2 || self.connection.is_none() {
+        if !searching {
             return;
         }
         // The accounts searched: each one, or the one picked. `None` for the account shown,
@@ -236,7 +439,6 @@ impl Nimbra {
                 .into_iter()
                 .collect(),
         };
-        self.finder_loading = true;
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(350))
@@ -248,55 +450,208 @@ impl Nimbra {
                 return;
             }
             // A deadline each, so that one account cannot hold up the others.
-            let executor = cx.background_executor();
-            let found = futures::future::join_all(asked.into_iter().map(|(account, client)| {
-                let q = query.clone();
-                let search = within(executor, async move {
-                    client.threads_page(View::Search, Some(&q), 10, None)
-                });
-                async move { (account, search.await) }
-            }))
-            .await;
-            // Every account's answers together, newest first; an account that failed is left
-            // out.
-            let mut mails: Vec<Mail> = found
-                .into_iter()
-                .filter_map(|(account, result)| Some((account, result.ok()?.0)))
-                .flat_map(|(account, summaries)| {
-                    summaries.into_iter().map(move |summary| match &account {
-                        Some(id) => listing::of_account::<Mail>(summary, id),
-                        None => Mail::from_summary(summary),
-                    })
+            let executor = cx.background_executor().clone();
+            let mut pending: futures::stream::FuturesUnordered<_> = asked
+                .iter()
+                .cloned()
+                .map(|(account, client)| {
+                    let q = query.clone();
+                    let page = within(&executor, async move {
+                        client.threads_page(View::Search, Some(&q), PANEL_PAGE, None)
+                    });
+                    async move { (account, page.await) }
                 })
                 .collect();
-            mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
-            this.update(cx, |this, cx| {
-                if this.finder_gen != generation {
+            // What every account has answered after a moment (all of them, if they are in by
+            // then), together; then each slower account's results as they come.
+            let mut answers = crate::checking::answered_within(
+                &executor,
+                &mut pending,
+                crate::checking::SEARCH_GRACE,
+            )
+            .await;
+            loop {
+                let more = !pending.is_empty();
+                let beyond = has_more(&answers, PANEL_PAGE);
+                let mails = found_mails(std::mem::take(&mut answers));
+                let wanted = this
+                    .update(cx, |this, cx| {
+                        if this.finder_gen != generation {
+                            return false;
+                        }
+                        // Searching until the last account has answered (or failed).
+                        this.finder_coming.server = more;
+                        this.finder_more |= beyond;
+                        this.add_hits(mails.iter().map(Hit::from_mail).collect());
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !wanted {
                     return;
                 }
-                this.finder_loading = false;
-                for mail in mails {
-                    if this.finder_hits.len() >= 12 {
-                        break;
-                    }
-                    // Already found on this Mac: the same thread of the same account.
-                    if this.finder_hits.iter().any(|h| {
-                        h.id == mail.id && this.account_of(&h.mail) == this.account_of(&mail)
-                    }) {
-                        continue;
-                    }
-                    this.finder_hits.push(Hit::from_mail(&mail));
+                let Some(answer) = pending.next().await else {
+                    break;
+                };
+                answers = vec![answer];
+            }
+            // Then how many results each account has in all, asked once every page is in so
+            // that counting never holds the results back (an IMAP account answers from the
+            // search it has just run). The row's words change once, with every count in.
+            let counts = futures::future::join_all(asked.into_iter().map(|(_, client)| {
+                let q = query.clone();
+                within(&executor, async move { client.search_count(&q) })
+            }))
+            .await;
+            let counts: Vec<Option<mail::SearchCount>> = counts
+                .into_iter()
+                .map(|count| count.ok().flatten())
+                .collect();
+            let total = total_count(&counts);
+            this.update(cx, |this, cx| {
+                if this.finder_gen == generation {
+                    this.finder_count = total;
+                    cx.notify();
                 }
-                cx.notify();
             })
             .ok();
         })
         .detach();
     }
 
+    /// The words of the "See all" row that ends the results, if they end in one: when the
+    /// search found more than the panel shows (an account had more, or the panel is full).
+    /// While the last search's results are held, their row stays as it was.
+    fn see_all_row(&self) -> Option<String> {
+        see_all_words(
+            self.finder_held.as_ref(),
+            self.finder_more,
+            self.finder_hits.len(),
+            &self.finder_query,
+            self.finder_count,
+        )
+    }
+
+    /// Some of this search's results, from any source: while the last search's are held,
+    /// gathered with this search's others, and shown in their place once they fill the
+    /// panel or nothing more is coming; otherwise put in the list on screen at their dates.
+    /// Whoever calls it has marked its source as answered (`finder_coming`) first.
+    pub(super) fn add_hits(&mut self, found: Vec<Hit>) {
+        let Some(mut held) = self.finder_held.take() else {
+            self.add_shown(found);
+            return;
+        };
+        add_new(
+            &mut held.pending,
+            found,
+            |hit| self.hit_key(hit),
+            |hit| hit.mail.timestamp_ms,
+            FINDER_HITS,
+        );
+        if holds(held.pending.len(), self.finder_coming.any()) {
+            self.finder_held = Some(held);
+        } else {
+            self.show_gathered(held.pending);
+        }
+    }
+
+    /// Shows this search's own results, from the top, in place of whatever was shown.
+    fn show_gathered(&mut self, hits: Vec<Hit>) {
+        self.finder_hits = hits;
+        self.finder_sel = usize::from(!self.finder_hits.is_empty());
+        // At once rather than at the next layout, so that results coming before it see the
+        // list at its top (`finder_anchor`).
+        self.finder_scroll.set_offset(gpui::point(px(0.), px(0.)));
+    }
+
+    /// Results put in the list on screen at their dates, newest first and at most
+    /// `FINDER_HITS`. The highlight stays on its result; scrolled down, the row held in
+    /// place (`finder_anchor`) stays where it is on screen.
+    fn add_shown(&mut self, found: Vec<Hit>) {
+        if found.is_empty() {
+            return;
+        }
+        let anchor = self.finder_anchor();
+        let before: Vec<HitKey> = self.finder_hits.iter().map(|h| self.hit_key(h)).collect();
+        let previews: Vec<bool> = self.finder_hits.iter().map(Hit::has_preview).collect();
+        let mut hits = std::mem::take(&mut self.finder_hits);
+        add_new(
+            &mut hits,
+            found,
+            |hit| self.hit_key(hit),
+            |hit| hit.mail.timestamp_ms,
+            FINDER_HITS,
+        );
+        let after: Vec<HitKey> = hits.iter().map(|h| self.hit_key(h)).collect();
+        self.finder_sel = selection_after(self.finder_sel, &before, &after);
+        // Rows that are new above the one held move it down by their heights; each is as
+        // tall as a row drawn before with a preview line, or without one, like it.
+        if let Some((key, height)) = anchor
+            && let Some(now) = after.iter().position(|k| *k == key)
+        {
+            let drawn = |preview: bool| {
+                let k = previews.iter().position(|p| *p == preview)?;
+                self.finder_scroll.bounds_for_item(k + 2)
+            };
+            let moved: f32 = inserted_above(&before, &after, now)
+                .into_iter()
+                .map(|k| {
+                    drawn(hits[k].has_preview()).map_or(height, |b| from_screen(b.size.height))
+                })
+                .sum();
+            if moved > 0. {
+                let offset = self.finder_scroll.offset();
+                self.finder_scroll
+                    .set_offset(gpui::point(offset.x, offset.y - to_screen(moved)));
+            }
+        }
+        self.finder_hits = hits;
+    }
+
+    /// What tells a result apart: its thread and its account.
+    fn hit_key(&self, hit: &Hit) -> HitKey {
+        (
+            identity(&hit.mail).to_string(),
+            self.account_of(&hit.mail).to_string(),
+        )
+    }
+
+    /// The result to hold in place on screen while more go in above it, and its height:
+    /// the highlighted one if it is in view, otherwise the first in view. None at the top of
+    /// the results (those that go in above show there), when that is "All results"
+    /// (nothing ever goes in above it), or before the panel is laid out.
+    fn finder_anchor(&self) -> Option<(HitKey, f32)> {
+        let scroll = &self.finder_scroll;
+        let view = scroll.bounds();
+        if view.size.height <= px(0.)
+            || !super::list::scrolled_down(-from_screen(scroll.offset().y))
+        {
+            return None;
+        }
+        // The results' rows come after "All results" and the Conversations title.
+        let in_view = |k: usize| {
+            scroll
+                .bounds_for_item(k + 2)
+                .filter(|b| b.bottom() > view.top() && b.top() < view.bottom())
+        };
+        let highlighted = self.finder_sel.checked_sub(1);
+        if self.finder_sel == 0
+            && scroll
+                .bounds_for_item(0)
+                .is_some_and(|b| b.bottom() > view.top())
+        {
+            return None;
+        }
+        let (k, bounds) = highlighted
+            .and_then(|k| Some((k, in_view(k)?)))
+            .or_else(|| (0..self.finder_hits.len()).find_map(|k| Some((k, in_view(k)?))))?;
+        let hit = self.finder_hits.get(k)?;
+        Some((self.hit_key(hit), from_screen(bounds.size.height)))
+    }
+
     /// Mail on this Mac matching every word typed (Gmail operators like `from:` are left to
     /// Gmail), newest first. A small corpus is searched at once; a large one off the main
-    /// thread, its hits put in when they come if nothing was typed since.
+    /// thread (`finder_coming`), its hits put in when they come if nothing was typed since.
     fn local_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) -> Vec<Hit> {
         let words = search_words(query);
         if words.is_empty() {
@@ -313,6 +668,7 @@ impl Nimbra {
         if index.len() <= SEARCH_INLINE {
             return self.hits_at(&index, &matching(&index, &words, LOCAL_HITS));
         }
+        self.finder_coming.local = true;
         cx.spawn(async move |this, cx| {
             let found = {
                 let index = index.clone();
@@ -323,17 +679,9 @@ impl Nimbra {
                 if this.finder_gen != generation {
                     return;
                 }
-                let mut hits = this.hits_at(&index, &found);
-                hits.retain(|h| {
-                    h.id.is_none() || !this.finder_hits.iter().any(|old| old.id == h.id)
-                });
-                let fetched = std::mem::take(&mut this.finder_hits);
-                hits.extend(fetched);
-                hits.truncate(12);
-                this.finder_hits = hits;
-                if this.finder_sel == 0 && !this.finder_hits.is_empty() {
-                    this.finder_sel = 1;
-                }
+                this.finder_coming.local = false;
+                let hits = this.hits_at(&index, &found);
+                this.add_hits(hits);
                 cx.notify();
             })
             .ok();
@@ -400,7 +748,7 @@ impl Nimbra {
         let rows = if empty {
             self.settings.recent_searches.len() + SEARCH_TIPS.len()
         } else {
-            self.finder_hits.len() + 1
+            self.finder_hits.len() + 1 + usize::from(self.see_all_row().is_some())
         };
         if rows == 0 {
             return;
@@ -455,12 +803,20 @@ impl Nimbra {
             }
             return;
         }
+        // "See all results", after the last result, is "All results" again.
         let hit = self
             .finder_sel
             .checked_sub(1)
             .and_then(|i| self.finder_hits.get(i))
             .cloned();
-        self.search_for(&query, hit.map(|h| *h.mail), cx);
+        self.open_hit(&query, hit.map(|h| *h.mail), cx);
+    }
+
+    /// Return or a click on a result: opens it in the results for `query`. While the last
+    /// search's results are held, they are not this search's: all results for `query`.
+    fn open_hit(&mut self, query: &str, mail: Option<Mail>, cx: &mut Context<Self>) {
+        let mail = mail.filter(|_| self.finder_held.is_none());
+        self.search_for(query, mail, cx);
     }
 
     /// Runs a search: the results list, opening `open` in it if given. `open` is shown at
@@ -518,8 +874,8 @@ impl Nimbra {
                 .id(("finder-row", id))
                 .flex()
                 .items_center()
-                .gap(dp(12.))
-                .px(dp(12.))
+                .gap(dp(ROW_GAP))
+                .px(dp(ROW_PAD))
                 .py(dp(8.))
                 .rounded(dp(10.))
                 .cursor_pointer()
@@ -650,7 +1006,7 @@ impl Nimbra {
                             .flex_none()
                             .items_center()
                             .justify_center()
-                            .size(dp(28.))
+                            .size(dp(ROW_AVATAR))
                             .rounded(dp(8.))
                             .bg(gradient(135., c(0x8b7cff, 1.), c(0xff7ab6, 1.)))
                             .child(icon("search", 15., gpui::white())),
@@ -673,7 +1029,7 @@ impl Nimbra {
                 let (q, mail) = (query.clone(), Some((*hit.mail).clone()));
                 rows.push(
                     row_base(i, self.finder_sel == i)
-                        .child(avatar(hit.tone, &hit.initials, 28.))
+                        .child(avatar(hit.tone, &hit.initials, ROW_AVATAR))
                         .child(
                             div()
                                 .flex_1()
@@ -717,14 +1073,39 @@ impl Nimbra {
                                 }),
                         )
                         .on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.search_for(&q, mail.clone(), cx)
-                            }),
+                            cx.listener(move |this, _, _, cx| this.open_hit(&q, mail.clone(), cx)),
                         )
                         .into_any_element(),
                 );
             }
-            if self.finder_hits.is_empty() && !self.finder_loading {
+            // The panel shows the newest few; the rest are in the full results.
+            if let Some(label) = self.see_all_row() {
+                let i = self.finder_hits.len() + 1;
+                let q = query.clone();
+                rows.push(
+                    row_base(i, self.finder_sel == i)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .justify_center()
+                                .size(dp(ROW_AVATAR))
+                                .child(icon("search", 15., t.text3)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .text_color(t.text2)
+                                .child(label),
+                        )
+                        .when(self.finder_sel == i, |d| d.child(kbd(t, "↵")))
+                        .on_click(cx.listener(move |this, _, _, cx| this.search_for(&q, None, cx)))
+                        .into_any_element(),
+                );
+            }
+            if self.finder_hits.is_empty() && !self.finder_coming.any() {
                 rows.push(
                     div()
                         .px(dp(12.))
@@ -912,7 +1293,7 @@ impl Nimbra {
             .child(
                 div()
                     .id("finder")
-                    .w(dp(680.))
+                    .w(dp(FINDER_WIDTH))
                     .flex()
                     .flex_col()
                     .overflow_hidden()
@@ -941,7 +1322,7 @@ impl Nimbra {
                                     .text_size(dp(17.))
                                     .child(self.finder.clone()),
                             )
-                            .when(self.finder_loading, |d| {
+                            .when(self.finder_coming.server, |d| {
                                 d.child(
                                     div()
                                         .flex()
@@ -1008,7 +1389,7 @@ impl Nimbra {
                             .max_h(dp(420.))
                             .overflow_y_scroll()
                             .track_scroll(&self.finder_scroll)
-                            .p(dp(8.))
+                            .p(dp(FINDER_PAD))
                             .children(rows),
                     )
                     .child(
@@ -1110,6 +1491,111 @@ impl Nimbra {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_total_adds_the_accounts_and_is_exact_only_if_all_are() {
+        let c = |results, exact| Some(mail::SearchCount { results, exact });
+        assert_eq!(total_count(&[c(3, true), c(4, true)]), Some((7, true)));
+        assert_eq!(total_count(&[c(3, true), c(40, false)]), Some((43, false)));
+        assert_eq!(total_count(&[c(3, true), None]), None);
+        assert_eq!(total_count(&[]), Some((0, true)));
+    }
+
+    #[test]
+    fn results_wait_only_while_too_few_and_more_is_coming() {
+        assert!(holds(0, true));
+        assert!(holds(FINDER_FILL - 1, true));
+        assert!(!holds(FINDER_FILL, true));
+        // Everything is in (or nothing was ever coming): shown, however few.
+        assert!(!holds(0, false));
+        assert!(!holds(1, false));
+        let coming = |local, kept, server| Coming {
+            local,
+            kept,
+            server,
+        };
+        assert!(!coming(false, false, false).any());
+        assert!(coming(false, true, false).any());
+        assert!(coming(true, false, false).any());
+        assert!(coming(false, false, true).any());
+    }
+
+    #[test]
+    fn results_go_in_by_date_once_each_and_the_highlight_follows_its_result() {
+        // (key, date)
+        let mut list = vec![("a", 30), ("b", 20), ("c", 10)];
+        let before: Vec<&str> = list.iter().map(|r| r.0).collect();
+        add_new(
+            &mut list,
+            vec![("y", 25), ("b", 20), ("x", 40), ("z", 5), ("y", 25)],
+            |r| r.0,
+            |r| r.1,
+            5,
+        );
+        let after: Vec<&str> = list.iter().map(|r| r.0).collect();
+        // Newest first, b and y once, z (the oldest) past the cap.
+        assert_eq!(after, ["x", "a", "y", "b", "c"]);
+        // b was highlighted (row 2): it still is, at row 4.
+        assert_eq!(selection_after(2, &before, &after), 4);
+        // "All results" stays highlighted once there are results.
+        assert_eq!(selection_after(0, &before, &after), 0);
+        // "See all", after the last result, stays the last row.
+        assert_eq!(selection_after(4, &before, &after), 6);
+        // The first results to come are highlighted.
+        assert_eq!(selection_after(0, &[], &after), 1);
+        assert_eq!(selection_after(0, &[], &[] as &[&str]), 0);
+        // A highlighted result pushed past the cap: the highlight goes to the last one.
+        assert_eq!(selection_after(3, &before, &["x", "y"]), 2);
+    }
+
+    #[test]
+    fn held_results_keep_their_see_all_row_as_it_was() {
+        let held = Held {
+            pending: Vec::new(),
+            see_all: Some(see_all_label("verc", Some((37, true)))),
+        };
+        // Typing on to "vercel" while held: the row still says what it said.
+        assert_eq!(
+            see_all_words(Some(&held), false, 0, "vercel", None).as_deref(),
+            Some("See all 37 results for “verc”")
+        );
+        let none = Held {
+            pending: Vec::new(),
+            see_all: None,
+        };
+        assert_eq!(
+            see_all_words(Some(&none), true, FINDER_HITS, "vercel", None),
+            None
+        );
+        // Not held: this search's own row, when it has more than it shows.
+        assert_eq!(see_all_words(None, false, 3, "vercel", None), None);
+        assert_eq!(
+            see_all_words(None, true, 3, "vercel", Some((4120, false))).as_deref(),
+            Some("See all about 4,120 results for “vercel”")
+        );
+        assert_eq!(
+            see_all_words(None, false, FINDER_HITS, "vercel", None).as_deref(),
+            Some("See all results for “vercel”")
+        );
+    }
+
+    #[test]
+    fn the_last_row_says_how_many_and_whether_it_is_an_estimate() {
+        assert_eq!(
+            see_all_label("vercel", None),
+            "See all results for “vercel”"
+        );
+        assert_eq!(
+            see_all_label("vercel", Some((37, true))),
+            "See all 37 results for “vercel”"
+        );
+        assert_eq!(
+            see_all_label("vercel", Some((4120, false))),
+            "See all about 4,120 results for “vercel”"
+        );
+        assert_eq!(thousands(1_234_567), "1,234,567");
+        assert_eq!(thousands(999), "999");
+    }
+
     fn entry(text: &str, timestamp_ms: i64) -> Searchable {
         Searchable {
             text: text.to_lowercase(),
@@ -1118,6 +1604,48 @@ mod tests {
             identity: String::new(),
             timestamp_ms,
         }
+    }
+
+    #[test]
+    fn only_the_new_rows_above_a_row_are_counted_as_put_in_above_it() {
+        let before = ["a", "b", "c"];
+        let after = ["n", "a", "m", "b", "c", "z"];
+        // b, held, is row 3 now: n and m went in above it, z below.
+        assert_eq!(inserted_above(&before, &after, 3), [0, 2]);
+        assert!(inserted_above(&before, &after, 1).len() == 1);
+        assert!(inserted_above(&before, &before, 2).is_empty());
+    }
+
+    #[test]
+    fn the_accounts_answers_are_merged_newest_first_leaving_out_the_failed() {
+        let summary = |id: &str, timestamp_ms: i64| mail::Summary {
+            id: id.into(),
+            sender: String::new(),
+            sender_address: String::new(),
+            brand_domain: None,
+            subject: String::new(),
+            snippet: String::new(),
+            timestamp_ms,
+            message_count: 1,
+            unread: false,
+            starred: false,
+            labels: Vec::new(),
+            message_labels: Vec::new(),
+            senders: Vec::new(),
+            people: Vec::new(),
+        };
+        let mails = found_mails(vec![
+            (
+                Some("one".into()),
+                Ok((vec![summary("a", 10), summary("b", 30)], None)),
+            ),
+            (Some("two".into()), Err(anyhow::anyhow!("offline"))),
+            (None, Ok((vec![summary("c", 20)], None))),
+        ]);
+        let ids: Vec<_> = mails.iter().map(|m| m.id.clone().unwrap()).collect();
+        assert_eq!(ids, ["b", "c", "a"]);
+        assert_eq!(mails[0].account.as_deref(), Some("one"));
+        assert_eq!(mails[1].account, None);
     }
 
     #[test]

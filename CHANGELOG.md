@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+### New
+- **See all results.** When a search finds more than the search panel shows, its last row says how many there are, "See all N results" ("about N" when the server can only estimate), and opens them all.
+
 ### Fixed
 - **Search no longer waits for the slowest account.** With several accounts, the search panel and All results show what has come within a second, newest first, and put each slower account's results in at their dates as they arrive. At the top of the results the new ones simply appear; scrolled down, the rows you are reading stay where they are. The loading line runs until the last account has answered.
+- **The search panel no longer flashes while typing.** The last results stay until the new search has enough to fill the panel or everything has answered, instead of the panel emptying between letters.
 
 ## [0.1.13] - 2026-11-29
 

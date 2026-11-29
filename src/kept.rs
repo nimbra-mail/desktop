@@ -636,10 +636,9 @@ impl Nimbra {
         true
     }
 
-    /// The finder's results from every kept mail in scope, right after those in memory
-    /// and before the server's: what was kept months ago is found offline too.
+    /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
+    /// what was kept months ago is found offline too.
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
-        const KEPT_HITS: usize = 12;
         if search_words(query).is_empty() {
             return;
         }
@@ -656,6 +655,7 @@ impl Nimbra {
         if asked.is_empty() {
             return;
         }
+        self.finder_coming.kept = true;
         let shown = self.account_id.clone();
         let query = query.to_string();
         cx.spawn(async move |this, cx| {
@@ -663,7 +663,7 @@ impl Nimbra {
                 .background_spawn(async move {
                     let mut mails: Vec<Mail> = Vec::new();
                     for (account, db) in asked {
-                        let Ok(rows) = db.search(&query, KEPT_HITS) else {
+                        let Ok(rows) = db.search(&query, FINDER_HITS) else {
                             continue;
                         };
                         let mark = (account != shown).then_some(account.as_str());
@@ -677,22 +677,8 @@ impl Nimbra {
                 if this.finder_gen != generation {
                     return;
                 }
-                let mut added = false;
-                for mail in found {
-                    if this.finder_hits.len() >= KEPT_HITS {
-                        break;
-                    }
-                    if this.finder_hits.iter().any(|h| {
-                        h.id == mail.id && this.account_of(&h.mail) == this.account_of(&mail)
-                    }) {
-                        continue;
-                    }
-                    this.finder_hits.push(Hit::from_mail(&mail));
-                    added = true;
-                }
-                if added && this.finder_sel == 0 {
-                    this.finder_sel = 1;
-                }
+                this.finder_coming.kept = false;
+                this.add_hits(found.iter().map(Hit::from_mail).collect());
                 cx.notify();
             })
             .ok();

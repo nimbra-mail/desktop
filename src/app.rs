@@ -593,7 +593,19 @@ pub struct Nimbra {
     finder_index: Option<Arc<[finder::Searchable]>>,
     finder_sel: usize,
     finder_gen: u64,
-    finder_loading: bool,
+    /// What the panel's search is still waiting for (the server's answers show the
+    /// loading line).
+    finder_coming: finder::Coming,
+    /// The last search's results, still on screen while this one gathers its own, so
+    /// typing does not empty the panel between letters (`finder::holds`).
+    finder_held: Option<finder::Held>,
+    /// What the panel's search is for: the text typed, trimmed.
+    finder_query: String,
+    /// The search has more results than the panel shows: it ends in "See all results".
+    finder_more: bool,
+    /// How many results the search has, added up from the accounts that said, and whether
+    /// that is exact (false when any account could only estimate).
+    finder_count: Option<(usize, bool)>,
     /// The accounts the search panel is set to search, when picked there; otherwise where
     /// the window is decides (`search_scope_here`).
     finder_scope: Option<Scope>,
@@ -989,7 +1001,11 @@ impl Nimbra {
             finder_index: None,
             finder_sel: 0,
             finder_gen: 0,
-            finder_loading: false,
+            finder_coming: finder::Coming::default(),
+            finder_held: None,
+            finder_query: String::new(),
+            finder_more: false,
+            finder_count: None,
             finder_scope: None,
             search_scope: Scope::All,
             search,
@@ -2824,7 +2840,7 @@ impl Render for Nimbra {
         // vanishing.
         let checking = self.shows_checking() && !self.pull_hold && self.pull == 0.;
         let reading = self.reader_loading();
-        let searching = self.finder_open && self.finder_loading;
+        let searching = self.finder_open && self.finder_coming.server;
         if self.checking_line.update(checking)
             | self.reader_line.update(reading)
             | self.finder_line.update(searching)
