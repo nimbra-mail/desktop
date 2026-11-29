@@ -17,6 +17,10 @@ const ROW_PAD: f32 = 12.;
 const ROW_AVATAR: f32 = 28.;
 const ROW_GAP: f32 = 12.;
 
+/// The room for a result's subject and preview lines: the panel, less its 1pt border on
+/// each side, the list's padding, the row's padding, the avatar and the gap after it.
+const HIT_TEXT: f32 = FINDER_WIDTH - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP;
+
 /// The accounts a search looks in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Scope {
@@ -775,8 +779,44 @@ impl Nimbra {
         } else {
             child
         };
-        self.finder_scroll.scroll_to_item(child);
+        self.reveal_finder_row(child);
         cx.notify();
+    }
+
+    /// Scrolls the results just enough to show row `child` with the list's own 8pt of space
+    /// around it, as the first row has before any scrolling: the first row goes back to the
+    /// very top, and the last stops with that space under it (GPUI's `scroll_to_item` puts a
+    /// row flush against the edge, leaving the padding out of view).
+    fn reveal_finder_row(&self, child: usize) {
+        let scroll = &self.finder_scroll;
+        let offset = scroll.offset();
+        if child == 0 {
+            scroll.set_offset(gpui::point(offset.x, px(0.)));
+            return;
+        }
+        let view = scroll.bounds();
+        let (Some(first), Some(row)) = (scroll.bounds_for_item(0), scroll.bounds_for_item(child))
+        else {
+            scroll.scroll_to_item(child);
+            return;
+        };
+        // Where the row sits in the list, not on screen: both bounds come from the same
+        // layout, so this holds however far the list has been scrolled since (several key
+        // presses can land before it is drawn again). The first row starts after the padding.
+        let pad = to_screen(FINDER_PAD);
+        let top = row.top() - first.top() + pad;
+        let bottom = top + row.size.height;
+        let (shown_top, shown_bottom) = (-offset.y, -offset.y + view.size.height);
+        let y = if top - pad < shown_top {
+            -(top - pad)
+        } else if bottom + pad > shown_bottom {
+            -(bottom + pad - view.size.height)
+        } else {
+            return;
+        };
+        // Never past the ends: 0 at the top, the last row and its space at the bottom.
+        let most = -scroll.max_offset().height;
+        scroll.set_offset(gpui::point(offset.x, y.clamp(most, px(0.))));
     }
 
     /// Return: open the highlighted result, or all results for what was typed.
@@ -1056,19 +1096,20 @@ impl Nimbra {
                                 )
                                 // Subject and preview on a line each, cut at the edge, so
                                 // every result is the same height.
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .text_color(t.text2)
-                                        .child(hit.subject.clone()),
-                                )
-                                .when(!hit.snippet.trim().is_empty(), |d| {
+                                // Cut with "…" by measure: GPUI's own truncation crops instead.
+                                .child(div().truncate().text_color(t.text2).child(fit_at(
+                                    &hit.subject,
+                                    HIT_TEXT,
+                                    13.,
+                                    cx,
+                                )))
+                                .when(hit.has_preview(), |d| {
                                     d.child(
                                         div()
                                             .truncate()
                                             .text_size(dp(12.))
                                             .text_color(t.text3)
-                                            .child(hit.snippet.clone()),
+                                            .child(fit_at(&hit.snippet, HIT_TEXT, 12., cx)),
                                     )
                                 }),
                         )

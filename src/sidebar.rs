@@ -1715,17 +1715,31 @@ fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
 
 /// The text, cut with "…" so that it fits `room` (13 pt, the sidebar's size).
 pub(super) fn fit(text: &str, room: f32, cx: &App) -> String {
-    let width = |s: &str| text_width(s, 13., crate::theme::SANS, cx);
+    fit_at(text, room, 13., cx)
+}
+
+/// `text` on one line in `room` points at `size`: whole when it fits, else cut at a
+/// character and ended with "…". The cut is found by halving, so a long preview is
+/// measured a few times rather than once per character.
+pub(super) fn fit_at(text: &str, room: f32, size: f32, cx: &App) -> String {
+    let width = |s: &str| text_width(s, size, crate::theme::SANS, cx);
     if width(text) <= room {
         return text.to_string();
     }
-    let mut cut: Vec<char> = text.chars().collect();
-    while !cut.is_empty() {
-        cut.pop();
-        let shown = format!("{}…", cut.iter().collect::<String>().trim_end());
-        if width(&shown) <= room {
-            return shown;
+    let chars: Vec<char> = text.chars().collect();
+    let shown = |n: usize| format!("{}…", chars[..n].iter().collect::<String>().trim_end());
+    // The most characters that still fit with the ellipsis: `lo` fits, `hi` does not.
+    let (mut lo, mut hi) = (0, chars.len());
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2;
+        if width(&shown(mid)) <= room {
+            lo = mid;
+        } else {
+            hi = mid;
         }
     }
-    "…".to_string()
+    if lo == 0 && width(&shown(0)) > room {
+        return "…".to_string();
+    }
+    shown(lo)
 }
