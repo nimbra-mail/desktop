@@ -9,6 +9,7 @@
 - **Search no longer waits for the slowest account.** With several accounts, the search panel and All results show what has come within a second, newest first, and put each slower account's results in at their dates as they arrive. At the top of the results the new ones simply appear; scrolled down, the rows you are reading stay where they are. The loading line runs until the last account has answered.
 - **The search panel no longer flashes while typing.** The last results stay until the new search has enough to fill the panel or everything has answered, instead of the panel emptying between letters.
 - **Long subjects and previews end in "…".** In the search panel they no longer stop mid-letter at the edge.
+- **Done works in every mailbox.** In All Mail, Starred, Important, Sent, a label or search results, Done archives a conversation that is still in its inbox, in its own account, and it stays listed there; the row's ✓ and its menu offer it too. A conversation that is done already says so instead of nothing happening.
 - **The arrow keys keep the space at the ends of the results.** Moving to the first or last result in the search panel leaves the same space above and below it as when the panel opens, however fast the keys are pressed.
 
 ## [0.1.13] - 2026-11-29

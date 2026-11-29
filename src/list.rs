@@ -666,7 +666,7 @@ impl Nimbra {
                                                 }),
                                         )
                                 };
-                                let archivable = self.done_change().is_some();
+                                let archivable = self.can_mark_done(i);
                                 d.relative().child(
                                     div()
                                         .absolute()
@@ -682,7 +682,7 @@ impl Nimbra {
                                                     .tooltip(tip(
                                                         t.dark,
                                                         if matches!(
-                                                            self.mailbox,
+                                                            self.mailbox.base(),
                                                             View::Done
                                                                 | View::Spam
                                                                 | View::Trash

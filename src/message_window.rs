@@ -439,15 +439,13 @@ impl Render for MessageWindow {
             .on_mouse_down(MouseButton::Left, |event, window, cx| {
                 drag_or_zoom(event, window, cx)
             })
-            .child(
-                action("done", "Done", "Mark done (archive)", 3).on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.act(window, cx, mail::Change::Archive, |n, row, cx| {
-                            n.done_thread(row, cx)
-                        })
-                    },
-                )),
-            )
+            .child(action("done", "Done", "Mark done", 3).on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.act(window, cx, mail::Change::Archive, |n, row, cx| {
+                        n.done_thread(row, cx)
+                    })
+                },
+            )))
             // Reply with its word, Reply all and Forward as icons beside it, as in the main
             // window.
             .child(action("reply", "Reply", "Reply", 0).on_click(

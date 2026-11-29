@@ -783,6 +783,7 @@ impl Nimbra {
     /// `E`: archive from the inbox, or move back to the inbox from Done.
     pub(super) fn mark_done(&mut self, cx: &mut Context<Self>) {
         let Some(change) = self.done_change() else {
+            self.done_in_place(&self.targets(), cx);
             return;
         };
         if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
@@ -794,15 +795,54 @@ impl Nimbra {
     /// Done from a message window. Whether it was done.
     pub(super) fn done_thread(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
         let Some(change) = self.done_change() else {
-            self.notice = Some("Done is not available in the mailbox that is open.".into());
-            cx.notify();
-            return false;
+            return self.done_in_place(&[index], cx);
         };
         if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
             self.forget_snoozes(&[index]);
         }
         self.remove_thread(index, change, cx);
         true
+    }
+
+    /// Done in a mailbox that also lists what is done (All Mail, Starred, a label, search
+    /// results, every account's mailboxes): each of `rows` still in its inbox is archived in
+    /// its own account and stays listed here. True when any was; otherwise a notice says
+    /// they are done already.
+    fn done_in_place(&mut self, rows: &[usize], cx: &mut Context<Self>) -> bool {
+        let mut any = false;
+        for &index in rows {
+            let Some(mail) = self.mails.get(index) else {
+                continue;
+            };
+            if !mail.labels.iter().any(|l| l == "INBOX") {
+                continue;
+            }
+            if mail.unread {
+                self.adjust_counts(index, Self::count_change(mail::Change::Archive));
+            }
+            self.mails[index].labels.retain(|l| l != "INBOX");
+            self.sync(index, mail::Change::Archive, false, cx);
+            any = true;
+        }
+        self.notice = Some(if any {
+            "Marked done.".into()
+        } else if rows.len() > 1 {
+            "These conversations are done already.".into()
+        } else {
+            "This conversation is done already.".into()
+        });
+        cx.notify();
+        any
+    }
+
+    /// Whether Done does something to row `index`: the open mailbox has a meaning for it
+    /// (`done_change`), or the thread is still in its inbox (`done_in_place`).
+    pub(super) fn can_mark_done(&self, index: usize) -> bool {
+        self.done_change().is_some()
+            || self
+                .mails
+                .get(index)
+                .is_some_and(|m| m.labels.iter().any(|l| l == "INBOX"))
     }
 
     /// What Done does in the open mailbox.

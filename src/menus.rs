@@ -984,7 +984,10 @@ impl Nimbra {
                 let Some(mail) = self.mails.get(index) else {
                     return;
                 };
-                let archivable = inbox_like(self.mailbox);
+                // In the inbox; elsewhere (not Done, Spam or Trash, which offer Move to inbox)
+                // while the thread is still in its inbox.
+                let archivable = inbox_like(self.mailbox)
+                    || (self.done_change().is_none() && self.can_mark_done(index));
                 let mut actions = vec![
                     if mail.unread {
                         RowAction::MarkRead

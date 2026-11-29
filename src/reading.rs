@@ -1468,13 +1468,13 @@ impl Nimbra {
                             .press(t)
                             .tooltip(tip(
                                 t.dark,
-                                "Mark done (archive)",
+                                "Mark done",
                                 crate::shortcuts::label("mark-done"),
                             ))
                             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                 this.set_hint(
                                     *hovered,
-                                    "Mark done (archive)",
+                                    "Mark done",
                                     crate::shortcuts::label("mark-done"),
                                     cx,
                                 )
