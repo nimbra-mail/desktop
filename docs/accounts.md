@@ -24,6 +24,12 @@ Nimbra asks for the `gmail.modify` scope only. It covers reading, archiving, lab
 
 Your Google profile photo comes from the People API (turn it on in your Cloud project), which tells your own photo from the letter Google draws.
 
+### Account pictures
+
+Each account shows a picture in the sidebar, the composer's From and Settings: the one you chose, else your provider's profile photo (Google's, or Microsoft's for Outlook and Microsoft 365), else the Gravatar of your address while **Gravatar** is on in **Settings › Appearance › Profile Pictures**, else your initial. **Settings › Accounts › Choose a picture…** takes a PNG, JPEG, GIF or WebP of at most 1 MB for that account; it is kept encrypted on this Mac, sent nowhere, and stays when you clear the mail kept on this Mac. **Remove picture** shows the provider's again. A Microsoft account signed in before Nimbra asked for your profile shows its photo once you sign in to it again: **Sign in again** in its row opens Microsoft in your browser, from the main window.
+
+Your own mail wears your account's picture: in Sent, Drafts and anything waiting to be sent, and on your own messages in a conversation. Mail that arrives with your address in its From shows it only when it passed DMARC, so a forged message from "you" never looks like yours. This uses what is already on this Mac: nothing is asked of the network for it.
+
 ## Other providers
 
 **Add account** takes Google, or any address with a password (Zoho, iCloud, Fastmail, Yahoo, a company's own server). A Gmail or Google Workspace address can also be added this way with an [app password](https://myaccount.google.com/apppasswords), over IMAP and SMTP; Nimbra says so if Google wants one rather than your Google password. Nimbra finds the servers from the address (or you type them), checks that both take the password, and keeps the password in the keychain. A custom domain hosted at Google, Microsoft or Zoho is recognised from its mail (MX) records.
