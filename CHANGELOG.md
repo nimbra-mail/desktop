@@ -23,6 +23,7 @@
 - **From and the composer's menus answer to the keyboard.** With From focused, Space, Return, ↑ or ↓ opens its accounts; in it, and in the Send later menu, ↑ and ↓ move, Return picks and Esc closes only the menu, without asking about the draft.
 - **A draft opens again right after it is saved.** Gmail puts a draft that is not a reply in a new thread each time it is saved, so opening its row in Drafts just after (Edit draft, or only selecting it) said "That draft is no longer in Gmail." and then "That draft is still saving." over and over. Its row now follows the draft to its new thread, in every list, and a draft saved in this session is opened by its own id, which a save never changes.
 - **The hidden sidebar shows in full over an email in its original formatting.** Bringing it in from the window's left edge while reading a long email showed only its top, as the email covered the rest. The email is now cut short of the sidebar as it slides in and out, without moving or laying out the email again.
+- **Switching accounts always opens the Inbox.** Switching to another account right after launch could take it back to the mailbox Nimbra was last left in (its Drafts, say) once its mail had loaded, instead of its Inbox.
 - **A draft closed while it was saving no longer stays dimmed.** Closing a composer with Esc just as it saved on its own left its row in Drafts dimmed as "Saving to Drafts" for good, and it could not be opened.
 
 ## [0.1.15] - 2026-11-29

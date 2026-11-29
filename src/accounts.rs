@@ -659,6 +659,9 @@ impl Nimbra {
         self.away_waiting.remove(&id);
         let reading_queue = self.outbox_pending.take().is_some();
         self.opening = None;
+        // Another account opens on its Inbox: not on where the window was at launch, which
+        // would take it back to that mailbox (its Drafts, say) once its store opens.
+        self.restore_place = None;
         let left = self.account_id.clone();
         self.inbox_saved_empty = crate::store::Store::saved_empty(&id, &record(View::Inbox));
         self.account_id = id.clone();
