@@ -2379,6 +2379,8 @@ impl Nimbra {
                             .then(|| {
                                 super::threads::snooze_of(
                                     self.snoozed.iter().chain(&self.snoozed_elsewhere),
+                                    &self.account_id,
+                                    self.account_of(mail),
                                     mail.id.as_deref(),
                                 )
                             })

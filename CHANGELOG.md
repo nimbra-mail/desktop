@@ -11,6 +11,14 @@
 - **Long subjects and previews end in "…".** In the search panel they no longer stop mid-letter at the edge.
 - **Done works in every mailbox.** In All Mail, Starred, Important, Sent, a label or search results, Done archives a conversation that is still in its inbox, in its own account, and it stays listed there; the row's ✓ and its menu offer it too. A conversation that is done already says so instead of nothing happening.
 - **The arrow keys keep the space at the ends of the results.** Moving to the first or last result in the search panel leaves the same space above and below it as when the panel opens, however fast the keys are pressed.
+- **A snoozed conversation opens when you click its notification.** It shows in its inbox the moment it comes back, so the notification opens it even before the server lists it, and from All inboxes or a Split Inbox tab that holds it you stay where you are instead of being sent to the Inbox.
+- **A snoozed conversation shows again when it comes back.** One snoozed from the inbox no longer stays hidden in the list after its time, until the app was opened again.
+- **Another account's snooze comes back on time.** It appears in All inboxes and in the unread counts as soon as it wakes, not one check later.
+- **Snoozes from All inboxes always show in Snoozed.** A conversation snoozed there before its account had finished opening is listed in Snoozed and Reminders, where it can be cancelled, and moves to its own account once that has opened. Ones filed with the wrong account before are moved at launch.
+- **Accounts with the same conversation no longer mix up snoozes.** When two mail accounts both have a message, snoozing, a reply ending a snooze and opening from a notification act on the right account's copy.
+- **Snooze has Undo everywhere.** Snoozing from All Mail, Starred, a label or search results offers Undo, which cancels the snooze and puts the conversation back in its inbox, and the inbox's unread count goes down at once.
+- **Reminders updates when one comes back.** A reminder or snooze that wakes leaves Reminders and Snoozed right away.
+- **A snooze that cannot come back waits before trying again.** While offline or refused by the server it tries again later and later, up to every 10 minutes, instead of every 20 seconds.
 
 ## [0.1.13] - 2026-11-29
 

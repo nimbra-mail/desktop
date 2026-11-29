@@ -5,6 +5,53 @@ use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
 
+/// A thread to open as soon as the list has it (`Nimbra::open_when_listed`): one a
+/// notification or a search result asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Wanted {
+    pub(super) account: String,
+    pub(super) id: String,
+    /// How many more listings may still bring it, the server's listing lagging behind
+    /// what was just woken or arrived.
+    pub(super) listings: u8,
+}
+
+impl Wanted {
+    /// A notification's thread is looked for in this many listings.
+    pub(super) const LISTINGS: u8 = 3;
+
+    /// One listing came without it: whether to keep looking in the next ones.
+    pub(super) fn missed(&mut self) -> bool {
+        self.listings = self.listings.saturating_sub(1);
+        self.listings > 0
+    }
+}
+
+/// Gmail's inbox tabs (Split Inbox), each of which takes a thread by its labels.
+const SPLIT_TABS: [View; 4] = [View::Primary, View::Updates, View::Promotions, View::Social];
+
+/// Where a notification's thread (of `account`, with these labels) opens from `current`,
+/// with `shown` the account on screen: `None` to stay, when `current` is an inbox that
+/// lists it (All inboxes, a split tab that takes it, its account's Inbox); else its
+/// account's Inbox, or All inboxes for another account's.
+pub(super) fn notification_view(
+    current: View,
+    shown: &str,
+    account: &str,
+    labels: &[String],
+) -> Option<View> {
+    let lists = inbox_like(current)
+        && (current.is_every() || account == shown)
+        && current.base().holds(labels, None) == Some(true);
+    if lists {
+        None
+    } else if account == shown {
+        Some(View::Inbox)
+    } else {
+        Some(View::ALL_INBOXES)
+    }
+}
+
 /// A mailbox clicked whose stored list is being read off the main thread. Kept by mailbox,
 /// account and click, and checked when the list arrives.
 pub(super) struct Opening {
@@ -162,8 +209,10 @@ impl Nimbra {
 
     fn switch_mailbox(&mut self, view: View, now: bool, cx: &mut Context<Self>) {
         self.leave_sidebar(cx);
-        // Chosen now: where the window was last time no longer matters.
+        // Chosen now: where the window was last time no longer matters, nor a thread asked
+        // for before (a notification's sets it again after switching).
         self.restore_place = None;
+        self.open_when_listed = None;
         // A mailbox clicked before, whose list is still being read, is not wanted now.
         self.opening = None;
         if self.mailbox == view || matches!(self.status, Status::SignedOut | Status::SigningIn) {
@@ -239,12 +288,13 @@ impl Nimbra {
         self.done = vec![false; self.mails.len()];
         self.history.clear();
         self.history_groups.clear();
+        self.undo_in_place = None;
         self.selected = 0;
         if found {
             self.status = Status::Ready;
             // A thread asked for (from a notification) that this list already has.
-            if let Some(id) = self.open_when_listed.clone()
-                && self.open_listed(&id, cx)
+            if let Some(wanted) = self.open_when_listed.clone()
+                && self.open_listed(&wanted.account, &wanted.id, cx)
             {
                 self.open_when_listed = None;
             }
@@ -889,6 +939,8 @@ impl Nimbra {
                 this.scheduled = later;
                 this.snoozed = snoozed;
                 this.store = Some(store);
+                // Snoozes kept here for another account, or elsewhere for this one.
+                this.refile_snoozes();
                 if let Some(db) = db {
                     this.db_opened(this.account_id.clone(), db, cx);
                 }
@@ -1088,77 +1140,144 @@ impl Nimbra {
         store.save_soon("meta", saved);
     }
 
-    /// Shows a thread by its Gmail id: switches to the Inbox, and opens the thread now if
-    /// it is listed, or as soon as the list has caught up.
+    /// Shows a thread from a notification ("acct:<account>:<thread>", or a bare id for the
+    /// account shown): stays in the inbox on screen if that lists it (All inboxes, a split
+    /// tab that takes it, its account's Inbox), else goes to its account's Inbox (All
+    /// inboxes for another account's), and opens it. If the list does not have it yet, it
+    /// is fetched by its id and put in, and it opens as soon as a listing has it.
     pub(super) fn open_thread(&mut self, id: String, cx: &mut Context<Self>) {
         if self.compose.as_ref().is_some_and(|c| !c.full) {
             // Leave a message being written alone; just bring the app forward.
             return;
         }
-        // Another account's notification ("acct:<account>:<thread>"): shown in All inboxes.
-        let mut id = id;
-        if let Some((account, thread)) = id
+        let (account, thread) = match id
             .strip_prefix("acct:")
             .and_then(|rest| rest.split_once(':'))
-            .map(|(a, t)| (a.to_string(), t.to_string()))
         {
-            if account == self.account_id {
-                id = thread;
-            } else {
-                if self.mailbox == View::ALL_INBOXES {
-                    self.refresh(cx);
-                } else {
-                    self.select_mailbox_now(View::ALL_INBOXES, cx);
-                }
-                self.unread_only = false;
-                if thread != "more" && !self.open_listed(&thread, cx) {
-                    self.open_when_listed = Some(thread);
-                    // Opened when it is listed, so it has to be listed again.
-                    if !self.fetching() {
-                        self.refresh(cx);
-                    }
-                }
-                return;
-            }
-        }
-        if self.mailbox != View::Inbox {
-            self.select_mailbox_now(View::Inbox, cx);
+            Some((account, thread)) => (account.to_string(), thread.to_string()),
+            None => (self.account_id.clone(), id),
+        };
+        let shown = account == self.account_id;
+        // "more" stands for several new threads: their inbox is the answer.
+        let labels = if thread == "more" {
+            vec!["INBOX".to_string()]
+        } else {
+            self.known_labels(&account, &thread)
+                .unwrap_or_else(|| vec!["INBOX".to_string()])
+        };
+        let go = notification_view(self.mailbox, &self.account_id, &account, &labels);
+        if let Some(view) = go {
+            self.select_mailbox_now(view, cx);
         }
         self.unread_only = false;
-        // "more" stands for several new threads: showing the Inbox is the answer.
-        if id == "more" {
+        if thread == "more" {
+            if go.is_none() {
+                self.refresh(cx);
+            }
             return;
         }
-        if !self.open_listed(&id, cx) {
-            self.open_when_listed = Some(id);
+        if self.open_listed(&account, &thread, cx) {
+            return;
+        }
+        self.open_when_listed = Some(Wanted {
+            account,
+            id: thread,
+            listings: Wanted::LISTINGS,
+        });
+        self.fetch_wanted(cx);
+        // Opened when it is listed, so it has to be listed again.
+        if shown || !self.fetching() {
             self.refresh(cx);
         }
     }
 
-    /// New threads in an account's inbox (`arrivals`), put in its Inbox and All inboxes now,
-    /// before their notifications show, rather than at the next listing: on screen if one
-    /// of those is, and kept (`pending`) for when one is opened, from memory or the store.
+    /// The labels of a thread as the app has it (on screen or in a mailbox kept in memory).
+    fn known_labels(&self, account: &str, id: &str) -> Option<Vec<String>> {
+        let shown = self.account_id.as_str();
+        let on_screen = self.mails.iter().map(|m| (m, self.account_of(m)));
+        // A row that names no account is the shown account's.
+        let kept = self
+            .cache
+            .values()
+            .flatten()
+            .map(|m| (m, m.account.as_deref().unwrap_or(shown)));
+        on_screen
+            .chain(kept)
+            .find(|(m, whose)| m.id.as_deref() == Some(id) && *whose == account)
+            .map(|(m, _)| m.labels.clone())
+    }
+
+    /// The thread a notification asked for (`open_when_listed`), when the list does not
+    /// have it yet (the server's listing lags, or the list is a stored copy): fetched by its
+    /// id from its own account, put in its inbox as a new arrival is, and opened.
+    fn fetch_wanted(&mut self, cx: &mut Context<Self>) {
+        let Some(wanted) = self.open_when_listed.clone() else {
+            return;
+        };
+        let Some(client) = self.client_for(Some(&wanted.account)) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let id = wanted.id.clone();
+            let found = cx
+                .background_executor()
+                .spawn(async move { client.summary(&id, false) })
+                .await;
+            let Ok(summary) = found else {
+                return; // offline, or gone: the listings may still have it
+            };
+            this.update(cx, |this, cx| {
+                let still = this
+                    .open_when_listed
+                    .as_ref()
+                    .is_some_and(|w| w.account == wanted.account && w.id == wanted.id);
+                if !still || !summary.labels.iter().any(|l| l == "INBOX") {
+                    return;
+                }
+                this.arrived(&wanted.account, vec![Mail::from_summary(summary)], cx);
+                if this.open_listed(&wanted.account, &wanted.id, cx) {
+                    this.open_when_listed = None;
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// New threads in an account's inbox (`arrivals`), put in its Inbox, the split tabs
+    /// that take them and All inboxes now, before their notifications show, rather than at
+    /// the next listing: on screen if one of those is, and kept (`pending`) for when one is
+    /// opened, from memory or the store.
     pub(super) fn arrived(&mut self, account: &str, rows: Vec<Mail>, cx: &mut Context<Self>) {
         if rows.is_empty() {
             return;
         }
         for mail in &rows {
             self.pending.add(View::Inbox, account, mail);
+            for split in SPLIT_TABS {
+                if split.holds(&mail.labels, None) == Some(true) {
+                    self.pending.add(split, account, mail);
+                }
+            }
         }
         let shown = self.account_id.clone();
         // The lists kept in memory for a return, which a switch of account keeps too.
-        for view in [View::ALL_INBOXES, View::Inbox] {
-            if view == self.mailbox || (view == View::Inbox && account != shown) {
-                continue;
-            }
+        let kept: Vec<View> = self
+            .cache
+            .keys()
+            .copied()
+            .filter(|view| {
+                *view != self.mailbox && inbox_like(*view) && (view.is_every() || account == shown)
+            })
+            .collect();
+        for view in kept {
             if let Some(list) = self.cache.get_mut(&view) {
                 self.pending.apply(view, &shown, list, false, true, |m| {
                     m.account.clone().unwrap_or_else(|| shown.clone())
                 });
             }
         }
-        let here =
-            self.mailbox == View::ALL_INBOXES || (self.mailbox == View::Inbox && account == shown);
+        let here = inbox_like(self.mailbox) && (self.mailbox.is_every() || account == shown);
         if !here || self.status != Status::Ready {
             return;
         }
@@ -1168,18 +1287,105 @@ impl Nimbra {
                 m.account.clone().unwrap_or_else(|| shown.clone())
             });
         // Put in as a listing would be, without counting as one: what is kept in `pending`
-        // stays until Gmail's own listing agrees, and a notice on screen stays up.
+        // stays until Gmail's own listing agrees, and a notice on screen stays up. A
+        // thread asked for stays asked for.
         let pending = std::mem::take(&mut self.pending);
         let notice = self.notice.clone();
+        let wanted = self.open_when_listed.take();
         self.install(fresh, cx);
         self.pending = pending;
         self.notice = notice;
+        if self.open_when_listed.is_none() {
+            self.open_when_listed = wanted;
+        }
         cx.notify();
     }
 
-    /// Opens the thread with this id if it is in the list. Returns whether it was.
-    pub(super) fn open_listed(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        let Some(index) = self.mails.iter().position(|m| m.id.as_deref() == Some(id)) else {
+    /// A snoozed thread of `account` came back (`wake_due`, or another account's check):
+    /// in its inbox now, unread, as a new arrival is (`arrived`); out of Snoozed and
+    /// Reminders; and counted in its inbox's unread number, which was read before it woke.
+    pub(super) fn woke(&mut self, account: &str, item: &Snooze, cx: &mut Context<Self>) {
+        let shown = self.account_id.clone();
+        let mut mail = Mail::from(item.mail.clone());
+        mail.unread = true;
+        for label in ["INBOX", "UNREAD"] {
+            if !mail.labels.iter().any(|l| l == label) {
+                mail.labels.push(label.into());
+            }
+        }
+        // Not in Snoozed or Reminders any more, on screen or kept for a return.
+        let gone = |m: &Mail| {
+            m.id.as_deref() == Some(item.thread_id.as_str())
+                && m.account.as_deref().unwrap_or(&shown) == account
+        };
+        for view in [View::Snoozed, View::Reminders] {
+            for kept in [view, View::every(view)] {
+                if kept != self.mailbox
+                    && let Some(list) = self.cache.get_mut(&kept)
+                {
+                    list.retain(|m| !gone(m));
+                }
+            }
+        }
+        if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
+            for index in 0..self.mails.len() {
+                if gone(&self.mails[index]) {
+                    self.done[index] = true;
+                    self.picked.remove(&index);
+                }
+            }
+            if self.done.get(self.selected) == Some(&true) {
+                self.selected = self.visible().first().copied().unwrap_or(0);
+                self.load_selected(cx);
+            }
+        }
+        // Its inbox has one more unread thread; its other labels too, unless it was unread
+        // already (and so counted there).
+        let was_unread = item.mail.unread;
+        let counted = |counts: &mut HashMap<String, (u32, u32)>| {
+            for label in mail.labels.iter().filter(|l| *l != "UNREAD") {
+                if (label == "INBOX" || !was_unread)
+                    && let Some((unread, _)) = counts.get_mut(label)
+                {
+                    *unread += 1;
+                }
+            }
+        };
+        // Still in the list, hidden since it was snoozed from here (kept for Undo): it is back,
+        // so it shows again and is no longer the snooze's to undo.
+        if !matches!(self.mailbox.base(), View::Snoozed | View::Reminders)
+            && let Some(index) = self.mails.iter().position(&gone)
+            && self.done.get(index) == Some(&true)
+        {
+            if let Some(position) = self.history.iter().position(|&row| row == index) {
+                self.forget_cleared(position, cx);
+            }
+            self.removed_by.remove(&item.thread_id);
+            self.done[index] = false;
+            self.mails[index].unread = true;
+            self.mails[index].labels = mail.labels.clone();
+        }
+        if account == shown {
+            counted(&mut self.counts);
+        } else {
+            if let Some(unread) = self.account_unread.get_mut(account) {
+                *unread += 1;
+            }
+            if let Some(counts) = self.account_counts.get_mut(account) {
+                counted(counts);
+            }
+        }
+        self.arrived(account, vec![mail], cx);
+    }
+
+    /// Opens the thread with this id of `account` if it is in the list. Returns whether it
+    /// was. By both: two accounts' threads can have the same id.
+    pub(super) fn open_listed(&mut self, account: &str, id: &str, cx: &mut Context<Self>) -> bool {
+        let Some(index) = self
+            .mails
+            .iter()
+            .position(|m| m.id.as_deref() == Some(id) && self.account_of(m) == account)
+        else {
             return false;
         };
         if self.done.get(index) == Some(&true) {
@@ -1499,6 +1705,12 @@ impl Nimbra {
                         if !woken.is_empty() {
                             // Its store's list changed: the chips and Snoozed follow it.
                             this.reread_snoozed_of(id.clone(), cx);
+                        }
+                        // In its inbox (and All inboxes) now, not at the next check, and
+                        // counted: the unread number above was read before it woke.
+                        for item in &woken {
+                            let whose = super::threads::owner_of(item, &id).to_string();
+                            this.woke(&whose, item, cx);
                         }
                         if changed {
                             this.feed_changes += 1;
@@ -2986,5 +3198,75 @@ mod opening_tests {
     fn a_slow_read_fills_the_loading_mailbox_unless_newer_mail_came_first() {
         assert_eq!(opening(true).landing(3, View::Sent, true), Landing::Fill);
         assert_eq!(opening(true).landing(3, View::Sent, false), Landing::Stale);
+    }
+}
+
+#[cfg(test)]
+mod notification_tests {
+    use super::*;
+
+    fn labels(list: &[&str]) -> Vec<String> {
+        list.iter().map(|l| l.to_string()).collect()
+    }
+
+    #[test]
+    fn a_notification_opens_in_the_inbox_on_screen_when_that_lists_the_thread() {
+        let inbox = labels(&["INBOX", "UNREAD", "CATEGORY_PERSONAL"]);
+        // The shown account's thread: All inboxes, its Inbox and the split tab that takes
+        // it stay; another tab or mailbox goes to its Inbox.
+        assert_eq!(notification_view(View::ALL_INBOXES, "a", "a", &inbox), None);
+        assert_eq!(notification_view(View::Inbox, "a", "a", &inbox), None);
+        assert_eq!(notification_view(View::Primary, "a", "a", &inbox), None);
+        assert_eq!(
+            notification_view(View::Updates, "a", "a", &inbox),
+            Some(View::Inbox)
+        );
+        assert_eq!(
+            notification_view(View::Starred, "a", "a", &inbox),
+            Some(View::Inbox)
+        );
+        assert_eq!(
+            notification_view(View::every(View::Starred), "a", "a", &inbox),
+            Some(View::Inbox)
+        );
+        // Another account's: All inboxes (or every account's tab that takes it) stays;
+        // the shown account's Inbox or tabs do not list it.
+        assert_eq!(notification_view(View::ALL_INBOXES, "a", "b", &inbox), None);
+        assert_eq!(
+            notification_view(View::every(View::Primary), "a", "b", &inbox),
+            None
+        );
+        assert_eq!(
+            notification_view(View::Inbox, "a", "b", &inbox),
+            Some(View::ALL_INBOXES)
+        );
+        assert_eq!(
+            notification_view(View::Primary, "a", "b", &inbox),
+            Some(View::ALL_INBOXES)
+        );
+        // Out of the inbox already: no inbox lists it.
+        assert_eq!(
+            notification_view(View::ALL_INBOXES, "a", "b", &labels(&["UNREAD"])),
+            Some(View::ALL_INBOXES)
+        );
+    }
+
+    #[test]
+    fn a_thread_asked_for_is_looked_for_in_a_few_listings() {
+        let mut wanted = Wanted {
+            account: "a".into(),
+            id: "t".into(),
+            listings: Wanted::LISTINGS,
+        };
+        let kept = std::iter::from_fn(|| Some(wanted.missed()))
+            .take(5)
+            .collect::<Vec<_>>();
+        assert_eq!(kept, [true, true, false, false, false]);
+        // A search result's: the first listing only.
+        let mut once = Wanted {
+            listings: 1,
+            ..wanted.clone()
+        };
+        assert!(!once.missed());
     }
 }

@@ -670,8 +670,14 @@ pub struct Nimbra {
     away_queued: u64,
     /// A mailbox clicked whose stored list is still being read (`mailbox::Opening`).
     opening: Option<mailbox::Opening>,
-    /// Snoozed threads being brought back right now.
-    waking: HashSet<String>,
+    /// Snoozed threads being brought back right now, by (thread id, account).
+    waking: HashSet<ThreadKey>,
+    /// Snoozes whose wake failed (offline, the server refusing): how often, and when to
+    /// try again (`threads::wake_backoff`), by (thread id, account).
+    wake_failures: HashMap<ThreadKey, (u32, std::time::Instant)>,
+    /// Threads snoozed from a mailbox that keeps listing them (All Mail, Starred, a label,
+    /// search results): what Undo puts back, as `Z` would for a row taken out.
+    undo_in_place: Option<Vec<threads::InPlace>>,
     /// The choices in the open snooze palette.
     snooze_choices: Vec<SnoozeChoice>,
     /// Where each mailbox's next page starts, when Gmail has more.
@@ -692,8 +698,9 @@ pub struct Nimbra {
     _new_label_subscription: Option<gpui::Subscription>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
-    /// A thread to open once it appears in the list (from a clicked notification).
-    open_when_listed: Option<String>,
+    /// A thread to open once it appears in the list (from a clicked notification or a
+    /// search result).
+    open_when_listed: Option<mailbox::Wanted>,
     /// The search result that was clicked, until the results it belongs to are listed.
     search_opened: Option<Mail>,
     /// A background fetch of thread contents is running.
@@ -761,7 +768,8 @@ pub struct Nimbra {
     snooze_window: Option<gpui::WindowHandle<SnoozeMenu>>,
     /// Where the reader's Snooze button's menu drops from (its bottom-left), as last drawn.
     snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
-    /// The Snooze menu's "Only if nobody replies" switch, as it was last left.
+    /// The open Snooze menu's "Only if nobody replies" switch (off in each new menu, kept
+    /// while it goes between its list and its calendar).
     snooze_alert: bool,
     /// The time a day picked in the Snooze menu's calendar comes back at (hour, minute).
     snooze_time: (u32, u32),
@@ -1096,6 +1104,8 @@ impl Nimbra {
             away_queued: 0,
             opening: None,
             waking: HashSet::new(),
+            wake_failures: HashMap::new(),
+            undo_in_place: None,
             snooze_choices: Vec::new(),
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
@@ -2235,6 +2245,8 @@ impl Nimbra {
         } else {
             self.picked.clear();
             self.pick_end = None;
+            // Moved on: a thread asked for earlier does not take over when it is listed.
+            self.open_when_listed = None;
             let visible = self.visible();
             if let Some(pos) = visible.iter().position(|i| *i == self.selected) {
                 let next = keyboard::step(pos, delta, visible.len());

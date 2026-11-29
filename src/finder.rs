@@ -883,7 +883,16 @@ impl Nimbra {
             self.open_selected(cx);
             return;
         }
-        self.open_when_listed = open;
+        // Looked for in the first listing of the results only.
+        self.open_when_listed =
+            open_mail
+                .as_ref()
+                .zip(open)
+                .map(|(mail, id)| super::mailbox::Wanted {
+                    account: self.account_of(mail).to_string(),
+                    id,
+                    listings: 1,
+                });
         self.search_opened = open_mail.clone();
         self.run_search(cx);
         // Sample mail is searched on the spot (and has no ids: matched by subject).

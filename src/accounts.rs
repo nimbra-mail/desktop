@@ -487,6 +487,8 @@ impl Nimbra {
                         .or_insert(inbox_empty);
                     this.snoozed_away.insert(account.clone(), (0, snoozed));
                     this.read_snoozed_elsewhere();
+                    // Snoozes kept elsewhere for this account move to its own list.
+                    this.refile_snoozes();
                     this.scan_contacts(account.clone(), cx);
                     this.load_photo(account, cx);
                     // Every account's mailbox to open again may have waited for this one.
@@ -715,6 +717,8 @@ impl Nimbra {
         self.notify_from = None;
         self.details = None;
         self.open_when_listed = None;
+        self.undo_in_place = None;
+        self.wake_failures.clear();
         self.search_opened = None;
         self.html_shown = None;
         self.mail_views.clear();
@@ -990,20 +994,26 @@ impl Nimbra {
         self.persist(cx);
         self.prefetch(cx);
         let opened = self.search_opened.take();
-        if let Some(id) = self.open_when_listed.take()
-            && !self.open_listed(&id, cx)
-            && self.mailbox.base() == View::Search
-            && let Some(mail) = opened
-            && mail.id.as_deref() == Some(id.as_str())
+        if let Some(mut wanted) = self.open_when_listed.take()
+            && !self.open_listed(&wanted.account, &wanted.id, cx)
         {
-            // Not in Gmail's results (another folder, or further down): kept at the top.
-            self.mails.insert(0, mail);
-            self.done.insert(0, false);
-            self.history.iter_mut().for_each(|row| *row += 1);
-            self.picked = self.picked.iter().map(|row| row + 1).collect();
-            self.selected += 1;
-            self.open(0);
-            self.open_selected(cx);
+            if self.mailbox.base() == View::Search
+                && let Some(mail) = opened
+                && mail.id.as_deref() == Some(wanted.id.as_str())
+                && self.account_of(&mail) == wanted.account
+            {
+                // Not in Gmail's results (another folder, or further down): kept at the top.
+                self.mails.insert(0, mail);
+                self.done.insert(0, false);
+                self.history.iter_mut().for_each(|row| *row += 1);
+                self.picked = self.picked.iter().map(|row| row + 1).collect();
+                self.selected += 1;
+                self.open(0);
+                self.open_selected(cx);
+            } else if wanted.missed() {
+                // Not listed yet (the server lags behind a notification): the next ones.
+                self.open_when_listed = Some(wanted);
+            }
         }
         // Counts only; never log addresses, subjects or message text.
         eprintln!(

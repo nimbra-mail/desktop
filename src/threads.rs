@@ -154,6 +154,8 @@ impl Nimbra {
         clicks: usize,
         cx: &mut Context<Self>,
     ) {
+        // A row chosen: a thread asked for earlier does not take over when it is listed.
+        self.open_when_listed = None;
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
             self.picked.clear();
             self.open(i);
@@ -215,6 +217,7 @@ impl Nimbra {
             self.sync(index, change, true, cx);
         }
         self.history_groups.push(targets.len());
+        self.undo_in_place = None;
         self.picked.clear();
         self.selected = self.visible().first().copied().unwrap_or(0);
         self.open_selected(cx);
@@ -293,7 +296,11 @@ impl Nimbra {
                 .filter(|(o, _)| *o == owner)
                 .map(|(_, snooze)| snooze.clone())
                 .collect();
-            self.change_snoozed_of(&owner, move |list| nimbra_core::snooze::put(list, &theirs));
+            // Its own account's list, or the shown one's until that one's store is open
+            // (`refile_snoozes` moves it there then).
+            let keeper = self.keeper_of(&owner);
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &theirs));
         }
         self.watch_schedule(cx);
         let said = if choice.no_reply {
@@ -309,11 +316,26 @@ impl Nimbra {
             cx.notify();
             return;
         } else {
+            let resnoozed = matches!(self.mailbox.base(), View::Snoozed | View::Reminders);
+            let mut in_place = Vec::new();
             for &index in &targets {
-                // Snoozed from another mailbox: it still leaves the inbox, and stays listed here.
-                if self.mails[index].labels.iter().any(|l| l == "INBOX") {
+                // Snoozed from another mailbox: it still leaves the inbox, and stays listed
+                // here, its inbox's unread count going down at once as Done's does.
+                let inbox = self.mails[index].labels.iter().any(|l| l == "INBOX");
+                if inbox {
+                    if self.mails[index].unread {
+                        self.adjust_counts(index, Self::count_change(mail::Change::Archive));
+                    }
                     self.mails[index].labels.retain(|l| l != "INBOX");
                     self.sync(index, mail::Change::Archive, false, cx);
+                }
+                if !resnoozed && let Some(id) = self.mails[index].id.clone() {
+                    in_place.push(InPlace {
+                        account: self.account_of(&self.mails[index]).to_string(),
+                        id,
+                        inbox,
+                        mail: self.mails[index].clone(),
+                    });
                 }
                 // Snoozed again from Snoozed or Reminders: the new time, or off to the other.
                 if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
@@ -329,8 +351,51 @@ impl Nimbra {
                 self.selected = self.visible().first().copied().unwrap_or(0);
                 self.open_selected(cx);
             }
+            // Undo cancels the snooze and puts back in the inbox what was there.
+            if !in_place.is_empty() {
+                self.undo_in_place = Some(in_place);
+                self.offer_undo(said, cx);
+                cx.notify();
+                return;
+            }
         }
         self.notice = Some(format!("{said}.").into());
+        cx.notify();
+    }
+
+    /// Undo for threads snoozed where they stay listed (`undo_in_place`): the snooze is
+    /// cancelled, and each that was in its inbox goes back there.
+    fn undo_snooze_in_place(&mut self, list: Vec<InPlace>, cx: &mut Context<Self>) {
+        let threads: Vec<(String, String)> = list
+            .iter()
+            .map(|t| (t.account.clone(), t.id.clone()))
+            .collect();
+        self.forget_snoozes_of(&threads);
+        self.watch_schedule(cx);
+        for thread in list.into_iter().filter(|t| t.inbox) {
+            let row = self.mails.iter().position(|m| {
+                m.id.as_deref() == Some(thread.id.as_str()) && self.account_of(m) == thread.account
+            });
+            match row {
+                Some(index) => {
+                    if !self.mails[index].labels.iter().any(|l| l == "INBOX") {
+                        self.mails[index].labels.push("INBOX".into());
+                        if self.mails[index].unread {
+                            self.adjust_counts(index, -Self::count_change(mail::Change::Archive));
+                        }
+                    }
+                    self.sync(index, mail::Change::Unarchive, false, cx);
+                }
+                None => {
+                    self.change_unlisted(
+                        &thread.mail,
+                        &thread.account,
+                        mail::Change::Unarchive,
+                        cx,
+                    );
+                }
+            }
+        }
         cx.notify();
     }
 
@@ -343,22 +408,80 @@ impl Nimbra {
         }
     }
 
-    /// The same for any account: the shown one's as above, another's in its own store (or,
-    /// with none open, the shown one's, which brings it back all the same).
-    fn change_snoozed_of(
+    /// Whose list keeps `account`'s snoozes: its own, once its store is open; until then
+    /// the shown account's, which brings them back all the same (each snooze names its
+    /// account), and `refile_snoozes` moves them to their own list once that is open.
+    pub(super) fn keeper_of(&self, account: &str) -> String {
+        if account == self.account_id || self.other_stores.contains_key(account) {
+            account.to_string()
+        } else {
+            self.account_id.clone()
+        }
+    }
+
+    /// The same for the list `keeper` keeps: the shown account's as above, another's in its
+    /// own store.
+    fn change_snoozed_in(
         &mut self,
-        account: &str,
+        keeper: &str,
         change: impl Fn(&mut Vec<Snooze>) + Send + Sync + 'static,
     ) {
-        match self.other_stores.get(account) {
-            Some(store) if account != self.account_id => {
-                let (changes, list) = self.snoozed_away.entry(account.to_string()).or_default();
-                *changes += 1;
-                change(list);
-                drop(store.update_soon(nimbra_core::snooze::LIST, move |kept| change(kept)));
-                self.read_snoozed_elsewhere();
+        if keeper == self.account_id {
+            self.change_snoozed(change);
+            return;
+        }
+        let Some(store) = self.other_stores.get(keeper) else {
+            return;
+        };
+        let (changes, list) = self.snoozed_away.entry(keeper.to_string()).or_default();
+        *changes += 1;
+        change(list);
+        drop(store.update_soon(nimbra_core::snooze::LIST, move |kept| change(kept)));
+        self.read_snoozed_elsewhere();
+    }
+
+    /// Snoozes kept in another account's list than their own (snoozed from All inboxes
+    /// before their own account's store had opened, here or by an earlier version) move to
+    /// their own list once its store is open. Called when a store opens.
+    pub(super) fn refile_snoozes(&mut self) {
+        let shown = self.account_id.clone();
+        let mut lists: Vec<(String, Vec<Snooze>)> = Vec::new();
+        if self.store.is_some() {
+            lists.push((shown.clone(), self.snoozed.clone()));
+        }
+        for (keeper, (_, list)) in &self.snoozed_away {
+            if *keeper != shown && self.other_stores.contains_key(keeper) {
+                lists.push((keeper.clone(), list.clone()));
             }
-            _ => self.change_snoozed(change),
+        }
+        let open = |account: &str| {
+            (account == shown && self.store.is_some()) || self.other_stores.contains_key(account)
+        };
+        let moves: Vec<(String, Vec<(String, Snooze)>)> = lists
+            .iter()
+            .map(|(keeper, list)| (keeper.clone(), misfiled(list, keeper, open)))
+            .filter(|(_, moving)| !moving.is_empty())
+            .collect();
+        for (keeper, moving) in moves {
+            let owners: std::collections::BTreeSet<String> =
+                moving.iter().map(|(owner, _)| owner.clone()).collect();
+            for owner in owners {
+                let theirs: Vec<Snooze> = moving
+                    .iter()
+                    .filter(|(o, _)| *o == owner)
+                    .map(|(_, s)| s.clone())
+                    .collect();
+                let kept_by = owner.clone();
+                self.change_snoozed_in(&owner, move |list| put_owned(list, &kept_by, &theirs));
+            }
+            let gone: Vec<(String, String)> = moving
+                .into_iter()
+                .map(|(owner, s)| (owner, s.thread_id))
+                .collect();
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| {
+                list.retain(|s| !gone.iter().any(|(a, id)| is_snooze_of(s, &kept_by, a, id)))
+            });
         }
     }
 
@@ -392,45 +515,58 @@ impl Nimbra {
         .detach();
     }
 
-    /// Forgets the snoozes of these threads, whichever account's list has them.
+    /// Forgets the snoozes of these threads (account, thread id), whichever account's list
+    /// keeps them: each thread's own, and any other that has one of them (snoozed from All
+    /// inboxes before its store had opened). Only that account's: two accounts' threads can
+    /// have the same id.
     pub(super) fn forget_snoozes_of(&mut self, threads: &[(String, String)]) {
-        let accounts: std::collections::BTreeSet<&String> =
-            threads.iter().map(|(account, _)| account).collect();
-        for account in accounts {
-            let ids: Arc<Vec<String>> = Arc::new(
-                threads
-                    .iter()
-                    .filter(|(a, _)| a == account)
-                    .map(|(_, id)| id.clone())
-                    .collect(),
-            );
-            let account = account.clone();
-            let theirs = ids.clone();
-            self.change_snoozed_of(&account, move |list| {
-                nimbra_core::snooze::forget(list, &theirs)
-            });
-            // One kept with the shown account from before (snoozed from All inboxes).
-            if account != self.account_id && self.snoozed.iter().any(|s| ids.contains(&s.thread_id))
-            {
-                self.change_snoozed(move |list| nimbra_core::snooze::forget(list, &ids));
+        let shown = self.account_id.clone();
+        let keepers: Vec<String> = std::iter::once(shown.clone())
+            .chain(self.other_stores.keys().filter(|k| **k != shown).cloned())
+            .collect();
+        for keeper in keepers {
+            let list: &[Snooze] = if keeper == shown {
+                &self.snoozed
+            } else {
+                self.snoozed_away
+                    .get(&keeper)
+                    .map_or(&[], |(_, list)| list.as_slice())
+            };
+            // Its own account's list may have it although the copy here does not yet.
+            let theirs: Vec<(String, String)> = threads
+                .iter()
+                .filter(|(account, id)| {
+                    self.keeper_of(account) == keeper
+                        || list.iter().any(|s| is_snooze_of(s, &keeper, account, id))
+                })
+                .cloned()
+                .collect();
+            if theirs.is_empty() {
+                continue;
             }
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| {
+                list.retain(|s| {
+                    !theirs
+                        .iter()
+                        .any(|(account, id)| is_snooze_of(s, &kept_by, account, id))
+                })
+            });
         }
     }
 
     /// The shown account's snoozes (or reminders) as rows of Snoozed (or Reminders), with
     /// the time they come back where the time they arrived would be.
     pub(super) fn snoozed_rows(&mut self, reminders: bool) -> Vec<Mail> {
+        let shown = self.account_id.as_str();
+        let mut seen = std::collections::HashSet::new();
+        // Every account's, each once: the shown account's list (with any other account's
+        // kept there until its own store opens) and the other accounts' lists.
         self.snoozed
             .iter()
-            .filter(|s| {
-                s.mail
-                    .account
-                    .as_deref()
-                    .is_none_or(|a| a == self.account_id)
-            })
-            // Every account's: one snoozed from All inboxes is kept with its own account.
             .chain(&self.snoozed_elsewhere)
             .filter(|s| s.no_reply == reminders)
+            .filter(|s| seen.insert((owner_of(s, shown).to_string(), s.thread_id.clone())))
             .map(|s| {
                 let mut mail = Mail::from(s.mail.clone());
                 mail.time = snooze_time(s.until_ms);
@@ -451,11 +587,8 @@ impl Nimbra {
                 continue;
             };
             for snooze in list {
-                // Kept with its own account, or with this one from All inboxes (shown here).
-                let mut snooze = match snooze.mail.account.as_deref() {
-                    Some(owner) if owner == self.account_id => continue,
-                    _ => snooze.clone(),
-                };
+                // Its own, or another account's kept there (each names its account).
+                let mut snooze = snooze.clone();
                 snooze.mail.account.get_or_insert_with(|| account.clone());
                 found.push(snooze);
             }
@@ -466,20 +599,30 @@ impl Nimbra {
     /// A reply came in while a thread was snoozed: it is back in the inbox by itself (as
     /// Gmail does), so it is not brought back again later. `fresh` is an inbox's listing.
     pub(super) fn unsnooze_answered(&mut self, fresh: &[Mail]) {
+        let shown = self.account_id.as_str();
+        // Every list kept here, by whose it is: a row matches only its own account's
+        // snoozes, as two accounts' threads can have the same id.
+        let lists: Vec<(&str, &[Snooze])> = std::iter::once((shown, self.snoozed.as_slice()))
+            .chain(
+                self.snoozed_away
+                    .iter()
+                    .filter(|(keeper, _)| keeper.as_str() != shown)
+                    .map(|(keeper, (_, list))| (keeper.as_str(), list.as_slice())),
+            )
+            .collect();
         let answered: Vec<(String, String)> = fresh
             .iter()
             .filter_map(|mail| {
                 let id = mail.id.as_ref()?;
                 let account = self.account_of(mail);
-                let away = (account != self.account_id)
-                    .then(|| self.snoozed_away.get(account))
-                    .flatten()
-                    .map(|(_, list)| list.as_slice())
-                    .unwrap_or_default();
-                self.snoozed
+                lists
                     .iter()
-                    .chain(away)
-                    .any(|s| nimbra_core::snooze::is_answered(s, &mail.row))
+                    .any(|(keeper, list)| {
+                        list.iter().any(|s| {
+                            owner_of(s, keeper) == account
+                                && nimbra_core::snooze::is_answered(s, &mail.row)
+                        })
+                    })
                     .then(|| (account.to_string(), id.clone()))
             })
             .collect();
@@ -489,43 +632,66 @@ impl Nimbra {
     }
 
     /// Brings back snoozed threads whose time has come (checked with the send-later list).
+    /// One that could not be woken (offline, the server refusing) is tried again later
+    /// and later (`wake_backoff`), not at every check.
     pub(super) fn wake_due(&mut self, cx: &mut Context<Self>) {
         if self.connection.is_none() {
             return;
         }
         let now = chrono::Utc::now().timestamp_millis();
+        let keeper = self.account_id.clone();
         let due: Vec<Snooze> = self
             .snoozed
             .iter()
-            .filter(|s| s.until_ms <= now && !self.waking.contains(&s.thread_id))
+            .filter(|s| s.until_ms <= now)
+            .filter(|s| {
+                let key = (s.thread_id.clone(), owner_of(s, &keeper).to_string());
+                !self.waking.contains(&key)
+                    && self
+                        .wake_failures
+                        .get(&key)
+                        .is_none_or(|(_, again)| *again <= std::time::Instant::now())
+            })
             .cloned()
             .collect();
         for item in due {
+            let whose = owner_of(&item, &keeper).to_string();
             // Woken in its own account (a snooze set from All inboxes may be another one's).
-            let Some(client) = self.client_for(item.mail.account.as_deref()) else {
+            let Some(client) = self.client_for(Some(&whose)) else {
                 continue;
             };
-            self.waking.insert(item.thread_id.clone());
-            let (owner, store) = (self.account_id.clone(), self.store.clone());
+            let key = (item.thread_id.clone(), whose.clone());
+            self.waking.insert(key.clone());
+            let (keeper, store) = (keeper.clone(), self.store.clone());
             let working = self.writes.begin();
             cx.spawn(async move |this, cx| {
-                let (id, since, no_reply) = (item.thread_id.clone(), item.since_ms, item.no_reply);
-                let item_kept = item.clone();
+                let kept = item.clone();
+                let (kept_by, account) = (keeper.clone(), whose.clone());
                 let result = cx
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
-                        // Out of its account's list here, whichever account is shown by now.
-                        match &store {
-                            Some(store) => {
-                                nimbra_core::snooze::wake_kept(store, &*client, &item_kept)
-                            }
-                            None => wake(&*client, &id, since, no_reply),
+                        let woken = wake(&*client, &kept.thread_id, kept.since_ms, kept.no_reply);
+                        // Out of its list here, whichever account is shown by now, once it
+                        // is done with: only that snooze, of that account, at that time.
+                        if woken.as_ref().map_or_else(mail::is_gone, |_| true)
+                            && let Some(store) = &store
+                            && store
+                                .update(nimbra_core::snooze::LIST, |list: &mut Vec<Snooze>| {
+                                    list.retain(|s| {
+                                        !is_snooze_of(s, &kept_by, &account, &kept.thread_id)
+                                            || s.until_ms != kept.until_ms
+                                    })
+                                })
+                                .is_err()
+                        {
+                            eprintln!("nimbra: could not save the snoozed list");
                         }
+                        woken
                     })
                     .await;
                 this.update(cx, |this, cx| {
-                    this.waking.remove(&item.thread_id);
+                    this.waking.remove(&key);
                     let done = match &result {
                         Ok(back) => {
                             if *back {
@@ -534,9 +700,10 @@ impl Nimbra {
                                 } else {
                                     "Back from snooze"
                                 };
+                                // In its inbox at once, before the notification shows.
+                                this.woke(&whose, &item, cx);
                                 if this.settings.notifications {
                                     // Its own account's, as Archive and Open act on it there.
-                                    let whose = item.mail.account.as_deref().unwrap_or(&owner);
                                     crate::notify::show(
                                         &format!("acct:{whose}:{}", item.thread_id),
                                         title,
@@ -547,7 +714,11 @@ impl Nimbra {
                                 this.notice = Some(
                                     format!("{title}: {}", short(&item.mail.subject, 50)).into(),
                                 );
-                                if inbox_like(this.mailbox) || this.mailbox.base() == View::Snoozed
+                                if inbox_like(this.mailbox)
+                                    || matches!(
+                                        this.mailbox.base(),
+                                        View::Snoozed | View::Reminders
+                                    )
                                 {
                                     this.refresh(cx);
                                 }
@@ -556,10 +727,18 @@ impl Nimbra {
                         }
                         Err(error) => mail::is_gone(error),
                     };
-                    if done && this.account_id == owner {
-                        this.snoozed.retain(|s| {
-                            s.thread_id != item.thread_id || s.until_ms != item.until_ms
-                        });
+                    if done {
+                        this.wake_failures.remove(&key);
+                        if this.account_id == keeper {
+                            this.snoozed.retain(|s| {
+                                !is_snooze_of(s, &keeper, &whose, &item.thread_id)
+                                    || s.until_ms != item.until_ms
+                            });
+                        }
+                    } else {
+                        let failures = this.wake_failures.get(&key).map_or(0, |(n, _)| *n) + 1;
+                        let again = std::time::Instant::now() + wake_backoff(failures);
+                        this.wake_failures.insert(key, (failures, again));
                     }
                     cx.notify();
                 })
@@ -939,6 +1118,7 @@ impl Nimbra {
         self.done[index] = true;
         self.history.push(index);
         self.history_groups.push(1);
+        self.undo_in_place = None;
         if let Some(id) = self.mails[index].id.clone() {
             self.removed_by.insert(id, change);
         }
@@ -984,7 +1164,10 @@ impl Nimbra {
     pub(super) fn can_undo(&self) -> bool {
         // With the composer in this window, Z is a letter.
         let typing = self.compose.is_some() && self.compose_host.is_none();
-        !typing && (self.held_back().is_some() || !self.history.is_empty())
+        !typing
+            && (self.held_back().is_some()
+                || self.undo_in_place.is_some()
+                || !self.history.is_empty())
     }
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
@@ -999,6 +1182,11 @@ impl Nimbra {
                 composer.error = None;
             }
             self.unpark(serial, cx);
+            return;
+        }
+        // Threads snoozed where they stay listed: the snooze is cancelled.
+        if let Some(list) = self.undo_in_place.take() {
+            self.undo_snooze_in_place(list, cx);
             return;
         }
         // A batch (several threads at once) comes back together.
@@ -1135,18 +1323,23 @@ pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> 
         .child(mono(when, t.amber))
 }
 
-/// The snooze of the thread with this id, if one is kept here: its chip's icon and text.
+/// The snooze of the thread with this id in `account`, if one is kept here: its chip's icon
+/// and text. `shown` is the account a snooze that names none is kept by.
 pub(super) fn snooze_of<'a>(
     list: impl IntoIterator<Item = &'a Snooze>,
+    shown: &str,
+    account: &str,
     id: Option<&str>,
 ) -> Option<(&'static str, SharedString)> {
     let id = id?;
-    list.into_iter().find(|s| s.thread_id == id).map(|s| {
-        (
-            if s.no_reply { "bell" } else { "clock" },
-            snooze_day(s.until_ms),
-        )
-    })
+    list.into_iter()
+        .find(|s| is_snooze_of(s, shown, account, id))
+        .map(|s| {
+            (
+                if s.no_reply { "bell" } else { "clock" },
+                snooze_day(s.until_ms),
+            )
+        })
 }
 
 /// The day a snoozed thread comes back, for its row's chip: the time if that is today,
@@ -1165,9 +1358,136 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
 // `wake` moved to the core, with the snoozes the iOS app keeps.
 pub(super) use nimbra_core::snooze::wake;
 
+/// A thread snoozed where it stays listed (`Nimbra::undo_in_place`): Undo cancels its
+/// snooze and, if it was in its inbox, puts it back there.
+#[derive(Clone)]
+pub(super) struct InPlace {
+    pub(super) account: String,
+    pub(super) id: String,
+    /// It was in its inbox, and snoozing took it out.
+    pub(super) inbox: bool,
+    /// The thread as it was, for when the list no longer has it.
+    pub(super) mail: Mail,
+}
+
+/// The account a kept snooze is for: the one its row names, else the account whose list
+/// keeps it (`keeper`).
+pub(super) fn owner_of<'a>(snooze: &'a Snooze, keeper: &'a str) -> &'a str {
+    snooze.mail.account.as_deref().unwrap_or(keeper)
+}
+
+/// Whether a snooze kept in `keeper`'s list is for thread `id` of `account`. By both: two
+/// accounts' threads can have the same id (an IMAP thread's is its first Message-ID's).
+pub(super) fn is_snooze_of(snooze: &Snooze, keeper: &str, account: &str, id: &str) -> bool {
+    snooze.thread_id == id && owner_of(snooze, keeper) == account
+}
+
+/// Adds snoozes to the list `keeper` keeps, each replacing an earlier one of the same
+/// thread of the same account (`snooze::put`, by account too).
+pub(super) fn put_owned(list: &mut Vec<Snooze>, keeper: &str, new: &[Snooze]) {
+    list.retain(|kept| {
+        !new.iter()
+            .any(|s| s.thread_id == kept.thread_id && owner_of(s, keeper) == owner_of(kept, keeper))
+    });
+    list.extend(new.iter().cloned());
+}
+
+/// The snoozes in `keeper`'s list that are another account's whose own list is open
+/// (`open`), each with that account: they belong there.
+pub(super) fn misfiled(
+    list: &[Snooze],
+    keeper: &str,
+    open: impl Fn(&str) -> bool,
+) -> Vec<(String, Snooze)> {
+    list.iter()
+        .filter_map(|s| {
+            let owner = owner_of(s, keeper);
+            (owner != keeper && open(owner)).then(|| (owner.to_string(), s.clone()))
+        })
+        .collect()
+}
+
+/// How long a snooze that could not be woken waits before the next try, after `failures`
+/// tries in a row: 20 seconds (the checks' pace), doubling, at most 10 minutes.
+pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
+    const FIRST: u64 = 20;
+    const MOST: u64 = 600;
+    let doubled = FIRST.saturating_mul(1u64 << failures.saturating_sub(1).min(16));
+    std::time::Duration::from_secs(doubled.min(MOST))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn snoozed(id: &str, account: Option<&str>, until: i64) -> Snooze {
+        let row = crate::data::Row {
+            id: Some(id.into()),
+            account: account.map(Into::into),
+            timestamp_ms: 5,
+            ..Default::default()
+        };
+        Snooze::new(&row, until, false)
+    }
+
+    #[test]
+    fn a_snooze_is_matched_by_its_account_and_its_thread() {
+        // Kept by A: one of A's own (no account named) and one of B's with the same id.
+        let own = snoozed("t1", None, 10);
+        let other = snoozed("t1", Some("b"), 20);
+        assert_eq!(owner_of(&own, "a"), "a");
+        assert_eq!(owner_of(&other, "a"), "b");
+        assert!(is_snooze_of(&own, "a", "a", "t1"));
+        assert!(!is_snooze_of(&own, "a", "b", "t1"));
+        assert!(is_snooze_of(&other, "a", "b", "t1"));
+        assert!(!is_snooze_of(&other, "a", "a", "t1"));
+        assert!(!is_snooze_of(&own, "a", "a", "t2"));
+        // Snoozing B's again replaces B's only.
+        let mut list = vec![own.clone(), other];
+        put_owned(&mut list, "a", &[snoozed("t1", Some("b"), 30)]);
+        assert_eq!(list.len(), 2);
+        let times = |list: &[Snooze], account: &str| {
+            list.iter()
+                .filter(|s| owner_of(s, "a") == account)
+                .map(|s| s.until_ms)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!((times(&list, "a"), times(&list, "b")), (vec![10], vec![30]));
+        // A's own named with its account is A's all the same.
+        put_owned(&mut list, "a", &[snoozed("t1", Some("a"), 40)]);
+        assert_eq!((times(&list, "a"), times(&list, "b")), (vec![40], vec![30]));
+    }
+
+    #[test]
+    fn a_snooze_kept_for_another_account_moves_once_its_list_is_open() {
+        let list = vec![
+            snoozed("t1", None, 10),
+            snoozed("t2", Some("a"), 10),
+            snoozed("t3", Some("b"), 10),
+            snoozed("t4", Some("c"), 10),
+        ];
+        // B's store is open, C's is not: only B's moves, C's waits here.
+        let moving = misfiled(&list, "a", |account| account == "b");
+        let moved: Vec<(&str, &str)> = moving
+            .iter()
+            .map(|(owner, s)| (owner.as_str(), s.thread_id.as_str()))
+            .collect();
+        assert_eq!(moved, [("b", "t3")]);
+        assert!(misfiled(&list, "a", |_| false).is_empty());
+    }
+
+    #[test]
+    fn a_wake_that_fails_waits_longer_each_time() {
+        let secs = |n| wake_backoff(n).as_secs();
+        assert_eq!(secs(0), 20);
+        assert_eq!(secs(1), 20);
+        assert_eq!(secs(2), 40);
+        assert_eq!(secs(3), 80);
+        assert_eq!(secs(5), 320);
+        assert_eq!(secs(6), 600);
+        assert_eq!(secs(40), 600);
+        assert_eq!(secs(u32::MAX), 600);
+    }
 
     #[test]
     fn a_snooze_chip_shows_the_day_or_todays_time() {

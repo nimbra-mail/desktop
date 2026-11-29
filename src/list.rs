@@ -474,6 +474,8 @@ impl Nimbra {
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
         let snoozed = super::threads::snooze_of(
             self.snoozed.iter().chain(&self.snoozed_elsewhere),
+            &self.account_id,
+            self.account_of(m),
             m.id.as_deref(),
         );
         let picked = self.picked.contains(&i);
