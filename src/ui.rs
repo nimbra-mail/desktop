@@ -351,32 +351,45 @@ pub fn tip(
 
 // ------------------------------------------------------------------ loading line
 
-/// Whether a loading line shows, and its fading out once what it waited for is there. A
-/// load that is over quickly never shows it (`SHOW_AFTER`), and one that shows stays a
-/// moment at least (`SHOWN_FOR`), so a fast load does not flicker it on and off.
+/// Whether a loading line shows, and for how long. A load that is over quickly never shows
+/// it (`SHOW_AFTER`), and one that shows stays a moment at least (`SHOWN_FOR`), so a fast
+/// load does not flicker it on and off. Once the load is over, the bar finishes the pass it
+/// is on, out past the right edge, and only then does the line go.
 #[derive(Default)]
 pub struct LoadingLine {
     /// Loading since then (whether shown yet or not).
     since: Option<std::time::Instant>,
-    /// Shown since then.
+    /// Shown since then; the bar's first pass began then too. Its position is worked out
+    /// from this, never from an animation's own state, so nothing (a redraw, the line
+    /// moving in the tree) sends it back to the start before it has crossed the line.
     shown: Option<std::time::Instant>,
-    fade: Option<(std::time::Instant, usize)>,
+    /// The load is over: the line goes then, when the bar's pass ends.
+    until: Option<std::time::Instant>,
 }
 
 /// How long a load runs before its line shows.
 const SHOW_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
 /// How long a line that showed stays, however soon the load is over.
 const SHOWN_FOR: std::time::Duration = std::time::Duration::from_millis(600);
-/// How long the line takes to fade in or out.
-const LINE_FADE: std::time::Duration = std::time::Duration::from_millis(450);
+/// How long the strip under the bar takes to fade in, and out at the end of the last pass.
+const LINE_FADE: std::time::Duration = std::time::Duration::from_millis(250);
+/// One pass of the bar, from wholly off the left edge to wholly off the right one.
+const PASS: std::time::Duration = std::time::Duration::from_millis(1400);
+/// The bar's width, as a share of the line's.
+const BAR: f32 = 0.45;
+/// How far past each edge a pass starts and ends, so the bar's slow start and end happen
+/// out of sight and what shows of it moves evenly.
+const PAST_EDGE: f32 = 0.15;
 
 impl LoadingLine {
     /// Called each frame with whether something is loading now. True while a frame is
-    /// wanted for the line to change (to show, or to stop showing) on its own.
+    /// wanted for the line to change (to show, or to stop showing) on its own. While the
+    /// line shows, its animation asks for the frames.
     pub fn update(&mut self, loading: bool) -> bool {
         let now = std::time::Instant::now();
         if loading {
-            self.fade = None;
+            // Back before the line went: it goes on, the bar on the same pass.
+            self.until = None;
             let since = *self.since.get_or_insert(now);
             if self.shown.is_none() && since.elapsed() >= SHOW_AFTER {
                 self.shown = Some(now);
@@ -384,72 +397,96 @@ impl LoadingLine {
             return self.shown.is_none();
         }
         self.since = None;
-        if let Some(shown) = self.shown {
-            if shown.elapsed() < SHOWN_FOR {
-                return true;
-            }
+        let Some(shown) = self.shown else {
+            return false;
+        };
+        let until = match self.until {
+            Some(until) => until,
+            None if now.saturating_duration_since(shown) < SHOWN_FOR => return true,
+            None => *self.until.insert(Self::pass_end(shown, now)),
+        };
+        if now >= until {
             self.shown = None;
-            let n = self.fade.map_or(0, |(_, n)| n + 1);
-            self.fade = Some((now, n));
-        }
-        if self.fade.is_some_and(|(at, _)| at.elapsed() > LINE_FADE) {
-            self.fade = None;
+            self.until = None;
         }
         false
     }
 
+    /// When the pass the bar is on at `now` ends, with the bar wholly past the right edge.
+    fn pass_end(origin: std::time::Instant, now: std::time::Instant) -> std::time::Instant {
+        let passes = now.saturating_duration_since(origin).as_nanos() / PASS.as_nanos() + 1;
+        origin + PASS * passes as u32
+    }
+
+    /// The bar's left edge at `now`, as a share of the line's width: it goes one way only,
+    /// from past the left edge to past the right one, and a pass starts again only once
+    /// the last one has wholly left the line.
+    fn bar_left(origin: std::time::Instant, now: std::time::Instant) -> f32 {
+        let pass = PASS.as_secs_f32();
+        let p = (now.saturating_duration_since(origin).as_secs_f32() % pass) / pass;
+        let eased = 0.5 - 0.5 * (std::f32::consts::PI * p).cos();
+        let (from, to) = (-BAR - PAST_EDGE, 1. + PAST_EDGE);
+        from + (to - from) * eased
+    }
+
+    /// The strip under the bar: it fades in as the line shows, and out as the last pass
+    /// ends (the bar is past the edge by then).
+    fn strip_opacity(
+        shown: std::time::Instant,
+        until: Option<std::time::Instant>,
+        now: std::time::Instant,
+    ) -> f32 {
+        let fade = LINE_FADE.as_secs_f32();
+        let fade_in = (now.saturating_duration_since(shown).as_secs_f32() / fade).min(1.);
+        let fade_out = until.map_or(1., |at| {
+            (at.saturating_duration_since(now).as_secs_f32() / fade).min(1.)
+        });
+        fade_in.min(fade_out)
+    }
+
     /// The thin line under a toolbar: a bar glides along it, from one edge to the other,
-    /// while something loads, and the line fades out when it is done. Its 2pt strip is
-    /// always there, so nothing below it moves. `id` names its animations.
+    /// while something loads. Its 2pt strip is always there, so nothing below it moves.
+    /// `id` names its animation.
     pub fn view(&self, t: &Theme, id: &'static str) -> Div {
-        div()
-            .relative()
-            .flex_none()
-            .h(dp(2.))
-            .overflow_hidden()
-            .when(self.shown.is_some() || self.fade.is_some(), |d| {
-                let strip = div().absolute().inset_0().bg(t.border).child(
+        let line = div().relative().flex_none().h(dp(2.)).overflow_hidden();
+        let Some(shown) = self.shown else {
+            return line;
+        };
+        let until = self.until;
+        let border = t.border;
+        line.child(div().absolute().inset_0().with_animation(
+            id,
+            // Only asks for a frame each time: where the bar is and how much the strip
+            // shows come from the clock.
+            gpui::Animation::new(PASS).repeat(),
+            move |line, _| {
+                let now = std::time::Instant::now();
+                line.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .bg(border)
+                        .opacity(Self::strip_opacity(shown, until, now)),
+                )
+                .child(
                     div()
                         .absolute()
                         .top_0()
                         .h_full()
-                        .w(gpui::relative(0.45))
+                        .w(gpui::relative(BAR))
                         .rounded_full()
                         .bg(gradient(90., c(0x8b7cff, 0.), c(0xff7ab6, 1.)))
-                        .with_animation(
-                            id,
-                            gpui::Animation::new(std::time::Duration::from_millis(1150))
-                                .repeat()
-                                .with_easing(gpui::ease_in_out),
-                            |bar, delta| bar.left(gpui::relative(-0.45 + 1.45 * delta)),
-                        ),
-                );
-                d.child(match self.fade {
-                    // Done: fade the whole strip out.
-                    Some((_, n)) => strip
-                        .with_animation(
-                            (SharedString::from(format!("{id}-fade")), n),
-                            gpui::Animation::new(LINE_FADE).with_easing(gpui::ease_out_quint()),
-                            |strip, delta| strip.opacity(1. - delta),
-                        )
-                        .into_any_element(),
-                    // Starting: fade in, rather than appear at once.
-                    None => strip
-                        .with_animation(
-                            SharedString::from(format!("{id}-in")),
-                            gpui::Animation::new(std::time::Duration::from_millis(200))
-                                .with_easing(gpui::ease_out_quint()),
-                            |strip, delta| strip.opacity(delta),
-                        )
-                        .into_any_element(),
-                })
-            })
+                        .left(gpui::relative(Self::bar_left(shown, now))),
+                )
+            },
+        ))
     }
 }
 
 #[cfg(test)]
 mod loading_line_tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn a_load_over_at_once_never_shows_its_line() {
@@ -458,22 +495,76 @@ mod loading_line_tests {
         assert!(line.update(true));
         assert!(line.shown.is_none());
         assert!(!line.update(false));
-        assert!(line.shown.is_none() && line.fade.is_none());
+        assert!(line.shown.is_none() && line.until.is_none());
     }
 
     #[test]
-    fn a_line_that_showed_stays_a_moment_then_fades() {
+    fn a_line_that_showed_stays_a_moment_then_ends_with_its_pass() {
         let mut line = LoadingLine {
-            since: Some(std::time::Instant::now() - SHOW_AFTER),
+            since: Some(Instant::now() - SHOW_AFTER),
             ..Default::default()
         };
         assert!(!line.update(true));
         assert!(line.shown.is_some());
         // Done at once: it stays its moment.
         assert!(line.update(false));
-        assert!(line.shown.is_some());
-        line.shown = Some(std::time::Instant::now() - SHOWN_FOR);
+        assert!(line.until.is_none());
+        // Past its moment: it stays until the pass it is on is over, not a moment less.
+        let start = Instant::now() - SHOWN_FOR;
+        line.shown = Some(start);
         line.update(false);
-        assert!(line.shown.is_none() && line.fade.is_some());
+        let until = line.until.expect("ending");
+        assert!(line.shown.is_some());
+        assert_eq!(until, start + PASS);
+        // Once the pass is over, the line goes.
+        line.until = Some(Instant::now() - Duration::from_millis(1));
+        line.update(false);
+        assert!(line.shown.is_none() && line.until.is_none());
+    }
+
+    #[test]
+    fn the_line_ends_only_when_the_bar_is_past_the_right_edge() {
+        let origin = Instant::now();
+        for ms in [0u64, 300, 700, 1399, 1400, 2100, 5000] {
+            let now = origin + Duration::from_millis(ms);
+            let end = LoadingLine::pass_end(origin, now);
+            assert!(end > now, "ends before {ms}ms");
+            assert!(end - now <= PASS);
+            // Just before the end the bar is wholly past the right edge.
+            assert!(LoadingLine::bar_left(origin, end - Duration::from_millis(1)) >= 1.);
+        }
+    }
+
+    #[test]
+    fn the_bar_crosses_the_whole_line_one_way_before_it_starts_again() {
+        let origin = Instant::now();
+        let at = |ms: u64| LoadingLine::bar_left(origin, origin + Duration::from_millis(ms));
+        let pass = PASS.as_millis() as u64;
+        // A pass starts with the bar wholly off the left edge ...
+        assert!(at(0) + BAR <= 0.);
+        // ... only ever moves right ...
+        let mut last = at(0);
+        for ms in (10..pass).step_by(10) {
+            let left = at(ms);
+            assert!(left >= last, "went back at {ms}ms");
+            last = left;
+        }
+        // ... and has wholly left the right edge before the next one starts.
+        assert!(at(pass - 1) >= 1.);
+        assert!(at(pass) + BAR <= 0.);
+    }
+
+    #[test]
+    fn a_load_back_before_the_line_ends_keeps_the_bar_going() {
+        let start = Instant::now() - SHOWN_FOR;
+        let mut line = LoadingLine {
+            shown: Some(start),
+            ..Default::default()
+        };
+        line.update(false);
+        assert!(line.until.is_some());
+        line.update(true);
+        assert!(line.until.is_none());
+        assert_eq!(line.shown, Some(start));
     }
 }
