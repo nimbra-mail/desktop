@@ -28,6 +28,12 @@ fn table_height(tab: usize) -> f32 {
     TABLE_HEAD + SHORTCUT_TABS[tab].1.len() as f32 * ROW_H + 2.
 }
 
+/// The tab a number key shows: 1 is the first.
+fn tab_number(key: &str) -> Option<usize> {
+    let n: usize = key.parse().ok().filter(|_| key.len() == 1)?;
+    n.checked_sub(1)
+}
+
 pub(super) struct ShortcutsSheet {
     owner: gpui::WeakEntity<Nimbra>,
     tab: usize,
@@ -70,10 +76,8 @@ impl ShortcutsSheet {
             ("escape", _) | (_, Some("?")) => self.close(window, cx),
             ("left", _) => self.show_tab(self.tab.saturating_sub(1), cx),
             ("right", _) => self.show_tab(self.tab + 1, cx),
-            ("1" | "2" | "3" | "4", _) => {
-                let n: usize = key.parse().unwrap_or(1);
-                self.show_tab(n - 1, cx)
-            }
+            // 1 to the number of tabs: show_tab ignores a number past the last.
+            (key, _) if let Some(n) = tab_number(key) => self.show_tab(n, cx),
             _ => {}
         }
     }
@@ -340,5 +344,28 @@ impl Nimbra {
             );
             me.update(cx, |n, _| n.shortcuts_window = opened.ok()).ok();
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_number_key_reaches_every_tab() {
+        for tab in 0..SHORTCUT_TABS.len() {
+            assert_eq!(tab_number(&(tab + 1).to_string()), Some(tab));
+        }
+        assert_eq!(tab_number("0"), None);
+        assert_eq!(tab_number("12"), None);
+        assert_eq!(tab_number("a"), None);
+    }
+
+    #[test]
+    fn the_window_is_as_tall_as_ten_rows() {
+        let tallest = (0..SHORTCUT_TABS.len())
+            .map(table_height)
+            .fold(0., f32::max);
+        assert_eq!(tallest, TABLE_HEAD + 10. * ROW_H + 2.);
     }
 }

@@ -801,6 +801,9 @@ impl Nimbra {
 
     /// The toolbar button and `U`: flips the open thread between unread and read.
     pub(super) fn toggle_unread(&mut self, cx: &mut Context<Self>) {
+        if self.in_scheduled() {
+            return;
+        }
         if self.picked.len() >= 2 {
             let targets = self.targets();
             let unread = !targets.iter().all(|i| self.mails[*i].unread);
@@ -901,6 +904,9 @@ impl Nimbra {
 
     /// The thread in that row in Gmail, in the browser.
     pub(super) fn open_in_gmail_at(&mut self, row: usize, cx: &mut Context<Self>) {
+        if self.in_scheduled() {
+            return;
+        }
         if !self.gmail_at(row) {
             return;
         }
@@ -964,6 +970,10 @@ impl Nimbra {
 
     /// `E`: archive from the inbox, or move back to the inbox from Done.
     pub(super) fn mark_done(&mut self, cx: &mut Context<Self>) {
+        // A scheduled message is not a thread: Send now, Change time or Cancel schedule.
+        if self.in_scheduled() {
+            return;
+        }
         let Some(change) = self.done_change() else {
             self.done_in_place(&self.targets(), cx);
             return;
@@ -976,6 +986,9 @@ impl Nimbra {
 
     /// Done from a message window. Whether it was done.
     pub(super) fn done_thread(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
+        if self.in_scheduled() {
+            return false;
+        }
         let Some(change) = self.done_change() else {
             return self.done_in_place(&[index], cx);
         };
@@ -1052,6 +1065,9 @@ impl Nimbra {
     /// Trash from a message window (in Trash: asks before deleting forever). Whether it
     /// was taken on.
     pub(super) fn trash_thread(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
+        if self.in_scheduled() {
+            return false;
+        }
         if self.mailbox.base() != View::Trash {
             self.remove_thread(index, mail::Change::Trash, cx);
             return true;
@@ -1069,6 +1085,11 @@ impl Nimbra {
     /// Moves the open (or picked) threads to Trash; in Trash itself, offers to delete them
     /// permanently.
     pub(super) fn trash(&mut self, cx: &mut Context<Self>) {
+        // In Scheduled, the trash key cancels the schedule (the draft stays in Drafts).
+        if self.in_scheduled() {
+            self.cancel_schedule(cx);
+            return;
+        }
         if self.mailbox.base() == View::Trash {
             let ids = self.delete_keys(&self.targets());
             if !ids.is_empty() {
@@ -1082,6 +1103,9 @@ impl Nimbra {
 
     /// Takes the open thread out of the list and applies `change` to it in Gmail.
     pub(super) fn remove_selected(&mut self, change: mail::Change, cx: &mut Context<Self>) {
+        if self.in_scheduled() {
+            return;
+        }
         if self.picked.len() >= 2 {
             self.remove_picked(change, cx);
             return;
@@ -1165,12 +1189,18 @@ impl Nimbra {
         let typing = self.compose.is_some() && self.compose_host.is_none();
         !typing
             && (self.held_back().is_some()
+                || self.undo_unscheduled.is_some()
                 || self.undo_in_place.is_some()
                 || !self.history.is_empty())
     }
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+        // A schedule just cancelled is scheduled again.
+        if self.held_back().is_none() && self.undo_cancel_schedule(cx) {
+            self.close_undo(cx);
+            return;
+        }
         self.close_undo(cx);
         // A message being sent or a discarded draft comes back first.
         if let Some(serial) = self.held_back() {
@@ -1247,6 +1277,9 @@ impl Nimbra {
     }
 
     pub(super) fn toggle_star(&mut self, cx: &mut Context<Self>) {
+        if self.in_scheduled() {
+            return;
+        }
         if self.picked.len() >= 2 {
             let targets = self.targets();
             let starred = !targets.iter().all(|i| self.mails[*i].starred);

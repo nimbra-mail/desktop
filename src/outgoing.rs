@@ -10,12 +10,10 @@ use crate::outbox::{CaughtUp, catch_up, with_caught_up};
 const MOVING_ATTACHMENTS: &str =
     "The attachments are still moving to the account you picked. Try again in a moment.";
 
-/// What the toast says once a message is scheduled for `when` (a date as `long_date` writes
-/// it): it is sent from this Mac, so Nimbra has to be open then.
-fn scheduled_notice(when: &str) -> String {
-    format!(
-        "Scheduled for {when}. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
-    )
+/// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
+/// it is sent from this Mac, so Nimbra has to be open then.
+pub(super) fn scheduled_notice(when: &str) -> String {
+    format!("Scheduled for {when}. Keep Nimbra open to send it.")
 }
 
 impl Nimbra {
@@ -313,7 +311,7 @@ impl Nimbra {
     /// Lists `account`'s Sent again in the background, after a message went from it, and
     /// keeps what it finds for when Sent is opened (from memory, or from its store after a
     /// restart). Nothing is shown if it fails: Sent is listed when it is opened anyway.
-    fn refresh_sent(&mut self, account: String, cx: &mut Context<Self>) {
+    pub(super) fn refresh_sent(&mut self, account: String, cx: &mut Context<Self>) {
         if self.is_demo() {
             return;
         }
@@ -877,7 +875,14 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         if added {
-            self.notice = Some(scheduled_notice(&long_date(at)).into());
+            let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, at)
+                .single()
+                .map(|when| crate::when::soon(when, chrono::Local::now()))
+                .unwrap_or_else(|| long_date(at));
+            let text: SharedString = scheduled_notice(&when).into();
+            // With View, which opens Scheduled.
+            self.notice_action = Some((text.clone(), NoticeAction::ViewScheduled));
+            self.notice = Some(text);
         } else {
             self.tell(format!("“{subject}” was not scheduled. It is in Drafts."));
         }
@@ -889,7 +894,7 @@ impl Nimbra {
 
     /// Takes the send-later list as it now is in the store, read off the main thread, and
     /// then watches it if `watch`.
-    fn read_scheduled(&mut self, watch: bool, cx: &mut Context<Self>) {
+    pub(super) fn read_scheduled(&mut self, watch: bool, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else {
             return;
         };
@@ -910,6 +915,7 @@ impl Nimbra {
                     if watch {
                         this.watch_schedule(cx);
                     }
+                    this.scheduled_changed(cx);
                     cx.notify();
                 }
             })
@@ -945,6 +951,15 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether a composer has this draft: open, or closed and still saving. A scheduled
+    /// draft being edited is not sent until its edits are saved (`composer_saved`).
+    fn editing_draft(&self, draft_id: &str) -> bool {
+        self.compose
+            .iter()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .any(|c| c.draft_id.as_deref() == Some(draft_id))
+    }
+
     fn send_due(&mut self, cx: &mut Context<Self>) {
         let (Some(store), Some(_)) = (self.store.clone(), &self.connection) else {
             return;
@@ -954,6 +969,7 @@ impl Nimbra {
             .scheduled
             .iter()
             .filter(|s| s.at_ms <= now && !self.sending_scheduled.contains(&s.draft_id))
+            .filter(|s| !self.editing_draft(&s.draft_id))
             .cloned()
             .collect();
         for item in due {
@@ -1088,10 +1104,10 @@ mod tests {
 
     #[test]
     fn the_scheduled_toast_says_to_keep_nimbra_open() {
-        let text = scheduled_notice("Mon, Dec 1, 2026, 8:00 AM");
+        let text = scheduled_notice("tomorrow at 9:00 AM");
         assert_eq!(
             text,
-            "Scheduled for Mon, Dec 1, 2026, 8:00 AM. Keep Nimbra open to send it then; if it’s closed, it sends when you next open it."
+            "Scheduled for tomorrow at 9:00 AM. Keep Nimbra open to send it."
         );
         assert!(!text.contains('—'));
     }

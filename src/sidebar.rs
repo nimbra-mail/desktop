@@ -173,6 +173,7 @@ impl Nimbra {
             order: &self.settings.sidebar_order,
             hidden: &self.settings.sidebar_hidden,
             revealing: &self.revealing,
+            scheduled: self.waiting_count() > 0,
         }
     }
 
@@ -877,6 +878,10 @@ impl Nimbra {
                 View::Important => ("pulse", None),
                 View::Snoozed => ("clock", fake("3")),
                 View::Reminders => ("bell", fake("2")),
+                View::Scheduled => (
+                    "clock-arrow-up",
+                    crate::scheduled_box::count(self.waiting(false).len()),
+                ),
                 View::Drafts => ("draft", if demo { fake("1") } else { drafts.clone() }),
                 View::Sent => ("send", None),
                 // Done is done: nothing there waits for you, so no count.
@@ -889,6 +894,12 @@ impl Nimbra {
         };
         let look = |view: View| -> (&'static str, Option<String>) {
             // Every account's: summed over the accounts (Done has none).
+            if view.base() == View::Scheduled {
+                return (
+                    "clock-arrow-up",
+                    crate::scheduled_box::count(self.waiting(view.is_every()).len()),
+                );
+            }
             if view.is_every() && view.base() != View::Done {
                 let (icon_name, _) = look_own(view.base());
                 return (icon_name, self.every_count(view));

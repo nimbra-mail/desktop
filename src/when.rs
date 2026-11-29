@@ -101,6 +101,45 @@ pub fn clock(hour: u32, minute: u32, pattern: Pattern) -> String {
         .unwrap_or_default()
 }
 
+/// How far off a time ahead is, by the calendar: what `soon` says of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ahead {
+    Today,
+    Tomorrow,
+    /// Within the next six days: its weekday is enough.
+    ThisWeek,
+    /// Later this year: its date, without the year.
+    ThisYear,
+    /// In another year (or gone): the date with its year.
+    OtherYear,
+}
+
+impl Ahead {
+    pub fn of(when: DateTime<Local>, now: DateTime<Local>) -> Self {
+        use chrono::Datelike;
+        match (when.date_naive() - now.date_naive()).num_days() {
+            0 => Self::Today,
+            1 => Self::Tomorrow,
+            2..=6 => Self::ThisWeek,
+            _ if when.year() == now.year() && when > now => Self::ThisYear,
+            _ => Self::OtherYear,
+        }
+    }
+}
+
+/// A time ahead, as short as it can be and still be plain: "today at 7:29 PM", "tomorrow
+/// at 9:00 AM", "Mon 9:00 AM" within the week, "Mon, Dec 7, 9:00 AM" later, with the year
+/// only when it is not this one.
+pub fn soon(when: DateTime<Local>, now: DateTime<Local>) -> String {
+    match Ahead::of(when, now) {
+        Ahead::Today => format!("today at {}", local(when, TIME)),
+        Ahead::Tomorrow => format!("tomorrow at {}", local(when, TIME)),
+        Ahead::ThisWeek => local(when, WEEKDAY_TIME),
+        Ahead::ThisYear => local(when, WEEKDAY_DAY_TIME),
+        Ahead::OtherYear => local(when, LONG),
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 mod mac {
@@ -230,6 +269,42 @@ mod tests {
             assert!(!local(when, pattern).trim().is_empty());
         }
         assert_eq!(millis(i64::MAX, TIME), "");
+    }
+
+    #[test]
+    fn a_time_ahead_says_today_tomorrow_its_weekday_or_its_date() {
+        let at = |y, m, d, h| Local.with_ymd_and_hms(y, m, d, h, 0, 0).unwrap();
+        // A Sunday evening.
+        let now = at(2026, 11, 29, 19);
+        assert_eq!(Ahead::of(at(2026, 11, 29, 21), now), Ahead::Today);
+        assert_eq!(Ahead::of(at(2026, 11, 30, 9), now), Ahead::Tomorrow);
+        assert_eq!(Ahead::of(at(2026, 12, 1, 0), now), Ahead::ThisWeek);
+        assert_eq!(Ahead::of(at(2026, 12, 5, 23), now), Ahead::ThisWeek);
+        assert_eq!(Ahead::of(at(2026, 12, 6, 9), now), Ahead::ThisYear);
+        assert_eq!(Ahead::of(at(2027, 1, 4, 9), now), Ahead::OtherYear);
+        // New Year's Eve: tomorrow is next year, and still "tomorrow".
+        let eve = at(2026, 12, 31, 20);
+        assert_eq!(Ahead::of(at(2027, 1, 1, 9), eve), Ahead::Tomorrow);
+        assert_eq!(Ahead::of(at(2027, 1, 3, 9), eve), Ahead::ThisWeek);
+        assert_eq!(Ahead::of(at(2027, 1, 12, 9), eve), Ahead::OtherYear);
+
+        let time = local(at(2026, 11, 30, 9), TIME);
+        assert_eq!(
+            soon(at(2026, 11, 29, 21), now),
+            format!("today at {}", local(at(2026, 11, 29, 21), TIME))
+        );
+        assert_eq!(
+            soon(at(2026, 11, 30, 9), now),
+            format!("tomorrow at {time}")
+        );
+        assert_eq!(
+            soon(at(2026, 12, 1, 9), now),
+            local(at(2026, 12, 1, 9), WEEKDAY_TIME)
+        );
+        let later = soon(at(2026, 12, 7, 9), now);
+        assert!(later.contains('7') && !later.contains("2026"), "{later}");
+        let next_year = soon(at(2027, 1, 4, 9), now);
+        assert!(next_year.contains("2027"), "{next_year}");
     }
 
     #[test]

@@ -39,6 +39,8 @@ pub(super) enum Purpose {
     Snooze,
     /// Sending the open composer's message then (`Nimbra::schedule_send`).
     SendLater,
+    /// A new time for the scheduled message open in Scheduled (`Nimbra::reschedule_picked`).
+    Reschedule,
 }
 
 impl Purpose {
@@ -47,6 +49,7 @@ impl Purpose {
         match self {
             Purpose::Snooze => "Snooze",
             Purpose::SendLater => "Send later",
+            Purpose::Reschedule => "Change time",
         }
     }
 
@@ -55,6 +58,7 @@ impl Purpose {
         match self {
             Purpose::Snooze => "Snooze",
             Purpose::SendLater => "Schedule",
+            Purpose::Reschedule => "Reschedule",
         }
     }
 
@@ -67,7 +71,7 @@ impl Purpose {
     fn times(self) -> Vec<SnoozeChoice> {
         match self {
             Purpose::Snooze => quick_times(),
-            Purpose::SendLater => Nimbra::send_later_choices()
+            Purpose::SendLater | Purpose::Reschedule => Nimbra::send_later_choices()
                 .into_iter()
                 .map(|(label, hint, at)| SnoozeChoice {
                     icon: "clock",
@@ -316,6 +320,7 @@ impl SnoozeMenu {
             .update(cx, |owner, cx| match purpose {
                 Purpose::Snooze => owner.snooze_picked(choice, alert, cx),
                 Purpose::SendLater => owner.send_later_picked(choice.until_ms, cx),
+                Purpose::Reschedule => owner.reschedule_picked(choice.until_ms, cx),
             })
             .ok();
     }
@@ -1127,6 +1132,11 @@ impl Nimbra {
         if self.compose.is_some() || self.visible().is_empty() {
             return;
         }
+        // In Scheduled, H changes when the open message sends.
+        if self.in_scheduled() {
+            self.open_reschedule_menu(at, window, cx);
+            return;
+        }
         if self.snooze_window.is_some() {
             self.close_snooze_window(cx);
             return;
@@ -1205,6 +1215,46 @@ impl Nimbra {
         );
         let display = crate::popup::display_of(window, cx);
         self.open_snooze_window(origin, display, mode, Purpose::SendLater, cx);
+    }
+
+    /// Change time's menu, under its button (or the reading pane's toolbar), for the
+    /// scheduled message open in Scheduled: Send later's times, then Pick a date.
+    pub(super) fn open_reschedule_menu(
+        &mut self,
+        at: Option<gpui::Point<gpui::Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.snooze_window.is_some() {
+            self.close_snooze_window(cx);
+            return;
+        }
+        let Some(waiting) = self.open_waiting() else {
+            return;
+        };
+        self.rescheduling = Some((waiting.account, waiting.item.draft_id));
+        self.close_menu_window(cx);
+        self.snooze_day = None;
+        let viewport = window.viewport_size();
+        let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
+        let height = Mode::List.height(Purpose::Reschedule.times().len(), false);
+        let (x, y) = match at.or(self.snooze_anchor.get()) {
+            Some(point) => (from_screen(point.x), from_screen(point.y)),
+            None => {
+                let pane_left = if self.sidebar_open { self.side_w() } else { 0. }
+                    + if self.list_open { self.list_width } else { 0. };
+                (pane_left + 110., crate::ui::top_bar() - 4.)
+            }
+        };
+        let left = x.min(vw - WIDTH - 8.).max(8.);
+        let top = y.min(vh - height - 8.).max(8.);
+        let origin = window.bounds().origin;
+        let origin = gpui::point(
+            origin.x + to_screen(left - MENU_MARGIN),
+            origin.y + to_screen(top - MENU_MARGIN),
+        );
+        let display = crate::popup::display_of(window, cx);
+        self.open_snooze_window(origin, display, Mode::List, Purpose::Reschedule, cx);
     }
 
     /// A Send later time was picked: the open message is scheduled for it.

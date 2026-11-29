@@ -23,6 +23,7 @@ mod place;
 mod popup;
 mod print;
 mod quitting;
+mod scheduled_box;
 mod shortcuts;
 mod signature_images;
 mod sky;
@@ -88,6 +89,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "inbox",
     "star",
     "clock",
+    "clock-arrow-up",
     "send",
     "draft",
     "done",

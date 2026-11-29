@@ -161,6 +161,38 @@ pub fn pill(t: &Theme, label: &str, dot: Hsla) -> Div {
         .child(meta(label.to_string(), t.text2))
 }
 
+/// A thread's attached files, right after its subject: `pill`'s height, radius and border
+/// with a paperclip, and no colour of its own (no dot, no count).
+pub fn attachment_pill(t: &Theme) -> Div {
+    div()
+        // Half a point up, as `pill` beside the sender: GPUI sets Geist a little low in its
+        // line, so centred on the line the paperclip read under the subject's capitals and
+        // digits. The same in the list and search.
+        .relative()
+        .top(dp(-0.5))
+        .flex()
+        .flex_none()
+        .items_center()
+        .px(dp(6.))
+        .py(dp(2.))
+        .rounded_full()
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border)
+        // As tall as `pill`'s words, so both pills are one height.
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(dp(16.))
+                .child(icon("clip", 12., t.text2)),
+        )
+}
+
+/// How wide `attachment_pill` is, in points: its padding, paperclip and border, to make room
+/// for it before the subject is cut.
+pub const ATTACHMENT_PILL_WIDTH: f32 = 6. + 12. + 6. + 2.;
+
 /// A square icon button. On hover the background lights up and the icon brightens; give it
 /// an id and `.press(t)` for the pressed state.
 pub fn icon_button(t: &Theme, name: &str) -> Div {

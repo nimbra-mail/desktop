@@ -32,6 +32,8 @@ const ROW_GAP: f32 = 12.;
 /// The room for a result's subject and preview lines: the panel, less its 1pt border on
 /// each side, the list's padding, the row's padding, the avatar and the gap after it.
 const HIT_TEXT: f32 = FINDER_WIDTH - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP;
+/// The space between a result's subject and its paperclip (`attachment_pill`).
+const HIT_PILL_GAP: f32 = 6.;
 
 /// The accounts a search looks in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -591,6 +593,22 @@ impl Nimbra {
             loop {
                 let more = !pending.is_empty();
                 let beyond = has_more(&answers, PANEL_PAGE);
+                // Gmail's results do not say whether they have files: asked apart, after.
+                let runs: Vec<(Option<String>, Vec<String>, i64)> = answers
+                    .iter()
+                    .filter_map(|(account, result)| {
+                        let (summaries, _) = result.as_ref().ok()?;
+                        summaries
+                            .iter()
+                            .any(|s| s.has_attachments.is_none())
+                            .then(|| {
+                                let ids = summaries.iter().map(|s| s.id.clone()).collect();
+                                let newest =
+                                    summaries.iter().map(|s| s.timestamp_ms).max().unwrap_or(0);
+                                (account.clone(), ids, newest)
+                            })
+                    })
+                    .collect();
                 let mails = found_mails(std::mem::take(&mut answers));
                 let wanted = this
                     .update(cx, |this, cx| {
@@ -601,6 +619,11 @@ impl Nimbra {
                         this.finder_coming.server = more;
                         this.finder_more |= beyond;
                         this.add_hits(mails.iter().map(Hit::from_mail).collect());
+                        for (account, ids, newest) in runs.iter().cloned() {
+                            let account = account.unwrap_or_else(|| this.account_id.clone());
+                            let label = Some(query.clone());
+                            this.ask_files(account, View::Search, label, ids, newest, cx);
+                        }
                         cx.notify();
                         true
                     })
@@ -654,6 +677,26 @@ impl Nimbra {
     /// gathered with this search's others, and shown in their place once they fill the
     /// panel or nothing more is coming; otherwise put in the list on screen at their dates.
     /// Whoever calls it has marked its source as answered (`finder_coming`) first.
+    /// Sets whether results have files attached, as `attachment_flags` found, on those of
+    /// `account` that do not know, shown or held.
+    pub(super) fn take_hit_flags(&mut self, account: &str, found: &HashMap<&str, bool>) {
+        let shown = self.account_id.clone();
+        let held = self.finder_held.as_mut().map(|held| &mut held.pending);
+        for hit in self
+            .finder_hits
+            .iter_mut()
+            .chain(held.into_iter().flatten())
+        {
+            let mail = &mut hit.mail;
+            if mail.account.as_deref().unwrap_or(&shown) == account
+                && mail.has_attachments.is_none()
+                && let Some(has) = mail.id.as_deref().and_then(|id| found.get(id))
+            {
+                mail.has_attachments = Some(*has);
+            }
+        }
+    }
+
     pub(super) fn add_hits(&mut self, found: Vec<Hit>) {
         let Some(mut held) = self.finder_held.take() else {
             self.add_shown(found);
@@ -1298,6 +1341,7 @@ impl Nimbra {
                 rows.push(section("CONVERSATIONS").into_any_element());
             }
             let people = self.finder_people.len();
+            let lines = super::list::RowText::of(crate::settings::TextSize::Default);
             for (k, hit) in self.finder_hits.iter().enumerate() {
                 let i = k + 1 + people;
                 let (q, mail) = (query.clone(), Some((*hit.mail).clone()));
@@ -1305,13 +1349,19 @@ impl Nimbra {
                     row_base(i, self.finder_sel == i)
                         .child(self.sender_avatar(&hit.mail, false, ROW_AVATAR))
                         .child(
+                            // The list's lines: its sender, subject and preview heights at
+                            // the default text size, with its gap between them.
                             div()
                                 .flex_1()
                                 .min_w(dp(0.))
+                                .flex()
+                                .flex_col()
+                                .gap(dp(super::list::LINE_GAP))
                                 .child(
                                     div()
                                         .flex()
                                         .items_center()
+                                        .h(dp(lines.first))
                                         .gap(dp(8.))
                                         .child(
                                             div()
@@ -1331,15 +1381,54 @@ impl Nimbra {
                                 // Subject and preview on a line each, cut at the edge, so
                                 // every result is the same height.
                                 // Cut with "…" by measure: GPUI's own truncation crops instead.
-                                .child(div().truncate().text_color(t.text2).child(fit_at(
-                                    &hit.subject,
-                                    HIT_TEXT,
-                                    13.,
-                                    cx,
-                                )))
+                                // Files attached: a paperclip right after the subject, which
+                                // is cut shorter to make room for it.
+                                .map(|d| {
+                                    let files = hit.mail.has_attachments == Some(true);
+                                    let room = if files {
+                                        ATTACHMENT_PILL_WIDTH + HIT_PILL_GAP
+                                    } else {
+                                        0.
+                                    };
+                                    d.child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .h(dp(lines.second))
+                                            .line_height(dp(lines.line))
+                                            .gap(dp(HIT_PILL_GAP))
+                                            .child(
+                                                div()
+                                                    .min_w(dp(0.))
+                                                    .truncate()
+                                                    .text_color(t.text2)
+                                                    .child(fit_at(
+                                                        &hit.subject,
+                                                        HIT_TEXT - room,
+                                                        13.,
+                                                        cx,
+                                                    )),
+                                            )
+                                            // The line keeps its height: the pill is
+                                            // centred on it and stands out of it a little,
+                                            // as the list's does.
+                                            .when(files, |d| {
+                                                d.child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_none()
+                                                        .items_center()
+                                                        .h(dp(0.))
+                                                        .child(attachment_pill(t)),
+                                                )
+                                            }),
+                                    )
+                                })
                                 .when(hit.has_preview(), |d| {
                                     d.child(
                                         div()
+                                            .h(dp(lines.second))
+                                            .line_height(dp(lines.line))
                                             .truncate()
                                             .text_size(dp(12.))
                                             .text_color(t.text3)
@@ -1990,6 +2079,7 @@ mod tests {
             labels: Vec::new(),
             message_labels: Vec::new(),
             senders: Vec::new(),
+            has_attachments: None,
             people: Vec::new(),
         };
         let mails = found_mails(vec![
