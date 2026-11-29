@@ -1233,6 +1233,7 @@ impl Nimbra {
             return; // already on its way
         }
         let generation = self.account_gen;
+        let (checker, thread) = (client.clone(), thread_id.clone());
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
@@ -1260,8 +1261,16 @@ impl Nimbra {
                     (Ok(draft), _) => {
                         this.drafts_ready.insert(key, draft);
                     }
-                    (Err(error), Some(_)) => this.fail(error, cx),
-                    (Err(_), None) => {}
+                    (Err(error), wanted) => {
+                        // Sent, discarded or trashed where the change feed did not say:
+                        // its row goes, rather than staying in Drafts with nothing behind it.
+                        if error.is::<mail::DraftGone>() {
+                            this.recheck_kept(&key.1, checker, thread, cx);
+                        }
+                        if wanted.is_some() {
+                            this.fail(error, cx);
+                        }
+                    }
                 }
                 cx.notify();
             })

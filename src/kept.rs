@@ -444,6 +444,47 @@ impl Nimbra {
         }
     }
 
+    /// Checks one thread of `account` again in its kept mail (`mailstore::recheck`), when
+    /// the server just said its row is out of date, then brings the open mailbox up to date
+    /// if it shows that account's kept mail (its own, or every account's): a row the server
+    /// no longer lists there goes.
+    pub(super) fn recheck_kept(
+        &mut self,
+        account: &str,
+        client: Arc<mail::Client>,
+        thread_id: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(db) = self.db_of(account) else {
+            return;
+        };
+        let account = account.to_string();
+        let generation = self.account_gen;
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { mailstore::recheck(&*client, &db, &thread_id) })
+                .await;
+            this.update(cx, |this, cx| {
+                if this.account_gen != generation {
+                    return;
+                }
+                if result.is_err() {
+                    // Never log subjects or addresses.
+                    eprintln!("nimbra: a thread could not be checked again");
+                    return;
+                }
+                let shown = this.mailbox.is_every()
+                    || (account == this.account_id && this.lists_kept(this.mailbox));
+                if shown {
+                    this.refresh(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Brings the open mailbox up to date from its account's kept mail: the change feed
     /// applied to every kept mailbox at once (`mailstore::sync`), then its rows read again
     /// from the top, as deep as it is listed (a mailbox never listed is listed from the

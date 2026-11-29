@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Drafts lists only what Gmail has.** A draft moved to Trash (or sent or discarded where Nimbra could not see it) no longer stays in Drafts with nothing behind it, and the sidebar's count and the list agree. Drafts kept on this Mac this way are taken out once, at the next launch; Sent, Starred and labels leave out what is in Trash or Spam too. Opening such a row takes it out of the list.
+
 ## [0.1.14] - 2026-11-29
 
 ### New
