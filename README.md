@@ -82,12 +82,13 @@ Everything has a key. The ones you'll use most:
 | `J` / `K` | Next / previous thread |
 | `E` | Mark done |
 | `H` | Snooze |
+| `S` | Star or unstar |
 | `R` / `C` | Reply / new message |
 | `/` | Search |
 | `Z` | Undo |
 | `?` | Every shortcut on one sheet |
 
-The full list is in [docs/keys.md](docs/keys.md). Every key can be changed in **Settings › Shortcuts**: a key already in use asks before it moves, and **Reset all shortcuts** brings back the ones above.
+The full list is in [docs/keys.md](docs/keys.md). Every key can be changed in **Settings › Shortcuts**: a key already in use asks before it moves, and **Reset all shortcuts** brings back every default.
 
 ## Privacy
 

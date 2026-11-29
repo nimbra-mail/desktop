@@ -3,54 +3,102 @@
 Everything in Nimbra has a key. In the app, `?` shows them all on one sheet, and a key hint appears next to a button
 only while that key would do something.
 
-These are the keys out of the box. Any of them can be changed in **Settings › Shortcuts**: click an action's keys and
-type the new one. A key another action has asks before it moves, so no key ever does two things. Quit (`⌘Q`), copy,
-zoom, `esc` and switching account (`⌘1` to `⌘9`) stay as they are.
+These are the keys out of the box, in the sheet's groups. Any of them can be changed in **Settings › Shortcuts**: click
+an action's keys and type the new one. A key another action has asks before it moves, so no key ever does two things,
+and **Reset all shortcuts** brings every default back. The keys under [Always the same](#always-the-same) can't be
+changed.
+
+On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F`, `⌃↵`…).
+
+## Move
 
 | Key | Action |
 | --- | --- |
-| `J` / `K` or arrows | Next / previous thread |
+| `J` / `K` or `↓` / `↑` | Next / previous thread |
 | `←` | Move the keys to the sidebar (a hidden sidebar comes in until you leave it); `↑` `↓` or `J` `K` walk its rows, `→` or `↵` opens one, `esc` goes back to the list |
 | `Home` / `End` (or `⌘↑` / `⌘↓`) | First / last thread, or sidebar row |
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
+| `⌘A` | Pick every thread in the list |
 | `O` | Open the thread in its own window |
 | `Space` / `⇧Space` | Page down / up through the message |
-| `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All mail |
+| `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
-| `?` | Every shortcut on one sheet |
+| `⌘[` / `⌘]` | Back / forward through opened threads |
+
+## Triage
+
+| Key | Action |
+| --- | --- |
 | `E` | Mark done (clear them all to reach Inbox Zero) |
-| `Z`, `⌘Z` or `Ctrl+Z` | Undo the last archive, move or trash (an Undo pill also appears for a few seconds) |
-| `/` or `⌘F` | Search (Enter runs it, `esc` clears it) |
+| `H` or `⌘K` | Snooze menu (see [Snooze and Send later](#snooze-and-send-later)) |
 | `S` | Star or unstar |
 | `U` | Mark the open thread as unread, or read again |
-| `H` or `⌘K` | Snooze menu |
+| `⌫`, `⌦` or `⌘⌫` | Move to trash |
+| `Z` or `⌘Z` | Undo the last archive, move or trash (an Undo pill also appears for a few seconds) |
+| `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
 | `V` | Switch between the reader view and the email's original formatting |
-| `C` / `R` | Compose a new message / reply to the open thread |
-| `⌘↵` | Send (in the composer) |
-| `⌘⇧↵` | Send later: opens its menu of times and Pick a date (in the composer) |
-| `⌘⇧A` | Attach files (in the composer) |
-| `⌘⇧S` | Send the open scheduled message now (in Scheduled); there `H` changes its time and `⌫` cancels its schedule |
-| `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
-| `⌘⇧F` | Full-page composer on or off |
-| `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the composer) |
-| `⌫` or `⌘⌫` | Move to trash |
-| `⌘⇧L` | Toggle light and dark |
-| `⌘B` | Show or hide the sidebar (hidden, it floats in when the pointer reaches the window's left edge) |
-| `⌘⇧B` | Show or hide the message list (drag its right edge to resize it) |
-| `⌘[` / `⌘]` | Back / forward through opened threads |
-| `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
-| `⌘R` or pull the list down | Check for mail |
-| `⌘P` / `⌘⇧P` | Print the conversation / the message you're reading |
+| `↵` | Read the open thread in full view |
+| `esc` | Back to the list |
 | Right-click a thread | Mark read or unread, star, mark done, trash, report spam, open in Gmail |
 
+## Write
+
+| Key | Action |
+| --- | --- |
+| `C` or `⌘N` | New message |
+| `R` / `A` | Reply / reply all to the open thread |
+| `F` | Forward the open thread |
+| `⌘↵` | Send (in the composer) |
+| `⇧⌘↵` | Send later: opens its menu of times and Pick a date (in the composer) |
+| `⌘S` | Save the draft now (in the composer; drafts also save themselves) |
+| `⇧⌘A` | Attach files (in the composer) |
+| `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
+| `⇧⌘F` | Full-page composer on or off |
+| `⌘B` / `⌘I` / `⌘U` | Bold / italic / underline (in the message) |
+| `⌘K` | Add a link (in the message) |
+| `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the message) |
+| `⌘Z` | Undo send, for six seconds after Send |
+| `⇧⌘S` | Send the open scheduled message now (in Scheduled); there `H` changes its time and `⌫` cancels its schedule |
+
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
-`esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` and `esc`.
+`esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` or `Space`,
+and `esc`.
 
-### Snooze and Send later
+## Window
 
-The Snooze menu (`H`) and Send later's (`⌘⇧↵`) work start to finish without the mouse.
+| Key | Action |
+| --- | --- |
+| `⌘B` | Show or hide the sidebar (hidden, it floats in when the pointer reaches the window's left edge) |
+| `⇧⌘B` | Show or hide the message list (drag its right edge to resize it) |
+| `⌘R` or pull the list down | Check for mail |
+| `⇧⌘L` | Switch light and dark |
+| `⌘P` / `⇧⌘P` | Print the conversation / the message you're reading |
+| `⌘,` | Settings |
+| `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
+| `⌘M` | Minimise |
+| `⌘H` | Hide Nimbra |
+| `?` | Every shortcut on one sheet (`←` `→` or `1` to `4` switch its tabs, `esc` or `?` closes it) |
+
+## Always the same
+
+These keys can't be changed, and no shortcut can take them.
+
+| Key | Action |
+| --- | --- |
+| `⌘Q` | Quit |
+| `⌘C` | Copy the text selected in a message |
+| `⌘=` (or `⌘+`) / `⌘-` / `⌘0` | Zoom in / out / actual size |
+| `esc` | Close a menu or sheet, or go back |
+| `⌘1` … `⌘9` | Switch account |
+| `→` | In the sidebar: open the row the keys are on |
+| `⌥⌘H` | Hide others |
+| `⌥⇧⌘I` | Report a problem |
+
+## Snooze and Send later
+
+The Snooze menu (`H`) and Send later's (`⇧⌘↵`) work start to finish without the mouse.
 
 | Where | Key | What it does |
 | --- | --- | --- |
