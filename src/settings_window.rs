@@ -1564,27 +1564,86 @@ impl SettingsWindow {
     }
 
     /// Where sender pictures come from: one row per source, each with its switch, in the
-    /// order they are asked.
+    /// order they are asked (dragged to change it).
     fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let sources = self.owner.read(cx).settings.avatar_sources.clone();
+        let count = sources.len();
         sources
             .iter()
             .enumerate()
             .filter_map(|(i, setting)| {
                 let source = nimbra_core::avatars::Source::from_id(&setting.id)?;
                 let (label, detail) = source_words(source);
-                let flip = setting.id.clone();
-                let control = switch(t, setting.enabled)
-                    .id(("picture-source", i))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let flip = flip.clone();
-                        this.owner.update(cx, |n, cx| {
-                            let sources =
-                                super::pictures::flipped(&n.settings.avatar_sources, &flip);
-                            n.set_avatar_sources(sources, cx);
-                        });
-                    }));
-                Some(row(t, label, detail, control).into_any_element())
+                let id = setting.id.clone();
+                let flip = id.clone();
+                let dragged = DraggedSource {
+                    id: id.clone(),
+                    label,
+                    dark: t.dark,
+                    grabbed_at: px(0.),
+                };
+                let hover = t.hover;
+                let control = div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(10.))
+                    .child(
+                        switch(t, setting.enabled)
+                            .id(("picture-source", i))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let flip = flip.clone();
+                                this.owner.update(cx, |n, cx| {
+                                    let sources =
+                                        super::pictures::flipped(&n.settings.avatar_sources, &flip);
+                                    n.set_avatar_sources(sources, cx);
+                                });
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(("picture-source-grip", i))
+                            .flex_none()
+                            .p(dp(6.))
+                            .rounded(dp(6.))
+                            .cursor(gpui::CursorStyle::OpenHand)
+                            .tooltip(tip(t.dark, "Drag to reorder", ""))
+                            .child(icon("grip", 16., t.text3)),
+                    );
+                Some(
+                    div()
+                        .id(("picture-source-row", i))
+                        .w_full()
+                        // Highlighted while another is dragged over it, rounded like the card
+                        // (14, inside its border) where it is the card's top or bottom.
+                        .when(i == 0, |d| d.rounded_t(dp(13.)))
+                        .when(i + 1 == count, |d| d.rounded_b(dp(13.)))
+                        .child(row(t, label, detail, control))
+                        .on_drag(dragged, |dragged, grabbed, window, cx| {
+                            window.defer(cx, |window, cx| {
+                                cx.set_active_drag_cursor_style(
+                                    gpui::CursorStyle::ClosedHand,
+                                    window,
+                                );
+                            });
+                            cx.new(|_| DraggedSource {
+                                grabbed_at: grabbed.x,
+                                ..dragged.clone()
+                            })
+                        })
+                        .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
+                        .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
+                            let id = dragged.id.clone();
+                            this.owner.update(cx, |n, cx| {
+                                let sources =
+                                    super::pictures::moved(&n.settings.avatar_sources, &id, i);
+                                if sources != n.settings.avatar_sources {
+                                    n.set_avatar_sources(sources, cx);
+                                }
+                            });
+                        }))
+                        .into_any_element(),
+                )
             })
             .collect()
     }
@@ -3718,6 +3777,52 @@ fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static
             "Website Icons",
             "From the sender's company website, which sees your IP address",
         ),
+    }
+}
+
+/// A source of profile pictures being dragged to another place in Settings › Appearance,
+/// and what follows the pointer meanwhile.
+#[derive(Clone)]
+struct DraggedSource {
+    id: String,
+    label: &'static str,
+    dark: bool,
+    /// How far into the row it was picked up (often at the grip, its far end): the card
+    /// ends there, its own grip under the pointer, instead of at the row's start.
+    grabbed_at: gpui::Pixels,
+}
+
+impl Render for DraggedSource {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let t = if self.dark {
+            Theme::dark()
+        } else {
+            Theme::light()
+        };
+        div()
+            .flex()
+            .justify_end()
+            .w((self.grabbed_at + px(20.)).max(px(220.)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(10.))
+                    .px(dp(12.))
+                    .py(dp(8.))
+                    .rounded(dp(10.))
+                    .bg(t.raised)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
+                    .font_family(crate::theme::SANS)
+                    .text_size(dp(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.text)
+                    .cursor(gpui::CursorStyle::ClosedHand)
+                    .child(self.label)
+                    .child(icon("grip", 16., t.text3)),
+            )
     }
 }
 
