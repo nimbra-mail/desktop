@@ -93,6 +93,11 @@ pub(super) struct Composer {
     pub(super) reply_home: Option<(String, String)>,
     /// The Gmail draft being edited, if this message was saved or opened from Drafts.
     pub(super) draft_id: Option<String>,
+    /// The user decided to keep this as a draft: opened from Drafts, or saved with Save
+    /// draft (the button, the close question or ⌘S). Closing it then saves without asking;
+    /// a draft is deleted with its Delete or Discard buttons. A new message that was only
+    /// saved in the background (typing paused) has not been decided on, and still asks.
+    pub(super) keep_draft: bool,
     /// The thread its row has in Drafts, to show its edits there at once when it is saved;
     /// `listed_new`: a row made up for it until Drafts is listed again (a new draft).
     pub(super) listed_as: Option<String>,
@@ -451,6 +456,7 @@ impl Nimbra {
             size: (720., 520.),
             grab: None,
             draft_id: None,
+            keep_draft: false,
             listed_as: None,
             listed_new: false,
             // A new message is from the account shown; an answer from its message's.
@@ -1178,6 +1184,10 @@ impl Nimbra {
             }
         };
         self.unpark(serial, cx);
+        // Its row in Drafts was opened: a draft the user kept.
+        if let Some(composer) = &mut self.compose {
+            composer.keep_draft = true;
+        }
         if in_window && self.compose.is_some() {
             self.detach_compose(cx);
         }
@@ -1516,6 +1526,8 @@ impl Nimbra {
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        // Opened from Drafts: the user kept it there.
+        composer.keep_draft = true;
         if account.is_some() {
             composer.account = account;
         }
@@ -1598,6 +1610,9 @@ impl Nimbra {
     /// Saves the composer's contents to Gmail's Drafts without sending anything.
     /// ⌘S: saves the draft now.
     pub(super) fn save_draft(&mut self, cx: &mut Context<Self>) {
+        if let Some(composer) = &mut self.compose {
+            composer.keep_draft = true;
+        }
         if let Some(serial) = self.compose.as_ref().map(|c| c.serial) {
             self.save_composer(serial, true, cx);
         }
@@ -1898,6 +1913,10 @@ impl Nimbra {
             }
             self.compose_ask = false;
             self.pending_focus = Some(self.editor_focus.clone());
+        } else if composer.keep_draft {
+            // A draft the user already chose to keep: closing saves it, no question.
+            self.close_compose(cx);
+            return;
         } else if composer.has_content(cx) {
             self.compose_ask = true;
             if let Some(composer) = &mut self.compose {
@@ -1920,6 +1939,11 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> bool {
         let here = self.compose.is_some() && self.compose_host == Some(window);
+        if here && self.compose.as_ref().is_some_and(|c| c.keep_draft) {
+            // Kept as a draft already: saved as the window closes, no question.
+            self.close_compose(cx);
+            return true;
+        }
         if here && self.compose.as_ref().is_some_and(|c| c.has_content(cx)) {
             if !self.compose_ask {
                 self.compose_ask = true;
@@ -1939,6 +1963,9 @@ impl Nimbra {
     fn answer_close_compose(&mut self, save: bool, cx: &mut Context<Self>) {
         self.compose_ask = false;
         if save {
+            if let Some(composer) = &mut self.compose {
+                composer.keep_draft = true;
+            }
             self.close_compose(cx);
         } else {
             self.discard_compose(cx);

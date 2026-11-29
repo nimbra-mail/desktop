@@ -11,6 +11,7 @@
 - **See all results.** When a search finds more than the search panel shows, its last row says how many there are, "See all N results" ("about N" when the server can only estimate), and opens them all.
 
 ### Changed
+- **A kept draft closes without asking.** Closing a draft you opened from Drafts, or one you already saved, saves it as it is, without asking to save or discard again. A new message you never chose to keep still asks; a draft is deleted with its Discard button or from Drafts.
 - **Settings, tidied.** Apple Contacts is in Privacy & Security, Update automatically in General and Mark as read in Reading; keeping and clearing mail on this Mac sit together under Mail on this Mac. The default account is now Settings › Composing › Send new messages from, in place of Default and Make default in Accounts, an account's picture is changed by clicking it, and accounts are switched from the sidebar only.
 
 ### Fixed
