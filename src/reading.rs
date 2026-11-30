@@ -975,16 +975,32 @@ impl Nimbra {
     ) -> Div {
         selectable.layouts.borrow_mut().push((id, layout.clone()));
         let place = selectable.place.clone();
-        div().cursor(gpui::CursorStyle::IBeam).on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                let offset = layout
-                    .index_for_position(event.position)
-                    .unwrap_or_else(|nearest| nearest);
-                let point = super::selection::Point { block: id, offset };
-                this.select_from(place.clone(), point, event.modifiers.shift, cx);
-            }),
-        )
+        let (right, menu_place) = (layout.clone(), place.clone());
+        div()
+            .cursor(gpui::CursorStyle::IBeam)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    let offset = layout
+                        .index_for_position(event.position)
+                        .unwrap_or_else(|nearest| nearest);
+                    let point = super::selection::Point { block: id, offset };
+                    this.select_from(place.clone(), point, event.modifiers.shift, cx);
+                }),
+            )
+            // Right-click: a menu with Copy, for what is picked (or the word there).
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let offset = right
+                        .index_for_position(event.position)
+                        .unwrap_or_else(|nearest| nearest);
+                    let at = (from_screen(event.position.x), from_screen(event.position.y));
+                    let text = right.text();
+                    this.copy_menu_at(menu_place.clone(), id, &text, offset, at, window, cx);
+                    cx.stop_propagation();
+                }),
+            )
     }
 
     fn block(

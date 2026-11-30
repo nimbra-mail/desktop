@@ -23,6 +23,24 @@ fn order(block: usize) -> usize {
     }
 }
 
+/// The word around byte `offset` of `text` (letters, digits, and the marks inside a word
+/// such as an apostrophe), as a right-click picks it; empty on a space or punctuation.
+pub(super) fn word_at(text: &str, offset: usize) -> Range<usize> {
+    let offset = offset.min(text.len());
+    let in_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || c == '’';
+    let start = text[..offset]
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| in_word(*c))
+        .last()
+        .map_or(offset, |(i, _)| i);
+    let end = text[offset..]
+        .char_indices()
+        .find(|(_, c)| !in_word(*c))
+        .map_or(text.len(), |(i, _)| offset + i);
+    start..end
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Point {
     pub(super) block: usize,
@@ -212,6 +230,67 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// A right-click on a block's text, at `offset` of `text`: what was picked stays when
+    /// the click is on it, else the word under the pointer is picked, as macOS does. Then
+    /// the Copy menu opens there, when there is something to copy.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn copy_menu_at(
+        &mut self,
+        place: Place,
+        block: usize,
+        text: &str,
+        offset: usize,
+        at: (f32, f32),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let on_picked = self
+            .selection_in(&place)
+            .and_then(|s| s.in_block(block, text.len()))
+            .is_some_and(|range| !range.is_empty() && range.start <= offset && offset <= range.end);
+        if !on_picked {
+            let word = word_at(text, offset);
+            if word.is_empty() {
+                return;
+            }
+            self.reader_selection = Some(ReaderSelection {
+                place: place.clone(),
+                anchor: Point {
+                    block,
+                    offset: word.start,
+                },
+                head: Point {
+                    block,
+                    offset: word.end,
+                },
+                dragging: false,
+            });
+        }
+        self.menu_at = at;
+        self.menu_dismissed = None;
+        self.copy_from = Some((place, window.window_handle()));
+        self.toggle_menu(Menu::Copy, window, cx);
+        cx.notify();
+    }
+
+    /// Copy from the right-click menu: as ⌘C in the reader it was opened in.
+    pub(super) fn copy_picked(
+        &mut self,
+        place: Place,
+        window: gpui::AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) {
+        match place {
+            Place::Main(_) => self.copy_reader_selection(cx),
+            // That window reads the app for its mail: after this update.
+            Place::Window(_) => cx.defer(move |cx| {
+                if let Some(handle) = window.downcast::<MessageWindow>() {
+                    handle.update(cx, |view, _, cx| view.copy(cx)).ok();
+                }
+            }),
+        }
+    }
+
     /// The mouse moved over a block's text while dragging.
     pub(super) fn select_to(&mut self, point: Point, cx: &mut Context<Self>) {
         if let Some(selection) = &mut self.reader_selection
@@ -327,6 +406,19 @@ mod tests {
             font_weight: Some(FontWeight::BOLD),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_right_click_picks_the_word_under_it() {
+        let text = "Q4 launch plan, it’s final";
+        assert_eq!(&text[word_at(text, 5)], "launch");
+        // At either edge of a word, and in one with an apostrophe.
+        assert_eq!(&text[word_at(text, 3)], "launch");
+        assert_eq!(&text[word_at(text, 9)], "launch");
+        assert_eq!(&text[word_at(text, 17)], "it’s");
+        // On punctuation between words: nothing.
+        assert_eq!(word_at(text, 15), 15..15);
+        assert_eq!(&text[word_at(text, 100)], "final");
     }
 
     #[test]

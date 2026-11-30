@@ -859,6 +859,8 @@ pub struct Nimbra {
     /// The menu a click outside just closed, and when. Lets a click on the menu's own
     /// button close it instead of closing and instantly reopening it.
     menu_dismissed: Option<(Menu, std::time::Instant)>,
+    /// The reader a right-click opened the Copy menu in, and its window.
+    copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -1324,6 +1326,7 @@ impl Nimbra {
             frame: None,
             menu: None,
             menu_dismissed: None,
+            copy_from: None,
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             original: false,
