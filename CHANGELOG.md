@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Choose the app icon.** Settings › Appearance has an App Icon section with eleven icons beside the default: Daybreak, Borealis, Ember, Tide, Graphite, Paper, Full Moon, Synthwave, Sakura, Spectrum and Luxe. The one you pick shows in the Dock right away and stays there, also while Nimbra is closed.
+
 ### Fixed
 - **Typing always reaches the field you click.** After you clicked inside an email and then moved on (to another conversation, or to an empty inbox), the keyboard could stay with that email, out of sight: a new message's To field showed its cursor but took no typing. The email now gives the keyboard back as soon as it leaves the screen.
 

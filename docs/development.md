@@ -104,6 +104,10 @@ Render a preview from the command line (`--rendition` takes `Default`, `Dark`, `
 
 Settings › About shows `assets/app-icon.png` in light mode and `assets/app-icon-dark.png` in dark mode, and the README shows `.github/assets/icon-light.png` and `icon-dark.png`. After changing the icon, render them again with the command above (`--rendition Default` for the light ones, `--rendition Dark` for the dark ones; 192 px for the app, 256 px for the README).
 
+### Alternate icons
+
+Settings › Appearance › App Icon offers eleven alternates beside the default (`src/app_icon.rs`). Each is an Icon Composer document, `assets/app-icons/<key>.icon`, made from the default's layers in the theme's colours, and rendered to `assets/app-icons/<key>.png` (512 px, the icon 412 px in the middle, the Dock's margin around it). After changing a theme in `scripts/app-icons.py`, run it again; it needs Xcode's Icon Composer and ImageMagick. The themes are designed in Figma (🎨 Brand · App icon › Alternate app icons). A picked icon is set as the Dock icon while the app runs. While it is closed, the Dock tile plug-in (`macos/DockTile`, built into `Contents/PlugIns` by `scripts/bundle-macos.sh` and signed before the app) shows it: it reads the choice from the app's preferences (`DockIcon`) and the picture from `Contents/Resources/AppIcons`, and the app tells it of a change with a distributed notification. Finder still shows the bundle's own icon. A Dock that ran before the plug-in was installed may need `killall Dock` to load it.
+
 ## Live tests
 
 The IMAP and SMTP code, in [nimbra-core](https://github.com/nimbra-mail/core), has live tests against local Dovecot and Mailpit servers (OrbStack or Docker); its `docs/testing.md` has the setup.

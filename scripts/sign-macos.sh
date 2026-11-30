@@ -62,5 +62,15 @@ case "$TARGET" in
   *.app) OPTIONS+=(--options runtime --entitlements "$ENTITLEMENTS") ;;
 esac
 case "$IDENTITY" in "Developer ID Application"*) OPTIONS+=(--timestamp) ;; esac
+# Code inside the app is signed first, on its own (the app's signature seals it as it is):
+# the Dock tile plug-in, with the hardened runtime and no entitlements.
+if [[ "$TARGET" == *.app ]] && [ -d "$TARGET/Contents/PlugIns" ]; then
+  NESTED=(--options runtime)
+  case "$IDENTITY" in "Developer ID Application"*) NESTED+=(--timestamp) ;; esac
+  for PLUGIN in "$TARGET"/Contents/PlugIns/*.docktileplugin; do
+    [ -d "$PLUGIN" ] || continue
+    codesign --force "${NESTED[@]}" --sign "$IDENTITY" --identifier com.riangle.nimbra.docktile "$PLUGIN"
+  done
+fi
 codesign --force ${OPTIONS[@]+"${OPTIONS[@]}"} --sign "$IDENTITY" --identifier com.riangle.nimbra "$TARGET"
 echo "Signed $TARGET as: $IDENTITY"

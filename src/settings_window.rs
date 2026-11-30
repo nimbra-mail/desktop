@@ -1745,12 +1745,88 @@ impl SettingsWindow {
             |n| n.settings.subject_own_line = !n.settings.subject_own_line,
         );
         let pictures = self.profile_pictures(t, cx);
+        let icons = self.app_icons(t, cx);
         vec![
             group(t, Some("Theme"), vec![tiles]),
             group(t, None, vec![zoom_row, size_row]),
+            group(t, Some("App Icon"), vec![icons]),
             group(t, None, vec![order_row, lines_row]),
             group(t, Some("Profile Pictures"), pictures),
         ]
+    }
+
+    /// Settings › Appearance › App Icon: the icons to pick from, six to a row, the one in
+    /// the Dock ringed. A pick shows in the Dock at once (`app_icon::choose`).
+    fn app_icons(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let current = crate::app_icon::current();
+        // A tile's width: a card row's room (`self.room`, the grid has a row's padding),
+        // shared by six with the gaps between them. The name gets it as a definite width,
+        // which GPUI's truncating needs (it keeps the size a line first measured at).
+        const PER_ROW: usize = 6;
+        const GAP: f32 = 12.;
+        let name_width = ((self.room - GAP * (PER_ROW - 1) as f32) / PER_ROW as f32).max(24.);
+        let tile = |at: usize, choice: &'static crate::app_icon::Choice| {
+            let on = choice.key == current;
+            let picture = gpui::img(choice.thumbnail(t.dark)).size(dp(crate::app_icon::THUMB));
+            let hover = t.hover;
+            div()
+                .id(("app-icon", at))
+                .flex_1()
+                .min_w(dp(0.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(dp(6.))
+                .cursor_pointer()
+                .child(
+                    div()
+                        .flex_none()
+                        .p(dp(2.))
+                        .rounded(dp(16.))
+                        .border_2()
+                        .border_color(if on {
+                            t.violet
+                        } else {
+                            gpui::transparent_black()
+                        })
+                        .when(!on, |d| d.hover(move |s| s.bg(hover)))
+                        .child(picture),
+                )
+                // One line, whatever the width: a name that does not fit ends in "…".
+                .child(
+                    div()
+                        .w(dp(name_width))
+                        .truncate()
+                        .text_center()
+                        .text_size(dp(12.))
+                        .text_color(if on { t.text } else { t.text2 })
+                        .when(on, |d| d.font_weight(FontWeight::MEDIUM))
+                        .child(choice.name),
+                )
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::app_icon::choose(choice.key);
+                    cx.notify();
+                }))
+        };
+        let choices = &crate::app_icon::CHOICES;
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(14.))
+            .p(dp(16.))
+            .children(choices.chunks(PER_ROW).enumerate().map(|(r, chunk)| {
+                div().flex().gap(dp(GAP)).children(
+                    chunk
+                        .iter()
+                        .enumerate()
+                        .map(|(i, choice)| tile(r * PER_ROW + i, choice)),
+                )
+            }))
+            .child(meta(
+                "Shown in the Dock, also while Nimbra is closed.".to_string(),
+                t.text3,
+            ))
+            .into_any_element()
     }
 
     /// Settings › Privacy & Security › Contacts: Apple Contacts, off until turned on (turning

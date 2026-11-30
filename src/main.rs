@@ -2,6 +2,7 @@
 
 mod about;
 mod app;
+mod app_icon;
 mod arrival;
 mod autohide;
 mod blur;
@@ -491,6 +492,8 @@ fn main() {
     app.on_open_urls(|urls| integration::post(integration::Event::OpenUrls(urls)));
     app.run(|cx: &mut App| {
         integration::install();
+        // The icon picked in Settings, back on the Dock.
+        app_icon::restore();
         app::install_system_actions(cx);
         cx.text_system()
             .add_fonts(vec![
