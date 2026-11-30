@@ -74,6 +74,9 @@ mod mailbox;
 
 #[path = "kept.rs"]
 mod kept;
+// A rate limit before anything loaded, and a new account's first download.
+#[path = "first_sync.rs"]
+mod first_sync;
 
 #[path = "attachment_flags.rs"]
 mod attachment_flags;
@@ -632,6 +635,13 @@ pub struct Nimbra {
     /// This run is the first of a new version: the sidebar links to its release notes
     /// until dismissed.
     just_updated: Option<String>,
+    /// The first load was refused for now (a rate limit): quiet tries so far, and when
+    /// the first and the last of them were (`first_sync.rs`).
+    busy_tries: u32,
+    busy_since: Option<(std::time::Instant, std::time::Instant)>,
+    /// An account just added whose mail is coming down for the first time: the sidebar
+    /// says so until it is done or dismissed.
+    first_sync: Option<String>,
     /// A check for a new version is running (from the menu, Settings or the timer).
     update_checking: bool,
     /// How far the new version has got while it downloads and is checked (`update.rs`).
@@ -1186,6 +1196,9 @@ impl Nimbra {
             update_ready: crate::update::staged(),
             restart_for_update: false,
             just_updated: None,
+            busy_tries: 0,
+            busy_since: None,
+            first_sync: None,
             update_checking: false,
             update_progress: None,
             update_window: None,
@@ -2377,10 +2390,14 @@ impl Nimbra {
             } else {
                 "Your Google sign-in expired. Connect again to continue.".into()
             });
+        // A rate limit before anything loaded: keep loading, and try again by itself.
+        } else if self.wait_out_busy(&error, cx) {
+            return;
         // An error is no reason to hide a mailbox known to be empty.
         } else if self.mails.is_empty() && self.status != Status::Ready {
             self.status = Status::Failed(error.to_string().into());
-        } else {
+        // A rate limit while mail is shown: what asked is tried again later, quietly.
+        } else if !kept::is_busy(&error) {
             self.notice = Some(error.to_string().into());
         }
         cx.notify();
@@ -2792,7 +2809,9 @@ impl Nimbra {
             }
             _ => (
                 "Fetching your inbox",
-                "This takes a few seconds.".into(),
+                self.busy_note()
+                    .unwrap_or("This takes a few seconds.")
+                    .into(),
                 None,
             ),
         };
@@ -3110,9 +3129,12 @@ impl Nimbra {
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
         // window for a moment, and the card would close under the pointer, then reopen.
+        // An update first; else a new account's first sync.
         let shown = self
             .update_progress
             .clone()
+            .map(menus::Pill::Update)
+            .or_else(|| self.first_sync_pill())
             .filter(|_| crate::integration::app_is_active());
         // As big as the notice it turns into once the update is ready, so that notice takes
         // its place exactly.
@@ -3120,7 +3142,11 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = system_events::update_notice(&p.version);
+            let ready = match p {
+                menus::Pill::Update(p) => system_events::update_notice(&p.version),
+                // As wide as an update's: the same card in the same place.
+                menus::Pill::FirstSync { .. } => system_events::update_notice("0.0.00"),
+            };
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
                 frame: self.popup_frame(window.bounds()),

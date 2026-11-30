@@ -563,12 +563,15 @@ impl Nimbra {
                 entry.servers = Some(servers.clone());
                 entry.oauth = oauth;
             }
-            None => self.settings.accounts.push(crate::settings::AccountRef {
-                id: id.clone(),
-                email: email.clone(),
-                servers: Some(servers.clone()),
-                oauth,
-            }),
+            None => {
+                self.settings.accounts.push(crate::settings::AccountRef {
+                    id: id.clone(),
+                    email: email.clone(),
+                    servers: Some(servers.clone()),
+                    oauth,
+                });
+                self.start_first_sync(&id, cx);
+            }
         }
         self.settings.active = id.clone();
         self.save_settings(cx);

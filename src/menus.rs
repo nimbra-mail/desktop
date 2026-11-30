@@ -287,14 +287,39 @@ pub(super) struct UpdatePlace {
     pub(super) size: (f32, f32),
 }
 
-/// A new version on its way in: what is happening and a bar, at the bottom of the window
-/// until it is ready (see `Nimbra::sync_update_window`).
+/// What the card at the bottom of the window shows: a new version on its way in, or an
+/// account's mail coming down for the first time (`first_sync.rs`).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Pill {
+    Update(crate::update::Progress),
+    /// The service's name ("Gmail"), and the conversations kept so far.
+    FirstSync {
+        service: &'static str,
+        threads: u64,
+    },
+}
+
+impl Pill {
+    /// The same kind of thing at the same stage (only its amount moved on).
+    fn same_stage(&self, other: &Pill) -> bool {
+        match (self, other) {
+            (Pill::Update(a), Pill::Update(b)) => {
+                std::mem::discriminant(&a.stage) == std::mem::discriminant(&b.stage)
+            }
+            (Pill::FirstSync { .. }, Pill::FirstSync { .. }) => true,
+            _ => false,
+        }
+    }
+}
+
+/// A new version on its way in, or a first sync: what is happening and a bar, at the
+/// bottom of the window until it is done (see `Nimbra::sync_update_window`).
 pub(super) struct UpdatePill {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
-    pub(super) progress: crate::update::Progress,
+    pub(super) progress: Pill,
     pub(super) dark: bool,
     /// What it said before it moved on to another stage, fading out over it (`show`).
-    pub(super) previous: Option<crate::update::Progress>,
+    pub(super) previous: Option<Pill>,
     /// How many times it moved on, so each fade is an animation of its own.
     pub(super) changes: u64,
     /// When it opened: the checking bar moves by this clock, so it carries on unbroken
@@ -306,11 +331,7 @@ pub(super) struct UpdatePill {
 const UPDATE_FADE: Duration = Duration::from_millis(240);
 
 impl UpdatePill {
-    pub(super) fn new(
-        owner: gpui::WeakEntity<Nimbra>,
-        progress: crate::update::Progress,
-        dark: bool,
-    ) -> Self {
+    pub(super) fn new(owner: gpui::WeakEntity<Nimbra>, progress: Pill, dark: bool) -> Self {
         Self {
             owner,
             progress,
@@ -323,9 +344,8 @@ impl UpdatePill {
 
     /// Shows `progress`. Moving on to another stage (checking to up to date, downloading
     /// to ready), what it said fades out over the new one; a download only counts up.
-    pub(super) fn show(&mut self, progress: crate::update::Progress, cx: &mut Context<Self>) {
-        let moved_on =
-            std::mem::discriminant(&progress.stage) != std::mem::discriminant(&self.progress.stage);
+    pub(super) fn show(&mut self, progress: Pill, cx: &mut Context<Self>) {
+        let moved_on = !progress.same_stage(&self.progress);
         if moved_on {
             self.previous = Some(std::mem::replace(&mut self.progress, progress));
             self.changes += 1;
@@ -374,18 +394,31 @@ impl Render for UpdatePill {
 }
 
 impl UpdatePill {
-    /// The card as it is at `progress`.
-    fn card(
-        &self,
-        progress: &crate::update::Progress,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    /// The card as it is at `pill`.
+    fn card(&self, pill: &Pill, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         use crate::update::Stage;
         let t = if self.dark {
             Theme::dark()
         } else {
             Theme::light()
+        };
+        // A first sync has no end it knows: the bar goes back and forth as a check does.
+        let progress = match pill {
+            Pill::Update(progress) => progress,
+            Pill::FirstSync { service, threads } => {
+                let amount = match threads {
+                    0 => String::new(),
+                    1 => "1 conversation".to_string(),
+                    n => format!("{n} conversations"),
+                };
+                return self.bar_card(
+                    &t,
+                    format!("Loading {service} for the first time…"),
+                    amount,
+                    None,
+                    window,
+                );
+            }
         };
         let version = &progress.version;
         let frame = div()
@@ -494,9 +527,37 @@ impl UpdatePill {
                 (format!("Checking Nimbra {version}…"), String::new())
             }
         };
-        let fraction = progress.fraction().unwrap_or(0.);
-        // Checking has no amount yet: a short piece of the bar goes back and forth.
-        let bar = if progress.stage == Stage::Checking {
+        let fraction =
+            (progress.stage != Stage::Checking).then(|| progress.fraction().unwrap_or(0.));
+        self.bar_card(&t, label, amount, fraction, window)
+    }
+
+    /// The card with what is happening, an amount, and a bar: `fraction` of the way, or
+    /// none known (a short piece of it goes back and forth).
+    fn bar_card(
+        &self,
+        t: &Theme,
+        label: String,
+        amount: String,
+        fraction: Option<f32>,
+        window: &mut Window,
+    ) -> AnyElement {
+        let frame = div()
+            .size_full()
+            .p(dp(MENU_MARGIN))
+            .font_family(crate::theme::SANS)
+            .text_size(dp(13.))
+            .line_height(dp(18.))
+            .text_color(t.text);
+        let card = div()
+            .size_full()
+            .flex()
+            .rounded(dp(12.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border_strong)
+            .shadow(vec![popup_shadow(t)]);
+        let bar = if fraction.is_none() {
             const ROUND: f32 = 1.1;
             let delta = (self.opened.elapsed().as_secs_f32() % ROUND) / ROUND;
             // There and back: 0 → 1 → 0 over one round, easing at each end.
@@ -514,7 +575,7 @@ impl UpdatePill {
         } else {
             div()
                 .h_full()
-                .w(gpui::relative(fraction))
+                .w(gpui::relative(fraction.unwrap_or(0.)))
                 .rounded_full()
                 .bg(crate::ui::primary_fill(0.))
                 .into_any_element()
@@ -1756,7 +1817,7 @@ impl Nimbra {
     /// again when the main window moves or changes look, and otherwise only redrawn.
     pub(super) fn sync_update_window(
         &mut self,
-        progress: Option<crate::update::Progress>,
+        progress: Option<Pill>,
         placed: Option<UpdatePlace>,
         cx: &mut Context<Self>,
     ) {
@@ -1825,8 +1886,9 @@ impl Nimbra {
     /// update's progress. Not at all once the update is done: its notice then takes the
     /// progress's place while that window is still on its way out.
     fn update_lift(&self) -> f32 {
-        match (&self.update_progress, &self.update_window_for) {
-            (Some(_), Some(place)) if self.update_window.is_some() => place.size.1 + 10.,
+        let shows = self.update_progress.is_some() || self.first_sync_pill().is_some();
+        match (shows, &self.update_window_for) {
+            (true, Some(place)) if self.update_window.is_some() => place.size.1 + 10.,
             _ => 0.,
         }
     }

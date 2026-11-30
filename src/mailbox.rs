@@ -2296,7 +2296,7 @@ impl Nimbra {
                 false
             } else if busy {
                 self.check_failures += 1;
-                let quiet = kept::quiet_failure(shown, true, self.check_failures);
+                let quiet = kept::quiet_failure(true);
                 if !quiet {
                     self.check_failures = 0;
                 }

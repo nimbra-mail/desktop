@@ -1,5 +1,13 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **Loading Gmail for the first time.** After you add an account, the card at the bottom of the window (the one updates use) says Nimbra is loading your mail for the first time, with a bar and how many conversations are in so far, until the download is done.
+
+### Fixed
+- **No error when Gmail asks Nimbra to slow down.** Gmail limits how fast an app may ask for mail, and right after signing in Nimbra could pass that limit and show "Something went wrong". Now the inbox keeps loading and tries again by itself, waiting longer each time; after a while it says Gmail asked it to slow down, without asking anything of you.
+
 ## [0.1.18] - 2026-11-30
 
 ### Added

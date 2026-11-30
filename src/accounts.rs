@@ -767,12 +767,15 @@ impl Nimbra {
         match self.settings.accounts.iter_mut().find(|a| a.id == id) {
             Some(entry) if entry.email == email => return,
             Some(entry) => entry.email = email.to_string(),
-            None => self.settings.accounts.push(crate::settings::AccountRef {
-                id: id.clone(),
-                email: email.to_string(),
-                servers: None,
-                oauth: None,
-            }),
+            None => {
+                self.settings.accounts.push(crate::settings::AccountRef {
+                    id: id.clone(),
+                    email: email.to_string(),
+                    servers: None,
+                    oauth: None,
+                });
+                self.start_first_sync(&id, cx);
+            }
         }
         self.settings.active = id;
         self.save_settings(cx);

@@ -14,29 +14,17 @@ const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// A page of the store's rows asked for at once while scrolling.
 const KEPT_PAGE: usize = 50;
 
-/// A page that did not load is tried again quietly this many times before it says so:
-/// the server may only be asking to slow down for a moment.
-const PAGE_TRIES: u32 = 3;
-
-/// How long to wait before trying a page again after `failures` failed loads in a row,
-/// or `None` once it is time to say so: 2 s, then 4 s.
-pub(super) fn retry_after(failures: u32) -> Option<Duration> {
-    (failures > 0 && failures < PAGE_TRIES).then(|| Duration::from_secs(1 << failures))
-}
-
-/// Background checks in a row that the server asked to slow down: said only at this many.
-const CHECK_TRIES: u32 = 3;
-
 /// Whether the server asked to slow down (too many requests, or the quota used up), after
 /// the engine's own tries.
 pub(super) fn is_busy(error: &anyhow::Error) -> bool {
     error.is::<mail::RateLimited>()
 }
 
-/// Whether a check that failed with the server busy, the `failures`-th in a row, is
-/// kept quiet (tried again at the next check). One the user asked for always says.
-pub(super) fn quiet_failure(shown: bool, busy: bool, failures: u32) -> bool {
-    !shown && busy && failures < CHECK_TRIES
+/// Whether a failed check is kept quiet (tried again at the next check): whenever the
+/// server only asked to slow down, also for one the user asked for (Reload). A rate limit
+/// passes by itself; Nimbra waits it out rather than saying so.
+pub(super) fn quiet_failure(busy: bool) -> bool {
+    busy
 }
 
 /// Marks a next-page token as the store's cursor rather than a server's page token. A
@@ -272,12 +260,14 @@ impl Nimbra {
     }
 
     /// A page of the list did not load. When the server asked to slow down, it is tried
-    /// again quietly after a pause, a couple of times (a rate limit passes); only then is it
-    /// said, and the list stops asking. Any other failure is said at once.
+    /// again quietly after a pause, longer each time (a rate limit passes), and never said.
+    /// Any other failure is said at once.
     pub(super) fn page_failed(&mut self, view: View, error: anyhow::Error, cx: &mut Context<Self>) {
         let waits = is_busy(&error);
         self.page_failures += 1;
-        if waits && let Some(wait) = retry_after(self.page_failures) {
+        // A rate limit: tried again quietly, waiting longer each time, never said.
+        if waits {
+            let wait = first_sync::busy_wait(self.page_failures);
             // Never the error's text: it is the server's.
             eprintln!(
                 "nimbra: a page did not load; trying again in {} s",
@@ -306,12 +296,11 @@ impl Nimbra {
         self.fail(error, cx);
     }
 
-    /// A check failed. One running quietly in the background that the server asked to slow
-    /// down is tried again at the next check, without a word, until it has failed
-    /// `CHECK_TRIES` times in a row. A check the user asked for (Reload) says at once.
+    /// A check failed. One the server asked to slow down is tried again at the next check,
+    /// without a word. Any other failure is said.
     pub(super) fn check_failed(
         &mut self,
-        shown: bool,
+        _shown: bool,
         error: anyhow::Error,
         cx: &mut Context<Self>,
     ) {
@@ -319,7 +308,7 @@ impl Nimbra {
         if busy {
             self.check_failures += 1;
         }
-        if quiet_failure(shown, busy, self.check_failures) {
+        if quiet_failure(busy) {
             eprintln!("nimbra: the server asked to slow down; checking again next time");
             self.sync_owed = true;
             cx.notify();
@@ -794,22 +783,10 @@ mod tests {
     }
 
     #[test]
-    fn a_page_is_tried_again_quietly_twice_then_said() {
-        assert_eq!(retry_after(1), Some(Duration::from_secs(2)));
-        assert_eq!(retry_after(2), Some(Duration::from_secs(4)));
-        assert_eq!(retry_after(3), None);
-        assert_eq!(retry_after(0), None);
-    }
-
-    #[test]
-    fn a_busy_background_check_says_so_only_the_third_time() {
-        assert!(quiet_failure(false, true, 1));
-        assert!(quiet_failure(false, true, 2));
-        assert!(!quiet_failure(false, true, 3));
-        // Asked for (Reload): always said.
-        assert!(!quiet_failure(true, true, 1));
+    fn a_rate_limit_is_never_said() {
+        assert!(quiet_failure(true));
         // Any other failure: said, as before.
-        assert!(!quiet_failure(false, false, 1));
+        assert!(!quiet_failure(false));
         assert!(is_busy(&anyhow::Error::new(mail::RateLimited)));
         // The words alone are not the server asking to slow down.
         assert!(!is_busy(&anyhow::anyhow!("too many requests")));
