@@ -158,7 +158,6 @@ impl MessageWindow {
         mail
     }
 
-    /// The thread, fresh from the app when it still has it.
     /// ⌘C here: the text picked in this window's reader, or else the email's own selection.
     pub(super) fn copy(&mut self, cx: &mut Context<Self>) {
         let place = super::selection::Place::Window(self.key.clone());
@@ -172,6 +171,7 @@ impl MessageWindow {
         }
     }
 
+    /// The thread, fresh from the app when it still has it.
     fn mail(&mut self, cx: &App) -> Mail {
         let n = self.owner.read(cx);
         // Opened before the account's id was known (a first sign-in): it is the one shown.
