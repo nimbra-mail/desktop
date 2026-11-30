@@ -1327,6 +1327,8 @@ impl Nimbra {
                         })),
                 )
         });
+        // The account's name and address beside the avatar and the gear (see the row below).
+        let text_w = (self.side_w() - 2. * 12. - 2. * 6. - 28. - 2. * 10. - 30. - 1.).max(24.);
         // Settings stays at the bottom, whatever is scrolled above it.
         let footer = div()
             .flex_none()
@@ -1409,23 +1411,33 @@ impl Nimbra {
                                         .overflow_hidden()
                                         .child("Settings"),
                                 )
-                                .child(meta(
-                                    match (demo, self.settings.accounts.len()) {
-                                        (true, _) => "Work · 3 accounts".to_string(),
-                                        // The one account's address: nothing else here shows it.
-                                        (false, 0 | 1) if !self.account.is_empty() => {
-                                            short(&self.account, 22).to_string()
-                                        }
-                                        (false, 0 | 1) => "Gmail".to_string(),
-                                        // Several: the default account's address.
-                                        (false, n) => self
-                                            .settings
-                                            .default_email()
-                                            .map(|e| short(e, 22).to_string())
-                                            .unwrap_or_else(|| format!("{n} accounts")),
-                                    },
-                                    t.text3,
-                                )),
+                                // One line: an address too long for the sidebar ends in "…".
+                                // GPUI truncates at a width it knows when it lays the text out:
+                                // the sidebar's, less the footer's and the row's padding (12 and
+                                // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
+                                .child(
+                                    div().w(dp(text_w)).child(
+                                        meta(
+                                            match (demo, self.settings.accounts.len()) {
+                                                (true, _) => "Work · 3 accounts".to_string(),
+                                                // The one account's address: nothing else here shows it.
+                                                (false, 0 | 1) if !self.account.is_empty() => {
+                                                    short(&self.account, 22).to_string()
+                                                }
+                                                (false, 0 | 1) => "Gmail".to_string(),
+                                                // Several: the default account's address.
+                                                (false, n) => self
+                                                    .settings
+                                                    .default_email()
+                                                    .map(|e| short(e, 22).to_string())
+                                                    .unwrap_or_else(|| format!("{n} accounts")),
+                                            },
+                                            t.text3,
+                                        )
+                                        .min_w(dp(0.))
+                                        .truncate(),
+                                    ),
+                                ),
                         ),
                 )
                 .child(

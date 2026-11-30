@@ -7,6 +7,8 @@
 
 ### Fixed
 - **No error when Gmail asks Nimbra to slow down.** Gmail limits how fast an app may ask for mail, and right after signing in Nimbra could pass that limit and show "Something went wrong". Now the inbox keeps loading and tries again by itself, waiting longer each time; after a while it says Gmail asked it to slow down, without asking anything of you.
+- **Long addresses stay on one line in the sidebar.** The address under Settings ends in "…" when it doesn't fit, instead of breaking onto a second line.
+- **Restore and Not spam stay inside their banner.** In a narrow window the sentence wraps and the button keeps its place.
 
 ## [0.1.18] - 2026-11-30
 

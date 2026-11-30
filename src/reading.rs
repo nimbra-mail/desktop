@@ -3118,7 +3118,8 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.border)
                         .child(icon("trash", 15., t.text3))
-                        .child(div().flex_1().child(if self.own_servers() {
+                        // The sentence wraps; the button keeps its size and stays inside.
+                        .child(div().flex_1().min_w(dp(0.)).child(if self.own_servers() {
                             "In Trash. Your mail server may delete it after a while."
                         } else {
                             "In Trash. Gmail deletes it for good after 30 days."
@@ -3126,6 +3127,7 @@ impl Nimbra {
                         .child(
                             button(t, ButtonKind::Secondary, "Restore", None)
                                 .id("restore")
+                                .flex_none()
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let (key, account) = &restore;
@@ -3149,12 +3151,13 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.rose.opacity(0.4))
                         .child(icon("bell", 15., t.rose))
-                        .child(div().flex_1().child(
+                        .child(div().flex_1().min_w(dp(0.)).child(
                             "This message is in Spam. Be careful with its links and attachments.",
                         ))
                         .child(
                             button(t, ButtonKind::Secondary, "Not spam", None)
                                 .id("not-spam")
+                                .flex_none()
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let (key, account) = &not_spam;
