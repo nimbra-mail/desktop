@@ -8,10 +8,15 @@ use std::ops::Range;
 
 use super::*;
 
+/// The open email's subject, over all of its messages.
+pub(super) const SUBJECT: usize = usize::MAX;
+
 /// Ids of the latest message's blocks start at 0; an earlier message's at (k + 1) * 1000.
-/// On screen the latest comes last.
+/// On screen the latest comes last, and the subject (`SUBJECT`) first.
 fn order(block: usize) -> usize {
-    if block < 1000 {
+    if block == SUBJECT {
+        0
+    } else if block < 1000 {
         1_000_000 + block
     } else {
         block
@@ -288,8 +293,10 @@ impl Nimbra {
         let Some(selection) = self.selection_in(place) else {
             return;
         };
-        // Every block with its id, in the order they are on screen.
-        let mut blocks: Vec<(usize, &str)> = Vec::new();
+        // Every block with its id, in the order they are on screen: the subject first
+        // (as written, without the breaks `balance_title` puts in it; same offsets).
+        let subject = mail.shown_subject();
+        let mut blocks: Vec<(usize, &str)> = vec![(SUBJECT, subject.as_ref())];
         for (k, earlier) in mail.earlier.iter().enumerate() {
             for (i, block) in earlier.blocks.iter().enumerate() {
                 blocks.push(((k + 1) * 1000 + i, block.text.as_str()));
@@ -320,6 +327,27 @@ mod tests {
             font_weight: Some(FontWeight::BOLD),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_selection_from_the_subject_runs_into_the_messages() {
+        let selection = ReaderSelection {
+            place: Place::Window("t".into()),
+            // Dragged up from the latest message's first block into the subject.
+            anchor: Point {
+                block: 0,
+                offset: 5,
+            },
+            head: Point {
+                block: SUBJECT,
+                offset: 2,
+            },
+            dragging: false,
+        };
+        assert_eq!(selection.in_block(SUBJECT, 10), Some(2..10));
+        // An earlier message sits between them, whole.
+        assert_eq!(selection.in_block(1000, 8), Some(0..8));
+        assert_eq!(selection.in_block(0, 20), Some(0..5));
     }
 
     #[test]

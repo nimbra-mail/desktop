@@ -963,6 +963,30 @@ impl Nimbra {
             )
     }
 
+    /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
+    /// on it starts a selection there, dragging carries it across blocks (`selection.rs`),
+    /// Shift extends it.
+    fn select_on_press(
+        &self,
+        id: usize,
+        layout: gpui::TextLayout,
+        selectable: &super::selection::Selectable,
+        cx: &Context<Self>,
+    ) -> Div {
+        selectable.layouts.borrow_mut().push((id, layout.clone()));
+        let place = selectable.place.clone();
+        div().cursor(gpui::CursorStyle::IBeam).on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                let offset = layout
+                    .index_for_position(event.position)
+                    .unwrap_or_else(|nearest| nearest);
+                let point = super::selection::Point { block: id, offset };
+                this.select_from(place.clone(), point, event.modifiers.shift, cx);
+            }),
+        )
+    }
+
     fn block(
         &self,
         t: &Theme,
@@ -1026,23 +1050,7 @@ impl Nimbra {
                     })
                     .into_any_element()
             };
-            // Selecting: press on the text, drag (across blocks too, see `selection.rs`),
-            // Shift to extend.
-            selectable.layouts.borrow_mut().push((id, layout.clone()));
-            let pressed = layout;
-            let place = selectable.place.clone();
-            div()
-                .cursor(gpui::CursorStyle::IBeam)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                        let offset = pressed
-                            .index_for_position(event.position)
-                            .unwrap_or_else(|nearest| nearest);
-                        let point = super::selection::Point { block: id, offset };
-                        this.select_from(place.clone(), point, event.modifiers.shift, cx);
-                    }),
-                )
+            self.select_on_press(id, layout, selectable, cx)
                 .child(inner)
                 .into_any_element()
         };
@@ -1869,10 +1877,10 @@ impl Nimbra {
                 // As much space under the subject as over it (the column's 16pt top), to
                 // the eye: GPUI sets Geist a point lower in its line than the font's metrics
                 // say, so a point more goes under it.
-                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, cx)
+                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, conv.selectable, cx)
                     .pb(dp(16. - ORIGINAL_GAP + 1.))
             } else {
-                self.subject_row(t, m, 24., column - 2. * READER_SIDE, cx)
+                self.subject_row(t, m, 24., column - 2. * READER_SIDE, conv.selectable, cx)
             })
             .children(self.thread_banners(t, m, cx))
             .children(under)
@@ -3127,6 +3135,7 @@ impl Nimbra {
         mail: &Mail,
         size: f32,
         width: f32,
+        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
         const BUTTON_W: f32 = 112.;
@@ -3136,12 +3145,28 @@ impl Nimbra {
         let taken = if link.is_some() { BUTTON_W + GAP } else { 0. };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
         let account = mail.account.clone();
+        // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
+        let id = super::selection::SUBJECT;
+        let selected = self
+            .selection_in(&selectable.place)
+            .and_then(|s| s.in_block(id, title.len()));
+        let styled = StyledText::new(title).with_highlights(super::selection::with_selection(
+            Vec::new(),
+            selected,
+            t.violet.opacity(0.3),
+        ));
+        let layout = styled.layout().clone();
         div()
             .flex()
             // The button sits in the middle of the subject, however many lines it takes.
             .items_center()
             .gap(dp(GAP))
-            .child(subject_title(&title, size, t.text).flex_1().min_w(dp(0.)))
+            .child(
+                self.select_on_press(id, layout, selectable, cx)
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .child(subject_title(styled, size, t.text)),
+            )
             .when_some(link, |d, link| {
                 // Where it goes is the sender's choice, so the tooltip says.
                 let hint = match url::Url::parse(&link).ok() {
