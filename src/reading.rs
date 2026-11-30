@@ -3738,6 +3738,34 @@ pub(super) fn email_frame(
     // app's frames, so it would run ahead of them.
     let picture = slot.snapshot();
     let stand_in = moving && picture.is_some();
+    let frame = div()
+        .ml(dp(-side))
+        .mr(dp(-side))
+        .mt(dp(FOLD_LINE_PAD - gaps.0))
+        .mb(dp(-gaps.1))
+        .border_t_1()
+        .border_color(t.border);
+    // Its page never drew, or its process kept going: said so, with a way to try again,
+    // rather than a blank. Only then; while it loads, the reader's line says so.
+    if slot.failed() {
+        let id = slot.id() as usize;
+        return frame.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(12.))
+                .px(dp(side))
+                .py(dp(ORIGINAL_GAP + gaps.1.max(0.)))
+                .text_color(t.text3)
+                .child("This message could not be shown.")
+                .child(
+                    button(t, ButtonKind::Secondary, "Try again", None)
+                        .id(("email-retry", id))
+                        .press_soft()
+                        .on_click(move |_, _, _| slot.retry()),
+                ),
+        );
+    }
     div()
         .ml(dp(-side))
         .mr(dp(-side))

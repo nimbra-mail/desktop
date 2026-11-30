@@ -223,6 +223,17 @@ mod platform {
         /// Creates the (hidden) web view as a child of the app window, with `loaded` called
         /// each time a page has loaded (its images too).
         pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
+            Self::with_events(window, loaded, || {})
+        }
+
+        /// As `with_loaded`, with `ended` called when the process drawing the page has
+        /// gone (macOS ends one under memory pressure or after sleep): the view is blank
+        /// from then on, until a page is loaded in it again.
+        pub fn with_events(
+            window: &gpui::Window,
+            loaded: impl Fn() + 'static,
+            ended: impl Fn() + 'static,
+        ) -> Option<Self> {
             let builder = WebViewBuilder::new()
                 .with_javascript_disabled()
                 .with_incognito(true)
@@ -266,6 +277,15 @@ mod platform {
                     follow(&link);
                     NewWindowResponse::Deny
                 });
+            #[cfg(target_os = "macos")]
+            let builder = {
+                use wry::WebViewBuilderExtDarwin as _;
+                builder.with_on_web_content_process_terminate_handler(ended)
+            };
+            // WebView2 has no such report through wry; a page that never answers is caught
+            // by its height not coming (`mail_views::Slot::failed`).
+            #[cfg(not(target_os = "macos"))]
+            let _ = ended;
             let builder = builder.with_on_page_load_handler(move |event, _| {
                 if matches!(event, wry::PageLoadEvent::Finished) {
                     loaded();
@@ -1332,6 +1352,13 @@ mod platform {
             false
         }
         pub fn with_loaded(_window: &gpui::Window, _loaded: impl Fn() + 'static) -> Option<Self> {
+            None
+        }
+        pub fn with_events(
+            _window: &gpui::Window,
+            _loaded: impl Fn() + 'static,
+            _ended: impl Fn() + 'static,
+        ) -> Option<Self> {
             None
         }
         pub fn place(&self, _full: (f32, f32, f32, f32), _clip: (f32, f32, f32, f32)) {}

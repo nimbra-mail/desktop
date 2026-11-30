@@ -1,5 +1,13 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **The subject can be selected and copied.** Drag across an open email's subject, or from it into the message under it, and ⌘C copies it, as with the message's text. It copies as written, on one line, however the reader breaks it.
+
+### Fixed
+- **Emails no longer go blank.** macOS can stop the process that draws an email in its original formatting (after sleep, or when memory runs low), which left the message's body empty, under its header, until you switched accounts. Nimbra now notices and draws it again. When an email still can't be shown, the reader says so with a Try again button, instead of a blank.
+
 ## [0.1.16] - 2026-11-29
 
 ### Added
