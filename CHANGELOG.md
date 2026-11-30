@@ -1,5 +1,15 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **Sender pictures on notifications.** New-mail notifications show the sender's picture beside the text. A picture not found within a second is left out, so notifications are never held back. Turn it off in Settings › Notifications › Show sender pictures. Thanks, [slukedev](https://github.com/slukedev).
+- **Encrypted DNS for profile pictures.** Settings › Privacy & Security › Profile Pictures has Encrypted DNS, on by default: picture sites and their logo records are looked up at 1.1.1.1 over HTTPS, so your network does not see which senders are looked up. Thanks, [slukedev](https://github.com/slukedev).
+
+### Fixed
+- **Profile pictures show for far more senders.** iCloud and Yahoo mail now read as verified, contact photos, Gravatar and website icons show unless a message failed its check (only Business Logos still need a pass), brands that publish their logo only on a subdomain get it, and website icons made of old-style images work. Thanks, [slukedev](https://github.com/slukedev).
+- **Apple Contacts leaves Profile Pictures while it is off.** It comes back in its place when turned on in Privacy & Security, and its row there reads "N contacts with an email address". Thanks, [slukedev](https://github.com/slukedev).
+
 ## [0.1.16] - 2026-11-29
 
 ### Added

@@ -3338,35 +3338,56 @@ fn more_of_account(
     Ok((rows, next))
 }
 
-/// The threads that just arrived (`new_mail`), as list rows: the ones named in a
-/// notification with their content, so that opening one from it shows it at once, and the
-/// next few without. Network: a call per thread.
 /// Where notification pictures are looked up, and the sources to ask.
 pub(super) type NotificationPictures = (
     std::sync::Arc<dyn super::pictures::Lookup>,
     Vec<nimbra_core::avatars::Source>,
 );
 
-/// The sender's picture for each mail to notify about, in order. Blocking (disk, network on
-/// a miss): off the main thread.
+/// How long new-mail notifications wait for their senders' pictures, all together. Past it
+/// they show without one; a picture still on its way is kept for the list all the same.
+const FACE_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The sender's picture for each mail to notify about, in order, or none for those not
+/// found within `FACE_WAIT`. Each is looked up on a thread of its own, at once. Blocking (up
+/// to `FACE_WAIT`): off the main thread.
 fn faces_of(
     named: &[mail::Summary],
     pictures: Option<&NotificationPictures>,
 ) -> Vec<Option<Vec<u8>>> {
-    named
+    let Some((lookup, sources)) = pictures else {
+        return vec![None; named.len()];
+    };
+    let deadline = std::time::Instant::now() + FACE_WAIT;
+    let waiting: Vec<_> = named
         .iter()
         .map(|mail| {
-            let (lookup, sources) = pictures?;
-            super::pictures::for_notification(
-                lookup.as_ref(),
-                sources,
-                &mail.sender_address,
-                mail.authenticity,
-            )
+            let (sent, face) = std::sync::mpsc::sync_channel(1);
+            let (lookup, sources) = (lookup.clone(), sources.clone());
+            let (address, authenticity) = (mail.sender_address.clone(), mail.authenticity);
+            std::thread::spawn(move || {
+                let _ = sent.send(super::pictures::for_notification(
+                    lookup.as_ref(),
+                    &sources,
+                    &address,
+                    authenticity,
+                ));
+            });
+            face
+        })
+        .collect();
+    waiting
+        .into_iter()
+        .map(|face| {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            face.recv_timeout(left).ok().flatten()
         })
         .collect()
 }
 
+/// The threads that just arrived (`new_mail`), as list rows: the ones named in a
+/// notification with their content, so that opening one from it shows it at once, and the
+/// next few without. Network: a call per thread.
 fn arrivals(client: &mail::Client, news: &nimbra_core::notifying::NewMail) -> Vec<Mail> {
     const LISTED: usize = 20;
     let mut rows: Vec<Mail> = news
