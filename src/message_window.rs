@@ -276,25 +276,22 @@ impl Nimbra {
         here: gpui::AnyWindowHandle,
         cx: &mut Context<Self>,
     ) {
-        // `open_compose_from` would leave that message as it is, and what follows would
-        // pull it in here, where it looks like the reply to this one.
-        if self.compose.is_some() {
-            if self.compose_host != Some(here) {
-                self.notice =
-                    Some("Finish or close the message you are writing, then reply.".into());
-                cx.notify();
+        // Written in this window's own composer (`desk.rs`), whatever is being written in
+        // the others. One already open here stays as it is: `open_compose_from` leaves it.
+        self.on_desk(Some(here), cx, |this, cx| {
+            if this.compose.is_some() {
+                return;
             }
-            return;
-        }
-        self.open_compose_from(kind, source, cx);
-        if let Some(composer) = &mut self.compose {
-            // Floating over the message, as in the main window.
-            composer.full = false;
-            composer.position = None;
-            self.compose_host = Some(here);
-            self.compose_detached = false;
-        }
-        cx.notify();
+            this.open_compose_from(kind, source, cx);
+            if let Some(composer) = &mut this.compose {
+                // Floating over the message, as in the main window.
+                composer.full = false;
+                composer.position = None;
+                this.compose_host = Some(here);
+                this.compose_detached = false;
+            }
+            cx.notify();
+        });
     }
 }
 
@@ -346,10 +343,7 @@ impl Render for MessageWindow {
         let compose = self.owner.update(cx, |n, cx| n.hosted_compose(window, cx));
         // A reply floating here: the email's web view (native, so above everything the app
         // draws) keeps showing, with a hole where the reply is. A full-page reply hides it.
-        let reply_rect = self.owner.read(cx).compose.as_ref().and_then(|c| {
-            let (x, y) = c.position?;
-            (!c.full).then_some((x, y, c.size.0, c.size.1))
-        });
+        let reply_rect = self.owner.update(cx, |n, cx| n.hosted_card(window, cx));
         let full_reply = compose.is_some() && reply_rect.is_none();
         let original = self.original && m.has_html() && m.loaded;
         let thread = self.thread();

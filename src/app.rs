@@ -99,6 +99,10 @@ use sidebar::*;
 mod list;
 use list::*;
 
+#[path = "desk.rs"]
+mod desk;
+use desk::desk_key_of;
+
 #[path = "reading.rs"]
 mod reading;
 pub(crate) use reading::file_size;
@@ -876,8 +880,20 @@ pub struct Nimbra {
     /// The thread the original view last showed, so another starts with its own images
     /// setting.
     html_shown: Option<String>,
-    /// The message being written, if the composer is open.
+    /// The message being written, if the composer is open: the one of the desk in use
+    /// (`desk.rs`), the window it belongs to being `desk_at`.
     compose: Option<Composer>,
+    /// The window the desk in use belongs to (`None`: the main window).
+    desk_at: Option<gpui::AnyWindowHandle>,
+    /// The window of those with a desk that has the keyboard, whose desk is in use
+    /// whenever no other is for a moment.
+    desk_focus: Option<gpui::AnyWindowHandle>,
+    /// The other windows' desks.
+    desks: Vec<desk::Desk>,
+    /// What watches each window with a desk becoming the active one.
+    desk_watch: Vec<(Option<gpui::AnyWindowHandle>, gpui::Subscription)>,
+    /// How many `on_desk` calls are under way, one inside another.
+    desk_depth: u32,
     /// Focus to hand over on the next frame (set where no window is at hand).
     pending_focus: Option<FocusHandle>,
     /// The list's Unread filter.
@@ -1240,6 +1256,11 @@ impl Nimbra {
             place_waiting: false,
             account_counts: HashMap::new(),
             compose_host: None,
+            desk_at: None,
+            desk_focus: None,
+            desks: Vec::new(),
+            desk_watch: Vec::new(),
+            desk_depth: 0,
             format_hint: None,
             compose_detached: false,
             compose_home: None,
@@ -2080,6 +2101,9 @@ impl Nimbra {
                         let handle = window.window_handle();
                         guard.update(cx, |n, cx| n.may_close_window(handle, cx))
                     });
+                    // Replies are written here in a composer of its own (`desk.rs`).
+                    let key = Some(window.window_handle());
+                    owner.update(cx, |n, cx| n.watch_desk(window, key, cx));
                     cx.new(|cx| MessageWindow::new(owner, mail, account, original, cx))
                 },
             );
@@ -2909,6 +2933,17 @@ fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
 
 impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The main window's own composer (`desk.rs`), whichever window has the keyboard.
+        self.on_desk(None, cx, |this, cx| this.render_main(window, cx))
+    }
+}
+
+impl Nimbra {
+    fn render_main(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         // The window the notices are attached to (`popup::enter`), and its display, which
         // they open on as they are placed by its frame.
         crate::popup::note_main(window);
@@ -2965,17 +3000,13 @@ impl Render for Nimbra {
                 this.open_send_later_in(mode, window, cx)
             });
         }
-        // The composer shown in another window: closing that window closes the composer
-        // (keeping the draft), and a finished composer frees it.
-        if let Some(host) = self.compose_host
-            && (self.compose.is_none() || !cx.windows().contains(&host))
-        {
-            self.compose_host = None;
-            self.compose_detached = false;
-            if self.compose.is_some() {
-                self.close_compose(cx);
-            }
+        // The main window's desk follows it having the keyboard (`desk.rs`).
+        if !self.desk_watch.iter().any(|(key, _)| key.is_none()) {
+            self.watch_desk(window, None, cx);
         }
+        // A window with a message being written in it closed: the message is closed as
+        // the window was (its draft kept), and its desk goes.
+        self.sweep_desks(cx);
         let composing_elsewhere = self.compose.is_some() && self.compose_host.is_some();
         if !composing_elsewhere && let Some(focus) = self.pending_focus.take() {
             self.apply_focus(&focus, window);
@@ -3008,8 +3039,10 @@ impl Render for Nimbra {
         if !composing_elsewhere {
             self.sync_editor(window, cx);
         }
-        // Nothing to suggest any more (or no composer): the suggestions' window goes.
+        // Nothing to suggest any more (or no composer): the suggestions' window goes. Only
+        // while this window has the keyboard: another's composer may be suggesting.
         if self.suggest_window.is_some()
+            && self.desk_focus.is_none()
             && !self
                 .compose
                 .as_ref()

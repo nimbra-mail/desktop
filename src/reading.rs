@@ -832,6 +832,19 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // In the composer of the window it is written in (`desk.rs`).
+        self.on_desk(host, cx, |this, cx| {
+            this.unsubscribe_here(link, account, host, cx)
+        });
+    }
+
+    fn unsubscribe_here(
+        &mut self,
+        link: &str,
+        account: Option<String>,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
         if link.to_ascii_lowercase().starts_with("https://") {
             cx.open_url(link);
             return;
