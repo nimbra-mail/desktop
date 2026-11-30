@@ -863,6 +863,8 @@ pub struct Nimbra {
     /// The menu a click outside just closed, and when. Lets a click on the menu's own
     /// button close it instead of closing and instantly reopening it.
     menu_dismissed: Option<(Menu, std::time::Instant)>,
+    /// The reader a right-click opened the Copy menu in, and its window.
+    copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -1345,6 +1347,7 @@ impl Nimbra {
             frame: None,
             menu: None,
             menu_dismissed: None,
+            copy_from: None,
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             original: false,
@@ -2617,14 +2620,14 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
 }
 
 /// An open email's subject: Geist in semibold, its lines balanced by `balance_title`.
-fn subject_title(text: &str, size: f32, color: Hsla) -> Div {
+fn subject_title(text: impl IntoElement, size: f32, color: Hsla) -> Div {
     div()
         .font_family(crate::theme::SANS)
         .font_weight(SUBJECT_WEIGHT)
         .text_size(dp(size))
         .line_height(dp(subject_line(size)))
         .text_color(color)
-        .child(text.to_string())
+        .child(text)
 }
 
 /// The weight of an open email's subject (`subject_title`).

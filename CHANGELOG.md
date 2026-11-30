@@ -4,6 +4,11 @@
 
 ### Added
 - **Write several messages at once.** Each window has a message of its own: reply in a message's own window while another reply is open in the main window, pop a message out into its own window and start the next one, and switch between them as you like. Each keeps its own text, its own "Save this draft?" question and its own drafts saving in the background, and closing a window asks only about the message written in it. Quitting still finishes or saves every one of them.
+- **The subject can be selected and copied.** Drag across an open email's subject, or from it into the message under it, and ⌘C copies it, as with the message's text. It copies as written, on one line, however the reader breaks it.
+- **Right-click to copy.** Right-click the subject or a message's text for a menu with Copy: it copies what is selected, or the word under the pointer when nothing there is.
+
+### Fixed
+- **Emails no longer go blank.** macOS can stop the process that draws an email in its original formatting (after sleep, or when memory runs low), which left the message's body empty, under its header, until you switched accounts. Nimbra now notices and draws it again. When an email still can't be shown, the reader says so with a Try again button, instead of a blank.
 
 ## [0.1.16] - 2026-11-29
 

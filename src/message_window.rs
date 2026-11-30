@@ -158,6 +158,19 @@ impl MessageWindow {
         mail
     }
 
+    /// ⌘C here: the text picked in this window's reader, or else the email's own selection.
+    pub(super) fn copy(&mut self, cx: &mut Context<Self>) {
+        let place = super::selection::Place::Window(self.key.clone());
+        let picked = self.owner.read(cx).selection_in(&place).is_some();
+        if picked {
+            let mail = self.mail(cx);
+            self.owner
+                .update(cx, |n, cx| n.copy_selection(&place, &mail, cx));
+        } else {
+            self.mail_views.copy();
+        }
+    }
+
     /// The thread, fresh from the app when it still has it.
     fn mail(&mut self, cx: &App) -> Mail {
         let n = self.owner.read(cx);
@@ -629,18 +642,7 @@ impl Render for MessageWindow {
             .flex_col()
             .size_full()
             .child(watch)
-            .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| {
-                let place = super::selection::Place::Window(this.key.clone());
-                // The text picked in this window's reader, or else the email's own selection.
-                let picked = this.owner.read(cx).selection_in(&place).is_some();
-                if picked {
-                    let mail = this.mail(cx);
-                    this.owner
-                        .update(cx, |n, cx| n.copy_selection(&place, &mail, cx));
-                } else {
-                    this.mail_views.copy();
-                }
-            }))
+            .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy(cx)))
             // The same single-letter keys as in the main window, unless a reply is open here.
             .key_context(if compose.is_some() {
                 "Composer"
