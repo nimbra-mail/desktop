@@ -526,12 +526,17 @@ mod platform {
         #[cfg(target_os = "macos")]
         #[allow(unexpected_cfgs)]
         pub fn focused(&self) -> bool {
+            self.shown.get() && self.has_keyboard()
+        }
+
+        /// Whether the system's keyboard is in this view, shown or not: a view hidden or
+        /// dropped while it has it keeps it, and typing in the app's own fields goes nowhere.
+        #[cfg(target_os = "macos")]
+        #[allow(unexpected_cfgs)]
+        fn has_keyboard(&self) -> bool {
             use objc::runtime::Object;
             use objc::{msg_send, sel, sel_impl};
             use wry::WebViewExtMacOS as _;
-            if !self.shown.get() {
-                return false;
-            }
             let webview = self.view.webview();
             let webview = &*webview as *const _ as *mut Object;
             // SAFETY: main thread, a live WKWebView; the first responder is checked to be a
@@ -570,6 +575,10 @@ mod platform {
         }
 
         pub fn set_visible(&self, visible: bool) {
+            #[cfg(target_os = "macos")]
+            if !visible && self.has_keyboard() {
+                self.blur();
+            }
             self.shown.set(visible);
             let _ = self.view.set_visible(visible && self.placed.get());
             #[cfg(target_os = "macos")]
@@ -1308,6 +1317,9 @@ mod platform {
     impl Drop for HtmlView {
         fn drop(&mut self) {
             use wry::WebViewExtMacOS as _;
+            if self.has_keyboard() {
+                self.blur();
+            }
             let webview = self.view.webview();
             // SAFETY: main thread, live WKWebView; see `hole::remove`.
             unsafe { hole::remove(&*webview as *const _ as *mut objc::runtime::Object) };
