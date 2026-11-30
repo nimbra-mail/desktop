@@ -3162,7 +3162,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.61.2",
+ "windows-core 0.57.0",
 ]
 
 [[package]]
@@ -4088,8 +4088,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.16"
-source = "git+https://github.com/nimbra-mail/core?rev=cf48dda4ef18f481f0b2a2a823260dc424b55d61#cf48dda4ef18f481f0b2a2a823260dc424b55d61"
+version = "0.1.17"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.17#4b0c9408011a7e050a2e857befdd7f828f6d359d"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
