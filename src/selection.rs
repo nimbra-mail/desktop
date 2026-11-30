@@ -253,23 +253,39 @@ impl Nimbra {
             if word.is_empty() {
                 return;
             }
-            self.reader_selection = Some(ReaderSelection {
-                place: place.clone(),
-                anchor: Point {
-                    block,
-                    offset: word.start,
-                },
-                head: Point {
-                    block,
-                    offset: word.end,
-                },
-                dragging: false,
-            });
+            self.select_range(place.clone(), block, word, cx);
         }
         self.menu_at = at;
         self.menu_dismissed = None;
         self.copy_from = Some((place, window.window_handle()));
         self.toggle_menu(Menu::Copy, window, cx);
+        cx.notify();
+    }
+
+    /// Picks `range` of one block, as a double or triple click does (nothing on an empty
+    /// range, such as a double-click on a space).
+    pub(super) fn select_range(
+        &mut self,
+        place: Place,
+        block: usize,
+        range: Range<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        if range.is_empty() {
+            return;
+        }
+        self.reader_selection = Some(ReaderSelection {
+            place,
+            anchor: Point {
+                block,
+                offset: range.start,
+            },
+            head: Point {
+                block,
+                offset: range.end,
+            },
+            dragging: false,
+        });
         cx.notify();
     }
 

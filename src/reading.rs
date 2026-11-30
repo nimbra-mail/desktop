@@ -997,6 +997,18 @@ impl Nimbra {
                     let offset = layout
                         .index_for_position(event.position)
                         .unwrap_or_else(|nearest| nearest);
+                    // A double-click picks the word there, a triple-click the whole block
+                    // (all of the subject, or a paragraph), as macOS text does.
+                    if event.click_count >= 2 {
+                        let text = layout.text();
+                        let range = if event.click_count == 2 {
+                            super::selection::word_at(&text, offset)
+                        } else {
+                            0..text.len()
+                        };
+                        this.select_range(place.clone(), id, range, cx);
+                        return;
+                    }
                     let point = super::selection::Point { block: id, offset };
                     this.select_from(place.clone(), point, event.modifiers.shift, cx);
                 }),
