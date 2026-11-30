@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Typing always reaches the field you click.** After you clicked inside an email and then moved on (to another conversation, or to an empty inbox), the keyboard could stay with that email, out of sight: a new message's To field showed its cursor but took no typing. The email now gives the keyboard back as soon as it leaves the screen.
+
 ## [0.1.17] - 2026-11-30
 
 ### Added
@@ -11,7 +16,6 @@
 - **Encrypted DNS for profile pictures.** Settings › Privacy & Security › Profile Pictures has Encrypted DNS, on by default: picture sites and their logo records are looked up at 1.1.1.1 over HTTPS, so your network does not see which senders are looked up. Thanks, [slukedev](https://github.com/slukedev).
 
 ### Fixed
-- **Typing always reaches the field you click.** After you clicked inside an email and then moved on (to another conversation, or to an empty inbox), the keyboard could stay with that email, out of sight: a new message's To field showed its cursor but took no typing. The email now gives the keyboard back as soon as it leaves the screen.
 - **Emails no longer go blank.** macOS can stop the process that draws an email in its original formatting (after sleep, or when memory runs low), which left the message's body empty, under its header, until you switched accounts. Nimbra now notices and draws it again. When an email still can't be shown, the reader says so with a Try again button, instead of a blank.
 - **Profile pictures show for far more senders.** iCloud and Yahoo mail now read as verified, contact photos, Gravatar and website icons show unless a message failed its check (only Business Logos still need a pass), brands that publish their logo only on a subdomain get it, and website icons made of old-style images work. Thanks, [slukedev](https://github.com/slukedev).
 - **Apple Contacts leaves Profile Pictures while it is off.** It comes back in its place when turned on in Privacy & Security, and its row there reads "N contacts with an email address". Thanks, [slukedev](https://github.com/slukedev).
