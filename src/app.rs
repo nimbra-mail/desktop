@@ -3455,7 +3455,7 @@ impl Nimbra {
                     .when(afloat > 0., |d| d.bg(t.surface)),
             )
             .map(|d| match self.status {
-                _ if zero_shown => d.child(self.zero(&t)),
+                _ if zero_shown => d.child(self.zero(&t, cx)),
                 Status::Ready if empty && self.next_page_coming() => d.child(self.skeleton(&t)),
                 Status::Demo | Status::Ready if empty => d.child(self.empty_mailbox(&t, cx)),
                 Status::Demo | Status::Ready => {

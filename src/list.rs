@@ -1303,7 +1303,7 @@ impl Nimbra {
         }));
     }
 
-    pub(super) fn zero(&self, t: &Theme) -> impl IntoElement {
+    pub(super) fn zero(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let ink = c(0xf5f3ef, 1.);
         let soft = c(0xffffff, 0.7);
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
@@ -1462,8 +1462,46 @@ impl Nimbra {
                         .w_full()
                         .gap(dp(18.))
                         .child(settle(below, arrival.below())),
-                ),
+                )
+                .child(self.zero_compose(arrival, cx)),
         )
+    }
+
+    /// Compose on Inbox zero: the list and its bar are gone, so a glass button in the top
+    /// right corner, on the top line (y = 25) where the bar's own Compose sat. It comes in
+    /// with the date.
+    fn zero_compose(&self, arrival: Arrival, cx: &mut Context<Self>) -> impl IntoElement {
+        let shown = arrival.date();
+        let key = crate::shortcuts::label("compose");
+        div()
+            .id("zero-compose")
+            .absolute()
+            .top(dp(10. + drop_for(shown)))
+            .right(dp(16.))
+            .opacity(shown)
+            .flex()
+            .items_center()
+            .gap(dp(8.))
+            .h(dp(30.))
+            .pl(dp(10.))
+            .pr(dp(if key.is_empty() { 12. } else { 6. }))
+            .rounded_full()
+            .bg(c(0xffffff, 0.08))
+            .border_1()
+            .border_color(c(0xffffff, 0.16))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(0xffffff, 0.14)).border_color(c(0xffffff, 0.24)))
+            .active(|s| s.bg(c(0xffffff, 0.2)))
+            .child(icon("draft", 15., c(0xffffff, 0.85)))
+            .child(
+                div()
+                    .text_size(dp(13.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(0xffffff, 0.9))
+                    .child("Compose"),
+            )
+            .when(!key.is_empty(), |d| d.child(kbd(&Theme::dark(), &key)))
+            .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
     }
 }
 
