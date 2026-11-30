@@ -739,6 +739,9 @@ impl Nimbra {
         }
         self.pending_focus = Some(focus);
         self.compose = Some(composer);
+        // Shown in the window it is written in (`desk.rs`), floating there.
+        self.compose_host = self.desk_at;
+        self.compose_detached = false;
         cx.notify();
     }
 
@@ -766,7 +769,10 @@ impl Nimbra {
         // is kept in the composer and loaded once the new one is ready).
         if self.editor.is_some() && self.editor_window != Some(window.window_handle()) {
             if let Some(editor) = self.editor.take() {
+                // It may still have the keyboard of the window it leaves (a native view):
+                // given back there, or typing in that window's own fields goes nowhere.
                 editor.set_visible(false);
+                editor.blur();
             }
             self.editor_ready = false;
             self.editor_painted = false;
@@ -777,6 +783,8 @@ impl Nimbra {
         if self.editor.is_none() && !self.editor_failed {
             self.editor_window = Some(window.window_handle());
             let (events, mut incoming) = futures::channel::mpsc::unbounded();
+            // Its events are its window's composer's (`desk.rs`).
+            let desk = self.desk_at;
             match crate::editor::EditorView::new(window, events) {
                 Some(view) => {
                     self.editor = Some(std::rc::Rc::new(view));
@@ -784,7 +792,9 @@ impl Nimbra {
                         use futures::StreamExt as _;
                         while let Some(event) = incoming.next().await {
                             if this
-                                .update(cx, |this, cx| this.editor_event(event, cx))
+                                .update(cx, |this, cx| {
+                                    this.on_desk(desk, cx, |this, cx| this.editor_event(event, cx))
+                                })
                                 .is_err()
                             {
                                 break;
@@ -873,9 +883,10 @@ impl Nimbra {
                 .map(|(_, html)| crate::signature::image_sources(html))
                 .unwrap_or_default();
             let this = cx.entity().downgrade();
+            let serial = composer.serial;
             crate::signature_images::ensure(sources, cx, move |cx| {
                 this.update(cx, |this, cx| {
-                    if let Some(composer) = &mut this.compose {
+                    if let Some(composer) = this.composer_mut(serial) {
                         composer.show_signature = true;
                     }
                     cx.notify();
@@ -1083,6 +1094,46 @@ impl Nimbra {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let here = Some(window.window_handle());
+        self.on_desk(here, cx, |this, cx| this.hosted_compose_here(window, cx))
+    }
+
+    /// Where the composer written in `window` floats there (x, y, width, height), when it
+    /// does: a full-page one covers the window instead.
+    pub(super) fn hosted_card(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(f32, f32, f32, f32)> {
+        self.on_desk(Some(window.window_handle()), cx, |this, _| {
+            let c = this.compose.as_ref()?;
+            let (x, y) = c.position?;
+            (!c.full).then_some((x, y, c.size.0, c.size.1))
+        })
+    }
+
+    /// The title of `window`, a composer's own: what is being written there.
+    pub(super) fn hosted_title(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<&'static str> {
+        self.on_desk(Some(window.window_handle()), cx, |this, _| {
+            this.compose.as_ref().map(|composer| {
+                if composer.reply.is_some() {
+                    "Reply"
+                } else {
+                    "New message"
+                }
+            })
+        })
+    }
+
+    fn hosted_compose_here(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if self.compose.is_none() || self.compose_host != Some(window.window_handle()) {
             return None;
         }
@@ -1187,9 +1238,9 @@ impl Nimbra {
 
     /// Moves the composer into a window of its own.
     fn detach_compose(&mut self, cx: &mut Context<Self>) {
-        if self.compose.is_none() {
+        let Some(serial) = self.compose.as_ref().map(|c| c.serial) else {
             return;
-        }
+        };
         let owner = cx.entity();
         self.compose_home = self.compose_host;
         cx.defer(move |cx| {
@@ -1215,6 +1266,9 @@ impl Nimbra {
                         let handle = window.window_handle();
                         guard.update(cx, |n, cx| n.may_close_window(handle, cx))
                     });
+                    // The composer's desk moves here (`desk.rs`).
+                    let key = Some(window.window_handle());
+                    owner.update(cx, |n, cx| n.watch_desk(window, key, cx));
                     cx.new(|cx| ComposeWindow {
                         _observe: cx.observe(&owner, |_, _, cx| cx.notify()),
                         owner,
@@ -1223,12 +1277,16 @@ impl Nimbra {
                 },
             );
             if let Ok(handle) = opened {
+                let handle: gpui::AnyWindowHandle = handle.into();
                 me.update(cx, |n, cx| {
-                    n.compose_host = Some(handle.into());
-                    n.compose_detached = true;
-                    if let Some(composer) = &n.compose {
-                        n.pending_focus = Some(composer.to.read(cx).focus_handle(cx));
-                    }
+                    n.on_serial(serial, cx, |n, cx| {
+                        n.compose_host = Some(handle);
+                        n.compose_detached = true;
+                        n.move_desk(Some(handle));
+                        if let Some(composer) = &n.compose {
+                            n.pending_focus = Some(composer.to.read(cx).focus_handle(cx));
+                        }
+                    });
                     cx.notify();
                 });
             }
@@ -1241,12 +1299,18 @@ impl Nimbra {
         if !self.compose_detached || self.compose.is_none() {
             return;
         }
-        let home = self
-            .compose_home
-            .take()
-            .filter(|home| cx.windows().contains(home));
+        let home = self.compose_home.filter(|home| cx.windows().contains(home));
+        // That window has a message of its own being written: this one stays here.
+        if self.desk_busy(home) {
+            self.notice =
+                Some("Finish the message in that window first, then put this one back.".into());
+            cx.notify();
+            return;
+        }
+        self.compose_home = None;
         self.compose_host = home;
         self.compose_detached = false;
+        self.move_desk(home);
         if let Some(composer) = &mut self.compose {
             composer.full = false;
             composer.position = None;
@@ -1528,9 +1592,12 @@ impl Nimbra {
                     return;
                 }
                 match (result, wanted) {
-                    (Ok(draft), Some(in_window)) if this.compose.is_none() => {
+                    // Opened from the main window's Drafts: in its composer (`desk.rs`).
+                    (Ok(draft), Some(in_window)) if !this.desk_busy(None) => {
                         let (thread, account) = key;
-                        this.open_fetched_draft(draft, account, thread, in_window, cx);
+                        this.on_desk(None, cx, |this, cx| {
+                            this.open_fetched_draft(draft, account, thread, in_window, cx)
+                        });
                     }
                     (Ok(draft), _) => {
                         this.drafts_ready.insert(key, draft);
@@ -1961,10 +2028,13 @@ impl Nimbra {
         }
     }
 
-    /// The composer with this serial, on screen or parked.
+    /// The composer with this serial: open (in any window's desk) or parked.
     pub(super) fn composer_mut(&mut self, serial: u64) -> Option<&mut Composer> {
         if self.compose.as_ref().is_some_and(|c| c.serial == serial) {
             return self.compose.as_mut();
+        }
+        if self.desks.iter().any(|d| d.has_serial(serial)) {
+            return self.desk_composer_mut(serial);
         }
         self.parked
             .iter_mut()
@@ -1991,10 +2061,10 @@ impl Nimbra {
                 .timer(Duration::from_millis(pause))
                 .await;
             this.update(cx, |this, cx| {
+                // Still open (in whichever window) with no edit since.
                 if this
-                    .compose
-                    .as_ref()
-                    .is_some_and(|c| c.serial == serial && c.edits == edits)
+                    .composers()
+                    .any(|c| c.serial == serial && c.edits == edits)
                 {
                     this.save_composer(serial, false, cx);
                 }
@@ -2409,6 +2479,10 @@ impl Nimbra {
         window: gpui::AnyWindowHandle,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.on_desk(Some(window), cx, |this, cx| this.may_close_here(window, cx))
+    }
+
+    fn may_close_here(&mut self, window: gpui::AnyWindowHandle, cx: &mut Context<Self>) -> bool {
         let here = self.compose.is_some() && self.compose_host == Some(window);
         if here && self.compose.as_ref().is_some_and(|c| c.keep_draft) {
             // Kept as a draft already: saved as the window closes, no question.
@@ -2859,9 +2933,7 @@ impl Nimbra {
                     }
                     Err(error) => composer.error = Some(error.to_string().into()),
                 }
-                if this.compose.as_ref().is_some_and(|c| c.serial == serial) {
-                    this.composer_changed(cx);
-                }
+                this.on_serial(serial, cx, |this, cx| this.composer_changed(cx));
                 cx.notify();
             })
             .ok();
@@ -3962,13 +4034,17 @@ impl Nimbra {
                         .hover(move |s| s.bg(hover))
                         .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
                         .child(icon(name, 15., if active { t.text } else { t.text2 }))
-                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                            if *hovered {
-                                this.format_hint = Some((label, key));
-                            } else if this.format_hint.is_some_and(|(l, _)| l == label) {
-                                this.format_hint = None;
-                            }
-                            cx.notify();
+                        .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
+                            // Hovered in a window without the keyboard too: its own hint.
+                            let desk = desk_key_of(window);
+                            this.on_desk(desk, cx, |this, cx| {
+                                if *hovered {
+                                    this.format_hint = Some((label, key));
+                                } else if this.format_hint.is_some_and(|(l, _)| l == label) {
+                                    this.format_hint = None;
+                                }
+                                cx.notify();
+                            });
                         }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(editor) = &this.editor {
@@ -4654,12 +4730,7 @@ impl Render for ComposeWindow {
         if content.is_none() && self.shown {
             // Sent, closed or discarded: the window goes with it.
             window.defer(cx, |window, _| window.remove_window());
-        } else if let Some(composer) = &owner.read(cx).compose {
-            let title = if composer.reply.is_some() {
-                "Reply"
-            } else {
-                "New message"
-            };
+        } else if let Some(title) = owner.update(cx, |n, cx| n.hosted_title(window, cx)) {
             window.set_window_title(title);
         }
         div()
@@ -4675,7 +4746,7 @@ impl Render for ComposeWindow {
                 let handle = window.window_handle();
                 this.owner.update(cx, |n, cx| {
                     if n.may_close_window(handle, cx) {
-                        n.close_compose(cx);
+                        n.on_desk(Some(handle), cx, |n, cx| n.close_compose(cx));
                     }
                 });
             }))

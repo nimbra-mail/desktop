@@ -172,7 +172,7 @@ impl AssetSource for Assets {
 
 thread_local! {
     /// The main window, to bring back when the Dock icon is clicked.
-    static MAIN_WINDOW: std::cell::Cell<Option<gpui::AnyWindowHandle>> =
+    pub(crate) static MAIN_WINDOW: std::cell::Cell<Option<gpui::AnyWindowHandle>> =
         const { std::cell::Cell::new(None) };
 }
 

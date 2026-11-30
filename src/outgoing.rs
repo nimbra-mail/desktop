@@ -598,8 +598,7 @@ impl Nimbra {
                 .iter()
                 .any(|job| !job.kept() && unkeepable(&job.account));
         let writing = self
-            .compose
-            .iter()
+            .composers()
             .chain(
                 self.parked
                     .iter()
@@ -647,7 +646,7 @@ impl Nimbra {
             .filter(|(kind, _)| *kind == Parked::Closing)
             .map(|(_, composer)| composer);
         let mut unfinished = Vec::new();
-        for composer in self.compose.iter().chain(closing) {
+        for composer in self.composers().chain(closing) {
             let at = match composer.after_save {
                 Some(After::Schedule(at)) => Some(at),
                 _ => None,
@@ -954,8 +953,7 @@ impl Nimbra {
     /// Whether a composer has this draft: open, or closed and still saving. A scheduled
     /// draft being edited is not sent until its edits are saved (`composer_saved`).
     fn editing_draft(&self, draft_id: &str) -> bool {
-        self.compose
-            .iter()
+        self.composers()
             .chain(self.parked.iter().map(|(_, c)| c))
             .any(|c| c.draft_id.as_deref() == Some(draft_id))
     }

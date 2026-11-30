@@ -68,6 +68,8 @@ pub(super) enum Menu {
     Mailbox(View),
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
+    /// Right-click on the reader's text: Copy (`copy_from` says which reader).
+    Copy,
 }
 
 /// What an item of the signature menu does.
@@ -991,6 +993,7 @@ impl Nimbra {
             }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
+            Menu::Copy => vec![("copy", "Copy".into(), t.text2)],
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
                 let current = self
@@ -1185,7 +1188,8 @@ impl Nimbra {
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Mailbox(_)
-            | Menu::Signature => (
+            | Menu::Signature
+            | Menu::Copy => (
                 self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
                 self.menu_at
                     .1
@@ -1455,6 +1459,11 @@ impl Nimbra {
                 // The same list the menu showed (`toggle_menu`).
                 if let Some((id, _)) = self.signature_accounts().into_iter().nth(index) {
                     self.set_compose_account(id, cx);
+                }
+            }
+            (Menu::Copy, _) => {
+                if let Some((place, window)) = self.copy_from.take() {
+                    self.copy_picked(place, window, cx);
                 }
             }
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
@@ -1921,6 +1930,7 @@ impl Nimbra {
             | Menu::EveryLabel(_)
             | Menu::From
             | Menu::Signature
+            | Menu::Copy
             | Menu::Mailbox(_) => {
                 return None;
             }

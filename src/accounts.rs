@@ -1443,8 +1443,7 @@ impl Nimbra {
         self.forward.clear();
         self.scheduled.clear();
         self.parked.clear();
-        self.compose = None;
-        self.composer_gone(cx);
+        self.drop_composers(cx);
         self.selected = 0;
         self.palette = false;
         self.account = "".into();

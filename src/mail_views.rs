@@ -57,6 +57,10 @@ pub enum Event {
     Height(u64, f32),
     /// A picture of that view's email (TIFF), at the width and height it was taken at.
     Snapshot(u64, Option<Vec<u8>>, f32, f32),
+    /// The process drawing that view's page has gone: it is blank until made again.
+    Ended(u64),
+    /// The reader asked for that view's email again (`Slot::retry`).
+    Retry(u64),
 }
 
 /// A picture of an email as drawn, and the size it was drawn at (`Slot::snapshot`).
@@ -98,13 +102,33 @@ pub struct Slot {
     /// The column's width as last placed, shared by the window's views.
     column: Rc<Cell<f32>>,
     page: Cell<Option<Look>>,
+    /// Its page's process went too often (`RESTARTS`): it is not made again by itself.
+    gave_up: Cell<bool>,
     tell: UnboundedSender<Event>,
 }
+
+/// How long an email may take to get its height before the reader stops waiting for it
+/// and offers to try again (`Slot::failed`).
+const LONGEST: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How many times in a row an email's view is made again by itself after its page's
+/// process went, before it is left for the reader to try again: a mail that brings the
+/// process down each time does not do so forever.
+const RESTARTS: u32 = 2;
+
+/// How long a view lives before its page's process going is no longer counted against
+/// its mail (`RESTARTS`).
+const STEADY_LIFE: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// How long an email takes to open to its height.
 const OPENING: std::time::Duration = std::time::Duration::from_millis(200);
 
 impl Slot {
+    /// Tells it from the window's other views (for element ids).
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
     /// The email's height in points; 0 until it has been measured.
     pub fn height(&self) -> f32 {
         self.height.get()
@@ -122,8 +146,18 @@ impl Slot {
     /// Its page is still loading or being measured, for a while at most: one that never
     /// answers does not keep the reader waiting.
     pub fn waiting(&self) -> bool {
-        const LONGEST: std::time::Duration = std::time::Duration::from_secs(10);
-        self.height.get() <= 0. && self.made.elapsed() < LONGEST
+        !self.gave_up.get() && self.height.get() <= 0. && self.made.elapsed() < LONGEST
+    }
+
+    /// Its email could not be shown: its page never answered in time, or its process
+    /// kept going. The reader offers to try again (`retry`).
+    pub fn failed(&self) -> bool {
+        self.gave_up.get() || (self.height.get() <= 0. && self.made.elapsed() >= LONGEST)
+    }
+
+    /// Makes its view again, from nothing, at the owner's next frame.
+    pub fn retry(&self) {
+        let _ = self.tell.unbounded_send(Event::Retry(self.id));
     }
 
     /// How much of the email shows now, and whether that is still growing: a message opens
@@ -190,6 +224,9 @@ pub struct MailViews {
     shown: bool,
     /// The column's width as last placed (`Slot::column`).
     column: Rc<Cell<f32>>,
+    /// How many times in a row each email's view was made again after its page's
+    /// process went (`RESTARTS`), by key.
+    restarts: HashMap<String, u32>,
 }
 
 impl MailViews {
@@ -205,6 +242,7 @@ impl MailViews {
                 zoom: 1.,
                 shown: false,
                 column: Rc::new(Cell::new(0.)),
+                restarts: HashMap::new(),
             },
             events,
         )
@@ -264,10 +302,16 @@ impl MailViews {
                     let id = self.next;
                     self.next += 1;
                     let tell = self.tell.clone();
-                    let loaded = tell.clone();
-                    let Some(view) = HtmlView::with_loaded(window, move || {
-                        let _ = loaded.unbounded_send(Event::Loaded(id));
-                    }) else {
+                    let (loaded, ended) = (tell.clone(), tell.clone());
+                    let Some(view) = HtmlView::with_events(
+                        window,
+                        move || {
+                            let _ = loaded.unbounded_send(Event::Loaded(id));
+                        },
+                        move || {
+                            let _ = ended.unbounded_send(Event::Ended(id));
+                        },
+                    ) else {
                         return false;
                     };
                     let slot = Rc::new(Slot {
@@ -288,6 +332,7 @@ impl MailViews {
                         snapshot: std::cell::RefCell::new(None),
                         column: self.column.clone(),
                         page: Cell::new(None),
+                        gave_up: Cell::new(false),
                         tell,
                     });
                     self.slots.insert(key, slot.clone());
@@ -295,6 +340,11 @@ impl MailViews {
                 }
             };
             slot.open.set(open);
+            // Left blank (`RESTARTS`): nothing is loaded or shown until it is tried again.
+            if slot.gave_up.get() {
+                slot.view.set_visible(false);
+                continue;
+            }
             if slot.page.get() != Some(look) {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
@@ -317,7 +367,9 @@ impl MailViews {
                 };
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
-                slot.view.set_visible(shown);
+                // One that never answered stays out of the way of the reader's offer to try
+                // again; a late answer still gives it its height, and it shows then.
+                slot.view.set_visible(shown && !slot.failed());
                 continue;
             }
             slot.view.set_visible(false);
@@ -331,6 +383,22 @@ impl MailViews {
             }
         }
         true
+    }
+
+    /// The key of the view `id`, while there is one.
+    fn key_of(&self, id: u64) -> Option<String> {
+        self.slots
+            .iter()
+            .find(|(_, slot)| slot.id == id)
+            .map(|(key, _)| key.clone())
+    }
+
+    /// Drops a view, so the next `sync` that wants it makes a new one.
+    fn forget(&mut self, key: &str) {
+        if let Some(slot) = self.slots.remove(key) {
+            slot.view.set_visible(false);
+        }
+        self.left.retain(|left| left != key);
     }
 
     /// The view of a message, while it is wanted.
@@ -347,6 +415,40 @@ impl MailViews {
                     slot.measure();
                 }
                 false
+            }
+            Event::Ended(id) => {
+                let Some(key) = self.key_of(id) else {
+                    return false;
+                };
+                // One that lived a while went with the others (sleep, memory pressure),
+                // not because of its mail: the count starts again.
+                if self
+                    .slots
+                    .get(&key)
+                    .is_some_and(|s| s.made.elapsed() >= STEADY_LIFE)
+                {
+                    self.restarts.remove(&key);
+                }
+                let restarts = self.restarts.entry(key.clone()).or_default();
+                *restarts += 1;
+                if *restarts > RESTARTS {
+                    if let Some(slot) = self.slots.get(&key) {
+                        slot.gave_up.set(true);
+                        slot.view.set_visible(false);
+                    }
+                } else {
+                    // Made again, from nothing, at the next frame (`sync`).
+                    self.forget(&key);
+                }
+                true
+            }
+            Event::Retry(id) => {
+                let Some(key) = self.key_of(id) else {
+                    return false;
+                };
+                self.restarts.remove(&key);
+                self.forget(&key);
+                true
             }
             Event::Snapshot(id, tiff, width, height) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
@@ -446,6 +548,7 @@ impl MailViews {
     pub fn clear(&mut self) {
         self.slots.clear();
         self.left.clear();
+        self.restarts.clear();
     }
 
     /// Takes the keyboard from the email that has it, for the app's own view.

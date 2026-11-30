@@ -832,6 +832,19 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // In the composer of the window it is written in (`desk.rs`).
+        self.on_desk(host, cx, |this, cx| {
+            this.unsubscribe_here(link, account, host, cx)
+        });
+    }
+
+    fn unsubscribe_here(
+        &mut self,
+        link: &str,
+        account: Option<String>,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
         if link.to_ascii_lowercase().starts_with("https://") {
             cx.open_url(link);
             return;
@@ -963,6 +976,58 @@ impl Nimbra {
             )
     }
 
+    /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
+    /// on it starts a selection there, dragging carries it across blocks (`selection.rs`),
+    /// Shift extends it.
+    fn select_on_press(
+        &self,
+        id: usize,
+        layout: gpui::TextLayout,
+        selectable: &super::selection::Selectable,
+        cx: &Context<Self>,
+    ) -> Div {
+        selectable.layouts.borrow_mut().push((id, layout.clone()));
+        let place = selectable.place.clone();
+        let (right, menu_place) = (layout.clone(), place.clone());
+        div()
+            .cursor(gpui::CursorStyle::IBeam)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    let offset = layout
+                        .index_for_position(event.position)
+                        .unwrap_or_else(|nearest| nearest);
+                    // A double-click picks the word there, a triple-click the whole block
+                    // (all of the subject, or a paragraph), as macOS text does.
+                    if event.click_count >= 2 {
+                        let text = layout.text();
+                        let range = if event.click_count == 2 {
+                            super::selection::word_at(&text, offset)
+                        } else {
+                            0..text.len()
+                        };
+                        this.select_range(place.clone(), id, range, cx);
+                        return;
+                    }
+                    let point = super::selection::Point { block: id, offset };
+                    this.select_from(place.clone(), point, event.modifiers.shift, cx);
+                }),
+            )
+            // Right-click: a menu with Copy, for what is picked (or the word there).
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let offset = right
+                        .index_for_position(event.position)
+                        .unwrap_or_else(|nearest| nearest);
+                    let at = (from_screen(event.position.x), from_screen(event.position.y));
+                    let text = right.text();
+                    this.copy_menu_at(menu_place.clone(), id, &text, offset, at, window, cx);
+                    cx.stop_propagation();
+                }),
+            )
+    }
+
     fn block(
         &self,
         t: &Theme,
@@ -1026,23 +1091,7 @@ impl Nimbra {
                     })
                     .into_any_element()
             };
-            // Selecting: press on the text, drag (across blocks too, see `selection.rs`),
-            // Shift to extend.
-            selectable.layouts.borrow_mut().push((id, layout.clone()));
-            let pressed = layout;
-            let place = selectable.place.clone();
-            div()
-                .cursor(gpui::CursorStyle::IBeam)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                        let offset = pressed
-                            .index_for_position(event.position)
-                            .unwrap_or_else(|nearest| nearest);
-                        let point = super::selection::Point { block: id, offset };
-                        this.select_from(place.clone(), point, event.modifiers.shift, cx);
-                    }),
-                )
+            self.select_on_press(id, layout, selectable, cx)
                 .child(inner)
                 .into_any_element()
         };
@@ -1869,10 +1918,10 @@ impl Nimbra {
                 // As much space under the subject as over it (the column's 16pt top), to
                 // the eye: GPUI sets Geist a point lower in its line than the font's metrics
                 // say, so a point more goes under it.
-                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, cx)
+                self.subject_row(t, m, 20., column - 2. * ORIGINAL_SIDE, conv.selectable, cx)
                     .pb(dp(16. - ORIGINAL_GAP + 1.))
             } else {
-                self.subject_row(t, m, 24., column - 2. * READER_SIDE, cx)
+                self.subject_row(t, m, 24., column - 2. * READER_SIDE, conv.selectable, cx)
             })
             .children(self.thread_banners(t, m, cx))
             .children(under)
@@ -3127,6 +3176,7 @@ impl Nimbra {
         mail: &Mail,
         size: f32,
         width: f32,
+        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
         const BUTTON_W: f32 = 112.;
@@ -3136,12 +3186,28 @@ impl Nimbra {
         let taken = if link.is_some() { BUTTON_W + GAP } else { 0. };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
         let account = mail.account.clone();
+        // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
+        let id = super::selection::SUBJECT;
+        let selected = self
+            .selection_in(&selectable.place)
+            .and_then(|s| s.in_block(id, title.len()));
+        let styled = StyledText::new(title).with_highlights(super::selection::with_selection(
+            Vec::new(),
+            selected,
+            t.violet.opacity(0.3),
+        ));
+        let layout = styled.layout().clone();
         div()
             .flex()
             // The button sits in the middle of the subject, however many lines it takes.
             .items_center()
             .gap(dp(GAP))
-            .child(subject_title(&title, size, t.text).flex_1().min_w(dp(0.)))
+            .child(
+                self.select_on_press(id, layout, selectable, cx)
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .child(subject_title(styled, size, t.text)),
+            )
             .when_some(link, |d, link| {
                 // Where it goes is the sender's choice, so the tooltip says.
                 let hint = match url::Url::parse(&link).ok() {
@@ -3738,6 +3804,34 @@ pub(super) fn email_frame(
     // app's frames, so it would run ahead of them.
     let picture = slot.snapshot();
     let stand_in = moving && picture.is_some();
+    let frame = div()
+        .ml(dp(-side))
+        .mr(dp(-side))
+        .mt(dp(FOLD_LINE_PAD - gaps.0))
+        .mb(dp(-gaps.1))
+        .border_t_1()
+        .border_color(t.border);
+    // Its page never drew, or its process kept going: said so, with a way to try again,
+    // rather than a blank. Only then; while it loads, the reader's line says so.
+    if slot.failed() {
+        let id = slot.id() as usize;
+        return frame.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(12.))
+                .px(dp(side))
+                .py(dp(ORIGINAL_GAP + gaps.1.max(0.)))
+                .text_color(t.text3)
+                .child("This message could not be shown.")
+                .child(
+                    button(t, ButtonKind::Secondary, "Try again", None)
+                        .id(("email-retry", id))
+                        .press_soft()
+                        .on_click(move |_, _, _| slot.retry()),
+                ),
+        );
+    }
     div()
         .ml(dp(-side))
         .mr(dp(-side))

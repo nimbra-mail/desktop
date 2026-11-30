@@ -3,10 +3,15 @@
 ## [Unreleased]
 
 ### Added
+- **Write several messages at once.** Each window has a message of its own: reply in a message's own window while another reply is open in the main window, pop a message out into its own window and start the next one, and switch between them as you like. Each keeps its own text, its own "Save this draft?" question and its own drafts saving in the background, and closing a window asks only about the message written in it. Quitting still finishes or saves every one of them.
+- **The subject can be selected and copied.** Drag across an open email's subject, or from it into the message under it, and ⌘C copies it, as with the message's text. It copies as written, on one line, however the reader breaks it.
+- **Double-click a word, triple-click a line.** In the reader, a double-click selects the word under the pointer and a triple-click the whole subject or paragraph, ready for ⌘C or Copy.
+- **Right-click to copy.** Right-click the subject or a message's text for a menu with Copy: it copies what is selected, or the word under the pointer when nothing there is.
 - **Sender pictures on notifications.** New-mail notifications show the sender's picture beside the text. A picture not found within a second is left out, so notifications are never held back. Turn it off in Settings › Notifications › Show sender pictures. Thanks, [slukedev](https://github.com/slukedev).
 - **Encrypted DNS for profile pictures.** Settings › Privacy & Security › Profile Pictures has Encrypted DNS, on by default: picture sites and their logo records are looked up at 1.1.1.1 over HTTPS, so your network does not see which senders are looked up. Thanks, [slukedev](https://github.com/slukedev).
 
 ### Fixed
+- **Emails no longer go blank.** macOS can stop the process that draws an email in its original formatting (after sleep, or when memory runs low), which left the message's body empty, under its header, until you switched accounts. Nimbra now notices and draws it again. When an email still can't be shown, the reader says so with a Try again button, instead of a blank.
 - **Profile pictures show for far more senders.** iCloud and Yahoo mail now read as verified, contact photos, Gravatar and website icons show unless a message failed its check (only Business Logos still need a pass), brands that publish their logo only on a subdomain get it, and website icons made of old-style images work. Thanks, [slukedev](https://github.com/slukedev).
 - **Apple Contacts leaves Profile Pictures while it is off.** It comes back in its place when turned on in Privacy & Security, and its row there reads "N contacts with an email address". Thanks, [slukedev](https://github.com/slukedev).
 

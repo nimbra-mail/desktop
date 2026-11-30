@@ -445,6 +445,19 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // In the composer of the window it is written in (`desk.rs`).
+        self.on_desk(host, cx, |this, cx| {
+            this.open_mailto_here(link, account, host, cx)
+        });
+    }
+
+    fn open_mailto_here(
+        &mut self,
+        link: &str,
+        account: Option<String>,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(mail) = crate::mailto::parse(link) else {
             self.notice = Some("This email link is not valid.".into());
             cx.notify();
