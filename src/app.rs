@@ -2467,12 +2467,18 @@ impl Render for Nimbra {
             })
             .detach();
         }
-        // A new message (or none): show it in its window, after this frame.
-        if self.notice != self.notice_shown {
-            self.notice_shown = self.notice.clone();
+        // A new message (or none): show it in its window, after this frame. Only while
+        // Nimbra is the app in use and its window is out: the pill floats above every app,
+        // so one from a background check would land on top of whatever else is in use.
+        // It waits until then, and goes away meanwhile.
+        let notice = self
+            .notice
+            .clone()
+            .filter(|_| crate::integration::app_is_active() && crate::blur::is_visible(window));
+        if notice != self.notice_shown {
+            self.notice_shown = notice.clone();
             let room = from_screen(window.bounds().size.width);
-            let toast = self
-                .notice
+            let toast = notice
                 .as_ref()
                 .map(|text| Toast::new(text, room, window.text_system()));
             cx.spawn(async move |this, cx| {

@@ -182,6 +182,37 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
 #[cfg(not(target_os = "macos"))]
 pub fn set_visible(_window: &gpui::Window, _visible: bool) {}
 
+/// The window is out: not hidden (see `set_visible`) and not minimized to the Dock.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)] // emitted by the objc crate's macros
+pub fn is_visible(window: &gpui::Window) -> bool {
+    use objc::runtime::{BOOL, NO, Object};
+    use objc::{msg_send, sel, sel_impl};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return true;
+    };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return true;
+    };
+    // SAFETY: main thread; `ns_view` is this window's live content view.
+    unsafe {
+        let view = handle.ns_view.as_ptr() as *mut Object;
+        let ns_window: *mut Object = msg_send![view, window];
+        if ns_window.is_null() {
+            return true;
+        }
+        let visible: BOOL = msg_send![ns_window, isVisible];
+        visible != NO
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_visible(_window: &gpui::Window) -> bool {
+    true
+}
+
 /// Screen geometry for the tooltips' windows, in AppKit's own coordinates (from the bottom
 /// left, across all displays).
 #[cfg(target_os = "macos")]

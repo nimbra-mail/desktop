@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Restart from the update card.** The card that says an update is ready no longer flickers, and its Restart button works on the first click. It used to close and reopen whenever one of Nimbra's own windows took the keyboard, which could swallow the click.
+- **Notices stay with Nimbra.** A message such as "1 account(s) could not be checked" no longer pops up over other apps when a background check finishes. Notices wait until you're back in Nimbra, and one on screen goes away when you switch to another app.
 
 ## [0.1.6] - 2026-11-27
 
