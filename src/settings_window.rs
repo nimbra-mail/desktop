@@ -3143,60 +3143,42 @@ impl SettingsWindow {
         );
         let owner = cx.weak_entity();
         let display_id = crate::popup::display_of(window, cx);
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id,
-                focus: true,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
-            |window, cx| {
-                crate::blur::no_window_shadow(window);
-                cx.new(|cx| {
-                    // Closes on any click outside it, as the menus do (polled: clicks on
-                    // another app never reach this one).
-                    cx.spawn_in(window, async move |this, cx| {
-                        let mut armed = false;
-                        loop {
-                            cx.background_executor()
-                                .timer(Duration::from_millis(30))
-                                .await;
-                            if !crate::blur::mouse_down() {
-                                armed = true;
-                            }
-                            let open =
-                                this.update_in(cx, |this: &mut AccountPicker, window, cx| {
-                                    if armed
-                                        && crate::blur::mouse_pressed_outside(window, margin as f64)
-                                    {
-                                        this.close(window, cx);
-                                        false
-                                    } else {
-                                        true
-                                    }
-                                });
-                            if !matches!(open, Ok(true)) {
-                                break;
-                            }
+        let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
+            cx.new(|cx| {
+                // Closes on any click outside it, as the menus do (polled: clicks on
+                // another app never reach this one).
+                cx.spawn_in(window, async move |this, cx| {
+                    let mut armed = false;
+                    loop {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(30))
+                            .await;
+                        if !crate::blur::mouse_down() {
+                            armed = true;
                         }
-                    })
-                    .detach();
-                    AccountPicker {
-                        owner,
-                        pick,
-                        accounts,
-                        options,
-                        dark,
+                        let open = this.update_in(cx, |this: &mut AccountPicker, window, cx| {
+                            if armed && crate::blur::mouse_pressed_outside(window, margin as f64) {
+                                this.close(window, cx);
+                                false
+                            } else {
+                                true
+                            }
+                        });
+                        if !matches!(open, Ok(true)) {
+                            break;
+                        }
                     }
                 })
-            },
-        );
+                .detach();
+                AccountPicker {
+                    owner,
+                    pick,
+                    accounts,
+                    options,
+                    dark,
+                }
+            })
+        });
         self.sig_picker = opened.ok();
     }
 

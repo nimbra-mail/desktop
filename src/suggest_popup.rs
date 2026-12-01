@@ -74,17 +74,20 @@ impl Nimbra {
             to_screen(SUGGEST_WIDTH + 2. * MENU_MARGIN),
             to_screen(rows as f32 * ROW + CHROME + 2. * MENU_MARGIN),
         );
-        // Already showing: given the rows, and moved or resized when that changed.
-        // On the display it goes to, so it is drawn at that display's scale: one moving to
-        // another display is opened there again.
+        // Already showing: given the rows, and moved when that changed. On the display it
+        // goes to, so it is drawn at that display's scale: one moving to another display is
+        // opened there again. So is one that needs another height: GPUI resizes a window
+        // later (`Window::resize`), and its own record of the size can miss that, which
+        // leaves the list drawn at the old height in the new window (rows spilling out of
+        // the card, or empty space under them). A window opened at its size has neither.
         let display_id = crate::popup::display_at(at, cx);
-        if let Some((handle, _, _, shown_on)) = self.suggest_window
-            && shown_on != display_id
+        if let Some((handle, _, shown_rows, shown_on)) = self.suggest_window
+            && (shown_on != display_id || shown_rows != rows)
         {
             self.suggest_window = None;
             remove_popup(handle, cx);
         }
-        if let Some((handle, placed, placed_rows, _)) = self.suggest_window {
+        if let Some((handle, placed, _, _)) = self.suggest_window {
             let kept = handle
                 .update(cx, |popup, window, cx| {
                     if popup.people != people
@@ -98,11 +101,7 @@ impl Nimbra {
                         popup.dark = dark;
                         cx.notify();
                     }
-                    if placed_rows != rows {
-                        window.resize(size);
-                    }
-                    // A resize keeps the bottom where it was: the top is put back too.
-                    if placed != corner || placed_rows != rows {
+                    if placed != corner {
                         crate::blur::move_to(window, corner);
                     }
                 })
@@ -114,25 +113,14 @@ impl Nimbra {
             self.suggest_window = None;
         }
         let owner = cx.weak_entity();
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(gpui::Bounds::new(
-                    gpui::point(px(0.), px(0.)),
-                    size,
-                ))),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                // On the display it goes to, so it is drawn at that display's scale.
-                display_id,
-                focus: false,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
+        // On the display it goes to, so it is drawn at that display's scale.
+        let opened = crate::popup::open(
+            cx,
+            gpui::Bounds::new(gpui::point(px(0.), px(0.)), size),
+            display_id,
+            false,
+            true,
             |window, cx| {
-                crate::blur::no_window_shadow(window);
                 // GPUI's window coordinates are per display; the screen's own are not.
                 crate::blur::move_to(window, corner);
                 cx.new(|cx| {

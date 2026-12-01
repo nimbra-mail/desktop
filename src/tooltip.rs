@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyView, AnyWindowHandle, App, Bounds, Context, Div, IntoElement, Pixels, Point, Render,
-    SharedString, TextRun, Window, WindowKind, WindowOptions, div, point, prelude::*, px, size,
+    SharedString, TextRun, Window, div, point, prelude::*, px, size,
 };
 
 use crate::theme::{Theme, c};
@@ -126,27 +126,19 @@ impl Tip {
         let drawn = self.drawn.clone();
         // On its window's display, so it is drawn at that display's scale where it is moved.
         let display_id = crate::popup::display_of(owner, cx);
-        let opened = cx.open_window(
-            WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::new(
-                    point(px(0.), px(0.)),
-                    size(
-                        to_screen(width + 2. * MARGIN),
-                        to_screen(height + 2. * MARGIN),
-                    ),
-                ))),
-                titlebar: None,
-                kind: WindowKind::PopUp,
-                display_id,
-                focus: false,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
+        let opened = crate::popup::open(
+            cx,
+            Bounds::new(
+                point(px(0.), px(0.)),
+                size(
+                    to_screen(width + 2. * MARGIN),
+                    to_screen(height + 2. * MARGIN),
+                ),
+            ),
+            display_id,
+            false,
+            true,
             |window, cx| {
-                crate::blur::no_window_shadow(window);
                 crate::blur::click_through(window);
                 // GPUI's window coordinates are per display; the screen's own are not.
                 crate::blur::move_to(window, corner);

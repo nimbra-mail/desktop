@@ -1277,106 +1277,88 @@ impl Nimbra {
         let owner = cx.weak_entity();
         let dark = self.dark;
         let display_id = crate::popup::display_of(window, cx);
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id,
-                focus: true,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
-            |window, cx| {
-                crate::blur::no_window_shadow(window);
-                cx.new(|cx| {
-                    // Close on any click outside the menu. Polled, because clicks on the
-                    // email's web view or on another app never reach this app's handlers.
-                    cx.spawn_in(window, async move |this, cx| {
-                        // The click that opened the menu may still be held down (a
-                        // right-click opens it on the way down). Only a press that starts
-                        // after every button has been let go counts as an outside click.
-                        let mut armed = false;
-                        loop {
-                            cx.background_executor()
-                                .timer(Duration::from_millis(30))
-                                .await;
-                            if !crate::blur::mouse_down() {
-                                armed = true;
-                            }
-                            let open = this.update_in(cx, |this: &mut MenuPopup, window, cx| {
-                                if armed
-                                    && crate::blur::mouse_pressed_outside(
-                                        window,
-                                        MENU_MARGIN as f64,
-                                    )
-                                {
-                                    this.dismiss(window, cx);
-                                    false
-                                } else {
-                                    true
-                                }
-                            });
-                            if !matches!(open, Ok(true)) {
-                                break;
-                            }
+        let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
+            cx.new(|cx| {
+                // Close on any click outside the menu. Polled, because clicks on the
+                // email's web view or on another app never reach this app's handlers.
+                cx.spawn_in(window, async move |this, cx| {
+                    // The click that opened the menu may still be held down (a
+                    // right-click opens it on the way down). Only a press that starts
+                    // after every button has been let go counts as an outside click.
+                    let mut armed = false;
+                    loop {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(30))
+                            .await;
+                        if !crate::blur::mouse_down() {
+                            armed = true;
                         }
-                    })
-                    .detach();
-                    MenuPopup {
-                        owner,
-                        menu,
-                        items,
-                        accounts,
-                        enabled,
-                        dark,
-                        was_active: false,
-                        opened: std::time::Instant::now(),
-                        active: None,
-                        _keys: {
-                            let own = window.window_handle();
-                            let this = cx.weak_entity();
-                            cx.intercept_keystrokes(move |event, window, cx| {
-                                let key = &event.keystroke;
-                                // In the menu's own window (it has the keyboard, and is busy
-                                // with this key) or another one of the app's.
-                                let taken = if window.window_handle() == own {
-                                    this.update(cx, |this, cx| this.key_down(key, window, cx))
-                                        .unwrap_or(false)
-                                } else {
-                                    own.update(cx, |_, window, cx| {
-                                        this.update(cx, |this, cx| this.key_down(key, window, cx))
-                                            .unwrap_or(false)
-                                    })
-                                    .unwrap_or(false)
-                                };
-                                if taken {
-                                    cx.stop_propagation();
-                                }
-                            })
-                        },
-                        // Losing focus (switching apps with the keyboard, say) closes it too.
-                        _activation: cx.observe_window_activation(
-                            window,
-                            |this: &mut MenuPopup, window, cx| {
-                                if window.is_window_active() {
-                                    this.was_active = true;
-                                } else if this.was_active
-                                    && this.opened.elapsed() > Duration::from_millis(500)
-                                {
-                                    // Focus moving away right as the menu opens is part of
-                                    // the click that opened it, not a reason to close.
-                                    this.dismiss(window, cx);
-                                }
-                            },
-                        ),
+                        let open = this.update_in(cx, |this: &mut MenuPopup, window, cx| {
+                            if armed
+                                && crate::blur::mouse_pressed_outside(window, MENU_MARGIN as f64)
+                            {
+                                this.dismiss(window, cx);
+                                false
+                            } else {
+                                true
+                            }
+                        });
+                        if !matches!(open, Ok(true)) {
+                            break;
+                        }
                     }
                 })
-            },
-        );
+                .detach();
+                MenuPopup {
+                    owner,
+                    menu,
+                    items,
+                    accounts,
+                    enabled,
+                    dark,
+                    was_active: false,
+                    opened: std::time::Instant::now(),
+                    active: None,
+                    _keys: {
+                        let own = window.window_handle();
+                        let this = cx.weak_entity();
+                        cx.intercept_keystrokes(move |event, window, cx| {
+                            let key = &event.keystroke;
+                            // In the menu's own window (it has the keyboard, and is busy
+                            // with this key) or another one of the app's.
+                            let taken = if window.window_handle() == own {
+                                this.update(cx, |this, cx| this.key_down(key, window, cx))
+                                    .unwrap_or(false)
+                            } else {
+                                own.update(cx, |_, window, cx| {
+                                    this.update(cx, |this, cx| this.key_down(key, window, cx))
+                                        .unwrap_or(false)
+                                })
+                                .unwrap_or(false)
+                            };
+                            if taken {
+                                cx.stop_propagation();
+                            }
+                        })
+                    },
+                    // Losing focus (switching apps with the keyboard, say) closes it too.
+                    _activation: cx.observe_window_activation(
+                        window,
+                        |this: &mut MenuPopup, window, cx| {
+                            if window.is_window_active() {
+                                this.was_active = true;
+                            } else if this.was_active
+                                && this.opened.elapsed() > Duration::from_millis(500)
+                            {
+                                // Focus moving away right as the menu opens is part of
+                                // the click that opened it, not a reason to close.
+                                this.dismiss(window, cx);
+                            }
+                        },
+                    ),
+                }
+            })
+        });
         match opened {
             Ok(handle) => self.menu_window = Some(handle),
             // No pop-up windows here: fall back to the menu drawn inside the pane.
@@ -1661,28 +1643,20 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(gpui::Bounds::new(
-                    origin,
-                    gpui::size(
-                        to_screen(size.0 + 2. * MENU_MARGIN),
-                        to_screen(size.1 + 2. * MENU_MARGIN),
-                    ),
-                ))),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id: self.display,
-                // Keyboard focus stays in the main window, so ⌘Z still reaches it.
-                focus: false,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
+        // Keyboard focus stays in the main window, so ⌘Z still reaches it.
+        let opened = crate::popup::open(
+            cx,
+            gpui::Bounds::new(
+                origin,
+                gpui::size(
+                    to_screen(size.0 + 2. * MENU_MARGIN),
+                    to_screen(size.1 + 2. * MENU_MARGIN),
+                ),
+            ),
+            self.display,
+            false,
+            false,
             |window, cx| {
-                crate::blur::no_window_shadow(window);
                 // Comes in smoothly, and stays with the main window.
                 crate::popup::enter(window, true);
                 cx.new(|cx| {
@@ -1751,27 +1725,19 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(gpui::Bounds::new(
-                    origin,
-                    gpui::size(
-                        to_screen(width + 2. * MENU_MARGIN),
-                        to_screen(height + 2. * MENU_MARGIN),
-                    ),
-                ))),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id: self.display,
-                focus: false,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
+        let opened = crate::popup::open(
+            cx,
+            gpui::Bounds::new(
+                origin,
+                gpui::size(
+                    to_screen(width + 2. * MENU_MARGIN),
+                    to_screen(height + 2. * MENU_MARGIN),
+                ),
+            ),
+            self.display,
+            false,
+            false,
             |window, cx| {
-                crate::blur::no_window_shadow(window);
                 // Comes in smoothly, and stays with the main window.
                 crate::popup::enter(window, true);
                 cx.new(|_| NoticeToast { owner, toast, dark })
@@ -1852,28 +1818,20 @@ impl Nimbra {
             frame.origin.x + (frame.size.width - to_screen(width)) / 2. - to_screen(MENU_MARGIN),
             frame.origin.y + frame.size.height - to_screen(height + 24.) - to_screen(MENU_MARGIN),
         );
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(gpui::Bounds::new(
-                    origin,
-                    gpui::size(
-                        to_screen(width + 2. * MENU_MARGIN),
-                        to_screen(height + 2. * MENU_MARGIN),
-                    ),
-                ))),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id: self.display,
-                // Keyboard focus stays in the main window.
-                focus: false,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
+        // Keyboard focus stays in the main window.
+        let opened = crate::popup::open(
+            cx,
+            gpui::Bounds::new(
+                origin,
+                gpui::size(
+                    to_screen(width + 2. * MENU_MARGIN),
+                    to_screen(height + 2. * MENU_MARGIN),
+                ),
+            ),
+            self.display,
+            false,
+            false,
             |window, cx| {
-                crate::blur::no_window_shadow(window);
                 // Comes in smoothly, and stays with the main window.
                 crate::popup::enter(window, true);
                 cx.new(|_| UpdatePill::new(owner, progress, dark))

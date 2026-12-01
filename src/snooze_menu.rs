@@ -1308,136 +1308,111 @@ impl Nimbra {
             None => origin,
         };
         let bounds = gpui::Bounds::new(origin, bounds.size);
-        let opened = cx.open_window(
-            gpui::WindowOptions {
-                window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                titlebar: None,
-                kind: gpui::WindowKind::PopUp,
-                display_id: display,
-                focus: true,
-                is_movable: false,
-                is_resizable: false,
-                is_minimizable: false,
-                window_background: gpui::WindowBackgroundAppearance::Transparent,
-                ..Default::default()
-            },
-            |window, cx| {
-                crate::blur::no_window_shadow(window);
-                cx.new(|cx| {
-                    // Closes on a click anywhere else, as the other menus do.
-                    cx.spawn_in(window, async move |this, cx| {
-                        let mut armed = false;
-                        loop {
-                            cx.background_executor()
-                                .timer(Duration::from_millis(30))
-                                .await;
-                            if !crate::blur::mouse_down() {
-                                armed = true;
-                            }
-                            let open = this.update_in(cx, |this: &mut SnoozeMenu, window, cx| {
-                                if armed
-                                    && crate::blur::mouse_pressed_outside(
-                                        window,
-                                        MENU_MARGIN as f64,
-                                    )
-                                {
-                                    this.dismiss(window, cx);
-                                    false
-                                } else {
-                                    true
-                                }
-                            });
-                            if !matches!(open, Ok(true)) {
-                                break;
-                            }
+        let opened = crate::popup::open(cx, bounds, display, true, true, |window, cx| {
+            cx.new(|cx| {
+                // Closes on a click anywhere else, as the other menus do.
+                cx.spawn_in(window, async move |this, cx| {
+                    let mut armed = false;
+                    loop {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(30))
+                            .await;
+                        if !crate::blur::mouse_down() {
+                            armed = true;
                         }
-                    })
-                    .detach();
-                    let focus = cx.focus_handle();
-                    let t = if dark { Theme::dark() } else { Theme::light() };
-                    let typed = cx.new(|cx| {
-                        crate::input::TextInput::new(
-                            cx,
-                            "Any time, like 4:45 PM",
-                            t.faint,
-                            t.violet,
-                        )
-                    });
-                    let _typing = cx.subscribe_in(
-                        &typed,
-                        window,
-                        |this: &mut SnoozeMenu, _, event: &crate::input::InputEvent, window, cx| {
-                            match event {
-                                crate::input::InputEvent::Changed => this.typed_time(cx),
-                                crate::input::InputEvent::Enter => this.confirm(window, cx),
-                                crate::input::InputEvent::Up => this.step_typed(1, cx),
-                                crate::input::InputEvent::Down => this.step_typed(-1, cx),
-                                crate::input::InputEvent::Tab => this.tab(1, window, cx),
-                                crate::input::InputEvent::BackTab => this.tab(-1, window, cx),
-                                _ => {}
+                        let open = this.update_in(cx, |this: &mut SnoozeMenu, window, cx| {
+                            if armed
+                                && crate::blur::mouse_pressed_outside(window, MENU_MARGIN as f64)
+                            {
+                                this.dismiss(window, cx);
+                                false
+                            } else {
+                                true
                             }
-                        },
-                    );
-                    // With the hours open, typing goes straight to the time.
-                    let stop = match (mode, keys) {
-                        // Back in this month, there is no month before to stay on.
-                        (Mode::Calendar(first, _), Some(Stop::Prev))
-                            if first <= month_of(today) =>
-                        {
-                            Stop::Next
+                        });
+                        if !matches!(open, Ok(true)) {
+                            break;
                         }
-                        (Mode::Calendar(_, false), Some(Stop::Typed | Stop::Hours)) => Stop::Time,
-                        (_, Some(stop)) => stop,
-                        (Mode::Calendar(_, true), None) => Stop::Typed,
-                        _ => Stop::Grid,
-                    };
-                    if matches!(mode, Mode::Calendar(..)) && stop == Stop::Typed {
-                        window.focus(&typed.focus_handle(cx));
-                    } else {
-                        window.focus(&focus);
-                    }
-                    // Back from the calendar with the keys: on Pick a date.
-                    let sel = if keys.is_some() && mode == Mode::List {
-                        choices.len()
-                    } else {
-                        0
-                    };
-                    SnoozeMenu {
-                        owner,
-                        purpose,
-                        mode,
-                        choices,
-                        alert,
-                        time,
-                        day,
-                        typed,
-                        typed_bad: false,
-                        _typing,
-                        // Back from the calendar with the keys: on Pick a date.
-                        sel,
-                        stop,
-                        ring: keys.is_some(),
-                        chip: if HOURS.contains(&time.0) { time.0 } else { 9 },
-                        dark,
-                        focus,
-                        was_active: false,
-                        opened: std::time::Instant::now(),
-                        _activation: cx.observe_window_activation(
-                            window,
-                            |this: &mut SnoozeMenu, window, cx| {
-                                if window.is_window_active() {
-                                    this.was_active = true;
-                                } else if this.was_active
-                                    && this.opened.elapsed() > Duration::from_millis(500)
-                                {
-                                    this.dismiss(window, cx);
-                                }
-                            },
-                        ),
                     }
                 })
-            },
-        );
+                .detach();
+                let focus = cx.focus_handle();
+                let t = if dark { Theme::dark() } else { Theme::light() };
+                let typed = cx.new(|cx| {
+                    crate::input::TextInput::new(cx, "Any time, like 4:45 PM", t.faint, t.violet)
+                });
+                let _typing = cx.subscribe_in(
+                    &typed,
+                    window,
+                    |this: &mut SnoozeMenu, _, event: &crate::input::InputEvent, window, cx| {
+                        match event {
+                            crate::input::InputEvent::Changed => this.typed_time(cx),
+                            crate::input::InputEvent::Enter => this.confirm(window, cx),
+                            crate::input::InputEvent::Up => this.step_typed(1, cx),
+                            crate::input::InputEvent::Down => this.step_typed(-1, cx),
+                            crate::input::InputEvent::Tab => this.tab(1, window, cx),
+                            crate::input::InputEvent::BackTab => this.tab(-1, window, cx),
+                            _ => {}
+                        }
+                    },
+                );
+                // With the hours open, typing goes straight to the time.
+                let stop = match (mode, keys) {
+                    // Back in this month, there is no month before to stay on.
+                    (Mode::Calendar(first, _), Some(Stop::Prev)) if first <= month_of(today) => {
+                        Stop::Next
+                    }
+                    (Mode::Calendar(_, false), Some(Stop::Typed | Stop::Hours)) => Stop::Time,
+                    (_, Some(stop)) => stop,
+                    (Mode::Calendar(_, true), None) => Stop::Typed,
+                    _ => Stop::Grid,
+                };
+                if matches!(mode, Mode::Calendar(..)) && stop == Stop::Typed {
+                    window.focus(&typed.focus_handle(cx));
+                } else {
+                    window.focus(&focus);
+                }
+                // Back from the calendar with the keys: on Pick a date.
+                let sel = if keys.is_some() && mode == Mode::List {
+                    choices.len()
+                } else {
+                    0
+                };
+                SnoozeMenu {
+                    owner,
+                    purpose,
+                    mode,
+                    choices,
+                    alert,
+                    time,
+                    day,
+                    typed,
+                    typed_bad: false,
+                    _typing,
+                    // Back from the calendar with the keys: on Pick a date.
+                    sel,
+                    stop,
+                    ring: keys.is_some(),
+                    chip: if HOURS.contains(&time.0) { time.0 } else { 9 },
+                    dark,
+                    focus,
+                    was_active: false,
+                    opened: std::time::Instant::now(),
+                    _activation: cx.observe_window_activation(
+                        window,
+                        |this: &mut SnoozeMenu, window, cx| {
+                            if window.is_window_active() {
+                                this.was_active = true;
+                            } else if this.was_active
+                                && this.opened.elapsed() > Duration::from_millis(500)
+                            {
+                                this.dismiss(window, cx);
+                            }
+                        },
+                    ),
+                }
+            })
+        });
         self.snooze_window = opened.ok();
     }
 

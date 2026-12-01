@@ -204,6 +204,32 @@ mod platform {
         }
     }
 
+    pub fn attach_to_front(window: &gpui::Window) {
+        let Some(ns_window) = ns_window(window) else {
+            return;
+        };
+        // SAFETY: main thread, live NSWindows: the app's key (or main) window and this one.
+        unsafe {
+            // The window in front: the app's key window, else its main one, else (the app not
+            // in front yet, as it starts) Nimbra's main window. Never the pop-up itself, which
+            // is key already when it takes the keyboard.
+            let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+            let key: *mut Object = msg_send![app, keyWindow];
+            let main: *mut Object = msg_send![app, mainWindow];
+            let noted = MAIN.with(Cell::get) as *mut Object;
+            let Some(parent) = [key, main, noted]
+                .into_iter()
+                .find(|w| !w.is_null() && *w != ns_window)
+            else {
+                return;
+            };
+            let level: isize = msg_send![parent, level];
+            let _: () = msg_send![ns_window, setLevel: level];
+            // NSWindowAbove = 1.
+            let _: () = msg_send![parent, addChildWindow: ns_window ordered: 1isize];
+        }
+    }
+
     pub fn enter(window: &gpui::Window, attach: bool) {
         let Some(ns_window) = ns_window(window) else {
             return;
@@ -360,6 +386,7 @@ mod platform {
 #[cfg(not(target_os = "macos"))]
 mod platform {
     pub fn note_main(_window: &gpui::Window) {}
+    pub fn attach_to_front(_window: &gpui::Window) {}
     pub fn enter(_window: &gpui::Window, _attach: bool) {}
     pub fn leave(_window: &gpui::Window) {}
     pub fn screen_number_at(_at: (f64, f64)) -> Option<u32> {
@@ -451,4 +478,48 @@ pub fn display_at(at: (f64, f64), cx: &gpui::App) -> Option<gpui::DisplayId> {
         .into_iter()
         .map(|display| display.id())
         .find(|id| u32::from(*id) == number)
+}
+
+/// Opens a pop-up: a borderless, transparent window at `bounds` (on `display_id`, so it is
+/// drawn at that display's scale) that is never moved by hand, resized or minimized, with
+/// no AppKit shadow (each draws its own). Every pop-up opens through here.
+///
+/// With `attach`, it becomes a child of the window in front (the app's key window, else its
+/// main one, else Nimbra's main window as last drawn), at that window's level: it stays over that window only, moves with it, and
+/// goes behind other apps' windows with it, instead of floating over everything at the
+/// pop-up level. The notices pass `false`: they attach to the main window (`enter`).
+///
+/// A pop-up is never resized once open: one that needs another size is closed
+/// (`remove_popup`) and opened again. GPUI resizes a window later (`Window::resize`), and
+/// its record of the window's size can miss that, which leaves the content drawn at the
+/// old size in the new window.
+pub fn open<V: 'static + gpui::Render>(
+    cx: &mut gpui::App,
+    bounds: gpui::Bounds<gpui::Pixels>,
+    display_id: Option<gpui::DisplayId>,
+    focus: bool,
+    attach: bool,
+    build: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>,
+) -> anyhow::Result<gpui::WindowHandle<V>> {
+    cx.open_window(
+        gpui::WindowOptions {
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+            titlebar: None,
+            kind: gpui::WindowKind::PopUp,
+            display_id,
+            focus,
+            is_movable: false,
+            is_resizable: false,
+            is_minimizable: false,
+            window_background: gpui::WindowBackgroundAppearance::Transparent,
+            ..Default::default()
+        },
+        |window, cx| {
+            crate::blur::no_window_shadow(window);
+            if attach {
+                platform::attach_to_front(window);
+            }
+            build(window, cx)
+        },
+    )
 }

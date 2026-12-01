@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Address suggestions fit their list.** As you type in To, Cc or Bcc, the suggestions list is always as tall as the people in it, with no empty space under them and no one spilling out below.
+- **Menus and suggestions stay with Nimbra.** Menus, tooltips and address suggestions sit over the Nimbra window they belong to, and go behind other apps' windows with it, instead of floating over everything.
+
 ## [0.1.21] - 2026-12-01
 
 ### Fixed
