@@ -10,19 +10,9 @@ use nimbra_core::listing;
 /// shrunk smoothly ahead of time (`sips -Z 36`) from the full-size flat icons. GPUI scales
 /// an image down without smoothing, so a large icon drawn this small comes out jagged.
 static SMALL_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Png,
-            include_bytes!("../assets/app-icon-36.png").to_vec(),
-        ))
-    });
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-36.png")));
 static SMALL_ICON_DARK: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Png,
-            include_bytes!("../assets/app-icon-dark-36.png").to_vec(),
-        ))
-    });
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-dark-36.png")));
 
 /// The search panel's width.
 const FINDER_WIDTH: f32 = 680.;

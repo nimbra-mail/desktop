@@ -906,24 +906,10 @@ mod platform {
     #[cfg(target_os = "macos")]
     #[allow(unexpected_cfgs)]
     mod clip {
+        use crate::appkit::NSRect as Rect;
         use objc::declare::ClassDecl;
         use objc::runtime::{BOOL, Class, Object, Sel, YES};
-        use objc::{Encode, Encoding, class, msg_send, sel, sel_impl};
-
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct Rect {
-            x: f64,
-            y: f64,
-            width: f64,
-            height: f64,
-        }
-        unsafe impl Encode for Rect {
-            fn encode() -> Encoding {
-                // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
-                unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-            }
-        }
+        use objc::{class, msg_send, sel, sel_impl};
 
         /// A plain view, flipped so that its subview's frame reads from the top.
         fn class() -> &'static Class {
@@ -1060,28 +1046,21 @@ mod platform {
                     y
                 } else {
                     let bounds: Rect = msg_send![parent, bounds];
-                    bounds.height - y - h
+                    bounds.size.height - y - h
                 };
-                let outer = Rect {
-                    x,
-                    y: y_in_parent,
-                    width: w,
-                    height: h,
-                };
-                let inner = Rect {
-                    x: full.0 as f64 - x,
-                    y: full.1 as f64 - y,
-                    width: (full.2 as f64).max(1.),
-                    height: (full.3 as f64).max(1.),
-                };
+                let outer = Rect::new(x, y_in_parent, w, h);
+                let inner = Rect::new(
+                    full.0 as f64 - x,
+                    full.1 as f64 - y,
+                    (full.2 as f64).max(1.),
+                    (full.3 as f64).max(1.),
+                );
                 let old: Rect = msg_send![container, frame];
-                if (old.x, old.y, old.width, old.height) != (x, y_in_parent, w, h) {
+                if old != outer {
                     let _: () = msg_send![container, setFrame: outer];
                 }
                 let old: Rect = msg_send![webview, frame];
-                if (old.x, old.y, old.width, old.height)
-                    != (inner.x, inner.y, inner.width, inner.height)
-                {
+                if old != inner {
                     let _: () = msg_send![webview, setFrame: inner];
                 }
             }
@@ -1116,40 +1095,10 @@ mod platform {
         use std::collections::HashMap;
         use std::ffi::c_void;
 
+        use crate::appkit::{NSPoint as Point, NSRect as CgRect};
         use objc::declare::ClassDecl;
         use objc::runtime::{Class, Object, Sel};
-        use objc::{Encode, Encoding, class, msg_send, sel, sel_impl};
-
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct Point {
-            x: f64,
-            y: f64,
-        }
-        unsafe impl Encode for Point {
-            fn encode() -> Encoding {
-                // SAFETY: the encoding of CGPoint / NSPoint on 64-bit macOS.
-                unsafe { Encoding::from_str("{CGPoint=dd}") }
-            }
-        }
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct Size {
-            width: f64,
-            height: f64,
-        }
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct CgRect {
-            origin: Point,
-            size: Size,
-        }
-        unsafe impl Encode for CgRect {
-            fn encode() -> Encoding {
-                // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
-                unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-            }
-        }
+        use objc::{class, msg_send, sel, sel_impl};
 
         #[link(name = "CoreGraphics", kind = "framework")]
         unsafe extern "C" {
@@ -1206,10 +1155,7 @@ mod platform {
         }
 
         fn rect(x: f64, y: f64, width: f64, height: f64) -> CgRect {
-            CgRect {
-                origin: Point { x, y },
-                size: Size { width, height },
-            }
+            CgRect::new(x, y, width, height)
         }
 
         /// Takes the view's click-through view away (when the web view goes).

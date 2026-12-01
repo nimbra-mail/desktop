@@ -1250,15 +1250,13 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                    display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("New message".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(18.), px(18.))),
-                    }),
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
-                    ..Default::default()
+                    ..crate::ui::app_window(
+                        "New message",
+                        gpui::WindowBounds::Windowed(bounds),
+                        display_id,
+                        18.,
+                    )
                 },
                 |window, cx| {
                     let guard = owner.clone();

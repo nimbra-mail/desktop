@@ -397,11 +397,7 @@ impl UpdatePill {
     /// The card as it is at `pill`.
     fn card(&self, pill: &Pill, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         use crate::update::Stage;
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         // A first sync has no end it knows: the bar goes back and forth as a check does.
         let progress = match pill {
             Pill::Update(progress) => progress,
@@ -628,11 +624,7 @@ impl Render for NoticeToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let owner = self.owner.clone();
         div()
             .size_full()
@@ -719,11 +711,7 @@ impl Render for UndoToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let owner = self.owner.clone();
         div()
             .size_full()
@@ -879,11 +867,7 @@ impl Render for MenuPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let active = self.active;
         if !self.accounts.is_empty() {
             let rows = self.accounts.iter().enumerate().map(|(index, account)| {
@@ -1279,36 +1263,8 @@ impl Nimbra {
         let display_id = crate::popup::display_of(window, cx);
         let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
             cx.new(|cx| {
-                // Close on any click outside the menu. Polled, because clicks on the
-                // email's web view or on another app never reach this app's handlers.
-                cx.spawn_in(window, async move |this, cx| {
-                    // The click that opened the menu may still be held down (a
-                    // right-click opens it on the way down). Only a press that starts
-                    // after every button has been let go counts as an outside click.
-                    let mut armed = false;
-                    loop {
-                        cx.background_executor()
-                            .timer(Duration::from_millis(30))
-                            .await;
-                        if !crate::blur::mouse_down() {
-                            armed = true;
-                        }
-                        let open = this.update_in(cx, |this: &mut MenuPopup, window, cx| {
-                            if armed
-                                && crate::blur::mouse_pressed_outside(window, MENU_MARGIN as f64)
-                            {
-                                this.dismiss(window, cx);
-                                false
-                            } else {
-                                true
-                            }
-                        });
-                        if !matches!(open, Ok(true)) {
-                            break;
-                        }
-                    }
-                })
-                .detach();
+                // Closes on any click outside it (`popup::close_on_outside_click`).
+                crate::popup::close_on_outside_click(window, cx, MENU_MARGIN, MenuPopup::dismiss);
                 MenuPopup {
                     owner,
                     menu,

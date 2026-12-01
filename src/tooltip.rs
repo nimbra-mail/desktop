@@ -216,7 +216,7 @@ impl Render for Popup {
 }
 
 fn bubble(dark: bool, label: &SharedString, key: &SharedString) -> Div {
-    let t = if dark { Theme::dark() } else { Theme::light() };
+    let t = Theme::of(dark);
     div()
         .flex()
         .items_center()

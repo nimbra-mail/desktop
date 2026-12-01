@@ -79,24 +79,13 @@ const AWAY: Curve = [0.4, 0., 1., 1.];
 mod platform {
     use std::cell::Cell;
 
+    use crate::appkit::{NSRect, ns_window};
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     thread_local! {
         /// The main window's NSWindow, as last drawn (`note_main`).
         static MAIN: Cell<usize> = const { Cell::new(0) };
-    }
-
-    fn ns_window(window: &gpui::Window) -> Option<*mut Object> {
-        let handle = HasWindowHandle::window_handle(window).ok()?;
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return None;
-        };
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        // SAFETY: the live content view of this window, on the main thread.
-        let ns_window: *mut Object = unsafe { msg_send![view, window] };
-        (!ns_window.is_null()).then_some(ns_window)
     }
 
     pub fn note_main(window: &gpui::Window) {
@@ -249,7 +238,7 @@ mod platform {
         }
         // Its layer is made as it is first drawn: both start then, together.
         window.on_next_frame(move |window, _| {
-            let Some(ns_window) = self::ns_window(window) else {
+            let Some(ns_window) = crate::appkit::ns_window(window) else {
                 return;
             };
             // SAFETY: main thread, a live NSWindow.
@@ -292,31 +281,17 @@ mod platform {
     /// The display number (CGDirectDisplayID) of the screen holding `at` (AppKit's
     /// global coordinates).
     pub fn screen_number_at(at: (f64, f64)) -> Option<u32> {
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct Rect {
-            x: f64,
-            y: f64,
-            width: f64,
-            height: f64,
-        }
-        unsafe impl objc::Encode for Rect {
-            fn encode() -> objc::Encoding {
-                // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
-                unsafe { objc::Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-            }
-        }
         // SAFETY: class methods and getters on live AppKit objects, on the main thread.
         unsafe {
             let screens: *mut Object = msg_send![class!(NSScreen), screens];
             let count: usize = msg_send![screens, count];
             for i in 0..count {
                 let screen: *mut Object = msg_send![screens, objectAtIndex: i];
-                let frame: Rect = msg_send![screen, frame];
-                let inside = at.0 >= frame.x
-                    && at.0 < frame.x + frame.width
-                    && at.1 >= frame.y
-                    && at.1 < frame.y + frame.height;
+                let frame: NSRect = msg_send![screen, frame];
+                let inside = at.0 >= frame.origin.x
+                    && at.0 < frame.origin.x + frame.size.width
+                    && at.1 >= frame.origin.y
+                    && at.1 < frame.origin.y + frame.size.height;
                 if !inside {
                     continue;
                 }
@@ -337,20 +312,6 @@ mod platform {
     /// The part of display `number` (CGDirectDisplayID) windows may use, clear of the menu
     /// bar and the Dock: (left, top, width, height) from the display's top left, in points.
     pub fn visible_area(number: u32) -> Option<(f64, f64, f64, f64)> {
-        #[repr(C)]
-        #[derive(Clone, Copy)]
-        struct Rect {
-            x: f64,
-            y: f64,
-            width: f64,
-            height: f64,
-        }
-        unsafe impl objc::Encode for Rect {
-            fn encode() -> objc::Encoding {
-                // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
-                unsafe { objc::Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-            }
-        }
         // SAFETY: class methods and getters on live AppKit objects, on the main thread.
         unsafe {
             let screens: *mut Object = msg_send![class!(NSScreen), screens];
@@ -368,14 +329,14 @@ mod platform {
                 if value != number {
                     continue;
                 }
-                let frame: Rect = msg_send![screen, frame];
-                let visible: Rect = msg_send![screen, visibleFrame];
+                let frame: NSRect = msg_send![screen, frame];
+                let visible: NSRect = msg_send![screen, visibleFrame];
                 // AppKit measures from the bottom left; the display's top left is wanted.
                 return Some((
-                    visible.x - frame.x,
-                    (frame.y + frame.height) - (visible.y + visible.height),
-                    visible.width,
-                    visible.height,
+                    visible.origin.x - frame.origin.x,
+                    (frame.origin.y + frame.size.height) - (visible.origin.y + visible.size.height),
+                    visible.size.width,
+                    visible.size.height,
                 ));
             }
             None
@@ -522,4 +483,40 @@ pub fn open<V: 'static + gpui::Render>(
             build(window, cx)
         },
     )
+}
+
+/// Closes a pop-up (with `close`) on a click anywhere outside it, leaving out the `margin`
+/// of transparent edge its window keeps around what it draws. Polled, because clicks on
+/// an email's web view or on another app never reach this app's handlers. The click that
+/// opened it may still be held down (a right-click opens a menu on the way down): only a
+/// press that starts after every button has been let go counts.
+pub fn close_on_outside_click<V: 'static>(
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<V>,
+    margin: f32,
+    close: impl Fn(&mut V, &mut gpui::Window, &mut gpui::Context<V>) + 'static,
+) {
+    cx.spawn_in(window, async move |this, cx| {
+        let mut armed = false;
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(30))
+                .await;
+            if !crate::blur::mouse_down() {
+                armed = true;
+            }
+            let open = this.update_in(cx, |this, window, cx| {
+                if armed && crate::blur::mouse_pressed_outside(window, f64::from(margin)) {
+                    close(this, window, cx);
+                    false
+                } else {
+                    true
+                }
+            });
+            if !matches!(open, Ok(true)) {
+                break;
+            }
+        }
+    })
+    .detach();
 }

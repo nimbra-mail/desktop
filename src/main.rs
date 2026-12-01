@@ -3,6 +3,8 @@
 mod about;
 mod app;
 mod app_icon;
+#[cfg(target_os = "macos")]
+mod appkit;
 mod arrival;
 mod autohide;
 mod blur;
@@ -61,8 +63,8 @@ use std::borrow::Cow;
 use crate::ui::to_screen;
 
 use gpui::{
-    App, Application, AssetSource, Bounds, KeyBinding, SharedString, TitlebarOptions,
-    WindowBackgroundAppearance, WindowBounds, WindowOptions, point, prelude::*, px, size,
+    App, Application, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance,
+    WindowBounds, WindowOptions, point, prelude::*, px, size,
 };
 
 use app::{
@@ -597,16 +599,14 @@ fn main() {
         let main_window = cx
             .open_window(
                 WindowOptions {
-                    window_bounds: Some(window_bounds),
-                    display_id: saved.map(|(display, _)| display),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Nimbra".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(point(px(18.), px(18.))),
-                    }),
                     window_background: WindowBackgroundAppearance::Blurred,
                     window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
-                    ..Default::default()
+                    ..crate::ui::app_window(
+                        "Nimbra",
+                        window_bounds,
+                        saved.map(|(display, _)| display),
+                        18.,
+                    )
                 },
                 |window, cx| {
                     blur::apply(window, 40);

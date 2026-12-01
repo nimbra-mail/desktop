@@ -118,9 +118,9 @@ fn spring(t: f32) -> f32 {
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 mod platform {
+    use crate::appkit::{NSPoint, NSRect, ns_window};
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     use super::Pointer;
 
@@ -133,37 +133,6 @@ mod platform {
         static SPACING: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
     }
 
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Point {
-        x: f64,
-        y: f64,
-    }
-    unsafe impl objc::Encode for Point {
-        fn encode() -> objc::Encoding {
-            // SAFETY: the encoding of NSPoint on 64-bit macOS.
-            unsafe { objc::Encoding::from_str("{CGPoint=dd}") }
-        }
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Frame {
-        origin: Point,
-        width: f64,
-        height: f64,
-    }
-
-    fn ns_window(window: &gpui::Window) -> Option<*mut Object> {
-        let handle = HasWindowHandle::window_handle(window).ok()?;
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return None;
-        };
-        // SAFETY: `ns_view` is the live content view of this window, on the main thread.
-        let ns_window: *mut Object =
-            unsafe { msg_send![handle.ns_view.as_ptr() as *mut Object, window] };
-        (!ns_window.is_null()).then_some(ns_window)
-    }
-
     /// Where the pointer is, if this window has it: active, and (inside the window, as far
     /// right as `near`) with no other window on top there.
     pub fn pointer(window: &gpui::Window, near: f32) -> Option<Pointer> {
@@ -174,13 +143,13 @@ mod platform {
         let height = f64::from(f32::from(window.viewport_size().height));
         // SAFETY: plain getters on a live NSWindow and on AppKit classes, main thread.
         unsafe {
-            let at: Point = msg_send![ns_window, mouseLocationOutsideOfEventStream];
+            let at: NSPoint = msg_send![ns_window, mouseLocationOutsideOfEventStream];
             let buttons: usize = msg_send![class!(NSEvent), pressedMouseButtons];
             // Inclusive: against the top of the screen the pointer stops at the height itself.
             let level = (0. ..=height + 1.).contains(&at.y);
             let x = at.x as f32;
             if level && (0. ..=near).contains(&x) {
-                let screen: Point = msg_send![class!(NSEvent), mouseLocation];
+                let screen: NSPoint = msg_send![class!(NSEvent), mouseLocation];
                 let top: isize = msg_send![class!(NSWindow),
                     windowNumberAtPoint: screen
                     belowWindowWithWindowNumber: 0isize];
@@ -230,7 +199,7 @@ mod platform {
                 return;
             }
             let frames = buttons.map(|button| {
-                let frame: Frame = msg_send![button, frame];
+                let frame: NSRect = msg_send![button, frame];
                 frame
             });
             // The stock spacing, as first seen, before anything here has moved them.
@@ -242,10 +211,10 @@ mod platform {
                     found
                 }
             });
-            let outer: Frame = msg_send![ns_window, frame];
-            let inner: Frame = msg_send![ns_window, contentLayoutRect];
-            let y = outer.height - inner.height - LIGHTS_TOP - frames[0].height;
-            let to = |kind: usize| Point {
+            let outer: NSRect = msg_send![ns_window, frame];
+            let inner: NSRect = msg_send![ns_window, contentLayoutRect];
+            let y = outer.size.height - inner.size.height - LIGHTS_TOP - frames[0].size.height;
+            let to = |kind: usize| NSPoint {
                 x: x + spacing * kind as f64,
                 y,
             };
@@ -255,7 +224,7 @@ mod platform {
             });
             if off {
                 for (kind, button) in buttons.into_iter().enumerate() {
-                    let frame = Frame {
+                    let frame = NSRect {
                         origin: to(kind),
                         ..frames[kind]
                     };

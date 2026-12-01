@@ -223,11 +223,7 @@ impl Render for SuggestPopup {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let hover = t.hover;
         let selected = self.selected;
         let rows = self.people.iter().enumerate().map(|(i, p)| {

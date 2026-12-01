@@ -16,11 +16,7 @@ pub(super) struct DraggedThreads {
 
 impl Render for DraggedThreads {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let count = self.threads.len();
         div()
             .flex()

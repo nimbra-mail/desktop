@@ -48,6 +48,11 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// The dark theme, or the light one.
+    pub fn of(dark: bool) -> Self {
+        if dark { Self::dark() } else { Self::light() }
+    }
+
     pub fn dark() -> Self {
         Self {
             dark: true,

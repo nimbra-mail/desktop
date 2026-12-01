@@ -224,11 +224,7 @@ impl Render for ShortcutsSheet {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         div()
             .id("shortcuts-sheet")
             .track_focus(&self.focus)
@@ -301,15 +297,13 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                    display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("Keyboard Shortcuts".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(16.), px(16.))),
-                    }),
                     is_resizable: false,
-                    ..Default::default()
+                    ..crate::ui::app_window(
+                        "Keyboard Shortcuts",
+                        gpui::WindowBounds::Windowed(bounds),
+                        display_id,
+                        16.,
+                    )
                 },
                 |window, cx| {
                     cx.new(|cx| {

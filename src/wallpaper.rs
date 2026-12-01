@@ -19,24 +19,9 @@ mod mac {
     use std::cell::RefCell;
     use std::ffi::{CStr, CString, c_void};
 
+    use crate::appkit::{NSPoint, NSRect as Rect};
     use objc::runtime::{Object, YES};
-    use objc::{Encode, Encoding, class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    #[repr(C)]
-    #[derive(Clone, Copy, Debug, PartialEq)]
-    struct Rect {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-    }
-    unsafe impl Encode for Rect {
-        fn encode() -> Encoding {
-            // SAFETY: the encoding of CGRect / NSRect on 64-bit macOS.
-            unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-        }
-    }
+    use objc::{class, msg_send, sel, sel_impl};
 
     /// How much the picture is blurred, in points of the picture as shown (it is made
     /// smaller first, so the blur costs little and is as soft).
@@ -108,16 +93,12 @@ mod mac {
     /// Puts the desktop picture under the app's drawing in `window`, and keeps it where
     /// the picture is on screen and up to date. Once per window (the main one).
     pub fn install(window: &gpui::Window) {
-        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        let Some(content) = crate::appkit::ns_view(window) else {
             return;
         };
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return;
-        };
-        // SAFETY: main thread; `ns_view` is this window's live content view. The view
+        // SAFETY: main thread; `content` is this window's live content view. The view
         // made here is owned by the window's frame view, the layer by that view.
         unsafe {
-            let content = handle.ns_view.as_ptr() as *mut Object;
             let window: *mut Object = msg_send![content, window];
             let frame_view: *mut Object = msg_send![content, superview];
             if window.is_null() || frame_view.is_null() {
@@ -265,12 +246,7 @@ mod mac {
             if list.is_null() {
                 return None;
             }
-            let mut bounds = Rect {
-                x: 0.,
-                y: 0.,
-                width: 0.,
-                height: 0.,
-            };
+            let mut bounds = Rect::default();
             let found = CFArrayGetCount(list) > 0 && {
                 let info = CFArrayGetValueAtIndex(list, 0);
                 let dict = CFDictionaryGetValue(info, kCGWindowBounds);
@@ -288,7 +264,10 @@ mod mac {
             }
             let main_frame: Rect = msg_send![main, frame];
             Some(Rect {
-                y: main_frame.height - bounds.y - bounds.height,
+                origin: NSPoint {
+                    y: main_frame.size.height - bounds.origin.y - bounds.size.height,
+                    ..bounds.origin
+                },
                 ..bounds
             })
         }
@@ -306,8 +285,10 @@ mod mac {
             }
             let screen_frame: Rect = msg_send![screen, frame];
             let at = Rect {
-                x: screen_frame.x - window_frame.x,
-                y: screen_frame.y - window_frame.y,
+                origin: NSPoint {
+                    x: screen_frame.origin.x - window_frame.origin.x,
+                    y: screen_frame.origin.y - window_frame.origin.y,
+                },
                 ..screen_frame
             };
             let _: () = msg_send![class!(CATransaction), begin];

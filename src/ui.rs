@@ -32,6 +32,35 @@ pub fn dp(n: f32) -> Rems {
     rems(n / 16.)
 }
 
+/// A regular window's options: titled, its content under a transparent title bar, with
+/// the traffic lights `traffic_lights` points in from its top left. Each window adds what
+/// is its own (a minimum size, a background) with `..app_window(…)`.
+pub fn app_window(
+    title: impl Into<SharedString>,
+    bounds: gpui::WindowBounds,
+    display_id: Option<gpui::DisplayId>,
+    traffic_lights: f32,
+) -> gpui::WindowOptions {
+    gpui::WindowOptions {
+        window_bounds: Some(bounds),
+        display_id,
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some(title.into()),
+            appears_transparent: true,
+            traffic_light_position: Some(gpui::point(px(traffic_lights), px(traffic_lights))),
+        }),
+        ..Default::default()
+    }
+}
+
+/// A PNG (bundled with the app, or made by it) as an image to draw.
+pub fn png(bytes: &[u8]) -> std::sync::Arc<gpui::Image> {
+    std::sync::Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Png,
+        bytes.to_vec(),
+    ))
+}
+
 /// Design points as screen points, for what takes only those.
 pub fn to_screen(n: f32) -> Pixels {
     px(n * zoom())

@@ -2109,15 +2109,13 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                    display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some(mail.subject.clone().into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(18.), px(18.))),
-                    }),
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
-                    ..Default::default()
+                    ..crate::ui::app_window(
+                        mail.subject.clone(),
+                        gpui::WindowBounds::Windowed(bounds),
+                        display_id,
+                        18.,
+                    )
                 },
                 |window, cx| {
                     // Not seen until its emails are drawn (`MessageWindow::reveal`), so it
@@ -2288,15 +2286,13 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window(
                 gpui::WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                    display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("Settings".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(16.), px(16.))),
-                    }),
                     window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
-                    ..Default::default()
+                    ..crate::ui::app_window(
+                        "Settings",
+                        gpui::WindowBounds::Windowed(bounds),
+                        display_id,
+                        16.,
+                    )
                 },
                 |_, cx| {
                     cx.new(|cx| {
@@ -2420,11 +2416,7 @@ impl Nimbra {
     }
 
     fn theme(&self) -> Theme {
-        if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        }
+        Theme::of(self.dark)
     }
 
     fn visible(&self) -> Vec<usize> {

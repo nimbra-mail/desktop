@@ -10,7 +10,6 @@
 pub fn apply(window: &gpui::Window, radius: i64) {
     use objc::runtime::Object;
     use objc::{msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
@@ -22,20 +21,12 @@ pub fn apply(window: &gpui::Window, radius: i64) {
         ) -> i32;
     }
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+    let Some(ns_window) = crate::appkit::ns_window(window) else {
         return;
     };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: `ns_view` is the live content view of this window, and we are on the main
-    // thread (GPUI only hands out `&Window` there).
+    // SAFETY: a live NSWindow, and we are on the main thread (GPUI only hands out `&Window`
+    // there).
     unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if ns_window.is_null() {
-            return;
-        }
         let number: isize = msg_send![ns_window, windowNumber];
         CGSSetWindowBackgroundBlurRadius(CGSMainConnectionID(), number, radius);
     }
@@ -50,21 +41,11 @@ pub fn apply(_window: &gpui::Window, _radius: i64) {}
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 pub fn no_window_shadow(window: &gpui::Window) {
-    use objc::runtime::Object;
     use objc::{msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
-        return;
-    };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: `ns_view` is the live content view of this window, on the main thread.
-    unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if !ns_window.is_null() {
+    if let Some(ns_window) = crate::appkit::ns_window(window) {
+        // SAFETY: a live NSWindow, on the main thread.
+        unsafe {
             let _: () = msg_send![ns_window, setHasShadow: false];
         }
     }
@@ -83,43 +64,19 @@ pub fn no_window_shadow(_window: &gpui::Window) {}
 pub fn track_pointer_always(window: &gpui::Window) {
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Rect {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-    }
-    unsafe impl objc::Encode for Rect {
-        fn encode() -> objc::Encoding {
-            // SAFETY: the encoding of NSRect on 64-bit macOS.
-            unsafe { objc::Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
-        }
-    }
     // NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways |
     // NSTrackingInVisibleRect: the whole view, whatever app is active.
     const OPTIONS: usize = 0x01 | 0x02 | 0x80 | 0x200;
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+    let Some(view) = crate::appkit::ns_view(window) else {
         return;
     };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: main thread; `ns_view` is this window's live content view (GPUI's, which
+    // SAFETY: main thread; `view` is this window's live content view (GPUI's, which
     // handles `mouseMoved:` and `mouseExited:`), and it retains the area it is given.
     unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
         let area: *mut Object = msg_send![class!(NSTrackingArea), alloc];
-        let none = Rect {
-            x: 0.,
-            y: 0.,
-            width: 0.,
-            height: 0.,
-        };
+        let none = crate::appkit::NSRect::default();
         let nil: *mut Object = std::ptr::null_mut();
         let area: *mut Object = msg_send![area,
             initWithRect: none options: OPTIONS owner: view userInfo: nil];
@@ -141,47 +98,25 @@ pub fn track_pointer_always(_window: &gpui::Window) {}
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
-    use objc::runtime::Object;
+    use crate::appkit::{NSPoint, NSRect};
     use objc::{class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Point {
-        x: f64,
-        y: f64,
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Rect {
-        origin: Point,
-        size: Point,
-    }
-
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
-        return false;
-    };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return false;
-    };
-    // SAFETY: main thread; `ns_view` is this window's live content view; both calls on
-    // NSEvent are class methods that only read the current mouse state.
+    // SAFETY: main thread; a live NSWindow; both calls on NSEvent are class methods that
+    // only read the current mouse state.
     unsafe {
         let buttons: usize = msg_send![class!(NSEvent), pressedMouseButtons];
         if buttons == 0 {
             return false;
         }
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if ns_window.is_null() {
+        let Some(ns_window) = crate::appkit::ns_window(window) else {
             return false;
-        }
-        let frame: Rect = msg_send![ns_window, frame];
-        let mouse: Point = msg_send![class!(NSEvent), mouseLocation];
+        };
+        let frame: NSRect = msg_send![ns_window, frame];
+        let mouse: NSPoint = msg_send![class!(NSEvent), mouseLocation];
         let inside = mouse.x >= frame.origin.x + margin
-            && mouse.x <= frame.origin.x + frame.size.x - margin
+            && mouse.x <= frame.origin.x + frame.size.width - margin
             && mouse.y >= frame.origin.y + margin
-            && mouse.y <= frame.origin.y + frame.size.y - margin;
+            && mouse.y <= frame.origin.y + frame.size.height - margin;
         !inside
     }
 }
@@ -214,21 +149,12 @@ pub fn mouse_down() -> bool {
 pub fn set_visible(window: &gpui::Window, visible: bool) {
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+    let Some(ns_window) = crate::appkit::ns_window(window) else {
         return;
     };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: main thread; `ns_view` is this window's live content view.
+    // SAFETY: main thread; a live NSWindow.
     unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if ns_window.is_null() {
-            return;
-        }
         let nil: *mut Object = std::ptr::null_mut();
         if visible {
             let _: () = msg_send![ns_window, makeKeyAndOrderFront: nil];
@@ -249,21 +175,11 @@ pub fn set_visible(_window: &gpui::Window, _visible: bool) {}
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 pub fn set_alpha(window: &gpui::Window, alpha: f64) {
-    use objc::runtime::Object;
     use objc::{msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
-        return;
-    };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: main thread; `ns_view` is this window's live content view.
-    unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if !ns_window.is_null() {
+    if let Some(ns_window) = crate::appkit::ns_window(window) {
+        // SAFETY: main thread; a live NSWindow.
+        unsafe {
             let _: () = msg_send![ns_window, setAlphaValue: alpha];
         }
     }
@@ -276,23 +192,14 @@ pub fn set_alpha(_window: &gpui::Window, _alpha: f64) {}
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 pub fn is_visible(window: &gpui::Window) -> bool {
-    use objc::runtime::{BOOL, NO, Object};
+    use objc::runtime::{BOOL, NO};
     use objc::{msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+    let Some(ns_window) = crate::appkit::ns_window(window) else {
         return true;
     };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return true;
-    };
-    // SAFETY: main thread; `ns_view` is this window's live content view.
+    // SAFETY: main thread; a live NSWindow.
     unsafe {
-        let view = handle.ns_view.as_ptr() as *mut Object;
-        let ns_window: *mut Object = msg_send![view, window];
-        if ns_window.is_null() {
-            return true;
-        }
         let visible: BOOL = msg_send![ns_window, isVisible];
         visible != NO
     }
@@ -308,50 +215,18 @@ pub fn is_visible(_window: &gpui::Window) -> bool {
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 mod screen {
-    use objc::runtime::Object;
-    use objc::{Encode, Encoding, class, msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use crate::appkit::{NSPoint, NSRect, ns_window};
+    use objc::{class, msg_send, sel, sel_impl};
 
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Point {
-        x: f64,
-        y: f64,
-    }
-    unsafe impl Encode for Point {
-        fn encode() -> Encoding {
-            // SAFETY: the encoding of NSPoint on 64-bit macOS.
-            unsafe { Encoding::from_str("{CGPoint=dd}") }
-        }
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Frame {
-        origin: Point,
-        size: Point,
-    }
-
-    fn ns_window(window: &gpui::Window) -> Option<*mut Object> {
-        let handle = HasWindowHandle::window_handle(window).ok()?;
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return None;
-        };
-        // SAFETY: `ns_view` is the live content view of this window, on the main thread.
-        let found: *mut Object =
-            unsafe { msg_send![handle.ns_view.as_ptr() as *mut Object, window] };
-        (!found.is_null()).then_some(found)
-    }
-
-    /// A point of the window (from its top left) on the screen.
     /// A point in `window` (design points, see `ui::zoom`) on the screen.
     pub fn screen_point(window: &gpui::Window, x: f32, y: f32) -> Option<(f64, f64)> {
         let ns_window = ns_window(window)?;
         let zoom = crate::ui::zoom();
         // SAFETY: a getter on a live NSWindow, main thread.
-        let frame: Frame = unsafe { msg_send![ns_window, frame] };
+        let frame: NSRect = unsafe { msg_send![ns_window, frame] };
         Some((
             frame.origin.x + f64::from(x * zoom),
-            frame.origin.y + frame.size.y - f64::from(y * zoom),
+            frame.origin.y + frame.size.height - f64::from(y * zoom),
         ))
     }
 
@@ -360,7 +235,7 @@ mod screen {
         if let Some(ns_window) = ns_window(window) {
             // SAFETY: a live NSWindow, main thread.
             unsafe {
-                let _: () = msg_send![ns_window, setFrameTopLeftPoint: Point { x, y }];
+                let _: () = msg_send![ns_window, setFrameTopLeftPoint: NSPoint { x, y }];
             }
         }
     }
@@ -377,7 +252,7 @@ mod screen {
 
     pub fn screen_pointer() -> (f64, f64) {
         // SAFETY: a class method that only reads the pointer's position.
-        let at: Point = unsafe { msg_send![class!(NSEvent), mouseLocation] };
+        let at: NSPoint = unsafe { msg_send![class!(NSEvent), mouseLocation] };
         (at.x, at.y)
     }
 }

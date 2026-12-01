@@ -1062,11 +1062,7 @@ impl Render for SnoozeMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         let body = match self.mode {
             Mode::List => self.list(&t, cx),
             Mode::Calendar(first, hours) => self.month(first, hours, &t, cx),
@@ -1310,34 +1306,10 @@ impl Nimbra {
         let bounds = gpui::Bounds::new(origin, bounds.size);
         let opened = crate::popup::open(cx, bounds, display, true, true, |window, cx| {
             cx.new(|cx| {
-                // Closes on a click anywhere else, as the other menus do.
-                cx.spawn_in(window, async move |this, cx| {
-                    let mut armed = false;
-                    loop {
-                        cx.background_executor()
-                            .timer(Duration::from_millis(30))
-                            .await;
-                        if !crate::blur::mouse_down() {
-                            armed = true;
-                        }
-                        let open = this.update_in(cx, |this: &mut SnoozeMenu, window, cx| {
-                            if armed
-                                && crate::blur::mouse_pressed_outside(window, MENU_MARGIN as f64)
-                            {
-                                this.dismiss(window, cx);
-                                false
-                            } else {
-                                true
-                            }
-                        });
-                        if !matches!(open, Ok(true)) {
-                            break;
-                        }
-                    }
-                })
-                .detach();
+                // Closes on any click outside it (`popup::close_on_outside_click`).
+                crate::popup::close_on_outside_click(window, cx, MENU_MARGIN, SnoozeMenu::dismiss);
                 let focus = cx.focus_handle();
-                let t = if dark { Theme::dark() } else { Theme::light() };
+                let t = Theme::of(dark);
                 let typed = cx.new(|cx| {
                     crate::input::TextInput::new(cx, "Any time, like 4:45 PM", t.faint, t.violet)
                 });

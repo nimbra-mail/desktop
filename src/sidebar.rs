@@ -1610,11 +1610,7 @@ impl Render for DraggedView {
 impl DraggedView {
     /// The card that follows the pointer.
     fn render_card(&self) -> Div {
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         div()
             .px(dp(12.))
             .py(dp(6.))

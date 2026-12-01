@@ -350,7 +350,7 @@ impl Render for MessageWindow {
                 n.folds_moving(),
             )
         };
-        let t = if dark { Theme::dark() } else { Theme::light() };
+        let t = Theme::of(dark);
         window.set_window_title(&m.shown_subject());
         // A reply written here covers the message (and its web view, which is native).
         let compose = self.owner.update(cx, |n, cx| n.hosted_compose(window, cx));

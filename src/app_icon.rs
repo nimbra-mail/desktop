@@ -63,19 +63,12 @@ pub const DEFAULT: &str = "nimbra";
 /// it is never shrunk (a picture shrunk a lot is drawn with jagged edges).
 pub const THUMB: f32 = 64.;
 
-fn image(png: &[u8]) -> Arc<gpui::Image> {
-    Arc::new(gpui::Image::from_bytes(
-        gpui::ImageFormat::Png,
-        png.to_vec(),
-    ))
-}
-
 /// The thumbnails, made once; the default's dark one after them.
 static THUMBS: LazyLock<Vec<Arc<gpui::Image>>> = LazyLock::new(|| {
     CHOICES
         .iter()
-        .map(|choice| image(choice.thumb))
-        .chain(std::iter::once(image(include_bytes!(
+        .map(|choice| crate::ui::png(choice.thumb))
+        .chain(std::iter::once(crate::ui::png(include_bytes!(
             "../assets/app-icons/thumbs/nimbra-dark.png"
         ))))
         .collect()

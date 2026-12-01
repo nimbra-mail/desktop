@@ -16,19 +16,9 @@ const MAIL_APP_CONTROL: f32 = 28.;
 /// The app's icon in its light (Default) and Dark appearances, rendered from
 /// `assets/AppIcon.icon` (docs/development.md: how to render them again).
 pub(super) static APP_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Png,
-            include_bytes!("../assets/app-icon.png").to_vec(),
-        ))
-    });
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon.png")));
 pub(super) static APP_ICON_DARK: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Png,
-            include_bytes!("../assets/app-icon-dark.png").to_vec(),
-        ))
-    });
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-dark.png")));
 
 /// The screenshot states that open Settings (`NIMBRA_SCREEN`), and the section each opens
 /// on. One list, read both where the app opens the window and where it picks the section:
@@ -228,7 +218,7 @@ impl SettingsWindow {
     /// `dark` comes from the app (which is busy opening this window, so it cannot be read
     /// here). The window opens on General; `show` moves it to another section.
     pub(super) fn new(owner: Entity<Nimbra>, dark: bool, cx: &mut Context<Self>) -> Self {
-        let t = if dark { Theme::dark() } else { Theme::light() };
+        let t = Theme::of(dark);
         let subscriptions = vec![cx.observe(&owner, |_, _, cx| cx.notify())];
         let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
         // NIMBRA_SCREEN=settings-remove opens Accounts asking to remove the first one.
@@ -591,7 +581,7 @@ impl Render for SettingsWindow {
             cx.on_next_frame(window, |_, _, cx| cx.notify());
         }
         let dark = self.owner.read(cx).dark;
-        let t = if dark { Theme::dark() } else { Theme::light() };
+        let t = Theme::of(dark);
         let tab = self.tab;
         // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
@@ -2943,7 +2933,7 @@ impl SettingsWindow {
         self.sig_keys = focused;
         let dark = self.owner.read(cx).dark;
         if self.sig_editor_dark != Some(dark) {
-            let t = if dark { Theme::dark() } else { Theme::light() };
+            let t = Theme::of(dark);
             let css = |color: Hsla| {
                 let c = color.to_rgb();
                 format!(
@@ -3145,31 +3135,8 @@ impl SettingsWindow {
         let display_id = crate::popup::display_of(window, cx);
         let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
             cx.new(|cx| {
-                // Closes on any click outside it, as the menus do (polled: clicks on
-                // another app never reach this one).
-                cx.spawn_in(window, async move |this, cx| {
-                    let mut armed = false;
-                    loop {
-                        cx.background_executor()
-                            .timer(Duration::from_millis(30))
-                            .await;
-                        if !crate::blur::mouse_down() {
-                            armed = true;
-                        }
-                        let open = this.update_in(cx, |this: &mut AccountPicker, window, cx| {
-                            if armed && crate::blur::mouse_pressed_outside(window, margin as f64) {
-                                this.close(window, cx);
-                                false
-                            } else {
-                                true
-                            }
-                        });
-                        if !matches!(open, Ok(true)) {
-                            break;
-                        }
-                    }
-                })
-                .detach();
+                // Closes on any click outside it (`popup::close_on_outside_click`).
+                crate::popup::close_on_outside_click(window, cx, margin, AccountPicker::close);
                 AccountPicker {
                     owner,
                     pick,
@@ -4335,11 +4302,7 @@ struct DraggedSource {
 
 impl Render for DraggedSource {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         div()
             .flex()
             .justify_end()
@@ -4379,11 +4342,7 @@ struct DraggedAccount {
 
 impl Render for DraggedAccount {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         div()
             .flex()
             .items_center()
@@ -4438,12 +4397,7 @@ fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
 /// (`rsvg-convert -w 64 assets/gmail.svg -o assets/gmail.png`), as GPUI draws an SVG
 /// image with its red and blue swapped.
 static GMAIL_LOGO: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Png,
-            include_bytes!("../assets/gmail.png").to_vec(),
-        ))
-    });
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/gmail.png")));
 
 /// The provider's logo, about `size` wide.
 fn provider_logo(t: &Theme, kind: Provider, size: f32) -> AnyElement {
@@ -4533,11 +4487,7 @@ impl Render for AccountPicker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = if self.dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
+        let t = Theme::of(self.dark);
         if let ListPick::Option(pick) = &self.pick {
             let hover = t.hover;
             let rows: Vec<Stateful<Div>> = self
