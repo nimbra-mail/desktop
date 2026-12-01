@@ -40,6 +40,7 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
   export NIMBRA_UPDATE_FEED="https://nimbra.me/releases/latest.json"
 fi
 
+scripts/gpui-patch.sh sync
 cargo build --release
 
 rm -rf "$APP"

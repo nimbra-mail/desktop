@@ -1,6 +1,9 @@
 /target
 .DS_Store
 dist/
+
+# Made by scripts/gpui-patch.sh sync: gpui 0.2.2 plus patches/gpui.patch
+/third_party/gpui/
 tasks/
 
 # Local notes, kept outside the repo

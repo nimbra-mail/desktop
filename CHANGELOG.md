@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Notices stay with Nimbra.** A message such as "1 account(s) could not be checked" no longer pops up over other apps when a background check finishes. Notices wait until you're back in Nimbra, and one on screen goes away when you switch to another app. Thanks, [slukedev](https://github.com/slukedev).
+- **Crisper text in dark mode.** Light text on a dark background now has the same weight as in Mail, Safari and other Mac apps, instead of looking thin and soft. Turning off font smoothing in macOS turns it off in Nimbra too. ([#14](https://github.com/nimbra-mail/desktop/issues/14))
 
 ## [0.1.20] - 2026-12-01
 

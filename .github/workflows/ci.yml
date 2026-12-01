@@ -39,6 +39,9 @@ jobs:
               exit 1
               ;;
           esac
+      # Cargo builds gpui from third_party/gpui: gpui 0.2.2 from crates.io plus patches/gpui.patch.
+      - name: Make the patched GPUI
+        run: scripts/gpui-patch.sh sync
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

@@ -47,3 +47,11 @@ windows = { version = "0.62", features = ["Win32_System_Com"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"
+
+# gpui 0.2.2 with Nimbra's patch (patches/gpui.patch): luminance-based glyph dilation on
+# macOS, from zed-industries/zed#54886, so text in dark mode has the weight of native apps.
+# third_party/gpui is not in the repo: `scripts/gpui-patch.sh sync` makes it from the
+# published crate and the patch (run-dev.sh, bundle-macos.sh and CI do this for you).
+# Drop it once a gpui release includes the change.
+[patch.crates-io]
+gpui = { path = "third_party/gpui" }

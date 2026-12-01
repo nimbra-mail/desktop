@@ -68,7 +68,8 @@ To build it yourself, with a Rust toolchain and Xcode 26:
 ```sh
 git clone https://github.com/nimbra-mail/desktop
 cd desktop
-cargo run    # opens on sample mail; no account or network needed
+scripts/gpui-patch.sh sync   # once: Nimbra's patched GPUI, see docs/development.md
+cargo run                    # opens on sample mail; no account or network needed
 ```
 
 [Developing Nimbra](docs/development.md) has the rest: the Mac app bundle, signing, and running against your own copy of the mail engine.

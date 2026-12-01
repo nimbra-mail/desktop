@@ -15,8 +15,11 @@ How to build and run Nimbra, open any screen directly, work on the engine beside
 ## Building
 
 ```sh
+scripts/gpui-patch.sh sync
 cargo run
 ```
+
+Nimbra builds GPUI 0.2.2 with a small patch (`patches/gpui.patch`: text in dark mode gets the weight it has in native apps). Cargo takes it from `third_party/gpui`, which is not in the repo: `scripts/gpui-patch.sh sync` downloads the published crate, checks its checksum and applies the patch. Run it once after cloning and again when the patch changes; it does nothing when the folder is current, and `run-dev.sh`, `bundle-macos.sh` and CI run it for you. To change the patch, edit `third_party/gpui` and run `scripts/gpui-patch.sh write`; `check` confirms the folder is exactly the crate plus the patch.
 
 Nimbra's mail engine is its own repo, [nimbra-core](https://github.com/nimbra-mail/core); Cargo fetches it from GitHub at the release tag in `Cargo.toml`. To change the engine and the app together, see [Working on the engine](#working-on-the-engine).
 

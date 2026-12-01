@@ -31,6 +31,7 @@ The best help often isn't a pull request:
 You need a Mac on macOS 26 or later with Xcode 26 and a Rust toolchain (`rustup`, stable).
 
 ```sh
+scripts/gpui-patch.sh sync      # once, and after patches/gpui.patch changes
 cargo run                       # sample data, no network
 NIMBRA_DEMO=1 cargo run         # the same, even with an account set up
 ./scripts/run-dev.sh            # signed debug build, for the Keychain and notifications
