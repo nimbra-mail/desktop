@@ -77,6 +77,9 @@ mod kept;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
 mod first_sync;
+// Conversations dragged from the list onto the sidebar.
+#[path = "drag_threads.rs"]
+mod drag_threads;
 
 #[path = "attachment_flags.rs"]
 mod attachment_flags;

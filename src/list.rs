@@ -585,6 +585,21 @@ impl Nimbra {
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                 this.click_row(i, event.modifiers(), event.click_count(), cx)
             }))
+            // Dragged onto the sidebar: the inbox, Done, Trash, Spam, Starred, Snoozed or a
+            // label (`drag_threads.rs`). A click still opens it: a drag starts as it moves.
+            .when_some(
+                (!saving)
+                    .then(|| self.dragged_threads(i, t.dark))
+                    .flatten(),
+                |d, dragged| {
+                    d.on_drag(dragged, |dragged, _, window, cx| {
+                        window.defer(cx, |window, cx| {
+                            cx.set_active_drag_cursor_style(gpui::CursorStyle::ClosedHand, window);
+                        });
+                        cx.new(|_| dragged.clone())
+                    })
+                },
+            )
             // The unread dot sits in the padding, so the avatar has the same space either side.
             .when(m.unread, |d| {
                 d.child(

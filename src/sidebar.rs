@@ -1,6 +1,7 @@
 //! The sidebar: accounts, mailboxes and labels, the window controls above it, folding its
 //! sections, and showing, hiding and floating it.
 
+use super::drag_threads::{self, DraggedThreads};
 use super::*;
 
 impl Nimbra {
@@ -781,7 +782,15 @@ impl Nimbra {
                                 let id = dragged.id.clone();
                                 this.move_account(&id, i, cx);
                             }),
-                        );
+                        )
+                        // Its own conversations dropped here go back to its inbox.
+                        .drag_over::<DraggedThreads>(move |style, _, _, _| style.bg(hover))
+                        .on_drop(cx.listener({
+                            let account = account.id.clone();
+                            move |this, dragged: &DraggedThreads, window, cx| {
+                                this.drop_threads(dragged, View::Inbox, Some(&account), window, cx);
+                            }
+                        }));
                     let row = self
                         .cursor_on(
                             row,
@@ -1055,6 +1064,14 @@ impl Nimbra {
                     .mt(dp(SEARCH_GAP))
                     .id("all-inboxes")
                     .press(t)
+                    // Conversations dropped here go back to their inboxes.
+                    .drag_over::<DraggedThreads>({
+                        let hover = t.hover;
+                        move |style, _, _, _| style.bg(hover)
+                    })
+                    .on_drop(cx.listener(|this, dragged: &DraggedThreads, window, cx| {
+                        this.drop_threads(dragged, View::ALL_INBOXES, None, window, cx);
+                    }))
                     .on_click(
                         cx.listener(|this, _, _, cx| this.select_mailbox(View::ALL_INBOXES, cx)),
                     )
@@ -1634,11 +1651,18 @@ fn draggable(
         value
             .downcast_ref::<DraggedView>()
             .is_some_and(|d| d.section == section)
+            || (value.is::<DraggedThreads>() && drag_threads::accepts(onto))
     })
     .drag_over::<DraggedView>(move |style, _, _, _| style.bg(hover))
+    .drag_over::<DraggedThreads>(move |style, _, _, _| style.bg(hover))
     .on_drop(cx.listener(move |this, dragged: &DraggedView, _, cx| {
         this.move_in_sidebar(section, dragged.view, onto, cx);
     }))
+    .on_drop(
+        cx.listener(move |this, dragged: &DraggedThreads, window, cx| {
+            this.drop_threads(dragged, onto, None, window, cx);
+        }),
+    )
 }
 
 pub(super) fn view_key_for_section(key: &str) -> usize {
