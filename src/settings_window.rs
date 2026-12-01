@@ -2172,7 +2172,9 @@ impl SettingsWindow {
         let settings = &self.owner.read(cx).settings;
         match &self.sig_pick {
             Some(SigPick::Signature(id))
-                if settings.signature(id).is_some_and(|s| s.account == account) =>
+                if settings
+                    .signature(id)
+                    .is_some_and(|s| s.shared || s.account == account) =>
             {
                 SigPick::Signature(id.clone())
             }
@@ -2389,10 +2391,10 @@ impl SettingsWindow {
         let n = self.owner.read(cx);
         let several = n.signature_accounts().len() >= 2;
         let photo = n.photos.get(&account).cloned();
-        let list: Vec<(String, String)> = n
+        let list: Vec<(String, String, bool)> = n
             .settings
             .signatures_of(&account)
-            .map(|s| (s.id.clone(), s.name.clone()))
+            .map(|s| (s.id.clone(), s.name.clone(), s.shared))
             .collect();
         let default_id = n.settings.default_signature(&account).map(|s| s.id.clone());
         let hover = t.hover;
@@ -2410,7 +2412,7 @@ impl SettingsWindow {
             t,
             "Account",
             if several {
-                "Each account has signatures of its own."
+                "Each account has its signatures, and any shared with all."
             } else {
                 ""
             },
@@ -2418,7 +2420,7 @@ impl SettingsWindow {
         );
 
         // The chips: "No signature", each signature (the default marked), and New.
-        let chip = |id: SharedString, label: String, on: bool, default: bool| {
+        let chip = |id: SharedString, label: String, on: bool, default: bool, shared: bool| {
             div()
                 .id(id)
                 .flex()
@@ -2446,6 +2448,10 @@ impl SettingsWindow {
                 .press(t)
                 .when(default, |d| {
                     d.child(div().size(dp(6.)).rounded_full().bg(t.violet))
+                })
+                // Shared with every account.
+                .when(shared, |d| {
+                    d.child(icon("users", 12., if on { t.text } else { t.text3 }))
                 })
                 .child(label)
                 .when(default, |d| d.child(meta("Default", t.text3)))
@@ -2483,6 +2489,7 @@ impl SettingsWindow {
                 "No signature".into(),
                 pick == SigPick::Nothing,
                 none_is_default,
+                false,
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 if !this.sig_dragged {
@@ -2491,7 +2498,7 @@ impl SettingsWindow {
             }))
             .into_any_element(),
         ];
-        for (id, name) in &list {
+        for (id, name, shared) in &list {
             let on = pick == SigPick::Signature(id.clone());
             let default = default_id.as_ref() == Some(id);
             let picked = id.clone();
@@ -2501,6 +2508,7 @@ impl SettingsWindow {
                     signature_name(name).to_string(),
                     on,
                     default,
+                    *shared,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.sig_dragged {
@@ -2620,6 +2628,20 @@ impl SettingsWindow {
             }
             Some(signature) => {
                 rows.push(self.signature_header(t));
+                // With several accounts: one signature for all of them.
+                if several {
+                    let (id, shared, from) =
+                        (signature.id.clone(), signature.shared, account.clone());
+                    rows.push(self.toggle(
+                        t,
+                        "sig-shared",
+                        "Use in every account",
+                        "The same signature in all your accounts. A change here shows in every one.",
+                        shared,
+                        cx,
+                        move |n| n.settings.set_signature_shared(&id, !shared, &from),
+                    ));
+                }
                 rows.push(self.signature_editor(t, signature, default_id.as_ref(), cx));
             }
         }
@@ -3180,7 +3202,13 @@ impl SettingsWindow {
 
     /// The dialog over the window asking whether to delete a signature.
     fn delete_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (_, name) = self.confirm_delete.as_ref()?;
+        let (id, name) = self.confirm_delete.as_ref()?;
+        let shared = self
+            .owner
+            .read(cx)
+            .settings
+            .signature(id)
+            .is_some_and(|s| s.shared);
         let danger = div()
             .id("confirm-delete-signature")
             .flex()
@@ -3244,10 +3272,13 @@ impl SettingsWindow {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(format!("Delete “{}”?", signature_name(name))),
                         )
-                        .child(div().text_color(t.text2).child(
+                        .child(div().text_color(t.text2).child(if shared {
+                            "It is shared, so every account loses it. Messages already sent \
+                             and drafts keep it as they are."
+                        } else {
                             "New messages can no longer use it. Messages already sent and \
-                             drafts keep it as they are.",
-                        ))
+                             drafts keep it as they are."
+                        }))
                         .child(
                             div()
                                 .flex()
