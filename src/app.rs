@@ -645,6 +645,9 @@ pub struct Nimbra {
     /// An account just added whose mail is coming down for the first time: the sidebar
     /// says so until it is done or dismissed.
     first_sync: Option<String>,
+    /// The open mailbox is empty with more of it unfetched: tries so far, and one waiting.
+    unlisted_tries: u32,
+    unlisted_waiting: bool,
     /// A check for a new version is running (from the menu, Settings or the timer).
     update_checking: bool,
     /// How far the new version has got while it downloads and is checked (`update.rs`).
@@ -718,6 +721,9 @@ pub struct Nimbra {
     focus_restore: Option<(bool, bool)>,
     /// The line over the list while mail is checked (`ui::LoadingLine`).
     checking_line: crate::ui::LoadingLine,
+    /// The light on the Inbox zero horizon while an empty inbox is checked: only for a check
+    /// that takes a while, so switching accounts never flashes it.
+    zero_line: crate::ui::LoadingLine,
     /// The line under the reader's toolbar while its message loads.
     reader_line: crate::ui::LoadingLine,
     /// The line under the search panel's accounts while the server search runs.
@@ -1202,6 +1208,8 @@ impl Nimbra {
             busy_tries: 0,
             busy_since: None,
             first_sync: None,
+            unlisted_tries: 0,
+            unlisted_waiting: false,
             update_checking: false,
             update_progress: None,
             update_window: None,
@@ -1222,6 +1230,7 @@ impl Nimbra {
             filter_switched: None,
             fold_gen: 0,
             checking_line: Default::default(),
+            zero_line: crate::ui::LoadingLine::patient(Duration::from_millis(700)),
             reader_line: Default::default(),
             finder_line: Default::default(),
             badge: None,
@@ -3097,6 +3106,8 @@ impl Nimbra {
             })
             .detach();
         }
+        // Empty, with more out there that did not come: asked again in a while.
+        self.tend_unlisted(cx);
         // Infinite list: the next page starts loading a few screens before the end of the
         // list (or straight away when the list does not fill the pane yet), and one page is
         // kept ahead: a page that lands within that reach asks for the next one. A check
@@ -3119,10 +3130,14 @@ impl Nimbra {
         }
         // The loading lines fade out when what they waited for is there, instead of
         // vanishing.
-        let checking = self.shows_checking() && !self.pull_hold && self.pull == 0.;
+        let zero_waiting_now = !self.any_visible() && self.zero_while_loading();
+        let checking = (self.shows_checking() || self.holding_unlisted())
+            && !self.pull_hold
+            && self.pull == 0.;
         let reading = self.reader_loading();
         let searching = self.finder_open && self.finder_coming.server;
-        if self.checking_line.update(checking)
+        if self.zero_line.update(zero_waiting_now)
+            | self.checking_line.update(checking)
             | self.reader_line.update(reading)
             | self.finder_line.update(searching)
         {
@@ -3197,10 +3212,14 @@ impl Nimbra {
             window.request_animation_frame();
         }
         let empty = !self.any_visible();
-        let zero_shown = match self.status {
-            Status::Demo | Status::Ready => empty && self.is_zero(),
-            _ => self.opening_to_zero() && !self.waiting_for_keychain(),
-        };
+        // An inbox known to be empty, checked again: the sky, waiting.
+        // Also while it opens to what was empty last time.
+        let zero_waiting = empty && self.zero_while_loading();
+        let zero_shown = zero_waiting
+            || match self.status {
+                Status::Demo | Status::Ready => empty && self.is_zero(),
+                _ => self.opening_to_zero() && !self.waiting_for_keychain(),
+            };
         self.arrival = self
             .arrival
             .filter(|_| zero_shown)
@@ -3484,8 +3503,10 @@ impl Nimbra {
                     .when(afloat > 0., |d| d.bg(t.surface)),
             )
             .map(|d| match self.status {
-                _ if zero_shown => d.child(self.zero(&t, cx)),
-                Status::Ready if empty && self.next_page_coming() => d.child(self.skeleton(&t)),
+                _ if zero_shown => d.child(self.zero(&t, self.zero_line.showing(), cx)),
+                Status::Ready if empty && (self.next_page_coming() || self.holding_unlisted()) => {
+                    d.child(self.skeleton(&t))
+                }
                 Status::Demo | Status::Ready if empty => d.child(self.empty_mailbox(&t, cx)),
                 Status::Demo | Status::Ready => {
                     d.children(self.list_slot(&t, window, cx)).map(|d| {

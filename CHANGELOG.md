@@ -1,5 +1,18 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **Drag conversations to the sidebar.** Drag a conversation (or several picked ones) onto Inbox, All inboxes or an account to bring it back to the inbox, onto Done, Trash or Spam to move it there, onto Starred to star it, onto Snoozed to snooze it, or onto a label to add it. The place you drop on lights up, and Undo works as with the keys.
+- **Shared signatures.** In Settings › Composing › Signatures, turn on Use in every account and the signature is in all your accounts, marked with a small people icon. A change to it shows in every account, and each account still picks its own default.
+
+### Changed
+- **Inbox zero shows right away.** An inbox or a Split Inbox tab with nothing in it shows Inbox zero at once while Nimbra checks for new mail, with a light running along the horizon when the check takes a while, instead of a loading skeleton.
+
+### Fixed
+- **No more "Not all here yet" while mail is still coming.** Right after opening, or when Gmail asks Nimbra to slow down, a mailbox or All inboxes keeps loading and tries again by itself instead of saying the rest could not be checked.
+- **No flashing loading line when switching accounts.** The line only shows for a check that takes a while, and fades in and out.
+
 ## [0.1.19] - 2026-11-30
 
 ### Added

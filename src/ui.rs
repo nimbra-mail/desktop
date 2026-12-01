@@ -412,6 +412,8 @@ pub struct LoadingLine {
     shown: Option<std::time::Instant>,
     /// The load is over: the line goes then, when the bar's pass ends.
     until: Option<std::time::Instant>,
+    /// Waits this long before it shows, when longer than `SHOW_AFTER` (`patient`).
+    show_after: Option<std::time::Duration>,
 }
 
 /// How long a load runs before its line shows.
@@ -429,6 +431,20 @@ const BAR: f32 = 0.45;
 const PAST_EDGE: f32 = 0.15;
 
 impl LoadingLine {
+    /// A line that shows only for a load that takes a while (`after`): one where a quick
+    /// switch (an account, a tab) should never flash it.
+    pub fn patient(after: std::time::Duration) -> Self {
+        LoadingLine {
+            show_after: Some(after),
+            ..Default::default()
+        }
+    }
+
+    /// Whether it is showing (the bar is on the line).
+    pub fn showing(&self) -> bool {
+        self.shown.is_some()
+    }
+
     /// Called each frame with whether something is loading now. True while a frame is
     /// wanted for the line to change (to show, or to stop showing) on its own. While the
     /// line shows, its animation asks for the frames.
@@ -438,7 +454,7 @@ impl LoadingLine {
             // Back before the line went: it goes on, the bar on the same pass.
             self.until = None;
             let since = *self.since.get_or_insert(now);
-            if self.shown.is_none() && since.elapsed() >= SHOW_AFTER {
+            if self.shown.is_none() && since.elapsed() >= self.show_after.unwrap_or(SHOW_AFTER) {
                 self.shown = Some(now);
             }
             return self.shown.is_none();
@@ -495,12 +511,21 @@ impl LoadingLine {
     /// while something loads. Its 2pt strip is always there, so nothing below it moves.
     /// `id` names its animation.
     pub fn view(&self, t: &Theme, id: &'static str) -> Div {
+        self.drawn(Some(t.border), id)
+    }
+
+    /// The bar alone, over a line drawn by what holds it (the Inbox zero horizon).
+    pub fn bar_only(&self, id: &'static str) -> Div {
+        self.drawn(None, id)
+    }
+
+    fn drawn(&self, strip: Option<Hsla>, id: &'static str) -> Div {
         let line = div().relative().flex_none().h(dp(2.)).overflow_hidden();
         let Some(shown) = self.shown else {
             return line;
         };
         let until = self.until;
-        let border = t.border;
+        let border = strip.unwrap_or(gpui::transparent_black());
         line.child(div().absolute().inset_0().with_animation(
             id,
             // Only asks for a frame each time: where the bar is and how much the strip

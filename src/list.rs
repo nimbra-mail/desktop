@@ -1318,7 +1318,14 @@ impl Nimbra {
         }));
     }
 
-    pub(super) fn zero(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The Inbox zero sky. `waiting`: an inbox known to be empty, shown at once while it is
+    /// checked again: a light runs along the horizon until the check is through.
+    pub(super) fn zero(
+        &self,
+        t: &Theme,
+        waiting: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let ink = c(0xf5f3ef, 1.);
         let soft = c(0xffffff, 0.7);
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
@@ -1449,9 +1456,11 @@ impl Nimbra {
                         // thought is below the horizon.
                         .child(settle(div(), arrival.line())),
                 )
-                // Drawn out from the middle, and fading towards both ends.
+                // Drawn out from the middle, and fading towards both ends. While it is
+                // checked again, a light runs back and forth over it.
                 .child(
                     div()
+                        .relative()
                         .flex()
                         .flex_none()
                         .w(relative(arrival.horizon()))
@@ -1465,7 +1474,18 @@ impl Nimbra {
                             90.,
                             c(0xffffff, 0.28),
                             c(0xffffff, 0.),
-                        ))),
+                        )))
+                        // Over it, the loading bar, fading in and out.
+                        .when(waiting, |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .right_0()
+                                    .top(dp(-0.5))
+                                    .child(self.zero_line.bar_only("zero-waiting")),
+                            )
+                        }),
                 )
                 .child(
                     div()
