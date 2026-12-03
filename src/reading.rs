@@ -2232,9 +2232,8 @@ impl Nimbra {
         let thread = mail.id.clone().unwrap_or_default();
         let open = self.details.as_ref() == Some(&(thread.clone(), index));
         let card_thread = thread.clone();
-        let me = self.account.to_string();
         let label = |p: &mail::Person| {
-            if p.address.eq_ignore_ascii_case(&me) {
+            if self.shown_owns(&p.address) {
                 "me".to_string()
             } else {
                 p.label().to_string()
@@ -2627,7 +2626,6 @@ impl Nimbra {
         person: &dyn Fn(&mail::Person) -> String,
         cx: &mut Context<Self>,
     ) -> Div {
-        let me = self.account.to_string();
         let copied = |key: &str| {
             self.copied
                 .as_ref()
@@ -2640,7 +2638,8 @@ impl Nimbra {
             let key = format!("{base}/{serial}");
             let done = copied(&key);
             let address = p.address.clone();
-            let mine = p.address.eq_ignore_ascii_case(&me);
+            // The shown account's own address or one of its aliases.
+            let mine = self.shown_owns(&p.address);
             let hover = t.hover;
             let hover_key = key.clone();
             let copy_button = self.copy_button(t, &key, done, "Copied");
@@ -3312,10 +3311,13 @@ impl Nimbra {
     /// A message kept before `own_copy` was (false until read again) counts when it is from
     /// the account's own address.
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
+        let account = self.account_of(m);
+        let from = m.header.from.address.trim();
         let own = m.header.own_copy
+            || self.account_ref(account).is_some_and(|a| a.owns(from))
             || self
-                .email_of(self.account_of(m))
-                .is_some_and(|me| m.header.from.address.trim().eq_ignore_ascii_case(&me));
+                .email_of(account)
+                .is_some_and(|me| from.eq_ignore_ascii_case(&me));
         if self.in_drafts() && own {
             own_part(&m.body)
         } else {
@@ -3431,7 +3433,8 @@ impl Nimbra {
     }
 
     /// Who the latest message is from, as its header says: the row names the recipient in
-    /// Drafts and Sent. "Me" for one of the user's own accounts sent without a name.
+    /// Drafts and Sent. "Me" for one of the user's own addresses (an account's, or one of
+    /// its aliases) sent without a name.
     pub(super) fn latest_from(&self, mail: &Mail) -> SharedString {
         let from = &mail.header.from;
         if !from.name.trim().is_empty() {
@@ -3441,7 +3444,7 @@ impl Nimbra {
             .settings
             .accounts
             .iter()
-            .any(|account| account.email.eq_ignore_ascii_case(from.address.trim()));
+            .any(|account| account.owns(&from.address));
         if own {
             "Me".into()
         } else if !from.address.trim().is_empty() {

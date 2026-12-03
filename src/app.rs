@@ -562,6 +562,8 @@ pub struct Nimbra {
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// What each item of the open signature menu does, in order.
     signature_choices: Vec<SignatureChoice>,
+    /// The composer's From menu's choices, as it opened (`menus::from_choices`).
+    from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
@@ -855,6 +857,9 @@ pub struct Nimbra {
     /// When Gmail was last asked for the label list, and for which connection
     /// (`account_gen`): labels are made and renamed in other places too.
     labels_asked: Option<(std::time::Instant, u64)>,
+    /// When Gmail was last asked for each account's "Send mail as" addresses (by account
+    /// id), to keep its aliases in step (`refresh_send_as`).
+    send_as_asked: HashMap<String, std::time::Instant>,
     /// The "Undo" pill shown after a thread is removed, in a window of its own so it
     /// floats above the email's web view; `undo_gen` restarts its timer.
     undo_window: Option<gpui::WindowHandle<UndoToast>>,
@@ -1330,6 +1335,7 @@ impl Nimbra {
             editor_window: None,
             editor_origin: Default::default(),
             signature_choices: Vec::new(),
+            from_choices: Vec::new(),
             copied: None,
             copy_hover: HashMap::new(),
             chip_sizes: Default::default(),
@@ -1377,6 +1383,7 @@ impl Nimbra {
             label_for: None,
             menu_labels: Vec::new(),
             labels_asked: None,
+            send_as_asked: HashMap::new(),
             account_sheet: None,
             reader_selection: None,
             reader_layouts: Default::default(),
@@ -1645,6 +1652,7 @@ impl Nimbra {
                 mail::Draft {
                     id: "sample".into(),
                     thread_id: String::new(),
+                    from: None,
                     to: "mira@example.com".into(),
                     cc: String::new(),
                     bcc: String::new(),

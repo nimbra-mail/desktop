@@ -178,6 +178,16 @@ pub(super) struct SettingsWindow {
     sig_drag: Option<crate::drag_scroll::DragScroll>,
     sig_dragged: bool,
     sig_picker: Option<gpui::WindowHandle<AccountPicker>>,
+    /// Addresses (Composing): the account shown, `None` for the default account (or the
+    /// first); the add row's fields; why the last address typed was refused; and the
+    /// account field's place in the window, as `sig_anchor`.
+    alias_account: Option<String>,
+    alias_address: Entity<TextInput>,
+    alias_name: Entity<TextInput>,
+    /// The account whose domain the address field's placeholder shows.
+    alias_placeholder_for: Option<String>,
+    alias_error: Option<crate::settings::AliasRefused>,
+    alias_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// The width a card's row has inside its padding, at the window's width now: what a
     /// segmented choice must fit in (beside its label), or it is drawn as a list field.
     room: f32,
@@ -246,6 +256,8 @@ impl SettingsWindow {
             .flatten()
             .map(|s| SigPick::Signature(s.id));
         let sig_name = cx.new(|cx| TextInput::new(cx, "Untitled", t.faint, t.violet));
+        let alias_address = cx.new(|cx| TextInput::new(cx, "name@domain", t.faint, t.violet));
+        let alias_name = cx.new(|cx| TextInput::new(cx, "Name", t.faint, t.violet));
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
         let dialog_focus = cx.focus_handle();
@@ -269,6 +281,17 @@ impl SettingsWindow {
                 crate::apply_shortcuts(cx);
             }
         }));
+        // Return in either field adds the address; typing clears why the last was refused.
+        for field in [&alias_address, &alias_name] {
+            subscriptions.push(cx.subscribe(
+                field,
+                |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::Enter => this.add_alias(cx),
+                    InputEvent::Changed if this.alias_error.take().is_some() => cx.notify(),
+                    _ => {}
+                },
+            ));
+        }
         subscriptions.push(cx.subscribe(&sig_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.name_changed(cx);
@@ -308,6 +331,12 @@ impl SettingsWindow {
             sig_drag: None,
             sig_dragged: false,
             sig_picker: None,
+            alias_account: None,
+            alias_address,
+            alias_name,
+            alias_placeholder_for: None,
+            alias_error: None,
+            alias_anchor: Default::default(),
             room: f32::MAX,
             choice_anchors: Default::default(),
             send_anchor: Default::default(),
@@ -361,7 +390,8 @@ impl SettingsWindow {
         }
     }
 
-    /// Moves to a section; for Composing, to `account`'s signatures when one is given.
+    /// Moves to a section; for Composing, to `account`'s addresses and signatures when one
+    /// is given.
     pub(super) fn show(&mut self, tab: Tab, account: Option<String>, cx: &mut Context<Self>) {
         if tab != self.tab {
             self.end_record(cx);
@@ -371,11 +401,15 @@ impl SettingsWindow {
         self.armed = None;
         self.blocked = None;
         self.blocked_page = false;
-        if let Some(account) = account
-            && self.sig_account.as_ref() != Some(&account)
-        {
-            self.sig_account = Some(account);
-            self.sig_pick = None;
+        if let Some(account) = account {
+            if self.alias_account.as_ref() != Some(&account) {
+                self.alias_account = Some(account.clone());
+                self.alias_error = None;
+            }
+            if self.sig_account.as_ref() != Some(&account) {
+                self.sig_account = Some(account);
+                self.sig_pick = None;
+            }
         }
         cx.notify();
     }
@@ -2367,11 +2401,228 @@ impl SettingsWindow {
                 ),
             );
         }
+        let (addresses, caption) = self.addresses(t, cx);
         let signatures = self.signatures(t, cx);
         vec![
             group(t, None, rows),
+            group(t, Some("Addresses"), addresses),
+            div()
+                .px(dp(4.))
+                .mt(dp(-4.))
+                .child(meta(caption, t.text3))
+                .into_any_element(),
             group(t, Some("Signatures"), signatures),
         ]
+    }
+
+    // ------------------------------------------------------------ addresses
+
+    /// The account whose addresses are shown: the one picked, or the default account (or
+    /// the first).
+    fn alias_account(&self, cx: &App) -> Option<crate::settings::AccountRef> {
+        let settings = &self.owner.read(cx).settings;
+        let wanted = self
+            .alias_account
+            .clone()
+            .or_else(|| settings.default_account().map(str::to_string));
+        settings
+            .accounts
+            .iter()
+            .find(|a| Some(&a.id) == wanted.as_ref())
+            .or(settings.accounts.first())
+            .cloned()
+    }
+
+    fn pick_alias_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.alias_account.as_ref() != Some(&id) {
+            self.alias_error = None;
+        }
+        self.alias_account = Some(id);
+        cx.notify();
+    }
+
+    /// Adds the address typed (with its name) to the account shown, and saves it; or says
+    /// why it was refused, under the fields.
+    fn add_alias(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.alias_account(cx) else {
+            return;
+        };
+        let address = self.alias_address.read(cx).text();
+        let name = self.alias_name.read(cx).text();
+        let added = self.owner.update(cx, |n, cx| {
+            let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account.id) else {
+                return Ok(());
+            };
+            entry.add_alias(&address, &name)?;
+            n.save_settings(cx);
+            cx.notify();
+            Ok(())
+        });
+        match added {
+            Ok(()) => {
+                self.alias_error = None;
+                for field in [&self.alias_address, &self.alias_name] {
+                    field.update(cx, |input, cx| input.set(String::new(), 0, cx));
+                }
+                // Ready for another.
+                self.pending_focus = Some(self.alias_address.read(cx).focus_handle(cx));
+            }
+            Err(refused) => self.alias_error = Some(refused),
+        }
+        cx.notify();
+    }
+
+    /// Takes `address` off the account shown's aliases, and saves it.
+    fn remove_alias(&mut self, account: String, address: String, cx: &mut Context<Self>) {
+        self.set(cx, move |n| {
+            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
+                entry.remove_alias(&address);
+            }
+        });
+    }
+
+    /// Composing › Addresses: the account, its aliases (Remove for those typed, "From
+    /// Gmail" for Gmail's), and a row to add one; with the caption under the card. A Gmail
+    /// account lists what Gmail has and points to Gmail's settings to add one instead.
+    fn addresses(&mut self, t: &Theme, cx: &mut Context<Self>) -> (Vec<AnyElement>, &'static str) {
+        let Some(account) = self.alias_account(cx) else {
+            return (
+                vec![row(
+                    t,
+                    "No account yet",
+                    "Add an account to send from its other addresses.",
+                    div(),
+                )],
+                "",
+            );
+        };
+        // Gmail's own API lists the addresses; IMAP and Microsoft have them typed in.
+        let gmail = account.servers.is_none();
+        let placeholder = alias_placeholder(&account.email);
+        if self.alias_placeholder_for.as_deref() != Some(placeholder.as_str()) {
+            self.alias_address
+                .update(cx, |input, cx| input.set_placeholder(&placeholder, cx));
+            self.alias_placeholder_for = Some(placeholder);
+        }
+        let n = self.owner.read(cx);
+        let several = n.settings.accounts.len() >= 2;
+        let photo = n.photos.get(&account.id).cloned();
+        let field = self.account_field(
+            t,
+            AccountPick::Addresses,
+            &account.email,
+            photo.as_ref(),
+            several,
+            cx,
+        );
+        let mut rows = vec![row(
+            t,
+            "Account",
+            if gmail {
+                "The addresses this account can send from, as Gmail lists them."
+            } else {
+                "Other addresses this account sends from. A reply goes out from the one its message was sent to."
+            },
+            field,
+        )];
+        for (i, alias) in account.aliases.iter().enumerate() {
+            let label = div()
+                .flex()
+                .flex_col()
+                .gap(dp(2.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .child(alias.address.clone()),
+                )
+                .when(!alias.name.is_empty(), |d| {
+                    d.child(meta(alias.name.clone(), t.text3))
+                })
+                .into_any_element();
+            let control = match alias.source {
+                crate::settings::AliasSource::Gmail => {
+                    pill(t, "From Gmail", t.violet).into_any_element()
+                }
+                crate::settings::AliasSource::Typed => {
+                    let (id, address) = (account.id.clone(), alias.address.clone());
+                    icon_button(t, "trash")
+                        .id(("alias-remove", i))
+                        .press(t)
+                        .tooltip(tip(t.dark, "Remove address", ""))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.remove_alias(id.clone(), address.clone(), cx)
+                        }))
+                        .into_any_element()
+                }
+            };
+            rows.push(row_with(t, label, "", control));
+        }
+        if gmail {
+            rows.push(row(
+                t,
+                "Add an address",
+                "Gmail checks that it is yours first. Nimbra picks it up when it is ready.",
+                button(t, ButtonKind::Secondary, "Open Gmail settings", None)
+                    .id("alias-gmail")
+                    .press_soft()
+                    .on_click(|_, _, cx| cx.open_url(GMAIL_SEND_AS)),
+            ));
+            return (
+                rows,
+                "These come from Send mail as in Gmail and stay in step with it. Gmail sends from an address only once it has been confirmed there.",
+            );
+        }
+        let error = self.alias_error;
+        let input = |input: &Entity<TextInput>, invalid: bool| {
+            div()
+                .flex()
+                .items_center()
+                .h(dp(34.))
+                .px(dp(12.))
+                .rounded(dp(9.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(if invalid {
+                    t.rose.opacity(0.4)
+                } else {
+                    t.border
+                })
+                .child(div().w_full().child(input.clone()))
+        };
+        rows.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .px(dp(16.))
+                .py(dp(14.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .child(
+                            input(&self.alias_address, error.is_some())
+                                .flex_1()
+                                .min_w(dp(0.)),
+                        )
+                        .child(input(&self.alias_name, false).flex_none().w(dp(150.)))
+                        .child(
+                            button(t, ButtonKind::Secondary, "Add", None)
+                                .id("alias-add")
+                                .h(dp(34.))
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| this.add_alias(cx))),
+                        ),
+                )
+                .children(error.map(|refused| meta(refused.to_string(), t.rose)))
+                .into_any_element(),
+        );
+        (
+            rows,
+            "Set the address up with your mail provider first. Nimbra sends from it through this account’s server, and a server that does not know it may refuse the message or send it from your own address.",
+        )
     }
 
     // ------------------------------------------------------------ signatures
@@ -2545,11 +2796,13 @@ impl SettingsWindow {
         let anchor = match pick {
             AccountPick::Signatures => self.sig_anchor.clone(),
             AccountPick::SendFrom => self.send_anchor.clone(),
+            AccountPick::Addresses => self.alias_anchor.clone(),
         };
         div()
             .id(match pick {
                 AccountPick::Signatures => "signature-account",
                 AccountPick::SendFrom => "send-from-account",
+                AccountPick::Addresses => "addresses-account",
             })
             .relative()
             .flex()
@@ -3293,6 +3546,7 @@ impl SettingsWindow {
         let selected = match pick {
             AccountPick::Signatures => self.sig_account(cx).map(|(id, _)| id),
             AccountPick::SendFrom => n.settings.default_account().map(str::to_string),
+            AccountPick::Addresses => self.alias_account(cx).map(|a| a.id),
         }
         .unwrap_or_default();
         let accounts: Vec<super::menus::AccountChoice> = n
@@ -3308,6 +3562,7 @@ impl SettingsWindow {
         let anchor = match pick {
             AccountPick::Signatures => self.sig_anchor.get(),
             AccountPick::SendFrom => self.send_anchor.get(),
+            AccountPick::Addresses => self.alias_anchor.get(),
         };
         self.open_list(
             ListPick::Account(pick),
@@ -4679,6 +4934,19 @@ enum AccountPick {
     Signatures,
     /// The account new messages are sent from (`Settings::default_account`).
     SendFrom,
+    /// The account whose other addresses Settings › Composing shows.
+    Addresses,
+}
+
+/// Gmail's settings, on the accounts tab, where "Send mail as" addresses are added.
+const GMAIL_SEND_AS: &str = "https://mail.google.com/mail/u/0/#settings/accounts";
+
+/// The add row's address placeholder for an account: a name at its domain.
+fn alias_placeholder(email: &str) -> String {
+    match email.rsplit_once('@') {
+        Some((_, domain)) if !domain.trim().is_empty() => format!("name@{}", domain.trim()),
+        _ => "name@example.com".to_string(),
+    }
 }
 
 /// A choice's own `pick`, run with the option's index.
@@ -4776,6 +5044,7 @@ impl Render for AccountPicker {
                     this.owner
                         .update(cx, |settings, cx| match pick {
                             AccountPick::Signatures => settings.pick_account(picked, cx),
+                            AccountPick::Addresses => settings.pick_alias_account(picked, cx),
                             AccountPick::SendFrom => settings
                                 .owner
                                 .update(cx, |n, cx| n.set_default_account(picked, cx)),
@@ -4898,7 +5167,18 @@ mod provider_tests {
                 smtp: server(host),
             }),
             oauth: oauth.map(str::to_string),
+            aliases: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_address_placeholder_is_at_the_accounts_domain() {
+        assert_eq!(
+            alias_placeholder("mira@northwind.studio"),
+            "name@northwind.studio"
+        );
+        assert_eq!(alias_placeholder("odd"), "name@example.com");
+        assert_eq!(alias_placeholder("odd@"), "name@example.com");
     }
 
     #[test]

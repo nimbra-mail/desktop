@@ -776,6 +776,7 @@ impl Nimbra {
                     email: email.to_string(),
                     servers: None,
                     oauth: None,
+                    aliases: Vec::new(),
                 });
                 self.start_first_sync(&id, cx);
             }

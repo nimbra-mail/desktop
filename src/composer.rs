@@ -60,9 +60,9 @@ pub(super) struct Composer {
     /// Files already in Gmail: attached to the draft being edited, or to the message being
     /// forwarded. Only the account they are in can read them.
     pub(super) kept: Vec<mail::Attachment>,
-    /// The account From is changing to, while `kept` is read from the one it is leaving
-    /// (see `Nimbra::set_compose_account`).
-    pub(super) moving_to: Option<String>,
+    /// The account From is changing to (and the alias of it picked, if one was), while
+    /// `kept` is read from the one it is leaving (see `Nimbra::set_compose_account`).
+    pub(super) moving_to: Option<(String, Option<mail::Person>)>,
     /// Counts edits; the draft is saved a moment after the last one.
     pub(super) edits: u64,
     /// The edit count the saved draft has.
@@ -109,6 +109,9 @@ pub(super) struct Composer {
     pub(super) saved_thread: Option<String>,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
     pub(super) account: Option<String>,
+    /// The alias of that account it is sent from, with its name (`settings::Alias`);
+    /// `None` for the account's own address.
+    pub(super) from: Option<mail::Person>,
     /// The earlier message a draft quotes or forwards. Kept out of the editor behind a
     /// "…" toggle and added back when the message is saved or sent.
     pub(super) quoted: Option<String>,
@@ -387,6 +390,7 @@ impl Composer {
             files: self.files.clone(),
             kept: self.kept.clone(),
             reply: self.reply.clone(),
+            from: self.from.clone(),
         }
     }
 
@@ -646,6 +650,7 @@ impl Nimbra {
             } else {
                 source.as_ref().and_then(|s| s.account.clone())
             },
+            from: None,
             quoted: None,
             quoted_html: None,
             show_quoted: false,
@@ -662,17 +667,13 @@ impl Nimbra {
             && let Some(source) = source
         {
             use nimbra_core::composing::{self, Answer};
-            // Who "me" is: the address of the account the message is in (in All inboxes,
-            // not necessarily the one shown).
-            let me = source
+            // Who "me" is: every address of the account the message is in (in All inboxes,
+            // not necessarily the one shown), its own and its aliases.
+            let account = source
                 .account
-                .as_ref()
-                .and_then(|id| {
-                    self.signature_accounts()
-                        .into_iter()
-                        .find(|(account, _)| account == id)
-                })
-                .map_or_else(|| self.account.to_string(), |(_, email)| email);
+                .clone()
+                .unwrap_or_else(|| self.account_id.clone());
+            let own = self.own_addresses(&account);
             let answered = composing::answer(
                 match kind {
                     ComposeKind::Forward => Answer::Forward,
@@ -688,7 +689,7 @@ impl Nimbra {
                     fallback_to: source.fallback_to.clone(),
                     fallback_all: &source.fallback_all,
                 },
-                &me,
+                &own,
                 &long_date(source.header.date_ms),
                 self.settings.quote_replies,
             );
@@ -720,6 +721,10 @@ impl Nimbra {
                     composer.chipify(field, true, cx);
                 }
                 composer.reply = answered.reply;
+                // A reply goes out from the address its message was sent to, when that is
+                // one of the account's aliases.
+                composer.from = composing::sent_to(&source.header, &own)
+                    .and_then(|address| self.alias_from(&account, &address));
                 // The message being answered is quoted below, folded behind "•••".
                 composer.quoted = answered.quoted;
                 focus = composer.lines[0].read(cx).focus_handle(cx);
@@ -1951,6 +1956,16 @@ impl Nimbra {
         if account.is_some() {
             composer.account = account;
         }
+        // From one of the account's aliases, as it was saved; its own address otherwise
+        // (or when the alias has gone from Settings since).
+        let home = composer
+            .account
+            .clone()
+            .unwrap_or_else(|| self.account_id.clone());
+        composer.from = draft
+            .from
+            .as_ref()
+            .and_then(|from| draft_alias(self.account_ref(&home), from));
         composer
             .to
             .update(cx, |input, cx| input.set(draft.to, usize::MAX, cx));
@@ -2829,7 +2844,8 @@ impl Nimbra {
             .settings
             .accounts
             .iter()
-            .map(|a| a.email.to_lowercase())
+            .flat_map(|a| a.addresses())
+            .map(str::to_lowercase)
             .chain(std::iter::once(self.account.to_lowercase()))
             .filter(|a| !a.is_empty())
             .collect();
@@ -3193,10 +3209,57 @@ impl Nimbra {
         )
     }
 
-    /// The composer's From can change: with more than one account. A reply too: it goes
-    /// from its thread's account unless changed (see `Composer::reply_home`).
+    /// The composer's From can change: with more than one account, or an account with
+    /// other addresses (aliases). A reply too: it goes from its thread's account unless
+    /// changed (see `Composer::reply_home`).
     fn can_change_from(&self) -> bool {
-        !self.is_demo() && self.settings.accounts.len() >= 2 && self.compose.is_some()
+        !self.is_demo() && self.compose.is_some() && several_addresses(&self.settings.accounts)
+    }
+
+    /// The account `id` as Settings keep it.
+    pub(super) fn account_ref(&self, id: &str) -> Option<&crate::settings::AccountRef> {
+        self.settings.accounts.iter().find(|a| a.id == id)
+    }
+
+    /// Every address the account `id` sends from: its own, then its aliases. The address
+    /// shown alone for an account Settings do not have (the sample's).
+    pub(super) fn own_addresses(&self, id: &str) -> Vec<String> {
+        match self.account_ref(id) {
+            Some(account) => account
+                .addresses()
+                .into_iter()
+                .map(str::to_string)
+                .collect(),
+            None => vec![self.account.to_string()],
+        }
+    }
+
+    /// The alias of the account `id` with this address, as From says it (its name too);
+    /// `None` for its own address or one it does not have.
+    pub(super) fn alias_from(&self, id: &str, address: &str) -> Option<mail::Person> {
+        self.account_ref(id)?.alias(address).map(alias_person)
+    }
+
+    /// Whether `address` is one of the shown account's: its own or an alias.
+    pub(super) fn shown_owns(&self, address: &str) -> bool {
+        let address = address.trim();
+        (!address.is_empty() && address.eq_ignore_ascii_case(self.account.trim()))
+            || self
+                .account_ref(&self.account_id)
+                .is_some_and(|a| a.owns(address))
+    }
+
+    /// The address the open composer sends from: its alias, or its account's own.
+    pub(super) fn compose_address(&self) -> Option<String> {
+        let composer = self.compose.as_ref()?;
+        if let Some(from) = &composer.from {
+            return Some(from.address.clone());
+        }
+        let id = self.compose_from()?;
+        self.signature_accounts()
+            .into_iter()
+            .find(|(account, _)| *account == id)
+            .map(|(_, email)| email)
     }
 
     /// The From row shows whenever there is a message: who it is from, always; a menu to
@@ -3211,7 +3274,15 @@ impl Nimbra {
     /// Files it has from Gmail (a forward's, a draft's) are in the old account, which the
     /// new one cannot read: they are read first, and From changes once the message holds
     /// them itself.
-    pub(super) fn set_compose_account(&mut self, id: String, cx: &mut Context<Self>) {
+    ///
+    /// `alias` is the account's other address picked, if one was: within the same account
+    /// only that changes (the draft stays where it is, with its signature).
+    pub(super) fn set_compose_account(
+        &mut self,
+        id: String,
+        alias: Option<mail::Person>,
+        cx: &mut Context<Self>,
+    ) {
         if !self.can_change_from() {
             return;
         }
@@ -3221,7 +3292,12 @@ impl Nimbra {
         };
         if from.as_deref() == Some(id.as_str()) {
             // Back to the account it is in: a change under way is called off.
-            if composer.moving_to.take().is_some() {
+            let called_off = composer.moving_to.take().is_some();
+            if composer.from != alias {
+                composer.from = alias;
+                self.composer_changed(cx);
+            }
+            if called_off {
                 cx.notify();
             }
             return;
@@ -3236,7 +3312,7 @@ impl Nimbra {
             return;
         };
         if composer.kept.is_empty() {
-            self.switch_compose_account(id, cx);
+            self.switch_compose_account(id, alias, cx);
             return;
         }
         let Some(client) = old_client else {
@@ -3244,7 +3320,7 @@ impl Nimbra {
         };
         // Already reading them (another account was picked a moment ago): only the
         // account to change to is new.
-        if composer.moving_to.replace(id).is_some() {
+        if composer.moving_to.replace((id, alias)).is_some() {
             cx.notify();
             return;
         }
@@ -3289,9 +3365,9 @@ impl Nimbra {
                 take_over(&mut composer.kept, &mut composer.files, read);
                 // Called off meanwhile: the files are the message's own now, which is as good.
                 if composer.kept.is_empty()
-                    && let Some(id) = composer.moving_to.take()
+                    && let Some((id, alias)) = composer.moving_to.take()
                 {
-                    self.switch_compose_account(id, cx);
+                    self.switch_compose_account(id, alias, cx);
                 }
             }
             Err(error) => {
@@ -3305,9 +3381,14 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// From changes to `id`, for a composer with nothing left in the old account but its
-    /// saved draft.
-    fn switch_compose_account(&mut self, id: String, cx: &mut Context<Self>) {
+    /// From changes to `id` (to its `alias`, if one was picked), for a composer with
+    /// nothing left in the old account but its saved draft.
+    fn switch_compose_account(
+        &mut self,
+        id: String,
+        alias: Option<mail::Person>,
+        cx: &mut Context<Self>,
+    ) {
         if self.client_for(Some(&id)).is_none() {
             self.notice = Some("That account is not connected yet. Try again in a moment.".into());
             cx.notify();
@@ -3319,6 +3400,11 @@ impl Nimbra {
             return;
         };
         composer.account = Some(id.clone());
+        if composer.from != alias {
+            composer.from = alias;
+            composer.edits += 1;
+            composer.saved = false;
+        }
         // A reply's thread is its own account's: from another, it goes without it (its
         // reply headers still thread it for whoever gets it), and back home it has it again.
         if let Some(reply) = &mut composer.reply {
@@ -3890,23 +3976,32 @@ impl Nimbra {
                                 // The account it is changing to shows at once, with what
                                 // it is waiting for.
                                 let moving = composer.moving_to.is_some();
-                                let email = composer
+                                let email = match &composer.moving_to {
+                                    Some((_, Some(alias))) => Some(alias.address.clone()),
+                                    Some((id, None)) => self
+                                        .signature_accounts()
+                                        .into_iter()
+                                        .find(|(account, _)| account == id)
+                                        .map(|(_, email)| email),
+                                    None => self.compose_address(),
+                                }
+                                .unwrap_or_default();
+                                // An alias wears its account's photo (or initial).
+                                let account = composer
                                     .moving_to
-                                    .clone()
-                                    .or_else(|| self.compose_from())
+                                    .as_ref()
+                                    .map(|(id, _)| id.clone())
+                                    .or_else(|| self.compose_from());
+                                let photo =
+                                    account.as_ref().and_then(|id| self.photos.get(id).cloned());
+                                let account_email = account
                                     .and_then(|id| {
                                         self.signature_accounts()
                                             .into_iter()
                                             .find(|(account, _)| *account == id)
                                     })
-                                    .map(|(_, email)| email)
-                                    .unwrap_or_default();
-                                let photo = composer
-                                    .moving_to
-                                    .clone()
-                                    .or_else(|| self.compose_from())
-                                    .and_then(|id| self.photos.get(&id).cloned());
-                                let face = menus::account_face(&email, photo.as_ref(), 20.);
+                                    .map_or_else(|| email.clone(), |(_, email)| email);
+                                let face = menus::account_face(&account_email, photo.as_ref(), 20.);
                                 let anchor = self.from_anchor.clone();
                                 let hover = t.hover;
                                 let (ring, from_focus) = (t.violet, composer.from_focus.clone());
@@ -3977,7 +4072,7 @@ impl Nimbra {
                                                 })
                                                 .tooltip(tip(
                                                     t.dark,
-                                                    "Send from another account",
+                                                    "Send from another address",
                                                     "",
                                                 ))
                                                 .child(icon("down", 12., t.text3))
@@ -4805,9 +4900,105 @@ fn take_over(
     }
 }
 
+/// Whether there is another address to send from: a second account, or an account's
+/// alias.
+fn several_addresses(accounts: &[crate::settings::AccountRef]) -> bool {
+    accounts.len() >= 2 || accounts.iter().any(|a| !a.aliases.is_empty())
+}
+
+/// An alias as From says it: its address and the name it is sent with.
+pub(super) fn alias_person(alias: &crate::settings::Alias) -> mail::Person {
+    mail::Person {
+        name: alias.name.clone(),
+        address: alias.address.clone(),
+    }
+}
+
+/// The From a saved draft opens with: the alias of `account` it was saved from (with the
+/// name it was saved with, else the alias's), or `None` for the account's own address and
+/// for one the account no longer has.
+fn draft_alias(
+    account: Option<&crate::settings::AccountRef>,
+    from: &mail::Person,
+) -> Option<mail::Person> {
+    let alias = account?.alias(&from.address)?;
+    let name = from.name.trim();
+    Some(mail::Person {
+        name: if name.is_empty() {
+            alias.name.clone()
+        } else {
+            name.to_string()
+        },
+        address: alias.address.clone(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
+        let mut account = crate::settings::AccountRef {
+            id: email.into(),
+            email: email.into(),
+            servers: None,
+            oauth: None,
+            aliases: Vec::new(),
+        };
+        for (address, name) in aliases {
+            account.add_alias(address, name).unwrap();
+        }
+        account
+    }
+
+    fn person(name: &str, address: &str) -> mail::Person {
+        mail::Person {
+            name: name.into(),
+            address: address.into(),
+        }
+    }
+
+    #[test]
+    fn from_changes_with_a_second_account_or_an_alias() {
+        let one = account_with("me@example.com", &[]);
+        assert!(!several_addresses(std::slice::from_ref(&one)));
+        assert!(several_addresses(&[
+            one.clone(),
+            account_with("you@example.com", &[])
+        ]));
+        let aliased = account_with("me@example.com", &[("hi@example.com", "Hi")]);
+        assert!(several_addresses(&[aliased]));
+        assert!(!several_addresses(&[]));
+    }
+
+    #[test]
+    fn a_draft_reopens_from_its_alias_only_while_the_account_has_it() {
+        let account = account_with("me@example.com", &[("Hi@Example.com", "Hello Team")]);
+        // Saved from the alias with a name: kept as saved, spelt as Settings spell it.
+        assert_eq!(
+            draft_alias(Some(&account), &person("Luan", "hi@example.com")),
+            Some(person("Luan", "Hi@Example.com"))
+        );
+        // Without a name: the alias's.
+        assert_eq!(
+            draft_alias(Some(&account), &person(" ", "HI@example.com")),
+            Some(person("Hello Team", "Hi@Example.com"))
+        );
+        // The account's own address, an address it no longer has, or no account.
+        assert_eq!(
+            draft_alias(Some(&account), &person("", "me@example.com")),
+            None
+        );
+        assert_eq!(
+            draft_alias(Some(&account), &person("", "old@example.com")),
+            None
+        );
+        assert_eq!(draft_alias(None, &person("", "hi@example.com")), None);
+        assert_eq!(
+            alias_person(&account.aliases[0]),
+            person("Hello Team", "Hi@Example.com")
+        );
+    }
 
     /// Every place Tab reaches from To, in order, back to To.
     fn tab_walk(from: bool, cc: bool, by: isize) -> Vec<Stop> {

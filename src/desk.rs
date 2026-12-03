@@ -36,6 +36,7 @@ pub(super) struct Desk {
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     format_hint: Option<(&'static str, &'static str)>,
     signature_choices: Vec<SignatureChoice>,
+    from_choices: Vec<super::menus::FromChoice>,
 }
 
 impl Desk {
@@ -68,6 +69,7 @@ impl Desk {
             editor_origin: Default::default(),
             format_hint: None,
             signature_choices: Vec::new(),
+            from_choices: Vec::new(),
         }
     }
 }
@@ -104,6 +106,7 @@ impl Nimbra {
         swap(&mut self.editor_origin, &mut desk.editor_origin);
         swap(&mut self.format_hint, &mut desk.format_hint);
         swap(&mut self.signature_choices, &mut desk.signature_choices);
+        swap(&mut self.from_choices, &mut desk.from_choices);
     }
 
     /// Puts the desk of the window `key` in use (a new one if it has none yet).

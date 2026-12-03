@@ -364,6 +364,7 @@ fn sample_threads() -> Vec<Mail> {
                 message_id: String::new(),
                 authenticity: mail::Authenticity::Unknown,
                 own_copy: false,
+                delivered_to: Vec::new(),
             };
             m.participants = "Mira, Jonah and you · 3 messages".into();
             m.sample = vec![(Tone::Mint, "Yesterday"), (Tone::Violet, "Tue")];
@@ -664,6 +665,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
     let draft = |id: &str, to: &str, subject: &str, body: &str| mail::Draft {
         id: id.into(),
         thread_id: String::new(),
+        from: None,
         to: to.into(),
         cc: String::new(),
         bcc: String::new(),

@@ -625,6 +625,7 @@ impl Nimbra {
                     email: email.clone(),
                     servers: Some(servers.clone()),
                     oauth,
+                    aliases: Vec::new(),
                 });
                 self.start_first_sync(&id, cx);
             }
@@ -2047,6 +2048,7 @@ mod tests {
             email: email.into(),
             servers,
             oauth: None,
+            aliases: Vec::new(),
         };
         let accounts = [
             // An old install's first account, Gmail's, has no id of its own.

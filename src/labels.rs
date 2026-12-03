@@ -59,6 +59,8 @@ impl Nimbra {
     /// made or renamed in Gmail itself, or on another device, never showed up here.
     pub(super) fn refresh_labels(&mut self, now: bool, cx: &mut Context<Self>) {
         const EVERY: Duration = Duration::from_secs(300);
+        // The addresses Gmail sends from change in Gmail too: asked for along with labels.
+        self.refresh_send_as(cx);
         let Some(client) = self.connection.clone() else {
             return;
         };
@@ -105,6 +107,59 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// Asks Gmail for each Gmail account's verified "Send mail as" addresses, at most every
+    /// five minutes an account (at once the first time, at launch), and puts them in place
+    /// of the aliases Gmail gave before (`AccountRef::set_gmail_aliases`; typed ones stay).
+    /// Settings are saved only when they changed. An account not connected yet is asked
+    /// once it is. One request an account, in the background.
+    fn refresh_send_as(&mut self, cx: &mut Context<Self>) {
+        const EVERY: Duration = Duration::from_secs(300);
+        if self.is_demo() {
+            return;
+        }
+        let due: Vec<(String, Arc<mail::Client>)> = self
+            .settings
+            .accounts
+            .iter()
+            // Gmail's own API (no servers of its own): IMAP and Microsoft list none.
+            .filter(|a| a.servers.is_none())
+            .filter(|a| {
+                self.send_as_asked
+                    .get(&a.id)
+                    .is_none_or(|at| at.elapsed() >= EVERY)
+            })
+            .filter_map(|a| Some((a.id.clone(), self.client_for(Some(&a.id))?)))
+            .collect();
+        for (account, client) in due {
+            self.send_as_asked
+                .insert(account.clone(), std::time::Instant::now());
+            cx.spawn(async move |this, cx| {
+                let listed = cx
+                    .background_executor()
+                    .spawn(async move { client.send_as() })
+                    .await;
+                // A nicety, like labels: one that fails is asked again next time.
+                let Ok(listed) = listed else {
+                    return;
+                };
+                this.update(cx, |this, cx| {
+                    let changed = this
+                        .settings
+                        .accounts
+                        .iter_mut()
+                        .find(|a| a.id == account)
+                        .is_some_and(|a| a.set_gmail_aliases(&listed));
+                    if changed {
+                        this.save_settings(cx);
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
     }
 
     fn rename_label(&mut self, id: String, name: String, cx: &mut Context<Self>) {

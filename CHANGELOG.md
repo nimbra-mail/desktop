@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **Send from your other addresses.** Each account can send from addresses besides its own, such as hello@ or a second domain. Add them in **Settings › Composing › Addresses** with the name they go out with; a Gmail account lists the ones confirmed in Gmail's **Send mail as** by itself and keeps them in step. The composer's **From** menu shows each account with its addresses under it, and **Edit addresses…** opens Settings. A reply goes out from the address its message was sent to, a draft keeps its From when you open it again, and mail from any of your addresses counts as yours (nimbra-core, unreleased).
+
 ## [0.1.25] - 2026-12-03
 
 ### Added

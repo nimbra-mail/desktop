@@ -144,13 +144,78 @@ pub(super) const ACCOUNT_ROW: f32 = 40.;
 /// padding (4) on each side.
 pub(super) const ACCOUNT_LIST_CHROME: f32 = 2. * (1. + 4.);
 
-/// What an account row has beside its address: the card's border (1) and padding (4) and the
-/// row's padding (8) on each side, the photo (24) and the check (14) with their gaps (10).
-pub(super) const ACCOUNT_ROW_CHROME: f32 = 2. * (1. + 4. + 8.) + 24. + 10. + 14. + 10.;
+/// A row of the composer's From menu (`from_choices`, in the same order).
+pub(super) enum FromRow {
+    /// An account: its photo and address.
+    Account {
+        email: String,
+        photo: Option<Arc<gpui::Image>>,
+        on: bool,
+    },
+    /// One of its aliases, under it: the address, lined up with the account's, and the
+    /// name it is sent with.
+    Alias {
+        address: String,
+        name: String,
+        on: bool,
+    },
+    /// "Edit addresses…": Settings › Composing.
+    Edit,
+}
 
-/// How far an account row's photo sits in from the list's left edge: the card's border (1)
-/// and padding (4) and the row's padding (8).
-pub(super) const ACCOUNT_ROW_INSET: f32 = 1. + 4. + 8.;
+/// What a row of the From menu picks: an account's own address (`alias` `None`) or one of
+/// its aliases, or Settings.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum FromChoice {
+    Address {
+        account: String,
+        alias: Option<mail::Person>,
+    },
+    Edit,
+}
+
+/// The From menu's choices: each account (id, address, aliases), then its aliases, and
+/// "Edit addresses…" last.
+pub(super) fn from_choices(
+    accounts: &[(String, String, Vec<crate::settings::Alias>)],
+) -> Vec<FromChoice> {
+    let mut choices = Vec::new();
+    for (id, _, aliases) in accounts {
+        choices.push(FromChoice::Address {
+            account: id.clone(),
+            alias: None,
+        });
+        choices.extend(aliases.iter().map(|alias| FromChoice::Address {
+            account: id.clone(),
+            alias: Some(super::composer::alias_person(alias)),
+        }));
+    }
+    choices.push(FromChoice::Edit);
+    choices
+}
+
+/// The height of a row of the From menu, and of the hairline between its accounts.
+const FROM_ROW: f32 = 32.;
+const FROM_DIVIDER: f32 = 9.;
+
+/// What a From row has beside its address (and an alias's name, with its gap of 10): the
+/// card's border (1) and padding (6) and the row's padding (10) on each side, the photo
+/// (18) and the check (16) with their gaps (10).
+const FROM_ROW_CHROME: f32 = 2. * (1. + 6. + 10.) + 18. + 10. + 16. + 10.;
+
+/// How far a From row's photo sits in from the menu's left edge: the card's border (1) and
+/// padding (6) and the row's padding (10).
+const FROM_ROW_INSET: f32 = 1. + 6. + 10.;
+
+/// Whether a hairline goes above the From row `index`: before every account but the first,
+/// and before "Edit addresses…".
+fn divider_before(rows: &[FromRow], index: usize) -> bool {
+    index > 0
+        && matches!(
+            rows.get(index),
+            Some(FromRow::Account { .. } | FromRow::Edit)
+        )
+}
 
 /// Where each menu's button is drawn, by window (a conversation's own window has the same
 /// toolbar): left, bottom and right, in the window's points.
@@ -199,16 +264,6 @@ pub(super) fn account_row(
     account: &AccountChoice,
 ) -> Stateful<Div> {
     let hover = t.hover;
-    account_row_unlit(t, id, account).hover(move |s| s.bg(hover))
-}
-
-/// The same row without a look of its own under the pointer: for a menu whose one lit
-/// row follows both the pointer and the keys.
-pub(super) fn account_row_unlit(
-    t: &Theme,
-    id: impl Into<gpui::ElementId>,
-    account: &AccountChoice,
-) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -231,6 +286,7 @@ pub(super) fn account_row_unlit(
                 .child(account.email.clone()),
         )
         .when(account.on, |d| d.child(icon("done", 14., t.violet)))
+        .hover(move |s| s.bg(hover))
 }
 
 /// The card a list of accounts sits on, inside its pop-up window's margin.
@@ -262,8 +318,8 @@ pub(super) struct MenuPopup {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
-    /// The composer's From: the accounts, drawn with their photos in place of `items`.
-    pub(super) accounts: Vec<AccountChoice>,
+    /// The composer's From: the accounts and their aliases, drawn in place of `items`.
+    pub(super) from: Vec<FromRow>,
     /// False for a menu that only carries a message (no labels yet).
     pub(super) enabled: bool,
     pub(super) dark: bool,
@@ -803,8 +859,8 @@ impl MenuPopup {
 
     /// How many rows the keyboard can move through.
     fn rows(&self) -> usize {
-        if !self.accounts.is_empty() {
-            self.accounts.len()
+        if !self.from.is_empty() {
+            self.from.len()
         } else if self.enabled {
             self.items.len()
         } else {
@@ -863,24 +919,117 @@ impl MenuPopup {
     }
 }
 
+impl MenuPopup {
+    /// The composer's From menu: each account (photo and address), its aliases under it
+    /// (their name at the right), a check on the one sending, a hairline between accounts,
+    /// and "Edit addresses…" last. The menu's look, its rows lit by pointer and keys.
+    fn draw_from(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
+        let active = self.active;
+        let check = |on: bool| {
+            div()
+                .flex_none()
+                .size(dp(16.))
+                .when(on, |d| d.child(icon("done", 16., t.text2)))
+        };
+        let address = |text: &str| {
+            div()
+                .flex_1()
+                .min_w(dp(0.))
+                .truncate()
+                .child(text.to_string())
+        };
+        let mut children: Vec<AnyElement> = Vec::new();
+        for (index, row) in self.from.iter().enumerate() {
+            if divider_before(&self.from, index) {
+                children.push(
+                    div()
+                        .flex_none()
+                        .h(dp(FROM_DIVIDER))
+                        .px(dp(4.))
+                        .flex()
+                        .items_center()
+                        .child(div().w_full().h(dp(1.)).bg(t.border))
+                        .into_any_element(),
+                );
+            }
+            let line = div()
+                .id(("menu-from", index))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(10.))
+                .h(dp(FROM_ROW))
+                .px(dp(10.))
+                .rounded(dp(8.))
+                .cursor_pointer()
+                .press(t)
+                .when(active == Some(index), |d| d.bg(t.hover))
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    this.hover_row(index, *hovered, cx)
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.choose(index, window, cx)));
+            let line = match row {
+                FromRow::Account { email, photo, on } => line
+                    .child(account_face(email, photo.as_ref(), 18.))
+                    .child(address(email))
+                    .child(check(*on)),
+                FromRow::Alias {
+                    address: text,
+                    name,
+                    on,
+                } => line
+                    // Where the account has its photo: the addresses line up.
+                    .child(div().flex_none().size(dp(18.)))
+                    .child(address(text))
+                    .when(!name.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .max_w(dp(160.))
+                                .truncate()
+                                .text_color(t.text3)
+                                .child(name.clone()),
+                        )
+                    })
+                    .child(check(*on)),
+                FromRow::Edit => line
+                    .child(icon("settings", 16., t.text2))
+                    .child(address("Edit addresses…"))
+                    .child(check(false)),
+            };
+            children.push(line.into_any_element());
+        }
+        div()
+            .size_full()
+            .p(dp(MENU_MARGIN))
+            .font_family(crate::theme::SANS)
+            .text_size(dp(13.))
+            .line_height(dp(18.))
+            .text_color(t.text)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .size_full()
+                    .p(dp(6.))
+                    .rounded(dp(12.))
+                    .bg(t.raised)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .shadow(vec![popup_shadow(t)])
+                    .children(children),
+            )
+    }
+}
+
 impl Render for MenuPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
         let active = self.active;
-        if !self.accounts.is_empty() {
-            let rows = self.accounts.iter().enumerate().map(|(index, account)| {
-                account_row_unlit(&t, ("menu-account", index), account)
-                    .when(active == Some(index), |d| d.bg(t.hover))
-                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.hover_row(index, *hovered, cx)
-                    }))
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.choose(index, window, cx)),
-                    )
-            });
-            return account_list(&t, rows).into_any_element();
+        if !self.from.is_empty() {
+            return self.draw_from(&t, cx).into_any_element();
         }
         let hover = t.hover;
         let enabled = self.enabled;
@@ -1163,18 +1312,59 @@ impl Nimbra {
                 items
             }
         };
-        // The composer's From: every account (or the sample's one), as in Settings › Composing.
-        let accounts: Vec<AccountChoice> = if menu == Menu::From {
-            let from = self.compose_from();
-            self.signature_accounts()
+        // The composer's From: every account (or the sample's one), as in Settings ›
+        // Composing, each with its aliases. Kept as they are now: what a pick means does
+        // not move if Settings change while the menu is open.
+        let from_rows: Vec<FromRow> = if menu == Menu::From {
+            let account_now = self.compose_from().unwrap_or_default();
+            let alias_now = self
+                .compose
+                .as_ref()
+                .and_then(|c| c.from.as_ref().map(|p| p.address.clone()));
+            let accounts: Vec<(String, String, Vec<crate::settings::Alias>)> = self
+                .signature_accounts()
                 .into_iter()
-                .map(|(id, email)| AccountChoice {
-                    photo: self.photos.get(&id).cloned(),
-                    on: Some(id.as_str()) == from.as_deref(),
-                    id,
-                    email,
+                .map(|(id, email)| {
+                    let aliases = self
+                        .account_ref(&id)
+                        .map(|a| a.aliases.clone())
+                        .unwrap_or_default();
+                    (id, email, aliases)
                 })
-                .collect()
+                .collect();
+            let choices = from_choices(&accounts);
+            let rows = choices
+                .iter()
+                .map(|choice| match choice {
+                    FromChoice::Address { account, alias } => {
+                        let on = *account == account_now
+                            && match (alias, &alias_now) {
+                                (None, None) => true,
+                                (Some(alias), Some(now)) => alias.address.eq_ignore_ascii_case(now),
+                                _ => false,
+                            };
+                        match alias {
+                            Some(alias) => FromRow::Alias {
+                                address: alias.address.clone(),
+                                name: alias.name.clone(),
+                                on,
+                            },
+                            None => FromRow::Account {
+                                email: accounts
+                                    .iter()
+                                    .find(|(id, _, _)| id == account)
+                                    .map(|(_, email, _)| email.clone())
+                                    .unwrap_or_default(),
+                                photo: self.photos.get(account).cloned(),
+                                on,
+                            },
+                        }
+                    }
+                    FromChoice::Edit => FromRow::Edit,
+                })
+                .collect();
+            self.from_choices = choices;
+            rows
         } else {
             Vec::new()
         };
@@ -1188,11 +1378,24 @@ impl Nimbra {
         // Addresses can be longer than the usual menu: From grows to fit its longest one,
         // so it keeps the same space on its right as on its left.
         let width = if menu == Menu::From {
-            let longest = accounts
+            let longest = from_rows
                 .iter()
-                .map(|a| text_width(&a.email, 13., crate::theme::SANS, cx))
+                .map(|row| match row {
+                    FromRow::Account { email, .. } => {
+                        text_width(email, 13., crate::theme::SANS, cx)
+                    }
+                    FromRow::Alias { address, name, .. } => {
+                        let name = if name.is_empty() {
+                            0.
+                        } else {
+                            text_width(name, 13., crate::theme::SANS, cx).min(160.) + 10.
+                        };
+                        text_width(address, 13., crate::theme::SANS, cx) + name
+                    }
+                    FromRow::Edit => text_width("Edit addresses…", 13., crate::theme::SANS, cx),
+                })
                 .fold(0., f32::max);
-            MENU_WIDTH.max((longest + ACCOUNT_ROW_CHROME).ceil())
+            MENU_WIDTH.max((longest + FROM_ROW_CHROME).ceil())
         } else {
             // Any other grows to fit its longest item too (Send later's times, a long
             // signature's name), rather than cutting it off.
@@ -1203,7 +1406,10 @@ impl Nimbra {
             MENU_WIDTH.max((longest + MENU_ROW_CHROME).ceil())
         };
         let height = if menu == Menu::From {
-            accounts.len() as f32 * ACCOUNT_ROW + ACCOUNT_LIST_CHROME
+            let dividers = (0..from_rows.len())
+                .filter(|&i| divider_before(&from_rows, i))
+                .count();
+            from_rows.len() as f32 * FROM_ROW + dividers as f32 * FROM_DIVIDER + 2. * (1. + 6.)
         } else {
             items.len() as f32 * 32. + 14.
         };
@@ -1226,7 +1432,7 @@ impl Nimbra {
             // Under the composer's From button, its photos over the button's.
             Menu::From => {
                 let (left, bottom) = self.from_anchor.get();
-                (left - ACCOUNT_ROW_INSET + FROM_PHOTO_INSET, bottom + 4.)
+                (left - FROM_ROW_INSET + FROM_PHOTO_INSET, bottom + 4.)
             }
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
@@ -1269,7 +1475,7 @@ impl Nimbra {
                     owner,
                     menu,
                     items,
-                    accounts,
+                    from: from_rows,
                     enabled,
                     dark,
                     was_active: false,
@@ -1454,12 +1660,17 @@ impl Nimbra {
                 Some(MoreAction::Block) => self.toggle_block(cx),
                 None => {}
             },
-            (Menu::From, index) => {
-                // The same list the menu showed (`toggle_menu`).
-                if let Some((id, _)) = self.signature_accounts().into_iter().nth(index) {
-                    self.set_compose_account(id, cx);
+            // The same list the menu showed (`toggle_menu`).
+            (Menu::From, index) => match self.from_choices.get(index).cloned() {
+                Some(FromChoice::Address { account, alias }) => {
+                    self.set_compose_account(account, alias, cx)
                 }
-            }
+                Some(FromChoice::Edit) => {
+                    let from = self.compose_from().unwrap_or_default();
+                    self.open_settings_on(Some(settings_window::Tab::Composing), Some(from), cx);
+                }
+                None => {}
+            },
             (Menu::Copy, _) => {
                 if let Some((place, window)) = self.copy_from.take() {
                     self.copy_picked(place, window, cx);
@@ -1985,5 +2196,73 @@ fn section_name(section: &str) -> &'static str {
         "split" => "Split Inbox",
         "labels" => "Labels",
         _ => "Mailbox",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::{Alias, AliasSource};
+
+    fn alias(address: &str, name: &str) -> Alias {
+        Alias {
+            address: address.into(),
+            name: name.into(),
+            source: AliasSource::Typed,
+        }
+    }
+
+    #[test]
+    fn from_lists_each_account_then_its_aliases_then_edit() {
+        let accounts = vec![
+            (
+                "a".to_string(),
+                "mira@northwind.studio".to_string(),
+                vec![
+                    alias("launch@northwind.studio", "Northwind Launch"),
+                    alias("hello@northwind.studio", ""),
+                ],
+            ),
+            ("b".to_string(), "mira.kovac@gmail.com".to_string(), vec![]),
+        ];
+        let choices = from_choices(&accounts);
+        let address = |account: &str, alias: Option<(&str, &str)>| FromChoice::Address {
+            account: account.into(),
+            alias: alias.map(|(address, name)| mail::Person {
+                name: name.into(),
+                address: address.into(),
+            }),
+        };
+        assert_eq!(
+            choices,
+            [
+                address("a", None),
+                address("a", Some(("launch@northwind.studio", "Northwind Launch"))),
+                address("a", Some(("hello@northwind.studio", ""))),
+                address("b", None),
+                FromChoice::Edit,
+            ]
+        );
+        // A hairline before each account but the first, and before Edit.
+        let rows: Vec<FromRow> = choices
+            .iter()
+            .map(|choice| match choice {
+                FromChoice::Address { alias: None, .. } => FromRow::Account {
+                    email: String::new(),
+                    photo: None,
+                    on: false,
+                },
+                FromChoice::Address { alias: Some(_), .. } => FromRow::Alias {
+                    address: String::new(),
+                    name: String::new(),
+                    on: false,
+                },
+                FromChoice::Edit => FromRow::Edit,
+            })
+            .collect();
+        let dividers: Vec<usize> = (0..rows.len())
+            .filter(|&i| divider_before(&rows, i))
+            .collect();
+        assert_eq!(dividers, [3, 4]);
     }
 }
