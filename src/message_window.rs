@@ -21,6 +21,8 @@ pub(super) struct MessageWindow {
     /// Holds the keyboard so R, A, F, E and ⌫ work here.
     focus: FocusHandle,
     focused_once: bool,
+    /// A reply was open here at the last draw.
+    had_reply: bool,
     /// The text blocks as last drawn here, for selecting (`selection.rs`).
     layouts: super::selection::Layouts,
     /// A message opening or folding here, for the emails under it (`reading::FoldLead`).
@@ -79,6 +81,7 @@ impl MessageWindow {
             mail_views,
             focus: cx.focus_handle(),
             focused_once: false,
+            had_reply: false,
             layouts: Default::default(),
             fold_lead: Default::default(),
             loading_line: Default::default(),
@@ -102,6 +105,17 @@ impl MessageWindow {
         }
         self.unseen_since = None;
         crate::blur::set_alpha(window, 1.);
+        self.take_keyboard(window);
+    }
+
+    /// The window is seen now: it takes the keyboard, so R, E and the rest work at once. It
+    /// opened see-through, and the second click of the double-click that opened it went
+    /// through it to the main window, which took the keyboard back; and an email loading
+    /// may have taken it from the window's own view.
+    fn take_keyboard(&self, window: &mut Window) {
+        window.activate_window();
+        window.focus(&self.focus);
+        self.mail_views.release_keyboard();
     }
 
     /// Asks the app for the thread's content once while it is not here. True when that
@@ -126,6 +140,7 @@ impl MessageWindow {
     pub(super) fn reveal_now(&mut self, window: &mut Window) {
         if self.unseen_since.take().is_some() {
             crate::blur::set_alpha(window, 1.);
+            self.take_keyboard(window);
         }
     }
 
@@ -336,7 +351,11 @@ impl Render for MessageWindow {
         crate::ui::apply_zoom(window);
         // Messages that have finished folding here are folded, and the last frame's fold
         // lead is gone, as in the main window (`sync_html_view`).
-        self.owner.update(cx, |n, _| n.settle_folds());
+        let (handle, frame) = (window.window_handle(), window.bounds());
+        self.owner.update(cx, |n, _| {
+            n.settle_folds();
+            n.window_frames.insert(handle, frame);
+        });
         self.fold_lead.set(None);
         let m = self.mail(cx);
         let (dark, darkened, images, text_scale, latest_open, moving) = {
@@ -627,9 +646,14 @@ impl Render for MessageWindow {
                 .into_any_element()
         };
 
-        if !self.focused_once {
+        // First drawn, or the reply that had the keyboard gone (sent, closed or discarded):
+        // the window's own view takes it, so its keys work again.
+        let reply_gone =
+            std::mem::replace(&mut self.had_reply, compose.is_some()) && compose.is_none();
+        if !self.focused_once || reply_gone {
             self.focused_once = true;
             window.focus(&self.focus);
+            self.mail_views.release_keyboard();
         }
         // Dragging to select follows the pointer over the whole window.
         let watch = self.owner.update(cx, |n, cx| {
@@ -684,6 +708,14 @@ impl Render for MessageWindow {
             }))
             // H (or ⌘K), and Message › Snooze… in the menu bar, while this window is key.
             .on_action(cx.listener(|this, _: &TogglePalette, window, cx| this.snooze(window, cx)))
+            // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back
+            // here.
+            .on_action(
+                cx.listener(|this, _: &Undo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
+            )
+            .on_action(
+                cx.listener(|this, _: &MenuUndo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
+            )
             .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| this.snooze(window, cx)))
             .bg(t.surface)
             .font_family(crate::theme::SANS)

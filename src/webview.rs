@@ -1193,10 +1193,12 @@ mod platform {
                     }
                     return;
                 };
-                // The mask, in the layer's coordinates (from the bottom unless flipped).
+                // The mask, in the layer's coordinates: from the top in a flipped view (a web
+                // view is), whatever its layer says. (The layer's `isGeometryFlipped` says no,
+                // and taken at its word the hole moved twice as far as the email scrolled.)
                 let bounds: CgRect = msg_send![view, bounds];
                 if !layer.is_null() {
-                    let flipped: bool = msg_send![layer, isGeometryFlipped];
+                    let flipped: bool = msg_send![view, isFlipped];
                     let my = if flipped {
                         y
                     } else {

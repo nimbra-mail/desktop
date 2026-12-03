@@ -1263,7 +1263,8 @@ impl Nimbra {
         when: &str,
         turn: f32,
     ) -> Div {
-        let row_text = super::list::RowText::of(self.settings.reader_text);
+        // As the list's rows: the mail text size is for the emails' own text.
+        let row_text = super::list::RowText::of(crate::settings::TextSize::Default);
         div()
             .flex()
             .items_center()
@@ -2450,7 +2451,26 @@ impl Nimbra {
                                 "Forward this message",
                                 ComposeKind::Forward,
                                 index * 3 + 2,
-                            )),
+                            ))
+                            // The emails' text size (`text_size.rs`).
+                            .child(
+                                icon_button(t, "text-size")
+                                    .id(("message-text-size", index))
+                                    .relative()
+                                    .child(text_size::anchor(&self.text_size_anchors, index))
+                                    .press(t)
+                                    .tooltip(tip(t.dark, "Text size", "⌘+  ⌘−"))
+                                    .when(
+                                        self.text_size_window.is_some()
+                                            && self.text_size_for == Some(index),
+                                        |d| d.bg(t.selected),
+                                    )
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        // Not a click on the header row (which folds it).
+                                        cx.stop_propagation();
+                                        this.toggle_text_size(index, window, cx)
+                                    })),
+                            ),
                     )
                     // The latest message of a snoozed thread says when it comes back.
                     .children(

@@ -133,9 +133,13 @@ use snooze_menu::SnoozeMenu;
 #[path = "system_events.rs"]
 mod system_events;
 pub use system_events::{
-    ActualSize, DockDrafts, DockInbox, DockSent, DockSnoozed, DockStarred, UseDarkAppearance,
-    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut, install as install_system_actions,
+    ActualSize, DockDrafts, DockInbox, DockSent, DockSnoozed, DockStarred, TextBigger, TextDefault,
+    TextSmaller, UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    install as install_system_actions,
 };
+// The mail text size: the Aa button's popover, ⌘+ and ⌘-.
+#[path = "text_size.rs"]
+mod text_size;
 
 actions!(
     nimbra,
@@ -859,8 +863,19 @@ pub struct Nimbra {
     undo_gen: usize,
     /// The main window's frame, kept from the last draw, to place pop-ups without a window.
     frame: Option<gpui::Bounds<gpui::Pixels>>,
+    /// Each message window's frame, as last drawn, for the notices of what is done there.
+    window_frames: HashMap<gpui::AnyWindowHandle, gpui::Bounds<gpui::Pixels>>,
     /// The toolbar menu's own window, while it is open.
     menu_window: Option<gpui::WindowHandle<MenuPopup>>,
+    /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
+    /// button opened it.
+    text_size_window: Option<gpui::WindowHandle<text_size::TextSizePopup>>,
+    text_size_for: Option<usize>,
+    /// When the popover last closed itself, so the click on its button that closed it does
+    /// not open it again.
+    text_size_dismissed: Option<std::time::Instant>,
+    /// Where each message's Aa button is drawn.
+    text_size_anchors: text_size::Anchors,
     /// The Snooze menu, while it is open (`snooze_menu.rs`).
     snooze_window: Option<gpui::WindowHandle<SnoozeMenu>>,
     /// Where the reader's Snooze button's menu drops from (its bottom-left), as last drawn.
@@ -1359,6 +1374,10 @@ impl Nimbra {
             reader_selection: None,
             reader_layouts: Default::default(),
             menu_window: None,
+            text_size_window: None,
+            text_size_for: None,
+            text_size_dismissed: None,
+            text_size_anchors: Default::default(),
             snooze_window: None,
             snooze_anchor: Default::default(),
             snooze_alert: false,
@@ -1381,6 +1400,7 @@ impl Nimbra {
             undo_sending: false,
             undo_gen: 0,
             frame: None,
+            window_frames: HashMap::new(),
             menu: None,
             menu_dismissed: None,
             copy_from: None,
@@ -2157,6 +2177,9 @@ impl Nimbra {
         let key = message_window::key_of(&mail);
         self.message_windows
             .retain(|handle| handle.read(cx).is_ok());
+        let open: Vec<gpui::AnyWindowHandle> =
+            self.message_windows.iter().map(|h| (*h).into()).collect();
+        self.window_frames.retain(|handle, _| open.contains(handle));
         for handle in &self.message_windows {
             if handle.read(cx).is_ok_and(|w| w.key() == key) {
                 handle

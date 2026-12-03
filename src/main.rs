@@ -74,8 +74,8 @@ use app::{
     MenuSearch, MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal,
     MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings,
     OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll,
-    ToggleList, ToggleTheme, UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn,
-    ZoomOut,
+    TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance,
+    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -90,6 +90,7 @@ macro_rules! icons {
 
 static ICONS: &[(&str, &[u8])] = icons![
     "inbox",
+    "text-size",
     "star",
     "clock",
     "clock-arrow-up",
@@ -246,11 +247,17 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
         KeyBinding::new("escape", Dismiss, None),
-        // Zoom In takes ⌘= too: ⌘+ is ⌘⇧= on most keyboards.
-        KeyBinding::new("cmd-=", ZoomIn, None),
-        KeyBinding::new("cmd-+", ZoomIn, None),
-        KeyBinding::new("cmd--", ZoomOut, None),
-        KeyBinding::new("cmd-0", ActualSize, None),
+        // ⌘+ makes emails' text bigger, as in Mail and Safari; ⌘= too: ⌘+ is ⌘⇧= on most
+        // keyboards.
+        KeyBinding::new("cmd-=", TextBigger, None),
+        KeyBinding::new("cmd-+", TextBigger, None),
+        KeyBinding::new("cmd--", TextSmaller, None),
+        KeyBinding::new("cmd-0", TextDefault, None),
+        // With ⌥, the whole interface.
+        KeyBinding::new("alt-cmd-=", ZoomIn, None),
+        KeyBinding::new("alt-cmd-+", ZoomIn, None),
+        KeyBinding::new("alt-cmd--", ZoomOut, None),
+        KeyBinding::new("alt-cmd-0", ActualSize, None),
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("alt-cmd-h", HideOthers, None),
         KeyBinding::new("alt-shift-cmd-i", ReportProblem, None),
@@ -307,6 +314,9 @@ fn fixed_name(action: &str) -> &'static str {
         "ZoomIn" => "Zoom in",
         "ZoomOut" => "Zoom out",
         "ActualSize" => "Actual size",
+        "TextBigger" => "Bigger text",
+        "TextSmaller" => "Smaller text",
+        "TextDefault" => "Default text size",
         "Quit" => "Quit",
         "HideApp" => "Hide Nimbra",
         "HideOthers" => "Hide others",
@@ -411,6 +421,10 @@ fn app_menus() -> Vec<gpui::Menu> {
                     MenuToggleList,
                 ),
                 MenuItem::action("Original Formatting or Reader", MenuToggleOriginal),
+                MenuItem::separator(),
+                MenuItem::action("Default Text Size", TextDefault),
+                MenuItem::action("Bigger Text", TextBigger),
+                MenuItem::action("Smaller Text", TextSmaller),
                 MenuItem::separator(),
                 MenuItem::action("Actual Size", ActualSize),
                 MenuItem::action("Zoom In", ZoomIn),

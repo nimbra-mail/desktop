@@ -131,6 +131,8 @@ pub(super) struct Composer {
     pub(super) grab: Option<(Grab, Xy, Xy, Xy)>,
     pub(super) sending: bool,
     pub(super) error: Option<SharedString>,
+    /// The message window it was discarded in, for Undo to bring it back there.
+    pub(super) discarded_in: Option<gpui::AnyWindowHandle>,
     pub(super) _subscriptions: Vec<gpui::Subscription>,
 }
 
@@ -652,6 +654,7 @@ impl Nimbra {
             saved: false,
             sending: false,
             error: None,
+            discarded_in: None,
             _subscriptions: vec![s1, s2, s3, s4, s5],
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
@@ -2406,6 +2409,17 @@ impl Nimbra {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
             return;
         };
+        // Back in the message window it was discarded in, while that is still open.
+        if let Some(home) = self.parked[pos].1.discarded_in.take()
+            && self.desk_at != Some(home)
+            && self
+                .message_windows
+                .iter()
+                .any(|w| gpui::AnyWindowHandle::from(*w) == home && w.read(cx).is_ok())
+        {
+            self.on_desk(Some(home), cx, |this, cx| this.unpark(serial, cx));
+            return;
+        }
         if self.parked[pos].0 == Parked::Discarded
             && let Some(id) = self.parked[pos].1.listed_as.clone()
         {
@@ -2434,6 +2448,11 @@ impl Nimbra {
             self.pending_focus = Some(first.read(cx).focus_handle(cx));
         }
         self.compose = Some(composer);
+        // Shown in the window whose composer it is now (`desk.rs`).
+        if self.compose_host.is_none() {
+            self.compose_host = self.desk_at;
+            self.compose_detached = false;
+        }
         cx.notify();
     }
 
@@ -2584,9 +2603,13 @@ impl Nimbra {
     fn discard_compose(&mut self, cx: &mut Context<Self>) {
         self.compose_ask = false;
         self.pending_focus = Some(self.focus.clone());
+        // A reply in a message window comes back there on Undo (not one in a window of its
+        // own, which closes with it).
+        let host = self.compose_host.filter(|_| !self.compose_detached);
         let Some(mut composer) = self.compose.take() else {
             return;
         };
+        composer.discarded_in = host;
         self.composer_gone(cx);
         composer.suggest = None;
         if !composer.has_content(cx) && composer.draft_id.is_none() && !composer.saving {

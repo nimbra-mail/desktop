@@ -454,8 +454,8 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "Print the conversation / message",
             ),
             (
-                &[k("⌘="), w("/"), k("⌘-"), w("/"), k("⌘0")],
-                "Zoom in / out / actual size",
+                &[k("⌘+"), w("/"), k("⌘−"), w("/"), k("⌘0")],
+                "Emails' text size (add ⌥ to zoom everything)",
             ),
             (
                 &[a("full-view"), w("/"), k("esc")],

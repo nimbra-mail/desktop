@@ -220,18 +220,39 @@ mod platform {
     }
 
     pub fn enter(window: &gpui::Window, attach: bool) {
+        enter_on(window, attach, false)
+    }
+
+    /// `enter`, attached to the app's key window (a message window, say) instead of the
+    /// main one: a child window brings its parent forward with it.
+    pub fn enter_over_key(window: &gpui::Window) {
+        enter_on(window, true, true)
+    }
+
+    fn enter_on(window: &gpui::Window, attach: bool, over_key: bool) {
         let Some(ns_window) = ns_window(window) else {
             return;
         };
         // SAFETY: main thread, a live NSWindow (and the main window's, while it is noted).
         unsafe {
             if attach {
+                let key: *mut Object = if over_key {
+                    let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+                    msg_send![app, keyWindow]
+                } else {
+                    std::ptr::null_mut()
+                };
                 let main = MAIN.with(Cell::get) as *mut Object;
-                if !main.is_null() && main != ns_window {
-                    let level: isize = msg_send![main, level];
+                let parent = if key.is_null() || key == ns_window {
+                    main
+                } else {
+                    key
+                };
+                if !parent.is_null() && parent != ns_window {
+                    let level: isize = msg_send![parent, level];
                     let _: () = msg_send![ns_window, setLevel: level];
                     // NSWindowAbove = 1.
-                    let _: () = msg_send![main, addChildWindow: ns_window ordered: 1isize];
+                    let _: () = msg_send![parent, addChildWindow: ns_window ordered: 1isize];
                 }
             }
             let _: () = msg_send![ns_window, setAlphaValue: 0f64];
@@ -349,6 +370,7 @@ mod platform {
     pub fn note_main(_window: &gpui::Window) {}
     pub fn attach_to_front(_window: &gpui::Window) {}
     pub fn enter(_window: &gpui::Window, _attach: bool) {}
+    pub fn enter_over_key(_window: &gpui::Window) {}
     pub fn leave(_window: &gpui::Window) {}
     pub fn screen_number_at(_at: (f64, f64)) -> Option<u32> {
         None
@@ -367,6 +389,11 @@ pub fn note_main(window: &gpui::Window) {
 /// notices: it becomes its child window, at its level, and rises into place as it fades.
 pub fn enter(window: &gpui::Window, attach: bool) {
     platform::enter(window, attach);
+}
+
+/// `enter` for a notice of another window than the main one: attached to the key window.
+pub fn enter_over_key(window: &gpui::Window) {
+    platform::enter_over_key(window);
 }
 
 /// A pop-up window going: it fades out, and a notice sinks as it does (closed `FADE` later,

@@ -1,5 +1,21 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **Bigger text for your emails only.** An **Aa** button beside Reply, Reply all and Forward over each message opens a slider, from a small A to a big A, with seven text sizes from Small to Largest (24 points). Only the emails' text changes: the list, the headers and the rest of the window keep their size. ⌘+ and ⌘- move the same slider (and say the size it's at), ⌘0 goes back to Default, and Settings › Appearance › Mail text size has the slider too. The View menu has Bigger Text, Smaller Text and Default Text Size.
+- **Post-quantum encryption for mail connections.** IMAP and SMTP connections use post-quantum key exchange (X25519MLKEM768) with servers that support it, as Gmail and Fastmail do, and the usual key exchange with the rest, which still connect as before (nimbra-core 0.1.23).
+
+### Changed
+- **⌥⌘+ and ⌥⌘- zoom the whole interface.** ⌘+ and ⌘- now change the emails' text size, as in Mail and Safari; the whole window zooms with ⌥ added (⌥⌘0 for actual size), and Settings › Appearance › Interface size is unchanged. The mail text size no longer resizes the message list.
+
+### Fixed
+- **A reply in a message's own window shows whole.** Writing a reply in a message opened in its own window, the email no longer covers part of the reply (its top or its Send button) once the email scrolls.
+- **A message's own window takes the keyboard.** A message opened in its own window (double-click) answers R, E and the other keys at once, without a click in it first, and still does after a reply there is sent, closed or discarded.
+- **Discarding a reply keeps its message open.** Discarding a reply written in a message's own window closes only the reply: the message stays in front, with Draft discarded and Undo at its bottom, instead of the main window coming over it.
+- **Undo brings a discarded reply back where it was.** Undo (the button, Z or ⌘Z) after discarding a reply in a message's own window opens the reply again there, with what you had written. Before, it came back nowhere to be seen.
+- **Layout library updated.** The window layout library moves to taffy 0.9.2, with grid 1.0.1, which fixes an integer overflow reported in grid (GHSA-38c5-483c-4qqp).
+
 ## [0.1.24] - 2026-12-03
 
 ### Added

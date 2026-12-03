@@ -1587,10 +1587,19 @@ impl Nimbra {
         // Room for the bar under the label and the button.
         let size = (width, if countdown.is_some() { 62. } else { 44. });
         self.close_undo(cx);
-        let Some(frame) = self.frame.map(|f| self.popup_frame(f)) else {
+        // Over the message window it was done in, when it was (a reply discarded there):
+        // a notice of the main window would bring the main window in front of it.
+        let over = self
+            .desk_at
+            .and_then(|key| self.window_frames.get(&key).copied());
+        let Some(frame) = over.or_else(|| self.frame.map(|f| self.popup_frame(f))) else {
             return;
         };
-        let lift = self.update_lift();
+        let lift = if over.is_some() {
+            0.
+        } else {
+            self.update_lift()
+        };
         let origin = gpui::point(
             frame.origin.x + (frame.size.width - to_screen(size.0)) / 2. - to_screen(MENU_MARGIN),
             frame.origin.y + frame.size.height
@@ -1613,8 +1622,12 @@ impl Nimbra {
             false,
             false,
             |window, cx| {
-                // Comes in smoothly, and stays with the main window.
-                crate::popup::enter(window, true);
+                // Comes in smoothly, and stays with its window.
+                if over.is_some() {
+                    crate::popup::enter_over_key(window);
+                } else {
+                    crate::popup::enter(window, true);
+                }
                 cx.new(|cx| {
                     // It goes away by itself too, so it can never be left behind.
                     cx.spawn_in(window, async move |_, cx| {

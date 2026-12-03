@@ -57,7 +57,7 @@
 - **Works offline.** Archive, star, read and send while offline; Nimbra sends it all once it can.
 - **At home on the Mac.** Nimbra can be the default mail app for email links, notifications can be archived or marked read where they appear, the Dock icon has a menu and the unread count, and mail is checked the moment the Mac wakes or the network returns.
 - **Light and dark,** with emails darkened to match in dark mode, a sidebar of glass over your desktop picture, and an app icon with every macOS appearance (light, dark, clear and tinted).
-- **Made to fit you.** Four mail text sizes up to Extra large, an interface zoom, a list row with the subject on its own line or beside the sender, and a list as wide as you drag it.
+- **Made to fit you.** Seven sizes for your emails' text (the Aa button over each message, or ⌘+ and ⌘-), an interface zoom, a list row with the subject on its own line or beside the sender, and a list as wide as you drag it.
 
 ## Install
 

@@ -485,8 +485,10 @@ impl Nimbra {
         let hover = t.hover;
         // How many characters fit on a row at the list's current width (the text is cut
         // with an ellipsis by character count, so this follows the resize handle).
-        let text =
-            RowText::of(self.settings.reader_text).with_own_lines(self.settings.subject_own_line);
+        // The mail text size is the emails' alone: the list keeps its size (the interface
+        // zoom makes it bigger).
+        let text = RowText::of(crate::settings::TextSize::Default)
+            .with_own_lines(self.settings.subject_own_line);
         let line = ((self.list_width - 120.) / text.char_w()).max(8.) as usize;
         // On a narrow list the tag gives way so the sender's name stays readable.
         let tag = m
@@ -1150,7 +1152,7 @@ impl Nimbra {
 
     /// A thread row's height, in points.
     fn row_height(&self) -> f32 {
-        RowText::of(self.settings.reader_text)
+        RowText::of(crate::settings::TextSize::Default)
             .with_own_lines(self.settings.subject_own_line)
             .height()
     }
@@ -1722,12 +1724,12 @@ pub(super) struct RowText {
 
 impl RowText {
     pub(super) fn of(size: crate::settings::TextSize) -> Self {
-        use crate::settings::TextSize::{Default, ExtraLarge, Large, Small};
+        use crate::settings::TextSize::{Default, ExtraLarge, Huge, Large, Largest, Medium, Small};
         let (size, line, first, second) = match size {
             Small => (12., 17., 20., 17.),
-            Default => (13., 18., 22., 18.),
+            Default | Medium => (13., 18., 22., 18.),
             Large => (14.5, 20., 24., 20.),
-            ExtraLarge => (16., 22., 26., 22.),
+            ExtraLarge | Huge | Largest => (16., 22., 26., 22.),
         };
         RowText {
             size,

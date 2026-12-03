@@ -80,7 +80,8 @@ and `esc`.
 | `⌘R` or pull the list down | Check for mail |
 | `⇧⌘L` | Switch light and dark |
 | `⌘P` / `⇧⌘P` | Print the conversation / the message you're reading |
-| `⌘=` (or `⌘+`) / `⌘-` / `⌘0` | Zoom in / out / actual size |
+| `⌘+` (or `⌘=`) / `⌘-` / `⌘0` | Emails' text bigger / smaller / default size (also the **Aa** button over each message) |
+| `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `↵` | Read the open thread in full view |
 | `esc` | Back to the list |
 | `⌘,` | Settings |
@@ -97,7 +98,8 @@ These keys can't be changed, and no shortcut can take them.
 | --- | --- |
 | `⌘Q` | Quit |
 | `⌘C` | Copy the text selected in a message |
-| `⌘=` (or `⌘+`) / `⌘-` / `⌘0` | Zoom in / out / actual size |
+| `⌘+` (or `⌘=`) / `⌘-` / `⌘0` | Emails' text bigger / smaller / default size (also the **Aa** button over each message) |
+| `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `esc` | Close a menu or sheet, or go back |
 | `⌘1` … `⌘9` | Switch account |
 | `→` | In the sidebar: open the row the keys are on |

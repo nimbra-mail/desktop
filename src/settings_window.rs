@@ -133,6 +133,8 @@ impl Tab {
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
     tab: Tab,
+    /// Appearance › Mail text size's slider.
+    text_slider: super::text_size::SliderState,
     pending_focus: Option<FocusHandle>,
     /// Signatures (Composing): the account shown, `None` for the default account (or the
     /// first).
@@ -273,6 +275,7 @@ impl SettingsWindow {
             }
         }));
         SettingsWindow {
+            text_slider: Default::default(),
             owner,
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
@@ -1905,37 +1908,31 @@ impl SettingsWindow {
             .child(tile(1, "Light", ThemeChoice::Light, true, false))
             .child(tile(2, "Dark", ThemeChoice::Dark, false, true))
             .into_any_element();
+        // The same slider as the Aa button's over each message.
         let size_row = row(
             t,
             "Mail text size",
-            "Emails and the message list",
-            self.choice(
-                t,
-                "text-size",
-                "Mail text size",
-                &["Small", "Default", "Large", "Extra large"],
-                match size {
-                    TextSize::Small => 0,
-                    TextSize::Default => 1,
-                    TextSize::Large => 2,
-                    TextSize::ExtraLarge => 3,
-                },
-                cx,
-                |n, i| {
-                    n.settings.reader_text = [
-                        TextSize::Small,
-                        TextSize::Default,
-                        TextSize::Large,
-                        TextSize::ExtraLarge,
-                    ][i]
-                },
+            &format!(
+                "The text of your emails: {} (⌘+ and ⌘−)",
+                super::text_size::size_name(size).to_lowercase()
             ),
+            div().w(dp(220.)).child(super::text_size::slider(
+                t,
+                "settings-text-size",
+                size,
+                &self.text_slider,
+                cx,
+                |this: &mut Self, size: TextSize, cx| {
+                    this.owner.update(cx, |n, cx| n.set_text_size(size, cx));
+                    cx.notify();
+                },
+            )),
         );
         let steps = crate::settings::ZOOM_STEPS;
         let zoom_row = row(
             t,
             "Interface size",
-            "Everything in Nimbra's windows (⌘+ and ⌘-)",
+            "Everything in Nimbra's windows (⌥⌘+ and ⌥⌘−)",
             self.choice_with(
                 t,
                 "interface-size",

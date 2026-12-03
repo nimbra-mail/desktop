@@ -19,7 +19,10 @@ actions!(
         UseDarkAppearance,
         ZoomIn,
         ZoomOut,
-        ActualSize
+        ActualSize,
+        TextBigger,
+        TextSmaller,
+        TextDefault
     ]
 );
 
@@ -90,6 +93,14 @@ pub fn install(cx: &mut App) {
     cx.on_action(move |_: &ZoomIn, cx| with_main(cx, |n, cx| n.step_zoom(1, cx)));
     cx.on_action(move |_: &ZoomOut, cx| with_main(cx, |n, cx| n.step_zoom(-1, cx)));
     cx.on_action(move |_: &ActualSize, cx| with_main(cx, |n, cx| n.set_interface_zoom(100, cx)));
+    cx.on_action(move |_: &TextBigger, cx| with_main(cx, |n, cx| n.step_text_size(1, cx)));
+    cx.on_action(move |_: &TextSmaller, cx| with_main(cx, |n, cx| n.step_text_size(-1, cx)));
+    cx.on_action(move |_: &TextDefault, cx| {
+        with_main(cx, |n, cx| {
+            n.set_text_size(crate::settings::TextSize::Default, cx);
+            n.step_text_size(0, cx)
+        })
+    });
     cx.on_action(move |_: &UseSystemAppearance, cx| {
         with_main(cx, |n, cx| n.set_theme(ThemeChoice::System, cx))
     });
@@ -677,7 +688,7 @@ impl Nimbra {
     }
 
     /// Light, Dark, or following the Mac; remembered.
-    /// Settings › Appearance › Interface size, ⌘+, ⌘- and ⌘0: draws every window at
+    /// Settings › Appearance › Interface size, ⌥⌘+, ⌥⌘- and ⌥⌘0: draws every window at
     /// `percent` (kept to a step, see `Settings::zoom`).
     pub(super) fn set_interface_zoom(&mut self, percent: u16, cx: &mut Context<Self>) {
         self.settings.interface_zoom = percent;
@@ -689,7 +700,7 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// ⌘+ and ⌘-: the next interface size up or down, stopping at either end.
+    /// ⌥⌘+ and ⌥⌘-: the next interface size up or down, stopping at either end.
     pub(super) fn step_zoom(&mut self, by: isize, cx: &mut Context<Self>) {
         let steps = crate::settings::ZOOM_STEPS;
         let now = (self.settings.zoom() * 100.).round() as u16;
