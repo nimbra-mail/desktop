@@ -185,6 +185,13 @@ pub(super) struct SettingsWindow {
     send_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// A first click on a destructive button arms it; a second within 4 s does it.
     armed: Option<(&'static str, Instant)>,
+    /// Privacy & Security › Blocked senders: each account's blocked addresses (account id,
+    /// address, its senders), read from the account's store when the section shows (and
+    /// again whenever this window is brought forward); `None` until read.
+    blocked: Option<Vec<(String, String, Vec<String>)>>,
+    blocked_reading: bool,
+    /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
+    blocked_page: bool,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -343,6 +350,9 @@ impl SettingsWindow {
                 set_current(replace(&clear(&current(), "prev"), "mark-done", "d"));
                 true
             },
+            blocked: None,
+            blocked_reading: false,
+            blocked_page: false,
             _activation: None,
             _subscriptions: subscriptions,
         }
@@ -356,6 +366,8 @@ impl SettingsWindow {
         }
         self.tab = tab;
         self.armed = None;
+        self.blocked = None;
+        self.blocked_page = false;
         if let Some(account) = account
             && self.sig_account.as_ref() != Some(&account)
         {
@@ -363,6 +375,191 @@ impl SettingsWindow {
             self.sig_pick = None;
         }
         cx.notify();
+    }
+
+    /// Reads each account's blocked senders from its store (open stores only), off the
+    /// main thread. Blocking (disk), in the background.
+    fn read_blocked(&mut self, cx: &mut Context<Self>) {
+        if self.blocked_reading {
+            return;
+        }
+        self.blocked_reading = true;
+        let n = self.owner.read(cx);
+        let stores: Vec<(String, String, Option<std::sync::Arc<crate::store::Store>>)> = n
+            .settings
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), a.email.clone(), n.store_of(&a.id)))
+            .collect();
+        cx.spawn(async move |this, cx| {
+            let lists = cx
+                .background_spawn(async move {
+                    stores
+                        .into_iter()
+                        .filter_map(|(id, email, store)| {
+                            let mut senders = crate::blocking::load(&*store?).senders;
+                            senders.sort();
+                            senders.dedup();
+                            Some((id, email, senders))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.blocked_reading = false;
+                this.blocked = Some(lists);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Unblocks `address` in `account`: off its block list, and never learnt again from
+    /// their mail still in the Blocked label (`blocking::set`). Their mail already there
+    /// stays. Blocking (disk), in the background.
+    fn unblock(&mut self, account: String, address: String, cx: &mut Context<Self>) {
+        let n = self.owner.read(cx);
+        let Some(store) = n.store_of(&account) else {
+            return;
+        };
+        let working = n.writes.begin();
+        if let Some(lists) = &mut self.blocked {
+            for (id, _, senders) in lists.iter_mut() {
+                if *id == account {
+                    senders.retain(|s| *s != address);
+                }
+            }
+        }
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let saved = cx
+                .background_spawn(async move {
+                    let _working = working;
+                    crate::blocking::set(&store, &address, false)
+                })
+                .await;
+            if !matches!(saved, Ok(true)) {
+                eprintln!("nimbra: could not save the blocked senders");
+                // Show the list as it is kept.
+                this.update(cx, |this, cx| {
+                    this.blocked = None;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Privacy & Security › Blocked senders: a card per account with someone blocked, each
+    /// address with Unblock; a line saying so when no one is.
+    fn blocked_senders(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.blocked.is_none() {
+            self.read_blocked(cx);
+        }
+        const HOW: &str =
+            "To block someone, open their message and choose Block sender in the ⋯ menu.";
+        const WHAT: &str =
+            "Their mail goes straight to the Blocked label, marked read, and never notifies.";
+        let lists: Vec<(String, String, Vec<String>)> = self
+            .blocked
+            .iter()
+            .flatten()
+            .filter(|(_, _, senders)| !senders.is_empty())
+            .cloned()
+            .collect();
+        if lists.is_empty() {
+            // Still reading: nothing yet, rather than a flash of "No one".
+            if self.blocked.is_none() {
+                return Vec::new();
+            }
+            return vec![group(
+                t,
+                None,
+                vec![row(t, "No one is blocked", HOW, div())],
+            )];
+        }
+        // With more than one account, each card says whose list it is.
+        let several = self.blocked.as_ref().is_some_and(|all| all.len() > 1);
+        let mut out = Vec::new();
+        let mut i: usize = 0;
+        for (account, email, senders) in lists {
+            let rows = senders
+                .into_iter()
+                .map(|address| {
+                    i += 1;
+                    let account = account.clone();
+                    let unblocking = address.clone();
+                    row(
+                        t,
+                        &address,
+                        "",
+                        button(t, ButtonKind::Secondary, "Unblock", None)
+                            .id(("unblock-sender", i))
+                            .press_soft()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.unblock(account.clone(), unblocking.clone(), cx);
+                            })),
+                    )
+                })
+                .collect();
+            out.push(group(t, several.then_some(email.as_str()), rows));
+        }
+        out.push(
+            div()
+                .px(dp(4.))
+                .mt(dp(-4.))
+                .child(meta(format!("{WHAT} {HOW}"), t.text3))
+                .into_any_element(),
+        );
+        out
+    }
+
+    /// Privacy & Security's row that opens Blocked senders: how many there are, and a
+    /// chevron.
+    fn blocked_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        if self.blocked.is_none() {
+            self.read_blocked(cx);
+        }
+        let count: Option<usize> = self
+            .blocked
+            .as_ref()
+            .map(|lists| lists.iter().map(|(_, _, senders)| senders.len()).sum());
+        let shown = match count {
+            None => String::new(),
+            Some(0) => "None".to_string(),
+            Some(n) => n.to_string(),
+        };
+        let hover = t.hover;
+        group(
+            t,
+            None,
+            vec![
+                div()
+                    .id("blocked-senders")
+                    .rounded(dp(14.))
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .child(row(
+                        t,
+                        "Blocked senders",
+                        "Their mail goes straight to the Blocked label, marked read, and never notifies.",
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(dp(6.))
+                            .text_color(t.text3)
+                            .child(shown)
+                            .child(icon("next", 14., t.text3)),
+                    ))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.blocked_page = true;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            ],
+        )
     }
 
     /// Asks macOS which app opens email links, off the main thread.
@@ -564,6 +761,9 @@ impl Render for SettingsWindow {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.read_mail_app(cx);
+                    // Senders may have been blocked or unblocked in the main window.
+                    this.blocked = None;
+                    cx.notify();
                 }
             }));
         }
@@ -599,6 +799,7 @@ impl Render for SettingsWindow {
             Tab::About => self.about(&t, cx),
         };
         let hover = t.hover;
+        let subpage = tab == Tab::Privacy && self.blocked_page;
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
@@ -615,6 +816,8 @@ impl Render for SettingsWindow {
             .child(div().absolute().track_focus(&self.record_focus))
             // Escape leaves the Add account form, as Cancel does.
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
+                // Escape goes Back from Blocked senders, as Back does.
+                this.blocked_page = false;
                 this.owner.update(cx, |n, cx| {
                     if n.account_sheet.as_ref().is_some_and(|s| s.in_settings) {
                         n.close_account_sheet(cx);
@@ -668,6 +871,8 @@ impl Render for SettingsWindow {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.tab = item;
                                 this.armed = None;
+                                this.blocked = None;
+                                this.blocked_page = false;
                                 cx.notify();
                             }))
                     })),
@@ -696,10 +901,42 @@ impl Render for SettingsWindow {
                                     .min_h(window.viewport_size().height)
                                     .justify_center()
                                     .py(dp(40.)),
-                                _ => d.max_w(dp(680.)).pt(dp(44.)).pb(dp(40.)),
+                                // A definite width rather than a maximum: text wrapped
+                                // inside is measured at the width it is drawn at (under
+                                // `max_w` GPUI measured it wider, a line short, and a card
+                                // with two lines ran into the gap under it).
+                                _ => d.w(dp(pane.min(680.))).pt(dp(44.)).pb(dp(40.)),
+                            })
+                            .when(subpage, |d| {
+                                d.child(
+                                    div()
+                                        .id("settings-back")
+                                        .flex()
+                                        .items_center()
+                                        .gap(dp(4.))
+                                        .mb(dp(-10.))
+                                        .ml(dp(-4.))
+                                        .cursor_pointer()
+                                        .text_color(t.text2)
+                                        .hover(|s| s.text_color(t.text))
+                                        .child(icon("back", 14., t.text2))
+                                        .child(tab.label())
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.blocked_page = false;
+                                            cx.notify();
+                                        })),
+                                )
                             })
                             .when(tab != Tab::About, |d| {
-                                d.child(serif(tab.label(), 34., t.text))
+                                d.child(serif(
+                                    if subpage {
+                                        "Blocked senders"
+                                    } else {
+                                        tab.label()
+                                    },
+                                    34.,
+                                    t.text,
+                                ))
                             })
                             .children(content),
                     ),
@@ -3463,6 +3700,9 @@ impl SettingsWindow {
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.blocked_page {
+            return self.blocked_senders(t, cx);
+        }
         let armed = self.is_armed("clear");
         let clear_detail = if self.owner.read(cx).apple.on {
             "Your mail stays on the server and downloads again as needed. What Nimbra keeps \
@@ -3564,6 +3804,7 @@ impl SettingsWindow {
             ],
         )];
         out.extend(contacts);
+        out.push(self.blocked_row(t, cx));
         out.push(self.picture_privacy(t, cx));
         out.extend([
             group(

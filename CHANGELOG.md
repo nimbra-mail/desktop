@@ -1,5 +1,13 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Added
+- **See and unblock blocked senders.** Settings › Privacy & Security › Blocked senders lists everyone you've blocked, by account, with **Unblock** beside each address, as on iPhone. Their mail already in the Blocked label stays there.
+
+### Fixed
+- **Even spacing in Settings.** In a wide Settings window, a card whose text wraps onto two lines no longer runs into the gap under it, so a notice such as "Apple Contacts is not available on this Mac" sits as far below its card as every other card does.
+
 ## [0.1.23] - 2026-12-01
 
 ### Added
