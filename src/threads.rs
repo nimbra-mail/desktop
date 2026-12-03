@@ -1336,14 +1336,74 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Unread showed nothing (the open thread, read already, left out) and unread mail has
+    /// come in: the first of it opens, as if Unread had opened it, so back in All the
+    /// thread from before is open again.
+    pub(super) fn open_new_unread(&mut self, cx: &mut Context<Self>) {
+        if !self.unread_only || self.unread_left_out.is_none() {
+            return;
+        }
+        let visible = self.visible();
+        let Some(&first) = visible.first() else {
+            return;
+        };
+        if visible.contains(&self.selected) {
+            return;
+        }
+        self.selected = first;
+        let picked = self.thread_key(&self.mails[first]);
+        if let Some((_, was)) = &mut self.unread_return
+            && was.is_none()
+        {
+            *was = Some(picked);
+        }
+        self.load_selected(cx);
+    }
+
     pub(super) fn set_unread_only(&mut self, unread_only: bool, cx: &mut Context<Self>) {
-        if self.unread_only != unread_only {
+        let switched = self.unread_only != unread_only;
+        if switched {
             self.filter_gen += 1;
             self.filter_switched = Some(std::time::Instant::now());
         }
+        let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        if switched && unread_only {
+            // A thread read already is not unread: it is not listed there, and with nothing
+            // unread nothing is open (the "Nothing unread" screen).
+            self.unread_left_out = self
+                .mails
+                .get(self.selected)
+                .filter(|m| !m.unread)
+                .map(|m| self.thread_key(m));
+        }
         self.unread_only = unread_only;
-        if !self.visible().contains(&self.selected) {
-            self.selected = self.visible().first().copied().unwrap_or(0);
+        let visible = self.visible();
+        if !visible.contains(&self.selected) {
+            // Kept as it is when nothing is listed, to open again back in All.
+            if let Some(&first) = visible.first() {
+                self.selected = first;
+            }
+        }
+        let now = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        if switched && unread_only {
+            self.unread_return = open.map(|before| {
+                let picked = (now.as_ref() != Some(&before) && !visible.is_empty())
+                    .then(|| now.clone())
+                    .flatten();
+                (before, picked)
+            });
+        } else if switched {
+            self.unread_left_out = None;
+            // Back in All: the thread that was open before Unread, unless another was
+            // opened there.
+            if let Some((before, picked)) = self.unread_return.take()
+                && now == picked.or(Some(before.clone()))
+                && let Some(index) =
+                    (0..self.mails.len()).find(|&i| self.thread_key(&self.mails[i]) == before)
+                && self.visible().contains(&index)
+            {
+                self.selected = index;
+            }
         }
         self.load_selected(cx);
         cx.notify();

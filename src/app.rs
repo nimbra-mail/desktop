@@ -942,6 +942,13 @@ pub struct Nimbra {
     pending_focus: Option<FocusHandle>,
     /// The list's Unread filter.
     unread_only: bool,
+    /// Switched to Unread with a thread open that was read already: that thread, which is
+    /// then not listed there (the open thread otherwise stays listed once read).
+    unread_left_out: Option<ThreadKey>,
+    /// The thread open before switching to Unread, and the one Unread opened in its place
+    /// (`None`: none, nothing unread): back in All, the first is open again unless another
+    /// was opened meanwhile.
+    unread_return: Option<(ThreadKey, Option<ThreadKey>)>,
     /// What took each cleared thread out of the list, so undo can reverse it.
     removed_by: HashMap<String, mail::Change>,
     config: Option<gmail::Config>,
@@ -1414,6 +1421,8 @@ impl Nimbra {
             compose: None,
             pending_focus: None,
             unread_only: false,
+            unread_left_out: None,
+            unread_return: None,
             removed_by: HashMap::new(),
             config,
             microsoft,
@@ -2547,8 +2556,14 @@ impl Nimbra {
             (true, View::Drafts) => self.mails[i].is_sample_draft(),
             (true, View::Inbox | View::ALL_INBOXES) if self.mails[i].is_sample_draft() => false,
             (true, View::Inbox | View::ALL_INBOXES) | (false, _) => {
-                // The open thread stays listed under Unread even once it is read.
-                !self.done[i] && (!self.unread_only || self.mails[i].unread || i == self.selected)
+                // The open thread stays listed under Unread even once it is read, unless it
+                // was read already when Unread was picked.
+                !self.done[i]
+                    && (!self.unread_only
+                        || self.mails[i].unread
+                        || (i == self.selected
+                            && self.unread_left_out.as_ref()
+                                != Some(&self.thread_key(&self.mails[i]))))
             }
             (true, _) => false,
         }
@@ -3344,6 +3359,7 @@ impl Nimbra {
             self.pull_gen += 1;
         }
         self.watch_edge(window, cx);
+        self.open_new_unread(cx);
         let place = self.sidebar_place(0.);
         // 1 while the sidebar floats, down to 0 as it docks.
         let afloat = place.map_or(0., |place| place.inset / FLOAT_INSET);

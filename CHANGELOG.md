@@ -14,6 +14,7 @@
 - **A message's own window takes the keyboard.** A message opened in its own window (double-click) answers R, E and the other keys at once, without a click in it first, and still does after a reply there is sent, closed or discarded.
 - **Discarding a reply keeps its message open.** Discarding a reply written in a message's own window closes only the reply: the message stays in front, with Draft discarded and Undo at its bottom, instead of the main window coming over it.
 - **Undo brings a discarded reply back where it was.** Undo (the button, Z or ⌘Z) after discarding a reply in a message's own window opens the reply again there, with what you had written. Before, it came back nowhere to be seen.
+- **Unread with nothing unread is empty.** Picking Unread with a thread open that you've already read no longer keeps that thread listed: with nothing unread you see Nothing unread, with no thread open. Back in All (Show all), the thread you had open is open again, unless you opened another one in Unread. Unread mail that comes in meanwhile opens as it arrives.
 - **Layout library updated.** The window layout library moves to taffy 0.9.2, with grid 1.0.1, which fixes an integer overflow reported in grid (GHSA-38c5-483c-4qqp).
 
 ## [0.1.24] - 2026-12-03
