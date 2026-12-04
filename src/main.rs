@@ -24,6 +24,7 @@ mod keyboard;
 mod listing;
 mod mail_views;
 mod notify;
+mod one_instance;
 mod pending;
 mod place;
 mod popup;
@@ -503,6 +504,11 @@ pub fn apply_shortcuts(cx: &mut App) {
 }
 
 fn main() {
+    // A second launch brings the running Nimbra forward instead (Windows; a Mac never
+    // starts a second copy).
+    if !one_instance::claim() {
+        return;
+    }
     // WebView2 draws in a child window, which a DirectComposition window covers: the reader
     // and the editor would be blank. GPUI draws without it when this is set.
     // WebView2 keeps its files in the app's cache folder, not next to the app.
