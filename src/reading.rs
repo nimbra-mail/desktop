@@ -434,7 +434,7 @@ impl Nimbra {
 
     /// Whether light emails are given a dark page right now (Settings › Reading).
     pub(super) fn darkens_mail(&self) -> bool {
-        cfg!(target_os = "macos") && self.dark && self.settings.dark_emails
+        self.dark && self.settings.dark_emails
     }
 
     /// Creates, loads, shows or hides the web view to match the current state.
