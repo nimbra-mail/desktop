@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **Signing out of a Google account ends Nimbra's access at Google.** Signing out or removing a Gmail account now revokes its sign-in at Google before deleting it from this Mac, so Nimbra leaves the Third-party apps list in your Google Account. The same Google account in Nimbra on another Mac has to sign in again.
+
 ## [0.1.26] - 2026-12-04
 
 ### Added
