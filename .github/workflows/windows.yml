@@ -1,7 +1,7 @@
 name: Windows
 
-# A Windows build of the app, for trying it on a PC: built, tested, and uploaded as an
-# artifact (nimbra.exe). Not a release.
+# A Windows build of the app, for trying it on a PC: built, tested, and uploaded as two
+# artifacts, nimbra.exe and its installer (Nimbra-Setup-<version>.exe). Not a release.
 #
 # Signing (Azure Artifact Signing, formerly Trusted Signing) runs in a job of its own, after
 # the build, and only once the repository variable WINDOWS_SIGNING is `on`. Only that job can
@@ -62,10 +62,40 @@ jobs:
         run: cargo test --features vendored-openssl
       - name: Build
         run: cargo build --release --features vendored-openssl
+        env:
+          # The C runtime built in, so nimbra.exe needs no Visual C++ Redistributable.
+          RUSTFLAGS: -C target-feature=+crt-static
       - uses: actions/upload-artifact@v4
         with:
           name: nimbra-windows
           path: desktop/target/release/nimbra.exe
+          if-no-files-found: error
+      # The installer (windows/installer.iss): nimbra.exe, plus Microsoft's WebView2 setup
+      # for the few PCs without WebView2.
+      - name: Get the WebView2 setup
+        run: |
+          New-Item -ItemType Directory -Force target\installer-input | Out-Null
+          Copy-Item target\release\nimbra.exe target\installer-input\
+          $setup = 'target\installer-input\MicrosoftEdgeWebview2Setup.exe'
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+          # Only Microsoft's own, validly signed file goes into the installer.
+          $signature = Get-AuthenticodeSignature $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "The WebView2 setup is not signed by Microsoft: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+      - name: Build the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\target\installer-input" windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nimbra-windows-setup
+          path: desktop/target/installer/Nimbra-Setup-*.exe
           if-no-files-found: error
 
   sign:

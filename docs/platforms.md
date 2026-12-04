@@ -48,6 +48,9 @@ then add a CI job like `.github/workflows/windows.yml`.
 | Updates | `src/update.rs` | the app's own updater | not yet (skipped) | none |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
+| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | not yet |
+| Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | none |
+| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | none |
 
 ## Emails in their own formatting
 
@@ -76,6 +79,28 @@ CI builds, lints and tests on `windows-latest` (`.github/workflows/windows.yml`)
 uploads `nimbra.exe` (unsigned). Building on a PC needs Rust (MSVC), the Visual Studio Build
 Tools, Strawberry Perl and NASM: `cargo build --release --features vendored-openssl`. From a Mac, `cargo xwin clippy --target x86_64-pc-windows-msvc` type-checks
 the Windows build without linking it.
+
+### Installer
+
+CI builds `Nimbra-Setup-<version>.exe` from `windows/installer.iss` (Inno Setup 6) and
+uploads it as `nimbra-windows-setup`. It installs for the signed-in user only, in
+`%LOCALAPPDATA%\Programs\Nimbra`, so it needs no administrator password, and adds Nimbra to
+the Start menu (a desktop shortcut if chosen) and to Settings > Apps for uninstalling.
+Mail and settings stay in `%APPDATA%\Nimbra` and are kept when Nimbra is uninstalled.
+
+- `nimbra.exe` is built with the C runtime inside (`+crt-static`), so no Visual C++
+  Redistributable is needed.
+- WebView2 is part of Windows 11. On a PC without it, the installer runs Microsoft's
+  WebView2 setup, which CI downloads and checks is signed by Microsoft.
+- A running Nimbra is asked to quit before its files are replaced, so the same installer
+  updates it (`/VERYSILENT` for the updater, once there is one).
+- Not yet: registering Nimbra as the mail app for `mailto:` links. A link would need to
+  reach a Nimbra already running, not only start one.
+
+To build it on a PC: install Inno Setup 6, put `nimbra.exe` and `MicrosoftEdgeWebview2Setup.exe`
+in a folder, then `ISCC /DAppVersion=<version> /DSourceDir=<folder> windows\installer.iss`.
+Signing, when it is set up, signs `nimbra.exe` before it goes into the installer, and then
+the installer.
 
 ### Signing
 
