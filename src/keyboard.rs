@@ -733,7 +733,15 @@ mod tests {
         };
         let key = |k: &str| Piece::Key(k.into());
         let word = |w: &str| Piece::Word(w.into());
-        assert_eq!(pieces_with(&[a("snooze")], defaults), [key("H"), key("⌘K")]);
+        let cmd_k = if cfg!(target_os = "macos") {
+            "⌘K"
+        } else {
+            "Ctrl+K"
+        };
+        assert_eq!(
+            pieces_with(&[a("snooze")], defaults),
+            [key("H"), key(cmd_k)]
+        );
         assert_eq!(
             pieces_with(&[Cap::GoTo], defaults),
             [

@@ -75,7 +75,7 @@ pub fn bind_keys(cx: &mut App) {
 /// The text fields' keys (`bind_keys`).
 pub fn bindings() -> Vec<KeyBinding> {
     let context = Some("TextInput");
-    vec![
+    crate::shortcuts::unique(vec![
         KeyBinding::new("backspace", Backspace, context),
         KeyBinding::new("delete", Delete, context),
         KeyBinding::new("left", Left, context),
@@ -115,7 +115,7 @@ pub fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("down", Down, context),
         KeyBinding::new("tab", Tab, context),
         KeyBinding::new("shift-tab", BackTab, context),
-    ]
+    ])
 }
 
 const SECRET_DOT: &str = "•";

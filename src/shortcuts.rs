@@ -649,6 +649,23 @@ fn binding(key: &str, action: Box<dyn Action>, context: Option<&str>) -> Option<
     .ok()
 }
 
+/// `bindings` with exact repeats taken out, the first kept. Off a Mac ⌘ is Ctrl, so an
+/// action bound to both is bound twice there; on a Mac nothing repeats.
+pub fn unique(bindings: Vec<KeyBinding>) -> Vec<KeyBinding> {
+    let mut seen = std::collections::HashSet::new();
+    bindings
+        .into_iter()
+        .filter(|b| {
+            let keys: Vec<String> = b.keystrokes().iter().map(|k| k.unparse()).collect();
+            seen.insert((
+                keys.join(" "),
+                b.predicate().map(|p| p.to_string()),
+                b.action().name(),
+            ))
+        })
+        .collect()
+}
+
 /// Every binding of the table with `overrides`. The message editor's (its formatting, and
 /// the composer's keys, which its page reports itself) come last, so they win there over
 /// the app's (⌘B shows the sidebar everywhere else).
@@ -670,7 +687,7 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
         }
     }
     app.extend(editor);
-    app
+    unique(app)
 }
 
 /// The keys the message editor's page runs itself, as GPUI writes them, by what the page
@@ -678,8 +695,16 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
 /// to the app) and the
 /// formatting. One-step keys only: the page sees one key at a time.
 pub fn editor_keys() -> serde_json::Value {
-    let of =
-        |id: &str| -> Vec<String> { keys(id).into_iter().filter(|k| !k.contains(' ')).collect() };
+    let of = |id: &str| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for key in keys(id).into_iter().filter(|k| !k.contains(' ')) {
+            // Off a Mac, ⌘ and ⌃ keys are the same key.
+            if !out.contains(&key) {
+                out.push(key);
+            }
+        }
+        out
+    };
     serde_json::json!({
         "send": of("send"),
         "save": of("save-draft"),
@@ -1300,6 +1325,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "macos")]
     fn keys_read_as_on_the_mac() {
         // The Mac's order: ⌃⌥⇧⌘.
         assert_eq!(glyph("cmd-shift-b"), "⇧⌘B");
@@ -1325,12 +1351,32 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn keys_read_as_windows_writes_them() {
+        // ⌘ is Ctrl here, so a ⌘ key and its ⌃ twin read the same.
+        assert_eq!(glyph("cmd-shift-b"), "Ctrl+Shift+B");
+        assert_eq!(glyph("ctrl-alt-shift-x"), "Ctrl+Alt+Shift+X");
+        assert_eq!(glyph("cmd-enter"), "Ctrl+Enter");
+        assert_eq!(glyph("cmd-backspace"), "Ctrl+Backspace");
+        assert_eq!(glyph("shift-j"), "Shift+J");
+        assert_eq!(glyph("g i"), "G I");
+        assert_eq!(glyph("shift-/"), "?");
+        assert_eq!(glyph("escape"), "Esc");
+        assert_eq!(glyph("f5"), "F5");
+    }
+
+    #[test]
     fn short_lists_leave_out_the_control_twins_and_doubles() {
         let keys = |list: &[&str]| list.iter().map(|k| k.to_string()).collect::<Vec<_>>();
-        assert_eq!(compact(&keys(&["h", "cmd-k", "ctrl-k"])), ["H", "⌘K"]);
+        let (cmd_k, ctrl_y) = if cfg!(target_os = "macos") {
+            ("⌘K", "⌃Y")
+        } else {
+            ("Ctrl+K", "Ctrl+Y")
+        };
+        assert_eq!(compact(&keys(&["h", "cmd-k", "ctrl-k"])), ["H", cmd_k]);
         assert_eq!(compact(&keys(&["?", "shift-/"])), ["?"]);
         // A ⌃ key with no ⌘ twin stays.
-        assert_eq!(compact(&keys(&["ctrl-y"])), ["⌃Y"]);
+        assert_eq!(compact(&keys(&["ctrl-y"])), [ctrl_y]);
         assert_eq!(
             caps(&keys(&["?", "shift-/", "x"])),
             [
@@ -1342,14 +1388,22 @@ mod tests {
 
     #[test]
     fn keys_have_one_spelling() {
-        assert_eq!(normalize("shift-cmd-b").as_deref(), Some("cmd-shift-b"));
-        assert_eq!(
-            normalize("alt-shift-cmd-i").as_deref(),
-            Some("alt-cmd-shift-i")
-        );
+        // ⌘ is Ctrl off a Mac.
+        let (b, i) = if cfg!(target_os = "macos") {
+            ("cmd-shift-b", "alt-cmd-shift-i")
+        } else {
+            ("ctrl-shift-b", "ctrl-alt-shift-i")
+        };
+        assert_eq!(normalize("shift-cmd-b").as_deref(), Some(b));
+        assert_eq!(normalize("alt-shift-cmd-i").as_deref(), Some(i));
         assert_eq!(normalize("J").as_deref(), Some("shift-j"));
         assert_eq!(normalize("g  i").as_deref(), Some("g i"));
-        assert_eq!(normalize("cmd--").as_deref(), Some("cmd--"));
+        let minus = if cfg!(target_os = "macos") {
+            "cmd--"
+        } else {
+            "ctrl--"
+        };
+        assert_eq!(normalize("cmd--").as_deref(), Some(minus));
         assert_eq!(normalize(""), None);
         assert_eq!(normalize("shift"), None);
         assert_eq!(normalize("a b c"), None);
@@ -1423,8 +1477,9 @@ mod tests {
             );
         }
         // ⌘K is Snooze, and Link in the editor; they never take it from each other.
-        assert!(losers(&none, "link", &["cmd-k".into()]).is_empty());
-        assert_eq!(losers(&none, "bold", &["cmd-s".into()]), ["save-draft"]);
+        let key = |k: &str| vec![normalize(k).unwrap()];
+        assert!(losers(&none, "link", &key("cmd-k")).is_empty());
+        assert_eq!(losers(&none, "bold", &key("cmd-s")), ["save-draft"]);
     }
 
     #[test]
@@ -1439,8 +1494,14 @@ mod tests {
         assert_eq!(context_for(send, "cmd-enter"), Some(COMPOSER));
         // The page gets the keys in effect.
         let keys = editor_keys();
-        assert_eq!(keys["bold"], serde_json::json!(["cmd-b", "ctrl-b"]));
-        assert_eq!(keys["send"], serde_json::json!(["cmd-enter", "ctrl-enter"]));
+        // Off a Mac ⌘ is Ctrl: one key each.
+        if cfg!(target_os = "macos") {
+            assert_eq!(keys["bold"], serde_json::json!(["cmd-b", "ctrl-b"]));
+            assert_eq!(keys["send"], serde_json::json!(["cmd-enter", "ctrl-enter"]));
+        } else {
+            assert_eq!(keys["bold"], serde_json::json!(["ctrl-b"]));
+            assert_eq!(keys["send"], serde_json::json!(["ctrl-enter"]));
+        }
     }
 
     #[test]
