@@ -139,7 +139,7 @@ pub fn kbd(t: &Theme, key: &str) -> Div {
         .bg(t.kbd_bg)
         .border_1()
         .border_color(t.kbd_border)
-        .child(mono(key.to_string(), t.text2))
+        .child(mono(crate::shortcuts::shown(key), t.text2))
 }
 
 pub fn avatar(tone: Tone, initials: &str, size: f32) -> Div {
@@ -300,7 +300,7 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
                     .py(dp(2.))
                     .rounded(dp(5.))
                     .bg(c(0xffffff, 0.18))
-                    .child(mono(k.to_string(), gpui::white()))
+                    .child(mono(crate::shortcuts::shown(k), gpui::white()))
             })),
         ButtonKind::Secondary => base
             .bg(t.hover)

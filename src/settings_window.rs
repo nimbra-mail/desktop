@@ -1382,7 +1382,12 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        let mut rows = vec![login_row, every_row, update_row];
+        // Opening at login and updating are the Mac app's for now: elsewhere neither shows.
+        let mut rows = if cfg!(target_os = "macos") {
+            vec![login_row, every_row, update_row]
+        } else {
+            vec![every_row]
+        };
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
         }
@@ -3229,11 +3234,11 @@ impl SettingsWindow {
                 cx.notify();
             },
         );
-        let hint = match mode {
+        let hint = crate::wording::local(match mode {
             SigMode::Text => "Formatted like a message: ⌘B, ⌘I, ⌘U and ⌘K for links.",
             SigMode::Html => "Scripts, forms and unsafe links are taken out as it is saved.",
             SigMode::Preview => "Images are kept on this Mac.",
-        };
+        });
         // In Preview, pictures not downloaded yet are fetched, and the Preview redrawn once
         // they arrive.
         let sources = crate::signature::image_sources(&signature.html);
@@ -3978,7 +3983,7 @@ impl SettingsWindow {
             let hint = owner.kept_hint().unwrap_or_default();
             stacked_row(
                 t,
-                "Keep mail on this Mac for",
+                &crate::wording::local("Keep mail on this Mac for"),
                 &hint,
                 self.choice_with(
                     t,
@@ -4001,7 +4006,7 @@ impl SettingsWindow {
                 ),
             )
         };
-        let fact = |name: &'static str, title: &'static str, text: &'static str| {
+        let fact = |name: &'static str, title: &str, text: &str| {
             div()
                 .flex()
                 .gap(dp(12.))
@@ -4016,20 +4021,25 @@ impl SettingsWindow {
                         .flex()
                         .flex_col()
                         .gap(dp(2.))
-                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
-                        .child(meta(text, t.text3)),
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(title.to_string()),
+                        )
+                        .child(meta(text.to_string(), t.text3)),
                 )
                 .into_any_element()
         };
         let contacts = self.apple_contacts(t, cx);
+        let mail_here = crate::wording::local("Mail on this Mac");
         let mut out = vec![group(
             t,
-            Some("Mail on this Mac"),
+            Some(mail_here.as_str()),
             vec![
                 keep_row,
                 row(
                     t,
-                    "Clear mail kept on this Mac",
+                    &crate::wording::local("Clear mail kept on this Mac"),
                     clear_detail,
                     button(
                         t,
@@ -4063,11 +4073,11 @@ impl SettingsWindow {
                     fact(
                         "lock",
                         "Encrypted on disk",
-                        "Mail on this Mac is locked with a key kept only in your Keychain.",
+                        &crate::wording::local("Mail on this Mac is locked with a key kept only in your Keychain."),
                     ),
                     fact(
                         "key",
-                        "Sign-ins in the Keychain",
+                        &crate::wording::local("Sign-ins in the Keychain"),
                         "Passwords and sign-ins are never written to a file.",
                     ),
                     fact(

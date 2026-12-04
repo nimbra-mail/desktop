@@ -2951,7 +2951,10 @@ impl Nimbra {
         // On it, the providers' cards (Add account's), in place of a button that opens them.
         let cards = welcome.then(|| self.welcome_choices(t, cx)).flatten();
         let message = if cards.is_some() {
-            "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.".into()
+            crate::wording::local(
+                "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.",
+            )
+            .into()
         } else {
             message
         };

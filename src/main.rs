@@ -1,4 +1,6 @@
 //! Nimbra — a mail client concept, mocked in GPUI with static data.
+// A release build on Windows is a window app: no console opens with it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod about;
 mod app;
@@ -52,6 +54,7 @@ mod webkeys;
 mod webview;
 mod when;
 mod window_frame;
+mod wording;
 
 // The engine, as it was before it moved to its own crate: `crate::mail` and the like.
 use nimbra_core::{
@@ -500,6 +503,17 @@ pub fn apply_shortcuts(cx: &mut App) {
 }
 
 fn main() {
+    // WebView2 draws in a child window, which a DirectComposition window covers: the reader
+    // and the editor would be blank. GPUI draws without it when this is set.
+    // WebView2 keeps its files in the app's cache folder, not next to the app.
+    #[cfg(target_os = "windows")]
+    // SAFETY: first thing in main, before any other thread exists.
+    unsafe {
+        std::env::set_var("GPUI_DISABLE_DIRECT_COMPOSITION", "1");
+        if let Some(cache) = folders::cache() {
+            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", cache.join("WebView2"));
+        }
+    }
     // The engine's folders, before it opens anything.
     folders::install();
     // Before any window builds its pipelines.

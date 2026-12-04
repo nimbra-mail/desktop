@@ -177,6 +177,10 @@ fn checked(manifest: Manifest) -> Result<Manifest> {
 /// downloads and checks one, it says how far it has got in `reporter` (empty again when it
 /// returns).
 pub fn check(reporter: &Reporter) -> Result<Option<String>> {
+    // The feed and its installer are the Mac app's: elsewhere there is nothing to fetch.
+    if cfg!(not(target_os = "macos")) {
+        return Ok(None);
+    }
     let result = check_reporting(reporter);
     report(reporter, None);
     result

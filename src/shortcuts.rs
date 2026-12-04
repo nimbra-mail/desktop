@@ -696,6 +696,82 @@ pub fn editor_keys() -> serde_json::Value {
 
 // ------------------------------------------------------------------ glyphs
 
+/// A key hint as it is shown: the Mac's own on a Mac ("⇧⌘F"); elsewhere written out, with
+/// ⌘ as Ctrl ("Ctrl+Shift+F"), as `cmd` bindings are Ctrl ones there.
+pub fn shown(hint: &str) -> String {
+    if cfg!(target_os = "macos") {
+        return hint.to_string();
+    }
+    hint.split(' ')
+        .map(|step| {
+            let rest = step.trim_start_matches(['⌃', '⌥', '⇧', '⌘']);
+            let mods = &step[..step.len() - rest.len()];
+            let mut parts: Vec<&str> = Vec::new();
+            if mods.contains(['⌃', '⌘']) {
+                parts.push("Ctrl");
+            }
+            if mods.contains('⌥') {
+                parts.push("Alt");
+            }
+            if mods.contains('⇧') {
+                parts.push("Shift");
+            }
+            let key = match rest {
+                // A modifier alone (a hint drawn as ⌘ then J).
+                "" => return parts.join("+"),
+                "↵" => "Enter",
+                "⌫" => "Backspace",
+                "⌦" => "Del",
+                "⇥" => "Tab",
+                "esc" => "Esc",
+                key => key,
+            };
+            parts.push(key);
+            parts.join("+")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A key as Windows writes it: "ctrl-shift-b" is Ctrl+Shift+B.
+fn pc_glyph(k: &Keystroke) -> String {
+    let m = k.modifiers;
+    let mut parts: Vec<String> = Vec::new();
+    if m.control {
+        parts.push("Ctrl".into());
+    }
+    if m.alt {
+        parts.push("Alt".into());
+    }
+    if m.shift {
+        parts.push("Shift".into());
+    }
+    if m.platform {
+        parts.push("Win".into());
+    }
+    parts.push(match k.key.as_str() {
+        "enter" => "Enter".into(),
+        "backspace" => "Backspace".into(),
+        "delete" => "Del".into(),
+        "up" => "↑".into(),
+        "down" => "↓".into(),
+        "left" => "←".into(),
+        "right" => "→".into(),
+        "escape" => "Esc".into(),
+        "pageup" => "PgUp".into(),
+        "pagedown" => "PgDn".into(),
+        "insert" => "Ins".into(),
+        key => {
+            let mut chars = key.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect())
+                .unwrap_or_default()
+        }
+    });
+    parts.join("+")
+}
+
 /// A key as the Mac writes it: "cmd-shift-b" is ⇧⌘B, "g i" is G I.
 pub fn glyph(key: &str) -> String {
     key.split_whitespace()
@@ -712,6 +788,9 @@ fn step_glyph(step: &str) -> String {
     // ⇧/ is ? on the keyboards GPUI spells it for.
     if k.key == "/" && m.shift && !m.control && !m.alt && !m.platform && !m.function {
         return "?".into();
+    }
+    if cfg!(not(target_os = "macos")) {
+        return pc_glyph(&k);
     }
     let mut out = String::new();
     if m.function {
@@ -1021,6 +1100,19 @@ pub fn save() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hints_read_as_the_system_writes_them() {
+        if cfg!(target_os = "macos") {
+            assert_eq!(shown("⇧⌘F"), "⇧⌘F");
+        } else {
+            assert_eq!(shown("⇧⌘F"), "Ctrl+Shift+F");
+            assert_eq!(shown("⌘↵"), "Ctrl+Enter");
+            assert_eq!(shown("G I"), "G I");
+            assert_eq!(shown("esc"), "Esc");
+            assert_eq!(shown("⌘"), "Ctrl");
+        }
+    }
+
     use super::*;
 
     /// The bindings `main.rs` had before the table, for the actions now in it:

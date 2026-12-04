@@ -32,10 +32,19 @@ index 384306367bc014b4492155ced3598c2baafe85d0..8f075abb04c297c728a58b9d9fa61f64
  [dependencies.thiserror]
  version = "2.0.12"
 diff --git a/third_party/gpui/src/platform.rs b/third_party/gpui/src/platform.rs
-index 047a005548ba0c7c34f6641a91333723883203cc..f7b0213a3455cde0493215fccb693a330d3ebb6f 100644
+index 047a005548ba0c7c34f6641a91333723883203cc..0967574f40a3287b2e57b22839a44152a4826031 100644
 --- a/third_party/gpui/src/platform.rs
 +++ b/third_party/gpui/src/platform.rs
-@@ -38,7 +38,7 @@ pub(crate) mod scap_screen_capture;
+@@ -22,6 +22,8 @@ mod test;
+ 
+ #[cfg(target_os = "windows")]
+ mod windows;
++#[cfg(target_os = "windows")]
++pub use windows::hold_main_thread_tasks;
+ 
+ #[cfg(all(
+     feature = "screen-capture",
+@@ -38,7 +40,7 @@ pub(crate) mod scap_screen_capture;
  use crate::{
      Action, AnyWindowHandle, App, AsyncWindowContext, BackgroundExecutor, Bounds,
      DEFAULT_WINDOW_SIZE, DevicePixels, DispatchEventResult, Font, FontId, FontMetrics, FontRun,
@@ -44,7 +53,7 @@ index 047a005548ba0c7c34f6641a91333723883203cc..f7b0213a3455cde0493215fccb693a33
      Point, RenderGlyphParams, RenderImage, RenderImageParams, RenderSvgParams, Scene, ShapedGlyph,
      ShapedRun, SharedString, Size, SvgRenderer, SvgSize, SystemWindowTab, Task, TaskLabel, Window,
      WindowControlArea, hash, point, px, size,
-@@ -589,6 +589,10 @@ pub(crate) trait PlatformTextSystem: Send + Sync {
+@@ -589,6 +591,10 @@ pub(crate) trait PlatformTextSystem: Send + Sync {
          raster_bounds: Bounds<DevicePixels>,
      ) -> Result<(Size<DevicePixels>, Vec<u8>)>;
      fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout;
@@ -55,6 +64,23 @@ index 047a005548ba0c7c34f6641a91333723883203cc..f7b0213a3455cde0493215fccb693a33
  }
  
  pub(crate) struct NoopTextSystem;
+diff --git a/third_party/gpui/src/platform/keystroke.rs b/third_party/gpui/src/platform/keystroke.rs
+index 4a2bfc785e3eb7e13a845bb67b4524255affb3bb..30bc14bdd883dee9ea43a1384593cc40e6b20e0c 100644
+--- a/third_party/gpui/src/platform/keystroke.rs
++++ b/third_party/gpui/src/platform/keystroke.rs
+@@ -149,6 +149,12 @@ impl Keystroke {
+                 continue;
+             }
+ 
++            // On Windows, "cmd" is Ctrl, as the Mac's ⌘ shortcuts are Ctrl ones there; the
++            // Windows key keeps "super" and "win".
++            if cfg!(target_os = "windows") && component.eq_ignore_ascii_case("cmd") {
++                modifiers.control = true;
++                continue;
++            }
+             let is_platform = component.eq_ignore_ascii_case("cmd")
+                 || component.eq_ignore_ascii_case("super")
+                 || component.eq_ignore_ascii_case("win");
 diff --git a/third_party/gpui/src/platform/mac/text_system.rs b/third_party/gpui/src/platform/mac/text_system.rs
 index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f065607bc 100644
 --- a/third_party/gpui/src/platform/mac/text_system.rs
@@ -162,6 +188,103 @@ index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f
              self.fonts[params.font_id.0]
                  .native_font()
                  .clone_with_font_size(f32::from(params.font_size) as CGFloat)
+diff --git a/third_party/gpui/src/platform/windows.rs b/third_party/gpui/src/platform/windows.rs
+index 9cd1a7d05f4bcc6aa097db5dad64bdbc502575fc..355917075036e21da3e032148cc73284b3f177a1 100644
+--- a/third_party/gpui/src/platform/windows.rs
++++ b/third_party/gpui/src/platform/windows.rs
+@@ -26,6 +26,7 @@ pub(crate) use display::*;
+ pub(crate) use events::*;
+ pub(crate) use keyboard::*;
+ pub(crate) use platform::*;
++pub use platform::hold_main_thread_tasks;
+ pub(crate) use system_settings::*;
+ pub(crate) use util::*;
+ pub(crate) use vsync::*;
+diff --git a/third_party/gpui/src/platform/windows/events.rs b/third_party/gpui/src/platform/windows/events.rs
+index 9c10dcec4bb629bfbc78b76e74db099ed605d8be..6803de227d757dd4e98f4894d74c7ae292018eee 100644
+--- a/third_party/gpui/src/platform/windows/events.rs
++++ b/third_party/gpui/src/platform/windows/events.rs
+@@ -448,7 +448,14 @@ impl WindowsWindowInner {
+         button: MouseButton,
+         lparam: LPARAM,
+     ) -> Option<isize> {
+-        unsafe { SetCapture(handle) };
++        unsafe {
++            // A child window (an app's web view) may hold the keyboard: a click on the app's
++            // own drawing gives it back to the window.
++            if GetFocus() != handle {
++                SetFocus(Some(handle)).log_err();
++            }
++            SetCapture(handle)
++        };
+         let mut lock = self.state.borrow_mut();
+         let Some(mut func) = lock.callbacks.input.take() else {
+             return Some(1);
+diff --git a/third_party/gpui/src/platform/windows/platform.rs b/third_party/gpui/src/platform/windows/platform.rs
+index 361d8e114308323da8629fae93d257cc38147dba..cf62af34fbd6f5d23df810e1686330cf82451759 100644
+--- a/third_party/gpui/src/platform/windows/platform.rs
++++ b/third_party/gpui/src/platform/windows/platform.rs
+@@ -87,6 +87,40 @@ impl WindowsPlatformState {
+     }
+ }
+ 
++thread_local! {
++    /// How deep `hold_main_thread_tasks` is, whether a task arrived meanwhile, and where to
++    /// post it again (the platform window and its validation number).
++    static HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
++    static MISSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++    static TASK_TARGET: std::cell::Cell<Option<(isize, usize)>> = const { std::cell::Cell::new(None) };
++}
++
++/// Runs `f` with the app's main-thread tasks held until it returns. A Windows call that
++/// pumps messages while it waits (WebView2 being made, for one) would otherwise run them
++/// inside whatever has the app borrowed, such as a render, and they would find it borrowed.
++pub fn hold_main_thread_tasks<R>(f: impl FnOnce() -> R) -> R {
++    HELD.with(|held| held.set(held.get() + 1));
++    let result = f();
++    let depth = HELD.with(|held| {
++        held.set(held.get() - 1);
++        held.get()
++    });
++    if depth == 0 && MISSED.with(|missed| missed.replace(false)) {
++        if let Some((hwnd, validation)) = TASK_TARGET.with(|target| target.get()) {
++            unsafe {
++                PostMessageW(
++                    Some(HWND(hwnd as _)),
++                    WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD,
++                    WPARAM(validation),
++                    LPARAM(0),
++                )
++                .log_err();
++            }
++        }
++    }
++    result
++}
++
+ impl WindowsPlatform {
+     pub(crate) fn new() -> Result<Self> {
+         unsafe {
+@@ -130,6 +164,7 @@ impl WindowsPlatform {
+         };
+         let inner = context.inner.take().unwrap()?;
+         let handle = result?;
++        TASK_TARGET.with(|target| target.set(Some((handle.0 as isize, validation_number))));
+         let dispatcher = Arc::new(WindowsDispatcher::new(
+             main_sender,
+             handle,
+@@ -746,6 +781,11 @@ impl WindowsPlatformInner {
+ 
+     #[inline]
+     fn run_foreground_task(&self) -> Option<isize> {
++        // Held (`hold_main_thread_tasks`): they stay queued and run when it ends.
++        if HELD.with(|held| held.get()) > 0 {
++            MISSED.with(|missed| missed.set(true));
++            return Some(0);
++        }
+         for runnable in self.main_receiver.drain() {
+             runnable.run();
+         }
 diff --git a/third_party/gpui/src/text_system.rs b/third_party/gpui/src/text_system.rs
 index 85a3133ca6c9e559c1cae76f595426d702bfd3f3..7505b579a697c231a7f79cdffc6af791fda27c10 100644
 --- a/third_party/gpui/src/text_system.rs

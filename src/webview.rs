@@ -242,8 +242,11 @@ mod platform {
             // Windows takes neither of wry's handlers, as they are not told whether it was a
             // click: `click::watch` has its own. (wry still refuses every pop-up.) Nor does it
             // load before those are in place, or download what a mail points at.
+            // Nor does it take the keyboard from the app when it is made.
             #[cfg(target_os = "windows")]
-            let builder = builder.with_download_started_handler(|_, _| false);
+            let builder = builder
+                .with_download_started_handler(|_, _| false)
+                .with_focused(false);
             #[cfg(target_os = "macos")]
             let account = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
             #[cfg(target_os = "macos")]
@@ -291,10 +294,17 @@ mod platform {
                     loaded();
                 }
             });
-            let view = builder.build_as_child(window).ok()?;
-            // Without the check there is no view at all (the reader shows the mail instead).
+            // WebView2 pumps the window's messages while it is made: the app's own tasks wait
+            // until it is done, as the app is borrowed here (a render).
             #[cfg(target_os = "windows")]
-            let loads = click::watch(&view)?;
+            let (view, loads) = gpui::hold_main_thread_tasks(|| {
+                let view = builder.build_as_child(window).ok()?;
+                // Without the check there is no view at all (the reader shows the mail instead).
+                let loads = click::watch(&view)?;
+                Some((view, loads))
+            })?;
+            #[cfg(target_os = "macos")]
+            let view = builder.build_as_child(window).ok()?;
             #[cfg(target_os = "macos")]
             {
                 use wry::WebViewExtMacOS as _;

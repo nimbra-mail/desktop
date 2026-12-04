@@ -756,9 +756,9 @@ impl Nimbra {
                                 .text_size(dp(13.5))
                                 .line_height(dp(19.))
                                 .text_color(t.text2)
-                                .child(
+                                .child(crate::wording::local(
                                     "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.",
-                                ),
+                                )),
                         ),
                 )
                 .child(self.account_choice_cards(t, t.hover, cx))
@@ -1099,11 +1099,11 @@ impl Nimbra {
                                 }),
                         ),
                         None => meta(
-                            match () {
+                            crate::wording::local(match () {
                                 _ if sheet.microsoft => "Finish signing in with Microsoft in your browser…",
                                 _ if sheet.busy => "Finding the servers and checking the password…",
                                 _ => "The password is kept in your Mac’s keychain. With two-step sign-in on, use an app password.",
-                            },
+                            }),
                             t.text3,
                         )
                         .into_any_element(),

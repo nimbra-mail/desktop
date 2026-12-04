@@ -4636,7 +4636,9 @@ impl Nimbra {
                                 .press_soft()
                                 .tooltip(tip(
                                     t.dark,
-                                    "Sent from this Mac while Nimbra is running",
+                                    crate::wording::local(
+                                        "Sent from this Mac while Nimbra is running",
+                                    ),
                                     "",
                                 ))
                                 .on_click(cx.listener(
@@ -4720,9 +4722,15 @@ impl Nimbra {
                         .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                             let keys = &event.keystroke;
                             let m = keys.modifiers;
+                            // ⌘⌫ on a Mac, Ctrl+Backspace elsewhere.
+                            let command = if cfg!(target_os = "macos") {
+                                m.platform && !m.control
+                            } else {
+                                m.control && !m.platform
+                            };
                             if keys.key == "backspace"
-                                && m.platform
-                                && !(m.control || m.alt || m.shift || m.function)
+                                && command
+                                && !(m.alt || m.shift || m.function)
                             {
                                 cx.stop_propagation();
                                 this.answer_close_compose(false, cx);

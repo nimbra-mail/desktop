@@ -58,7 +58,7 @@ pub fn build(
         Tip {
             dark,
             label,
-            key,
+            key: crate::shortcuts::shown(&key).into(),
             popup: None,
             drawn: Rc::new(Cell::new(true)),
         }

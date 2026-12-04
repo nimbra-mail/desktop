@@ -190,7 +190,19 @@ mod platform {
             getrandom::getrandom(&mut nonce).ok()?;
             let nonce: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
             let drops = events.clone();
-            let view = WebViewBuilder::new()
+            // WebView2 starts the page as a data: URL, not about:blank: that first one only.
+            #[cfg(target_os = "windows")]
+            let first = std::sync::atomic::AtomicBool::new(true);
+            let ours = move |link: &str| {
+                #[cfg(target_os = "windows")]
+                if link.starts_with("data:text/html")
+                    && first.swap(false, std::sync::atomic::Ordering::SeqCst)
+                {
+                    return true;
+                }
+                link == "about:blank"
+            };
+            let builder = WebViewBuilder::new()
                 .with_html(page(&nonce))
                 .with_incognito(true)
                 .with_devtools(false)
@@ -215,10 +227,14 @@ mod platform {
                 })
                 // Our page arrives as about:blank; nothing may replace it. Links in a
                 // message being written are not followed.
-                .with_navigation_handler(|link| link == "about:blank")
-                .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
-                .build_as_child(window)
-                .ok()?;
+                .with_navigation_handler(move |link| ours(&link))
+                .with_new_window_req_handler(|_, _| NewWindowResponse::Deny);
+            // WebView2 pumps the window's messages while it is made: the app's own tasks wait
+            // (see `webview::HtmlView::with_events`).
+            #[cfg(target_os = "windows")]
+            let view = gpui::hold_main_thread_tasks(|| builder.build_as_child(window)).ok()?;
+            #[cfg(not(target_os = "windows"))]
+            let view = builder.build_as_child(window).ok()?;
             #[cfg(target_os = "macos")]
             {
                 use wry::WebViewExtMacOS as _;
