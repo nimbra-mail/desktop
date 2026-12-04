@@ -88,7 +88,7 @@ pub fn document(page: &Page) -> String {
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <meta name=\"color-scheme\" content=\"light only\">\
          <meta name=\"nimbra-print\" content=\"{}\">\
-         <title>{}</title><style>{}{STYLE}</style></head><body>",
+         <title>{}</title><style>{}{STYLE}{PAPER}</style></head><body>",
         page.job,
         esc(page.subject),
         fonts(),
@@ -457,6 +457,13 @@ const CLIP: &str = "<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\
 stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" \
 aria-hidden=\"true\"><path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 \
 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"/></svg>";
+
+/// The paper's margins (points), as the Mac's print panel is given them
+/// (`webview::HtmlView::print`); there the page sets none.
+#[cfg(target_os = "macos")]
+const PAPER: &str = "";
+#[cfg(not(target_os = "macos"))]
+const PAPER: &str = "@page{margin:40pt 44pt}";
 
 /// Nimbra's page, the Figma "Print" frames in light colours (`Nimbra` collection, Light).
 /// WebKit lays a printed page out about a quarter wider than the paper and shrinks it, so

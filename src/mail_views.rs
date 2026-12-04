@@ -450,18 +450,18 @@ impl MailViews {
                 self.forget(&key);
                 true
             }
-            Event::Snapshot(id, tiff, width, height) => {
+            Event::Snapshot(id, picture, width, height) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
                 };
                 slot.snapping.set(false);
-                let Some(tiff) = tiff else {
+                let Some(picture) = picture else {
                     return false;
                 };
                 *slot.snapshot.borrow_mut() = Some(Snapshot {
                     image: std::sync::Arc::new(gpui::Image::from_bytes(
-                        gpui::ImageFormat::Tiff,
-                        tiff,
+                        crate::webview::SNAPSHOT_FORMAT,
+                        picture,
                     )),
                     width,
                     height,
@@ -532,8 +532,8 @@ impl MailViews {
             }
             slot.snapping.set(true);
             let (id, tell, width) = (slot.id, slot.tell.clone(), slot.width.get());
-            slot.view.snapshot(move |tiff| {
-                let _ = tell.unbounded_send(Event::Snapshot(id, tiff, width, height));
+            slot.view.snapshot(move |picture| {
+                let _ = tell.unbounded_send(Event::Snapshot(id, picture, width, height));
             });
         }
     }

@@ -76,7 +76,7 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/checking.rs`, `src/arrival.rs`, `src/quitting.rs`: checks for mail, Inbox Zero at launch, and what quitting has to finish
 - `src/signature_images.rs`: signature images drawn natively, from the core's downloaded copies
 - `src/pictures.rs`: sender pictures in place of initials, from the sources in Settings › Appearance (`nimbra_core::avatars`)
-- `src/webview.rs`, `src/mail_views.rs`: the locked-down web view, and the emails in their own formatting inside a conversation
+- `src/webview/`, `src/mail_views.rs`: the locked-down web view (shared rules in `mod.rs`, one file per platform), and the emails in their own formatting inside a conversation
 - `src/editor.rs`, `src/editor.html`: the formatted message editor, a system web view running Nimbra's own page
 - `src/app.rs`: the app's state, key actions and the window's layout; the rest of the `Nimbra` type continues in `accounts.rs`, `mailbox.rs`, `threads.rs`, `labels.rs`, `finder.rs`, `composer.rs`, `outgoing.rs` and `menus.rs`
 - `src/sidebar.rs`, `src/list.rs`, `src/reading.rs`, `src/snooze_menu.rs`, `src/palette.rs`: the sidebar, the thread list (with Inbox Zero), the reading pane, the Snooze menu and the command palette
@@ -86,6 +86,8 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/wallpaper.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
 - `src/ui.rs`, `src/input.rs`: shared building blocks and the text field
 - `assets/`: the app icon, bundled Geist and Instrument Serif fonts (OFL) and Lucide-style icons
+
+Code that differs between macOS, Windows and other systems sits behind one module per capability; see [Platforms](platforms.md).
 
 ## Sidebar glass
 

@@ -17,6 +17,9 @@
   const WHITE = [255, 255, 255];
   const DARK_CANVAS = [30, 30, 30]; // WebKit's own page for mail that declares it can be dark
   const MAX_ELEMENTS = 15000;
+  // Where the script is in every page (Windows), the page's mark that asks for it; null
+  // where it is put in only for pages to darken (macOS). See webview/windows.rs.
+  const ONLY_WITH = null;
   const MAX_MS = 250;
 
   const getter = (proto, name) => Object.getOwnPropertyDescriptor(proto, name).get;
@@ -256,7 +259,17 @@
     }
   };
 
+  /// Whether this page asks to be darkened (see ONLY_WITH).
+  const wanted = () => {
+    if (ONLY_WITH === null) return true;
+    for (const meta of queryAll.call(document, 'meta[name="nimbra-darken"]')) {
+      if (attribute.call(meta, 'content') === ONLY_WITH) return true;
+    }
+    return false;
+  };
+
   const darken = () => {
+    if (!wanted()) return;
     const root = rootOf.call(document);
     if (!(root instanceof HTMLElement)) return;
     const body = bodyOf.call(document);

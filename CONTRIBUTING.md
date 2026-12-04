@@ -94,7 +94,7 @@ change; delete it and it's gone.
 - Secrets (sign-ins, tokens, passwords) live in the Keychain only. Mail on disk goes through the encrypted store
   (nimbra-core's `store.rs`), never a plain file.
 - Email HTML is untrusted. Don't loosen the reader's sanitising or the original view's content security policy
-  (`src/webview.rs`) without a strong reason in the pull request.
+  (`src/webview/`) without a strong reason in the pull request.
 - TLS certificates are always checked.
 - No new network calls beyond the user's own mail servers without a discussion first.
 

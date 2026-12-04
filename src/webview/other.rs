@@ -1,0 +1,43 @@
+//! No web view on this platform yet: the app keeps its own reader, and every call does
+//! nothing. Linux would have one through wry and WebKitGTK; see `super`.
+
+/// No web view on this platform yet; the app keeps the native reader.
+pub struct HtmlView;
+
+/// What `snapshot` answers in (it never does).
+pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Png;
+
+impl HtmlView {
+    pub fn show(&self, _body: &str, _images: bool, _account: Option<&str>) {}
+    pub fn show_page(&self, _page: &str) {}
+    pub fn when_ready(&self, _answer: impl Fn(String) + Send + 'static) {}
+    pub fn set_bounds(&self, _x: f32, _y: f32, _width: f32, _height: f32) {}
+    pub fn set_visible(&self, _visible: bool) {}
+    pub fn set_zoom(&self, _zoom: f32) {}
+    pub fn set_hole(&self, _hole: Option<(f32, f32, f32, f32)>) {}
+    pub fn set_left(&self, _left: f32) {}
+    pub fn set_dark(&self, _dark: bool, _darken: bool) {}
+    pub fn print(&self) {}
+    pub fn copy(&self) -> bool {
+        false
+    }
+    pub fn with_loaded(_window: &gpui::Window, _loaded: impl Fn() + 'static) -> Option<Self> {
+        None
+    }
+    pub fn with_events(
+        _window: &gpui::Window,
+        _loaded: impl Fn() + 'static,
+        _ended: impl Fn() + 'static,
+    ) -> Option<Self> {
+        None
+    }
+    pub fn place(&self, _full: (f32, f32, f32, f32), _clip: (f32, f32, f32, f32)) {}
+    pub fn measure(&self, _answer: impl Fn(f32) + Send + 'static) {}
+    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+        answer(None);
+    }
+    pub fn focused(&self) -> bool {
+        false
+    }
+    pub fn blur(&self) {}
+}
