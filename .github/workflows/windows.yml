@@ -23,6 +23,11 @@ jobs:
         working-directory: desktop
         shell: bash
     steps:
+      # The files as they are in the repo (LF): patches/gpui.patch applies to the crate's
+      # LF sources, and would not with the runner's default CRLF checkout.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+        working-directory: .
       - uses: actions/checkout@v5
         with:
           path: desktop
