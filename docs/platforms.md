@@ -76,3 +76,31 @@ CI builds, lints and tests on `windows-latest` (`.github/workflows/windows.yml`)
 uploads `nimbra.exe` (unsigned). Building on a PC needs Rust (MSVC), the Visual Studio Build
 Tools, Strawberry Perl and NASM: `cargo build --release --features vendored-openssl`. From a Mac, `cargo xwin clippy --target x86_64-pc-windows-msvc` type-checks
 the Windows build without linking it.
+
+### Signing
+
+Windows has no notarization: a signed `nimbra.exe` (Authenticode) shows Nimbra's name as its
+publisher, and SmartScreen stops warning once signed downloads have built a reputation.
+CI signs with Azure Artifact Signing (formerly Trusted Signing), where Microsoft holds the
+key and checks who we are. Nothing secret is stored in the repo or in GitHub: the `sign`
+job in `.github/workflows/windows.yml` signs in to Azure with GitHub's short-lived OIDC
+token, and Azure accepts it only from this repo's `windows-signing` environment.
+
+The job is off until the repository variable `WINDOWS_SIGNING` is `on`. To set it up:
+
+1. In Azure, an Artifact Signing account and a Public Trust certificate profile, once the
+   organization's identity validation is approved.
+2. An app registration (Microsoft Entra ID) with a federated credential for GitHub:
+   organization `nimbra-mail`, repository `desktop`, entity type Environment,
+   environment `windows-signing`. Give it the **Artifact Signing Certificate Profile
+   Signer** role on the certificate profile, and nothing else.
+3. In GitHub, the `windows-signing` environment, limited to the branches that may sign
+   (deployment branches), with secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
+   `AZURE_SUBSCRIPTION_ID`, and variables `ARTIFACT_SIGNING_ENDPOINT` (the account's
+   region, such as `https://weu.codesigning.azure.net/`), `ARTIFACT_SIGNING_ACCOUNT`
+   and `ARTIFACT_SIGNING_PROFILE`.
+4. The repository variable `WINDOWS_SIGNING` = `on`.
+
+The signed file is uploaded as `nimbra-windows-signed`; the job fails unless Windows reads
+its signature as valid and timestamped. An installer, once there is one, is signed the
+same way after it is built.
