@@ -1353,7 +1353,7 @@ impl Nimbra {
         self.abandon_sends(&account);
         let gone = account.clone();
         std::thread::spawn(move || {
-            nimbra_core::accounts::forget_secrets_and_mail(&gone);
+            nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
         nimbra_core::accounts::remove(&mut self.settings, &account);
@@ -1384,8 +1384,9 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Signs out: forgets the sign-in (Google's, the password, or Microsoft's) and removes the mail kept on this Mac and its
-    /// key. Settings (signature, theme) stay.
+    /// Signs out: ends a Google sign-in at Google, forgets the sign-in (Google's, the password,
+    /// or Microsoft's) and removes the mail kept on this Mac and its key. Settings (signature,
+    /// theme) stay.
     pub(super) fn sign_out(&mut self, cx: &mut Context<Self>) {
         let account = self.account_id.clone();
         // Signing out deletes what is kept of it.
@@ -1404,7 +1405,7 @@ impl Nimbra {
         self.abandon_sends(&account);
         let gone = account.clone();
         std::thread::spawn(move || {
-            nimbra_core::accounts::forget_secrets_and_mail(&gone);
+            nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
