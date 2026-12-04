@@ -44,6 +44,14 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
 windows = { version = "0.62", features = ["Win32_System_Com"] }
+# The encrypted store's SQLCipher (in nimbra-core) takes its crypto from OpenSSL on
+# Windows, where there is no CommonCrypto. `vendored-openssl` builds OpenSSL with it (it
+# needs Perl and the MSVC tools, as on GitHub's Windows runners); without it, OPENSSL_DIR
+# says where an installed one is.
+libsqlite3-sys = { version = "0.40", optional = true }
+
+[features]
+vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"

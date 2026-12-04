@@ -61,17 +61,22 @@ pub const FADE: f64 = 0.22;
 
 /// How long a pop-up takes to come in (seconds): a little longer, so a notice is seen to
 /// rise and settle.
+#[cfg(target_os = "macos")]
 const ENTER: f64 = 0.34;
 
 /// How far a notice at the bottom of the window rises as it comes in, and sinks as it goes
 /// (points). Within the margin its window keeps around it (28), so it is never cut off.
+#[cfg(target_os = "macos")]
 const RISE: f64 = 20.;
 
 /// Easing curves, as CSS writes them (cubic-bezier control points).
+#[cfg(target_os = "macos")]
 type Curve = [f32; 4];
 /// Quick, then settling gently into place.
+#[cfg(target_os = "macos")]
 const SETTLE: Curve = [0.16, 1., 0.3, 1.];
 /// Slow at first, then away.
+#[cfg(target_os = "macos")]
 const AWAY: Curve = [0.4, 0., 1., 1.];
 
 #[cfg(target_os = "macos")]

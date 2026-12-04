@@ -13,6 +13,7 @@ mod data;
 mod drag_scroll;
 mod editor;
 mod erase;
+mod folders;
 mod help;
 mod input;
 mod inspiration;
@@ -499,6 +500,8 @@ pub fn apply_shortcuts(cx: &mut App) {
 }
 
 fn main() {
+    // The engine's folders, before it opens anything.
+    folders::install();
     // Before any window builds its pipelines.
     erase::install();
     quitting::install();

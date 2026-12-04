@@ -46,7 +46,9 @@ pub fn app_window(
         display_id,
         titlebar: Some(gpui::TitlebarOptions {
             title: Some(title.into()),
-            appears_transparent: true,
+            // Off a Mac, the system's own title bar for now: GPUI leaves the minimize,
+            // maximize and close buttons to the app when it is transparent.
+            appears_transparent: cfg!(target_os = "macos"),
             traffic_light_position: Some(gpui::point(px(traffic_lights), px(traffic_lights))),
         }),
         ..Default::default()

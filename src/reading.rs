@@ -13,8 +13,7 @@ pub(super) fn long_date(timestamp_ms: i64) -> String {
 }
 
 fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
-    let home = std::env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("no home folder"))?;
-    Ok(std::path::PathBuf::from(home).join("Downloads"))
+    crate::folders::downloads().ok_or_else(|| anyhow::anyhow!("no home folder"))
 }
 
 /// Writes `bytes` to a new file in `dir` named `name` or, when that is taken, "Plan 2.pdf"
@@ -261,6 +260,7 @@ fn private_folder_in(root: &std::path::Path) -> anyhow::Result<std::path::PathBu
     getrandom::getrandom(&mut id).map_err(|e| anyhow::anyhow!("{e}"))?;
     let dir = root.join(id.iter().map(|b| format!("{b:02x}")).collect::<String>());
     private(root)?;
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -4227,7 +4227,9 @@ mod tests {
         let steps: Vec<f32> = (0..=20).map(|i| ease_in_out(i as f32 / 20.)).collect();
         assert!(steps.windows(2).all(|w| w[1] >= w[0]));
     }
-    use std::path::{Path, PathBuf};
+    #[cfg(unix)]
+    use std::path::Path;
+    use std::path::PathBuf;
 
     /// An empty folder of the test's own, removed when it ends.
     struct Scratch(PathBuf);
@@ -4248,6 +4250,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn mode(path: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
         std::fs::symlink_metadata(path)
@@ -4296,6 +4299,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn save_new_never_writes_through_a_dangling_link() {
         let scratch = Scratch::new();
         let target = scratch.0.join("elsewhere.plist");
@@ -4305,6 +4309,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn save_new_skips_a_dangling_link_for_the_next_name() {
         let scratch = Scratch::new();
         std::os::unix::fs::symlink(scratch.0.join("gone"), scratch.0.join("report.pdf")).unwrap();
@@ -4313,6 +4318,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn save_new_makes_the_file_private() {
         let scratch = Scratch::new();
         let path = save_new(&scratch.0, "a.txt", b"x").unwrap();
@@ -4320,6 +4326,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn preview_folders_are_private() {
         let scratch = Scratch::new();
         let root = scratch.0.join("previews");
@@ -4328,6 +4335,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn an_existing_preview_root_is_made_private() {
         use std::os::unix::fs::PermissionsExt;
         let scratch = Scratch::new();
@@ -4357,6 +4365,8 @@ mod tests {
         let dir = previews_in(&root, "a1").unwrap();
         let folder = dir.parent().unwrap();
         assert_eq!(folder, root.join("account-a1"));
+        // Unix permissions; Windows keeps them in the user's own profile.
+        #[cfg(unix)]
         assert_eq!(
             (mode(&root), mode(folder), mode(&dir)),
             (0o700, 0o700, 0o700)

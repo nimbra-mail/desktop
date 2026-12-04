@@ -66,8 +66,7 @@ fn test_run() -> bool {
 
 /// Where the day of the last launch is kept: a date, nothing else.
 fn last_opened_path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Nimbra/last-opened"))
+    crate::folders::data_file("last-opened")
 }
 
 /// Whether this is the first launch today on this Mac, noting today as seen.
