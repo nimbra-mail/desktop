@@ -88,6 +88,11 @@ uploads it as `nimbra-windows-setup`. It installs for the signed-in user only, i
 the Start menu (a desktop shortcut if chosen) and to Settings > Apps for uninstalling.
 Mail and settings stay in `%APPDATA%\Nimbra` and are kept when Nimbra is uninstalled.
 
+- Like the Mac release, the build carries the Google and Microsoft sign-in clients and the
+  usage counts' write-only key, from the repository secrets `NIMBRA_GOOGLE_CLIENT_ID`,
+  `NIMBRA_GOOGLE_CLIENT_SECRET`, `NIMBRA_MICROSOFT_CLIENT_ID` and `NIMBRA_POSTHOG_KEY` (the
+  same values as `~/.config/nimbra/oauth.env` and `build.env`). Launches are counted with
+  `os` = `windows`, Mac ones with `macos` (`src/usage.rs`).
 - `nimbra.exe` is built with the C runtime inside (`+crt-static`), so no Visual C++
   Redistributable is needed.
 - WebView2 is part of Windows 11. On a PC without it, the installer runs Microsoft's
