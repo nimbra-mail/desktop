@@ -2948,6 +2948,14 @@ impl Nimbra {
         // The first thing a new user sees (signed out, no account yet): the icon, and the
         // screen coming in one part after another.
         let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
+        // On it, the providers' cards (Add account's), in place of a button that opens them.
+        let cards = welcome.then(|| self.welcome_choices(t, cx)).flatten();
+        let message = if cards.is_some() {
+            "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.".into()
+        } else {
+            message
+        };
+        let action = action.filter(|_| cards.is_none());
         let motion = welcome && !crate::system::reduces_motion();
         // A new user's very first look: a hello with the animation (once, ever).
         if welcome && !self.settings.welcomed {
@@ -3024,24 +3032,25 @@ impl Nimbra {
                     )
                     .into_any_element()
             };
-        let google_link = (first_gmail && self.config.is_some()).then(|| match self.status {
-            Status::SignedOut => quiet_link(
-                "status-google",
-                "Signed in with Google before?",
-                "Use Google sign-in",
-                Box::new(cx.listener(|this, _, _, cx| this.sign_in(cx))),
-            ),
-            Status::SigningIn => quiet_link(
-                "status-app-password",
-                "Stuck on Google’s page?",
-                "Use an app password",
-                Box::new(cx.listener(|this, _, _, cx| {
-                    this.status = Status::SignedOut;
-                    this.open_account_sheet_for_gmail(cx);
-                })),
-            ),
-            _ => div().into_any_element(),
-        });
+        let google_link =
+            (first_gmail && self.config.is_some() && cards.is_none()).then(|| match self.status {
+                Status::SignedOut => quiet_link(
+                    "status-google",
+                    "Signed in with Google before?",
+                    "Use Google sign-in",
+                    Box::new(cx.listener(|this, _, _, cx| this.sign_in(cx))),
+                ),
+                Status::SigningIn => quiet_link(
+                    "status-app-password",
+                    "Stuck on Google’s page?",
+                    "Use an app password",
+                    Box::new(cx.listener(|this, _, _, cx| {
+                        this.status = Status::SignedOut;
+                        this.open_account_sheet_for_gmail(cx);
+                    })),
+                ),
+                _ => div().into_any_element(),
+            });
         div()
             .flex_1()
             .min_w(dp(0.))
@@ -3066,6 +3075,9 @@ impl Nimbra {
                     .into_any_element(),
             ))
             .children(action_row.map(|row| enter(3, row)))
+            .children(
+                cards.map(|cards| enter(3, div().pt(dp(10.)).child(cards).into_any_element())),
+            )
             .children(google_link.map(|link| enter(4, link)))
     }
 }
@@ -3171,6 +3183,7 @@ impl Nimbra {
             cx.defer_in(window, |this, _, cx| this.open_shortcuts(cx));
         }
         self.save_place(cx);
+        self.keep_welcome_choices(cx);
         if let Some(hours) = self.snooze_on_start.take() {
             cx.defer_in(window, move |this, window, cx| {
                 let mode = if hours {

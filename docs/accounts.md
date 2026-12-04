@@ -19,7 +19,7 @@ The builds on the Releases page sign in to Google and Microsoft as they are. The
    NIMBRA_GOOGLE_CLIENT_SECRET=...
    ```
 
-3. `cargo run`, then click **Connect Gmail** (or, while [Google's sign-in is closed to new accounts](#gmail-while-google-reviews-nimbra), **Use Google sign-in** under **Add Gmail**). Google opens in your browser.
+3. `cargo run`, then click **Google** on the welcome screen (or, while [Google's sign-in is closed to new accounts](#gmail-while-google-reviews-nimbra), **Use Google sign-in** under the Gmail form). Google opens in your browser.
 
 Nimbra asks for the `gmail.modify` scope only. It covers reading, archiving, labelling and sending; it does not allow permanent deletion (the first permanent delete in Trash asks Google for that permission, and every one asks for confirmation). Nimbra sends only when you press Send. Signing in again takes only that same Google account: another one picked in the browser is refused before anything is saved.
 
@@ -37,10 +37,10 @@ Nimbra's Gmail sign-in asks for restricted scopes, so Google reviews it (and a y
 
 So new Gmail accounts are added with an [app password](https://nimbra.me/help/app-passwords#gmail), over IMAP and SMTP, while `GOOGLE_SIGN_IN_FOR_NEW` in `src/add_account.rs` is `false`:
 
-- **Welcome screen.** With no account yet, the main button is **Add Gmail**, which opens the Gmail form, next to **Use another address**.
+- **Welcome screen.** With no account yet, it shows the same cards as Add account: **Google** opens the Gmail form, **Microsoft** opens Microsoft's sign-in, and **Another address** opens the form for any other address. Back (or Escape) on a form returns to the cards.
 - **Add account.** The **Google** card opens the Gmail form instead of Google's page: the address, an **App password** field and a **How?** link to the steps. Gmail's servers are known, so none are asked for. **Back** goes back to the cards. Settings › Accounts › Add account works the same way.
 - **A Gmail address with no password** asks for the app password, with **How?**, instead of opening Google's page.
-- **Signed in with Google before?** Under **Add Gmail** and under the Gmail form, **Use Google sign-in** opens Google's page as before. Someone who has granted Nimbra access before takes no new place under the cap. While Nimbra waits on Google's page from the welcome screen, **Stuck on Google's page? Use an app password** gives up on it and opens the Gmail form.
+- **Signed in with Google before?** Under the Gmail form, **Use Google sign-in** opens Google's page as before. Someone who has granted Nimbra access before takes no new place under the cap. While Nimbra waits on Google's page from the welcome screen, **Stuck on Google's page? Use an app password** gives up on it and opens the Gmail form.
 - **Sign in again** for an account that signed in with Google keeps using Google's page: it's already counted.
 
 App passwords need 2-Step Verification on. Work and school accounts, accounts with Advanced Protection, and accounts that use only security keys can't make one, so a new Google Workspace account can't be added until the review is done.

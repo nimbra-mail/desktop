@@ -39,6 +39,9 @@ pub(super) struct AccountSheet {
     pub(super) for_account: Option<String>,
     /// Shown in the Settings window (Accounts) rather than over the main window.
     pub(super) in_settings: bool,
+    /// The first-run screen's: its cards are on that screen, and the sheet comes up over
+    /// it only for a form.
+    pub(super) on_welcome: bool,
     /// The field to put the keyboard in, for the window it is shown in to take.
     pub(super) focus: Option<FocusHandle>,
     /// The first step, for a new account: Google, Microsoft or another address, as cards.
@@ -88,9 +91,68 @@ impl Nimbra {
         self.open_account_form(for_account, false, cx);
     }
 
-    /// The sheet is open over the main window (not in Settings).
+    /// The sheet is open over the main window (not in Settings, nor the first-run
+    /// screen's cards on that screen).
     pub(super) fn account_sheet_over_main(&self) -> bool {
-        self.account_sheet.as_ref().is_some_and(|s| !s.in_settings)
+        self.account_sheet
+            .as_ref()
+            .is_some_and(|s| !s.in_settings && !(s.on_welcome && s.choosing))
+    }
+
+    /// The first-run screen (signed out, no account yet) shows the providers' cards itself:
+    /// they are an Add account sheet's, kept while that screen is up. Called as the main
+    /// window draws.
+    pub(super) fn keep_welcome_choices(&mut self, cx: &mut Context<Self>) {
+        let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
+        match &self.account_sheet {
+            None if welcome => {
+                self.open_account_form(None, false, cx);
+                if let Some(sheet) = &mut self.account_sheet {
+                    sheet.on_welcome = true;
+                }
+            }
+            // A form opened over it some other way (Stuck on Google's page?): Back leads
+            // to the screen's cards.
+            Some(sheet)
+                if welcome
+                    && !sheet.on_welcome
+                    && !sheet.in_settings
+                    && sheet.for_account.is_none() =>
+            {
+                if let Some(sheet) = &mut self.account_sheet {
+                    sheet.on_welcome = true;
+                }
+            }
+            // Past the first run (an account came in): the cards go with the screen.
+            Some(sheet) if sheet.on_welcome && sheet.choosing && !welcome => {
+                self.account_sheet = None;
+            }
+            _ => {}
+        }
+    }
+
+    /// The first-run screen's cards, and whatever is happening with them (Microsoft's
+    /// sign-in, or what went wrong).
+    pub(super) fn welcome_choices(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.account_sheet.as_ref().filter(|s| s.on_welcome)?;
+        Some(
+            div()
+                .w(dp(560.))
+                .flex()
+                .flex_col()
+                .gap(dp(14.))
+                .child(self.account_choice_cards(t, t.raised, cx))
+                .child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .gap(dp(6.))
+                        .child(icon("lock", 12., t.text3))
+                        .child(meta("Private by default.".to_string(), t.text3)),
+                )
+                .into_any_element(),
+        )
     }
 
     /// The form shown in Settings, if it is, and the field to focus there (once).
@@ -185,6 +247,7 @@ impl Nimbra {
         self.account_sheet = Some(AccountSheet {
             for_account,
             in_settings,
+            on_welcome: false,
             focus: in_settings.then_some(focus),
             choosing,
             choices,
@@ -659,7 +722,11 @@ impl Nimbra {
     /// in Welcome's voice (the fan of providers over its glow, the serif title); another
     /// address shows the form, with Back. Signing in again shows only the form.
     pub(super) fn account_sheet_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(sheet) = self.account_sheet.as_ref().filter(|s| !s.in_settings) else {
+        let Some(sheet) = self
+            .account_sheet
+            .as_ref()
+            .filter(|_| self.account_sheet_over_main())
+        else {
             return div().into_any_element();
         };
         let asking_again = sheet.for_account.is_some();
