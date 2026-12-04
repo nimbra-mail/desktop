@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Nimbra for Windows.** Nimbra now runs on Windows 10 and 11, with the same inbox, keys, settings and private, on-device mail as on the Mac. Download **Nimbra-Setup.exe** from this release: it installs for you alone, with no administrator password. Emails show in their own formatting and darken with the dark theme, new mail arrives as Windows notifications with Archive and Mark as Read, and the unread count shows on the taskbar button. Shortcuts use Ctrl where the Mac uses ⌘. Nimbra updates itself on Windows too, and only installs an update that carries Nimbra's own signature. The installer isn't signed by Microsoft yet, so Windows may warn about an unknown publisher the first time: choose **More info**, then **Run anyway**.
+
 ### Fixed
 - **iCloud accounts load their mail instead of saying "You're offline".** A message with no transfer encoding, which iCloud describes in a way Nimbra's mail parser turned down, stopped the whole first download, and Nimbra called that being offline. Those messages now read as plain text, and a mail server that ends the connection says so by name in place of "You're offline" (nimbra-core 0.1.25).
 
