@@ -55,7 +55,7 @@ then add a CI job like `.github/workflows/windows.yml`.
 
 | What | macOS (`macos.rs`) | Windows (`windows.rs`) |
 | --- | --- | --- |
-| The mail's scripts | off | off |
+| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) |
 | Remote content, forms, `<base>`, `<link>` | blocked by the page's policy (shared) | the same |
 | Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) |
 | Downloads, pop-ups | refused | refused |

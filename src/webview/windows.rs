@@ -193,8 +193,10 @@ impl HtmlView {
         // Neither of wry's navigation handlers, as they are not told whether it was a
         // click: `click::watch` has its own. (wry still refuses every pop-up.) Nothing a
         // mail points at is downloaded, and the view does not take the keyboard when made.
+        // JavaScript stays on: WebView2 would run none of Nimbra's own listeners (the
+        // scroll hand-off, `dark_mail.js`) without it. The page's policy (`script-src
+        // 'none'`) stops every script of the mail's.
         let builder = WebViewBuilder::new()
-            .with_javascript_disabled()
             .with_incognito(true)
             .with_devtools(false)
             .with_visible(false)

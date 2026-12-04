@@ -1,9 +1,12 @@
 //! "Show original": the email's own HTML in a system web view placed inside the window.
 //!
 //! Email HTML is untrusted, so the view is locked down:
-//! - The mail's JavaScript is disabled. The only scripts that run are Nimbra's own, put in
-//!   by the app: `dark_mail.js`, which only reads and sets colours (on macOS in a WebKit
-//!   world of its own), and on Windows a few lines that hand scrolling to the app.
+//! - The mail's JavaScript never runs. The policy below allows no script (`script-src
+//!   'none'`), and on macOS the web view's JavaScript is off as well. The only scripts that
+//!   run are Nimbra's own, put in by the app: `dark_mail.js`, which only reads and sets
+//!   colours (on macOS in a WebKit world of its own), and on Windows a few lines that hand
+//!   scrolling to the app. (WebView2 runs no event listener of a script while JavaScript is
+//!   off, so on Windows it is on and the policy alone stops the mail's.)
 //! - A Content-Security-Policy blocks everything remote: no scripts, frames, fonts, media,
 //!   form posts or `<base>` tricks. Remote images load only after the user asks.
 //! - It can never navigate. Clicked links are checked and handed to the system browser;
@@ -92,7 +95,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
-         img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
+         script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <style>{}</style><style>{DEFAULTS}</style>{head}{}",
@@ -293,7 +296,10 @@ mod tests {
         assert!(blocked.contains("font-src data:;") && !blocked.contains("font-src data: http"));
         assert!(blocked.contains("@font-face{font-family:'Geist'"));
         assert!(blocked.contains("form-action 'none'") && blocked.contains("base-uri 'none'"));
-        assert!(!blocked.contains("script-src"));
+        // No script of the mail runs, whatever the web view allows (Windows runs Nimbra's
+        // own, which the policy does not stop).
+        assert_eq!(blocked.matches("script-src").count(), 1);
+        assert!(blocked.contains("script-src 'none';"));
         assert!(document("<p>Hi</p>", true).contains("img-src data: https:;"));
         // The policy precedes the message, and the message is not wrapped or restyled.
         let policy = blocked.find("Content-Security-Policy").unwrap();

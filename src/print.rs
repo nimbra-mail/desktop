@@ -83,7 +83,7 @@ pub fn document(page: &Page) -> String {
     let mut out = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
-         img-src {img}; style-src 'unsafe-inline'; font-src data:; form-action 'none'; \
+         script-src 'none'; img-src {img}; style-src 'unsafe-inline'; font-src data:; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <meta name=\"color-scheme\" content=\"light only\">\
