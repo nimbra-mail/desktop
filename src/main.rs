@@ -647,9 +647,16 @@ fn main() {
                     wallpaper::install(window);
                     // Hovers and the pointer follow it with another app in front too.
                     blur::track_pointer_always(window);
-                    // The red close button hides the window too, instead of quitting.
-                    window.on_window_should_close(cx, |window, _| {
-                        blur::set_visible(window, false);
+                    // On a Mac the red close button hides the window, as ⌘W does: the Dock
+                    // brings it back. Elsewhere there is nothing to bring it back from, so
+                    // the close button quits, the same way as Ctrl+Q (what has to be
+                    // finished first still is: `Nimbra::finish_before_quit`).
+                    window.on_window_should_close(cx, |window, cx| {
+                        if cfg!(target_os = "macos") {
+                            blur::set_visible(window, false);
+                        } else {
+                            cx.quit();
+                        }
                         false
                     });
                     let view = cx.new(Nimbra::new);
