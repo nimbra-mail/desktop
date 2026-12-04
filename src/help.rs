@@ -4,12 +4,16 @@
 const NEW_ISSUE: &str = "https://github.com/nimbra-mail/desktop/issues/new";
 
 /// A new issue, its body set out for the report and ending with the versions. Nothing else
-/// about the Mac or the mail goes in, and nothing is sent until the user submits it.
-pub fn report_problem_url(nimbra: &str, macos: &str) -> String {
-    let macos = if macos.is_empty() { "unknown" } else { macos };
+/// about the computer or the mail goes in, and nothing is sent until the user submits it.
+pub fn report_problem_url(nimbra: &str, system: &str, version: &str) -> String {
+    let version = if version.is_empty() {
+        "unknown"
+    } else {
+        version
+    };
     let body = format!(
         "**What happened?**\n\n\n**What did you expect?**\n\n\n**Steps to reproduce**\n\n1. \n\n\
-         ---\nNimbra {nimbra} · macOS {macos}\n"
+         ---\nNimbra {nimbra} · {system} {version}\n"
     );
     let mut url = url::Url::parse(NEW_ISSUE).expect("a valid address");
     url.query_pairs_mut().append_pair("body", &body);
@@ -18,7 +22,11 @@ pub fn report_problem_url(nimbra: &str, macos: &str) -> String {
 
 /// Help › Report a Problem…: opens a new issue in the browser.
 pub fn report_problem(cx: &mut gpui::App) {
-    let url = report_problem_url(env!("CARGO_PKG_VERSION"), &crate::usage::macos_version());
+    let url = report_problem_url(
+        env!("CARGO_PKG_VERSION"),
+        crate::usage::system_name(),
+        &crate::usage::system_version(),
+    );
     cx.open_url(&url);
 }
 
@@ -33,7 +41,7 @@ mod tests {
 
     #[test]
     fn a_report_opens_a_new_issue_with_the_versions() {
-        let url = url::Url::parse(&report_problem_url("0.1.8", "26")).unwrap();
+        let url = url::Url::parse(&report_problem_url("0.1.8", "macOS", "26")).unwrap();
         assert_eq!(url.host_str(), Some("github.com"));
         assert_eq!(url.path(), "/nimbra-mail/desktop/issues/new");
         let body = url
@@ -46,9 +54,9 @@ mod tests {
     }
 
     #[test]
-    fn an_unread_macos_version_says_so() {
-        let url = url::Url::parse(&report_problem_url("0.1.8", "")).unwrap();
+    fn an_unread_system_version_says_so() {
+        let url = url::Url::parse(&report_problem_url("0.1.8", "Windows", "")).unwrap();
         let body: String = url.query_pairs().map(|(_, v)| v.into_owned()).collect();
-        assert!(body.contains("macOS unknown"));
+        assert!(body.contains("Windows unknown"));
     }
 }

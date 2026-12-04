@@ -1,7 +1,9 @@
-//! Anonymous usage counts: how many Macs open Nimbra each day, and how often it is opened.
+//! Anonymous usage counts: how many computers open Nimbra each day, on which system, and how
+//! often it is opened.
 //!
-//! Each launch sends one event to PostHog (EU) with the app's version, the macOS version and
-//! whether this is the first launch on this Mac today. Nothing else: no ID that lasts beyond
+//! Each launch sends one event to PostHog (EU) with the app's version, the system and its
+//! major version (`os`: `macos` or `windows`; `os_version`: `26`, `11`), and whether this is
+//! the first launch on this computer today. Nothing else: no ID that lasts beyond
 //! the one event, no address, nothing about accounts or mail. The event's `distinct_id` is
 //! random every time and PostHog keeps no person profile for it, so two launches cannot be
 //! linked. Daily users are the launches marked `first_today`; opens are all of them.
@@ -33,7 +35,7 @@ pub fn opened(enabled: bool) {
         let Ok(distinct_id) = crate::mail::random_hex(16) else {
             return;
         };
-        let event = event(&key, &distinct_id, first_today, &macos_version());
+        let event = event(&key, &distinct_id, first_today, OS, &system_version());
         // Best effort: offline or refused, the launch is simply not counted.
         let _ = ureq::post(ENDPOINT)
             .timeout(Duration::from_secs(5))
@@ -41,9 +43,16 @@ pub fn opened(enabled: bool) {
     });
 }
 
-/// The event sent, and all of it.
-fn event(key: &str, distinct_id: &str, first_today: bool, macos: &str) -> serde_json::Value {
-    serde_json::json!({
+/// The event sent, and all of it. `macos_version` stays on Mac events, as before `os` was
+/// added, so older charts keep working.
+fn event(
+    key: &str,
+    distinct_id: &str,
+    first_today: bool,
+    os: &str,
+    os_version: &str,
+) -> serde_json::Value {
+    let mut event = serde_json::json!({
         "api_key": key,
         "event": "app_opened",
         "distinct_id": distinct_id,
@@ -52,9 +61,14 @@ fn event(key: &str, distinct_id: &str, first_today: bool, macos: &str) -> serde_
             "$geoip_disable": true,
             "first_today": first_today,
             "app_version": env!("CARGO_PKG_VERSION"),
-            "macos_version": macos,
+            "os": os,
+            "os_version": os_version,
         },
-    })
+    });
+    if os == "macos" {
+        event["properties"]["macos_version"] = os_version.into();
+    }
+    event
 }
 
 /// A run made for testing or screenshots, which should not count.
@@ -69,7 +83,7 @@ fn last_opened_path() -> Option<PathBuf> {
     crate::folders::data_file("last-opened")
 }
 
-/// Whether this is the first launch today on this Mac, noting today as seen.
+/// Whether this is the first launch today on this computer, noting today as seen.
 fn first_today() -> bool {
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let Some(path) = last_opened_path() else {
@@ -86,8 +100,27 @@ fn first_today() -> bool {
     true
 }
 
-/// The macOS major version ("26"), or empty when it cannot be read.
-pub fn macos_version() -> String {
+/// The system, as the events name it.
+#[cfg(target_os = "macos")]
+pub const OS: &str = "macos";
+#[cfg(target_os = "windows")]
+pub const OS: &str = "windows";
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub const OS: &str = "linux";
+
+/// The system as people name it, for reports: "macOS", "Windows".
+pub fn system_name() -> &'static str {
+    match OS {
+        "macos" => "macOS",
+        "windows" => "Windows",
+        _ => "Linux",
+    }
+}
+
+/// The system's major version ("26" on a Mac, "11" or "10" on Windows), or empty when it
+/// cannot be read.
+#[cfg(target_os = "macos")]
+pub fn system_version() -> String {
     std::process::Command::new("/usr/bin/sw_vers")
         .arg("-productVersion")
         .output()
@@ -97,27 +130,101 @@ pub fn macos_version() -> String {
         .unwrap_or_default()
 }
 
+/// Windows 11 still calls itself 10.0; its builds start at 22000.
+#[cfg(target_os = "windows")]
+pub fn system_version() -> String {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    use windows::core::w;
+
+    let mut text = [0u16; 32];
+    let mut size = std::mem::size_of_val(&text) as u32;
+    // SAFETY: the buffer and its size in bytes are passed together.
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+            w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if read.is_err() {
+        return String::new();
+    }
+    let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+    windows_major(&String::from_utf16_lossy(&text[..end]))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn system_version() -> String {
+    String::new()
+}
+
+/// "11" or "10" from a Windows build number.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn windows_major(build: &str) -> String {
+    match build.trim().parse::<u32>() {
+        Ok(build) if build >= 22000 => "11".into(),
+        Ok(_) => "10".into(),
+        Err(_) => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn the_event_carries_nothing_but_the_counts() {
-        let event = event("phc_test", "abc", true, "26");
-        let properties = event["properties"].as_object().unwrap();
-        let mut keys: Vec<&str> = properties.keys().map(String::as_str).collect();
-        keys.sort_unstable();
+        let keys = |event: &serde_json::Value| {
+            let mut keys: Vec<String> = event["properties"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .cloned()
+                .collect();
+            keys.sort_unstable();
+            keys
+        };
+        let mac = event("phc_test", "abc", true, "macos", "26");
         assert_eq!(
-            keys,
+            keys(&mac),
             [
                 "$geoip_disable",
                 "$process_person_profile",
                 "app_version",
                 "first_today",
-                "macos_version"
+                "macos_version",
+                "os",
+                "os_version"
             ]
         );
-        assert_eq!(event["properties"]["$process_person_profile"], false);
-        assert_eq!(event["event"], "app_opened");
+        assert_eq!(mac["properties"]["os"], "macos");
+        assert_eq!(mac["properties"]["macos_version"], "26");
+        assert_eq!(mac["properties"]["$process_person_profile"], false);
+        assert_eq!(mac["event"], "app_opened");
+        let pc = event("phc_test", "abc", true, "windows", "11");
+        assert_eq!(
+            keys(&pc),
+            [
+                "$geoip_disable",
+                "$process_person_profile",
+                "app_version",
+                "first_today",
+                "os",
+                "os_version"
+            ]
+        );
+        assert_eq!(pc["properties"]["os_version"], "11");
+    }
+
+    #[test]
+    fn windows_11_is_told_from_10_by_its_build() {
+        assert_eq!(windows_major("26100"), "11");
+        assert_eq!(windows_major("22000"), "11");
+        assert_eq!(windows_major("19045"), "10");
+        assert_eq!(windows_major("?"), "");
     }
 }
