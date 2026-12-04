@@ -285,6 +285,87 @@ index 361d8e114308323da8629fae93d257cc38147dba..cf62af34fbd6f5d23df810e1686330cf
          for runnable in self.main_receiver.drain() {
              runnable.run();
          }
+diff --git a/third_party/gpui/src/platform/windows/window.rs b/third_party/gpui/src/platform/windows/window.rs
+index e765fa1a22d54a645d094f0df3250f75c94387af..244d23ded20e882d9b91ebc1ac6cb5948cd599f1 100644
+--- a/third_party/gpui/src/platform/windows/window.rs
++++ b/third_party/gpui/src/platform/windows/window.rs
+@@ -19,6 +19,7 @@ use smallvec::SmallVec;
+ use windows::{
+     Win32::{
+         Foundation::*,
++        Graphics::Dwm::*,
+         Graphics::Gdi::*,
+         System::{Com::*, LibraryLoader::*, Ole::*, SystemServices::*},
+         UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
+@@ -377,6 +378,10 @@ impl WindowsWindow {
+             directx_devices,
+         } = creation_info;
+         register_window_class(icon);
++        // A pop-up holds no child window (a web view), so it keeps DirectComposition and
++        // with it a transparent background: without it, its clear corners draw black.
++        let disable_direct_composition =
++            disable_direct_composition && params.kind != WindowKind::PopUp;
+         let hide_title_bar = params
+             .titlebar
+             .as_ref()
+@@ -460,6 +465,9 @@ impl WindowsWindow {
+ 
+         register_drag_drop(&this)?;
+         configure_dwm_dark_mode(hwnd, appearance);
++        if params.kind == WindowKind::PopUp {
++            plain_pop_up(hwnd);
++        }
+         this.state.borrow_mut().border_offset.update(hwnd)?;
+         let placement = retrieve_window_placement(
+             hwnd,
+@@ -763,6 +771,11 @@ impl PlatformWindow for WindowsWindow {
+                 // ACCENT_DISABLED
+                 set_window_composition_attribute(hwnd, None, 0);
+             }
++            // A pop-up drawn through DirectComposition is see-through where it draws
++            // nothing already; an accent would tint all of it pale.
++            WindowBackgroundAppearance::Transparent if is_plain_pop_up(hwnd) => {
++                set_window_composition_attribute(hwnd, None, 0);
++            }
+             WindowBackgroundAppearance::Transparent => {
+                 // Use ACCENT_ENABLE_TRANSPARENTGRADIENT for transparent background
+                 set_window_composition_attribute(hwnd, None, 2);
+@@ -1316,6 +1329,35 @@ fn retrieve_window_placement(
+     Ok(placement)
+ }
+ 
++/// A pop-up draws its own corners and shadow: Windows 11 must not round it or put its
++/// frame's shadow around the whole window (the clear margin the pop-up keeps for its own).
++fn plain_pop_up(hwnd: HWND) {
++    let corners = DWMWCP_DONOTROUND;
++    let no_frame = DWMNCRP_DISABLED;
++    unsafe {
++        DwmSetWindowAttribute(
++            hwnd,
++            DWMWA_WINDOW_CORNER_PREFERENCE,
++            &corners as *const _ as _,
++            std::mem::size_of_val(&corners) as u32,
++        )
++        .log_err();
++        DwmSetWindowAttribute(
++            hwnd,
++            DWMWA_NCRENDERING_POLICY,
++            &no_frame as *const _ as _,
++            std::mem::size_of_val(&no_frame) as u32,
++        )
++        .log_err();
++    }
++}
++
++/// A pop-up drawn through DirectComposition (`WS_EX_NOREDIRECTIONBITMAP`).
++fn is_plain_pop_up(hwnd: HWND) -> bool {
++    let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
++    style & WS_EX_TOOLWINDOW.0 != 0 && style & WS_EX_NOREDIRECTIONBITMAP.0 != 0
++}
++
+ fn set_window_composition_attribute(hwnd: HWND, color: Option<Color>, state: u32) {
+     let mut version = unsafe { std::mem::zeroed() };
+     let status = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };
 diff --git a/third_party/gpui/src/text_system.rs b/third_party/gpui/src/text_system.rs
 index 85a3133ca6c9e559c1cae76f595426d702bfd3f3..7505b579a697c231a7f79cdffc6af791fda27c10 100644
 --- a/third_party/gpui/src/text_system.rs
