@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+- **iCloud accounts load their mail instead of saying "You're offline".** A message with no transfer encoding, which iCloud describes in a way Nimbra's mail parser turned down, stopped the whole first download, and Nimbra called that being offline. Those messages now read as plain text, and a mail server that ends the connection says so by name in place of "You're offline" (nimbra-core 0.1.25).
+
 ### Changed
+- **iCloud asks for an app-specific password.** When iCloud turns a password down, Nimbra says it needs an app-specific password, not your Apple Account password, with **Make an app-specific password**, which opens account.apple.com.
 - **Signing out of a Google account ends Nimbra's access at Google.** Signing out or removing a Gmail account now revokes its sign-in at Google before deleting it from this Mac, so Nimbra leaves the Third-party apps list in your Google Account. The same Google account in Nimbra on another Mac has to sign in again.
 
 ## [0.1.26] - 2026-12-04

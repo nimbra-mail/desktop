@@ -3458,8 +3458,7 @@ dependencies = [
 [[package]]
 name = "imap-proto"
 version = "0.16.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25f6af35c6a517aea5c72314abe90134980d2ae6a763809b50c208b3e429d71f"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.25#3cf671f85b5ff144c2286c0303969d8c11bac410"
 dependencies = [
  "nom 7.1.3",
 ]
@@ -4207,8 +4206,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.24"
-source = "git+https://github.com/nimbra-mail/core?rev=43e37abde5f5248b2ec7b63b697a6c9478cd3f17#43e37abde5f5248b2ec7b63b697a6c9478cd3f17"
+version = "0.1.25"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.25#3cf671f85b5ff144c2286c0303969d8c11bac410"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
