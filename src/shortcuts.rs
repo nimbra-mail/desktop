@@ -1293,7 +1293,7 @@ mod tests {
             .collect();
         let mut bound = bound;
         bound.sort();
-        let mut expected: Vec<_> = before.into_iter().map(|(k, _, a)| (k, a)).collect();
+        let mut expected = before;
         // The composer's keys also leave the editor alone, whose page reports them itself.
         for key in [
             "cmd-enter",
@@ -1307,8 +1307,16 @@ mod tests {
             "cmd-shift-enter",
             "ctrl-shift-enter",
         ] {
-            expected.push((spelled(key), "zed::NoAction".to_string()));
+            expected.push((
+                spelled(key),
+                Some(EDITOR.to_string()),
+                "zed::NoAction".to_string(),
+            ));
         }
+        // Bound once each (`unique`): off a Mac ⌘ is Ctrl, so a ⌘ key and its ⌃ twin are one.
+        expected.sort();
+        expected.dedup();
+        let mut expected: Vec<_> = expected.into_iter().map(|(k, _, a)| (k, a)).collect();
         expected.sort();
         assert_eq!(bound, expected);
     }
