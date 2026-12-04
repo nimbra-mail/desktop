@@ -4,7 +4,8 @@ name: Windows
 # its installer (Nimbra-Setup-<version>.exe).
 #
 # On a release tag (vX.Y.Z), the `publish` job also attaches the installer to that GitHub
-# Release with latest-windows.json, the feed Windows builds update from: the version, the
+# Release (and a copy named Nimbra-Setup.exe, and its checksums in SHA256SUMS.txt) with
+# latest-windows.json, the feed Windows builds update from: the version, the
 # installer's address and SHA-256, and an Ed25519 signature of both made with the
 # NIMBRA_WINDOWS_UPDATE_KEY secret (src/update_windows.rs checks it with the public key).
 # Only that job sees the key; the build, which runs the crates' build scripts, never does.
@@ -165,8 +166,18 @@ jobs:
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
             sleep 30
           done
-          gh release upload "$TAG" "setup/Nimbra-Setup-${TAG#v}.exe" latest-windows.json \
-            -R "$GITHUB_REPOSITORY" --clobber
+          version="${TAG#v}"
+          # A copy with a fixed name, so releases/latest/download/Nimbra-Setup.exe (the
+          # website's download) always finds the newest, as Nimbra.dmg does for the Mac.
+          cp "setup/Nimbra-Setup-$version.exe" setup/Nimbra-Setup.exe
+          # The release's checksums: the DMGs' from scripts/release, then the installers'.
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D sums
+          # Lines from an earlier run of this job go first, so a re-run doesn't repeat them.
+          awk '!/Nimbra-Setup/' sums/SHA256SUMS.txt > sums/kept.txt
+          (cd setup && sha256sum "Nimbra-Setup-$version.exe" Nimbra-Setup.exe) >> sums/kept.txt
+          mv sums/kept.txt sums/SHA256SUMS.txt
+          gh release upload "$TAG" "setup/Nimbra-Setup-$version.exe" setup/Nimbra-Setup.exe \
+            latest-windows.json sums/SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
 
   sign:
     name: Sign for Windows

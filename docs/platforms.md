@@ -137,7 +137,9 @@ read through `releases/latest/download/`. The Mac's `latest.json` and its feed o
 nimbra.me are unchanged.
 
 - On a release tag, the `publish` job in `.github/workflows/windows.yml` attaches
-  `Nimbra-Setup-<version>.exe` and `latest-windows.json` to the release. The manifest holds
+  `Nimbra-Setup-<version>.exe`, a copy named `Nimbra-Setup.exe` (the website's download,
+  through `releases/latest/download/`) and `latest-windows.json` to the release, and adds
+  both installers to its `SHA256SUMS.txt`. The manifest holds
   the version, the installer's address and SHA-256, and an Ed25519 signature of
   `nimbra-windows-update\nversion=<version>\nsha256=<sha256>\n`. The job waits for
   `scripts/release` to make the release first. The tag only builds once this workflow is
