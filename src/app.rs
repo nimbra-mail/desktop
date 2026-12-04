@@ -2441,6 +2441,8 @@ impl Nimbra {
     fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         // Offline is a state, not an error: keep showing what is here, and catch up later.
         if error.is::<mail::Offline>() {
+            // What lay under it (a server that hung up, a timeout): "offline" alone hides it.
+            eprintln!("nimbra: {error:#}");
             if self.mails.is_empty() && !matches!(self.status, Status::Ready) {
                 self.status = Status::Failed(error.to_string().into());
             }

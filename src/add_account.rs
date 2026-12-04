@@ -1256,6 +1256,9 @@ fn use_app_password(provider: AppPasswordProvider) -> &'static str {
         AppPasswordProvider::Aol => {
             "AOL takes only an app password here, not your AOL password. Make one in AOL’s Account security settings and paste it in."
         }
+        AppPasswordProvider::Apple => {
+            "iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in."
+        }
     }
 }
 
@@ -1265,6 +1268,7 @@ fn app_password_help(provider: AppPasswordProvider) -> String {
         AppPasswordProvider::Google => "gmail",
         AppPasswordProvider::Yahoo => "yahoo",
         AppPasswordProvider::Aol => "aol",
+        AppPasswordProvider::Apple => "icloud",
     };
     format!("{APP_PASSWORD_HELP}#{part}")
 }
@@ -1274,11 +1278,15 @@ const APP_PASSWORD_HELP: &str = "https://nimbra.me/help/app-passwords";
 /// Google's own page for making an app password (it needs 2-Step Verification on).
 const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
 
-/// What the button for `provider`'s app password says, and where it goes: Google's own
-/// page for Google; for the others, whose pages move, the help page at their part.
+/// Apple's account page, where Sign-In and Security has App-Specific Passwords.
+const APPLE_ACCOUNT: &str = "https://account.apple.com";
+
+/// What the button for `provider`'s app password says, and where it goes: Google's and
+/// Apple's own pages; for the others, whose pages move, the help page at their part.
 fn app_password_action(provider: AppPasswordProvider) -> (&'static str, String) {
     match provider {
         AppPasswordProvider::Google => ("Make an app password", GOOGLE_APP_PASSWORDS.into()),
+        AppPasswordProvider::Apple => ("Make an app-specific password", APPLE_ACCOUNT.into()),
         AppPasswordProvider::Yahoo | AppPasswordProvider::Aol => {
             ("Step by step", app_password_help(provider))
         }
@@ -2164,6 +2172,18 @@ mod tests {
     }
 
     #[test]
+    fn icloud_says_to_make_an_app_specific_password() {
+        for error in wants_app_password(AppPasswordProvider::Apple, "Authentication Failed") {
+            assert!(refused(&error));
+            assert_eq!(app_password(&error), Some(AppPasswordProvider::Apple));
+            assert_eq!(
+                explain(&error, "incoming (IMAP)", false),
+                "iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in."
+            );
+        }
+    }
+
+    #[test]
     fn the_help_opens_at_the_providers_part() {
         assert_eq!(
             app_password_help(AppPasswordProvider::Google),
@@ -2180,11 +2200,19 @@ mod tests {
     }
 
     #[test]
-    fn googles_button_goes_to_its_page_and_the_others_to_the_steps() {
+    fn googles_and_apples_buttons_go_to_their_pages_and_the_others_to_the_steps() {
         assert_eq!(
             app_password_action(AppPasswordProvider::Google),
             ("Make an app password", GOOGLE_APP_PASSWORDS.to_string())
         );
+        assert_eq!(
+            app_password_action(AppPasswordProvider::Apple),
+            (
+                "Make an app-specific password",
+                "https://account.apple.com".to_string()
+            )
+        );
+        assert!(use_app_password(AppPasswordProvider::Apple).contains("app-specific password"));
         assert_eq!(
             app_password_action(AppPasswordProvider::Yahoo),
             (
