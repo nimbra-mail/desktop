@@ -781,54 +781,22 @@ impl Nimbra {
         let Some(sheet) = &self.account_sheet else {
             return Vec::new();
         };
-        let section = |title: &str, body: AnyElement| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(dp(8.))
-                .child(
-                    div()
-                        .pl(dp(4.))
-                        .child(overline(title.to_uppercase(), t.text3)),
-                )
-                .child(body)
-                .into_any_element()
-        };
         if sheet.choosing {
-            let cancel = div()
+            // Settings' page title says what it is, and its back link leaves it.
+            let private = div()
                 .flex()
                 .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(dp(6.))
-                        .pl(dp(4.))
-                        .child(icon("lock", 12., t.text3))
-                        .child(meta("Private by default.".to_string(), t.text3)),
-                )
-                .child(
-                    button(t, ButtonKind::Ghost, "Cancel", None)
-                        .id("account-cancel")
-                        .press_soft()
-                        .on_click(cx.listener(|this, _, _, cx| this.close_account_sheet(cx))),
-                );
+                .gap(dp(6.))
+                .pl(dp(4.))
+                .child(icon("lock", 12., t.text3))
+                .child(meta("Private by default.".to_string(), t.text3));
             return vec![
-                section(
-                    "Add account",
-                    self.account_choice_cards(t, t.raised, cx)
-                        .into_any_element(),
-                ),
-                cancel.into_any_element(),
+                self.account_choice_cards(t, t.raised, cx)
+                    .into_any_element(),
+                private.into_any_element(),
             ];
         }
-        vec![section(
-            if sheet.gmail {
-                "Gmail"
-            } else {
-                "Another address"
-            },
+        vec![
             div()
                 .flex()
                 .flex_col()
@@ -842,7 +810,28 @@ impl Nimbra {
                 .child(self.account_fields(t, cx))
                 .children(self.google_sign_in_link(t, cx))
                 .into_any_element(),
-        )]
+        ]
+    }
+
+    /// The Settings page the form is on, while it is there: the back link's label (the
+    /// page it goes back to) and the page's title.
+    pub(super) fn account_settings_title(&self) -> Option<(&'static str, &'static str)> {
+        let sheet = self.account_sheet.as_ref().filter(|s| s.in_settings)?;
+        Some(match () {
+            _ if sheet.choosing => ("Accounts", "Add account"),
+            _ if sheet.gmail => ("Add account", "Gmail"),
+            _ => ("Add account", "Another address"),
+        })
+    }
+
+    /// Back from the Settings page the form is on (its back link, or Escape): from a form
+    /// to the providers, and from the providers out to the accounts.
+    pub(super) fn account_settings_back(&mut self, cx: &mut Context<Self>) {
+        match &self.account_sheet {
+            Some(sheet) if sheet.in_settings && !sheet.choosing => self.back_to_account_choices(cx),
+            Some(sheet) if sheet.in_settings => self.close_account_sheet(cx),
+            _ => {}
+        }
     }
 
     /// Email, password, the servers when they are shown, what is happening, and the
@@ -1057,7 +1046,8 @@ impl Nimbra {
                             .flex()
                             .justify_end()
                             .gap(dp(8.))
-                            .child(
+                            // In Settings, the page's back link goes back instead.
+                            .children((asking_again || !sheet.in_settings).then(|| {
                                 if asking_again {
                                     button(t, ButtonKind::Ghost, "Cancel", None)
                                         .id("account-cancel")
@@ -1072,8 +1062,8 @@ impl Nimbra {
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.back_to_account_choices(cx)
                                         }))
-                                },
-                            )
+                                }
+                            }))
                             .child(if sheet.busy {
                                 // Dimmed, with no hover or press, until the check is done.
                                 button(t, ButtonKind::Primary, "Checking…", Some("↵"))

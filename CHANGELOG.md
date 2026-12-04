@@ -7,6 +7,7 @@
 
 ### Changed
 - **A clearer way to add Gmail while Google reviews Nimbra.** The Gmail form says why it takes an app password in a callout, with **Make an app password**, which opens Google's own page for one, and **Step by step** for the help. A password Google, Yahoo or AOL turns down for wanting an app password shows the same kind of button. **Use Google sign-in** sits apart under a line, and the Microsoft and Google cards say what they do in one line.
+- **Adding an account in Settings reads like its other pages.** **Settings › Accounts › Add account** has its own title and a back link (**‹ Accounts**, then **‹ Add account** on the Gmail and Another address forms), as Blocked senders does, in place of the headings and the Cancel and Back buttons. Escape goes back a step.
 
 ## [0.1.25] - 2026-12-03
 

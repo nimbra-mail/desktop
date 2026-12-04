@@ -836,7 +836,12 @@ impl Render for SettingsWindow {
             Tab::About => self.about(&t, cx),
         };
         let hover = t.hover;
-        let subpage = tab == Tab::Privacy && self.blocked_page;
+        // A page under the section: the back link's label and the page's title.
+        let subpage = match tab {
+            Tab::Privacy if self.blocked_page => Some((tab.label(), "Blocked senders")),
+            Tab::Accounts => self.owner.read(cx).account_settings_title(),
+            _ => None,
+        };
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
@@ -851,17 +856,8 @@ impl Render for SettingsWindow {
                 }
             }))
             .child(div().absolute().track_focus(&self.record_focus))
-            // Escape leaves the Add account form, as Cancel does.
-            .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
-                // Escape goes Back from Blocked senders, as Back does.
-                this.blocked_page = false;
-                this.owner.update(cx, |n, cx| {
-                    if n.account_sheet.as_ref().is_some_and(|s| s.in_settings) {
-                        n.close_account_sheet(cx);
-                    }
-                });
-                cx.notify();
-            }))
+            // Escape goes back from a page, as its back link does.
+            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.page_back(cx)))
             .relative()
             .flex()
             .size_full()
@@ -944,7 +940,7 @@ impl Render for SettingsWindow {
                                 // with two lines ran into the gap under it).
                                 _ => d.w(dp(pane.min(680.))).pt(dp(44.)).pb(dp(40.)),
                             })
-                            .when(subpage, |d| {
+                            .when_some(subpage, |d, (back, _)| {
                                 d.child(
                                     div()
                                         .id("settings-back")
@@ -957,20 +953,13 @@ impl Render for SettingsWindow {
                                         .text_color(t.text2)
                                         .hover(|s| s.text_color(t.text))
                                         .child(icon("back", 14., t.text2))
-                                        .child(tab.label())
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.blocked_page = false;
-                                            cx.notify();
-                                        })),
+                                        .child(back)
+                                        .on_click(cx.listener(|this, _, _, cx| this.page_back(cx))),
                                 )
                             })
                             .when(tab != Tab::About, |d| {
                                 d.child(serif(
-                                    if subpage {
-                                        "Blocked senders"
-                                    } else {
-                                        tab.label()
-                                    },
+                                    subpage.map_or(tab.label(), |(_, title)| title),
                                     34.,
                                     t.text,
                                 ))
@@ -1455,6 +1444,14 @@ impl SettingsWindow {
             .h(dp(MAIL_APP_CONTROL))
             .child(control);
         row(t, "Default mail app", "", control)
+    }
+
+    /// Back from a page under a section (its back link, or Escape): from Blocked senders
+    /// to Privacy & Security, and a step back through Add account.
+    fn page_back(&mut self, cx: &mut Context<Self>) {
+        self.blocked_page = false;
+        self.owner.update(cx, |n, cx| n.account_settings_back(cx));
+        cx.notify();
     }
 
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
