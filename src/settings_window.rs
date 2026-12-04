@@ -1377,17 +1377,19 @@ impl SettingsWindow {
             t,
             "auto-update",
             "Update automatically",
-            "Checks nimbra.me for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.",
+            UPDATE_DETAIL,
             updating,
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login and updating are the Mac app's for now: elsewhere neither shows.
-        let mut rows = if cfg!(target_os = "macos") {
-            vec![login_row, every_row, update_row]
-        } else {
-            vec![every_row]
-        };
+        // Opening at login is the Mac app's for now; updating is the Mac's and Windows'.
+        let mut rows = vec![every_row];
+        if cfg!(target_os = "macos") {
+            rows.insert(0, login_row);
+        }
+        if cfg!(any(target_os = "macos", target_os = "windows")) {
+            rows.push(update_row);
+        }
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
         }
@@ -4723,6 +4725,13 @@ impl SettingsWindow {
         ]
     }
 }
+
+/// What Settings › General says the update check does: where it looks differs (the Mac's
+/// feed is on nimbra.me, Windows' on Nimbra's GitHub releases, `update.rs`).
+#[cfg(not(target_os = "windows"))]
+const UPDATE_DETAIL: &str = "Checks nimbra.me for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.";
+#[cfg(target_os = "windows")]
+const UPDATE_DETAIL: &str = "Checks Nimbra's releases on GitHub for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.";
 
 /// Nimbra's site and its policies, linked from About.
 const HOMEPAGE: &str = "https://nimbra.me";
