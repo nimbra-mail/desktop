@@ -21,7 +21,8 @@ jobs:
     defaults:
       run:
         working-directory: desktop
-        shell: bash
+        # PowerShell: in Git Bash, Git's own /usr/bin/link comes before MSVC's link.exe.
+        shell: pwsh
     steps:
       # The files as they are in the repo (LF): patches/gpui.patch applies to the crate's
       # LF sources, and would not with the runner's default CRLF checkout.
@@ -34,6 +35,7 @@ jobs:
       # Cargo builds gpui from third_party/gpui: gpui 0.2.2 from crates.io plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
+        shell: bash
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
