@@ -31,7 +31,13 @@ pub fn set_badge(count: u32) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// On the taskbar button (`taskbar`).
+#[cfg(target_os = "windows")]
+pub fn set_badge(count: u32) {
+    crate::taskbar::set_badge(count);
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn set_badge(_count: u32) {}
 
 /// Whether the Mac is set to reduce motion (System Settings › Accessibility), as last

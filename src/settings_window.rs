@@ -3858,7 +3858,11 @@ impl SettingsWindow {
             n.settings.notification_pictures,
         );
         // Said only when macOS is the reason nothing shows (read again on activation).
-        const BLOCKED: &str = "Turned off for Nimbra in System Settings › Notifications.";
+        const BLOCKED: &str = if cfg!(target_os = "windows") {
+            "Turned off for Nimbra in Settings › System › Notifications."
+        } else {
+            "Turned off for Nimbra in System Settings › Notifications."
+        };
         let notify_row = self.toggle(
             t,
             "notify",

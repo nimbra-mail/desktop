@@ -43,7 +43,9 @@ then add a CI job like `.github/workflows/windows.yml`.
 | Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | none: the app's own reader |
 | Message editor | `src/editor.rs` | WKWebView | WebView2 | none |
 | System events (links, wake, appearance) | `src/integration.rs` | AppKit | not yet | none |
-| Notifications, badge, open at login | `src/notify.rs`, `src/system.rs` | UserNotifications, Dock | not yet | none |
+| Notifications | `src/notify.rs`, `src/notify_windows.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | none |
+| Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs` | the Dock's badge | a red count over the taskbar button | none |
+| Open at login | `src/system.rs` | Login Items | not yet | none |
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
 | Updates | `src/update.rs` | the app's own updater | not yet (skipped) | none |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
@@ -72,6 +74,26 @@ then add a CI job like `.github/workflows/windows.yml`.
 | Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) |
 | Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins |
 | Its process going | reported, the view is made again | the same |
+
+## Notifications on Windows
+
+`src/notify_windows.rs` gives a toast what the Mac's banner has: the sender and subject, the
+sender's picture in a circle, Archive and Mark as Read, one per thread (shown again, it
+replaces the one before), grouped by account, taken away when the thread is read or
+archived in Nimbra, and Nimbra's own chime.
+
+- Nimbra names itself to Windows at start, for this user (`HKCU`): its toasts' name and
+  icon under the id `com.riangle.nimbra` (the Start menu shortcut carries the same id),
+  and the `nimbra:` link a toast opens. The installer takes both away on uninstall.
+- A click opens that link. Windows starts `nimbra.exe` with it; a second Nimbra hands it
+  to the running one through a message-only window and ends. The link carries a random key
+  kept in `%APPDATA%\Nimbra\notification-key`, and a link without it only brings Nimbra
+  forward, so a web page opening `nimbra:` links can't archive anything.
+- Windows plays only its own sounds for an app outside the Store, so the toast is silent
+  and Nimbra plays `assets/sounds/mail.wav` itself, unless Windows is in Do not disturb, a
+  presentation or a full-screen game.
+- Settings › Notifications says when Windows has turned Nimbra's toasts off (Settings ›
+  System › Notifications).
 
 ## Building and testing on Windows
 

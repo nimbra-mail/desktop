@@ -166,7 +166,35 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// On Windows only showing is asked for (closing the window quits): restored if minimized
+/// and brought to the front, as after a click on a notification.
+#[cfg(target_os = "windows")]
+pub fn set_visible(window: &gpui::Window, visible: bool) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    };
+    if !visible {
+        return;
+    }
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = HWND(handle.hwnd.get() as *mut _);
+    // SAFETY: the live window's own handle, on the main thread.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn set_visible(_window: &gpui::Window, _visible: bool) {}
 
 /// Sets a window's opacity (0 to 1) as a whole. A window at 0 is still drawn and laid out,

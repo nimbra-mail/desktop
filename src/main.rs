@@ -44,6 +44,8 @@ mod system;
 )]
 mod system_contacts;
 mod tally;
+#[cfg(target_os = "windows")]
+mod taskbar;
 mod theme;
 mod toast;
 mod tooltip;

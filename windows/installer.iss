@@ -58,8 +58,15 @@ Source: "{#SourceDir}\nimbra.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 
 [Icons]
-Name: "{autoprograms}\Nimbra"; Filename: "{app}\nimbra.exe"
-Name: "{autodesktop}\Nimbra"; Filename: "{app}\nimbra.exe"; Tasks: desktopicon
+; The id Windows knows Nimbra's toasts and taskbar button by (src/notify_windows.rs).
+Name: "{autoprograms}\Nimbra"; Filename: "{app}\nimbra.exe"; AppUserModelID: "com.riangle.nimbra"
+Name: "{autodesktop}\Nimbra"; Filename: "{app}\nimbra.exe"; AppUserModelID: "com.riangle.nimbra"; Tasks: desktopicon
+
+[Registry]
+; Nimbra writes these itself at start (its toasts' name and icon, and the nimbra: link a
+; toast opens); listed here so uninstalling takes them away.
+Root: HKCU; Subkey: "Software\Classes\nimbra"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\com.riangle.nimbra"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NeedsWebView2; Flags: waituntilterminated

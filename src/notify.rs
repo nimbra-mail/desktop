@@ -1,6 +1,7 @@
 //! System notifications for new mail.
 //!
-//! macOS only for now, through the UserNotifications framework. That framework needs a
+//! On a Mac through the UserNotifications framework; on Windows as toasts
+//! (`notify_windows.rs`), which look and act the same. The Mac's framework needs a
 //! real app bundle (it identifies the app by its bundle id), so nothing happens when the
 //! bare binary is run with `cargo run`. Banners show whether or not Nimbra is the front app
 //! (see `show_while_active`).
@@ -9,9 +10,20 @@
 //! account shown). Each account's are grouped together; a thread's has Archive and Mark as
 //! Read; answers reach the app as `integration::Event::Notification`.
 
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
 use crate::integration::NoteAction;
+
+#[cfg(target_os = "windows")]
+#[path = "notify_windows.rs"]
+mod toasts;
+#[cfg(target_os = "windows")]
+use toasts::read_settings;
+#[cfg(target_os = "windows")]
+pub use toasts::{
+    forward, launch_link, preview_sound, request_permission, show_from, show_while_active,
+    welcome_sound, withdraw,
+};
 
 /// What a notification is about. `thread` is "more" for the summary of several.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,11 +53,13 @@ fn about(id: &str) -> Option<About> {
     )
 }
 
-/// The ids a thread's notification may have been shown under.
+/// The ids a thread's notification may have been shown under (on a Mac).
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 fn ids_of(account: &str, thread: &str) -> [String; 2] {
     [format!("acct:{account}:{thread}"), thread.to_string()]
 }
 
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 const CATEGORY: &str = "thread";
 const ARCHIVE: &str = "archive";
 const MARK_READ: &str = "read";
@@ -187,7 +201,7 @@ fn read_settings(log: bool) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn read_settings(_log: bool) {}
 
 /// Lets banners appear while Nimbra is the front app too (by default macOS drops a
@@ -404,10 +418,10 @@ fn play(name: &str) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn preview_sound() {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn welcome_sound() {}
 
 /// The sound every mail notification plays: a file in the app's Resources (macOS takes
@@ -456,7 +470,10 @@ pub fn show(id: &str, title: &str, body: &str, sound: bool) {
 
 /// Who a new mail is from, for its notification.
 pub struct Sender<'a> {
+    /// The Mac shows the sender as a person (`from_sender`); a toast has the title for it.
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub name: &'a str,
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub address: &'a str,
     /// Their picture: PNG, JPEG or GIF bytes.
     pub picture: Option<&'a [u8]>,
@@ -704,16 +721,16 @@ pub fn withdraw(account: &str, thread: &str) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn request_permission() {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn show_while_active() {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn withdraw(_account: &str, _thread: &str) {}
 
 #[cfg(test)]

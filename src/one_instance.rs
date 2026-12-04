@@ -1,7 +1,8 @@
 //! One Nimbra at a time for each user. Two copies would open the same encrypted stores and
 //! settings at once. A Mac never starts a second copy of an app (Launch Services brings
 //! the running one forward). On Windows a second launch (the Start menu, a shortcut) would,
-//! so it brings the running one's window forward and ends.
+//! so it brings the running one's window forward and ends, handing it the link it was
+//! started with (a click on a notification) if it was.
 
 /// Whether this is the only Nimbra running for this user. When it is not, the running one
 /// has been brought forward and this one should end without opening anything.
@@ -28,7 +29,10 @@ mod platform {
             // The only one, or cannot tell: better to run than to refuse to start.
             return true;
         }
-        bring_forward();
+        let handed = crate::notify::launch_link().is_some_and(|link| crate::notify::forward(&link));
+        if !handed {
+            bring_forward();
+        }
         false
     }
 
