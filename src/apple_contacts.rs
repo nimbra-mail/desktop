@@ -47,6 +47,10 @@ pub(super) enum Fix {
     OpenSettings,
 }
 
+/// Whether this system has Apple Contacts. Elsewhere Settings says nothing about it: no
+/// Contacts section, no source in Profile Pictures, no mention when mail is cleared.
+pub(super) const ON_THIS_SYSTEM: bool = cfg!(target_os = "macos");
+
 /// What the Apple Contacts row in Settings › Privacy & Security shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {

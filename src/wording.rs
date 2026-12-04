@@ -2,7 +2,7 @@
 //! the parts that would be wrong: the device, where secrets are kept, and ⌘.
 
 /// `text` as it reads on this system: unchanged on a Mac; elsewhere "this Mac" is "this PC",
-/// the Keychain is Windows Credential Manager, and ⌘ is Ctrl.
+/// the Keychain is Windows Credential Manager, macOS is Windows, and ⌘ is Ctrl.
 pub fn local(text: &str) -> String {
     if cfg!(target_os = "macos") {
         return text.to_string();
@@ -11,12 +11,24 @@ pub fn local(text: &str) -> String {
         .replace("in your Keychain", "in Windows Credential Manager")
         .replace("in the Keychain", "in Credential Manager")
         .replace("this Mac", "this PC")
+        .replace("macOS versions", "Windows versions")
         .replace('⌘', "Ctrl+")
 }
 
 #[cfg(test)]
 mod tests {
     use super::local;
+
+    #[test]
+    fn names_the_system_in_the_usage_counts() {
+        let line = "one count with the app and macOS versions";
+        let want = if cfg!(target_os = "macos") {
+            line
+        } else {
+            "one count with the app and Windows versions"
+        };
+        assert_eq!(local(line), want);
+    }
 
     #[test]
     fn reads_as_this_system() {

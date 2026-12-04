@@ -2188,7 +2188,7 @@ impl SettingsWindow {
     /// give photos (on in Privacy & Security, and allowed); hidden, it keeps its place.
     fn profile_pictures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let sources = self.owner.read(cx).settings.avatar_sources.clone();
-        let apple = self.owner.read(cx).apple.wanted();
+        let apple = super::apple_contacts::ON_THIS_SYSTEM && self.owner.read(cx).apple.wanted();
         // Indexes stay those of the whole list, which a drop moves within.
         let shown: Vec<(
             usize,
@@ -3958,7 +3958,8 @@ impl SettingsWindow {
             return self.blocked_senders(t, cx);
         }
         let armed = self.is_armed("clear");
-        let clear_detail = if self.owner.read(cx).apple.on {
+        let clear_detail = if super::apple_contacts::ON_THIS_SYSTEM && self.owner.read(cx).apple.on
+        {
             "Your mail stays on the server and downloads again as needed. What Nimbra keeps \
              from Apple Contacts is deleted too, and Apple Contacts is turned off."
         } else {
@@ -3969,7 +3970,7 @@ impl SettingsWindow {
             t,
             "usage-counts",
             "Anonymous usage counts",
-            "Each launch sends one count with the app and macOS versions: no ID, no address, nothing about your mail. It tells us how many people use Nimbra.",
+            &crate::wording::local("Each launch sends one count with the app and macOS versions: no ID, no address, nothing about your mail. It tells us how many people use Nimbra."),
             counting,
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
@@ -4030,7 +4031,11 @@ impl SettingsWindow {
                 )
                 .into_any_element()
         };
-        let contacts = self.apple_contacts(t, cx);
+        let contacts = if super::apple_contacts::ON_THIS_SYSTEM {
+            self.apple_contacts(t, cx)
+        } else {
+            Vec::new()
+        };
         let mail_here = crate::wording::local("Mail on this Mac");
         let mut out = vec![group(
             t,
