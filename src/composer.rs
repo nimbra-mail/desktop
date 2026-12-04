@@ -4769,7 +4769,9 @@ impl Nimbra {
                                 .flex()
                                 .flex_col()
                                 .gap(dp(14.))
-                                .w(dp(410.))
+                                // At least this wide, and wider when the keys' labels need
+                                // it (Ctrl+Backspace on Windows is longer than ⌘⌫).
+                                .min_w(dp(410.))
                                 .p(dp(22.))
                                 .rounded(dp(16.))
                                 .bg(t.raised)
