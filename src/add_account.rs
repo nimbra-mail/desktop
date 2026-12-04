@@ -68,8 +68,10 @@ pub(super) struct AccountSheet {
     /// Waiting for Microsoft's sign-in in the browser (with `busy`).
     microsoft: bool,
     error: Option<Problem>,
-    /// The "How?" link next to an app-password message: a Tab stop.
+    /// The button that opens the page for making an app password: a Tab stop.
     how: FocusHandle,
+    /// The Gmail callout's "Step by step" link to the help page: a Tab stop after `how`.
+    steps: FocusHandle,
     /// Tells a finished check apart from one for an older attempt.
     attempt: u64,
     _subscriptions: Vec<gpui::Subscription>,
@@ -202,6 +204,7 @@ impl Nimbra {
             microsoft: false,
             error: None,
             how: cx.focus_handle(),
+            steps: cx.focus_handle(),
             attempt: 0,
             _subscriptions: subscriptions,
         });
@@ -227,8 +230,8 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Tab: the keyboard goes to the next field shown, then the "How?" link when there is
-    /// one (from the last, back to the first).
+    /// Tab: the keyboard goes to the next field shown, then the app-password links when
+    /// they are shown (from the last, back to the first).
     fn account_sheet_tab(&mut self, from: &FocusHandle, back: bool, cx: &mut Context<Self>) {
         let Some(sheet) = &mut self.account_sheet else {
             return;
@@ -247,7 +250,9 @@ impl Nimbra {
             .into_iter()
             .map(|input| input.read(cx).focus_handle(cx))
             .collect();
-        if sheet.app_password().is_some() || sheet.gmail {
+        if sheet.gmail {
+            order.extend([sheet.how.clone(), sheet.steps.clone()]);
+        } else if sheet.app_password().is_some() {
             order.push(sheet.how.clone());
         }
         let Some(at) = order.iter().position(|focus| focus == from) else {
@@ -1030,9 +1035,12 @@ impl Nimbra {
                             &error.text,
                             error
                                 .app_password
-                                // The Gmail form has How? under its title already.
+                                // The Gmail form has its callout under its title already.
                                 .filter(|_| !sheet.gmail)
-                                .map(|provider| how_link(t, provider, &sheet.how, cx)),
+                                .map(|provider| {
+                                    let (label, url) = app_password_action(provider);
+                                    link_button(t, "account-app-password", label, url, &sheet.how, cx)
+                                }),
                         ),
                         None => meta(
                             match () {
@@ -1121,7 +1129,7 @@ enum Checked {
 /// each server.
 /// A Google address with no password typed: Google's sign-in in the browser (`Ok`), or
 /// the password asked for. While that sign-in is closed to new accounts (`open`), it is
-/// Google's app password, with the How? link.
+/// Google's app password, with the button to make one.
 fn google_without_password(open: bool, set_up: bool) -> Result<(), Problem> {
     match (open, set_up) {
         (true, true) => Ok(()),
@@ -1206,25 +1214,65 @@ fn app_password_help(provider: AppPasswordProvider) -> String {
 
 const APP_PASSWORD_HELP: &str = "https://nimbra.me/help/app-passwords";
 
-/// "How?": a small framed button that opens the help page on making `provider`'s app
-/// password. A Tab stop, pressed with Space or Return.
-fn how_link(
+/// Google's own page for making an app password (it needs 2-Step Verification on).
+const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
+
+/// What the button for `provider`'s app password says, and where it goes: Google's own
+/// page for Google; for the others, whose pages move, the help page at their part.
+fn app_password_action(provider: AppPasswordProvider) -> (&'static str, String) {
+    match provider {
+        AppPasswordProvider::Google => ("Make an app password", GOOGLE_APP_PASSWORDS.into()),
+        AppPasswordProvider::Yahoo | AppPasswordProvider::Aol => {
+            ("Step by step", app_password_help(provider))
+        }
+    }
+}
+
+/// Makes `element` a link the keyboard reaches: a Tab stop in the sheet's order, opened
+/// with Space or Return, or a click, in the browser.
+fn as_link(
+    element: Stateful<Div>,
+    url: String,
+    focus: &FocusHandle,
+    cx: &mut Context<Nimbra>,
+) -> AnyElement {
+    let open = url.clone();
+    let (next, prev) = (focus.clone(), focus.clone());
+    element
+        .key_context("AccountLink")
+        .track_focus(focus)
+        .cursor_pointer()
+        .on_action(move |_: &LinkOpen, _, cx| cx.open_url(&open))
+        .on_action(
+            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
+        )
+        .on_action(
+            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
+        )
+        .on_click(move |_, _, cx| cx.open_url(&url))
+        .into_any_element()
+}
+
+/// A small framed button that opens `url` in the browser, with the arrow that says so.
+fn link_button(
     t: &Theme,
-    provider: AppPasswordProvider,
+    id: &'static str,
+    label: &'static str,
+    url: String,
     focus: &FocusHandle,
     cx: &mut Context<Nimbra>,
 ) -> AnyElement {
     let (lit, strong, accent) = (t.selected, t.border_strong, t.violet);
-    let url = app_password_help(provider);
-    let open = url.clone();
-    div()
-        .id("account-app-password-help")
-        .key_context("AccountLink")
-        .track_focus(focus)
+    let button = div()
+        .id(id)
+        .flex()
         .flex_none()
-        .px(dp(9.))
-        .py(dp(2.))
-        .rounded(dp(7.))
+        .items_center()
+        .gap(dp(5.))
+        .pl(dp(10.))
+        .pr(dp(8.))
+        .py(dp(4.))
+        .rounded(dp(8.))
         .bg(t.hover)
         .border_1()
         .border_color(strong)
@@ -1232,16 +1280,37 @@ fn how_link(
         .line_height(dp(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.text)
-        .cursor_pointer()
         .hover(move |s| s.bg(lit))
         .active(|s| s.opacity(0.72))
         .focus(move |s| s.border_color(accent))
-        .child("How?")
-        .on_action(move |_: &LinkOpen, _, cx| cx.open_url(&open))
-        .on_action(cx.listener(|this, _: &LinkNext, _, cx| this.account_link_tab(false, cx)))
-        .on_action(cx.listener(|this, _: &LinkPrev, _, cx| this.account_link_tab(true, cx)))
-        .on_click(move |_, _, cx| cx.open_url(&url))
-        .into_any_element()
+        .child(label)
+        .child(icon("external", 12., t.text2));
+    as_link(button, url, focus, cx)
+}
+
+/// A link in text, in the accent: underlined on hover and when the keyboard is on it.
+fn text_link(
+    t: &Theme,
+    id: &'static str,
+    label: &'static str,
+    url: String,
+    focus: &FocusHandle,
+    cx: &mut Context<Nimbra>,
+) -> AnyElement {
+    let bright = t.text;
+    let link = div()
+        .id(id)
+        .flex_none()
+        .px(dp(2.))
+        .rounded(dp(4.))
+        .text_size(dp(12.5))
+        .line_height(dp(18.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t.violet)
+        .hover(move |s| s.text_color(bright).underline())
+        .focus(move |s| s.text_color(bright).underline())
+        .child(label);
+    as_link(link, url, focus, cx)
 }
 
 /// Microsoft's four squares, each `square` wide.
@@ -1415,16 +1484,16 @@ fn provider_card(
 actions!(
     account_link,
     [
-        /// Tab on the Add account sheet's "How?" link: the first field.
+        /// Tab on one of the Add account sheet's links: the next stop.
         LinkNext,
         /// Shift-Tab on it: the field before.
         LinkPrev,
-        /// Space or Return on it: open the help page.
+        /// Space or Return on it: open its page.
         LinkOpen,
     ]
 );
 
-/// The keys of the Add account sheet's "How?" link, in its own context (the deepest, so
+/// The keys of the Add account sheet's links, in its own context (the deepest, so
 /// Space and Return open it rather than page the reader or send the form).
 pub(crate) fn link_bindings() -> Vec<gpui::KeyBinding> {
     let context = Some("AccountLink");
@@ -1443,8 +1512,8 @@ pub(crate) fn link_bindings() -> Vec<gpui::KeyBinding> {
     ]
 }
 
-/// What the sheet says went wrong, and whose app password it wants, if that is why (the
-/// "How?" link is shown with it).
+/// What the sheet says went wrong, and whose app password it wants, if that is why (a
+/// button to make one is shown with it).
 struct Problem {
     text: SharedString,
     app_password: Option<AppPasswordProvider>,
@@ -1684,47 +1753,44 @@ impl Nimbra {
         let Some(sheet) = &self.account_sheet else {
             return div();
         };
-        let cards = self
-            .account_choices()
-            .into_iter()
-            .map(|choice| {
-                let (title, detail, logo): (&str, &str, AnyElement) = match choice {
-                    Choice::Google => (
-                        "Google",
-                        if GOOGLE_SIGN_IN_FOR_NEW {
-                            "Gmail and Google Workspace. You sign in on Google’s page, in your browser."
-                        } else {
-                            "Gmail, with an app password from your Google Account."
-                        },
-                        gpui::img(GOOGLE_LOGO.clone())
-                            .size(dp(20.))
-                            .into_any_element(),
-                    ),
-                    Choice::Microsoft => (
-                        "Microsoft",
-                        "Outlook.com, Hotmail and Microsoft 365. You sign in on Microsoft’s page, in your browser.",
-                        microsoft_logo(9.).into_any_element(),
-                    ),
-                    Choice::Other => (
-                        "Another address",
-                        "Zoho, iCloud, Fastmail, Yahoo or your own domain. Nimbra finds the servers.",
-                        icon("mail", 19., t.violet).into_any_element(),
-                    ),
-                };
-                let working = choice == Choice::Microsoft && sheet.microsoft;
-                provider_card(
-                    t,
-                    fill,
-                    choice,
-                    title,
-                    detail,
-                    logo,
-                    working,
-                    sheet.busy && !working,
-                    &sheet.choices[choice.index()],
-                    cx,
-                )
-            });
+        let cards = self.account_choices().into_iter().map(|choice| {
+            let (title, detail, logo): (&str, &str, AnyElement) = match choice {
+                Choice::Google => (
+                    "Google",
+                    if GOOGLE_SIGN_IN_FOR_NEW {
+                        "Gmail and Google Workspace. Sign in on Google’s page."
+                    } else {
+                        "Gmail, with an app password from your Google Account."
+                    },
+                    gpui::img(GOOGLE_LOGO.clone())
+                        .size(dp(20.))
+                        .into_any_element(),
+                ),
+                Choice::Microsoft => (
+                    "Microsoft",
+                    "Outlook.com, Hotmail and Microsoft 365. Sign in on Microsoft’s page.",
+                    microsoft_logo(9.).into_any_element(),
+                ),
+                Choice::Other => (
+                    "Another address",
+                    "Zoho, iCloud, Fastmail, Yahoo or your own domain. Nimbra finds the servers.",
+                    icon("mail", 19., t.violet).into_any_element(),
+                ),
+            };
+            let working = choice == Choice::Microsoft && sheet.microsoft;
+            provider_card(
+                t,
+                fill,
+                choice,
+                title,
+                detail,
+                logo,
+                working,
+                sheet.busy && !working,
+                &sheet.choices[choice.index()],
+                cx,
+            )
+        });
         let below = match &sheet.error {
             Some(error) => Some(error_callout(t, &error.text, None)),
             None if sheet.microsoft => Some(
@@ -1745,7 +1811,8 @@ impl Nimbra {
     }
 
     /// What the form is for, under its title: another address's providers, or, for
-    /// Gmail, why it takes an app password, with How? (a Tab stop after the fields).
+    /// Gmail, a callout on why it takes an app password, with a button to Google's page
+    /// for one and a link to the steps (Tab stops after the fields).
     fn account_form_lede(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let Some(sheet) = &self.account_sheet else {
             return div().into_any_element();
@@ -1758,22 +1825,73 @@ impl Nimbra {
             )
             .into_any_element();
         }
+        let (title, body) = (
+            "Google is still reviewing Nimbra",
+            "Until then, add Gmail with an app password. It takes a minute and needs 2-Step Verification on.",
+        );
+        let (label, url) = app_password_action(AppPasswordProvider::Google);
         div()
             .flex()
             .items_start()
-            .gap(dp(6.))
+            .gap(dp(10.))
+            .px(dp(12.))
+            .py(dp(11.))
+            .rounded(dp(10.))
+            .bg(t.violet.opacity(0.1))
+            .border_1()
+            .border_color(t.violet.opacity(0.3))
+            .child(div().pt(dp(1.)).child(icon("key", 15., t.violet)))
             .child(
-                div().flex_1().min_w(dp(0.)).child(meta(
-                    "While Google reviews Nimbra, add Gmail with an app password. It takes a minute, and needs 2-Step Verification on."
-                        .to_string(),
-                    t.text3,
-                )),
+                div()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(dp(2.))
+                    .child(
+                        div()
+                            .text_size(dp(13.))
+                            .line_height(dp(18.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.text)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(dp(12.5))
+                            .line_height(dp(18.))
+                            .text_color(t.text2)
+                            .child(body),
+                    )
+                    .child(
+                        div()
+                            .mt(dp(8.))
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(dp(12.))
+                            .child(link_button(
+                                t,
+                                "account-app-password",
+                                label,
+                                url,
+                                &sheet.how,
+                                cx,
+                            ))
+                            .child(text_link(
+                                t,
+                                "account-app-password-help",
+                                "Step by step",
+                                app_password_help(AppPasswordProvider::Google),
+                                &sheet.steps,
+                                cx,
+                            )),
+                    ),
             )
-            .child(how_link(t, AppPasswordProvider::Google, &sheet.how, cx))
             .into_any_element()
     }
 
-    /// Under the Gmail form: Google's own sign-in, for an account that used it before
+    /// Under the Gmail form, past a line: Google's own sign-in, for an account that used it before
     /// (it takes no new place under Google's cap). Only where that sign-in is set up.
     fn google_sign_in_link(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let sheet = self.account_sheet.as_ref()?;
@@ -1782,10 +1900,14 @@ impl Nimbra {
         }
         let bright = t.text;
         Some(
+            // Over a hairline: another way in, apart from the form.
             div()
                 .flex()
                 .justify_center()
                 .gap(dp(4.))
+                .pt(dp(14.))
+                .border_t_1()
+                .border_color(t.border)
                 .text_size(dp(12.5))
                 .text_color(t.text3)
                 .child("Signed in with Google before?")
@@ -1802,18 +1924,10 @@ impl Nimbra {
                 .into_any_element(),
         )
     }
-
-    /// Tab (`back`: Shift-Tab) on the "How?" link.
-    fn account_link_tab(&mut self, back: bool, cx: &mut Context<Self>) {
-        let Some(from) = self.account_sheet.as_ref().map(|s| s.how.clone()) else {
-            return;
-        };
-        self.account_sheet_tab(&from, back, cx);
-    }
 }
 
 impl AccountSheet {
-    /// Whose app password the message shown asks for (the "How?" link is shown).
+    /// Whose app password the message shown asks for (its button is shown).
     fn app_password(&self) -> Option<AppPasswordProvider> {
         self.error.as_ref().and_then(|error| error.app_password)
     }
@@ -1993,7 +2107,7 @@ mod tests {
     }
 
     #[test]
-    fn how_opens_the_help_at_the_providers_part() {
+    fn the_help_opens_at_the_providers_part() {
         assert_eq!(
             app_password_help(AppPasswordProvider::Google),
             "https://nimbra.me/help/app-passwords#gmail"
@@ -2009,7 +2123,26 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_for_another_reason_has_no_how_link() {
+    fn googles_button_goes_to_its_page_and_the_others_to_the_steps() {
+        assert_eq!(
+            app_password_action(AppPasswordProvider::Google),
+            ("Make an app password", GOOGLE_APP_PASSWORDS.to_string())
+        );
+        assert_eq!(
+            app_password_action(AppPasswordProvider::Yahoo),
+            (
+                "Step by step",
+                app_password_help(AppPasswordProvider::Yahoo)
+            )
+        );
+        assert_eq!(
+            app_password_action(AppPasswordProvider::Aol),
+            ("Step by step", app_password_help(AppPasswordProvider::Aol))
+        );
+    }
+
+    #[test]
+    fn a_refusal_for_another_reason_has_no_app_password_button() {
         assert_eq!(app_password(&refusal("Invalid credentials")), None);
         assert_eq!(app_password(&anyhow::Error::from(mail::Offline)), None);
     }

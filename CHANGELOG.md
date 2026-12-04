@@ -3,7 +3,10 @@
 ## [Unreleased]
 
 ### Added
-- **Send from your other addresses.** Each account can send from addresses besides its own, such as hello@ or a second domain. Add them in **Settings › Composing › Addresses** with the name they go out with; a Gmail account lists the ones confirmed in Gmail's **Send mail as** by itself and keeps them in step. The composer's **From** menu shows each account with its addresses under it, and **Edit addresses…** opens Settings. A reply goes out from the address its message was sent to, a draft keeps its From when you open it again, and mail from any of your addresses counts as yours (nimbra-core, unreleased).
+- **Send from your other addresses.** Each account can send from addresses besides its own, such as hello@ or a second domain. Add them in **Settings › Composing › Addresses** with the name they go out with; a Gmail account lists the ones confirmed in Gmail's **Send mail as** by itself and keeps them in step. The composer's **From** menu shows each account with its addresses under it, and **Edit addresses…** opens Settings. A reply goes out from the address its message was sent to, a draft keeps its From when you open it again, and mail from any of your addresses counts as yours (nimbra-core 0.1.24).
+
+### Changed
+- **A clearer way to add Gmail while Google reviews Nimbra.** The Gmail form says why it takes an app password in a callout, with **Make an app password**, which opens Google's own page for one, and **Step by step** for the help. A password Google, Yahoo or AOL turns down for wanting an app password shows the same kind of button. **Use Google sign-in** sits apart under a line, and the Microsoft and Google cards say what they do in one line.
 
 ## [0.1.25] - 2026-12-03
 
