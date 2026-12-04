@@ -8,11 +8,16 @@
 //! developer's), pass Gatekeeper's notarization check, and be the version the manifest
 //! names. Only then is it kept.
 //!
+//! On Windows (`update_windows.rs`) the feed and the download are the Windows release's:
+//! its installer, which must match its SHA-256 and carry Nimbra's own Ed25519 signature
+//! for that version, then runs quietly once Nimbra quits.
+//!
 //! A build without `NIMBRA_UPDATE_FEED` (any build that isn't a release) never updates.
 //! Settings › General › Update automatically turns the checks off.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "windows"))]
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,7 +25,8 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow, bail};
 use sha2::{Digest, Sha256};
 
-/// Where release builds read the newest version from (set by `scripts/bundle-macos.sh`).
+/// Where release builds read the newest version from (set by `scripts/bundle-macos.sh`, and
+/// on Windows by the release build in `.github/workflows/windows.yml`).
 const FEED: Option<&str> = option_env!("NIMBRA_UPDATE_FEED");
 /// Only downloads from Nimbra's own GitHub releases are fetched.
 const DOWNLOADS: &str = "https://github.com/nimbra-mail/desktop/releases/download/";
@@ -29,6 +35,7 @@ const DOWNLOADS: &str = "https://github.com/nimbra-mail/desktop/releases/downloa
 /// until those versions are gone.
 const LEGACY_DOWNLOADS: &str = "https://github.com/luangjokaj/nimbra/releases/download/";
 /// The signature an update must carry: Apple's Developer ID chain, this team's leaf.
+#[cfg(not(target_os = "windows"))]
 const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU] = \"62TSR9B3L6\"";
 /// A disk image bigger than this is not Nimbra.
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
@@ -63,6 +70,10 @@ pub struct Manifest {
     pub url: String,
     pub sha256: String,
     pub notes: String,
+    /// Windows: Nimbra's Ed25519 signature of the version and checksum (base64). The Mac's
+    /// feed has none; its download is checked by its Developer ID signature.
+    #[serde(default)]
+    pub signature: String,
 }
 
 /// How far a new version has got on its way in, for the window to show meanwhile.
@@ -117,6 +128,7 @@ pub fn enabled() -> bool {
 }
 
 /// The installed Nimbra.app this process runs from.
+#[cfg(not(target_os = "windows"))]
 pub fn bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     // …/Nimbra.app/Contents/MacOS/nimbra
@@ -130,11 +142,13 @@ fn work_dir() -> Option<PathBuf> {
 }
 
 /// The new app, once it is downloaded and checked.
+#[cfg(not(target_os = "windows"))]
 fn staged_app() -> Option<PathBuf> {
     Some(work_dir()?.join("Nimbra.app"))
 }
 
 /// The version waiting in the caches, if one is (and it is newer than this one).
+#[cfg(not(target_os = "windows"))]
 pub fn staged() -> Option<String> {
     let app = staged_app()?;
     let version = version_of(&app)?;
@@ -177,8 +191,8 @@ fn checked(manifest: Manifest) -> Result<Manifest> {
 /// downloads and checks one, it says how far it has got in `reporter` (empty again when it
 /// returns).
 pub fn check(reporter: &Reporter) -> Result<Option<String>> {
-    // The feed and its installer are the Mac app's: elsewhere there is nothing to fetch.
-    if cfg!(not(target_os = "macos")) {
+    // The Mac's and Windows' releases: elsewhere there is nothing to fetch.
+    if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
         return Ok(None);
     }
     let result = check_reporting(reporter);
@@ -231,12 +245,10 @@ fn writable(folder: &Path) -> bool {
     ok
 }
 
-fn fetch_and_unpack(
-    agent: &ureq::Agent,
-    manifest: &Manifest,
-    work: &Path,
-    reporter: &Reporter,
-) -> Result<()> {
+/// The update's file (the disk image, or the Windows installer), no bigger than Nimbra can
+/// be, and only if it matches the manifest's checksum. Says how far it has got meanwhile,
+/// and `Verifying` once it is all there.
+fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Result<Vec<u8>> {
     let progress = |stage| {
         report(
             reporter,
@@ -246,8 +258,6 @@ fn fetch_and_unpack(
             }),
         )
     };
-    // The disk image, no bigger than a disk image of Nimbra can be.
-    let dmg = work.join("Nimbra.dmg");
     progress(Stage::Downloading {
         done: 0,
         total: None,
@@ -284,6 +294,18 @@ fn fetch_and_unpack(
     if hex != manifest.sha256.to_ascii_lowercase() {
         bail!("the update is damaged (checksum mismatch)");
     }
+    Ok(bytes)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn fetch_and_unpack(
+    agent: &ureq::Agent,
+    manifest: &Manifest,
+    work: &Path,
+    reporter: &Reporter,
+) -> Result<()> {
+    let bytes = download(agent, manifest, reporter)?;
+    let dmg = work.join("Nimbra.dmg");
     std::fs::write(&dmg, &bytes).context("saving the update")?;
 
     // Its app, copied out of the mounted image.
@@ -335,6 +357,7 @@ fn fetch_and_unpack(
 }
 
 /// The version in an app's Info.plist.
+#[cfg(not(target_os = "windows"))]
 fn version_of(app: &Path) -> Option<String> {
     let output = Command::new("/usr/bin/defaults")
         .arg("read")
@@ -350,6 +373,7 @@ fn version_of(app: &Path) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+#[cfg(not(target_os = "windows"))]
 fn run(command: &mut Command) -> Result<()> {
     let output = command
         .stdin(Stdio::null())
@@ -369,6 +393,7 @@ fn run(command: &mut Command) -> Result<()> {
 /// Once this process has quit, puts the waiting app in the installed one's place (keeping
 /// the old one until the new one is there), and opens it again if `relaunch`. Does nothing
 /// when no update is waiting.
+#[cfg(not(target_os = "windows"))]
 pub fn install_on_quit(relaunch: bool) {
     let (Some(new), Some(app)) = (staged_app(), bundle()) else {
         return;
@@ -407,6 +432,14 @@ exit 0
         .spawn();
 }
 
+#[cfg(target_os = "windows")]
+#[path = "update_windows.rs"]
+mod windows;
+#[cfg(target_os = "windows")]
+use windows::fetch_and_unpack;
+#[cfg(target_os = "windows")]
+pub use windows::{bundle, install_on_quit, staged};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,6 +450,7 @@ mod tests {
             url: url.into(),
             sha256: sha.into(),
             notes: "https://github.com/nimbra-mail/desktop/releases/tag/v0.1.1".into(),
+            signature: String::new(),
         }
     }
 

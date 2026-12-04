@@ -1,7 +1,13 @@
 name: Windows
 
-# A Windows build of the app, for trying it on a PC: built, tested, and uploaded as two
-# artifacts, nimbra.exe and its installer (Nimbra-Setup-<version>.exe). Not a release.
+# A Windows build of the app: built, tested, and uploaded as two artifacts, nimbra.exe and
+# its installer (Nimbra-Setup-<version>.exe).
+#
+# On a release tag (vX.Y.Z), the `publish` job also attaches the installer to that GitHub
+# Release with latest-windows.json, the feed Windows builds update from: the version, the
+# installer's address and SHA-256, and an Ed25519 signature of both made with the
+# NIMBRA_WINDOWS_UPDATE_KEY secret (src/update_windows.rs checks it with the public key).
+# Only that job sees the key; the build, which runs the crates' build scripts, never does.
 #
 # Signing (Azure Artifact Signing, formerly Trusted Signing) runs in a job of its own, after
 # the build, and only once the repository variable WINDOWS_SIGNING is `on`. Only that job can
@@ -15,6 +21,7 @@ name: Windows
 on:
   push:
     branches: [poc/windows]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -68,11 +75,12 @@ jobs:
           # As in the Mac release (scripts/bundle-macos.sh): the Google and Microsoft sign-in
           # clients, so accounts can be added, and the anonymous usage counts' write-only key
           # (src/usage.rs). Repository secrets; only this step sees them, never the lint and
-          # test steps. No update feed: the updater is Mac only for now.
+          # test steps. The update feed: the newest (not pre-) release's Windows manifest.
           NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
           NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
+          NIMBRA_UPDATE_FEED: https://github.com/nimbra-mail/desktop/releases/latest/download/latest-windows.json
       - uses: actions/upload-artifact@v4
         with:
           name: nimbra-windows
@@ -105,6 +113,60 @@ jobs:
           name: nimbra-windows-setup
           path: desktop/target/installer/Nimbra-Setup-*.exe
           if-no-files-found: error
+
+  publish:
+    name: Publish the Windows release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: nimbra-windows-setup
+          path: setup
+      - name: Sign the update
+        env:
+          KEY: ${{ secrets.NIMBRA_WINDOWS_UPDATE_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          # Built from Cargo.toml's version: it must be the tag's.
+          file="setup/Nimbra-Setup-$version.exe"
+          test -f "$file" || { echo "No installer for $version"; ls setup; exit 1; }
+          sha="$(sha256sum "$file" | cut -d' ' -f1)"
+          # What the app checks (signed_text in src/update_windows.rs).
+          printf 'nimbra-windows-update\nversion=%s\nsha256=%s\n' "$version" "$sha" > signed.txt
+          umask 077
+          key="$RUNNER_TEMP/update-key.pem"
+          printf '%s\n' "$KEY" > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
+          rm -f "$key"
+          base=https://github.com/nimbra-mail/desktop/releases
+          jq -n \
+            --arg version "$version" \
+            --arg url "$base/download/$TAG/Nimbra-Setup-$version.exe" \
+            --arg sha256 "$sha" \
+            --arg notes "$base/tag/$TAG" \
+            --arg signature "$(base64 -w0 signature.bin)" \
+            '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
+            > latest-windows.json
+          cat latest-windows.json
+      # scripts/release makes the release after pushing the tag: wait for it (up to 30 min).
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
+            sleep 30
+          done
+          gh release upload "$TAG" "setup/Nimbra-Setup-${TAG#v}.exe" latest-windows.json \
+            -R "$GITHUB_REPOSITORY" --clobber
 
   sign:
     name: Sign for Windows

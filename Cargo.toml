@@ -43,6 +43,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # The same versions wry uses, for what it does not pass on (see `webview.rs`).
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
+# Checks that an update is Nimbra's (src/update_windows.rs): verifying only.
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 windows = { version = "0.62", features = [
   "Data_Xml_Dom",
   "Foundation",

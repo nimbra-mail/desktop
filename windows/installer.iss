@@ -3,8 +3,9 @@
 ;   ISCC /DAppVersion=0.1.26 /DSourceDir=<folder with nimbra.exe and the WebView2 setup> windows\installer.iss
 ;
 ; It installs for the signed-in user only, in %LOCALAPPDATA%\Programs\Nimbra: no
-; administrator password, and an update can run it again quietly (/VERYSILENT). Mail and
-; settings live elsewhere (%APPDATA%\Nimbra) and stay when Nimbra is uninstalled.
+; administrator password, and an update can run it again quietly (/VERYSILENT, and
+; /RELAUNCH=1 to open Nimbra after). Mail and settings live elsewhere (%APPDATA%\Nimbra)
+; and stay when Nimbra is uninstalled.
 
 #ifndef AppVersion
   #error Pass the version: /DAppVersion=x.y.z
@@ -71,6 +72,9 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\com.riangle.nimbra"; Flags:
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NeedsWebView2; Flags: waituntilterminated
 Filename: "{app}\nimbra.exe"; Description: "Open Nimbra"; Flags: nowait postinstall skipifsilent
+; An update Nimbra runs quietly once it has quit (src/update_windows.rs): /RELAUNCH=1 when
+; the person asked to restart into the new version.
+Filename: "{app}\nimbra.exe"; Flags: nowait; Check: RelaunchAsked
 
 [Code]
 // Emails and the message editor are drawn by WebView2. Windows 11 has it; it is looked
@@ -83,6 +87,11 @@ var
   Version: String;
 begin
   Result := RegQueryStringValue(Root, Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+function RelaunchAsked: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
 function NeedsWebView2: Boolean;

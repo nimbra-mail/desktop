@@ -47,7 +47,7 @@ then add a CI job like `.github/workflows/windows.yml`.
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs` | the Dock's badge | a red count over the taskbar button | none |
 | Open at login | `src/system.rs` | Login Items | not yet | none |
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
-| Updates | `src/update.rs` | the app's own updater | not yet (skipped) | none |
+| Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | none |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
 | One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | not yet |
@@ -120,7 +120,7 @@ Mail and settings stay in `%APPDATA%\Nimbra` and are kept when Nimbra is uninsta
 - WebView2 is part of Windows 11. On a PC without it, the installer runs Microsoft's
   WebView2 setup, which CI downloads and checks is signed by Microsoft.
 - A running Nimbra is asked to quit before its files are replaced, so the same installer
-  updates it (`/VERYSILENT` for the updater, once there is one).
+  updates it (`/VERYSILENT` for the updater, with `/RELAUNCH=1` to open it again after).
 - Not yet: registering Nimbra as the mail app for `mailto:` links. A link would need to
   reach a Nimbra already running, not only start one.
 
@@ -128,6 +128,29 @@ To build it on a PC: install Inno Setup 6, put `nimbra.exe` and `MicrosoftEdgeWe
 in a folder, then `ISCC /DAppVersion=<version> /DSourceDir=<folder> windows\installer.iss`.
 Signing, when it is set up, signs `nimbra.exe` before it goes into the installer, and then
 the installer.
+
+### Updates
+
+A Windows build updates itself like the Mac app, every few hours and from Settings, but
+from a feed of its own: `latest-windows.json` on the newest (not pre-) GitHub release,
+read through `releases/latest/download/`. The Mac's `latest.json` and its feed on
+nimbra.me are unchanged.
+
+- On a release tag, the `publish` job in `.github/workflows/windows.yml` attaches
+  `Nimbra-Setup-<version>.exe` and `latest-windows.json` to the release. The manifest holds
+  the version, the installer's address and SHA-256, and an Ed25519 signature of
+  `nimbra-windows-update\nversion=<version>\nsha256=<sha256>\n`. The job waits for
+  `scripts/release` to make the release first. The tag only builds once this workflow is
+  on the tagged commit (main).
+- The private key is the `NIMBRA_WINDOWS_UPDATE_KEY` secret, seen by that job only, with a
+  copy kept off the repo by the owner. The public key is built in (`KEY` in
+  `src/update_windows.rs`). Losing the private key means a new key, and every PC
+  installing the next version by hand once.
+- Nimbra downloads the installer, keeps it only if the checksum and the signature match,
+  and runs it quietly once it quits. Only a copy the installer put in place updates itself
+  (it has `unins000.exe` beside it).
+- This stands apart from Microsoft signing below: once that is on, the installer is
+  signed as well, and the update check stays the same.
 
 ### Signing
 
