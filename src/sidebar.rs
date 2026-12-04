@@ -1274,8 +1274,7 @@ impl Nimbra {
                     div()
                         .flex_1()
                         .min_w(dp(0.))
-                        .truncate()
-                        .child(meta(format!("Nimbra {version} is ready"), t.text2)),
+                        .child(meta(format!("Nimbra {version} is ready"), t.text2).truncate()),
                 )
                 .child(
                     div()
@@ -1311,11 +1310,9 @@ impl Nimbra {
                     div()
                         .flex_1()
                         .min_w(dp(0.))
-                        .child(
-                            div()
-                                .truncate()
-                                .child(meta(format!("Nimbra {version} just updated"), t.text2)),
-                        )
+                        // The ellipsis goes on the text's own box: on a box around it,
+                        // the text is cut short with none.
+                        .child(meta(format!("Nimbra {version} just updated"), t.text2).truncate())
                         .child(
                             div()
                                 .truncate()
