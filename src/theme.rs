@@ -47,6 +47,11 @@ pub struct Theme {
     pub scrim: Hsla,
 }
 
+/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS
+/// and Windows (acrylic). Linux compositors give the window no blur, so the desktop would
+/// show sharp behind the sidebar: there it is solid.
+const SIDEBAR_ALPHA: f32 = if cfg!(target_os = "linux") { 1. } else { 0.88 };
+
 impl Theme {
     /// The dark theme, or the light one.
     pub fn of(dark: bool) -> Self {
@@ -56,7 +61,7 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             dark: true,
-            sidebar: c(0x101017, 0.88),
+            sidebar: c(0x101017, SIDEBAR_ALPHA),
             surface: c(0x0e0e14, 1.),
             raised: c(0x17171f, 1.),
             hover: c(0xffffff, 0.045),
@@ -82,7 +87,7 @@ impl Theme {
     pub fn light() -> Self {
         Self {
             dark: false,
-            sidebar: c(0xf4f2ee, 0.88),
+            sidebar: c(0xf4f2ee, SIDEBAR_ALPHA),
             surface: c(0xffffff, 1.),
             raised: c(0xffffff, 1.),
             hover: c(0x000000, 0.035),

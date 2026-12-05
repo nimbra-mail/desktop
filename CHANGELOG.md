@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **The sidebar is solid on Linux.** Linux gives the window no blur, so the desktop showed sharp through the sidebar. It is opaque there now; the Mac and Windows keep their blurred see-through sidebar.
+
 ## [0.1.29] - 2026-12-05
 
 ### Added
