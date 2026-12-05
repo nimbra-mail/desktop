@@ -3,6 +3,7 @@
 
 use super::drag_threads::{self, DraggedThreads};
 use super::*;
+use crate::label_tree::Node;
 
 impl Nimbra {
     /// The sidebar's width now (dragged, kept in the settings).
@@ -172,6 +173,11 @@ impl Nimbra {
                     .collect()
             } else {
                 self.labels.iter().map(|l| l.id.clone()).collect()
+            },
+            label_names: if every {
+                self.every_labels.iter().map(|l| l.name.clone()).collect()
+            } else {
+                self.labels.iter().map(|l| l.name.clone()).collect()
             },
             collapsed: &self.settings.collapsed,
             order: &self.settings.sidebar_order,
@@ -1196,23 +1202,34 @@ impl Nimbra {
                 let tints = [t.violet, t.rose, t.amber, t.sky, t.mint];
                 // In the order dragged (each account its own). Under All inboxes, every
                 // account's labels by name, with no count and nothing to rename.
-                let labels: Vec<(View, usize, String, Option<String>)> = bar
-                    .section("labels")
+                // Nested ones under their parents, in their topmost parent's tint.
+                let folds = bar.order_key("labels");
+                let labels: Vec<(Node<View>, usize, Option<String>)> = bar
+                    .label_tree()
                     .into_iter()
-                    .filter_map(|view| match view.base() {
-                        View::Label(index) if view.is_every() => self
-                            .every_labels
-                            .get(index)
-                            .map(|l| (view, index, l.name.clone(), None)),
-                        View::Label(index) => self
-                            .labels
-                            .get(index)
-                            .map(|l| (view, index, l.name.clone(), Some(l.id.clone()))),
+                    .filter_map(|node| match node.item.base() {
+                        View::Label(index) if node.item.is_every() => {
+                            self.every_labels.get(index).map(|_| (node, index, None))
+                        }
+                        View::Label(index) => {
+                            (self.labels.get(index)).map(|l| (node, index, Some(l.id.clone())))
+                        }
                         _ => None,
                     })
                     .collect();
-                d.children(labels.into_iter().filter_map(|(view, index, name, id)| {
-                    let own = id.is_some();
+                // With any nested, every row leaves a column for the arrows before its tag.
+                let arrows = if labels.iter().any(|(node, ..)| node.parent) {
+                    14.
+                } else {
+                    0.
+                };
+                d.children(labels.into_iter().filter_map(|(node, index, id)| {
+                    let (view, name, own) = (node.item, node.name.clone(), id.is_some());
+                    let indent = arrows + 14. * node.depth as f32;
+                    let tint = match node.root.base() {
+                        View::Label(root) => root,
+                        _ => index,
+                    };
                     let count = id.as_deref().and_then(unread_in);
                     let selected = self.mailbox == view;
                     // Cut with "…" to the room the row has at the sidebar's width now, so a
@@ -1225,7 +1242,7 @@ impl Nimbra {
                     };
                     let shown = fit_by(
                         &name,
-                        label_room(self.side_w(), count.as_deref(), cx),
+                        label_room(self.side_w(), count.as_deref(), cx) - indent,
                         |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
                     );
                     let row = nav(
@@ -1234,8 +1251,38 @@ impl Nimbra {
                         &shown,
                         count,
                         selected,
-                        Some(tints[index % tints.len()]),
+                        Some(tints[tint % tints.len()]),
                     )
+                    .pl(dp(10. + indent))
+                    .when(node.parent, |d| {
+                        let key = format!("fold:{folds}:{}", node.path);
+                        let open = !self.settings.collapsed.contains(&key);
+                        // Its arrow, before its tag: folds what is under it, or unfolds it.
+                        d.relative().child(
+                            div()
+                                .id(("label-fold", view_key(view)))
+                                .absolute()
+                                .left(dp(10. + indent - arrows))
+                                .h(dp(NAV_ROW))
+                                .w(dp(14.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon(if open { "down" } else { "next" }, 9., t.text3))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    let folded = &mut this.settings.collapsed;
+                                    if open {
+                                        folded.push(key.clone());
+                                    } else {
+                                        folded.retain(|k| *k != key);
+                                    }
+                                    this.save_settings(cx);
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .id(("mailbox", view_key(view)))
                     .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
                     // Right-click: rename or delete the label; under All inboxes, delete it

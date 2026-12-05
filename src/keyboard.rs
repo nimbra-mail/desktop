@@ -39,6 +39,8 @@ pub struct Sidebar<'a> {
     /// The labels' ids, by index (`View::Label(i)` is `label_ids[i]`), for their order.
     /// Under All inboxes, their names in lower case.
     pub label_ids: Vec<String>,
+    /// The labels' whole names, by index, which nest them ("Finance/Tax").
+    pub label_names: Vec<String>,
     /// The folded sections ("accounts", "split", "mailbox", "labels").
     pub collapsed: &'a [String],
     /// The order dragged into each section, by section key ("split", "mailbox", and
@@ -179,6 +181,29 @@ impl Sidebar<'_> {
     /// those hidden (unless the section is showing them). The open mailbox and the inbox
     /// are never hidden.
     pub fn section(&self, section: &'static str) -> Vec<View> {
+        if section == "labels" {
+            return self.label_tree().into_iter().map(|n| n.item).collect();
+        }
+        self.listed(section)
+    }
+
+    /// The labels as their tree shows them: none under a folded parent but the open one.
+    pub fn label_tree(&self) -> Vec<crate::label_tree::Node<View>> {
+        let named: Vec<(View, String)> = (self.listed("labels").into_iter())
+            .map(|view| {
+                let name = match view.base() {
+                    View::Label(i) => self.label_names.get(i).cloned(),
+                    _ => None,
+                };
+                (view, name.unwrap_or_default())
+            })
+            .collect();
+        let folds = self.order_key("labels");
+        let folded = |path: &str| self.collapsed.contains(&format!("fold:{folds}:{path}"));
+        crate::label_tree::arrange(&named, folded, self.mailbox)
+    }
+
+    fn listed(&self, section: &'static str) -> Vec<View> {
         let order = self
             .order
             .get(&self.order_key(section))
@@ -499,6 +524,7 @@ mod tests {
             folders: false,
             labels: 3,
             label_ids: vec!["L0".into(), "L1".into(), "L2".into()],
+            label_names: vec!["L0".into(), "L1".into(), "L2".into()],
             collapsed,
             order: &NO_ORDER,
             hidden: &[],

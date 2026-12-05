@@ -25,6 +25,7 @@ mod input;
 mod inspiration;
 mod integration;
 mod keyboard;
+mod label_tree;
 mod listing;
 mod logging;
 mod mail_views;
