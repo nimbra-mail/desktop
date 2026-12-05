@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **An IMAP account's folders show in the sidebar again.** The **Folders** section of a Zoho, Fastmail, iCloud or other IMAP account was empty, though its folders were there. They're listed again, and the keyboard reaches them too.
+- **Adding a folder on Zoho no longer seems to do nothing.** Zoho keeps each message in one folder, so a conversation you file now moves there on purpose, and taking it out of the folder brings it back to the inbox. Zoho's own Templates and Snoozed folders aren't listed (nimbra-core, unreleased).
+
 ## [0.1.27] - 2026-12-04
 
 ### Added
