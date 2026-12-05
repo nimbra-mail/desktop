@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Each account's address shows in full in Settings › Accounts again.** Since 0.1.28, text that ends in "…" when it doesn't fit could be cut to its first few letters even with room to spare, like the addresses there. It now shows whole, and ends in "…" only when it really doesn't fit.
+
 ## [0.1.28] - 2026-12-05
 
 ### Added
