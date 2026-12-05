@@ -3834,10 +3834,6 @@ const FOLD_LINE_PAD: f32 = 12.;
 /// The original view's gap between the parts of a conversation.
 const ORIGINAL_GAP: f32 = 12.;
 
-/// Where a message's attachments start: under its email, in line with the email's text
-/// (the column's edge, where the email's page padding ends), else in line with the
-/// reader's text, past the sender's avatar. Under an email they are as far below it as its
-/// text is from its sides: `email_frame` is given `gap - ORIGINAL_SIDE` under it for that.
 /// The paperclip beside a message's time.
 const MESSAGE_CLIP: f32 = 12.;
 
@@ -3858,6 +3854,10 @@ fn message_clip(color: Hsla) -> impl IntoElement {
         .child(icon("clip", MESSAGE_CLIP, color))
 }
 
+/// Where a message's attachments start: under its email, in line with the email's text
+/// (the column's edge, where the email's page padding ends), else in line with the
+/// reader's text, past the sender's avatar. Under an email they are as far below it as its
+/// text is from its sides: `email_frame` is given `gap - ORIGINAL_SIDE` under it for that.
 pub(super) fn attachments_indent(under_email: bool) -> f32 {
     if under_email { 0. } else { 40. }
 }
