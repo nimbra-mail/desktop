@@ -2058,7 +2058,14 @@ impl Nimbra {
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
-        // One sign-in at a time: Microsoft's is waited for (or closed) first.
+        // Another card while Microsoft's sign-in is waited for: that wait is given up (the
+        // browser can't say it was closed). Microsoft's again opens its page again.
+        if sheet.microsoft {
+            self.cancel_microsoft(cx);
+        }
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
         if sheet.busy {
             return;
         }
@@ -2090,6 +2097,21 @@ impl Nimbra {
                 cx.notify();
             }
         }
+    }
+
+    /// Stops waiting for Microsoft's sign-in in the browser (Cancel, or another card): a
+    /// sign-in finished there later is dropped. The engine's own wait ends by itself.
+    fn cancel_microsoft(&mut self, cx: &mut Context<Self>) {
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
+        if !sheet.microsoft {
+            return;
+        }
+        sheet.busy = false;
+        sheet.microsoft = false;
+        sheet.attempt += 1;
+        cx.notify();
     }
 
     /// Straight to the Gmail form (Add Gmail, on the first-run screen).
@@ -2173,53 +2195,77 @@ impl Nimbra {
         let Some(sheet) = &self.account_sheet else {
             return div();
         };
-        let cards = self.account_choices().into_iter().map(|choice| {
-            let (title, detail, logo): (&str, &str, AnyElement) = match choice {
-                Choice::Google => (
-                    "Google",
-                    if GOOGLE_SIGN_IN_FOR_NEW {
-                        "Gmail and Google Workspace. Sign in on Google’s page."
-                    } else {
-                        "Gmail, with an app password from your Google Account."
-                    },
-                    gpui::img(GOOGLE_LOGO.clone())
-                        .size(dp(20.))
-                        .into_any_element(),
-                ),
-                Choice::Microsoft => (
-                    "Microsoft",
-                    "Outlook.com, Hotmail and Microsoft 365. Sign in on Microsoft’s page.",
-                    microsoft_logo(9.).into_any_element(),
-                ),
-                Choice::Other => (
-                    "Another address",
-                    "Fastmail, iCloud, Zoho or your own domain. Nimbra finds the servers.",
-                    icon("mail", 19., t.violet).into_any_element(),
-                ),
-            };
-            let working = choice == Choice::Microsoft && sheet.microsoft;
-            provider_card(
-                t,
-                fill,
-                choice,
-                title,
-                detail,
-                logo,
-                working,
-                sheet.busy && !working,
-                &sheet.choices[choice.index()],
-                cx,
-            )
-        });
+        let cards = self
+            .account_choices()
+            .into_iter()
+            .map(|choice| {
+                let (title, detail, logo): (&str, &str, AnyElement) = match choice {
+                    Choice::Google => (
+                        "Google",
+                        if GOOGLE_SIGN_IN_FOR_NEW {
+                            "Gmail and Google Workspace. Sign in on Google’s page."
+                        } else {
+                            "Gmail, with an app password from your Google Account."
+                        },
+                        gpui::img(GOOGLE_LOGO.clone())
+                            .size(dp(20.))
+                            .into_any_element(),
+                    ),
+                    Choice::Microsoft => (
+                        "Microsoft",
+                        "Outlook.com, Hotmail and Microsoft 365. Sign in on Microsoft’s page.",
+                        microsoft_logo(9.).into_any_element(),
+                    ),
+                    Choice::Other => (
+                        "Another address",
+                        "Fastmail, iCloud, Zoho or your own domain. Nimbra finds the servers.",
+                        icon("mail", 19., t.violet).into_any_element(),
+                    ),
+                };
+                let working = choice == Choice::Microsoft && sheet.microsoft;
+                provider_card(
+                    t,
+                    fill,
+                    choice,
+                    title,
+                    detail,
+                    logo,
+                    working,
+                    // Waiting for Microsoft leaves every card open: one stops that wait.
+                    sheet.busy && !sheet.microsoft,
+                    &sheet.choices[choice.index()],
+                    cx,
+                )
+            })
+            .collect::<Vec<_>>();
         let below = match &sheet.error {
             Some(error) => Some(error_callout(t, &error.text, None)),
-            None if sheet.microsoft => Some(
-                meta(
-                    "Finish signing in with Microsoft in your browser…".to_string(),
-                    t.text3,
+            None if sheet.microsoft => {
+                let bright = t.text;
+                Some(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(6.))
+                        .child(meta(
+                            "Finish signing in with Microsoft in your browser…".to_string(),
+                            t.text3,
+                        ))
+                        .child(
+                            div()
+                                .id("account-microsoft-cancel")
+                                .text_size(dp(12.))
+                                .line_height(dp(16.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(t.violet)
+                                .cursor_pointer()
+                                .hover(move |s| s.text_color(bright).underline())
+                                .child("Cancel")
+                                .on_click(cx.listener(|this, _, _, cx| this.cancel_microsoft(cx))),
+                        )
+                        .into_any_element(),
                 )
-                .into_any_element(),
-            ),
+            }
             None => None,
         };
         div()
