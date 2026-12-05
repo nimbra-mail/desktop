@@ -1788,7 +1788,9 @@ pub(super) fn view_key_for_section(key: &str) -> usize {
     match key {
         "split" => 0,
         "mailbox" => 1,
-        _ => 2,
+        "labels" => 2,
+        // Its own: shared with Labels, a click on either title went astray.
+        _ => 3,
     }
 }
 
