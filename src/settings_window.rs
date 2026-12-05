@@ -4,6 +4,10 @@
 use std::time::Instant;
 
 use super::PhotoAnswer;
+use super::settings_keys::{
+    FocusNext, FocusPrev, IntoPage, Keyed, ListChoose, ListDown, ListUp, MoveDown, MoveUp,
+    OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
+};
 use super::*;
 use crate::settings::{MarkRead, TextSize, ThemeChoice};
 
@@ -74,6 +78,9 @@ enum SigPick {
 
 /// The signature editor's height: room for a long signature without the page scrolling.
 const SIG_EDITOR_HEIGHT: f32 = 190.;
+/// How far in the signature editor's native view sits from its frame's edge (points): past
+/// the frame's rounded corners, which the square view would otherwise cover.
+const SIG_EDITOR_INSET: f32 = 4.;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Tab {
@@ -167,6 +174,16 @@ pub(super) struct SettingsWindow {
     /// whether it had it at the last frame.
     sig_editor_focus: FocusHandle,
     sig_keys: bool,
+    /// Escape in the editor: it gave up the keyboard, its stop keeping the focus, until the
+    /// focus moves on (Tab) or a click goes back in.
+    sig_parked: bool,
+    /// The editor's stop has the focus (typing in it, or parked there): its frame shows it,
+    /// a ring outside being cut off by the card.
+    sig_focused: bool,
+    /// Tab (`Some(false)`) or Shift-Tab and ↑ at the very start (`Some(true)`) in the
+    /// editor: the next control or the one before, at the next frame (the editor's events
+    /// come without the window).
+    sig_tab: Option<bool>,
     /// The account field's place in the window (left, bottom, width), where its list opens.
     sig_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// The signature chips' row, scrolled sideways when they do not fit, and whether it has
@@ -208,6 +225,14 @@ pub(super) struct SettingsWindow {
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
     dialog_focus: FocusHandle,
+    /// The dialog's Cancel and its confirming button, which Tab goes between while it is
+    /// open; and the control that opened it, which has the focus again once it closes.
+    dialog_buttons: [FocusHandle; 2],
+    dialog_return: Option<FocusHandle>,
+    /// Every control's keyboard focus, and the content's scroll (`settings_keys`).
+    stops: Stops,
+    /// The sections' focus: on the section shown, ↑ and ↓ going through them.
+    sidebar_focus: FocusHandle,
     /// A segmented choice that just changed: the option it slides from, when, and a
     /// count that keys the slide.
     slides: std::collections::HashMap<&'static str, (usize, Instant, usize)>,
@@ -222,6 +247,8 @@ pub(super) struct SettingsWindow {
     /// Shortcuts: the field that finds actions by name.
     sc_search: Entity<TextInput>,
     record_focus: FocusHandle,
+    /// The shortcut whose key was typed last, whose field has the keyboard after.
+    last_record: Option<&'static str>,
     /// Whether the recorder had the keyboard at the last frame.
     record_held: bool,
     record_epoch: usize,
@@ -255,14 +282,24 @@ impl SettingsWindow {
             .then(|| owner.read(cx).settings.signatures.get(1).cloned())
             .flatten()
             .map(|s| SigPick::Signature(s.id));
-        let sig_name = cx.new(|cx| TextInput::new(cx, "Untitled", t.faint, t.violet));
-        let alias_address = cx.new(|cx| TextInput::new(cx, "name@domain", t.faint, t.violet));
-        let alias_name = cx.new(|cx| TextInput::new(cx, "Name", t.faint, t.violet));
+        // Settings' own fields are stops in its Tab order like its other controls.
+        let field = |cx: &mut Context<Self>, hint: &str| {
+            cx.new(|cx| {
+                let mut input = TextInput::new(cx, hint, t.faint, t.violet);
+                input.tab_moves_focus();
+                input
+            })
+        };
+        let sig_name = field(cx, "Untitled");
+        let alias_address = field(cx, "name@domain");
+        let alias_name = field(cx, "Name");
+        let sidebar_focus = cx.focus_handle().tab_stop(true);
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
         let dialog_focus = cx.focus_handle();
         let sc_search = cx.new(|cx| {
             let mut input = TextInput::new(cx, "Search shortcuts", t.faint, t.violet);
+            input.tab_moves_focus();
             // The screenshot of a search: NIMBRA_SEARCH typed, or "reply".
             if screen == "settings-shortcuts-search" {
                 let typed = std::env::var("NIMBRA_SEARCH").unwrap_or_else(|_| "reply".into());
@@ -306,7 +343,8 @@ impl SettingsWindow {
             pending_focus: match screen.as_str() {
                 "settings-shortcuts-record" => Some(record_focus.clone()),
                 "settings-shortcuts-reset" => Some(dialog_focus.clone()),
-                _ => None,
+                // The keyboard starts in the sections.
+                _ => Some(sidebar_focus.clone()),
             },
             sig_account: None,
             sig_pick,
@@ -323,8 +361,12 @@ impl SettingsWindow {
             sig_loaded: None,
             sig_session: 0,
             sig_shown: false,
-            sig_editor_focus: cx.focus_handle(),
+            // A stop in the Tab order: Tab into it puts the keys in the editor.
+            sig_editor_focus: cx.focus_handle().tab_stop(true),
             sig_keys: false,
+            sig_parked: false,
+            sig_focused: false,
+            sig_tab: None,
             sig_anchor: Default::default(),
             sig_chips_scroll: gpui::ScrollHandle::new(),
             sig_chips_measured: false,
@@ -343,6 +385,10 @@ impl SettingsWindow {
             armed: None,
             confirm_remove: asking,
             dialog_focus,
+            dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
+            dialog_return: None,
+            stops: Stops::new(),
+            sidebar_focus,
             slides: std::collections::HashMap::new(),
             mail_app: None,
             making_default: false,
@@ -352,6 +398,7 @@ impl SettingsWindow {
             }),
             sc_search,
             record_focus,
+            last_record: None,
             record_held: false,
             record_epoch: 0,
             // The screenshot of the question: G typed for Next conversation (every Go to has it),
@@ -534,6 +581,7 @@ impl SettingsWindow {
                         "",
                         button(t, ButtonKind::Secondary, "Unblock", None)
                             .id(("unblock-sender", i))
+                            .stop(self.stops.get(("unblock-sender", i), cx), t)
                             .press_soft()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.unblock(account.clone(), unblocking.clone(), cx);
@@ -575,6 +623,7 @@ impl SettingsWindow {
             vec![
                 div()
                     .id("blocked-senders")
+                    .stop(self.stops.get("blocked-senders", cx), t)
                     .rounded(dp(14.))
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover))
@@ -675,6 +724,7 @@ impl SettingsWindow {
 
     fn cancel_remove(&mut self, cx: &mut Context<Self>) {
         self.confirm_remove = None;
+        self.dialog_closed();
         cx.notify();
     }
 
@@ -682,7 +732,25 @@ impl SettingsWindow {
         if let Some((id, _)) = self.confirm_remove.take() {
             self.owner.update(cx, |n, cx| n.remove_account(id, cx));
         }
+        self.dialog_closed();
         cx.notify();
+    }
+
+    /// A dialog closed: the control that opened it has the keyboard again.
+    fn dialog_closed(&mut self) {
+        if let Some(focus) = self.dialog_return.take() {
+            self.pending_focus = Some(focus);
+        }
+    }
+
+    /// A dialog's Cancel (`0`) or its other button (`1`): in the dialog's Tab order (see
+    /// `tab_on`), with the ring.
+    fn dialog_button(&self, button: Stateful<Div>, which: usize, t: &Theme) -> Stateful<Div> {
+        let focus = &self.dialog_buttons[which];
+        button
+            .track_focus(focus)
+            .relative()
+            .child(super::settings_keys::ring(focus, 9., t))
     }
 
     /// The dialog over the window: what goes and what stays, Cancel and Remove.
@@ -714,9 +782,13 @@ impl SettingsWindow {
                 .bg(t.scrim)
                 .occlude()
                 .track_focus(&self.dialog_focus)
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                // Escape is the app's Dismiss (bound before the keys get here): the dialog
+                // takes it first, being deeper than the window's own.
+                .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.cancel_remove(cx)))
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                     match event.keystroke.key.as_str() {
-                        "escape" => this.cancel_remove(cx),
+                        // Return does the button with the focus: Cancel, or the other.
+                        "enter" if this.dialog_buttons[0].is_focused(window) => this.cancel_remove(cx),
                         "enter" => this.confirm_remove(cx),
                         _ => {}
                     }
@@ -766,12 +838,13 @@ impl SettingsWindow {
                                 .child(
                                     button(t, ButtonKind::Secondary, "Cancel", None)
                                         .id("cancel-remove")
+.map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.cancel_remove(cx)),
                                         ),
                                 )
-                                .child(danger),
+                                .child(self.dialog_button(danger, 1, t)),
                         ),
                 )
                 .into_any_element(),
@@ -812,6 +885,7 @@ impl Render for SettingsWindow {
         if let Some(Some(focus)) = &form {
             window.focus(focus);
         }
+        self.sig_focused = self.sig_editor_focus.is_focused(window);
         self.sync_signature_editor(window, cx);
         if self.tab == Tab::Composing && !self.sig_chips_measured {
             self.sig_chips_measured = true;
@@ -846,7 +920,33 @@ impl Render for SettingsWindow {
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx));
+        let sidebar_focus = self.sidebar_focus.clone();
+        let back_stop = self.stops.get("settings-back", cx);
         div()
+            .key_context("Settings")
+            // A click puts the focus ring away until a key moves the focus again.
+            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+                if crate::ui::set_keyboard_focus(false) {
+                    cx.notify();
+                }
+            }))
+            .on_action(
+                cx.listener(|this, _: &FocusNext, window, cx| this.tab_on(false, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &FocusPrev, window, cx| this.tab_on(true, window, cx)))
+            .on_action(cx.listener(|this, _: &PageNext, window, cx| this.step_page(1, window, cx)))
+            .on_action(cx.listener(|this, _: &PagePrev, window, cx| this.step_page(-1, window, cx)))
+            .on_action(cx.listener(|this, page: &ShowPage, window, cx| {
+                if let Some(&tab) = Tab::ALL.get(page.0) {
+                    this.go_to_page(tab, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &IntoPage, window, cx| {
+                crate::ui::set_keyboard_focus(true);
+                this.stops.reveal();
+                window.focus_next();
+                cx.notify();
+            }))
             // A key typed for a shortcut (Shortcuts): the app's keys are let go meanwhile,
             // so every key arrives here, Escape included.
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
@@ -893,6 +993,13 @@ impl Render for SettingsWindow {
                             .rounded(dp(8.))
                             .cursor_pointer()
                             .when(on, |d| d.bg(t.selected).font_weight(FontWeight::MEDIUM))
+                            // The section shown holds the sections' focus: ↑ and ↓ move it.
+                            .when(on, |d| {
+                                d.key_context("SettingsSidebar")
+                                    .track_focus(&sidebar_focus)
+                                    .relative()
+                                    .child(super::settings_keys::ring(&sidebar_focus, 8., &t))
+                            })
                             .when(!on, |d| d.hover(move |s| s.bg(hover)))
                             .press(&t)
                             .child(icon(item.icon(), 16., if on { t.violet } else { t.text2 }))
@@ -901,12 +1008,11 @@ impl Render for SettingsWindow {
                                     .text_color(if on { t.text } else { t.text2 })
                                     .child(item.label()),
                             )
+                            // The sections keep the focus, so ↑ ↓, Tab and the page keys go on from
+                            // here after a click too.
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.tab = item;
-                                this.armed = None;
-                                this.blocked = None;
-                                this.blocked_page = false;
-                                cx.notify();
+                                this.show(item, None, cx);
+                                this.pending_focus = Some(this.sidebar_focus.clone());
                             }))
                     })),
             )
@@ -918,6 +1024,7 @@ impl Render for SettingsWindow {
                     .min_w(dp(0.))
                     .h_full()
                     .overflow_y_scroll()
+                    .track_scroll(&self.stops.scroll)
                     .child(
                         div()
                             .flex()
@@ -954,6 +1061,7 @@ impl Render for SettingsWindow {
                                         .hover(|s| s.text_color(t.text))
                                         .child(icon("back", 14., t.text2))
                                         .child(back)
+                                        .stop_text(back_stop, &t)
                                         .on_click(cx.listener(|this, _, _, cx| this.page_back(cx))),
                                 )
                             })
@@ -1116,6 +1224,7 @@ impl SettingsWindow {
             detail,
             switch(t, on)
                 .id(id)
+                .stop(self.stops.get(id, cx).round(10.5), t)
                 .on_click(cx.listener(move |this, _, _, cx| this.set(cx, |n| flip(n)))),
         )
     }
@@ -1216,8 +1325,26 @@ impl SettingsWindow {
             _ => pill.left(dp(2. + to_x)).w(dp(to_w)).into_any_element(),
         };
         let hover = t.hover;
+        let count = options.len();
+        // One stop for the whole control: ← and → pick the option beside the one picked.
+        let step = {
+            let pick = pick.clone();
+            move |this: &mut Self, by: isize, cx: &mut Context<Self>| {
+                let to = (selected as isize + by).clamp(0, count as isize - 1) as usize;
+                if to != selected {
+                    let n = this.slides.get(id).map_or(0, |s| s.2) + 1;
+                    this.slides.insert(id, (selected, Instant::now(), n));
+                    pick(this, to, cx)
+                }
+            }
+        };
+        let back = step.clone();
         div()
-            .relative()
+            .id((id, usize::MAX))
+            .stop(self.stops.get(id, cx), t)
+            .key_context("SettingsChoice")
+            .on_action(cx.listener(move |this, _: &OptionNext, _, cx| step(this, 1, cx)))
+            .on_action(cx.listener(move |this, _: &OptionPrev, _, cx| back(this, -1, cx)))
             .flex()
             .flex_none()
             .gap(dp(GAP))
@@ -1278,7 +1405,7 @@ impl SettingsWindow {
         let place = anchor.clone();
         div()
             .id(id)
-            .relative()
+            .stop(self.stops.get(id, cx), t)
             .flex()
             .flex_none()
             .items_center()
@@ -1344,6 +1471,7 @@ impl SettingsWindow {
             "",
             switch(t, login)
                 .id("login")
+                .stop(self.stops.get("login", cx).round(10.5), t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.owner.update(cx, |n, cx| {
                         match crate::system::set_open_at_login(!n.login_item) {
@@ -1439,6 +1567,7 @@ impl SettingsWindow {
                 .child(
                     button(t, ButtonKind::Secondary, "Make default", None)
                         .id("default-mail-app")
+                        .stop(self.stops.get("default-mail-app", cx), t)
                         .h(dp(MAIL_APP_CONTROL))
                         .press_soft()
                         .when(self.making_default, |b| b.opacity(0.5))
@@ -1452,6 +1581,99 @@ impl SettingsWindow {
             .h(dp(MAIL_APP_CONTROL))
             .child(control);
         row(t, "Default mail app", "", control)
+    }
+
+    /// ↑ or ↓ on an account's grip (at `at` of `count`): the account moves a place, and its
+    /// grip, now at the new place, keeps the focus.
+    fn move_account_by(
+        &mut self,
+        id: &str,
+        at: usize,
+        by: isize,
+        count: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let to = at as isize + by;
+        if to < 0 || to as usize >= count {
+            return;
+        }
+        let to = to as usize;
+        self.owner.update(cx, |n, cx| n.move_account(id, to, cx));
+        crate::ui::set_keyboard_focus(true);
+        self.stops.reveal();
+        window.focus(&self.stops.handle(("account-grip", to), cx));
+        cx.notify();
+    }
+
+    /// ↑ or ↓ on a picture source's grip: it takes the place `to` (the source shown above
+    /// or below), its grip keeping the focus.
+    fn move_source_to(
+        &mut self,
+        id: &str,
+        to: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(to) = to else { return };
+        self.owner.update(cx, |n, cx| {
+            let sources = super::pictures::moved(&n.settings.avatar_sources, id, to);
+            if sources != n.settings.avatar_sources {
+                n.set_avatar_sources(sources, cx);
+            }
+        });
+        crate::ui::set_keyboard_focus(true);
+        self.stops.reveal();
+        window.focus(&self.stops.handle(("picture-source-grip", to), cx));
+        cx.notify();
+    }
+
+    /// Tab (`back`: Shift-Tab): the next control, or the control before; while a dialog is
+    /// open, its Cancel and its other button in turn.
+    fn tab_on(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        if self.dialog_open() {
+            let [cancel, confirm] = &self.dialog_buttons;
+            let next = if cancel.is_focused(window) {
+                confirm
+            } else if confirm.is_focused(window) || back {
+                cancel
+            } else {
+                confirm
+            };
+            window.focus(next);
+        } else {
+            self.stops.reveal();
+            if back {
+                window.focus_prev();
+            } else {
+                window.focus_next();
+            }
+        }
+        cx.notify();
+    }
+
+    fn dialog_open(&self) -> bool {
+        self.confirm_remove.is_some()
+            || self.confirm_delete.is_some()
+            || self.confirm_reset_shortcuts
+    }
+
+    /// A section from the keyboard (⌘1-9 or Ctrl+1-9), the sections keeping the focus.
+    fn go_to_page(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog_open() || self.record.is_some() {
+            return;
+        }
+        crate::ui::set_keyboard_focus(true);
+        self.show(tab, None, cx);
+        window.focus(&self.sidebar_focus);
+    }
+
+    /// The next section (`by` 1) or the one before (-1), stopping at the ends.
+    fn step_page(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let at = Tab::ALL.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
+        let to = (at + by).clamp(0, Tab::ALL.len() as isize - 1) as usize;
+        self.go_to_page(Tab::ALL[to], window, cx);
     }
 
     /// Back from a page under a section (its back link, or Escape): from Blocked senders
@@ -1497,6 +1719,7 @@ impl SettingsWindow {
             .copied()
             .filter(|_| connected && !chosen.contains(&active));
         let several = accounts.len() >= 2;
+        let count = accounts.len();
         // A row about the photo goes under the accounts (see the end).
         let google = matches!(active_provider, Some(Provider::Gmail));
         let microsoft = matches!(active_provider, Some(Provider::Microsoft));
@@ -1538,6 +1761,7 @@ impl SettingsWindow {
                     .next()
                     .map(|c| c.to_uppercase().to_string())
                     .unwrap_or_default();
+                let grip_id = account.id.clone();
                 let dragged = DraggedAccount {
                     id: account.id.clone(),
                     email: account.email.clone(),
@@ -1553,6 +1777,7 @@ impl SettingsWindow {
                 let scrim = t.scrim;
                 let photo = div()
                     .id(("account-photo", i))
+                    .stop(self.stops.get(("account-photo", i), cx), t)
                     .group(hover_group.clone())
                     .relative()
                     .flex_none()
@@ -1662,6 +1887,7 @@ impl SettingsWindow {
                         d.child(
                             quiet("Sign in again")
                                 .id(("photo-sign-in", i))
+                                .stop(self.stops.get(("photo-sign-in", i), cx), t)
                                 .tooltip(tip(t.dark, "To show your Microsoft photo", ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = sign_in_for.clone();
@@ -1674,6 +1900,7 @@ impl SettingsWindow {
                         d.child(
                             quiet("New token")
                                 .id(("account-token", i))
+                                .stop(self.stops.get(("account-token", i), cx), t)
                                 .tooltip(tip(t.dark, "Sign in with a new API token", ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
@@ -1715,6 +1942,7 @@ impl SettingsWindow {
                     .child(
                         div()
                             .id(("remove-account", i))
+                            .stop(self.stops.get(("remove-account", i), cx), t)
                             .flex()
                             .items_center()
                             .justify_center()
@@ -1730,6 +1958,8 @@ impl SettingsWindow {
                             ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let (id, email) = remove.clone();
+                                this.dialog_return =
+                                    Some(this.stops.handle(("remove-account", i), cx));
                                 this.ask_remove(id, email, cx);
                             })),
                     )
@@ -1738,6 +1968,21 @@ impl SettingsWindow {
                         d.child(
                             div()
                                 .id(("account-grip", i))
+                                .stop(self.stops.get(("account-grip", i), cx).round(6.), t)
+                                // ↑ and ↓ move the account, its grip keeping the focus.
+                                .key_context("SettingsGrip")
+                                .on_action(cx.listener({
+                                    let id = grip_id.clone();
+                                    move |this, _: &MoveUp, window, cx| {
+                                        this.move_account_by(&id, i, -1, count, window, cx)
+                                    }
+                                }))
+                                .on_action(cx.listener({
+                                    let id = grip_id.clone();
+                                    move |this, _: &MoveDown, window, cx| {
+                                        this.move_account_by(&id, i, 1, count, window, cx)
+                                    }
+                                }))
                                 .flex_none()
                                 .p(dp(6.))
                                 .rounded(dp(6.))
@@ -1795,6 +2040,7 @@ impl SettingsWindow {
             d.child(
                 button(t, ButtonKind::Secondary, "Add account", None)
                     .id("add-account")
+                    .stop(self.stops.get("add-account", cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.tab = Tab::Accounts;
@@ -1806,6 +2052,7 @@ impl SettingsWindow {
         let check_again = |cx: &mut Context<Self>| {
             button(t, ButtonKind::Secondary, "Check again", None)
                 .id("check-photo")
+                .stop(self.stops.get("check-photo", cx), t)
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.owner.update(cx, |n, cx| n.check_photo_again(cx));
@@ -1825,6 +2072,7 @@ impl SettingsWindow {
                 "Allow your basic profile once in your browser, with this same account.",
                 button(t, ButtonKind::Secondary, "Allow", None)
                     .id("allow-photo")
+                    .stop(self.stops.get("allow-photo", cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.owner.update(cx, |n, cx| n.allow_profile_photo(cx));
@@ -1866,7 +2114,7 @@ impl SettingsWindow {
             n.settings.subject_own_line,
         );
         // Small previews of each look.
-        let tile =
+        let mut tile =
             |id: usize, label: &'static str, choice: ThemeChoice, light: bool, dark: bool| {
                 let on = theme == choice;
                 // GPUI clips to a rectangle, not to the rounded tile: the preview's own outer
@@ -1925,6 +2173,7 @@ impl SettingsWindow {
                 preview.style().aspect_ratio = Some(150. / 92.);
                 div()
                     .id(("theme-tile", id))
+                    .stop(self.stops.get(("theme-tile", id), cx), t)
                     .flex_1()
                     .min_w(dp(0.))
                     .flex()
@@ -1970,17 +2219,33 @@ impl SettingsWindow {
                 "The text of your emails: {} (⌘+ and ⌘−)",
                 super::text_size::size_name(size).to_lowercase()
             ),
-            div().w(dp(220.)).child(super::text_size::slider(
-                t,
-                "settings-text-size",
-                size,
-                &self.text_slider,
-                cx,
-                |this: &mut Self, size: TextSize, cx| {
-                    this.owner.update(cx, |n, cx| n.set_text_size(size, cx));
+            div()
+                .id("settings-text-size-keys")
+                // One stop for the slider: ← and → a size smaller or bigger.
+                .stop(self.stops.get("settings-text-size", cx), t)
+                .key_context("SettingsChoice")
+                .on_action(cx.listener(move |this, _: &OptionPrev, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_text_size(size.step(-1), cx));
                     cx.notify();
-                },
-            )),
+                }))
+                .on_action(cx.listener(move |this, _: &OptionNext, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_text_size(size.step(1), cx));
+                    cx.notify();
+                }))
+                .w(dp(220.))
+                .child(super::text_size::slider(
+                    t,
+                    "settings-text-size",
+                    size,
+                    &self.text_slider,
+                    cx,
+                    |this: &mut Self, size: TextSize, cx| {
+                        this.owner.update(cx, |n, cx| n.set_text_size(size, cx));
+                        cx.notify();
+                    },
+                )),
         );
         let steps = crate::settings::ZOOM_STEPS;
         let zoom_row = row(
@@ -2043,12 +2308,13 @@ impl SettingsWindow {
         const PER_ROW: usize = 6;
         const GAP: f32 = 12.;
         let name_width = ((self.room - GAP * (PER_ROW - 1) as f32) / PER_ROW as f32).max(24.);
-        let tile = |at: usize, choice: &'static crate::app_icon::Choice| {
+        let mut tile = |at: usize, choice: &'static crate::app_icon::Choice| {
             let on = choice.key == current;
             let picture = gpui::img(choice.thumbnail(t.dark)).size(dp(crate::app_icon::THUMB));
             let hover = t.hover;
             div()
                 .id(("app-icon", at))
+                .stop(self.stops.get(("app-icon", at), cx), t)
                 .flex_1()
                 .min_w(dp(0.))
                 .flex()
@@ -2128,6 +2394,7 @@ impl SettingsWindow {
         };
         let control = switch(t, state.on)
             .id("apple-contacts-switch")
+            .stop(self.stops.get("apple-contacts-switch", cx).round(10.5), t)
             .when(inert, |d| d.cursor_default())
             .when(!inert, |d| {
                 let on = !state.on;
@@ -2167,6 +2434,7 @@ impl SettingsWindow {
                         div().flex().justify_end().child(
                             button(t, ButtonKind::Secondary, label, None)
                                 .id(id)
+                                .stop(self.stops.get(id, cx), t)
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.owner.update(cx, |n, cx| {
@@ -2225,9 +2493,14 @@ impl SettingsWindow {
             shown.first().map(|(i, ..)| *i),
             shown.last().map(|(i, ..)| *i),
         );
+        let order: Vec<usize> = shown.iter().map(|(i, ..)| *i).collect();
         shown
             .into_iter()
-            .map(|(i, setting, source)| {
+            .enumerate()
+            .map(|(at, (i, setting, source))| {
+                // The places of the sources shown above and below, for ↑ and ↓ on the grip.
+                let above = at.checked_sub(1).map(|a| order[a]);
+                let below = order.get(at + 1).copied();
                 let (label, detail) = source_words(source);
                 let id = setting.id.clone();
                 let flip = id.clone();
@@ -2246,6 +2519,7 @@ impl SettingsWindow {
                     .child(
                         switch(t, setting.enabled)
                             .id(("picture-source", i))
+                            .stop(self.stops.get(("picture-source", i), cx).round(10.5), t)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let flip = flip.clone();
                                 this.owner.update(cx, |n, cx| {
@@ -2258,6 +2532,21 @@ impl SettingsWindow {
                     .child(
                         div()
                             .id(("picture-source-grip", i))
+                            .stop(self.stops.get(("picture-source-grip", i), cx).round(6.), t)
+                            // ↑ and ↓ move the source past the one shown above or below.
+                            .key_context("SettingsGrip")
+                            .on_action(cx.listener({
+                                let id = id.clone();
+                                move |this, _: &MoveUp, window, cx| {
+                                    this.move_source_to(&id, above, window, cx)
+                                }
+                            }))
+                            .on_action(cx.listener({
+                                let id = id.clone();
+                                move |this, _: &MoveDown, window, cx| {
+                                    this.move_source_to(&id, below, window, cx)
+                                }
+                            }))
                             .flex_none()
                             .p(dp(6.))
                             .rounded(dp(6.))
@@ -2577,6 +2866,7 @@ impl SettingsWindow {
                     let (id, address) = (account.id.clone(), alias.address.clone());
                     icon_button(t, "trash")
                         .id(("alias-remove", i))
+                        .stop(self.stops.get(("alias-remove", i), cx), t)
                         .press(t)
                         .tooltip(tip(t.dark, "Remove address", ""))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -2594,6 +2884,7 @@ impl SettingsWindow {
                 "Gmail checks that it is yours first. Nimbra picks it up when it is ready.",
                 button(t, ButtonKind::Secondary, "Open Gmail settings", None)
                     .id("alias-gmail")
+                    .stop(self.stops.get("alias-gmail", cx), t)
                     .press_soft()
                     .on_click(|_, _, cx| cx.open_url(GMAIL_SEND_AS)),
             ));
@@ -2619,6 +2910,8 @@ impl SettingsWindow {
                 })
                 .child(div().w_full().child(input.clone()))
         };
+        let address_focus = self.alias_address.read(cx).focus_handle(cx);
+        let name_focus = self.alias_name.read(cx).focus_handle(cx);
         rows.push(
             div()
                 .flex()
@@ -2634,12 +2927,21 @@ impl SettingsWindow {
                         .child(
                             input(&self.alias_address, error.is_some())
                                 .flex_1()
-                                .min_w(dp(0.)),
+                                .min_w(dp(0.))
+                                .relative()
+                                .child(self.stops.reveal_for(&address_focus)),
                         )
-                        .child(input(&self.alias_name, false).flex_none().w(dp(150.)))
+                        .child(
+                            input(&self.alias_name, false)
+                                .flex_none()
+                                .w(dp(150.))
+                                .relative()
+                                .child(self.stops.reveal_for(&name_focus)),
+                        )
                         .child(
                             button(t, ButtonKind::Secondary, "Add", None)
                                 .id("alias-add")
+                                .stop(self.stops.get("alias-add", cx), t)
                                 .h(dp(34.))
                                 .press_soft()
                                 .on_click(cx.listener(|this, _, _, cx| this.add_alias(cx))),
@@ -2786,11 +3088,13 @@ impl SettingsWindow {
             self.sig_pick = None;
             self.sig_source = None;
         }
+        self.dialog_closed();
         cx.notify();
     }
 
     fn cancel_delete_signature(&mut self, cx: &mut Context<Self>) {
         self.confirm_delete = None;
+        self.dialog_closed();
         cx.notify();
     }
 
@@ -2831,12 +3135,14 @@ impl SettingsWindow {
             AccountPick::SendFrom => self.send_anchor.clone(),
             AccountPick::Addresses => self.alias_anchor.clone(),
         };
+        let field_id = match pick {
+            AccountPick::Signatures => "signature-account",
+            AccountPick::SendFrom => "send-from-account",
+            AccountPick::Addresses => "addresses-account",
+        };
         div()
-            .id(match pick {
-                AccountPick::Signatures => "signature-account",
-                AccountPick::SendFrom => "send-from-account",
-                AccountPick::Addresses => "addresses-account",
-            })
+            .id(field_id)
+            .when(several, |d| d.stop(self.stops.get(field_id, cx), t))
             .relative()
             .flex()
             .items_center()
@@ -2972,6 +3278,7 @@ impl SettingsWindow {
         let mut chips: Vec<AnyElement> = vec![
             div()
                 .id("sig-new")
+                .stop(self.stops.get("sig-new", cx).pill(), t)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -3001,6 +3308,7 @@ impl SettingsWindow {
                 none_is_default,
                 false,
             )
+            .stop(self.stops.get("sig-none", cx).pill(), t)
             .on_click(cx.listener(|this, _, _, cx| {
                 if !this.sig_dragged {
                     this.pick_signature(SigPick::Nothing, cx)
@@ -3019,6 +3327,12 @@ impl SettingsWindow {
                     on,
                     default,
                     *shared,
+                )
+                .stop(
+                    self.stops
+                        .get(SharedString::from(format!("sig-{id}")), cx)
+                        .pill(),
+                    t,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.sig_dragged {
@@ -3128,6 +3442,7 @@ impl SettingsWindow {
                 } else {
                     button(t, ButtonKind::Secondary, "Make default", None)
                         .id("sig-none-default")
+                        .stop(self.stops.get("sig-none-default", cx), t)
                         .press_soft()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.make_default_signature(None, cx)),
@@ -3137,7 +3452,7 @@ impl SettingsWindow {
                 rows.push(row(t, "No signature", detail, control));
             }
             Some(signature) => {
-                rows.push(self.signature_header(t));
+                rows.push(self.signature_header(t, cx));
                 // With several accounts: one signature for all of them.
                 if several {
                     let (id, shared, from) =
@@ -3159,7 +3474,7 @@ impl SettingsWindow {
     }
 
     /// The picked signature's name: a small label, the field under it, full width.
-    fn signature_header(&mut self, t: &Theme) -> AnyElement {
+    fn signature_header(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
             .flex_col()
@@ -3179,7 +3494,12 @@ impl SettingsWindow {
                     .border_1()
                     .border_color(t.border)
                     .text_size(dp(14.))
-                    .child(div().w_full().child(self.sig_name.clone())),
+                    .child(div().w_full().child(self.sig_name.clone()))
+                    .relative()
+                    .child(
+                        self.stops
+                            .reveal_for(&self.sig_name.read(cx).focus_handle(cx)),
+                    ),
             )
             .into_any_element()
     }
@@ -3205,6 +3525,7 @@ impl SettingsWindow {
             } else {
                 button(t, ButtonKind::Secondary, "Make default", None)
                     .id("sig-default")
+                    .stop(self.stops.get("sig-default", cx), t)
                     .press_soft()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.make_default_signature(Some(id.clone()), cx)
@@ -3214,6 +3535,7 @@ impl SettingsWindow {
             .child(
                 div()
                     .id("sig-delete")
+                    .stop(self.stops.get("sig-delete", cx), t)
                     .flex()
                     .flex_none()
                     .items_center()
@@ -3232,6 +3554,7 @@ impl SettingsWindow {
                     .child(icon("trash", 15., t.rose))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.confirm_delete = Some(delete.clone());
+                        this.dialog_return = Some(this.stops.handle("sig-delete", cx));
                         this.pending_focus = Some(this.dialog_focus.clone());
                         cx.notify();
                     })),
@@ -3282,6 +3605,7 @@ impl SettingsWindow {
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
             button(t, ButtonKind::Ghost, "Refresh images", None)
                 .id("sig-refresh-images")
+                .stop(self.stops.get("sig-refresh-images", cx), t)
                 .press_soft()
                 .on_click(cx.listener(move |_, _, _, cx| {
                     crate::signature_images::forget(&sources);
@@ -3298,16 +3622,23 @@ impl SettingsWindow {
                     .id("sig-editor")
                     .key_context("Editor")
                     .track_focus(&self.sig_editor_focus)
+                    .relative()
+                    .child(self.stops.reveal_for(&self.sig_editor_focus))
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
                             move |bounds, _, _| {
                                 if let Some(editor) = &editor {
+                                    // Inset past the frame's rounded corners (radius 10:
+                                    // its arc is 3 in at the diagonal), so the square
+                                    // native view never covers them; the frame's own
+                                    // background, the page's colour, fills the band.
+                                    let inset = SIG_EDITOR_INSET;
                                     editor.set_bounds(
-                                        f32::from(bounds.origin.x) + 1.,
-                                        f32::from(bounds.origin.y) + 1.,
-                                        f32::from(bounds.size.width) - 2.,
-                                        f32::from(bounds.size.height) - 2.,
+                                        f32::from(bounds.origin.x) + inset,
+                                        f32::from(bounds.origin.y) + inset,
+                                        f32::from(bounds.size.width) - 2. * inset,
+                                        f32::from(bounds.size.height) - 2. * inset,
                                     );
                                 }
                             },
@@ -3331,6 +3662,7 @@ impl SettingsWindow {
                 .child(
                     button(t, ButtonKind::Secondary, "Edit in HTML", None)
                         .id("sig-to-html")
+                        .stop(self.stops.get("sig-to-html", cx), t)
                         .press_soft()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.sig_mode = SigMode::Html;
@@ -3362,7 +3694,7 @@ impl SettingsWindow {
                 div()
                     .rounded(dp(10.))
                     .border_1()
-                    .border_color(t.border)
+                    .border_color(if self.sig_focused { t.violet } else { t.border })
                     .bg(t.raised)
                     .overflow_hidden()
                     .child(body),
@@ -3450,7 +3782,28 @@ impl SettingsWindow {
         if self.sig_keys && !focused {
             editor.blur();
         }
-        self.sig_keys = focused;
+        if !focused {
+            self.sig_parked = false;
+        }
+        // Tab came to the editor's stop: the keys go into the page.
+        if focused && !self.sig_keys && !self.sig_parked {
+            editor.focus();
+        }
+        self.sig_keys = focused && !self.sig_parked;
+        if let Some(back) = self.sig_tab.take() {
+            crate::ui::set_keyboard_focus(true);
+            self.stops.reveal();
+            if back {
+                window.focus_prev();
+            } else {
+                window.focus_next();
+            }
+            // The keys come back to the window now, and its frame stops showing the focus.
+            editor.blur();
+            self.sig_keys = false;
+            self.sig_focused = false;
+            cx.notify();
+        }
         let dark = self.owner.read(cx).dark;
         if self.sig_editor_dark != Some(dark) {
             let t = Theme::of(dark);
@@ -3472,7 +3825,8 @@ impl SettingsWindow {
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
                 "--max": "none",
-                "--pad": "12px",
+                // 12 from the frame's edge, less the view's inset.
+                "--pad": format!("{}px", 12. - SIG_EDITOR_INSET),
             }));
             editor.placeholder("Write your signature…");
             self.sig_editor_dark = Some(dark);
@@ -3517,6 +3871,9 @@ impl SettingsWindow {
             .filter(|_| self.sig_editor_wanted(cx).as_ref() == self.sig_loaded.as_ref());
         match event {
             EditorEvent::Ready => {
+                if let Some(editor) = &self.sig_editor {
+                    editor.tab_leaves();
+                }
                 self.sig_editor_ready = true;
                 self.sig_loaded = None;
                 self.sig_editor_dark = None;
@@ -3556,8 +3913,20 @@ impl SettingsWindow {
                 }
             }
             EditorEvent::Focused => {
+                self.sig_parked = false;
                 self.pending_focus = Some(self.sig_editor_focus.clone());
             }
+            // Escape: the editor lets the keyboard go, its stop keeping the focus (Tab goes
+            // on from there); Shift-Tab: the control before.
+            EditorEvent::Escape => {
+                if let Some(editor) = &self.sig_editor {
+                    editor.blur();
+                }
+                self.sig_parked = true;
+                crate::ui::set_keyboard_focus(true);
+            }
+            EditorEvent::Up => self.sig_tab = Some(true),
+            EditorEvent::Down => self.sig_tab = Some(false),
             // The composer's keys (send, save, Escape…) mean nothing here.
             _ => {}
         }
@@ -3659,12 +4028,21 @@ impl SettingsWindow {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`).
                 crate::popup::close_on_outside_click(window, cx, margin, AccountPicker::close);
+                // The keys start on the item picked.
+                let at = accounts
+                    .iter()
+                    .position(|a| a.on)
+                    .or_else(|| options.iter().position(|(_, on)| *on))
+                    .unwrap_or(0);
                 AccountPicker {
                     owner,
                     pick,
                     accounts,
                     options,
                     dark,
+                    focus: cx.focus_handle(),
+                    focused: false,
+                    at,
                 }
             })
         });
@@ -3706,9 +4084,15 @@ impl SettingsWindow {
                 .bg(t.scrim)
                 .occlude()
                 .track_focus(&self.dialog_focus)
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                // Escape is the app's Dismiss (bound before the keys get here): the dialog
+                // takes it first, being deeper than the window's own.
+                .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.cancel_delete_signature(cx)))
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                     match event.keystroke.key.as_str() {
-                        "escape" => this.cancel_delete_signature(cx),
+                        // Return does the button with the focus: Cancel, or the other.
+                        "enter" if this.dialog_buttons[0].is_focused(window) => {
+                            this.cancel_delete_signature(cx)
+                        }
                         "enter" => this.confirm_delete_signature(cx),
                         _ => {}
                     }
@@ -3759,12 +4143,13 @@ impl SettingsWindow {
                                 .child(
                                     button(t, ButtonKind::Secondary, "Cancel", None)
                                         .id("cancel-delete-signature")
+                                        .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.cancel_delete_signature(cx)
                                         })),
                                 )
-                                .child(danger),
+                                .child(self.dialog_button(danger, 1, t)),
                         ),
                 )
                 .into_any_element(),
@@ -3808,9 +4193,15 @@ impl SettingsWindow {
                 .bg(t.scrim)
                 .occlude()
                 .track_focus(&self.dialog_focus)
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                // Escape is the app's Dismiss (bound before the keys get here): the dialog
+                // takes it first, being deeper than the window's own.
+                .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.cancel_reset_shortcuts(cx)))
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                     match event.keystroke.key.as_str() {
-                        "escape" => this.cancel_reset_shortcuts(cx),
+                        // Return does the button with the focus: Cancel, or the other.
+                        "enter" if this.dialog_buttons[0].is_focused(window) => {
+                            this.cancel_reset_shortcuts(cx)
+                        }
                         "enter" => this.reset_all_shortcuts(cx),
                         _ => {}
                     }
@@ -3855,12 +4246,13 @@ impl SettingsWindow {
                                 .child(
                                     button(t, ButtonKind::Secondary, "Cancel", None)
                                         .id("cancel-reset-shortcuts")
+                                        .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.cancel_reset_shortcuts(cx)
                                         })),
                                 )
-                                .child(danger),
+                                .child(self.dialog_button(danger, 1, t)),
                         ),
                 )
                 .into_any_element(),
@@ -3869,12 +4261,14 @@ impl SettingsWindow {
 
     fn cancel_reset_shortcuts(&mut self, cx: &mut Context<Self>) {
         self.confirm_reset_shortcuts = false;
+        self.dialog_closed();
         cx.notify();
     }
 
     /// Every shortcut back as Nimbra came.
     fn reset_all_shortcuts(&mut self, cx: &mut Context<Self>) {
         self.confirm_reset_shortcuts = false;
+        self.dialog_closed();
         self.ask = None;
         self.refused = None;
         self.apply_shortcuts(crate::shortcuts::Overrides::new(), cx);
@@ -3914,6 +4308,7 @@ impl SettingsWindow {
             .child(
                 div()
                     .id("preview-sound")
+                    .stop(self.stops.get("preview-sound", cx), t)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -3932,6 +4327,7 @@ impl SettingsWindow {
                 "",
                 switch(t, sound)
                     .id("sound")
+                    .stop(self.stops.get("sound", cx).round(10.5), t)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.set(cx, |n| n.settings.notify_sound = !n.settings.notify_sound)
                     })),
@@ -4089,6 +4485,7 @@ impl SettingsWindow {
                         None,
                     )
                     .id("clear-store")
+                    .stop(self.stops.get("clear-store", cx), t)
                     .press_soft()
                     .when(armed, |d| d.text_color(t.rose))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -4231,10 +4628,16 @@ impl SettingsWindow {
                         .text_size(dp(14.))
                         .child(icon("search", 15., t.text3))
                         .child(div().flex_1().min_w(dp(0.)).child(self.sc_search.clone()))
+                        .relative()
+                        .child(
+                            self.stops
+                                .reveal_for(&self.sc_search.read(cx).focus_handle(cx)),
+                        )
                         .when(searching, |d| {
                             d.child(
                                 div()
                                     .id("sc-search-clear")
+                                    .stop(self.stops.get("sc-search-clear", cx), t)
                                     .flex()
                                     .flex_none()
                                     .items_center()
@@ -4278,11 +4681,13 @@ impl SettingsWindow {
                     // Asks first; with nothing changed there is nothing to reset.
                     button(t, ButtonKind::Secondary, "Reset all shortcuts", None)
                         .id("reset-shortcuts")
+                        .stop(self.stops.get("reset-shortcuts", cx), t)
                         .press(t)
                         .when(changed_count == 0, |d| d.opacity(0.5).cursor_default())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if changed_count > 0 {
                                 this.confirm_reset_shortcuts = true;
+                                this.dialog_return = Some(this.stops.handle("reset-shortcuts", cx));
                                 this.pending_focus = Some(this.dialog_focus.clone());
                                 cx.notify();
                             }
@@ -4342,6 +4747,7 @@ impl SettingsWindow {
                 let strong = t.border_strong;
                 field(t.border)
                     .id(("sc-keys", i))
+                    .stop(self.stops.get(keys_stop(id), cx), t)
                     .cursor_pointer()
                     .hover(move |d| d.border_color(strong))
                     .press(t)
@@ -4376,6 +4782,7 @@ impl SettingsWindow {
                     icon_button(t, "reload")
                         .size(dp(28.))
                         .id(("sc-reset", i))
+                        .stop(self.stops.get(("sc-reset", i), cx), t)
                         .press(t)
                         .tooltip(tip(t.dark, "Reset", back))
                         .on_click(cx.listener(move |this, _, _, cx| this.reset_one(id, cx))),
@@ -4430,6 +4837,7 @@ impl SettingsWindow {
                     // Framed as the secondary buttons are.
                     div()
                         .id(("sc-cancel", i))
+                        .stop(self.stops.get(("sc-cancel", i), cx), t)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -4455,6 +4863,7 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id(("sc-replace", i))
+                        .stop(self.stops.get(("sc-replace", i), cx), t)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -4495,10 +4904,18 @@ impl SettingsWindow {
         self.ask = None;
         self.refused = None;
         self.record = Some(Record { id, first: None });
+        self.last_record = Some(id);
         self.record_epoch += 1;
         cx.clear_key_bindings();
         window.focus(&self.record_focus);
         cx.notify();
+    }
+
+    /// After a key was typed for a shortcut (or Escape): its keys field has the keyboard again.
+    fn keys_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.last_record {
+            self.pending_focus = Some(self.stops.handle(keys_stop(id), cx));
+        }
     }
 
     /// Stops typing a key, if one is being typed, and binds the app's keys again.
@@ -4520,6 +4937,7 @@ impl SettingsWindow {
         let plain = !m.platform && !m.control && !m.alt && !m.function;
         if plain && !m.shift && keystroke.key == "escape" {
             self.end_record(cx);
+            self.keys_back(cx);
             return;
         }
         let Some(step) = shortcuts::normalize(&keystroke.unparse()) else {
@@ -4565,6 +4983,7 @@ impl SettingsWindow {
     fn commit_key(&mut self, id: &'static str, key: String, cx: &mut Context<Self>) {
         use crate::shortcuts::{self, Taken};
         self.end_record(cx);
+        self.keys_back(cx);
         let Some(shortcut) = shortcuts::find(id) else {
             return;
         };
@@ -4703,6 +5122,7 @@ impl SettingsWindow {
                             Some(_) => crate::ui::glow(
                                 button(t, ButtonKind::Primary, "Restart to update", None)
                                     .id("about-update")
+                                    .stop(self.stops.get("about-update", cx), t)
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.owner.update(cx, |n, cx| n.restart_to_update(cx));
@@ -4724,6 +5144,7 @@ impl SettingsWindow {
                                     None,
                                 )
                                 .id("about-update")
+                                .stop(self.stops.get("about-update", cx), t)
                                 .press_soft()
                                 .when(update_checking, |b| b.opacity(0.6))
                                 .on_click(cx.listener(
@@ -4746,6 +5167,7 @@ impl SettingsWindow {
                                 None,
                             )
                             .id("about-update")
+                            .stop(self.stops.get("about-update", cx), t)
                             .press_soft()
                             .when(update_checking, |b| b.opacity(0.6))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -4756,6 +5178,7 @@ impl SettingsWindow {
                         .child(
                             button(t, ButtonKind::Secondary, "Visit website", None)
                                 .id("about-homepage")
+                                .stop(self.stops.get("about-homepage", cx), t)
                                 .press_soft()
                                 .on_click(|_, _, cx| cx.open_url(HOMEPAGE)),
                         ),
@@ -4768,9 +5191,21 @@ impl SettingsWindow {
                         .gap(dp(8.))
                         .text_size(dp(12.))
                         .text_color(t.text3)
-                        .child(about_link(t, "about-privacy", "Privacy", PRIVACY))
+                        .child(about_link(
+                            t,
+                            "about-privacy",
+                            "Privacy",
+                            PRIVACY,
+                            self.stops.get("about-privacy", cx),
+                        ))
                         .child("·")
-                        .child(about_link(t, "about-terms", "Terms", TERMS)),
+                        .child(about_link(
+                            t,
+                            "about-terms",
+                            "Terms",
+                            TERMS,
+                            self.stops.get("about-terms", cx),
+                        )),
                 )
                 .into_any_element(),
         ]
@@ -4797,10 +5232,12 @@ fn about_link(
     id: &'static str,
     label: &'static str,
     url: &'static str,
+    stop: super::settings_keys::Stop,
 ) -> impl IntoElement {
     let bright = t.text;
     div()
         .id(id)
+        .stop_text(stop, t)
         .cursor_pointer()
         .hover(move |s| s.text_color(bright).underline())
         .child(label)
@@ -5073,6 +5510,10 @@ pub(super) struct AccountPicker {
     /// A choice's options (label, picked), when it lists those.
     options: Vec<(String, bool)>,
     dark: bool,
+    /// The list's keyboard focus (taken as it opens), and the item ↑ and ↓ moved to.
+    focus: FocusHandle,
+    focused: bool,
+    at: usize,
 }
 
 impl AccountPicker {
@@ -5082,21 +5523,68 @@ impl AccountPicker {
             .ok();
         window.remove_window();
     }
+
+    fn len(&self) -> usize {
+        if matches!(self.pick, ListPick::Option(_)) {
+            self.options.len()
+        } else {
+            self.accounts.len()
+        }
+    }
+
+    /// ↑ or ↓: the item before or after the one marked.
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        let last = self.len().saturating_sub(1) as isize;
+        self.at = (self.at as isize + by).clamp(0, last) as usize;
+        cx.notify();
+    }
+
+    /// The item at `i` picked (a click, or Return on the one marked), and the list closed.
+    fn choose(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        match self.pick.clone() {
+            ListPick::Option(pick) => {
+                self.owner
+                    .update(cx, |settings, cx| pick(settings, i, cx))
+                    .ok();
+            }
+            ListPick::Account(pick) => {
+                let Some(picked) = self.accounts.get(i).map(|a| a.id.clone()) else {
+                    return;
+                };
+                self.owner
+                    .update(cx, |settings, cx| match pick {
+                        AccountPick::Signatures => settings.pick_account(picked, cx),
+                        AccountPick::Addresses => settings.pick_alias_account(picked, cx),
+                        AccountPick::SendFrom => settings
+                            .owner
+                            .update(cx, |n, cx| n.set_default_account(picked, cx)),
+                    })
+                    .ok();
+            }
+        }
+        self.close(window, cx);
+    }
 }
 
 impl Render for AccountPicker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        // The keys go to the list as it opens: ↑ ↓, Return, Escape.
+        if !self.focused {
+            self.focused = true;
+            window.focus(&self.focus);
+        }
         let t = Theme::of(self.dark);
-        if let ListPick::Option(pick) = &self.pick {
-            let hover = t.hover;
-            let rows: Vec<Stateful<Div>> = self
-                .options
+        let hover = t.hover;
+        // The item ↑ and ↓ moved to, once the keyboard is in use.
+        let marked = crate::ui::keyboard_focus().then_some(self.at);
+        let rows: Vec<Stateful<Div>> = if matches!(self.pick, ListPick::Option(_)) {
+            self.options
                 .iter()
                 .enumerate()
                 .map(|(i, (label, on))| {
-                    let pick = pick.clone();
                     div()
                         .id(("picker-option", i))
                         .flex()
@@ -5108,6 +5596,7 @@ impl Render for AccountPicker {
                         .rounded(dp(7.))
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
+                        .when(marked == Some(i), |d| d.bg(hover))
                         .press(&t)
                         .child(
                             div()
@@ -5117,39 +5606,34 @@ impl Render for AccountPicker {
                                 .child(label.clone()),
                         )
                         .when(*on, |d| d.child(icon("done", 14., t.violet)))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let pick = pick.clone();
-                            this.owner
-                                .update(cx, |settings, cx| pick(settings, i, cx))
-                                .ok();
-                            this.close(window, cx);
-                        }))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.choose(i, window, cx)),
+                        )
                 })
-                .collect();
-            return super::menus::account_list(&t, rows);
-        }
-        let ListPick::Account(pick) = self.pick.clone() else {
-            unreachable!()
+                .collect()
+        } else {
+            self.accounts
+                .iter()
+                .enumerate()
+                .map(|(i, account)| {
+                    super::menus::account_row(&t, ("picker-account", i), account)
+                        .when(marked == Some(i), |d| d.bg(hover))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.choose(i, window, cx)),
+                        )
+                })
+                .collect()
         };
-        let rows = self.accounts.iter().enumerate().map(|(i, account)| {
-            let picked = account.id.clone();
-            super::menus::account_row(&t, ("picker-account", i), account).on_click(cx.listener(
-                move |this, _, window, cx| {
-                    let picked = picked.clone();
-                    this.owner
-                        .update(cx, |settings, cx| match pick {
-                            AccountPick::Signatures => settings.pick_account(picked, cx),
-                            AccountPick::Addresses => settings.pick_alias_account(picked, cx),
-                            AccountPick::SendFrom => settings
-                                .owner
-                                .update(cx, |n, cx| n.set_default_account(picked, cx)),
-                        })
-                        .ok();
-                    this.close(window, cx);
-                },
-            ))
-        });
         super::menus::account_list(&t, rows)
+            .key_context("SettingsList")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &ListUp, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &ListDown, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &ListChoose, window, cx| {
+                let at = this.at;
+                this.choose(at, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &Dismiss, window, cx| this.close(window, cx)))
     }
 }
 
@@ -5330,6 +5814,11 @@ mod provider_tests {
 
 /// A key being typed in Settings › Shortcuts, for `id`: `first` is the step typed so far
 /// of a two-step key (G, then I).
+/// A shortcut's keys field's stop id.
+fn keys_stop(id: &'static str) -> SharedString {
+    SharedString::from(format!("sc-keys-{id}"))
+}
+
 #[derive(Clone)]
 struct Record {
     id: &'static str,

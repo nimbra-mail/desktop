@@ -968,6 +968,8 @@ impl Nimbra {
                 self.pending_focus = Some(self.editor_focus.clone());
             }
             EditorEvent::Up => self.focus_field(Field::Subject, None, cx),
+            // Only Settings' signature editor asks for it (`tab_leaves`).
+            EditorEvent::Down => {}
             EditorEvent::Escape => self.request_close_compose(cx),
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),

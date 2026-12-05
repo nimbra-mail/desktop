@@ -146,6 +146,9 @@ pub struct TextInput {
     blink_epoch: usize,
     blinking: bool,
     focused: bool,
+    /// Tab and Shift-Tab move the window's focus on (its next tab stop), the field being
+    /// one, instead of telling the parent (`tab_moves_focus`).
+    tab_moves_focus: bool,
     /// Tells the parent when the field loses focus (`InputEvent::Blur`); set up on first draw,
     /// which is the first time a window is at hand.
     blur: Option<gpui::Subscription>,
@@ -176,6 +179,7 @@ impl TextInput {
             blink_epoch: 0,
             blinking: false,
             focused: false,
+            tab_moves_focus: false,
             blur: None,
         }
     }
@@ -212,6 +216,19 @@ impl TextInput {
             }
         })
         .detach();
+    }
+
+    /// Makes the field a stop in its window's Tab order: Tab and Shift-Tab move to the
+    /// next and previous stop (Settings), rather than being the parent's to handle.
+    pub fn tab_moves_focus(&mut self) {
+        self.tab_moves_focus = true;
+        self.focus_handle = self.focus_handle.clone().tab_stop(true);
+    }
+
+    /// Makes the field a stop in its window's Tab order (reached by `Window::focus_next`),
+    /// Tab inside it still being the parent's to handle.
+    pub fn make_tab_stop(&mut self) {
+        self.focus_handle = self.focus_handle.clone().tab_stop(true);
     }
 
     /// Makes this a password field: dots on screen, nothing to the clipboard.
@@ -294,12 +311,22 @@ impl TextInput {
         cx.emit(InputEvent::Down);
     }
 
-    fn tab(&mut self, _: &Tab, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(InputEvent::Tab);
+    fn tab(&mut self, _: &Tab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab_moves_focus {
+            crate::ui::set_keyboard_focus(true);
+            window.focus_next();
+        } else {
+            cx.emit(InputEvent::Tab);
+        }
     }
 
-    fn back_tab(&mut self, _: &BackTab, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(InputEvent::BackTab);
+    fn back_tab(&mut self, _: &BackTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab_moves_focus {
+            crate::ui::set_keyboard_focus(true);
+            window.focus_prev();
+        } else {
+            cx.emit(InputEvent::BackTab);
+        }
     }
 
     fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {

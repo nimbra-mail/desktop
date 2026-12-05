@@ -95,6 +95,9 @@ pub(super) struct AccountSheet {
     how: FocusHandle,
     /// The Gmail callout's "Step by step" link to the help page: a Tab stop after `how`.
     steps: FocusHandle,
+    /// The link under the form (Use a password instead, Use Google sign-in): the last Tab
+    /// stop, when it shows.
+    other_way: FocusHandle,
     /// Tells a finished check apart from one for an older attempt.
     attempt: u64,
     _subscriptions: Vec<gpui::Subscription>,
@@ -202,8 +205,14 @@ impl Nimbra {
     ) {
         self.menu = None;
         let t = self.theme();
+        // Stops in a window's Tab order (Settings' reaches the form from its back link), the
+        // form keeping its own order between them.
         let field = |cx: &mut Context<Self>, hint: &str| {
-            cx.new(|cx| TextInput::new(cx, hint, t.faint, t.violet))
+            cx.new(|cx| {
+                let mut input = TextInput::new(cx, hint, t.faint, t.violet);
+                input.make_tab_stop();
+                input
+            })
         };
         let email = field(cx, "you@example.com");
         let password = field(cx, "Password or app password");
@@ -273,7 +282,11 @@ impl Nimbra {
         .into_iter()
         .map(|input| cx.subscribe(input, enter))
         .collect();
-        let choices = [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()];
+        let choices = [
+            cx.focus_handle().tab_stop(true),
+            cx.focus_handle().tab_stop(true),
+            cx.focus_handle().tab_stop(true),
+        ];
         // A new account starts at the cards, the first of them taking the keyboard.
         let choosing = for_account.is_none();
         let focus = if for_account.is_some() {
@@ -312,6 +325,7 @@ impl Nimbra {
             error: None,
             how: cx.focus_handle(),
             steps: cx.focus_handle(),
+            other_way: cx.focus_handle(),
             attempt: 0,
             _subscriptions: subscriptions,
         });
@@ -340,6 +354,7 @@ impl Nimbra {
     /// Tab: the keyboard goes to the next field shown, then the app-password links when
     /// they are shown (from the last, back to the first).
     fn account_sheet_tab(&mut self, from: &FocusHandle, back: bool, cx: &mut Context<Self>) {
+        let footer = self.footer_link_shown(cx);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -361,6 +376,9 @@ impl Nimbra {
             order.extend([sheet.how.clone(), sheet.steps.clone()]);
         } else if (sheet.jmap && sheet.fastmail) || sheet.app_password().is_some() {
             order.push(sheet.how.clone());
+        }
+        if footer {
+            order.push(sheet.other_way.clone());
         }
         let Some(at) = order.iter().position(|focus| focus == from) else {
             return;
@@ -1652,20 +1670,20 @@ fn key_callout(t: &Theme, title: &str, body: &str, actions: Option<AnyElement>) 
 }
 
 /// Makes `element` a link the keyboard reaches: a Tab stop in the sheet's order, opened
-/// with Space or Return, or a click, in the browser.
+/// with Space or Return (GPUI clicks a focused element on either), or a click, in the
+/// browser.
 fn as_link(
     element: Stateful<Div>,
     url: String,
     focus: &FocusHandle,
     cx: &mut Context<Nimbra>,
 ) -> AnyElement {
-    let open = url.clone();
     let (next, prev) = (focus.clone(), focus.clone());
     element
         .key_context("AccountLink")
         .track_focus(focus)
         .cursor_pointer()
-        .on_action(move |_: &LinkOpen, _, cx| cx.open_url(&open))
+        .on_action(|_: &LinkOpen, _, _| {})
         .on_action(
             cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
         )
@@ -1674,6 +1692,28 @@ fn as_link(
         )
         .on_click(move |_, _, cx| cx.open_url(&url))
         .into_any_element()
+}
+
+/// The link under a form (Use a password instead, Use Google sign-in): the last stop in
+/// the sheet's Tab order, underlined while it has the focus; Space or Return presses it.
+fn footer_link(
+    element: Stateful<Div>,
+    focus: &FocusHandle,
+    bright: Hsla,
+    cx: &mut Context<Nimbra>,
+) -> Stateful<Div> {
+    let (next, prev) = (focus.clone(), focus.clone());
+    element
+        .key_context("AccountLink")
+        .track_focus(focus)
+        .focus(move |s| s.text_color(bright).underline())
+        .on_action(|_: &LinkOpen, _, _| {})
+        .on_action(
+            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
+        )
+        .on_action(
+            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
+        )
 }
 
 /// A small framed button that opens `url` in the browser, with the arrow that says so.
@@ -1894,7 +1934,9 @@ fn provider_card(
                 .child(end),
         )
         .on_click(cx.listener(move |this, _, _, cx| this.choose_account(choice, cx)))
-        .on_action(cx.listener(move |this, _: &ChoicePick, _, cx| this.choose_account(choice, cx)))
+        // Return and Space are taken here and go no further; GPUI presses the focused card
+        // (its click) as the key comes up, so it is chosen once.
+        .on_action(|_: &ChoicePick, _, _| {})
         .on_action(cx.listener(move |this, _: &ChoiceNext, _, cx| {
             this.account_choice_step(choice, false, cx)
         }))
@@ -1911,7 +1953,8 @@ actions!(
         LinkNext,
         /// Shift-Tab on it: the field before.
         LinkPrev,
-        /// Space or Return on it: open its page.
+        /// Space or Return on it: taken here, so the key goes no further (to page the reader
+        /// or send the form); GPUI presses the focused link itself as the key comes up.
         LinkOpen,
     ]
 );
@@ -2025,7 +2068,8 @@ actions!(
         ChoiceNext,
         /// Shift-Tab or ↑ on it: the one before.
         ChoicePrev,
-        /// Return or Space on it: choose it.
+        /// Return or Space on it: taken, so it goes no further; the card's click chooses it
+        /// as the key comes up.
         ChoicePick,
     ]
 );
@@ -2428,6 +2472,21 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Whether a link shows under the form (`sign_in_switch_link`, `google_sign_in_link`).
+    fn footer_link_shown(&self, cx: &App) -> bool {
+        let Some(sheet) = &self.account_sheet else {
+            return false;
+        };
+        if sheet.gmail {
+            return self.config.is_some();
+        }
+        if sheet.for_account.is_some() || sheet.choosing {
+            return false;
+        }
+        let typed = sheet.email.read(cx).text().trim().to_lowercase();
+        sheet.jmap || sheet.chose_password.as_deref() == Some(typed.as_str())
+    }
+
     /// Under the form, past a line: a password instead of the API token for an address
     /// with JMAP, or the token again once a password was chosen for it.
     fn sign_in_switch_link(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -2462,6 +2521,7 @@ impl Nimbra {
                 .child(
                     div()
                         .id("account-sign-in-switch")
+                        .map(|d| footer_link(d, &sheet.other_way, bright, cx))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.violet)
                         .cursor_pointer()
@@ -2502,6 +2562,7 @@ impl Nimbra {
                 .child(
                     div()
                         .id("account-google-sign-in")
+                        .map(|d| footer_link(d, &sheet.other_way, bright, cx))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.violet)
                         .cursor_pointer()

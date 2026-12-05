@@ -39,6 +39,8 @@ pub enum EditorEvent {
     /// Arrow up at the very start, or Shift-Tab (but in a nested list item, which it takes
     /// back out): go to the Subject field.
     Up,
+    /// Tab outside a list, when `tab_leaves` asked for it: go to the next control.
+    Down,
     /// Escape in the editor.
     Escape,
     /// ⌘↵, ⌘S or ⌘⇧F in the editor (or the keys Settings gives them), and ⇧⌘↵ (Send
@@ -133,6 +135,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
         Raw::Focus => EditorEvent::Focused,
         Raw::Key { k } => match k.as_str() {
             "up" => EditorEvent::Up,
+            "down" => EditorEvent::Down,
             "esc" => EditorEvent::Escape,
             "send" => EditorEvent::Send,
             "save" => EditorEvent::Save,
@@ -362,6 +365,11 @@ mod platform {
             self.call("exec", &[command.into()]);
         }
 
+        /// Tab outside a list leaves the editor (`EditorEvent::Down`) instead of typing a tab.
+        pub fn tab_leaves(&self) {
+            self.call("tabLeaves", &[true.into()]);
+        }
+
         /// Colours and layout, as CSS custom properties.
         pub fn theme(&self, vars: serde_json::Value) {
             self.call("theme", &[vars]);
@@ -458,6 +466,7 @@ mod platform {
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
         pub fn theme(&self, _: serde_json::Value) {}
+        pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
         pub fn blur(&self) {}
         pub fn set_bounds(&self, _: f32, _: f32, _: f32, _: f32) {}

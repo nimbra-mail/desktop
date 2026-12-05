@@ -62,6 +62,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   const bar = document.getElementById('linkbar');
   const url = document.getElementById('url');
   let session = 0;
+  // Tab out of the editor (Settings' signature): at the top level Tab goes to the next
+  // control instead of typing a tab.
+  let tabLeaves = false;
   let saved = null;
 
   const post = (message) => window.ipc.postMessage(JSON.stringify(message));
@@ -335,6 +338,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     keys(given) {
       if (given && typeof given === 'object') keys = given;
     },
+    tabLeaves(on) {
+      tabLeaves = !!on;
+    },
     load(id, html, quoted, focus) {
       session = id;
       saved = null;
@@ -482,6 +488,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
         changed();
       } else if (event.shiftKey) {
         post({ t: 'key', k: 'up' });
+      } else if (tabLeaves) {
+        post({ t: 'key', k: 'down' });
       } else {
         document.execCommand('insertText', false, '\t');
       }

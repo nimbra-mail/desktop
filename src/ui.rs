@@ -243,6 +243,19 @@ pub fn icon_button(t: &Theme, name: &str) -> Div {
         .child(icon(name, 16., t.text2).group_hover("icon-button", move |s| s.text_color(bright)))
 }
 
+/// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the
+/// focus ring shows only then, as macOS and Windows do. A mouse down turns it off.
+static KEYBOARD_FOCUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn keyboard_focus() -> bool {
+    KEYBOARD_FOCUS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Sets `keyboard_focus`; whether it changed.
+pub fn set_keyboard_focus(on: bool) -> bool {
+    KEYBOARD_FOCUS.swap(on, std::sync::atomic::Ordering::Relaxed) != on
+}
+
 /// The pressed look for anything clickable, so a click is felt the moment it lands.
 pub trait Press {
     /// Icon buttons, rows and menu items: a firmer background while held.
