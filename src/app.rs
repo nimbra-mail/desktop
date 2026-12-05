@@ -14,7 +14,7 @@ use crate::checking::{Asked, Checks, within};
 use crate::data::{COMMANDS, Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
-use crate::keyboard::{self, Pane, Row as SidebarRow};
+use crate::keyboard::{self, Pane, Row as SidebarRow, TreeLabel};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};

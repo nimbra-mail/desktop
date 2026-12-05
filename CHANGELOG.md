@@ -4,6 +4,7 @@
 
 ### Added
 - **A paperclip on each message with files.** In a conversation, a message that carries files shows the list's paperclip beside its time, folded or open, in the same place so nothing moves as it opens; an image in the body is not a file. No more opening messages one by one to find the attachment. Thanks, [kwinchester531](https://github.com/kwinchester531), for the idea.
+- **Nested labels and folders as a tree.** Labels named with "/" ("Finance/Investing/Bonds") now sit under the label they are in, each with only its own name, in the colour of the one at the top of its branch, as Gmail shows them. An arrow after a label with others inside folds them away and back, remembered for each account (and for All inboxes); the open label and the labels it is in always show, and the arrow keys skip what is folded. Labels side by side keep the order they were dragged into, and one whose parent is not a label keeps its whole name. Thanks, [kwinchester531](https://github.com/kwinchester531), for the idea.
 
 ### Fixed
 - **Every label and folder is in the sidebar.** It stopped at 40, so an IMAP account with more folders had no way to open the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).

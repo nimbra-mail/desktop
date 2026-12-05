@@ -52,6 +52,17 @@ impl Nimbra {
         )
     }
 
+    /// Folds the labels under a label away, or back (remembered in the settings).
+    fn toggle_label_fold(&mut self, key: &str, cx: &mut Context<Self>) {
+        if self.settings.collapsed.iter().any(|k| k == key) {
+            self.settings.collapsed.retain(|k| k != key);
+        } else {
+            self.settings.collapsed.push(key.to_string());
+        }
+        self.save_settings(cx);
+        cx.notify();
+    }
+
     /// A sidebar section title that folds its section away and back (remembered).
     fn section_toggle(
         &self,
@@ -172,6 +183,11 @@ impl Nimbra {
                     .collect()
             } else {
                 self.labels.iter().map(|l| l.id.clone()).collect()
+            },
+            label_names: if every {
+                self.every_labels.iter().map(|l| l.name.clone()).collect()
+            } else {
+                self.labels.iter().map(|l| l.name.clone()).collect()
             },
             collapsed: &self.settings.collapsed,
             order: &self.settings.sidebar_order,
@@ -1196,22 +1212,24 @@ impl Nimbra {
                 let tints = [t.violet, t.rose, t.amber, t.sky, t.mint];
                 // In the order dragged (each account its own). Under All inboxes, every
                 // account's labels by name, with no count and nothing to rename.
-                let labels: Vec<(View, usize, String, Option<String>)> = bar
-                    .section("labels")
+                // As a tree: nested labels under theirs, in their colour, folding away.
+                let labels: Vec<(TreeLabel, usize, String, Option<String>)> = bar
+                    .shown_labels()
                     .into_iter()
-                    .filter_map(|view| match view.base() {
-                        View::Label(index) if view.is_every() => self
+                    .filter_map(|label| match label.view.base() {
+                        View::Label(index) if label.view.is_every() => self
                             .every_labels
                             .get(index)
-                            .map(|l| (view, index, l.name.clone(), None)),
+                            .map(|l| (label, index, l.name.clone(), None)),
                         View::Label(index) => self
                             .labels
                             .get(index)
-                            .map(|l| (view, index, l.name.clone(), Some(l.id.clone()))),
+                            .map(|l| (label, index, l.name.clone(), Some(l.id.clone()))),
                         _ => None,
                     })
                     .collect();
-                d.children(labels.into_iter().filter_map(|(view, index, name, id)| {
+                d.children(labels.into_iter().filter_map(|(label, index, name, id)| {
+                    let view = label.view;
                     let own = id.is_some();
                     let count = id.as_deref().and_then(unread_in);
                     let selected = self.mailbox == view;
@@ -1223,18 +1241,63 @@ impl Nimbra {
                     } else {
                         FontWeight::NORMAL
                     };
+                    let indent = LABEL_INDENT * label.depth as f32;
+                    let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
                     let shown = fit_by(
-                        &name,
-                        label_room(self.side_w(), count.as_deref(), cx),
+                        &label.name,
+                        label_room(self.side_w(), count.as_deref(), cx) - indent - arrow,
                         |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
                     );
-                    let row = nav(
+                    // A nested label is in the colour of the one at the top of its branch.
+                    let top = match label.top.base() {
+                        View::Label(top) => top,
+                        _ => index,
+                    };
+                    // After a parent's name, as after a section's title: folds the labels
+                    // under it away and back (remembered).
+                    let fold = label.parent.then(|| {
+                        let key = label.fold_key.clone();
+                        let bright = t.text2;
+                        div()
+                            .id(("label-fold", view_key(view)))
+                            .flex()
+                            .items_center()
+                            .h(dp(NAV_ROW))
+                            .cursor_pointer()
+                            .child(
+                                icon(
+                                    if label.folded { "next" } else { "down" },
+                                    FOLD_ARROW,
+                                    t.text3,
+                                )
+                                .hover(move |s| s.text_color(bright)),
+                            )
+                            .tooltip(tip(
+                                t.dark,
+                                if label.folded {
+                                    "Show labels inside"
+                                } else {
+                                    "Hide labels inside"
+                                },
+                                "",
+                            ))
+                            // Not a press on the row (which opens the label, or drags it).
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.toggle_label_fold(&key, cx);
+                            }))
+                            .into_any_element()
+                    });
+                    let row = nav_in(
                         t,
                         "tag",
                         &shown,
                         count,
                         selected,
-                        Some(tints[index % tints.len()]),
+                        Some(tints[top % tints.len()]),
+                        indent,
+                        fold,
                     )
                     .id(("mailbox", view_key(view)))
                     .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
@@ -1737,12 +1800,34 @@ pub(super) fn nav(
     selected: bool,
     tint: Option<Hsla>,
 ) -> Div {
+    nav_in(t, name, label, count, selected, tint, 0., None)
+}
+
+/// How far in a nested label's row starts, for each label it is under.
+const LABEL_INDENT: f32 = 16.;
+/// The arrow after a label with labels under it, as after a section's title.
+const FOLD_ARROW: f32 = 11.;
+
+/// As `nav`, `indent` further in (a nested label), with `after` just after its words (the
+/// arrow that folds the labels under it).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn nav_in(
+    t: &Theme,
+    name: &str,
+    label: &str,
+    count: Option<String>,
+    selected: bool,
+    tint: Option<Hsla>,
+    indent: f32,
+    after: Option<AnyElement>,
+) -> Div {
     let hover = t.hover;
     div()
         .flex()
         .items_center()
         .gap(dp(10.))
-        .px(dp(10.))
+        .pl(dp(10. + indent))
+        .pr(dp(10.))
         .h(dp(NAV_ROW))
         .flex_none()
         .rounded(dp(NAV_RADIUS))
@@ -1761,8 +1846,12 @@ pub(super) fn nav(
         .child(
             div()
                 .flex_1()
+                .flex()
+                .items_center()
+                .gap(dp(4.))
                 .text_color(if selected { t.text } else { t.text2 })
-                .child(label.to_string()),
+                .child(label.to_string())
+                .children(after),
         )
         // The open one's icon and count in the accent, on its tint (the Figma kit's NavItem).
         .children(count.map(|n| mono(n, if selected { t.violet } else { t.text3 })))

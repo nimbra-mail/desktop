@@ -39,7 +39,11 @@ pub struct Sidebar<'a> {
     /// The labels' ids, by index (`View::Label(i)` is `label_ids[i]`), for their order.
     /// Under All inboxes, their names in lower case.
     pub label_ids: Vec<String>,
-    /// The folded sections ("accounts", "split", "mailbox", "labels").
+    /// The labels' names, by index, whole ("Finance/Taxes"), for their tree
+    /// (`label_tree`).
+    pub label_names: Vec<String>,
+    /// The folded sections ("accounts", "split", "mailbox", "labels"), and the labels whose
+    /// labels under them are folded away (`TreeLabel::fold_key`).
     pub collapsed: &'a [String],
     /// The order dragged into each section, by section key ("split", "mailbox", and
     /// "labels:<account>"): mailbox names (`view_name`) or label ids.
@@ -51,6 +55,27 @@ pub struct Sidebar<'a> {
     /// Something is scheduled to send (for the account shown, or under All inboxes for
     /// any): Scheduled is listed, under Snoozed.
     pub scheduled: bool,
+}
+
+/// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
+/// "Finance/Taxes") sit under the label they are in, as Gmail shows them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TreeLabel {
+    pub view: View,
+    /// How far in: 0 at the top.
+    pub depth: usize,
+    /// What its row says: its own part of the name under a label listed above it, else the
+    /// whole name.
+    pub name: String,
+    /// The label at the top of its branch: its colour is that one's.
+    pub top: View,
+    /// Labels are under it.
+    pub parent: bool,
+    /// Those labels are folded away.
+    pub folded: bool,
+    /// Its key among the folded (`Sidebar::collapsed`): each account's own, by its whole
+    /// name, or under All inboxes every account's.
+    pub fold_key: String,
 }
 
 /// A mailbox's name in the settings (its place in the sidebar, or that it is hidden).
@@ -219,8 +244,104 @@ impl Sidebar<'_> {
             .count()
     }
 
+    /// The section's labels as a tree, in the order dragged: each label under the nearest
+    /// label listed whose name its own starts with, then "/" ("Finance/Investing/Bonds"
+    /// under "Finance/Investing", or under "Finance" when that one is not listed), and
+    /// labels side by side in the order dragged. One whose parent is not listed stays at
+    /// the top with its whole name. Folded labels' labels are here too
+    /// (`shown_labels` leaves them out).
+    pub fn label_tree(&self) -> Vec<TreeLabel> {
+        let views = self.section("labels");
+        let name_of = |view: View| match view.base() {
+            View::Label(index) => self.label_names.get(index).cloned().unwrap_or_default(),
+            _ => String::new(),
+        };
+        let names: Vec<String> = views.iter().map(|view| name_of(*view)).collect();
+        let at: std::collections::HashMap<&str, usize> = names
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(i, name)| (name.as_str(), i))
+            .collect();
+        let parent: Vec<Option<usize>> = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let mut path = name.as_str();
+                while let Some((head, _)) = path.rsplit_once('/') {
+                    if let Some(&p) = at.get(head).filter(|p| **p != i) {
+                        return Some(p);
+                    }
+                    path = head;
+                }
+                None
+            })
+            .collect();
+        let key = self.order_key("labels");
+        let mut tree = Vec::with_capacity(views.len());
+        // Depth first: each label, then the labels under it.
+        let mut stack: Vec<(usize, usize, usize)> = (0..views.len())
+            .rev()
+            .filter(|i| parent[*i].is_none())
+            .map(|i| (i, 0, i))
+            .collect();
+        while let Some((i, depth, top)) = stack.pop() {
+            let under: Vec<usize> = (0..views.len()).filter(|c| parent[*c] == Some(i)).collect();
+            let fold_key = format!("fold:{key}:{}", names[i]);
+            let name = match parent[i] {
+                Some(p) => names[i][names[p].len() + 1..].to_string(),
+                None => names[i].clone(),
+            };
+            tree.push(TreeLabel {
+                view: views[i],
+                depth,
+                name,
+                top: views[top],
+                parent: !under.is_empty(),
+                folded: !under.is_empty() && self.collapsed.contains(&fold_key),
+                fold_key,
+            });
+            stack.extend(under.into_iter().rev().map(|c| (c, depth + 1, top)));
+        }
+        tree
+    }
+
+    /// The tree's labels on screen: those under a folded label are left out, but for the
+    /// open one and the labels it is under, which always show.
+    pub fn shown_labels(&self) -> Vec<TreeLabel> {
+        let tree = self.label_tree();
+        // The open label and the labels above it.
+        let mut keep = vec![false; tree.len()];
+        if let Some(open) = tree.iter().position(|l| l.view == self.mailbox) {
+            keep[open] = true;
+            let mut depth = tree[open].depth;
+            for i in (0..open).rev() {
+                if tree[i].depth < depth {
+                    keep[i] = true;
+                    depth = tree[i].depth;
+                }
+            }
+        }
+        let mut shown = Vec::with_capacity(tree.len());
+        // The depth under which labels are folded away, if any.
+        let mut folded_under: Option<usize> = None;
+        for (i, label) in tree.into_iter().enumerate() {
+            if folded_under.is_some_and(|depth| label.depth <= depth) {
+                folded_under = None;
+            }
+            if folded_under.is_none() || keep[i] {
+                if label.folded && folded_under.is_none() {
+                    folded_under = Some(label.depth);
+                }
+                shown.push(label);
+            }
+        }
+        shown
+    }
+
     /// Top to bottom. A folded section still has the open mailbox, as on screen; the demo's
-    /// sample rows, which do nothing, are left out.
+    /// sample rows, which do nothing, are left out. Labels folded under another are not
+    /// there (`shown_labels`).
     pub fn rows(&self) -> Vec<Row> {
         let open = |key: &str| !self.collapsed.iter().any(|k| k == key);
         let mut rows = vec![Row::Search];
@@ -233,7 +354,12 @@ impl Sidebar<'_> {
             }
         }
         for key in ["split", "mailbox", "labels"] {
-            for view in self.section(key) {
+            let views = if key == "labels" {
+                self.shown_labels().into_iter().map(|l| l.view).collect()
+            } else {
+                self.section(key)
+            };
+            for view in views {
                 if open(key) || view == self.mailbox {
                     rows.push(Row::Mailbox(view));
                 }
@@ -499,12 +625,126 @@ mod tests {
             folders: false,
             labels: 3,
             label_ids: vec!["L0".into(), "L1".into(), "L2".into()],
+            label_names: vec!["Clients".into(), "Finance".into(), "Travel".into()],
             collapsed,
             order: &NO_ORDER,
             hidden: &[],
             revealing: &[],
             scheduled: false,
         }
+    }
+
+    /// One account's labels: nested, one whose parent is not a label, and a plain one.
+    const TREE: [&str; 6] = [
+        "Finance/Taxes",
+        "Book Club",
+        "Finance",
+        "Finance/Investing/Bonds",
+        "Finance/Investing",
+        "Travel/2026",
+    ];
+
+    fn tree_sidebar<'a>(
+        accounts: &[String],
+        collapsed: &'a [String],
+        order: &'a std::collections::HashMap<String, Vec<String>>,
+        mailbox: View,
+    ) -> Sidebar<'a> {
+        Sidebar {
+            labels: TREE.len(),
+            label_ids: (0..TREE.len()).map(|i| format!("L{i}")).collect(),
+            label_names: TREE.iter().map(|n| n.to_string()).collect(),
+            order,
+            ..sidebar(accounts, collapsed, mailbox)
+        }
+    }
+
+    fn shown(labels: &[TreeLabel]) -> Vec<(usize, &str)> {
+        labels.iter().map(|l| (l.depth, l.name.as_str())).collect()
+    }
+
+    #[test]
+    fn nested_labels_sit_under_theirs_with_their_own_names() {
+        let accounts = ids(1);
+        let bar = tree_sidebar(&accounts, &[], &NO_ORDER, View::Inbox);
+        let tree = bar.label_tree();
+        assert_eq!(
+            shown(&tree),
+            [
+                (0, "Book Club"),
+                (0, "Finance"),
+                (1, "Taxes"),
+                (1, "Investing"),
+                (2, "Bonds"),
+                // Travel is not a label: the whole name, at the top.
+                (0, "Travel/2026"),
+            ]
+        );
+        // In the colour of the top of their branch; only those with labels under them fold.
+        assert!(tree[2..5].iter().all(|l| l.top == View::Label(2)));
+        let parents: Vec<&str> = tree
+            .iter()
+            .filter(|l| l.parent)
+            .map(|l| l.name.as_str())
+            .collect();
+        assert_eq!(parents, ["Finance", "Investing"]);
+        // Each account's own fold, by the whole name.
+        assert_eq!(tree[3].fold_key, "fold:labels::Finance/Investing");
+    }
+
+    #[test]
+    fn a_folded_label_hides_those_under_it_but_never_the_open_one() {
+        let accounts = ids(1);
+        let folded = vec!["fold:labels::Finance".to_string()];
+        let bar = tree_sidebar(&accounts, &folded, &NO_ORDER, View::Inbox);
+        assert_eq!(
+            shown(&bar.shown_labels()),
+            [(0, "Book Club"), (0, "Finance"), (0, "Travel/2026")]
+        );
+        assert!(bar.label_tree()[1].folded);
+        // The arrows skip them too.
+        let rows = bar.rows();
+        assert!(rows.contains(&Row::Mailbox(View::Label(2))));
+        assert!(!rows.contains(&Row::Mailbox(View::Label(0))));
+        assert!(!rows.contains(&Row::Mailbox(View::Label(3))));
+        // Bonds open: it shows with the labels it is under, the rest stay folded away.
+        let bar = tree_sidebar(&accounts, &folded, &NO_ORDER, View::Label(3));
+        assert_eq!(
+            shown(&bar.shown_labels()),
+            [
+                (0, "Book Club"),
+                (0, "Finance"),
+                (1, "Investing"),
+                (2, "Bonds"),
+                (0, "Travel/2026"),
+            ]
+        );
+        // A label with nothing under it does not fold.
+        let lone = vec!["fold:labels::Book Club".to_string()];
+        let bar = tree_sidebar(&accounts, &lone, &NO_ORDER, View::Inbox);
+        assert!(!bar.label_tree()[0].folded);
+    }
+
+    #[test]
+    fn labels_side_by_side_keep_the_order_dragged() {
+        let accounts = ids(1);
+        // Investing dragged above Taxes, and Finance above Book Club.
+        let order = std::collections::HashMap::from([(
+            "labels:".to_string(),
+            vec!["L2".into(), "L4".into(), "L0".into()],
+        )]);
+        let bar = tree_sidebar(&accounts, &[], &order, View::Inbox);
+        assert_eq!(
+            shown(&bar.label_tree()),
+            [
+                (0, "Finance"),
+                (1, "Investing"),
+                (2, "Bonds"),
+                (1, "Taxes"),
+                (0, "Book Club"),
+                (0, "Travel/2026"),
+            ]
+        );
     }
 
     #[test]
