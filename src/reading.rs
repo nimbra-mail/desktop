@@ -1250,8 +1250,9 @@ impl Nimbra {
             )
     }
 
-    /// A message folded to one line, as in a thread: avatar, sender, the start of its text
-    /// and its time. Mail text, sized as the list's rows are; `column` is the width it has.
+    /// A message folded to one line, as in a thread: avatar, sender, the start of its text,
+    /// a paperclip when it has files attached (`has_files`) and its time. Mail text, sized as
+    /// the list's rows are; `column` is the width it has.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn folded_line(
         &self,
@@ -1261,6 +1262,7 @@ impl Nimbra {
         name: &str,
         snippet: &str,
         when: &str,
+        has_files: bool,
         turn: f32,
     ) -> Div {
         // As the list's rows: the mail text size is for the emails' own text.
@@ -1295,10 +1297,12 @@ impl Nimbra {
                     .child(short(snippet, {
                         let scale = row_text.size / 13.;
                         let taken = 8. * scale * name.chars().count() as f32
-                            + 7.5 * when.chars().count() as f32;
+                            + 7.5 * when.chars().count() as f32
+                            + if has_files { MESSAGE_CLIP + 12. } else { 0. };
                         ((column - 160. - taken) / (7. * scale)).clamp(8., 110.) as usize
                     })),
             )
+            .when(has_files, |d| d.child(message_clip(t.faint)))
             .child(mono(when.to_string(), t.faint))
             .child(fold_arrow(turn, t.faint))
     }
@@ -1843,12 +1847,14 @@ impl Nimbra {
                 &self.latest_from(m),
                 &m.snippet,
                 &m.time,
+                !m.header.attachments.is_empty(),
                 self.fold_turn(&(self.thread_key(m), LATEST), !latest_folded),
             )
         };
 
-        let earlier = |face: AnyElement, name: &str, snippet: &str, when: &str, turn: f32| {
-            self.folded_line(t, column, face, name, snippet, when, turn)
+        let earlier = |face: AnyElement, e: &crate::data::Earlier, when: &str, turn: f32| {
+            let files = !e.header.attachments.is_empty();
+            self.folded_line(t, column, face, &e.sender, &e.snippet, when, files, turn)
         };
 
         let attachment = |name: &str, info: &str, from: u32, to: u32| {
@@ -1962,8 +1968,7 @@ impl Nimbra {
                                         &initials,
                                         28.,
                                     );
-                                    let line = earlier(face, &e.sender, &e.snippet, &when, turn)
-                                        .px(dp(across));
+                                    let line = earlier(face, e, &when, turn).px(dp(across));
                                     if !e.expanded {
                                         return Some(
                                             self.folded_message(line, &target, k, cx)
@@ -2493,6 +2498,17 @@ impl Nimbra {
                                 )
                             }),
                     )
+                    // As on its folded line: a paperclip when it has files attached.
+                    .when(!header.attachments.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .h(dp(HEADER_LINE))
+                                .child(message_clip(t.text3)),
+                        )
+                    })
                     .child(
                         mono(time, t.text3)
                             .flex_none()
@@ -3608,6 +3624,15 @@ impl Nimbra {
             )
             .into_any_element()
     }
+}
+
+/// How large the paperclip on a message with files is, on its line and its header.
+const MESSAGE_CLIP: f32 = 13.;
+
+/// The paperclip on a message with files attached, beside its time: the list's for a thread,
+/// for one message of it.
+fn message_clip(color: Hsla) -> gpui::Svg {
+    icon("clip", MESSAGE_CLIP, color)
 }
 
 /// The reader's column padding on either side (the conversation's `px`).
