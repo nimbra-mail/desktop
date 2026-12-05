@@ -102,9 +102,6 @@ pub fn arrange(
     placed
 }
 
-/// The most labels the sidebar lists.
-pub use nimbra_core::listing::LABELS_SHOWN;
-
 impl Sidebar<'_> {
     pub fn several(&self) -> bool {
         !self.demo && self.accounts.len() >= 2
@@ -155,9 +152,7 @@ impl Sidebar<'_> {
             // An IMAP account's folders are its labels; every account's labels by name
             // (folders too) are listed under All inboxes. The sample's are drawn as they are.
             "labels" if self.demo => Vec::new(),
-            "labels" => (0..self.labels.min(LABELS_SHOWN))
-                .map(View::Label)
-                .collect(),
+            "labels" => (0..self.labels).map(View::Label).collect(),
             _ => Vec::new(),
         }
     }
@@ -657,7 +652,7 @@ mod tests {
     }
 
     #[test]
-    fn labels_stop_where_the_sidebar_does() {
+    fn every_label_is_listed() {
         let accounts = ids(1);
         let mut many = sidebar(&accounts, &[], View::Inbox);
         many.labels = 90;
@@ -666,7 +661,7 @@ mod tests {
             .iter()
             .filter(|r| matches!(r, Row::Mailbox(View::Label(_))))
             .count();
-        assert_eq!(labels, LABELS_SHOWN);
+        assert_eq!(labels, 90);
     }
 
     #[test]
