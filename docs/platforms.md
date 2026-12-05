@@ -28,52 +28,52 @@ code lives in that module only:
   system (a key's label, a binding) states the expectation per system, or is marked
   `#[cfg(target_os = "macos")]` with a twin for the others.
 
-To add Linux: give each module below a Linux version (often the fallback already works),
-then add a CI job like `.github/workflows/windows.yml`.
+Linux runs on X11 (XWayland under a Wayland session), with WebKitGTK for the emails and the
+editor; see "Building and testing on Linux" below.
 
 ## What differs, and where
 
-| Capability | Module | macOS | Windows | Elsewhere |
+| Capability | Module | macOS | Windows | Linux |
 | --- | --- | --- | --- | --- |
 | App folders | `src/folders.rs` | `~/Library/Application Support`, `~/Library/Caches` | `%APPDATA%`, `%LOCALAPPDATA%` | XDG folders |
-| Sign-ins | nimbra-core (`keyring`) | Keychain | Credential Manager | not yet |
-| Words that name the computer | `src/wording.rs` | as written | this PC, Credential Manager, Ctrl | as Windows |
+| Sign-ins | nimbra-core (`keyring`) | Keychain | Credential Manager | the Secret Service (GNOME Keyring, KWallet) |
+| Words that name the computer | `src/wording.rs` | as written | this PC, Credential Manager, Ctrl | this computer, login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
-| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | none: the app's own reader |
-| Message editor | `src/editor.rs` | WKWebView | WebView2 | none |
-| System events (links, wake, appearance) | `src/integration.rs` | AppKit | not yet | none |
-| Notifications | `src/notify.rs`, `src/notify_windows.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | none |
-| Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs` | the Dock's badge | a red count over the taskbar button | none |
-| Open at login | `src/system.rs` | Login Items | not yet | none |
+| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WebKitGTK (`linux.rs`), in an X11 window inside GPUI's |
+| Message editor | `src/editor.rs` | WKWebView | WebView2 | WebKitGTK |
+| System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs` | AppKit | not yet | logind, NetworkManager, the Settings portal; the appearance from GPUI |
+| Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
+| Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
+| Open at login | `src/system.rs`, `src/freedesktop.rs` | Login Items | not yet | an XDG autostart entry (the Background portal in Flatpak) |
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
-| Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | none |
+| Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager or Flatpak |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
-| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | not yet |
-| Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | none |
-| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | none |
+| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
+| Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
+| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, a tarball and a Flatpak manifest (`scripts/bundle-linux.sh`, `linux/`) |
 
 ## Emails in their own formatting
 
 `src/webview/mod.rs` lists what every platform's view must do. How each system does it:
 
-| What | macOS (`macos.rs`) | Windows (`windows.rs`) |
-| --- | --- | --- |
-| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) |
-| Remote content, forms, `<base>`, `<link>` | blocked by the page's policy (shared) | the same |
-| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) |
-| Downloads, pop-ups | refused | refused |
-| Shown inside its column | a clipping view around the web view | the view window's region |
-| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) |
-| The sidebar sliding over it | the clip stops short of it | the region stops short of it |
-| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) |
-| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen |
-| Theme | the view's appearance | DevTools media emulation, this view only |
-| Darkening light mail | `dark_mail.js` in its own WebKit world, put in for pages to darken | `dark_mail.js` in every page, acting only on a page carrying this view's random mark |
-| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) |
-| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins |
-| Its process going | reported, the view is made again | the same |
+| What | macOS (`macos.rs`) | Windows (`windows.rs`) | Linux (`linux.rs`) |
+| --- | --- | --- | --- |
+| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) | blocked by the page's policy, and WebKitGTK's page JavaScript off (`enable-javascript-markup`); Nimbra's own scripts still run |
+| Remote content, forms, `<base>`, `<link>` | blocked by the page's policy (shared) | the same | the same |
+| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) | the same (WebKitGTK's navigation type and user gesture) |
+| Downloads, pop-ups | refused | refused | refused |
+| Shown inside its column | a clipping view around the web view | the view window's region | the view's X11 window shaped to its part (X Shape) |
+| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) | a hole in its shape, rounded row by row |
+| The sidebar sliding over it | the clip stops short of it | the region stops short of it | the shape stops short of it |
+| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) | the same (the page hands the wheel to the app) |
+| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen | as Windows |
+| Theme | the view's appearance | DevTools media emulation, this view only | GTK's prefer-dark setting, which sets `prefers-color-scheme` |
+| Darkening light mail | `dark_mail.js` in its own WebKit world, put in for pages to darken | `dark_mail.js` in every page, acting only on a page carrying this view's random mark | as Windows |
+| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | WebKitGTK snapshot (PNG, through cairo) |
+| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKitGTK's own |
+| Its process going | reported, the view is made again | the same | the same |
 
 ## Notifications on Windows
 
@@ -181,3 +181,82 @@ The job is off until the repository variable `WINDOWS_SIGNING` is `on`. To set i
 The signed file is uploaded as `nimbra-windows-signed`; the job fails unless Windows reads
 its signature as valid and timestamped. An installer, once there is one, is signed the
 same way after it is built.
+
+## Building and testing on Linux
+
+Nimbra on Linux draws through X11, and through XWayland in a Wayland session: GPUI is built
+without its Wayland feature, so WebKitGTK 4.1 can be embedded in the app's window. It is
+built and tested on Ubuntu 24.04. The build needs, from apt:
+
+```sh
+sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
+  libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
+  libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
+  libfontconfig-dev libfreetype-dev \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+  libdbus-1-dev libzstd-dev
+```
+
+Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
+Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
+
+CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
+(`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb and
+the tarball, checks the desktop file and the metainfo, installs the .deb to see its
+dependencies resolve, and uploads both as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
+
+### Packages
+
+`scripts/bundle-linux.sh` builds the release binary and packs it two ways, in `dist/`:
+
+- `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
+  the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
+  and `uninstall.sh`. The installed desktop file runs the binary by its full path.
+- `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
+  `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
+  xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
+  desktop database and the icon cache.
+
+`NIMBRA_BINARY=<path>` packs a binary already built and skips the build. Like the Mac and
+Windows releases, a release build carries the Google and Microsoft sign-in clients and the
+usage counts' key: CI passes the repository secrets to its build step, and on a computer
+`NIMBRA_RELEASE=1` reads them from `~/.config/nimbra/oauth.env`. Mail and settings live in
+`~/.local/share/nimbra` (the XDG folders) and stay when Nimbra is uninstalled.
+
+What the packages install comes from `linux/`:
+
+- `com.riangle.nimbra.desktop`: the app's launcher. The id is the one the Mac bundle and
+  Windows use, and the X11 window's class (`StartupWMClass`), so the dock matches the window
+  to its icon. `Exec=nimbra %u` and `MimeType=x-scheme-handler/mailto;` let Nimbra be the
+  mail app for `mailto:` links.
+- `com.riangle.nimbra.metainfo.xml`: the AppStream entry software centers show. Add a
+  `<release>` for each version. Check it with `appstreamcli validate --no-net`, and the
+  desktop file with `desktop-file-validate`.
+- `icons/<size>x<size>/com.riangle.nimbra.png`, from 16 to 512 px, made by
+  `scripts/linux-icons.sh` from the app icon (`assets/AppIcon.icon`, through Icon Composer
+  on a Mac). The PNGs are committed; run the script again when the icon changes.
+
+Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), so the system's updates bring new versions. In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version Software Updater installed meanwhile is offered as a restart too. The Linux workflow signs the index at each release (`scripts/apt-index.sh`, key in the `NIMBRA_APT_SIGNING_KEY` secret) and attaches it to the GitHub Release; the website serves it from the newest release and redirects package downloads there. The tarball has no updates.
+
+On a release tag, the `publish` job in `.github/workflows/linux.yml` attaches both packages
+for both architectures to the GitHub Release and adds them to its `SHA256SUMS.txt`, after
+`scripts/release` has made the release. It and the Windows `publish` job edit that file one
+at a time (a shared concurrency group).
+
+`linux/com.riangle.nimbra.yml` is a Flatpak manifest, a start for Flathub: GNOME 51 runtime,
+the rust-stable SDK extension, X11 only. Flathub builds offline, so every crate comes from
+`linux/cargo-sources.json`, which is not in the repo. Make it from Cargo.lock with
+`flatpak-cargo-generator.py` (from github.com/flatpak/flatpak-builder-tools, `cargo/`)
+whenever Cargo.lock changes, then build from the repo's root:
+
+```sh
+python3 flatpak-cargo-generator.py Cargo.lock -o linux/cargo-sources.json
+flatpak install --user flathub org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.rust-stable//26.08
+flatpak-builder --user --install --force-clean build-flatpak linux/com.riangle.nimbra.yml
+```
+
+The generator leaves out the patched GPUI (Cargo.lock names it by its path), so the
+manifest has the gpui 0.2.2 crate as a source of its own, checked by the SHA-256 in
+`scripts/gpui-patch.sh`, and applies `patches/gpui.patch` to it before building, as
+`sync` does. A Flatpak build carries no sign-in clients or usage key: they are secrets and
+never go in the manifest.

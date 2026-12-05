@@ -7,16 +7,20 @@ edition = "2024"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.25" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "2c9ab9cb38f5aabb796394e265dfbc50f90b6c1a" }
 anyhow = "1.0.105"
 base64 = "0.22"
 chrono = "0.4.45"
 futures = "0.3"
 getrandom = "0.2"
-gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+# Without the default `wayland` feature: on Linux GPUI draws through X11 (XWayland in a
+# Wayland session), where WebKitGTK can be embedded in its window (`src/webview/linux.rs`).
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
 # when they arrive (`pictures::on_white`).
 image = { version = "0.25", default-features = false }
+# GPUI's log, printed with NIMBRA_LOG set (`src/logging.rs`).
+log = "0.4"
 raw-window-handle = "0.6"
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -28,7 +32,7 @@ url = "2.5.9"
 
 [dev-dependencies]
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.25", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "2c9ab9cb38f5aabb796394e265dfbc50f90b6c1a", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"
@@ -69,6 +73,17 @@ windows = { version = "0.62", features = [
 # says where an installed one is.
 libsqlite3-sys = { version = "0.40", optional = true }
 
+# What wry does not pass on for WebKitGTK (`src/webview/linux.rs`, `src/gtk_loop.rs`), at the
+# versions wry uses; and D-Bus for notifications, the unread badge and the desktop's settings.
+[target.'cfg(target_os = "linux")'.dependencies]
+cairo-rs = { version = "0.22", features = ["png"] }
+gdkx11 = "0.19"
+gtk = "0.19"
+libc = "0.2"
+webkit2gtk = { version = "3", features = ["v2_38"] }
+x11-dl = "2.21"
+zbus = "5"
+
 # The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
 # resource compiler. Only used when building on Windows.
 [build-dependencies]
@@ -77,7 +92,7 @@ winresource = "0.1"
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
 
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 wry = "0.58"
 
 # gpui 0.2.2 with Nimbra's patch (patches/gpui.patch): luminance-based glyph dilation on

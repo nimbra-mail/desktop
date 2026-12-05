@@ -1257,38 +1257,62 @@ impl Nimbra {
             })
             .child(div().flex_1());
 
-        // A new version, downloaded and checked: one click restarts into it.
-        let update = self.update_ready.clone().map(|version| {
-            let hover = t.selected;
-            div()
-                .id("update-ready")
-                .flex()
-                .items_center()
-                .gap(dp(8.))
-                .mb(dp(6.))
-                .px(dp(10.))
-                .py(dp(7.))
-                .rounded(dp(10.))
-                .bg(t.hover)
-                .border_1()
-                .border_color(t.border)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover))
-                .tooltip(tip(t.dark, "Restart Nimbra to update", ""))
-                .on_click(cx.listener(|this, _, _, cx| this.restart_to_update(cx)))
-                .child(div().size(dp(7.)).rounded_full().bg(t.mint))
-                .child(div().flex_1().min_w(dp(0.)).child(one_line(meta(
-                    format!("Nimbra {version} is ready"),
-                    t.text2,
-                ))))
-                .child(
-                    div()
-                        .text_size(dp(12.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.text)
-                        .child("Restart"),
-                )
-        });
+        // A new version, downloaded and checked: one click restarts into it. On Linux, one
+        // the system can install: one click installs it.
+        let ready = self.update_ready.is_some();
+        let update = self
+            .update_ready
+            .clone()
+            .or_else(|| self.update_available.clone())
+            .map(|version| {
+                let hover = t.selected;
+                div()
+                    .id("update-ready")
+                    .flex()
+                    .items_center()
+                    .gap(dp(8.))
+                    .mb(dp(6.))
+                    .px(dp(10.))
+                    .py(dp(7.))
+                    .rounded(dp(10.))
+                    .bg(t.hover)
+                    .border_1()
+                    .border_color(t.border)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .tooltip(tip(
+                        t.dark,
+                        if ready {
+                            "Restart Nimbra to update"
+                        } else {
+                            "Install the update"
+                        },
+                        "",
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if ready {
+                            this.restart_to_update(cx)
+                        } else {
+                            this.install_update(cx)
+                        }
+                    }))
+                    .child(div().size(dp(7.)).rounded_full().bg(t.mint))
+                    .child(div().flex_1().min_w(dp(0.)).child(one_line(meta(
+                        if ready {
+                            format!("Nimbra {version} is ready")
+                        } else {
+                            format!("Nimbra {version} is available")
+                        },
+                        t.text2,
+                    ))))
+                    .child(
+                        div()
+                            .text_size(dp(12.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.text)
+                            .child(if ready { "Restart" } else { "Update" }),
+                    )
+            });
         // The first run after an update: one click reads what is new, or the X dismisses it.
         let updated = self.just_updated.clone().map(|version| {
             let (hover, close_hover) = (t.selected, t.hover);

@@ -121,7 +121,21 @@ pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
+    let Some((x, y, true)) = crate::gtk_loop::pointer() else {
+        return false;
+    };
+    let Some((left, top, width, height)) = crate::gtk_loop::frame(window) else {
+        return false;
+    };
+    // The margin is in points; the frame in X11 pixels.
+    let m = (margin * f64::from(window.scale_factor())).round() as i32;
+    let inside = x >= left + m && x <= left + width - m && y >= top + m && y <= top + height - m;
+    !inside
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn mouse_pressed_outside(_window: &gpui::Window, _margin: f64) -> bool {
     false
 }
@@ -136,7 +150,12 @@ pub fn mouse_down() -> bool {
     buttons != 0
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub fn mouse_down() -> bool {
+    crate::gtk_loop::pointer().is_some_and(|(_, _, down)| down)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn mouse_down() -> bool {
     false
 }
@@ -194,7 +213,16 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// On Linux too only showing is asked for (closing the window quits, as on Windows):
+/// brought to the front, and out of the taskbar if minimized.
+#[cfg(target_os = "linux")]
+pub fn set_visible(window: &gpui::Window, visible: bool) {
+    if visible {
+        window.activate_window();
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn set_visible(_window: &gpui::Window, _visible: bool) {}
 
 /// Sets a window's opacity (0 to 1) as a whole. A window at 0 is still drawn and laid out,

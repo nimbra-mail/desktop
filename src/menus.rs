@@ -528,9 +528,11 @@ impl UpdatePill {
                 )
                 .into_any_element();
         }
-        // Ready: the same card says so, laid out as a notice with its Restart button.
-        if progress.stage == Stage::Ready {
+        // Ready: the same card says so, laid out as a notice with its Restart button. On
+        // Linux a newer version the system can install says so the same way, with Update.
+        if matches!(progress.stage, Stage::Ready | Stage::Available) {
             let owner = self.owner.clone();
+            let ready = progress.stage == Stage::Ready;
             return frame
                 .child(
                     card.items_center()
@@ -547,21 +549,38 @@ impl UpdatePill {
                                 .text_ellipsis()
                                 .text_size(dp(toast::FONT))
                                 .line_height(dp(toast::LINE))
-                                .child(system_events::update_notice(version)),
+                                .child(if ready {
+                                    system_events::update_notice(version)
+                                } else {
+                                    system_events::available_notice(version)
+                                }),
                         )
                         .child(
-                            button(&t, ButtonKind::Primary, "Restart", None)
-                                .id("restart-to-update")
-                                .justify_center()
-                                .flex_none()
-                                .w(dp(toast::DISMISS.0))
-                                .h(dp(toast::DISMISS.1))
-                                .press_soft()
-                                .on_click(cx.listener(move |_, _, _, cx| {
+                            button(
+                                &t,
+                                ButtonKind::Primary,
+                                if ready { "Restart" } else { "Update" },
+                                None,
+                            )
+                            .id("restart-to-update")
+                            .justify_center()
+                            .flex_none()
+                            .w(dp(toast::DISMISS.0))
+                            .h(dp(toast::DISMISS.1))
+                            .press_soft()
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
                                     owner
-                                        .update(cx, |owner, cx| owner.restart_to_update(cx))
+                                        .update(cx, |owner, cx| {
+                                            if ready {
+                                                owner.restart_to_update(cx)
+                                            } else {
+                                                owner.install_update(cx)
+                                            }
+                                        })
                                         .ok();
-                                })),
+                                },
+                            )),
                         ),
                 )
                 .into_any_element();
@@ -575,7 +594,7 @@ impl UpdatePill {
                 },
             ),
             Stage::Checking => (system_events::CHECKING.to_string(), String::new()),
-            Stage::Verifying | Stage::Ready | Stage::Current => {
+            Stage::Verifying | Stage::Ready | Stage::Available | Stage::Current => {
                 (format!("Checking Nimbra {version}…"), String::new())
             }
         };

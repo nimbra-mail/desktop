@@ -953,7 +953,7 @@ impl Nimbra {
                         return;
                     }
                     this.inbox_saved_empty = false;
-                    this.tell(STORE_UNAVAILABLE);
+                    this.tell(crate::wording::local(STORE_UNAVAILABLE));
                     if !this.outbox.changes.is_empty() {
                         this.went_offline(cx);
                     }

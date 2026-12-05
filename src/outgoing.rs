@@ -800,7 +800,7 @@ impl Nimbra {
             return;
         }
         if nowhere_to_keep {
-            composer.error = Some(STORE_UNAVAILABLE.into());
+            composer.error = Some(crate::wording::local(STORE_UNAVAILABLE).into());
             cx.notify();
             return;
         }

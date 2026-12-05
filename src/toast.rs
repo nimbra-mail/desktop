@@ -65,6 +65,8 @@ impl Toast {
             let widest = lines.iter().map(|line| width_of(line)).fold(0., f32::max);
             (lines.len(), widest)
         };
+        // In this system's words ("this PC", "keyring"): notices are written for the Mac.
+        let text = crate::wording::local(text);
         let (text, lines, widest) = fit(text.trim(), measure);
         // Broken here, not by GPUI: its wrapper may break before any character it does not
         // count as part of a word, such as the ’ in "it’s". The toast draws these lines

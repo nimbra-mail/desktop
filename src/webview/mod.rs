@@ -4,9 +4,10 @@
 //! - The mail's JavaScript never runs. The policy below allows no script (`script-src
 //!   'none'`), and on macOS the web view's JavaScript is off as well. The only scripts that
 //!   run are Nimbra's own, put in by the app: `dark_mail.js`, which only reads and sets
-//!   colours (on macOS in a WebKit world of its own), and on Windows a few lines that hand
-//!   scrolling to the app. (WebView2 runs no event listener of a script while JavaScript is
-//!   off, so on Windows it is on and the policy alone stops the mail's.)
+//!   colours (on macOS in a WebKit world of its own), and on Windows and Linux a few lines
+//!   that hand scrolling to the app. (WebView2 runs no event listener of a script while
+//!   JavaScript is off, so on Windows it is on and the policy alone stops the mail's. On
+//!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run.)
 //! - A Content-Security-Policy blocks everything remote: no scripts, frames, fonts, media,
 //!   form posts or `<base>` tricks. Remote images load only after the user asks.
 //! - It can never navigate. Clicked links are checked and handed to the system browser;
@@ -23,8 +24,8 @@
 //! navigations may leave (`leaves_app`, `navigation`), how tall the email is (`MEASURE`),
 //! what of it shows (`visible_part`) and where a followed link goes (`follow_link`). Each
 //! platform has one file with an `HtmlView` of the same methods and `SNAPSHOT_FORMAT`:
-//! `macos.rs` (WKWebView), `windows.rs` (WebView2) and `other.rs` (none yet: the app keeps
-//! its own reader). Every view must:
+//! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WebKitGTK) and `other.rs`
+//! (none: the app keeps its own reader). Every view must:
 //! - keep the rules above;
 //! - place the whole email in its column and show only the part inside it, short of what
 //!   the app draws over it from the left, around a hole for what it draws on top, with
@@ -83,7 +84,7 @@ fn measured(answer: &str, zoom: f32) -> Option<f32> {
     (css.is_finite() && css > 0.).then(|| (css * zoom).ceil())
 }
 
-#[cfg_attr(target_os = "windows", allow(dead_code))]
+#[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
 pub fn document(body: &str, images: bool) -> String {
     document_with(body, images, "")
 }
@@ -172,7 +173,7 @@ fn is_external_link(link: &str) -> bool {
 }
 
 /// Nimbra's script that gives light mail a dark page; see the file.
-#[cfg(any(target_os = "macos", target_os = "windows", test))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
 const DARK_MAIL: &str = include_str!("dark_mail.js");
 
 /// A navigation is handed to the system only for a followed link to the web or mail.
@@ -180,8 +181,8 @@ fn leaves_app(link: &str, followed: bool) -> bool {
     followed && is_external_link(link)
 }
 
-/// What WebView2 may do with a navigation.
-#[cfg(any(target_os = "windows", test))]
+/// What the web view may do with a navigation (WebView2's and WebKitGTK's).
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 #[derive(Debug, PartialEq)]
 enum Navigation {
     /// The document Nimbra handed it.
@@ -194,8 +195,9 @@ enum Navigation {
 /// `loads` is how many documents Nimbra handed the view that have not started yet. WebView2
 /// starts each as a navigation to a data URL (or about:blank), and counts it as the user's
 /// own, as it does everything an app asks of it. So a load is told by its URL and by one
-/// being due, never by the click flag; at any other time those URLs go nowhere.
-#[cfg(any(target_os = "windows", test))]
+/// being due, never by the click flag; at any other time those URLs go nowhere. (WebKitGTK
+/// starts each as about:blank; `linux.rs` lets no data: URL count as a load.)
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
     if loads > 0 && (link == "about:blank" || link.starts_with("data:text/html")) {
         Navigation::Load
@@ -209,7 +211,7 @@ fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
 /// A followed link: a `mailto:` one opens Nimbra's composer (from `account`, the mail's,
 /// in `window`), any other goes to the system's browser. Only for links `leaves_app` let
 /// through.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn follow_link(link: &str, account: Option<String>, window: gpui::AnyWindowHandle) {
     if !crate::integration::mailto_from_mail(link, account, Some(window)) {
         open_in_browser(link);
@@ -217,7 +219,7 @@ fn follow_link(link: &str, account: Option<String>, window: gpui::AnyWindowHandl
 }
 
 /// Hands a checked link to the system, as a plain argument (never through a shell).
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn open_in_browser(link: &str) {
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("/usr/bin/open")
@@ -227,12 +229,17 @@ fn open_in_browser(link: &str) {
     let _ = std::process::Command::new("rundll32")
         .args(["url.dll,FileProtocolHandler", link])
         .spawn();
+    #[cfg(target_os = "linux")]
+    crate::system::open_link(link);
 }
 
 /// What of the email shows: the part of `full` inside `clip` (x, y, width and height in
 /// window points), short of whatever the app draws over the window from its left edge to
 /// `left` (`right_of`).
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+    allow(dead_code)
+)]
 fn visible_part(full: Bounds, clip: Bounds, left: f32) -> Bounds {
     let (x, y, w, h) = full;
     let from_left = x.max(clip.0);
@@ -250,6 +257,64 @@ fn visible_part(full: Bounds, clip: Bounds, left: f32) -> Bounds {
     )
 }
 
+/// What every page this view shows has in its head, after the mail's defaults: the page
+/// never scrolls by itself (only `scroll_to` moves it), and `mark` when it is darkened.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn head(mark: &str, darkened: bool) -> String {
+    let mut head = String::from("<style>html{overflow-y:hidden!important}</style>");
+    if darkened {
+        head.push_str(&format!("<meta name=\"nimbra-darken\" content=\"{mark}\">"));
+    }
+    head
+}
+
+/// `dark_mail.js`, made to darken only a page with `mark`.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn dark_script(mark: &str) -> String {
+    DARK_MAIL.replacen(
+        "const ONLY_WITH = null;",
+        &format!("const ONLY_WITH = '{mark}';"),
+        1,
+    )
+}
+
+/// A mark no mail can know: 128 random bits (the standard library's hasher keys come from
+/// the system's random source), as hex.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn mark() -> String {
+    use std::hash::BuildHasher as _;
+    let random = || std::collections::hash_map::RandomState::new().hash_one(0u8);
+    format!("{:016x}{:016x}", random(), random())
+}
+
+/// How far down the email (points) the page is scrolled for `seen` (window points) to be
+/// inside the view: `current` while it still is, with room to spare, else the middle of it.
+/// Always 0 for an email no taller than the view.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
+    let most = full.3 - view;
+    if most <= 0. {
+        return 0.;
+    }
+    if seen.3 <= 0. {
+        return current.clamp(0., most);
+    }
+    let top = seen.1 - full.1;
+    let bottom = top + seen.3;
+    // Moved on before the edge is reached: the page's scroll lands a frame later.
+    let spare = ((view - seen.3) / 4.).max(0.);
+    let low = if current > 0. { current + spare } else { 0. };
+    let high = if current < most {
+        current + view - spare
+    } else {
+        full.3
+    };
+    if top >= low && bottom <= high {
+        return current.clamp(0., most);
+    }
+    ((top + bottom - view) / 2.).clamp(0., most)
+}
+
 /// x, y, width and height, in window points.
 type Bounds = (f32, f32, f32, f32);
 
@@ -263,9 +328,14 @@ mod windows;
 #[cfg(target_os = "windows")]
 pub use windows::{HtmlView, SNAPSHOT_FORMAT};
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{HtmlView, SNAPSHOT_FORMAT};
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 mod other;
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub use other::{HtmlView, SNAPSHOT_FORMAT};
 
 #[cfg(test)]
@@ -464,5 +534,47 @@ mod tests {
         ] {
             assert!(!is_external_link(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_short_email_is_never_scrolled() {
+        let full = (0., -300., 800., 2000.);
+        assert_eq!(anchor_for(0., (0., 0., 800., 900.), full, 2000.), 0.);
+        assert_eq!(anchor_for(700., (0., 0., 800., 900.), full, 2000.), 0.);
+    }
+
+    #[test]
+    fn a_tall_email_scrolls_only_to_keep_what_shows_inside() {
+        let (full, view) = ((0., 0., 800., 10_000.), 4000.);
+        // At its top, the view at the email's top.
+        assert_eq!(anchor_for(0., (0., 0., 800., 900.), full, view), 0.);
+        // Read on a little: still inside, with room to spare.
+        assert_eq!(anchor_for(0., (0., 1500., 800., 900.), full, view), 0.);
+        // Near the view's bottom: moved, to have what shows in its middle.
+        let moved = anchor_for(0., (0., 3000., 800., 900.), full, view);
+        assert_eq!(moved, 3000. + 450. - 2000.);
+        // Then still for a while.
+        assert_eq!(
+            anchor_for(moved, (0., 3100., 800., 900.), full, view),
+            moved
+        );
+        // At the very end: no further than the email goes.
+        assert_eq!(
+            anchor_for(moved, (0., 9100., 800., 900.), full, view),
+            6000.
+        );
+        // Nothing of it shows: left where it was.
+        assert_eq!(anchor_for(moved, (0., 0., 0., 0.), full, view), moved);
+    }
+
+    #[test]
+    fn only_this_views_mark_darkens() {
+        let script = dark_script("abc123");
+        assert!(script.contains("const ONLY_WITH = 'abc123';"));
+        assert!(!script.contains("const ONLY_WITH = null;"));
+        assert_eq!(mark().len(), 32);
+        assert_ne!(mark(), mark());
+        assert!(head("abc123", true).contains("content=\"abc123\""));
+        assert!(!head("abc123", false).contains("abc123"));
     }
 }

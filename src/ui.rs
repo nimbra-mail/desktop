@@ -51,6 +51,8 @@ pub fn app_window(
             appears_transparent: cfg!(target_os = "macos"),
             traffic_light_position: Some(gpui::point(px(traffic_lights), px(traffic_lights))),
         }),
+        // Linux: the window's class, which the dock matches to Nimbra's desktop file.
+        app_id: cfg!(target_os = "linux").then(|| "com.riangle.nimbra".to_string()),
         ..Default::default()
     }
 }

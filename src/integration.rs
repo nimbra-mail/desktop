@@ -601,11 +601,18 @@ mod platform {
 
 #[cfg(not(target_os = "macos"))]
 mod platform {
+    #[cfg_attr(target_os = "linux", allow(unused_imports))]
     use super::{DisplayOptions, MailApp};
 
-    pub fn install() {}
+    pub fn install() {
+        #[cfg(target_os = "linux")]
+        crate::freedesktop::install();
+    }
 
     pub fn display_options() -> DisplayOptions {
+        #[cfg(target_os = "linux")]
+        return crate::freedesktop::display_options();
+        #[cfg(not(target_os = "linux"))]
         DisplayOptions::default()
     }
 
@@ -621,10 +628,15 @@ mod platform {
 
     pub fn set_menu_check(_path: &[&str], _checked: &str) {}
 
+    #[cfg(target_os = "linux")]
+    pub use crate::freedesktop::{default_mail_app, make_default_mail_app};
+
+    #[cfg(not(target_os = "linux"))]
     pub fn default_mail_app() -> Option<MailApp> {
         None
     }
 
+    #[cfg(not(target_os = "linux"))]
     pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(), String>> {
         let (done, answer) = futures::channel::oneshot::channel();
         done.send(Err("not available".into())).ok();

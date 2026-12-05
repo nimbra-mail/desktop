@@ -158,7 +158,9 @@ impl Nimbra {
                 cx.background_executor().timer(wait).await;
                 wait = crate::update::EVERY;
                 let Ok(allowed) = this.update(cx, |this, _| {
-                    this.settings.auto_update && this.update_ready.is_none()
+                    this.settings.auto_update
+                        && this.update_ready.is_none()
+                        && this.update_available.is_none()
                 }) else {
                     break; // the window is gone
                 };
@@ -211,18 +213,55 @@ impl Nimbra {
             self.show_update_ready(&version, cx);
             return;
         }
+        if let Some(version) = self.update_available.clone() {
+            self.show_update_available(&version, cx);
+            return;
+        }
         self.start_update_check(true, cx);
+    }
+
+    /// Linux: the card's, the sidebar's or Settings' Update. The system installs the newer
+    /// version (asking for the password itself), and then it opens with a restart.
+    pub(super) fn install_update(&mut self, cx: &mut Context<Self>) {
+        let Some(version) = self.update_available.clone() else {
+            return;
+        };
+        self.run_update(true, Job::Install, cx, move |reporter| {
+            crate::update::install(&version, reporter)
+                .map(|()| crate::update::Found::Ready(version))
+        });
     }
 
     /// Checks for a new version in the background. `told`: the person asked, so the
     /// answer is shown whatever it is (the timer only speaks up when one is ready).
     /// Returns whether a check started.
     fn start_update_check(&mut self, told: bool, cx: &mut Context<Self>) -> bool {
+        self.run_update(told, Job::Check, cx, crate::update::check)
+    }
+
+    /// Runs `job` off the main thread (a check, or Linux's install), showing how far it has
+    /// got, and then what it found. `told`: the person asked, so the answer is shown whatever
+    /// it is. Returns whether it started.
+    fn run_update(
+        &mut self,
+        told: bool,
+        kind: Job,
+        cx: &mut Context<Self>,
+        job: impl FnOnce(&crate::update::Reporter) -> anyhow::Result<crate::update::Found>
+        + Send
+        + 'static,
+    ) -> bool {
         if self.update_checking {
             return false;
         }
         self.update_checking = true;
-        self.update_status = Some("Checking for updates…".into());
+        self.update_status = Some(
+            match kind {
+                Job::Check => "Checking for updates…",
+                Job::Install => "Updating…",
+            }
+            .into(),
+        );
         // Asked for: the card says so at once, and turns into the download, or the answer.
         if told {
             self.update_progress = Some(checking());
@@ -254,13 +293,14 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let found = cx
                 .background_executor()
-                .spawn(async move { crate::update::check(&reporter) })
+                .spawn(async move { job(&reporter) })
                 .await;
             this.update(cx, |this, cx| {
                 this.update_checking = false;
                 this.update_progress = None;
                 match found {
-                    Ok(Some(version)) => {
+                    Ok(crate::update::Found::Ready(version)) => {
+                        this.update_available = None;
                         // Count only; never more than the version.
                         eprintln!("nimbra: update {version} ready");
                         this.update_status = Some(format!("Nimbra {version} is ready.").into());
@@ -269,7 +309,13 @@ impl Nimbra {
                         this.show_update_ready(&version, cx);
                         this.update_ready = Some(version);
                     }
-                    Ok(None) => {
+                    Ok(crate::update::Found::Available(version)) => {
+                        eprintln!("nimbra: update {version} available");
+                        this.update_status = Some(format!("Nimbra {version} is available.").into());
+                        this.show_update_available(&version, cx);
+                        this.update_available = Some(version);
+                    }
+                    Ok(crate::update::Found::Current) => {
                         this.update_status = Some("Nimbra is up to date.".into());
                         // Said in the card an update shows in, as asked for.
                         if told {
@@ -279,10 +325,15 @@ impl Nimbra {
                     // Offline, or a download that was not right: tried again later.
                     Err(error) => {
                         eprintln!("nimbra: no update: {error:#}");
-                        this.update_status = Some("Couldn’t check for updates.".into());
+                        let (status, notice) = match kind {
+                            Job::Check => {
+                                ("Couldn’t check for updates", "Couldn’t check for updates")
+                            }
+                            Job::Install => ("Couldn’t update", "Couldn’t update Nimbra"),
+                        };
+                        this.update_status = Some(format!("{status}.").into());
                         if told {
-                            this.notice =
-                                Some(format!("Couldn’t check for updates: {error}.").into());
+                            this.notice = Some(format!("{notice}: {error}.").into());
                         }
                     }
                 }
@@ -420,7 +471,7 @@ impl Nimbra {
                 action,
             } => self.answer_notification(account, thread, action, cx),
             Event::QuitPutOff => {
-                self.tell(QUIT_WOULD_LOSE);
+                self.tell(crate::wording::local(QUIT_WOULD_LOSE));
                 cx.notify();
             }
             Event::Woke | Event::Online => self.check_when_settled(cx),
@@ -729,9 +780,10 @@ impl Nimbra {
         if APPLIED.with(|applied| applied.replace(Some(forced))) != Some(forced) {
             crate::integration::set_app_appearance(forced);
         }
-        // GPUI reads the Mac's appearance from NSApp; elsewhere it is not dependable, and
-        // System keeps the theme the app started with.
-        let mac_dark = if cfg!(target_os = "macos") {
+        // GPUI reads the Mac's appearance from NSApp, and Linux's from the desktop's
+        // settings portal; on Windows it is not dependable, and System keeps the theme the
+        // app started with.
+        let mac_dark = if cfg!(any(target_os = "macos", target_os = "linux")) {
             matches!(
                 cx.window_appearance(),
                 gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
@@ -807,6 +859,16 @@ impl Nimbra {
         self.show_update_card(ready, seconds, cx);
     }
 
+    /// Linux: "Nimbra 0.1.28 is available", with its Update button, in the update's card.
+    pub(super) fn show_update_available(&mut self, version: &str, cx: &mut Context<Self>) {
+        let available = crate::update::Progress {
+            version: version.to_string(),
+            stage: crate::update::Stage::Available,
+        };
+        let seconds = (4. + available_notice(version).chars().count() as f32 / 25.).min(20.);
+        self.show_update_card(available, seconds, cx);
+    }
+
     /// "Already up to date", in the update's card, for a few seconds.
     pub(super) fn show_up_to_date(&mut self, cx: &mut Context<Self>) {
         let current = crate::update::Progress {
@@ -854,6 +916,19 @@ pub(super) const CHECKING: &str = "Checking for updates…";
 
 /// What the update's card says when asked and there is nothing newer.
 pub(super) const UP_TO_DATE: &str = "Already up to date";
+
+/// Linux: what the update's card says when the system can install a newer version (beside
+/// its Update button).
+pub(super) fn available_notice(version: &str) -> SharedString {
+    format!("Nimbra {version} is available.").into()
+}
+
+/// What an update run is doing, for what its error says.
+#[derive(Clone, Copy)]
+pub(super) enum Job {
+    Check,
+    Install,
+}
 
 /// What the update's card says once the new version is ready (beside its Restart button).
 pub(super) fn update_notice(version: &str) -> SharedString {

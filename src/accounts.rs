@@ -263,7 +263,8 @@ impl Nimbra {
                     // its mail from another.
                     Err(error) => {
                         eprintln!("nimbra: {error:#}");
-                        this.status = Status::Failed(KEYCHAIN_REFUSED.into());
+                        this.status =
+                            Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
                     }
                 }
                 cx.notify();
@@ -311,7 +312,8 @@ impl Nimbra {
                     },
                     Err(error) => {
                         eprintln!("nimbra: {error:#}");
-                        this.status = Status::Failed(KEYCHAIN_REFUSED.into());
+                        this.status =
+                            Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
                     }
                 }
                 cx.notify();

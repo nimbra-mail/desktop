@@ -623,7 +623,7 @@ impl Nimbra {
             edits: 0,
             saved_edits: 0,
             after_save: None,
-            rich: !self.editor_failed && cfg!(any(target_os = "macos", target_os = "windows")),
+            rich: !self.editor_failed,
             html: String::new(),
             text: String::new(),
             signature: None,

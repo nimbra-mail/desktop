@@ -1,0 +1,176 @@
+name: Linux
+
+# A Linux build of the app, on Ubuntu 24.04 for x86_64 and arm64: built, tested, and packed
+# by scripts/bundle-linux.sh into a .deb and a tarball (with install.sh, for ~/.local),
+# uploaded as nimbra-linux-<arch>.
+#
+# On a release tag (vX.Y.Z), the `publish` job also attaches both packages for both
+# architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches the
+# signed index of the APT repository (scripts/apt-index.sh), which nimbra.me/apt serves from
+# the newest release: the .deb adds that source, so the system's updates bring new versions.
+# See docs/platforms.md.
+on:
+  push:
+    branches: [feat/linux]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test on Linux (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: desktop
+      # GPUI (X11, Vulkan, fonts), WebKitGTK 4.1 and GTK 3 for the web views, D-Bus, and
+      # OpenSSL for the encrypted store's SQLCipher. clang and cmake for the crates that
+      # build C code.
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake clang perl libssl-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
+            libfontconfig-dev libfreetype-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libdbus-1-dev libzstd-dev
+      # Cargo builds gpui from third_party/gpui: gpui 0.2.2 from crates.io plus patches/gpui.patch.
+      - name: Make the patched GPUI
+        run: scripts/gpui-patch.sh sync
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          key: ${{ matrix.arch }}
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets
+      # The tests need no display.
+      - name: Test
+        run: cargo test
+      - name: Build
+        run: cargo build --release
+        env:
+          # As in the Mac and Windows releases: the Google and Microsoft sign-in clients, so
+          # accounts can be added, and the anonymous usage counts' write-only key
+          # (src/usage.rs). Repository secrets; only this step sees them, never the lint and
+          # test steps. The update feed is the Mac's, read for the newest version only: the
+          # system installs it from the APT repository (src/update_linux.rs).
+          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
+          NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
+          NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
+          NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
+          NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
+      # The binary from the step above, packed as is (no second build, no secrets here).
+      - name: Pack the .deb and the tarball
+        run: scripts/bundle-linux.sh
+        env:
+          NIMBRA_BINARY: target/release/nimbra
+      # The desktop file and the metainfo are valid, and the .deb's dependencies resolve
+      # on Ubuntu 24.04.
+      - name: Check the packages
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
+          desktop-file-validate linux/com.riangle.nimbra.desktop
+          appstreamcli validate --no-net linux/com.riangle.nimbra.metainfo.xml
+          dpkg-deb -I dist/nimbra_*.deb
+          sudo apt-get install -y ./dist/nimbra_*.deb
+          test -x /usr/bin/nimbra
+          sudo apt-get remove -y nimbra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nimbra-linux-${{ matrix.arch }}
+          path: |
+            desktop/dist/nimbra-*-linux-*.tar.gz
+            desktop/dist/nimbra_*.deb
+          if-no-files-found: error
+
+  publish:
+    name: Publish the Linux release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # The Windows workflow's publish job edits the same SHA256SUMS.txt: one at a time.
+    concurrency:
+      group: release-checksums-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: desktop
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: nimbra-linux-*
+          merge-multiple: true
+          path: packages
+      # scripts/release makes the release after pushing the tag: wait for it (up to 30 min).
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
+            sleep 30
+          done
+          version="${TAG#v}"
+          # Built from Cargo.toml's version: it must be the tag's.
+          files=(
+            "nimbra-$version-linux-x86_64.tar.gz"
+            "nimbra-$version-linux-aarch64.tar.gz"
+            "nimbra_${version}_amd64.deb"
+            "nimbra_${version}_arm64.deb"
+          )
+          for file in "${files[@]}"; do
+            test -f "packages/$file" || { echo "No $file"; ls packages; exit 1; }
+          done
+          # The release's checksums: the DMGs' from scripts/release and the Windows
+          # installers', then the Linux packages'.
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D sums
+          # Lines from an earlier run of this job go first, so a re-run doesn't repeat them.
+          awk '!/  nimbra[-_]/' sums/SHA256SUMS.txt > sums/kept.txt
+          (cd packages && sha256sum "${files[@]}") >> sums/kept.txt
+          mv sums/kept.txt sums/SHA256SUMS.txt
+          (cd packages && gh release upload "$TAG" "${files[@]}" ../sums/SHA256SUMS.txt \
+            -R "$GITHUB_REPOSITORY" --clobber)
+      # Last, once the packages are there: the website serves the newest release that has
+      # the index, so it never points at a .deb not yet uploaded.
+      - name: Sign and attach the APT repository index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils
+          desktop/scripts/apt-index.sh packages apt
+          gh release upload "$TAG" apt/apt-* -R "$GITHUB_REPOSITORY" --clobber

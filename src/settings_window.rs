@@ -1382,12 +1382,13 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login is the Mac app's for now; updating is the Mac's and Windows'.
+        // Opening at login is the Mac's and Linux's for now. Updating is everywhere; on
+        // Linux only the .deb's Nimbra has a package source to update from.
         let mut rows = vec![every_row];
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", target_os = "linux")) {
             rows.insert(0, login_row);
         }
-        if cfg!(any(target_os = "macos", target_os = "windows")) {
+        if !cfg!(target_os = "linux") || crate::update::enabled() {
             rows.push(update_row);
         }
         if bundled() {
@@ -2085,7 +2086,7 @@ impl SettingsWindow {
                 )
             }))
             .child(meta(
-                "Shown in the Dock, also while Nimbra is closed.".to_string(),
+                crate::wording::local("Shown in the Dock, also while Nimbra is closed."),
                 t.text3,
             ))
             .into_any_element()
@@ -3860,11 +3861,8 @@ impl SettingsWindow {
             n.settings.notification_pictures,
         );
         // Said only when macOS is the reason nothing shows (read again on activation).
-        const BLOCKED: &str = if cfg!(target_os = "windows") {
-            "Turned off for Nimbra in Settings › System › Notifications."
-        } else {
-            "Turned off for Nimbra in System Settings › Notifications."
-        };
+        let blocked =
+            crate::wording::local("Turned off for Nimbra in System Settings › Notifications.");
         let notify_row = self.toggle(
             t,
             "notify",
@@ -3872,7 +3870,7 @@ impl SettingsWindow {
             if crate::notify::alerts_allowed() {
                 ""
             } else {
-                BLOCKED
+                &blocked
             },
             on,
             cx,
@@ -3946,7 +3944,7 @@ impl SettingsWindow {
             if crate::notify::badges_allowed() {
                 ""
             } else {
-                BLOCKED
+                &blocked
             },
             badge,
             cx,
@@ -4628,8 +4626,9 @@ impl SettingsWindow {
 
     fn about(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (update_ready, update_checking, update_status) = (
+        let (update_ready, update_available, update_checking, update_status) = (
             n.update_ready.clone(),
+            n.update_available.clone(),
             n.update_checking,
             n.update_status.clone(),
         );
@@ -4684,6 +4683,30 @@ impl SettingsWindow {
                                 true,
                             )
                             .into_any_element(),
+                            // Linux: the system installs the newer version, once asked to.
+                            None if update_available.is_some() => crate::ui::glow(
+                                button(
+                                    t,
+                                    ButtonKind::Primary,
+                                    if update_checking {
+                                        "Updating…"
+                                    } else {
+                                        "Update now"
+                                    },
+                                    None,
+                                )
+                                .id("about-update")
+                                .press_soft()
+                                .when(update_checking, |b| b.opacity(0.6))
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.owner.update(cx, |n, cx| n.install_update(cx));
+                                    },
+                                )),
+                                "about-update",
+                                !update_checking,
+                            )
+                            .into_any_element(),
                             None => button(
                                 t,
                                 ButtonKind::Secondary,
@@ -4728,8 +4751,10 @@ impl SettingsWindow {
 
 /// What Settings › General says the update check does: where it looks differs (the Mac's
 /// feed is on nimbra.me, Windows' on Nimbra's GitHub releases, `update.rs`).
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 const UPDATE_DETAIL: &str = "Checks nimbra.me for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.";
+#[cfg(target_os = "linux")]
+const UPDATE_DETAIL: &str = "Checks nimbra.me for a new version every few hours and offers it. Your system installs it from Nimbra's package source, then you restart. The check sends nothing but the request.";
 #[cfg(target_os = "windows")]
 const UPDATE_DETAIL: &str = "Checks Nimbra's releases on GitHub for a new version every few hours, downloads it in the background, and asks you to restart. The check sends nothing but the request.";
 
@@ -4769,13 +4794,18 @@ fn label_width(cx: &App, text: &str, size: f32) -> f32 {
         .sum()
 }
 
-/// Running as Nimbra.app, which is what macOS registers handlers and defaults for.
+/// Running as Nimbra.app, which is what macOS registers handlers and defaults for; on
+/// Linux, installed with its desktop file, which is what the desktop registers.
 fn bundled() -> bool {
     #[cfg(target_os = "macos")]
     {
         crate::notify::available()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        crate::freedesktop::installed()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         false
     }

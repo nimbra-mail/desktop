@@ -103,22 +103,169 @@ index 047a005548ba0c7c34f6641a91333723883203cc..0967574f40a3287b2e57b22839a44152
  
  pub(crate) struct NoopTextSystem;
 diff --git a/third_party/gpui/src/platform/keystroke.rs b/third_party/gpui/src/platform/keystroke.rs
-index 4a2bfc785e3eb7e13a845bb67b4524255affb3bb..30bc14bdd883dee9ea43a1384593cc40e6b20e0c 100644
+index 4a2bfc785e3eb7e13a845bb67b4524255affb3bb..619e1bc9718166d9ec9305d54b509bb49a76d44e 100644
 --- a/third_party/gpui/src/platform/keystroke.rs
 +++ b/third_party/gpui/src/platform/keystroke.rs
-@@ -149,6 +149,12 @@ impl Keystroke {
+@@ -149,6 +149,14 @@ impl Keystroke {
                  continue;
              }
  
-+            // On Windows, "cmd" is Ctrl, as the Mac's ⌘ shortcuts are Ctrl ones there; the
-+            // Windows key keeps "super" and "win".
-+            if cfg!(target_os = "windows") && component.eq_ignore_ascii_case("cmd") {
++            // On Windows and Linux, "cmd" is Ctrl, as the Mac's ⌘ shortcuts are Ctrl ones
++            // there; the Windows (Super) key keeps "super" and "win".
++            if cfg!(any(target_os = "windows", target_os = "linux"))
++                && component.eq_ignore_ascii_case("cmd")
++            {
 +                modifiers.control = true;
 +                continue;
 +            }
              let is_platform = component.eq_ignore_ascii_case("cmd")
                  || component.eq_ignore_ascii_case("super")
                  || component.eq_ignore_ascii_case("win");
+diff --git a/third_party/gpui/src/platform/linux/x11/client.rs b/third_party/gpui/src/platform/linux/x11/client.rs
+index fa9d0181c095819823553da9e7f6be27598aea78..b13e9019dededf376b1e743bede42ca0f0d3e2f0 100644
+--- a/third_party/gpui/src/platform/linux/x11/client.rs
++++ b/third_party/gpui/src/platform/linux/x11/client.rs
+@@ -84,6 +84,9 @@ pub(crate) struct WindowRef {
+     expose_event_received: bool,
+     last_visibility: Visibility,
+     is_mapped: bool,
++    // Nimbra: a pop-up asked to take the keyboard. The window manager leaves it alone
++    // (override-redirect), so it is given the keyboard itself once it is on screen.
++    focus_on_map: bool,
+ }
+ 
+ impl WindowRef {
+@@ -191,6 +194,9 @@ pub struct X11ClientState {
+     pub(crate) windows: HashMap<xproto::Window, WindowRef>,
+     pub(crate) mouse_focused_window: Option<xproto::Window>,
+     pub(crate) keyboard_focused_window: Option<xproto::Window>,
++    // Nimbra: a window of ours whose keyboard focus went to a child window inside it (an
++    // embedded web view). It stays active; a click on it takes the keyboard back.
++    pub(crate) focus_in_child: Option<xproto::Window>,
+     pub(crate) xkb: xkbc::State,
+     keyboard_layout: LinuxKeyboardLayout,
+     pub(crate) ximc: Option<X11rbClient<Rc<XCBConnection>>>,
+@@ -495,6 +501,7 @@ impl X11Client {
+             windows: HashMap::default(),
+             mouse_focused_window: None,
+             keyboard_focused_window: None,
++            focus_in_child: None,
+             xkb: xkb_state,
+             keyboard_layout,
+             ximc,
+@@ -746,8 +753,21 @@ impl X11Client {
+             }
+             Event::MapNotify(event) => {
+                 let mut state = self.0.borrow_mut();
++                let mut focus = false;
+                 if let Some(window_ref) = state.windows.get_mut(&event.window) {
+                     window_ref.is_mapped = true;
++                    focus = std::mem::take(&mut window_ref.focus_on_map);
++                }
++                if focus {
++                    state
++                        .xcb_connection
++                        .set_input_focus(
++                            xproto::InputFocus::PARENT,
++                            event.window,
++                            x11rb::CURRENT_TIME,
++                        )
++                        .log_err();
++                    xcb_flush(&state.xcb_connection);
+                 }
+                 state.update_refresh_loop(event.window);
+             }
+@@ -907,6 +927,7 @@ impl X11Client {
+                 let window = self.get_window(event.event)?;
+                 window.set_active(true);
+                 let mut state = self.0.borrow_mut();
++                state.focus_in_child = None;
+                 state.keyboard_focused_window = Some(event.event);
+                 if let Some(handler) = state.xim_handler.as_mut() {
+                     handler.window = event.event;
+@@ -916,8 +937,14 @@ impl X11Client {
+             }
+             Event::FocusOut(event) => {
+                 let window = self.get_window(event.event)?;
+-                window.set_active(false);
++                // Nimbra: focus that went to a child window inside this one (an embedded web
++                // view) leaves the window active, as it is on macOS and Windows.
++                let into_child = event.detail == xproto::NotifyDetail::INFERIOR;
++                if !into_child {
++                    window.set_active(false);
++                }
+                 let mut state = self.0.borrow_mut();
++                state.focus_in_child = into_child.then_some(event.event);
+                 state.keyboard_focused_window = None;
+                 if let Some(compose_state) = state.compose_state.as_mut() {
+                     compose_state.reset();
+@@ -1076,6 +1103,20 @@ impl X11Client {
+             Event::XinputButtonPress(event) => {
+                 let window = self.get_window(event.event)?;
+                 let mut state = self.0.borrow_mut();
++                // Nimbra: a click on the window takes the keyboard back from a child window
++                // inside it (X moves focus only when asked).
++                if state.focus_in_child == Some(event.event) {
++                    state.focus_in_child = None;
++                    state
++                        .xcb_connection
++                        .set_input_focus(
++                            xproto::InputFocus::PARENT,
++                            event.event,
++                            x11rb::CURRENT_TIME,
++                        )
++                        .log_err();
++                    xcb_flush(&state.xcb_connection);
++                }
+ 
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+@@ -1447,6 +1488,7 @@ impl LinuxClient for X11Client {
+         handle: AnyWindowHandle,
+         params: WindowParams,
+     ) -> anyhow::Result<Box<dyn PlatformWindow>> {
++        let focus_on_map = params.kind == crate::WindowKind::PopUp && params.focus;
+         let mut state = self.0.borrow_mut();
+         let parent_window = state
+             .keyboard_focused_window
+@@ -1491,6 +1533,7 @@ impl LinuxClient for X11Client {
+             expose_event_received: false,
+             last_visibility: Visibility::UNOBSCURED,
+             is_mapped: false,
++            focus_on_map,
+         };
+ 
+         state.windows.insert(x_window, window_ref);
+diff --git a/third_party/gpui/src/platform/linux/x11/window.rs b/third_party/gpui/src/platform/linux/x11/window.rs
+index fe197a670177689ce776b6b55d439483c43921e0..01d10c569b05320405b2ad285e3872d50a79f82f 100644
+--- a/third_party/gpui/src/platform/linux/x11/window.rs
++++ b/third_party/gpui/src/platform/linux/x11/window.rs
+@@ -313,7 +313,12 @@ impl rwh::HasDisplayHandle for RawWindow {
+ 
+ impl rwh::HasWindowHandle for X11Window {
+     fn window_handle(&self) -> Result<rwh::WindowHandle<'_>, rwh::HandleError> {
+-        unimplemented!()
++        // Nimbra: the window's id, for a web view embedded in it.
++        let Some(non_zero) = NonZeroU32::new(self.0.x_window) else {
++            return Err(rwh::HandleError::Unavailable);
++        };
++        let handle = rwh::XcbWindowHandle::new(non_zero);
++        Ok(unsafe { rwh::WindowHandle::borrow_raw(handle.into()) })
+     }
+ }
+ impl rwh::HasDisplayHandle for X11Window {
+@@ -423,7 +428,11 @@ impl X11WindowState {
+             id
+         };
+ 
++        // Nimbra: a pop-up (a menu, a notice) is left alone by the window manager, as X11's
++        // menus and tooltips are: no frame, and exactly where it is put.
++        let override_redirect = u32::from(params.kind == WindowKind::PopUp);
+         let win_aux = xproto::CreateWindowAux::new()
++            .override_redirect(override_redirect)
+             // https://stackoverflow.com/questions/43218127/x11-xlib-xcb-creating-a-window-requires-border-pixel-if-specifying-colormap-wh
+             .border_pixel(visual_set.black_pixel)
+             .colormap(colormap)
 diff --git a/third_party/gpui/src/platform/mac/text_system.rs b/third_party/gpui/src/platform/mac/text_system.rs
 index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f065607bc 100644
 --- a/third_party/gpui/src/platform/mac/text_system.rs
@@ -437,7 +584,7 @@ index 85a3133ca6c9e559c1cae76f595426d702bfd3f3..7505b579a697c231a7f79cdffc6af791
  }
  
 diff --git a/third_party/gpui/src/window.rs b/third_party/gpui/src/window.rs
-index 6d74a0e11f7a7ecde003f48b084f4720bd03230e..a511ba61c7969b8f0fa29ed3e520425eaea7f9a9 100644
+index 6d74a0e11f7a7ecde003f48b084f4720bd03230e..b4d736375a813d3d79c47b668f363888f34de423 100644
 --- a/third_party/gpui/src/window.rs
 +++ b/third_party/gpui/src/window.rs
 @@ -2970,6 +2970,7 @@ impl Window {
@@ -456,3 +603,16 @@ index 6d74a0e11f7a7ecde003f48b084f4720bd03230e..a511ba61c7969b8f0fa29ed3e520425e
          };
  
          let raster_bounds = self.text_system().raster_bounds(&params)?;
+@@ -3576,6 +3578,12 @@ impl Window {
+             .unwrap_or_else(|| action.name().to_string())
+     }
+ 
++    /// Nimbra: handles `event` as if the platform had sent it, such as a scroll that an
++    /// embedded web view hands back to the window it sits in.
++    pub fn dispatch_input(&mut self, event: PlatformInput, cx: &mut App) {
++        self.dispatch_event(event, cx);
++    }
++
+     /// Dispatch a mouse or keyboard event on the window.
+     #[profiling::function]
+     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {

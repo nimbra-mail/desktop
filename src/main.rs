@@ -16,12 +16,17 @@ mod drag_scroll;
 mod editor;
 mod erase;
 mod folders;
+#[cfg(target_os = "linux")]
+mod freedesktop;
+#[cfg(target_os = "linux")]
+mod gtk_loop;
 mod help;
 mod input;
 mod inspiration;
 mod integration;
 mod keyboard;
 mod listing;
+mod logging;
 mod mail_views;
 mod notify;
 mod one_instance;
@@ -506,6 +511,7 @@ pub fn apply_shortcuts(cx: &mut App) {
 }
 
 fn main() {
+    logging::install();
     // A second launch brings the running Nimbra forward instead (Windows; a Mac never
     // starts a second copy).
     if !one_instance::claim() {
@@ -534,6 +540,9 @@ fn main() {
     // Links from other apps, also the one that launched Nimbra: they wait for the app.
     app.on_open_urls(|urls| integration::post(integration::Event::OpenUrls(urls)));
     app.run(|cx: &mut App| {
+        // GTK's loop, for the web views (Linux).
+        #[cfg(target_os = "linux")]
+        gtk_loop::install(cx);
         integration::install();
         // The icon picked in Settings, back on the Dock.
         app_icon::restore();
@@ -651,6 +660,14 @@ fn main() {
                 },
                 |window, cx| {
                     blur::apply(window, 40);
+                    // The desktop switching between light and dark (macOS tells the app
+                    // through AppKit, `integration`).
+                    #[cfg(target_os = "linux")]
+                    window
+                        .observe_window_appearance(|_, _| {
+                            integration::post(integration::Event::Appearance)
+                        })
+                        .detach();
                     // The glass shows the desktop picture, not the windows behind.
                     wallpaper::install(window);
                     // Hovers and the pointer follow it with another app in front too.

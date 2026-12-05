@@ -346,7 +346,7 @@ impl Nimbra {
             return;
         }
         let Some(store) = self.store_of(&keeper) else {
-            self.tell(STORE_UNAVAILABLE);
+            self.tell(crate::wording::local(STORE_UNAVAILABLE));
             return;
         };
         let writing = self.writes.begin();
@@ -415,7 +415,7 @@ impl Nimbra {
                 })
                 .detach();
             } else {
-                self.tell(STORE_UNAVAILABLE);
+                self.tell(crate::wording::local(STORE_UNAVAILABLE));
             }
         }
         self.scheduled_changed(cx);

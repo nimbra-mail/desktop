@@ -2,7 +2,8 @@
 //! often it is opened.
 //!
 //! Each launch sends one event to PostHog (EU) with the app's version, the system and its
-//! major version (`os`: `macos` or `windows`; `os_version`: `26`, `11`), and whether this is
+//! major version (`os`: `macos`, `windows` or `linux`; `os_version`: `26`, `11`, or on Linux
+//! the distribution and its version, `ubuntu 26.04`), and whether this is
 //! the first launch on this computer today. Nothing else: no ID that lasts beyond
 //! the one event, no address, nothing about accounts or mail. The event's `distinct_id` is
 //! random every time and PostHog keeps no person profile for it, so two launches cannot be
@@ -157,9 +158,51 @@ pub fn system_version() -> String {
     windows_major(&String::from_utf16_lossy(&text[..end]))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// The distribution and its version ("ubuntu 26.04", "fedora 43"), from os-release (the
+/// host's, inside Flatpak).
+#[cfg(target_os = "linux")]
+pub fn system_version() -> String {
+    [
+        "/run/host/os-release",
+        "/etc/os-release",
+        "/usr/lib/os-release",
+    ]
+    .iter()
+    .find_map(|path| std::fs::read_to_string(path).ok())
+    .map(|text| distribution(&text))
+    .unwrap_or_default()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn system_version() -> String {
     String::new()
+}
+
+/// "ubuntu 26.04" from an os-release file: its `ID` and `VERSION_ID`, kept short and plain.
+#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+fn distribution(os_release: &str) -> String {
+    let field = |name: &str| {
+        os_release
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+            .map(|value| {
+                value
+                    .trim()
+                    .trim_matches(['"', '\''])
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+                    .take(24)
+                    .collect::<String>()
+                    .to_ascii_lowercase()
+            })
+            .unwrap_or_default()
+    };
+    let (id, version) = (field("ID"), field("VERSION_ID"));
+    match (id.is_empty(), version.is_empty()) {
+        (true, _) => String::new(),
+        (false, true) => id,
+        (false, false) => format!("{id} {version}"),
+    }
 }
 
 /// "11" or "10" from a Windows build number.
@@ -218,6 +261,16 @@ mod tests {
             ]
         );
         assert_eq!(pc["properties"]["os_version"], "11");
+    }
+
+    #[test]
+    fn a_linux_system_is_its_distribution_and_version() {
+        let ubuntu = "NAME=\"Ubuntu\"\nVERSION_ID=\"26.04\"\nID=ubuntu\nID_LIKE=debian\n";
+        assert_eq!(distribution(ubuntu), "ubuntu 26.04");
+        assert_eq!(distribution("ID=arch\nBUILD_ID=rolling\n"), "arch");
+        assert_eq!(distribution("ID='Fedora'\nVERSION_ID=43\n"), "fedora 43");
+        assert_eq!(distribution("ID=\"x y<z>\"\n"), "xyz");
+        assert_eq!(distribution(""), "");
     }
 
     #[test]

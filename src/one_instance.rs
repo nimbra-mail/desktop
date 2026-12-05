@@ -2,7 +2,7 @@
 //! settings at once. A Mac never starts a second copy of an app (Launch Services brings
 //! the running one forward). On Windows a second launch (the Start menu, a shortcut) would,
 //! so it brings the running one's window forward and ends, handing it the link it was
-//! started with (a click on a notification) if it was.
+//! started with (a click on a notification) if it was. Linux does the same over a socket.
 
 /// Whether this is the only Nimbra running for this user. When it is not, the running one
 /// has been brought forward and this one should end without opening anything.
@@ -52,10 +52,122 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// Linux: the running Nimbra listens on a Unix socket in the user's runtime folder (only
+/// they can reach it); a second one hands it the `mailto:` links it was started with (from
+/// the desktop's mail handler), which also brings its window forward, and ends.
+#[cfg(target_os = "linux")]
 mod platform {
-    /// macOS keeps one copy itself; elsewhere there is no guard yet.
+    use std::io::{Read, Write};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::PathBuf;
+
+    use crate::integration::{Event, post};
+
+    /// At most this much is read from a second Nimbra: a few links.
+    const MOST: u64 = 64 * 1024;
+    const MOST_LINKS: usize = 16;
+
+    pub fn claim() -> bool {
+        let links = links_in(std::env::args().skip(1));
+        let Some(socket) = socket() else {
+            // Cannot tell: better to run than to refuse to start.
+            post(Event::OpenUrls(links));
+            return true;
+        };
+        if hand_over(&socket, &links) {
+            return false;
+        }
+        // None listening there: what is left is from a Nimbra that has ended.
+        let _ = std::fs::remove_file(&socket);
+        match UnixListener::bind(&socket) {
+            Ok(listener) => listen(listener),
+            // Another one started at the same moment and took it.
+            Err(_) if hand_over(&socket, &links) => return false,
+            Err(_) => {}
+        }
+        if !links.is_empty() {
+            post(Event::OpenUrls(links));
+        }
+        true
+    }
+
+    /// The `mailto:` links among a launch's arguments.
+    pub(super) fn links_in(args: impl Iterator<Item = String>) -> Vec<String> {
+        args.filter(|arg| arg.len() <= 8 * 1024 && crate::mailto::is_mailto(arg))
+            .take(MOST_LINKS)
+            .collect()
+    }
+
+    /// Sends `links` (none: only to come forward) to the Nimbra listening at `socket`.
+    /// Whether one was.
+    fn hand_over(socket: &std::path::Path, links: &[String]) -> bool {
+        let Ok(mut stream) = UnixStream::connect(socket) else {
+            return false;
+        };
+        let mut message = links.join("\n");
+        message.push('\n');
+        stream.write_all(message.as_bytes()).is_ok()
+    }
+
+    fn listen(listener: UnixListener) {
+        std::thread::Builder::new()
+            .name("nimbra-one-instance".into())
+            .spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    let mut text = String::new();
+                    if stream.take(MOST).read_to_string(&mut text).is_err() {
+                        continue;
+                    }
+                    post(Event::OpenUrls(links_in(text.lines().map(str::to_string))));
+                }
+            })
+            .ok();
+    }
+
+    /// The socket's path, in a folder of this user's only. Inside Flatpak, the app's own
+    /// folder there, which every copy of the app shares.
+    fn socket() -> Option<PathBuf> {
+        let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+        if !runtime.is_absolute() {
+            return None;
+        }
+        let folder = if std::path::Path::new("/.flatpak-info").exists() {
+            runtime.join("app").join(crate::freedesktop::APP_ID)
+        } else {
+            runtime.join(crate::freedesktop::APP_ID)
+        };
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&folder)
+            .ok()?;
+        // Ours, and no one else's to open.
+        let meta = std::fs::metadata(&folder).ok()?;
+        // SAFETY: getuid has no preconditions and cannot fail.
+        if meta.uid() != unsafe { libc::getuid() } || meta.permissions().mode() & 0o077 != 0 {
+            return None;
+        }
+        Some(folder.join("instance"))
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+mod platform {
+    /// macOS keeps one copy itself.
     pub fn claim() -> bool {
         true
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn only_mail_links_are_taken_from_a_launch() {
+        let args = ["--foo", "mailto:a@b.c", "https://x.y", "MAILTO:c@d.e"].map(String::from);
+        assert_eq!(
+            super::platform::links_in(args.into_iter()),
+            vec!["mailto:a@b.c".to_string(), "MAILTO:c@d.e".to_string()]
+        );
     }
 }

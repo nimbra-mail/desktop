@@ -12,17 +12,24 @@
 //! its installer, which must match its SHA-256 and carry Nimbra's own Ed25519 signature
 //! for that version, then runs quietly once Nimbra quits.
 //!
+//! On Linux (`update_linux.rs`) the system installs updates from Nimbra's APT repository:
+//! the check only finds the newer version, and once it is asked to, PackageKit installs it.
+//!
 //! A build without `NIMBRA_UPDATE_FEED` (any build that isn't a release) never updates.
 //! Settings › General › Update automatically turns the checks off.
 
+#[cfg(not(target_os = "linux"))]
 use std::io::Read;
-use std::path::{Path, PathBuf};
-#[cfg(not(target_os = "windows"))]
+use std::path::Path;
+#[cfg(not(target_os = "linux"))]
+use std::path::PathBuf;
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
+#[cfg(not(target_os = "linux"))]
 use sha2::{Digest, Sha256};
 
 /// Where release builds read the newest version from (set by `scripts/bundle-macos.sh`, and
@@ -35,9 +42,10 @@ const DOWNLOADS: &str = "https://github.com/nimbra-mail/desktop/releases/downloa
 /// until those versions are gone.
 const LEGACY_DOWNLOADS: &str = "https://github.com/luangjokaj/nimbra/releases/download/";
 /// The signature an update must carry: Apple's Developer ID chain, this team's leaf.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU] = \"62TSR9B3L6\"";
 /// A disk image bigger than this is not Nimbra.
+#[cfg(not(target_os = "linux"))]
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
 
 /// Where each version's release notes are, by its tag.
@@ -95,6 +103,9 @@ pub enum Stage {
     /// Checked and waiting: it is installed when Nimbra restarts. `check` never reports
     /// this one; the app shows it once `check` says the version is ready.
     Ready,
+    /// Linux: there is a newer version, and the system installs it once asked to (the
+    /// card's Update). `check` never reports this one either.
+    Available,
     /// Asked for, and there is nothing newer: the version is the one running. `check`
     /// never reports this one either.
     Current,
@@ -107,7 +118,7 @@ impl Progress {
             Stage::Downloading { done, total } => total
                 .filter(|t| *t > 0)
                 .map(|t| (done as f64 / t as f64).clamp(0., 1.) as f32),
-            Stage::Verifying | Stage::Ready | Stage::Current => Some(1.),
+            Stage::Verifying | Stage::Ready | Stage::Available | Stage::Current => Some(1.),
             Stage::Checking => None,
         }
     }
@@ -127,8 +138,20 @@ pub fn enabled() -> bool {
     FEED.is_some() && bundle().is_some()
 }
 
+/// What a check found.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Found {
+    /// Nothing newer.
+    Current,
+    /// A newer version, downloaded and checked: it opens with a restart.
+    Ready(String),
+    /// Linux: a newer version the system can install, once asked to (`install`).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Available(String),
+}
+
 /// The installed Nimbra.app this process runs from.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     // …/Nimbra.app/Contents/MacOS/nimbra
@@ -137,18 +160,19 @@ pub fn bundle() -> Option<PathBuf> {
 }
 
 /// Where a downloaded update waits: `~/Library/Caches/Nimbra/update`.
+#[cfg(not(target_os = "linux"))]
 fn work_dir() -> Option<PathBuf> {
     crate::folders::cache().map(|dir| dir.join("update"))
 }
 
 /// The new app, once it is downloaded and checked.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn staged_app() -> Option<PathBuf> {
     Some(work_dir()?.join("Nimbra.app"))
 }
 
 /// The version waiting in the caches, if one is (and it is newer than this one).
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn staged() -> Option<String> {
     let app = staged_app()?;
     let version = version_of(&app)?;
@@ -186,21 +210,23 @@ fn checked(manifest: Manifest) -> Result<Manifest> {
     Ok(manifest)
 }
 
-/// Looks for a newer version and, if there is one, gets it ready. `Ok(Some(version))` when
-/// a newer version is waiting to be installed. Blocking: run off the main thread. While it
-/// downloads and checks one, it says how far it has got in `reporter` (empty again when it
-/// returns).
-pub fn check(reporter: &Reporter) -> Result<Option<String>> {
-    // The Mac's and Windows' releases: elsewhere there is nothing to fetch.
-    if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
-        return Ok(None);
+/// Looks for a newer version and, if there is one, gets it ready (on Linux, says it is
+/// there). Blocking: run off the main thread. While it downloads and checks one, it says how
+/// far it has got in `reporter` (empty again when it returns).
+pub fn check(reporter: &Reporter) -> Result<Found> {
+    if cfg!(not(any(
+        target_os = "macos",
+        target_os = "windows",
+        target_os = "linux"
+    ))) {
+        return Ok(Found::Current);
     }
     let result = check_reporting(reporter);
     report(reporter, None);
     result
 }
 
-fn check_reporting(reporter: &Reporter) -> Result<Option<String>> {
+fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let feed = std::env::var("NIMBRA_UPDATE_FEED")
         .ok()
         .or(FEED.map(str::to_string))
@@ -218,11 +244,28 @@ fn check_reporting(reporter: &Reporter) -> Result<Option<String>> {
         .context("reading the newest version")?;
     let manifest = checked(manifest)?;
     if !newer(&manifest.version, env!("CARGO_PKG_VERSION")) {
-        return Ok(None);
+        return Ok(Found::Current);
     }
     if staged().as_deref() == Some(manifest.version.as_str()) {
-        return Ok(Some(manifest.version));
+        return Ok(Found::Ready(manifest.version));
     }
+    get_ready(&agent, manifest, &install, reporter)
+}
+
+/// Linux: the system installs it, once asked to.
+#[cfg(target_os = "linux")]
+fn get_ready(_: &ureq::Agent, manifest: Manifest, _: &Path, _: &Reporter) -> Result<Found> {
+    Ok(Found::Available(manifest.version))
+}
+
+/// Downloads the newer version and checks it, ready for a restart.
+#[cfg(not(target_os = "linux"))]
+fn get_ready(
+    agent: &ureq::Agent,
+    manifest: Manifest,
+    install: &Path,
+    reporter: &Reporter,
+) -> Result<Found> {
     // The new app replaces the old one in its folder: that folder must be writable.
     let folder = install.parent().ok_or_else(|| anyhow!("no folder"))?;
     if !writable(folder) {
@@ -231,13 +274,14 @@ fn check_reporting(reporter: &Reporter) -> Result<Option<String>> {
     let work = work_dir().ok_or_else(|| anyhow!("no home folder"))?;
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).context("making the update folder")?;
-    let result = fetch_and_unpack(&agent, &manifest, &work, reporter);
+    let result = fetch_and_unpack(agent, &manifest, &work, reporter);
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&work);
     }
-    result.map(|()| Some(manifest.version))
+    result.map(|()| Found::Ready(manifest.version))
 }
 
+#[cfg(not(target_os = "linux"))]
 fn writable(folder: &Path) -> bool {
     let probe = folder.join(".nimbra-update-probe");
     let ok = std::fs::write(&probe, b"").is_ok();
@@ -248,6 +292,7 @@ fn writable(folder: &Path) -> bool {
 /// The update's file (the disk image, or the Windows installer), no bigger than Nimbra can
 /// be, and only if it matches the manifest's checksum. Says how far it has got meanwhile,
 /// and `Verifying` once it is all there.
+#[cfg(not(target_os = "linux"))]
 fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Result<Vec<u8>> {
     let progress = |stage| {
         report(
@@ -297,7 +342,7 @@ fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Re
     Ok(bytes)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn fetch_and_unpack(
     agent: &ureq::Agent,
     manifest: &Manifest,
@@ -357,7 +402,7 @@ fn fetch_and_unpack(
 }
 
 /// The version in an app's Info.plist.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn version_of(app: &Path) -> Option<String> {
     let output = Command::new("/usr/bin/defaults")
         .arg("read")
@@ -373,7 +418,7 @@ fn version_of(app: &Path) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn run(command: &mut Command) -> Result<()> {
     let output = command
         .stdin(Stdio::null())
@@ -393,7 +438,7 @@ fn run(command: &mut Command) -> Result<()> {
 /// Once this process has quit, puts the waiting app in the installed one's place (keeping
 /// the old one until the new one is there), and opens it again if `relaunch`. Does nothing
 /// when no update is waiting.
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 pub fn install_on_quit(relaunch: bool) {
     let (Some(new), Some(app)) = (staged_app(), bundle()) else {
         return;
@@ -439,6 +484,18 @@ mod windows;
 use windows::fetch_and_unpack;
 #[cfg(target_os = "windows")]
 pub use windows::{bundle, install_on_quit, staged};
+
+#[cfg(target_os = "linux")]
+#[path = "update_linux.rs"]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{bundle, install, install_on_quit, staged};
+
+/// Only Linux's system installs an update when asked: elsewhere `check` gets it ready.
+#[cfg(not(target_os = "linux"))]
+pub fn install(_version: &str, _reporter: &Reporter) -> Result<()> {
+    bail!("this system installs updates by itself")
+}
 
 #[cfg(test)]
 mod tests {

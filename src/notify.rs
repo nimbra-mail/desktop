@@ -1,7 +1,8 @@
 //! System notifications for new mail.
 //!
 //! On a Mac through the UserNotifications framework; on Windows as toasts
-//! (`notify_windows.rs`), which look and act the same. The Mac's framework needs a
+//! (`notify_windows.rs`), and on Linux through the desktop's notification server
+//! (`freedesktop::notifications`), which look and act the same. The Mac's framework needs a
 //! real app bundle (it identifies the app by its bundle id), so nothing happens when the
 //! bare binary is run with `cargo run`. Banners show whether or not Nimbra is the front app
 //! (see `show_while_active`).
@@ -10,7 +11,10 @@
 //! account shown). Each account's are grouped together; a thread's has Archive and Mark as
 //! Read; answers reach the app as `integration::Event::Notification`.
 
-#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+#![cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+    allow(dead_code)
+)]
 
 use crate::integration::NoteAction;
 
@@ -30,6 +34,12 @@ pub use toasts::{
 struct About {
     account: Option<String>,
     thread: String,
+}
+
+/// What notification `id` is about, as the account (when known) and the thread.
+#[cfg(target_os = "linux")]
+pub(crate) fn about_note(id: &str) -> Option<(Option<String>, String)> {
+    about(id).map(|about| (about.account, about.thread))
 }
 
 fn about(id: &str) -> Option<About> {
@@ -59,12 +69,12 @@ fn ids_of(account: &str, thread: &str) -> [String; 2] {
     [format!("acct:{account}:{thread}"), thread.to_string()]
 }
 
-#[cfg_attr(target_os = "windows", allow(dead_code))]
+#[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
 const CATEGORY: &str = "thread";
-const ARCHIVE: &str = "archive";
-const MARK_READ: &str = "read";
+pub(crate) const ARCHIVE: &str = "archive";
+pub(crate) const MARK_READ: &str = "read";
 
-fn action_of(identifier: &str) -> NoteAction {
+pub(crate) fn action_of(identifier: &str) -> NoteAction {
     match identifier {
         ARCHIVE => NoteAction::Archive,
         MARK_READ => NoteAction::MarkRead,
@@ -418,10 +428,10 @@ fn play(name: &str) {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn preview_sound() {}
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn welcome_sound() {}
 
 /// The sound every mail notification plays: a file in the app's Resources (macOS takes
@@ -470,10 +480,11 @@ pub fn show(id: &str, title: &str, body: &str, sound: bool) {
 
 /// Who a new mail is from, for its notification.
 pub struct Sender<'a> {
-    /// The Mac shows the sender as a person (`from_sender`); a toast has the title for it.
-    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    /// The Mac shows the sender as a person (`from_sender`); a toast or a Linux notification
+    /// has the title for it.
+    #[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
     pub name: &'a str,
-    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    #[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
     pub address: &'a str,
     /// Their picture: PNG, JPEG or GIF bytes.
     pub picture: Option<&'a [u8]>,
@@ -727,11 +738,107 @@ pub fn request_permission() {}
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn show_while_active() {}
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn withdraw(_account: &str, _thread: &str) {}
+
+#[cfg(target_os = "linux")]
+pub use linux::{play_mail_sound, preview_sound, show_from, welcome_sound, withdraw};
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::{Sender, about, ids_of};
+    use std::path::PathBuf;
+
+    const MAIL_SOUND: (&str, &[u8]) = ("mail.wav", include_bytes!("../assets/sounds/mail.wav"));
+    const WELCOME_SOUND: (&str, &[u8]) = (
+        "welcome.wav",
+        include_bytes!("../assets/sounds/welcome.wav"),
+    );
+
+    /// Shows a notification for `id` (see the module), replacing the same thread's.
+    pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+        let actions = about(id).is_some_and(|about| about.thread != "more");
+        let picture = sender
+            .as_ref()
+            .and_then(|sender| sender.picture)
+            .and_then(picture_file);
+        crate::freedesktop::notifications::show(id, title, body, actions, picture, sound);
+    }
+
+    /// Takes a thread's notification away (read, archived or deleted here).
+    pub fn withdraw(account: &str, thread: &str) {
+        for id in ids_of(account, thread) {
+            crate::freedesktop::notifications::withdraw(&id);
+        }
+    }
+
+    pub fn preview_sound() {
+        play(MAIL_SOUND);
+    }
+
+    pub fn welcome_sound() {
+        play(WELCOME_SOUND);
+    }
+
+    pub fn play_mail_sound() {
+        play(MAIL_SOUND);
+    }
+
+    /// Plays one of the app's sounds with the desktop's own player (PipeWire's, PulseAudio's
+    /// or ALSA's, whichever there is), from a copy in the cache. Never through a shell.
+    fn play((name, sound): (&str, &[u8])) {
+        let Some(file) = crate::folders::cache().map(|cache| cache.join("sounds").join(name))
+        else {
+            return;
+        };
+        let written = std::fs::read(&file).is_ok_and(|bytes| bytes == sound)
+            || file
+                .parent()
+                .is_some_and(|folder| std::fs::create_dir_all(folder).is_ok())
+                && std::fs::write(&file, sound).is_ok();
+        if !written {
+            return;
+        }
+        std::thread::spawn(move || {
+            for player in ["pw-play", "paplay", "aplay"] {
+                let played = std::process::Command::new(player)
+                    .arg(&file)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+                if played.is_ok_and(|status| status.success()) {
+                    return;
+                }
+            }
+        });
+    }
+
+    /// The sender's picture as a file in the cache (named after its contents, so the same
+    /// one is written once): the notification server reads it from there. None when it is
+    /// not a PNG, JPEG or GIF or cannot be written.
+    fn picture_file(picture: &[u8]) -> Option<PathBuf> {
+        use sha2::Digest;
+        let extension = match picture {
+            [0x89, b'P', b'N', b'G', ..] => "png",
+            [0xff, 0xd8, ..] => "jpg",
+            [b'G', b'I', b'F', ..] => "gif",
+            _ => return None,
+        };
+        let digest = sha2::Sha256::digest(picture);
+        let name: String = digest.iter().take(12).map(|b| format!("{b:02x}")).collect();
+        let folder = crate::folders::cache()?.join("notification-pictures");
+        let path = folder.join(format!("{name}.{extension}"));
+        if !path.exists() {
+            std::fs::create_dir_all(&folder).ok()?;
+            std::fs::write(&path, picture).ok()?;
+        }
+        Some(path)
+    }
+}
 
 #[cfg(test)]
 mod tests {

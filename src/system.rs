@@ -1,5 +1,5 @@
-//! Small macOS integrations: the unread count on the Dock icon, the display options, and
-//! opening at login.
+//! Small system integrations: the unread count on the app's icon, the display options,
+//! opening at login, and (on Linux) opening a link.
 
 /// Shows `count` on the Dock icon, or nothing for zero.
 #[cfg(target_os = "macos")]
@@ -37,7 +37,13 @@ pub fn set_badge(count: u32) {
     crate::taskbar::set_badge(count);
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// On the launcher's icon (`freedesktop`).
+#[cfg(target_os = "linux")]
+pub fn set_badge(count: u32) {
+    crate::freedesktop::set_badge(count);
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn set_badge(_count: u32) {}
 
 /// Whether the Mac is set to reduce motion (System Settings › Accessibility), as last
@@ -109,12 +115,33 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+/// An XDG autostart entry (the Background portal inside Flatpak).
+#[cfg(target_os = "linux")]
+pub fn opens_at_login() -> bool {
+    crate::freedesktop::opens_at_login()
+}
+
+#[cfg(target_os = "linux")]
+pub fn set_open_at_login(on: bool) -> Result<(), String> {
+    crate::freedesktop::set_open_at_login(on)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn opens_at_login() -> bool {
     false
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn set_open_at_login(_on: bool) -> Result<(), String> {
     Err("Open at login is only available on macOS for now.".into())
+}
+
+/// Opens a checked link (web or mail) with the desktop's own app for it, through GIO (the
+/// document portal inside Flatpak). Never through a shell.
+#[cfg(target_os = "linux")]
+pub fn open_link(link: &str) {
+    use gtk::gio;
+    if let Err(error) = gio::AppInfo::launch_default_for_uri(link, None::<&gio::AppLaunchContext>) {
+        eprintln!("nimbra: could not open a link ({error})");
+    }
 }

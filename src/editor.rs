@@ -172,20 +172,37 @@ pub use nimbra_core::composing::{
     draft_parts, message_html, message_html_quoting, split_signature,
 };
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod platform {
     use super::{EditorEvent, UnboundedSender, page, parse};
+    #[cfg(not(target_os = "linux"))]
     use wry::dpi::{LogicalPosition, LogicalSize};
     use wry::{DragDropEvent, NewWindowResponse, Rect, WebView, WebViewBuilder};
 
+    /// On Linux, GTK acts on a call once its loop is woken (`gtk_loop`); elsewhere nothing.
+    #[cfg(target_os = "linux")]
+    use crate::gtk_loop::Waker;
+    #[cfg(not(target_os = "linux"))]
+    struct Waker;
+
     pub struct EditorView {
         view: WebView,
+        /// GPUI's window and its scale (X11 pixels per point): the view is placed in pixels,
+        /// and gives the keyboard back to that window (Linux).
+        #[cfg(target_os = "linux")]
+        parent: std::ffi::c_ulong,
+        #[cfg(target_os = "linux")]
+        scale: f32,
+        /// Its size as last set, in X11 pixels.
+        #[cfg(target_os = "linux")]
+        size: std::cell::Cell<(i32, i32)>,
     }
 
     impl EditorView {
         /// Creates the (hidden) editor as a child of the app window. Events from the page
         /// arrive on `events`.
         pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+            let _wake = Waker;
             let mut nonce = [0u8; 18];
             getrandom::getrandom(&mut nonce).ok()?;
             let nonce: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
@@ -233,8 +250,16 @@ mod platform {
             // (see `webview::HtmlView::with_events`).
             #[cfg(target_os = "windows")]
             let view = gpui::hold_main_thread_tasks(|| builder.build_as_child(window)).ok()?;
-            #[cfg(not(target_os = "windows"))]
+            #[cfg(target_os = "macos")]
             let view = builder.build_as_child(window).ok()?;
+            // An X11 window inside GPUI's (`gtk_loop::Parent`).
+            #[cfg(target_os = "linux")]
+            let parent = crate::gtk_loop::Parent::of(window)?;
+            #[cfg(target_os = "linux")]
+            let view = builder
+                .build_as_child(&parent)
+                .map_err(|e| log::warn!("the editor's web view: {e}"))
+                .ok()?;
             #[cfg(target_os = "macos")]
             {
                 use wry::WebViewExtMacOS as _;
@@ -244,10 +269,43 @@ mod platform {
                     crate::webkeys::mark_editor(&*webview as *const _ as *mut objc::runtime::Object)
                 };
             }
-            Some(Self { view })
+            #[cfg(target_os = "linux")]
+            {
+                use gtk::prelude::*;
+                use webkit2gtk::{SettingsExt as _, WebViewExt as _};
+                let webkit = wry::WebViewExtUnix::webview(&view);
+                // The editor's page is the only script; nothing it is given runs (the page
+                // filters it too), and nothing reaches out or keeps data.
+                if let Some(settings) = webkit2gtk::WebViewExt::settings(&webkit) {
+                    settings.set_enable_webgl(false);
+                    settings.set_enable_webaudio(false);
+                    settings.set_enable_html5_local_storage(false);
+                    settings.set_enable_html5_database(false);
+                    settings.set_javascript_can_open_windows_automatically(false);
+                }
+                webkit.set_zoom_level(crate::gtk_loop::zoom_for_scales(
+                    1.,
+                    window.scale_factor(),
+                    webkit.scale_factor(),
+                ));
+                webkit.connect_button_press_event(|webkit, _| {
+                    crate::gtk_loop::give_keyboard(webkit);
+                    gtk::glib::Propagation::Proceed
+                });
+            }
+            Some(Self {
+                view,
+                #[cfg(target_os = "linux")]
+                parent: parent.id(),
+                #[cfg(target_os = "linux")]
+                scale: window.scale_factor(),
+                #[cfg(target_os = "linux")]
+                size: std::cell::Cell::new((1, 1)),
+            })
         }
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {
+            let _wake = Waker;
             let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
             let _ = self.view.evaluate_script(&format!(
                 "window.nimbra && window.nimbra.{function}({})",
@@ -264,8 +322,16 @@ mod platform {
                 &[session.into(), html.into(), quoted.into(), focus.into()],
             );
             if focus {
-                let _ = self.view.focus();
+                self.take_keyboard();
             }
+        }
+
+        /// Puts the keyboard in the editor.
+        fn take_keyboard(&self) {
+            let _wake = Waker;
+            let _ = self.view.focus();
+            #[cfg(target_os = "linux")]
+            crate::gtk_loop::give_keyboard(&wry::WebViewExtUnix::webview(&self.view));
         }
 
         /// Shows `html` (from `signature::for_display`) as the signature, under a handle
@@ -292,7 +358,7 @@ mod platform {
 
         /// One of the page's formatting commands ("bold", "link", …).
         pub fn exec(&self, command: &str) {
-            let _ = self.view.focus();
+            self.take_keyboard();
             self.call("exec", &[command.into()]);
         }
 
@@ -302,24 +368,54 @@ mod platform {
         }
 
         pub fn focus(&self) {
-            let _ = self.view.focus();
+            self.take_keyboard();
             self.call("focus", &[]);
         }
 
         /// Gives the keyboard back to the app's own view.
         pub fn blur(&self) {
+            let _wake = Waker;
+            #[cfg(not(target_os = "linux"))]
             let _ = self.view.focus_parent();
+            #[cfg(target_os = "linux")]
+            crate::gtk_loop::focus_window(self.parent);
         }
 
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+            let _wake = Waker;
+            #[cfg(not(target_os = "linux"))]
             let _ = self.view.set_bounds(Rect {
                 position: LogicalPosition::new(x as f64, y as f64).into(),
                 size: LogicalSize::new(width.max(1.) as f64, height.max(1.) as f64).into(),
             });
+            // In X11 pixels: GTK's own scale may not be GPUI's.
+            #[cfg(target_os = "linux")]
+            {
+                let px = |v: f32| (v * self.scale).round() as i32;
+                let size = (px(width).max(1), px(height).max(1));
+                self.size.set(size);
+                let _ = self.view.set_bounds(Rect {
+                    position: wry::dpi::PhysicalPosition::new(px(x), px(y)).into(),
+                    size: wry::dpi::PhysicalSize::new(size.0 as u32, size.1 as u32).into(),
+                });
+                self.fit();
+            }
         }
 
         pub fn set_visible(&self, visible: bool) {
+            let _wake = Waker;
             let _ = self.view.set_visible(visible);
+            #[cfg(target_os = "linux")]
+            if visible {
+                self.fit();
+            }
+        }
+
+        /// GTK lays the page out at the size it is given (`gtk_loop::fit`).
+        #[cfg(target_os = "linux")]
+        fn fit(&self) {
+            let (width, height) = self.size.get();
+            crate::gtk_loop::fit(&wry::WebViewExtUnix::webview(&self.view), width, height);
         }
 
         /// See-through (`false`) or not: the view stays on screen and keeps running (a
@@ -344,7 +440,7 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 mod platform {
     use super::{EditorEvent, UnboundedSender};
 

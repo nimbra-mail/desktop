@@ -32,7 +32,7 @@ use windows::core::{HSTRING, Interface as _};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::{Rect, WebView, WebViewBuilder, WebViewExtWindows as _};
 
-use super::{Bounds, DARK_MAIL, document_with, visible_part};
+use super::{Bounds, anchor_for, dark_script, document_with, head, mark, visible_part};
 
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Png;
@@ -56,60 +56,6 @@ const PAGE_SCRIPT: &str = "(()=>{'use strict';const v=window.chrome&&window.chro
 if(!v)return;const post=v.postMessage.bind(v);\
 window.addEventListener('wheel',(e)=>{if(Math.abs(e.deltaY)<Math.abs(e.deltaX))return;\
 e.preventDefault();post('wheel '+e.deltaY+' '+e.deltaMode);},{capture:true,passive:false});})();";
-
-/// What every page this view shows has in its head, after the mail's defaults: the page
-/// never scrolls by itself (only `scroll_to` moves it), and `mark` when it is darkened.
-fn head(mark: &str, darkened: bool) -> String {
-    let mut head = String::from("<style>html{overflow-y:hidden!important}</style>");
-    if darkened {
-        head.push_str(&format!("<meta name=\"nimbra-darken\" content=\"{mark}\">"));
-    }
-    head
-}
-
-/// `dark_mail.js`, made to darken only a page with `mark`.
-fn dark_script(mark: &str) -> String {
-    DARK_MAIL.replacen(
-        "const ONLY_WITH = null;",
-        &format!("const ONLY_WITH = '{mark}';"),
-        1,
-    )
-}
-
-/// A mark no mail can know: 128 random bits (the standard library's hasher keys come from
-/// the system's random source), as hex.
-fn mark() -> String {
-    use std::hash::BuildHasher as _;
-    let random = || std::collections::hash_map::RandomState::new().hash_one(0u8);
-    format!("{:016x}{:016x}", random(), random())
-}
-
-/// How far down the email (points) the page is scrolled for `seen` (window points) to be
-/// inside the view: `current` while it still is, with room to spare, else the middle of it.
-/// Always 0 for an email no taller than the view.
-fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
-    let most = full.3 - view;
-    if most <= 0. {
-        return 0.;
-    }
-    if seen.3 <= 0. {
-        return current.clamp(0., most);
-    }
-    let top = seen.1 - full.1;
-    let bottom = top + seen.3;
-    // Moved on before the edge is reached: the page's scroll lands a frame later.
-    let spare = ((view - seen.3) / 4.).max(0.);
-    let low = if current > 0. { current + spare } else { 0. };
-    let high = if current < most {
-        current + view - spare
-    } else {
-        full.3
-    };
-    if top >= low && bottom <= high {
-        return current.clamp(0., most);
-    }
-    ((top + bottom - view) / 2.).clamp(0., most)
-}
 
 /// A scroll the page hands over (`PAGE_SCRIPT`) as wheel units, Windows' 120 a notch, as
 /// the system sent it: WebView2 makes a notch `lines` × 100/3 CSS pixels at zoom 1. Up is
@@ -752,37 +698,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_short_email_is_never_scrolled() {
-        let full = (0., -300., 800., 2000.);
-        assert_eq!(anchor_for(0., (0., 0., 800., 900.), full, 2000.), 0.);
-        assert_eq!(anchor_for(700., (0., 0., 800., 900.), full, 2000.), 0.);
-    }
-
-    #[test]
-    fn a_tall_email_scrolls_only_to_keep_what_shows_inside() {
-        let (full, view) = ((0., 0., 800., 10_000.), 4000.);
-        // At its top, the view at the email's top.
-        assert_eq!(anchor_for(0., (0., 0., 800., 900.), full, view), 0.);
-        // Read on a little: still inside, with room to spare.
-        assert_eq!(anchor_for(0., (0., 1500., 800., 900.), full, view), 0.);
-        // Near the view's bottom: moved, to have what shows in its middle.
-        let moved = anchor_for(0., (0., 3000., 800., 900.), full, view);
-        assert_eq!(moved, 3000. + 450. - 2000.);
-        // Then still for a while.
-        assert_eq!(
-            anchor_for(moved, (0., 3100., 800., 900.), full, view),
-            moved
-        );
-        // At the very end: no further than the email goes.
-        assert_eq!(
-            anchor_for(moved, (0., 9100., 800., 900.), full, view),
-            6000.
-        );
-        // Nothing of it shows: left where it was.
-        assert_eq!(anchor_for(moved, (0., 0., 0., 0.), full, view), moved);
-    }
-
-    #[test]
     fn the_page_scroll_becomes_wheel_units() {
         // A notch: 100 CSS pixels at three lines, down.
         assert_eq!(wheel_units("wheel 100 0", 1., 3), Some(-120));
@@ -807,16 +722,5 @@ mod tests {
         }
         // Huge ones are held to what a message can carry.
         assert_eq!(wheel_units("wheel -1e12 0", 1., 3), Some(i16::MAX));
-    }
-
-    #[test]
-    fn only_this_views_mark_darkens() {
-        let script = dark_script("abc123");
-        assert!(script.contains("const ONLY_WITH = 'abc123';"));
-        assert!(!script.contains("const ONLY_WITH = null;"));
-        assert_eq!(mark().len(), 32);
-        assert_ne!(mark(), mark());
-        assert!(head("abc123", true).contains("content=\"abc123\""));
-        assert!(!head("abc123", false).contains("abc123"));
     }
 }

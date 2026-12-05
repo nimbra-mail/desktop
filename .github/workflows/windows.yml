@@ -122,6 +122,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # The Linux workflow's publish job edits the same SHA256SUMS.txt: one at a time.
+    concurrency:
+      group: release-checksums-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v5
         with:

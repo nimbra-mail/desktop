@@ -374,7 +374,12 @@ impl Source {
 }
 
 /// Dragging the top strip moves the window; a double click zooms it, as macOS expects.
+/// Not on Linux: the window has the system's title bar there, and X11 starts a move on the
+/// press itself, so a click on a button in the strip would leave the window moving.
 fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
+    if cfg!(target_os = "linux") {
+        return;
+    }
     if event.click_count == 2 {
         window.titlebar_double_click();
     } else {
@@ -644,6 +649,8 @@ pub struct Nimbra {
     notice_window: Option<gpui::WindowHandle<NoticeToast>>,
     /// A newer Nimbra, downloaded and checked, waiting to replace this one (`update.rs`).
     update_ready: Option<String>,
+    /// Linux: a newer Nimbra the system can install, once asked to (`update_linux.rs`).
+    update_available: Option<String>,
     /// Quitting to restart into it: the new version opens once it is in place.
     restart_for_update: bool,
     /// This run is the first of a new version: the sidebar links to its release notes
@@ -1238,6 +1245,7 @@ impl Nimbra {
             suggest_window: None,
             contacts_scans: HashSet::new(),
             update_ready: crate::update::staged(),
+            update_available: None,
             restart_for_update: false,
             just_updated: None,
             busy_tries: 0,
@@ -2314,6 +2322,12 @@ impl Nimbra {
     fn toggle_theme(&mut self, cx: &mut Context<Self>) {
         let mac_dark = if self.settings.theme == crate::settings::ThemeChoice::System {
             self.dark
+        } else if cfg!(target_os = "linux") {
+            // The desktop's own preference, as GPUI reads it (the settings portal).
+            matches!(
+                cx.window_appearance(),
+                gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+            )
         } else {
             crate::integration::mac_is_dark()
         };
@@ -2936,9 +2950,17 @@ impl Nimbra {
                 None,
             ),
             Status::Failed(reason) => ("Something went wrong", reason.clone(), Some("Try again")),
-            _ if self.waiting_for_keychain() => {
-                ("Waiting for the Keychain", KEYCHAIN_WAITING.into(), None)
-            }
+            _ if self.waiting_for_keychain() => (
+                if cfg!(target_os = "macos") {
+                    "Waiting for the Keychain"
+                } else if cfg!(target_os = "linux") {
+                    "Waiting for the keyring"
+                } else {
+                    "Waiting for Credential Manager"
+                },
+                crate::wording::local(KEYCHAIN_WAITING).into(),
+                None,
+            ),
             _ => (
                 "Fetching your inbox",
                 self.busy_note()
