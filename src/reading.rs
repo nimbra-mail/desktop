@@ -1264,8 +1264,9 @@ impl Nimbra {
             )
     }
 
-    /// A message folded to one line, as in a thread: avatar, sender, the start of its text
-    /// and its time. Mail text, sized as the list's rows are; `column` is the width it has.
+    /// A message folded to one line, as in a thread: avatar, sender, the start of its text,
+    /// a paperclip when files are attached to it (`files`) and its time. Mail text, sized as
+    /// the list's rows are; `column` is the width it has.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn folded_line(
         &self,
@@ -1274,6 +1275,7 @@ impl Nimbra {
         face: AnyElement,
         name: &str,
         snippet: &str,
+        files: bool,
         when: &str,
         turn: f32,
     ) -> Div {
@@ -1304,15 +1306,18 @@ impl Nimbra {
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .text_color(t.text3)
-                    // Cut by characters to what the column leaves beside the name and
-                    // the time, so it ends with an ellipsis rather than mid-letter.
+                    // Cut by characters to what the column leaves beside the name, the
+                    // paperclip and the time, so it ends with an ellipsis rather than
+                    // mid-letter.
                     .child(short(snippet, {
                         let scale = row_text.size / 13.;
                         let taken = 8. * scale * name.chars().count() as f32
-                            + 7.5 * when.chars().count() as f32;
+                            + 7.5 * when.chars().count() as f32
+                            + if files { MESSAGE_CLIP + 12. } else { 0. };
                         ((column - 160. - taken) / (7. * scale)).clamp(8., 110.) as usize
                     })),
             )
+            .when(files, |d| d.child(message_clip(t.faint)))
             .child(mono(when.to_string(), t.faint))
             .child(fold_arrow(turn, t.faint))
     }
@@ -1859,14 +1864,16 @@ impl Nimbra {
                 self.sender_avatar(m, self.in_drafts(), 28.),
                 &self.latest_from(m),
                 &m.snippet,
+                has_files(&m.header) || m.rich,
                 &m.time,
                 self.fold_turn(&(self.thread_key(m), LATEST), !latest_folded),
             )
         };
 
-        let earlier = |face: AnyElement, name: &str, snippet: &str, when: &str, turn: f32| {
-            self.folded_line(t, column, face, name, snippet, when, turn)
-        };
+        let earlier =
+            |face: AnyElement, name: &str, snippet: &str, files: bool, when: &str, turn: f32| {
+                self.folded_line(t, column, face, name, snippet, files, when, turn)
+            };
 
         let attachment = |name: &str, info: &str, from: u32, to: u32| {
             card(t)
@@ -1979,8 +1986,15 @@ impl Nimbra {
                                         &initials,
                                         28.,
                                     );
-                                    let line = earlier(face, &e.sender, &e.snippet, &when, turn)
-                                        .px(dp(across));
+                                    let line = earlier(
+                                        face,
+                                        &e.sender,
+                                        &e.snippet,
+                                        has_files(&e.header),
+                                        &when,
+                                        turn,
+                                    )
+                                    .px(dp(across));
                                     if !e.expanded {
                                         return Some(
                                             self.folded_message(line, &target, k, cx)
@@ -2519,6 +2533,17 @@ impl Nimbra {
                                 )
                             }),
                     )
+                    // Where its folded line has it, so nothing moves as the message opens.
+                    .when(has_files(header) || (index == 0 && mail.rich), |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .h(dp(HEADER_LINE))
+                                .child(message_clip(t.text3)),
+                        )
+                    })
                     .child(
                         mono(time, t.text3)
                             .flex_none()
@@ -3813,6 +3838,26 @@ const ORIGINAL_GAP: f32 = 12.;
 /// (the column's edge, where the email's page padding ends), else in line with the
 /// reader's text, past the sender's avatar. Under an email they are as far below it as its
 /// text is from its sides: `email_frame` is given `gap - ORIGINAL_SIDE` under it for that.
+/// The paperclip beside a message's time.
+const MESSAGE_CLIP: f32 = 12.;
+
+/// Whether files are attached to a message: the ones its attachment cards show, the list's
+/// rule (an image in the body is not one).
+fn has_files(header: &crate::data::Header) -> bool {
+    !header.attachments.is_empty()
+}
+
+/// The paperclip beside the time of a message with files, folded or open: the list's
+/// glyph, at the size of the line's other small marks.
+fn message_clip(color: Hsla) -> impl IntoElement {
+    div()
+        .id("message-files")
+        .flex()
+        .flex_none()
+        .items_center()
+        .child(icon("clip", MESSAGE_CLIP, color))
+}
+
 pub(super) fn attachments_indent(under_email: bool) -> f32 {
     if under_email { 0. } else { 40. }
 }

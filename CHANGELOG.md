@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **A paperclip on each message with files.** In a conversation, a message that carries files shows the list's paperclip beside its time, folded or open, in the same place so nothing moves as it opens; an image in the body is not a file. No more opening messages one by one to find the attachment. Thanks, [kwinchester531](https://github.com/kwinchester531), for the idea.
+
 ### Fixed
 - **Every label and folder is in the sidebar.** It stopped at 40, so an IMAP account with more folders had no way to open the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Label names fit the sidebar.** A long label or folder name was cut at 22 characters whatever the sidebar's width; it now shows as much as fits, and more as the sidebar is dragged wider. Thanks, [kwinchester531](https://github.com/kwinchester531).
