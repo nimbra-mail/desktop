@@ -152,8 +152,9 @@ impl Sidebar<'_> {
                 View::Done,
             ],
             "mailbox" => nimbra_core::listing::mailboxes(self.folders),
-            // Every account's labels by name (folders too) are listed under All inboxes.
-            "labels" if self.demo || (self.folders && !self.every) => Vec::new(),
+            // An IMAP account's folders are its labels; every account's labels by name
+            // (folders too) are listed under All inboxes. The sample's are drawn as they are.
+            "labels" if self.demo => Vec::new(),
             "labels" => (0..self.labels.min(LABELS_SHOWN))
                 .map(View::Label)
                 .collect(),
@@ -548,6 +549,20 @@ mod tests {
             ..sidebar(&several, &[], View::ALL_INBOXES)
         };
         assert!(!bar.rows().contains(&Row::Mailbox(View::every(View::Sent))));
+    }
+
+    #[test]
+    fn an_imap_accounts_folders_are_listed() {
+        let one = ids(1);
+        let bar = Sidebar {
+            folders: true,
+            ..sidebar(&one, &[], View::Inbox)
+        };
+        assert_eq!(
+            bar.section("labels"),
+            [View::Label(0), View::Label(1), View::Label(2)]
+        );
+        assert!(bar.rows().contains(&Row::Mailbox(View::Label(2))));
     }
 
     static NO_ORDER: std::sync::LazyLock<std::collections::HashMap<String, Vec<String>>> =

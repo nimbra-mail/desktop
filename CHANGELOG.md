@@ -5,6 +5,10 @@
 ### Added
 - **Nimbra for Linux.** Nimbra now runs on Linux (built and tested on Ubuntu 24.04, on x86_64 and arm64), with the same inbox, keys, settings and private, on-device mail as on the Mac and Windows. Install the **.deb**, or the tarball for your own account with no root. Emails show in their own formatting (WebKitGTK) and darken with the dark theme, the composer is the same rich editor, new mail arrives as desktop notifications with Archive and Mark as Read, and the unread count shows on the dock's icon (GNOME, KDE, Plank). Sign-ins stay in your login keyring. Nimbra can open at login and be your mail app for `mailto:` links, and a second launch hands its link to the one running. It draws through X11, and through XWayland in a Wayland session. Updates work as on the Mac: Nimbra says when a new version is out, **Update** installs it (your system asks for your password), and a restart opens it. The .deb adds Nimbra's signed package source, so Software Updater offers new versions too.
 
+### Fixed
+- **An IMAP account's folders show in the sidebar again.** The **Folders** section of a Zoho, Fastmail, iCloud or other IMAP account was empty, though its folders were there. They're listed again, and the keyboard reaches them too.
+- **Adding a folder on Zoho no longer seems to do nothing.** Zoho keeps each message in one folder, so a conversation you file now moves there on purpose, and taking it out of the folder brings it back to the inbox. Zoho's own Templates and Snoozed folders aren't listed (nimbra-core, unreleased).
+
 ## [0.1.27] - 2026-12-04
 
 ### Added
