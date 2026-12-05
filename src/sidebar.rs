@@ -18,13 +18,7 @@ impl Nimbra {
     /// A sidebar row inside a section that can fold: shown, hidden, or (while the section
     /// folds or unfolds) growing or shrinking to and from nothing as it fades. The open
     /// mailbox always stays.
-    fn fold_row(
-        &self,
-        key: &'static str,
-        keep: bool,
-        id: usize,
-        row: AnyElement,
-    ) -> Option<AnyElement> {
+    fn fold_row(&self, key: &str, keep: bool, id: usize, row: AnyElement) -> Option<AnyElement> {
         let open = self.section_open(key);
         let moving = self
             .folding
@@ -78,34 +72,37 @@ impl Nimbra {
                 icon(if open { "down" } else { "next" }, 11., t.text3)
                     .group_hover("section", move |s| s.text_color(bright)),
             )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if this.section_open(key) {
-                    this.settings.collapsed.push(key.to_string());
-                } else {
-                    this.settings.collapsed.retain(|k| k != key);
-                }
-                this.fold_gen += 1;
-                this.save_settings(cx);
-                if crate::system::reduces_motion() {
-                    cx.notify();
-                    return;
-                }
-                this.folding
-                    .insert(key, (std::time::Instant::now(), this.fold_gen));
-                // Once folded, the rows leave the layout.
-                cx.spawn(async move |this, cx| {
-                    cx.background_executor()
-                        .timer(FOLD + Duration::from_millis(20))
-                        .await;
-                    this.update(cx, |this, cx| {
-                        this.folding.retain(|_, (at, _)| at.elapsed() < FOLD);
-                        cx.notify();
-                    })
-                    .ok();
-                })
-                .detach();
+            .on_click(cx.listener(move |this, _, _, cx| this.fold_sidebar(key.to_string(), cx)))
+    }
+
+    /// Folds a section, or a parent label's children, away, or unfolds it (remembered).
+    fn fold_sidebar(&mut self, key: String, cx: &mut Context<Self>) {
+        if self.section_open(&key) {
+            self.settings.collapsed.push(key.clone());
+        } else {
+            self.settings.collapsed.retain(|k| *k != key);
+        }
+        self.fold_gen += 1;
+        self.save_settings(cx);
+        if crate::system::reduces_motion() {
+            cx.notify();
+            return;
+        }
+        self.folding
+            .insert(key, (std::time::Instant::now(), self.fold_gen));
+        // Once folded, the rows leave the layout.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(FOLD + Duration::from_millis(20))
+                .await;
+            this.update(cx, |this, cx| {
+                this.folding.retain(|_, (at, _)| at.elapsed() < FOLD);
                 cx.notify();
-            }))
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
     }
 
     /// The sidebar's count of every account's `view`: each account's count of it summed,
@@ -1204,19 +1201,35 @@ impl Nimbra {
                 // account's labels by name, with no count and nothing to rename.
                 // Nested ones under their parents, in their topmost parent's tint.
                 let folds = bar.order_key("labels");
-                let labels: Vec<(Node<View>, usize, Option<String>)> = bar
-                    .label_tree()
-                    .into_iter()
-                    .filter_map(|node| match node.item.base() {
-                        View::Label(index) if node.item.is_every() => {
-                            self.every_labels.get(index).map(|_| (node, index, None))
-                        }
-                        View::Label(index) => {
-                            (self.labels.get(index)).map(|l| (node, index, Some(l.id.clone())))
-                        }
-                        _ => None,
-                    })
+                // Folding right now: what is under it stays, to shrink away.
+                let moving = |key: &str| {
+                    self.folding
+                        .get(key)
+                        .is_some_and(|(at, _)| at.elapsed() < FOLD)
+                };
+                let collapsed: Vec<String> = (self.settings.collapsed.iter())
+                    .filter(|k| !moving(k))
+                    .cloned()
                     .collect();
+                let labels: Vec<(Node<View>, usize, Option<String>)> = keyboard::Sidebar {
+                    collapsed: &collapsed,
+                    ..self.sidebar_now()
+                }
+                .label_tree()
+                .into_iter()
+                .filter_map(|node| match node.item.base() {
+                    View::Label(index) if node.item.is_every() => {
+                        self.every_labels.get(index).map(|_| (node, index, None))
+                    }
+                    View::Label(index) => {
+                        (self.labels.get(index)).map(|l| (node, index, Some(l.id.clone())))
+                    }
+                    _ => None,
+                })
+                .collect();
+                // The open label's place: its parents stay as their parents fold.
+                let open_path = (labels.iter().find(|(node, ..)| node.item == self.mailbox))
+                    .map(|(node, ..)| format!("{}/", node.path));
                 // With any nested, every row leaves a column for the arrows before its tag.
                 let arrows = if labels.iter().any(|(node, ..)| node.parent) {
                     18.
@@ -1272,14 +1285,7 @@ impl Nimbra {
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
-                                    let folded = &mut this.settings.collapsed;
-                                    if open {
-                                        folded.push(key.clone());
-                                    } else {
-                                        folded.retain(|k| *k != key);
-                                    }
-                                    this.save_settings(cx);
-                                    cx.notify();
+                                    this.fold_sidebar(key.clone(), cx);
                                 })),
                         )
                     })
@@ -1323,7 +1329,19 @@ impl Nimbra {
                             NAV_RADIUS,
                         )
                         .into_any_element();
-                    self.fold_row("labels", self.mailbox == view, view_key(view), row)
+                    // Under parents folding or unfolding now, it shrinks or grows with them.
+                    let keep = selected
+                        || open_path
+                            .as_ref()
+                            .is_some_and(|p| p.starts_with(&format!("{}/", node.path)));
+                    let mut row = Some(row);
+                    for (cut, _) in node.path.match_indices('/') {
+                        let key = format!("fold:{folds}:{}", &node.path[..cut]);
+                        if moving(&key) {
+                            row = self.fold_row(&key, keep, view_key(view), row?);
+                        }
+                    }
+                    self.fold_row("labels", selected, view_key(view), row?)
                 }))
             })
             .child(div().flex_1());

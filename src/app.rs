@@ -726,7 +726,7 @@ pub struct Nimbra {
     filter_switched: Option<std::time::Instant>,
     /// Sidebar sections folding or unfolding right now: when it started, and a number per
     /// fold (for its animation).
-    folding: HashMap<&'static str, (std::time::Instant, usize)>,
+    folding: HashMap<String, (std::time::Instant, usize)>,
     fold_gen: usize,
     /// The time between frames while something animates (measured: 60 Hz, 120 Hz…), and
     /// when the last frame was drawn.
