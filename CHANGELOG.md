@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **No dark band under the toolbar.** The list, the reader and a message's own window kept an empty strip under their toolbar's border for the loading line, so a dark band showed between the border and what scrolls beneath it. The loading line now draws over the border and takes no room. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ## [0.1.31] - 2026-12-05
 
 ### Added
