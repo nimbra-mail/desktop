@@ -2716,7 +2716,6 @@ impl AccountSheet {
         self.error.as_ref().and_then(|error| error.app_password)
     }
 
-    /// Puts the keyboard in the password field, its text selected to type over.
     /// Puts the cursor in the User name field, to type it.
     fn type_username(&mut self, pending_focus: &mut Option<FocusHandle>, cx: &mut Context<Nimbra>) {
         let focus = self.username.read(cx).focus_handle(cx);
@@ -2728,6 +2727,7 @@ impl AccountSheet {
         }
     }
 
+    /// Puts the keyboard in the password field, its text selected to type over.
     fn retype_password(
         &mut self,
         pending_focus: &mut Option<FocusHandle>,
