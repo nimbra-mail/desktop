@@ -597,10 +597,24 @@ impl Nimbra {
                 why,
                 refused,
                 app_password,
+                ask_username,
             } => {
                 // Gmail's servers are right whatever the password, and so are those of a
-                // provider that wants an app password: only the password is asked.
-                if !sheet.manual && !(refused && (servers.is_gmail() || app_password.is_some())) {
+                // provider that wants an app password: only the password is asked. But an
+                // iCloud custom domain needs its iCloud address as the user name: the
+                // fields open on it, emptied, to type it.
+                if ask_username {
+                    if !sheet.manual {
+                        fill(sheet, &servers, cx);
+                        sheet.manual = true;
+                    }
+                    sheet.username.update(cx, |input, cx| {
+                        input.set(String::new(), 0, cx);
+                        input.set_placeholder("you@icloud.com", cx);
+                    });
+                } else if !sheet.manual
+                    && !(refused && (servers.is_gmail() || app_password.is_some()))
+                {
                     fill(sheet, &servers, cx);
                     sheet.manual = true;
                 }
@@ -608,7 +622,9 @@ impl Nimbra {
                     text: why,
                     app_password,
                 });
-                if refused {
+                if ask_username {
+                    sheet.type_username(&mut self.pending_focus, cx);
+                } else if refused {
                     sheet.retype_password(&mut self.pending_focus, cx);
                 }
                 cx.notify();
@@ -1467,6 +1483,9 @@ enum Checked {
         why: SharedString,
         refused: bool,
         app_password: Option<AppPasswordProvider>,
+        /// iCloud refused a custom domain's address as the user name: it wants the
+        /// account's iCloud address there (`icloud_wants_its_address`).
+        ask_username: bool,
     },
     /// Both servers took it: the password as it is kept.
     Works(Servers, String),
@@ -1525,11 +1544,11 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
     }
     let credential = Credential::Password(password.clone());
     if let Err(error) = crate::imap_mail::check_login(&servers, credential) {
-        return failed(servers, &error, "incoming (IMAP)");
+        return failed(email, servers, &error, "incoming (IMAP)");
     }
     let secret = Secret::Password(password.clone());
     if let Err(error) = crate::smtp::check_login(&servers.smtp, &servers.username, &secret) {
-        return failed(servers, &error, "outgoing (SMTP)");
+        return failed(email, servers, &error, "outgoing (SMTP)");
     }
     Checked::Works(servers, password)
 }
@@ -1599,13 +1618,44 @@ fn explain_jmap(error: &anyhow::Error) -> SharedString {
     }
 }
 
-fn failed(servers: Servers, error: &anyhow::Error, which: &str) -> Checked {
+fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> Checked {
+    let app_password = app_password(error);
+    let ask_username = icloud_wants_its_address(email, &servers, app_password);
     Checked::Failed {
-        why: explain(error, which, servers.is_gmail()),
+        why: if ask_username {
+            ICLOUD_CUSTOM_DOMAIN.into()
+        } else {
+            explain(error, which, servers.is_gmail())
+        },
         refused: refused(error),
-        app_password: app_password(error),
+        app_password,
+        ask_username,
         servers,
     }
+}
+
+/// What a refused iCloud sign-in says for an address on the user's own domain.
+const ICLOUD_CUSTOM_DOMAIN: &str = "iCloud signs in an address on your own domain with your iCloud address, not this one. Type it as the User name below (it ends in @icloud.com, @me.com or @mac.com) and use an app-specific password from account.apple.com.";
+
+/// iCloud refused a sign-in for an iCloud+ custom domain (`email` is not an iCloud address,
+/// though iCloud hosts its mail), under its own name: the custom address, or the part
+/// before its @ (as Thunderbird's ISPDB has it). iCloud takes only the account's iCloud
+/// address there. Another name typed already, the password is what is wrong.
+fn icloud_wants_its_address(
+    email: &str,
+    servers: &Servers,
+    provider: Option<AppPasswordProvider>,
+) -> bool {
+    let email = email.trim().to_ascii_lowercase();
+    let username = servers.username.trim().to_ascii_lowercase();
+    let on_icloud = email
+        .rsplit_once('@')
+        .is_some_and(|(_, domain)| matches!(domain, "icloud.com" | "me.com" | "mac.com"));
+    let its_own = username == email
+        || email
+            .rsplit_once('@')
+            .is_some_and(|(local, _)| username == local);
+    provider == Some(AppPasswordProvider::Apple) && !on_icloud && its_own
 }
 
 fn refused(error: &anyhow::Error) -> bool {
@@ -2667,6 +2717,17 @@ impl AccountSheet {
     }
 
     /// Puts the keyboard in the password field, its text selected to type over.
+    /// Puts the cursor in the User name field, to type it.
+    fn type_username(&mut self, pending_focus: &mut Option<FocusHandle>, cx: &mut Context<Nimbra>) {
+        let focus = self.username.read(cx).focus_handle(cx);
+        // The window the form is in takes it (see `focus`).
+        if self.in_settings {
+            self.focus = Some(focus);
+        } else {
+            *pending_focus = Some(focus);
+        }
+    }
+
     fn retype_password(
         &mut self,
         pending_focus: &mut Option<FocusHandle>,
@@ -2838,6 +2899,61 @@ mod tests {
                 "AOL takes only an app password here, not your AOL password. Make one in AOL’s Account security settings and paste it in."
             );
         }
+    }
+
+    #[test]
+    fn an_icloud_custom_domain_is_asked_for_its_icloud_address() {
+        let servers = |username: &str| Servers {
+            username: username.into(),
+            imap: Server::new("imap.mail.me.com", 993, Security::Tls),
+            smtp: Server::new("smtp.mail.me.com", 587, Security::StartTls),
+        };
+        let check = |email: &str, username: &str, provider| {
+            let error = wants_app_password(provider, "Authentication Failed")
+                .into_iter()
+                .next()
+                .unwrap();
+            match failed(email, servers(username), &error, "incoming (IMAP)") {
+                Checked::Failed {
+                    why,
+                    ask_username,
+                    refused,
+                    app_password,
+                    ..
+                } => {
+                    assert!(refused);
+                    assert_eq!(app_password, Some(provider));
+                    (ask_username, why)
+                }
+                _ => panic!("a refused sign-in fails"),
+            }
+        };
+        let apple = AppPasswordProvider::Apple;
+        // The custom domain's address, or the part before its @ (as ISPDB has it).
+        for username in ["you@example.com", "You@Example.COM", "you", "YOU"] {
+            let (ask, why) = check("you@example.com", username, apple);
+            assert!(ask, "{username}");
+            assert_eq!(why, ICLOUD_CUSTOM_DOMAIN);
+        }
+        // Another name typed for it (an iCloud address, a short name): the password.
+        for username in ["you@icloud.com", "johnappleseed"] {
+            let (ask, why) = check("you@example.com", username, apple);
+            assert!(!ask, "{username}");
+            assert!(why.starts_with("iCloud takes only an app-specific password"));
+        }
+        // An iCloud address of its own, whole or short: the password.
+        for (email, username) in [("you@icloud.com", "you@icloud.com"), ("you@ME.com", "you")] {
+            assert!(!check(email, username, apple).0, "{email}");
+        }
+        // Another provider's refusal never asks for an iCloud address.
+        assert!(
+            !check(
+                "you@example.com",
+                "you@example.com",
+                AppPasswordProvider::Yahoo
+            )
+            .0
+        );
     }
 
     #[test]

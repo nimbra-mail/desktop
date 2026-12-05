@@ -8,6 +8,7 @@
 - **Edit labels, and nest them.** Right-click a label for Edit…: its name, and for Gmail a "Nest under" list to put it inside another label or back at the top; the labels inside it move along, folds and all. "New label inside…" makes a label in it, and New label picks a parent the same way. Other accounts' folders are renamed with Edit, as Rename did.
 
 ### Fixed
+- **iCloud+ custom domains can be added.** An address on your own domain hosted by iCloud was refused with "iCloud takes only an app-specific password", however right the password, and the User name field stayed hidden. iCloud signs these in with your iCloud address: Nimbra now says so and opens the User name field to type it. Thanks, [austindotzip](https://github.com/austindotzip).
 - **Sidebar sections fold away smoothly.** Folding a section made its rows vanish in the first few frames; every fold in the sidebar, sections and labels, now moves as a message folding in a thread does, the same both ways, its arrow turning with it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Every label and folder is in the sidebar.** It stopped at 40, so an IMAP account with more folders had no way to open the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Label names fit the sidebar.** A long label or folder name was cut at 22 characters whatever the sidebar's width; it now shows as much as fits, and more as the sidebar is dragged wider. Thanks, [kwinchester531](https://github.com/kwinchester531).
