@@ -1746,7 +1746,11 @@ impl SettingsWindow {
                 let sign_in_for = account.id.clone();
                 // A JMAP account takes a new API token here (the old one revoked, or
                 // refused), as the main window's Sign in again does.
-                let token_for = account.jmap.is_some().then(|| account.id.clone());
+                // Fastmail's takes a new API token; any other JMAP server a password or API key.
+                let token_for = account
+                    .jmap
+                    .as_ref()
+                    .map(|server| (account.id.clone(), server.is_fastmail()));
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
@@ -1896,12 +1900,17 @@ impl SettingsWindow {
                                 })),
                         )
                     })
-                    .when_some(token_for, |d, id| {
+                    .when_some(token_for, |d, (id, fastmail)| {
+                        let (label, hint) = if fastmail {
+                            ("New token", "Sign in with a new API token")
+                        } else {
+                            ("Sign in again", "Sign in with a new password or API key")
+                        };
                         d.child(
-                            quiet("New token")
+                            quiet(label)
                                 .id(("account-token", i))
                                 .stop(self.stops.get(("account-token", i), cx), t)
-                                .tooltip(tip(t.dark, "Sign in with a new API token", ""))
+                                .tooltip(tip(t.dark, hint, ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
                                     this.owner
@@ -5756,6 +5765,7 @@ mod provider_tests {
             jmap: Some(crate::jmap::Server {
                 session_url: session_url.into(),
                 username: "a@example.com".into(),
+                login: None,
             }),
             ..account(None, None)
         }

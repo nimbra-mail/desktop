@@ -41,6 +41,8 @@ const FASTMAIL_TOKENS: &str = "https://app.fastmail.com/settings/security/tokens
 
 /// The API token field's hint.
 const TOKEN_HINT: &str = "Paste the token here";
+/// The secret field's hint for a JMAP server other than Fastmail's.
+const SECRET_HINT: &str = "Password, app password or API key";
 
 /// The open Add account sheet.
 pub(super) struct AccountSheet {
@@ -61,10 +63,12 @@ pub(super) struct AccountSheet {
     /// The form is for Gmail with an app password (the Google card, while Google's own
     /// sign-in is closed to new accounts).
     gmail: bool,
-    /// The form is for a JMAP account, with an API token in the password field: an
-    /// address found to have JMAP, or signing in again to a JMAP account.
+    /// The form is for a JMAP account: an address found to have JMAP, or signing in again to
+    /// a JMAP account. Fastmail's takes an API token in the password field; any other
+    /// server's takes the password, or an API key where the server makes them.
     jmap: bool,
-    /// The JMAP form is Fastmail's: its title, and the button to its page for a token.
+    /// The JMAP form is Fastmail's: its title, the button to its page for a token, and a
+    /// token, not a password. Kept after "Use a password instead", for the link back.
     fastmail: bool,
     /// The address last asked about for JMAP (lowercased), so leaving the field again
     /// with the same one asks no more.
@@ -233,7 +237,8 @@ impl Nimbra {
             email.update(cx, |input, cx| input.set(address, usize::MAX, cx));
             if let Some(server) = &account.jmap {
                 (jmap, fastmail) = (true, server.is_fastmail());
-                password.update(cx, |input, cx| input.set_placeholder(TOKEN_HINT, cx));
+                let hint = if fastmail { TOKEN_HINT } else { SECRET_HINT };
+                password.update(cx, |input, cx| input.set_placeholder(hint, cx));
             }
             if let Some(servers) = &account.servers {
                 manual = true;
@@ -429,7 +434,7 @@ impl Nimbra {
             .and_then(|sheet| sheet.for_account.as_deref())
             .and_then(|id| self.settings.accounts.iter().find(|a| a.id == id))
             .and_then(|account| account.jmap.as_ref())
-            .map(|server| server.session_url.clone());
+            .map(|server| (server.session_url.clone(), server.login.clone()));
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -452,8 +457,13 @@ impl Nimbra {
         }
         if sheet.jmap {
             let token = password;
+            let fastmail = sheet.fastmail;
             if token.trim().is_empty() {
-                sheet.error = Some("Paste the API token.".into());
+                sheet.error = Some(if fastmail {
+                    "Paste the API token.".into()
+                } else {
+                    "Type the account’s password.".into()
+                });
                 sheet.retype_password(&mut self.pending_focus, cx);
                 cx.notify();
                 return;
@@ -468,7 +478,7 @@ impl Nimbra {
                 let address = email.clone();
                 let outcome = cx
                     .background_executor()
-                    .spawn(async move { check_jmap(&address, session, &token) })
+                    .spawn(async move { check_jmap(&address, session, fastmail, &token) })
                     .await;
                 this.update(cx, |this, cx| {
                     this.jmap_checked(attempt, email, outcome, cx)
@@ -547,6 +557,11 @@ impl Nimbra {
             }
             Checked::Jmap { fastmail } => {
                 sheet.use_jmap(fastmail, cx);
+                // A password typed for a server that takes one goes on over JMAP at once.
+                if !fastmail && !sheet.password.read(cx).text().is_empty() {
+                    self.account_sheet_continue(cx);
+                    return;
+                }
                 sheet.retype_password(&mut self.pending_focus, cx);
                 cx.notify();
             }
@@ -1331,7 +1346,7 @@ impl Nimbra {
                     .child(field(
                         match () {
                             _ if sheet.gmail => "App password",
-                            _ if sheet.jmap => "API token",
+                            _ if sheet.jmap && sheet.fastmail => "API token",
                             _ => "Password",
                         },
                         &sheet.password,
@@ -1369,9 +1384,11 @@ impl Nimbra {
                         None => meta(
                             crate::wording::local(match () {
                                 _ if sheet.microsoft => "Finish signing in with Microsoft in your browser…",
-                                _ if sheet.busy && sheet.jmap => "Finding the server and checking the token…",
+                                _ if sheet.busy && sheet.jmap && sheet.fastmail => "Finding the server and checking the token…",
+                                _ if sheet.busy && sheet.jmap => "Finding the server and checking the password…",
                                 _ if sheet.busy => "Finding the servers and checking the password…",
-                                _ if sheet.jmap => "The token is kept in your Mac’s keychain. You can revoke it at your provider at any time.",
+                                _ if sheet.jmap && sheet.fastmail => "The token is kept in your Mac’s keychain. You can revoke it at your provider at any time.",
+                                _ if sheet.jmap => "It is kept in your Mac’s keychain. With two-step sign-in on, use an app password or an API key.",
                                 _ => "The password is kept in your Mac’s keychain. With two-step sign-in on, use an app password.",
                             }),
                             t.text3,
@@ -1472,13 +1489,15 @@ fn google_without_password(open: bool, set_up: bool) -> Result<(), Problem> {
 }
 
 fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> Checked {
-    // With no password typed, an address with JMAP takes an API token; one typed goes on
-    // over IMAP (a Fastmail app password, say). Never for servers typed in.
+    // An address with JMAP goes on over it: Fastmail's with an API token when no password
+    // is typed (one typed goes on over IMAP: a Fastmail app password, say), any other with
+    // the password. Never for servers typed in.
     let jmap = |typed_password: &str| {
         let none_typed = typed_password.trim().is_empty();
-        none_typed
-            .then(|| crate::jmap::discover(email).ok().flatten())
+        crate::jmap::discover(email)
+            .ok()
             .flatten()
+            .filter(|found| none_typed || !found.fastmail)
             .map(|found| Checked::Jmap {
                 fastmail: found.fastmail,
             })
@@ -1526,23 +1545,44 @@ enum JmapChecked {
 }
 
 /// Runs off the main thread: finds the address's JMAP session (unless signing in again
-/// to one, `session`), then checks that the token opens it, can send, and sends as the
-/// address (`jmap::check_login`). Network.
-fn check_jmap(email: &str, session: Option<String>, token: &str) -> JmapChecked {
-    let token = match crate::jmap::clean_token(token) {
-        Ok(token) => token,
+/// to one, `session`, with the login it had), then checks that the secret opens it, can
+/// send, and sends as the address: Fastmail's API token (`jmap::check_login`), or for any
+/// other server the password or an API key (`jmap::check_password_or_token`; a login of
+/// its own, `jmap::check_password_login`). Network.
+fn check_jmap(
+    email: &str,
+    session: Option<(String, Option<String>)>,
+    fastmail: bool,
+    secret: &str,
+) -> JmapChecked {
+    // Refused as typed before anything is asked.
+    let secret = if fastmail {
+        crate::jmap::clean_token(secret)
+    } else {
+        crate::jmap::clean_password(secret)
+    };
+    let secret = match secret {
+        Ok(secret) => secret,
         Err(error) => return JmapChecked::Failed(error.to_string().into()),
     };
-    let session = match session {
-        Some(session) => session,
+    let (session, login) = match session {
+        Some(kept) => kept,
         None => match crate::jmap::discover(email) {
-            Ok(Some(found)) => found.session_url,
+            Ok(Some(found)) => (found.session_url, None),
             Ok(None) => return JmapChecked::NotFound,
             Err(error) => return JmapChecked::Failed(explain_jmap(&error)),
         },
     };
-    match crate::jmap::check_login(email, &session, &token) {
-        Ok(server) => JmapChecked::Works(server, token),
+    let checked = if fastmail {
+        crate::jmap::check_login(email, &session, &secret)
+    } else {
+        match login.filter(|login| !login.eq_ignore_ascii_case(email.trim())) {
+            Some(login) => crate::jmap::check_password_login(email, &session, &login, &secret),
+            None => crate::jmap::check_password_or_token(email, &session, &secret),
+        }
+    };
+    match checked {
+        Ok(server) => JmapChecked::Works(server, secret),
         Err(error) => JmapChecked::Failed(explain_jmap(&error)),
     }
 }
@@ -2335,8 +2375,8 @@ impl Nimbra {
                 )
             } else {
                 (
-                    "This server signs in with an API token",
-                    "Make one in your provider’s settings with access to your mail and to sending. Your password stays with your provider.",
+                    "This server has JMAP",
+                    "Sign in with your password. Where your provider makes app passwords or API keys, one of those works too.",
                 )
             };
             let actions = sheet.fastmail.then(|| {
@@ -2438,8 +2478,9 @@ impl Nimbra {
         match fastmail {
             Some(_) if sheet.chose_password.as_deref() == Some(email) => return,
             Some(fastmail) if sheet.jmap => sheet.fastmail = fastmail,
-            // A password typed already goes on over IMAP, as Continue would take it.
-            Some(_) if password_typed => return,
+            // A password typed already goes on over IMAP for Fastmail (an app password), as
+            // Continue would take it; another JMAP server takes it as it is.
+            Some(true) if password_typed => return,
             Some(fastmail) => sheet.use_jmap(fastmail, cx),
             None if sheet.jmap => sheet.use_password(cx),
             None => return,
@@ -2495,14 +2536,18 @@ impl Nimbra {
             return None;
         }
         let typed = sheet.email.read(cx).text().trim().to_lowercase();
-        let (question, label, token) = if sheet.jmap {
+        let (question, label, token) = if sheet.jmap && sheet.fastmail {
             ("Rather use IMAP?", "Use a password instead", false)
-        } else if sheet.chose_password.as_deref() == Some(typed.as_str()) {
+        } else if sheet.jmap {
+            ("Rather use IMAP?", "Use IMAP instead", false)
+        } else if sheet.chose_password.as_deref() == Some(typed.as_str()) && sheet.fastmail {
             (
                 "This server also takes API tokens.",
                 "Use an API token instead",
                 true,
             )
+        } else if sheet.chose_password.as_deref() == Some(typed.as_str()) {
+            ("This server also has JMAP.", "Use JMAP instead", true)
         } else {
             return None;
         };
@@ -2576,8 +2621,9 @@ impl Nimbra {
 }
 
 impl AccountSheet {
-    /// Turns the form into the JMAP one (`fastmail`: Fastmail's), with the API token in the
-    /// password field. The address typed stays; any password typed goes.
+    /// Turns the form into the JMAP one (`fastmail`: Fastmail's, with the API token in the
+    /// password field). The address typed stays; a password typed goes for Fastmail and
+    /// stays for any other server, which takes it.
     fn use_jmap(&mut self, fastmail: bool, cx: &mut Context<Nimbra>) {
         self.jmap = true;
         self.fastmail = fastmail;
@@ -2590,8 +2636,10 @@ impl AccountSheet {
             });
         }
         self.password.update(cx, |input, cx| {
-            input.set(String::new(), 0, cx);
-            input.set_placeholder(TOKEN_HINT, cx);
+            if fastmail {
+                input.set(String::new(), 0, cx);
+            }
+            input.set_placeholder(if fastmail { TOKEN_HINT } else { SECRET_HINT }, cx);
         });
     }
 
@@ -2604,7 +2652,6 @@ impl AccountSheet {
     /// Back to the password form from the JMAP one: the address stays, a token typed goes.
     fn use_password(&mut self, cx: &mut Context<Nimbra>) {
         self.jmap = false;
-        self.fastmail = false;
         self.error = None;
         self.email
             .update(cx, |input, cx| input.set_placeholder("you@example.com", cx));
@@ -2920,6 +2967,7 @@ mod tests {
 
     fn fastmail_session() -> crate::jmap::Server {
         crate::jmap::Server {
+            login: None,
             session_url: "https://api.fastmail.com/jmap/session".into(),
             username: "jo@fastmail.com".into(),
         }
@@ -2963,7 +3011,11 @@ mod tests {
             "The server could not be reached. Check the connection and try again."
         );
         assert!(matches!(
-            check_jmap("jo@fastmail.com", None, "  "),
+            check_jmap("jo@fastmail.com", None, true, "  "),
+            JmapChecked::Failed(_)
+        ));
+        assert!(matches!(
+            check_jmap("jo@example.org", None, false, ""),
             JmapChecked::Failed(_)
         ));
     }

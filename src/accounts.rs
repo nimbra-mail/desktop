@@ -145,6 +145,17 @@ impl Nimbra {
             .map(AccountRef::kind)
     }
 
+    /// A JMAP account that signs in with its password, not an API token (most servers
+    /// other than Fastmail).
+    pub(super) fn jmap_password(&self, id: &str) -> bool {
+        self.settings
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .and_then(|a| a.jmap.as_ref())
+            .is_some_and(|server| server.uses_password())
+    }
+
     /// The account is listed and is not Gmail's API (IMAP, Microsoft or JMAP): it connects
     /// with what the keychain holds for it, without Google's sign-in.
     pub(super) fn not_gmail(&self, id: &str) -> bool {

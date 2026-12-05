@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **JMAP on more servers, with your password.** Nimbra now finds JMAP on servers other than Fastmail's, such as Stalwart: through the domain's `_jmap._tcp` record, the domain itself, or its `mail.` server. These sign in with your password, or with an app password or API key where the server makes them, all in the one field; Fastmail still takes an API token. **Use IMAP instead** keeps the old way in, and **Sign in again** in Settings › Accounts asks for whichever the account uses (nimbra-core 0.1.30).
+
 ### Changed
 - **The sidebar is solid on Linux.** Linux gives the window no blur, so the desktop showed sharp through the sidebar. It is opaque there now; the Mac and Windows keep their blurred see-through sidebar.
 

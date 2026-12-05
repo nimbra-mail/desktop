@@ -2528,6 +2528,9 @@ impl Nimbra {
             self.status = Status::SignedOut;
             self.notice = Some(if self.is_microsoft(&self.account_id) {
                 "Your Microsoft sign-in expired. Sign in again to continue.".into()
+            } else if self.jmap_password(&self.account_id) {
+                "The server stopped taking this account’s password. Sign in again to continue."
+                    .into()
             } else if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) {
                 "The server stopped taking this account’s API token. Sign in again to continue."
                     .into()
@@ -2911,6 +2914,7 @@ impl Nimbra {
         let servers = self.servers_of(&self.account_id);
         let own_servers = self.own_servers();
         let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let jmap_password = jmap && self.jmap_password(&self.account_id);
         let gmail_password = servers.is_some_and(|s| s.is_gmail());
         let microsoft = self.is_microsoft(&self.account_id);
         // No account yet, while Google's sign-in is closed to new accounts: Gmail comes in
@@ -2933,6 +2937,13 @@ impl Nimbra {
                 "Sign in again",
                 "Google stopped taking this account’s app password. Sign in again with a new \
                  one."
+                    .into(),
+                Some("Sign in"),
+            ),
+            Status::SignedOut if jmap_password => (
+                "Sign in again",
+                "The server stopped taking this account’s password. Sign in again, or use an \
+                 app password or API key if the server makes them."
                     .into(),
                 Some("Sign in"),
             ),
