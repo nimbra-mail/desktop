@@ -1219,7 +1219,7 @@ impl Nimbra {
                     .collect();
                 // With any nested, every row leaves a column for the arrows before its tag.
                 let arrows = if labels.iter().any(|(node, ..)| node.parent) {
-                    14.
+                    18.
                 } else {
                     0.
                 };
