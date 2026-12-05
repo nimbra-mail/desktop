@@ -8,8 +8,8 @@ use super::*;
 pub(super) enum LabelSheet {
     /// Create a label; `apply` also puts it on the open thread.
     New { apply: bool },
-    /// Rename the label with this id.
-    Rename(String),
+    /// Edit the label with this id: its name, and the label it is inside.
+    Edit(String),
 }
 
 /// Where Move to sends the open thread.
@@ -167,33 +167,65 @@ impl Nimbra {
         }
     }
 
-    fn rename_label(&mut self, id: String, name: String, cx: &mut Context<Self>) {
+    /// Labels nest here: Gmail's, by their names ("Parent/Child"). Other servers keep
+    /// folders inside folders their own way, which the engine does not say yet.
+    pub(super) fn nests_labels(&self) -> bool {
+        self.kind_of(&self.account_id) == Some(AccountKind::Gmail)
+    }
+
+    /// Renames the label `id` from `old` to `name` (a new name, a new place, or both), and
+    /// with Gmail's the labels inside it, which go with it. Their folds in the sidebar go
+    /// with them too.
+    fn edit_label(&mut self, id: String, old: String, name: String, cx: &mut Context<Self>) {
         let Some(client) = self.connection.clone() else {
             return;
         };
+        let mut changes = vec![(id, old.clone(), name.clone())];
+        if self.nests_labels() {
+            changes.extend(moved_inside(&old, &name, &self.labels));
+        }
+        let fold = self.sidebar_now().order_key("labels");
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
-            let (label, new_name) = (id.clone(), name.clone());
-            let result = cx
+            // One after another: a label inside is renamed only once its parent is.
+            let (done, error) = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    client.rename_label(&label, &new_name)
+                    let mut done = Vec::new();
+                    for (id, old, name) in changes {
+                        if let Err(error) = client.rename_label(&id, &name) {
+                            return (done, Some(error));
+                        }
+                        done.push((id, old, name));
+                    }
+                    (done, None)
                 })
                 .await;
-            this.update(cx, |this, cx| match result {
-                Ok(()) => {
+            this.update(cx, |this, cx| {
+                if !done.is_empty() {
                     this.change_labels(
                         |labels| {
-                            if let Some(label) = labels.iter_mut().find(|l| l.id == id) {
-                                label.name = name;
+                            for (id, _, name) in &done {
+                                if let Some(label) = labels.iter_mut().find(|l| &l.id == id) {
+                                    label.name = name.clone();
+                                }
                             }
                         },
                         cx,
                     );
-                    cx.notify();
+                    for (_, old, name) in &done {
+                        let was = format!("fold:{fold}:{old}");
+                        if let Some(key) = this.settings.collapsed.iter_mut().find(|k| **k == was) {
+                            *key = format!("fold:{fold}:{name}");
+                        }
+                    }
+                    this.save_settings(cx);
                 }
-                Err(error) => this.fail(error, cx),
+                if let Some(error) = error {
+                    this.fail(error, cx);
+                }
+                cx.notify();
             })
             .ok();
         })
@@ -455,15 +487,32 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Opens the label sheet to rename a label.
-    pub(super) fn open_rename_label(&mut self, index: usize, cx: &mut Context<Self>) {
+    /// Opens the label sheet to edit a label: its own name in the field, the label it is
+    /// in picked (with Gmail's).
+    pub(super) fn open_edit_label(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(label) = self.labels.get(index).cloned() else {
             return;
         };
-        self.open_label_sheet(LabelSheet::Rename(label.id), cx);
+        self.open_label_sheet(LabelSheet::Edit(label.id), cx);
+        let (parent, own) = if self.nests_labels() {
+            let names: Vec<&str> = self.labels.iter().map(|l| l.name.as_str()).collect();
+            parent_of(&label.name, &names)
+        } else {
+            (None, label.name.clone())
+        };
+        self.label_parent = parent;
         if let Some(input) = &self.new_label {
-            input.update(cx, |input, cx| input.set(label.name, usize::MAX, cx));
+            input.update(cx, |input, cx| input.set(own, usize::MAX, cx));
         }
+    }
+
+    /// Opens the New label sheet for a label inside the label at `index` (the sidebar's).
+    pub(super) fn open_new_label_inside(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(parent) = self.labels.get(index).map(|l| l.name.clone()) else {
+            return;
+        };
+        self.open_label_sheet(LabelSheet::New { apply: false }, cx);
+        self.label_parent = Some(parent);
     }
 
     /// Opens the New label sheet (from the Labels menu: also labels the open thread).
@@ -474,6 +523,8 @@ impl Nimbra {
 
     pub(super) fn open_label_sheet(&mut self, sheet: LabelSheet, cx: &mut Context<Self>) {
         self.label_sheet = sheet;
+        self.label_parent = None;
+        self.label_picking = false;
         if self.connection.is_none() {
             self.notice = Some("Labels need a connected account.".into());
             cx.notify();
@@ -505,14 +556,35 @@ impl Nimbra {
         let Some(input) = self.new_label.clone() else {
             return;
         };
-        let name = input.read(cx).text().trim().to_string();
-        if name.is_empty() {
+        let own = input
+            .read(cx)
+            .text()
+            .trim()
+            .trim_matches('/')
+            .trim()
+            .to_string();
+        if own.is_empty() {
             return;
         }
+        // Inside the label picked: "Parent/Name".
+        let name = match self.label_parent.as_deref().filter(|_| self.nests_labels()) {
+            Some(parent) => format!("{parent}/{own}"),
+            None => own,
+        };
         let apply = match self.label_sheet.clone() {
-            LabelSheet::Rename(id) => {
+            LabelSheet::Edit(id) => {
                 self.close_new_label(cx);
-                self.rename_label(id, name, cx);
+                let Some(old) = self
+                    .labels
+                    .iter()
+                    .find(|l| l.id == id)
+                    .map(|l| l.name.clone())
+                else {
+                    return;
+                };
+                if old != name {
+                    self.edit_label(id, old, name, cx);
+                }
                 return;
             }
             LabelSheet::New { apply } => apply,
@@ -619,8 +691,8 @@ impl Nimbra {
                     )])
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(serif(
-                        if matches!(self.label_sheet, LabelSheet::Rename(_)) {
-                            "Rename label"
+                        if matches!(self.label_sheet, LabelSheet::Edit(_)) {
+                            "Edit label"
                         } else {
                             "New label"
                         },
@@ -638,13 +710,14 @@ impl Nimbra {
                             .text_size(dp(14.))
                             .children(input),
                     )
+                    .when(self.nests_labels(), |d| d.child(self.nest_under(t, cx)))
                     .child(meta(
                         match self.label_sheet {
                             _ if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) => "Labels are kept on your mail server: it is made (or renamed) there too.",
                             _ if self.own_servers() => "Labels are folders on your mail server: it is made (or renamed) there too.",
-                            LabelSheet::Rename(_) => "Renamed in Gmail too. Use “Parent/Child” to put it inside another label.",
-                            LabelSheet::New { apply: true } => "It is added to this conversation and to Gmail’s label list. Use “Parent/Child” to nest it.",
-                            LabelSheet::New { apply: false } => "It is added to Gmail’s label list. Use “Parent/Child” to put it inside another label.",
+                            LabelSheet::Edit(_) => "Changed in Gmail too. The labels inside it move with it.",
+                            LabelSheet::New { apply: true } => "It is added to this conversation and to Gmail’s label list.",
+                            LabelSheet::New { apply: false } => "It is added to Gmail’s label list.",
                         },
                         t.text3,
                     ))
@@ -665,13 +738,119 @@ impl Nimbra {
                                 button(
                                     t,
                                     ButtonKind::Primary,
-                                    if matches!(self.label_sheet, LabelSheet::Rename(_)) { "Rename" } else { "Create" },
+                                    if matches!(self.label_sheet, LabelSheet::Edit(_)) { "Save" } else { "Create" },
                                     Some("↵"),
                                 )
                                     .id("label-create").press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))), "label-create", true)),
                     ),
             )
+    }
+
+    /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
+    /// it can go inside as a tree (not itself, nor one inside it), to pick from.
+    fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let editing = match &self.label_sheet {
+            LabelSheet::Edit(id) => self
+                .labels
+                .iter()
+                .find(|l| &l.id == id)
+                .map(|l| l.name.clone()),
+            LabelSheet::New { .. } => None,
+        };
+        let picked = self.label_parent.clone();
+        let picking = self.label_picking;
+        let hover = t.hover;
+        let field = div()
+            .id("nest-under")
+            .flex()
+            .items_center()
+            .gap(dp(8.))
+            .px(dp(12.))
+            .h(dp(34.))
+            .rounded(dp(10.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .cursor_pointer()
+            .text_size(dp(13.))
+            .child(icon("tag", 14., t.text3))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .text_color(if picked.is_some() { t.text } else { t.text3 })
+                    .truncate()
+                    .child(picked.clone().unwrap_or_else(|| NO_PARENT.to_string())),
+            )
+            .child(icon(if picking { "up" } else { "down" }, 14., t.text3))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.label_picking = !this.label_picking;
+                cx.notify();
+            }));
+        let mut choices: Vec<AnyElement> = Vec::new();
+        if picking {
+            let mut rows = vec![(None, 0, NO_PARENT.to_string())];
+            rows.extend(
+                nest_choices(&self.labels, editing.as_deref())
+                    .into_iter()
+                    .map(|(whole, depth, own)| (Some(whole), depth, own)),
+            );
+            for (n, (whole, depth, own)) in rows.into_iter().enumerate() {
+                let chosen = whole == picked;
+                choices.push(
+                    div()
+                        .id(("nest-choice", n))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(dp(8.))
+                        .pl(dp(10. + 16. * depth as f32))
+                        .pr(dp(10.))
+                        .h(dp(30.))
+                        .rounded(dp(8.))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .text_size(dp(13.))
+                        .text_color(if chosen { t.text } else { t.text2 })
+                        .child(icon(
+                            if whole.is_some() { "tag" } else { "x" },
+                            14.,
+                            t.text3,
+                        ))
+                        .child(div().flex_1().min_w(dp(0.)).truncate().child(own))
+                        .when(chosen, |d| d.child(icon("done", 14., t.violet)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.label_parent = whole.clone();
+                            this.label_picking = false;
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                );
+            }
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(6.))
+            .child(meta("Nest under", t.text3))
+            .child(field)
+            .when(picking, |d| {
+                d.child(
+                    div()
+                        .id("nest-choices")
+                        .max_h(dp(220.))
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_col()
+                        .p(dp(4.))
+                        .rounded(dp(10.))
+                        .bg(t.hover)
+                        .border_1()
+                        .border_color(t.border)
+                        .children(choices),
+                )
+            })
     }
 
     /// Move to: back to the inbox, into a label (out of the inbox), or to Spam.
@@ -1166,10 +1345,160 @@ pub(super) const ONE_ACCOUNT: &str =
 
 use nimbra_core::listing::same_labels;
 
+/// "Nest under" with no label picked: at the top.
+const NO_PARENT: &str = "No parent label";
+
+/// The label a label is inside, as the sidebar's tree has it (the nearest of `names` its
+/// name starts with, then "/"), and its own part of the name; none and the whole name at
+/// the top.
+fn parent_of(name: &str, names: &[&str]) -> (Option<String>, String) {
+    let mut path = name;
+    while let Some((head, _)) = path.rsplit_once('/') {
+        if names.contains(&head) {
+            return (Some(head.to_string()), name[head.len() + 1..].to_string());
+        }
+        path = head;
+    }
+    (None, name.to_string())
+}
+
+/// Every label one can go inside, as a tree: each with its whole name, how far in it is,
+/// and its own part of the name. Not `editing` itself, nor the labels inside it.
+fn nest_choices(labels: &[mail::Label], editing: Option<&str>) -> Vec<(String, usize, String)> {
+    let inside =
+        |name: &str| editing.is_some_and(|e| name == e || name.starts_with(&format!("{e}/")));
+    let mut names: Vec<&str> = labels
+        .iter()
+        .map(|l| l.name.as_str())
+        .filter(|name| !inside(name))
+        .collect();
+    // A parent just before the labels inside it ("/" first, before any other letter).
+    names.sort_by_key(|name| name.to_lowercase().replace('/', "\u{0}"));
+    names.dedup();
+    names
+        .iter()
+        .map(|name| {
+            let mut depth = 0;
+            let mut path = *name;
+            while let Some((head, _)) = path.rsplit_once('/') {
+                if names.contains(&head) {
+                    depth += 1;
+                }
+                path = head;
+            }
+            let (_, own) = parent_of(name, &names);
+            (name.to_string(), depth, own)
+        })
+        .collect()
+}
+
+/// The labels inside `old` (Gmail's, by name), each with its name now and the one it takes
+/// once `old` is `new`: parents first.
+fn moved_inside(old: &str, new: &str, labels: &[mail::Label]) -> Vec<(String, String, String)> {
+    let mut inside: Vec<(String, String, String)> = labels
+        .iter()
+        .filter(|l| l.name.starts_with(&format!("{old}/")))
+        .map(|l| {
+            (
+                l.id.clone(),
+                l.name.clone(),
+                format!("{new}{}", &l.name[old.len()..]),
+            )
+        })
+        .collect();
+    inside.sort_by_key(|(_, name, _)| name.len());
+    inside
+}
+
 #[cfg(test)]
 mod blocked_tests {
     use super::*;
     use nimbra_core::testing::Fake;
+
+    fn labels(names: &[&str]) -> Vec<mail::Label> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| mail::Label {
+                id: format!("Label_{i}"),
+                name: name.to_string(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_label_is_inside_the_nearest_label_its_name_starts_with() {
+        let names = ["Finance", "Finance/Investing/Bonds", "Travel/2026"];
+        assert_eq!(
+            parent_of("Finance/Investing/Bonds", &names),
+            (Some("Finance".into()), "Investing/Bonds".into())
+        );
+        // Travel is not a label: at the top, with its whole name.
+        assert_eq!(
+            parent_of("Travel/2026", &names),
+            (None, "Travel/2026".into())
+        );
+        assert_eq!(parent_of("Finance", &names), (None, "Finance".into()));
+    }
+
+    #[test]
+    fn a_label_goes_inside_any_label_but_itself_and_those_inside_it() {
+        let all = labels(&[
+            "Travel",
+            "Finance/Taxes",
+            "Finance",
+            "Finance Old",
+            "Finance/Investing",
+            "Finance/Investing/Bonds",
+        ]);
+        let tree: Vec<(String, usize, String)> = nest_choices(&all, None);
+        let shown: Vec<(usize, &str)> = tree.iter().map(|(_, d, own)| (*d, own.as_str())).collect();
+        // A parent right before the labels inside it, even before "Finance Old".
+        assert_eq!(
+            shown,
+            [
+                (0, "Finance"),
+                (1, "Investing"),
+                (2, "Bonds"),
+                (1, "Taxes"),
+                (0, "Finance Old"),
+                (0, "Travel"),
+            ]
+        );
+        let editing: Vec<String> = nest_choices(&all, Some("Finance/Investing"))
+            .into_iter()
+            .map(|(whole, _, _)| whole)
+            .collect();
+        assert_eq!(
+            editing,
+            ["Finance", "Finance/Taxes", "Finance Old", "Travel"]
+        );
+    }
+
+    #[test]
+    fn the_labels_inside_a_label_move_with_it() {
+        let all = labels(&[
+            "Finance/Investing/Bonds",
+            "Finance",
+            "Finance/Investing",
+            "Finance Old/Keep",
+        ]);
+        assert_eq!(
+            moved_inside("Finance", "Money/Finance", &all),
+            [
+                (
+                    "Label_2".to_string(),
+                    "Finance/Investing".to_string(),
+                    "Money/Finance/Investing".to_string()
+                ),
+                (
+                    "Label_0".to_string(),
+                    "Finance/Investing/Bonds".to_string(),
+                    "Money/Finance/Investing/Bonds".to_string()
+                ),
+            ]
+        );
+    }
 
     /// A thread from `sender` in the Blocked label (out of the inbox), at `at`.
     fn blocked_thread(fake: &Fake, id: &str, sender: &str, label: &str, at: i64) {

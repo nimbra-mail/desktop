@@ -58,7 +58,8 @@ pub(super) enum Menu {
     From,
     /// Inbox, a label or Spam, for the open thread.
     MoveTo,
-    /// Rename or delete a label (right-click in the sidebar), by index.
+    /// Edit a label, make one inside it (Gmail's), or delete it (right-click in the
+    /// sidebar), by index.
     Label(usize),
     /// Delete a label of every account's (under All inboxes), by index in `every_labels`.
     EveryLabel(usize),
@@ -1246,10 +1247,14 @@ impl Nimbra {
                 self.signature_choices = choices;
                 items
             }
-            Menu::Label(_) => vec![
-                ("tag", "Rename…".into(), t.text2),
-                ("trash", "Delete label…".into(), t.rose),
-            ],
+            Menu::Label(_) => {
+                let mut items = vec![("tag", "Edit…".into(), t.text2)];
+                if self.nests_labels() {
+                    items.push(("tag", "New label inside…".into(), t.text2));
+                }
+                items.push(("trash", "Delete label…".into(), t.rose));
+                items
+            }
             Menu::EveryLabel(_) => vec![("trash", "Delete label…".into(), t.rose)],
             Menu::Mailbox(view) => {
                 let section = if matches!(
@@ -1631,8 +1636,11 @@ impl Nimbra {
                     self.list_changed(cx);
                     return;
                 };
+                let inside = self.nests_labels();
                 if choice == 0 {
-                    self.open_rename_label(now, cx);
+                    self.open_edit_label(now, cx);
+                } else if choice == 1 && inside {
+                    self.open_new_label_inside(now, cx);
                 } else {
                     self.confirm = Some(Ask::DeleteLabel(label.id, label.name));
                     cx.notify();

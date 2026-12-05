@@ -814,6 +814,10 @@ pub struct Nimbra {
     label_sheet: LabelSheet,
     /// The New label sheet's name field, while it is open.
     new_label: Option<Entity<TextInput>>,
+    /// The label the sheet's label goes inside (its whole name), or none at the top.
+    label_parent: Option<String>,
+    /// The sheet's list of labels to nest it under is open.
+    label_picking: bool,
     _new_label_subscription: Option<gpui::Subscription>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
@@ -1317,6 +1321,8 @@ impl Nimbra {
             confirm: None,
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
+            label_parent: None,
+            label_picking: false,
             _new_label_subscription: None,
             move_targets: Vec::new(),
             editor: None,
