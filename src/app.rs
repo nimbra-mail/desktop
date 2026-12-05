@@ -2877,8 +2877,16 @@ fn short(text: &str, max: usize) -> SharedString {
 }
 /// The width of `text` on one line.
 fn text_width(text: &str, size: f32, family: &'static str, cx: &App) -> f32 {
+    text_width_in(text, size, family, FontWeight::NORMAL, cx)
+}
+
+/// As `text_width`, in `weight` (an open mailbox's name is drawn in medium).
+fn text_width_in(text: &str, size: f32, family: &'static str, weight: FontWeight, cx: &App) -> f32 {
     let system = cx.text_system();
-    let font = system.resolve_font(&gpui::font(family));
+    let font = system.resolve_font(&gpui::Font {
+        weight,
+        ..gpui::font(family)
+    });
     text.chars()
         .map(|c| {
             system

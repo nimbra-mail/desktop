@@ -1213,12 +1213,27 @@ impl Nimbra {
                     .collect();
                 d.children(labels.into_iter().filter_map(|(view, index, name, id)| {
                     let own = id.is_some();
+                    let count = id.as_deref().and_then(unread_in);
+                    let selected = self.mailbox == view;
+                    // Cut with "…" to the room the row has at the sidebar's width now, so a
+                    // long name shows more as the sidebar is dragged wider, and less as it
+                    // is dragged narrower. The open one is drawn in medium, a little wider.
+                    let weight = if selected {
+                        FontWeight::MEDIUM
+                    } else {
+                        FontWeight::NORMAL
+                    };
+                    let shown = fit_by(
+                        &name,
+                        label_room(self.side_w(), count.as_deref(), cx),
+                        |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
+                    );
                     let row = nav(
                         t,
                         "tag",
-                        &short(&name, 22),
-                        id.as_deref().and_then(unread_in),
-                        self.mailbox == view,
+                        &shown,
+                        count,
+                        selected,
                         Some(tints[index % tints.len()]),
                     )
                     .id(("mailbox", view_key(view)))
@@ -1794,8 +1809,9 @@ pub(super) fn active_pill(t: &Theme) -> impl IntoElement {
 }
 
 /// An account row's unread count, on a small pill.
-/// The room an account row has for its address: the sidebar, less its padding, the
-/// avatar, the gaps and the count.
+/// The room an account row has for its address, or a label row for its name: the
+/// sidebar, less its padding, the avatar (a label's icon is 2pt narrower), the gaps and
+/// the count.
 fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
     let count = count.map_or(0., |n| text_width(n, 11., crate::theme::MONO, cx) + 10.);
     sidebar - 2. * 12. - 2. * 10. - 18. - 10. - count
@@ -1810,7 +1826,11 @@ pub(super) fn fit(text: &str, room: f32, cx: &App) -> String {
 /// character and ended with "…". The cut is found by halving, so a long preview is
 /// measured a few times rather than once per character.
 pub(super) fn fit_at(text: &str, room: f32, size: f32, cx: &App) -> String {
-    let width = |s: &str| text_width(s, size, crate::theme::SANS, cx);
+    fit_by(text, room, |s| text_width(s, size, crate::theme::SANS, cx))
+}
+
+/// As `fit_at`, with `width` measuring the text.
+fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
     if width(text) <= room {
         return text.to_string();
     }
@@ -1830,4 +1850,22 @@ pub(super) fn fit_at(text: &str, room: f32, size: f32, cx: &App) -> String {
         return "…".to_string();
     }
     shown(lo)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_by;
+
+    /// Every character 1pt wide, the ellipsis too.
+    fn width(s: &str) -> f32 {
+        s.chars().count() as f32
+    }
+
+    #[test]
+    fn a_name_shows_more_as_its_room_grows() {
+        let name = "Health + Fitness/Grangers Gym";
+        assert_eq!(fit_by(name, 10., width), "Health +…");
+        assert_eq!(fit_by(name, 20., width), "Health + Fitness/Gr…");
+        assert_eq!(fit_by(name, 40., width), name);
+    }
 }
