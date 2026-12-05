@@ -1847,7 +1847,8 @@ impl Nimbra {
                 &self.latest_from(m),
                 &m.snippet,
                 &m.time,
-                !m.header.attachments.is_empty(),
+                // The rich sample's latest shows files of its own (`sample_files`).
+                !m.header.attachments.is_empty() || m.rich,
                 self.fold_turn(&(self.thread_key(m), LATEST), !latest_folded),
             )
         };
@@ -2292,6 +2293,8 @@ impl Nimbra {
         let target = self.fold_target(mail);
         // The details card needs an address to show.
         let has_details = !header.from.address.is_empty();
+        // Files attached, as its folded line says (the rich sample's latest shows its own).
+        let has_files = !header.attachments.is_empty() || (index == 0 && mail.rich);
         div()
             .flex()
             .flex_col()
@@ -2499,7 +2502,7 @@ impl Nimbra {
                             }),
                     )
                     // As on its folded line: a paperclip when it has files attached.
-                    .when(!header.attachments.is_empty(), |d| {
+                    .when(has_files, |d| {
                         d.child(
                             div()
                                 .flex_none()
