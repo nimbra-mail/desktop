@@ -1830,7 +1830,7 @@ pub(super) fn fit_at(text: &str, room: f32, size: f32, cx: &App) -> String {
 }
 
 /// As `fit_at`, with `width` measuring the text.
-fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
+pub(super) fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
     if width(text) <= room {
         return text.to_string();
     }

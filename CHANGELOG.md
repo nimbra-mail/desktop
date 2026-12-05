@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Fixed
+- **Every label and folder is in the sidebar.** It stopped at 40, so an IMAP account with more folders had no way to open the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Label names fit the sidebar.** A long label or folder name was cut at 22 characters whatever the sidebar's width; it now shows as much as fits, and more as the sidebar is dragged wider. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Long attachment names fit their card.** A long name ran on over Quick Look and Save; it is now cut with "…" to the room its card has. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Linux: Reply all no longer closes Nimbra, and the message you write has a blinking cursor.** Opening a reply could close the app at once (an X11 error). The editor now takes the keyboard as soon as it opens, wherever the pointer is; its cursor shows and blinks, and only the field you're typing in shows one.
 
 ## [0.1.30] - 2026-12-05

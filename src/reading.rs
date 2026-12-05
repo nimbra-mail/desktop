@@ -225,6 +225,20 @@ thread_local! {
     static STRIP_ROOM: std::cell::RefCell<HashMap<String, f32>> = Default::default();
 }
 
+/// An attachment card's widest.
+const CARD_MAX: f32 = 360.;
+/// What an attachment card takes besides its name: the border, the padding (8 left, 6
+/// right), the file's tile, Quick Look and Save (30 each) and the three gaps (10 each).
+const CARD_FIXED: f32 = 2. + 8. + 6. + 3. * 30. + 3. * 10.;
+
+/// An attachment's name cut with "…" to fit `room`, measured as it is drawn: 13 pt, in the
+/// medium weight.
+fn fit_name(name: &str, room: f32, cx: &App) -> String {
+    fit_by(name, room, |s| {
+        text_width_in(s, 13., crate::theme::SANS, FontWeight::MEDIUM, cx)
+    })
+}
+
 /// Whether any of a thread's messages points at images on the web (its reader's blocks say).
 pub(super) fn has_remote_images(m: &Mail) -> bool {
     !rich::image_sources(&m.body).is_empty()
@@ -1823,6 +1837,9 @@ impl Nimbra {
         let m = conv.mail;
         let original = conv.emails.is_some();
         let column = conv.column;
+        // The width the messages' text has, as the subject's: the column less its sides. A
+        // row of attachments has it, less its indent.
+        let content_width = column - 2. * if original { ORIGINAL_SIDE } else { READER_SIDE };
         // In the original view the latest email runs to the bottom of the pane unless
         // something follows it (its attachments, the sample's extras).
         let trailing = !m.header.attachments.is_empty() || m.rich;
@@ -2004,6 +2021,10 @@ impl Nimbra {
                                                     t,
                                                     &e.header.attachments,
                                                     (k + 1) * 100,
+                                                    content_width
+                                                        - attachments_indent(
+                                                            original && e.html.is_some(),
+                                                        ),
                                                     m.account.as_deref(),
                                                     cx,
                                                 )
@@ -2064,6 +2085,10 @@ impl Nimbra {
                                                     t,
                                                     &m.header.attachments,
                                                     0,
+                                                    content_width
+                                                        - attachments_indent(
+                                                            original && m.html.is_some(),
+                                                        ),
                                                     m.account.as_deref(),
                                                     cx,
                                                 )
@@ -2125,6 +2150,7 @@ impl Nimbra {
                                 t,
                                 &m.header.attachments,
                                 0,
+                                content_width - attachments_indent(original && m.html.is_some()),
                                 m.account.as_deref(),
                                 cx,
                             )
@@ -2925,15 +2951,20 @@ impl Nimbra {
             )
     }
 
-    /// A message's attachments, each with Quick Look and Save.
+    /// A message's attachments, each with Quick Look and Save, in a row `width` wide (each
+    /// name is cut to fit its card).
     pub(super) fn attachment_row(
         &self,
         t: &Theme,
         attachments: &[mail::Attachment],
         base: usize,
+        width: f32,
         account: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Div {
+        // The room for a name: the card's widest, or the row's width when that is less,
+        // less the card's fixed parts.
+        let name_room = width.min(CARD_MAX) - CARD_FIXED;
         div()
             .flex()
             .flex_wrap()
@@ -2956,7 +2987,7 @@ impl Nimbra {
                     .pl(dp(8.))
                     .pr(dp(6.))
                     .py(dp(6.))
-                    .max_w(dp(360.))
+                    .max_w(dp(CARD_MAX))
                     .child(
                         div()
                             .flex()
@@ -2975,9 +3006,9 @@ impl Nimbra {
                         div()
                             .flex_1()
                             .min_w(dp(0.))
-                            // One line, however long: GPUI's ellipsis where the name is
-                            // plain ASCII (it can panic cutting inside a multi-byte
-                            // character), otherwise cut by `short` and clipped.
+                            // One line, however long, cut to fit with "…": GPUI's own
+                            // ellipsis measures the text before the card has its width, so
+                            // a long name ran on over Quick Look and Save.
                             .child(
                                 div()
                                     .id(("attachment-name", base + i))
@@ -2986,13 +3017,7 @@ impl Nimbra {
                                     .font_weight(FontWeight::MEDIUM)
                                     .whitespace_nowrap()
                                     .overflow_hidden()
-                                    .map(|d| {
-                                        if att.name.is_ascii() {
-                                            d.text_ellipsis().child(att.name.clone())
-                                        } else {
-                                            d.child(short(&att.name, 34))
-                                        }
-                                    }),
+                                    .child(fit_name(&att.name, name_room, cx)),
                             )
                             .child(meta(
                                 [kind, file_size(att.size)]
