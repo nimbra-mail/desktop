@@ -23,7 +23,7 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 
 ## Telemetry
 
-Nimbra has telemetry, and this is all of it. We count two things: how many Macs open Nimbra each day, and how many times a day it is opened. That's how we know whether anyone uses it.
+Nimbra has telemetry, and this is all of it. We count two things: how many computers open Nimbra each day, and how many times a day it is opened. That's how we know whether anyone uses it.
 
 **What is sent.** Each time an official build of Nimbra is launched, it sends this one event to [PostHog](https://posthog.com), hosted in the EU:
 
@@ -35,6 +35,8 @@ Nimbra has telemetry, and this is all of it. We count two things: how many Macs 
   "properties": {
     "first_today": true,
     "app_version": "0.1.0",
+    "os": "macos",
+    "os_version": "26",
     "macos_version": "26",
     "$process_person_profile": false,
     "$geoip_disable": true
@@ -42,7 +44,8 @@ Nimbra has telemetry, and this is all of it. We count two things: how many Macs 
 }
 ```
 
-- `first_today` is true on the first launch of the day on that Mac. Counting those gives daily users; counting every event gives opens. The day of the last launch is kept on your Mac in `~/Library/Application Support/Nimbra/last-opened`, and never sent.
+- `os` is `macos`, `windows` or `linux`, and `os_version` its major version (`26`, `11`), or on Linux the distribution and its version (`ubuntu 26.04`). `macos_version` is only on Mac events, for older charts.
+- `first_today` is true on the first launch of the day on that computer. Counting those gives daily users; counting every event gives opens. The day of the last launch is kept on your computer in `last-opened` (`~/Library/Application Support/Nimbra` on a Mac, `%APPDATA%\Nimbra` on Windows, `~/.local/share/nimbra` on Linux), and never sent.
 - `distinct_id` is random and new every time, so two launches can't be linked to each other or to you.
 - `$process_person_profile: false` tells PostHog to keep no profile, and `$geoip_disable: true` to skip working out where you are. The project is also set to discard IP addresses.
 
