@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Linux: Reply all no longer closes Nimbra, and the message you write has a blinking cursor.** Opening a reply could close the app at once (an X11 error). The editor now takes the keyboard as soon as it opens, wherever the pointer is; its cursor shows and blinks, and only the field you're typing in shows one.
+
 ## [0.1.30] - 2026-12-05
 
 ### Added

@@ -317,34 +317,123 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
 }
 
 /// Gives the keyboard to `webview` (a click in it, or the app asking): X11 moves it into a
-/// window inside another only when asked.
+/// window inside another only when asked. A web view just made (a composer opened by Reply
+/// all, say) is not on screen yet, and X11 refuses focus for a window that is not: it then
+/// takes the keyboard as soon as GTK has mapped it, looked for every few milliseconds for at
+/// most a second.
 pub fn give_keyboard(webview: &webkit2gtk::WebView) {
+    const EVERY: std::time::Duration = std::time::Duration::from_millis(20);
+    const TRIES: u32 = 50;
+    if focus_when_viewable(webview) {
+        return;
+    }
+    let webview = webview.clone();
+    let tries = Cell::new(0);
+    gtk::glib::timeout_add_local(EVERY, move || {
+        tries.set(tries.get() + 1);
+        if focus_when_viewable(&webview) || tries.get() >= TRIES {
+            gtk::glib::ControlFlow::Break
+        } else {
+            gtk::glib::ControlFlow::Continue
+        }
+    });
+    wake();
+}
+
+/// Gives the keyboard to `webview` if it and its GTK window are on screen; whether it did.
+fn focus_when_viewable(webview: &webkit2gtk::WebView) -> bool {
     use gtk::prelude::*;
-    let window = webview
-        .toplevel()
-        .and_then(|toplevel| WidgetExt::window(&toplevel))
-        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok());
-    if let Some(window) = window {
-        set_input_focus(window.xid());
+    let Some(toplevel) = webview.toplevel() else {
+        return true;
+    };
+    let viewable = |window: Option<gtk::gdk::Window>| window.is_some_and(|w| w.is_viewable());
+    if !viewable(WidgetExt::window(&toplevel)) || !viewable(WidgetExt::window(webview)) {
+        return false;
+    }
+    focus_toplevel(&toplevel, webview);
+    true
+}
+
+/// Moves the keyboard to `webview`, and tells GTK its window has it.
+///
+/// - X11's focus goes to the web view's own window, inside the GTK window around it. Focus on
+///   the outer window would reach the page only while the pointer is over the web view (X11
+///   sends keys to the focus window's child under the pointer); elsewhere, as after Reply
+///   all, GDK drops them.
+/// - The GTK window sits inside GPUI's, so the window manager never makes it the active one,
+///   and GTK keeps it inactive whatever X11 says: WebKit then draws no caret. A focus event
+///   makes it active, then the web view takes GTK's focus, as a click in it does.
+fn focus_toplevel(toplevel: &gtk::Widget, webview: &webkit2gtk::WebView) {
+    use gtk::prelude::*;
+    let Some(outer) = WidgetExt::window(toplevel) else {
+        return;
+    };
+    let inner = WidgetExt::window(webview)
+        .filter(|window| window.has_native())
+        .unwrap_or_else(|| outer.clone());
+    if let Ok(x11) = inner.downcast::<gdkx11::X11Window>() {
+        set_input_focus(x11.xid());
+    }
+    send_focus_change(toplevel, &outer, true);
+    webview.grab_focus();
+}
+
+/// Tells GTK the window `window` of `toplevel` gained or lost the keyboard: it is the
+/// active window, or no longer.
+fn send_focus_change(toplevel: &gtk::Widget, window: &gtk::gdk::Window, gained: bool) {
+    // SAFETY: a focus event GDK makes, for this live window (it takes its own reference,
+    // given up when the event is freed), handed to GTK on the main thread and then freed.
+    unsafe {
+        use gtk::glib::translate::ToGlibPtr;
+        let event = gtk::gdk::ffi::gdk_event_new(gtk::gdk::ffi::GDK_FOCUS_CHANGE);
+        let focus = &mut (*event).focus_change;
+        focus.in_ = i16::from(gained);
+        focus.send_event = 1;
+        focus.window = window.to_glib_full();
+        gtk::ffi::gtk_widget_send_focus_change(toplevel.to_glib_none().0, event);
+        gtk::gdk::ffi::gdk_event_free(event);
     }
 }
 
-/// Gives the keyboard back to GPUI's window `parent` from a web view inside it. Call only
-/// when the keyboard is in that web view: never take it from another app.
-pub fn focus_window(parent: c_ulong) {
+/// Gives the keyboard back to GPUI's window `parent` from `webview` inside it, and tells GTK
+/// the web view's window lost it (X11 does not, for a window inside another): the page's
+/// caret goes, and a click back in it is a new focus. Call only when the keyboard is in that
+/// web view: never take it from another app.
+pub fn focus_window(parent: c_ulong, webview: &webkit2gtk::WebView) {
+    use gtk::prelude::*;
     set_input_focus(parent);
+    if let Some(toplevel) = webview.toplevel()
+        && let Some(window) = WidgetExt::window(&toplevel)
+    {
+        send_focus_change(&toplevel, &window, false);
+    }
 }
 
-/// Moves X11's keyboard focus to `window` (one of this app's).
+/// Moves X11's keyboard focus to `window` (one of this app's), if it is on screen. X11
+/// answers focus for a window that is not viewable with BadMatch, which GDK's handler takes
+/// as fatal and aborts the app: the request goes under GDK's error trap, so a window
+/// unmapped meanwhile is passed over instead.
 fn set_input_focus(window: c_ulong) {
-    use x11_dl::xlib::{CurrentTime, RevertToParent};
+    use x11_dl::xlib::{CurrentTime, IsViewable, RevertToParent, XWindowAttributes};
+    let Some(gdk_display) = gtk::gdk::Display::default()
+        .and_then(|display| gtk::prelude::Cast::downcast::<gdkx11::X11Display>(display).ok())
+    else {
+        return;
+    };
+    gdk_display.error_trap_push();
     with_xlib(|xlib, display| {
-        // SAFETY: GDK's live X display, and GPUI's live window id.
+        // SAFETY: GDK's live X display and one of this app's window ids; the attributes are
+        // a local the call fills in. Errors go to GDK's trap, pushed above.
         unsafe {
-            (xlib.XSetInputFocus)(display, window, RevertToParent, CurrentTime);
-            (xlib.XFlush)(display);
+            let mut attributes: XWindowAttributes = std::mem::zeroed();
+            let found = (xlib.XGetWindowAttributes)(display, window, &mut attributes);
+            if found != 0 && attributes.map_state == IsViewable {
+                (xlib.XSetInputFocus)(display, window, RevertToParent, CurrentTime);
+            }
+            (xlib.XSync)(display, 0);
         }
     });
+    gdk_display.error_trap_pop_ignored();
 }
 
 /// Where the pointer is on the screen (X11 pixels), and whether a button is held down.

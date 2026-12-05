@@ -386,7 +386,7 @@ mod platform {
             #[cfg(not(target_os = "linux"))]
             let _ = self.view.focus_parent();
             #[cfg(target_os = "linux")]
-            crate::gtk_loop::focus_window(self.parent);
+            crate::gtk_loop::focus_window(self.parent, &wry::WebViewExtUnix::webview(&self.view));
         }
 
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {

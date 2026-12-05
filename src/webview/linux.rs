@@ -424,7 +424,7 @@ impl HtmlView {
     pub fn blur(&self) {
         let _wake = Waker;
         if self.keyboard.get() {
-            gtk_loop::focus_window(self.parent);
+            gtk_loop::focus_window(self.parent, &self.view.webview());
         }
     }
 
