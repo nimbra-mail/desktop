@@ -344,7 +344,7 @@ impl Nimbra {
         self.settings
             .accounts
             .iter()
-            .filter(|account| listing::takes_part(view, account.servers.is_some()))
+            .filter(|account| listing::takes_part(view, account.kind() != AccountKind::Gmail))
             .filter_map(|account| {
                 let store = if account.id == self.account_id {
                     self.store.clone()
@@ -2047,7 +2047,7 @@ impl Nimbra {
         self.settings
             .accounts
             .iter()
-            .filter(|account| listing::takes_part(view, account.servers.is_some()))
+            .filter(|account| listing::takes_part(view, account.kind() != AccountKind::Gmail))
             // A search of one account (not the one shown) asks only it.
             .filter(|account| {
                 view.base() != View::Search

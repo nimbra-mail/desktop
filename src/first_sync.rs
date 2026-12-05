@@ -117,7 +117,7 @@ impl Nimbra {
         }
         let service = if self.is_microsoft(account) {
             "Outlook"
-        } else if self.servers_of(account).is_some() {
+        } else if self.not_gmail(account) {
             "your mail"
         } else {
             "Gmail"

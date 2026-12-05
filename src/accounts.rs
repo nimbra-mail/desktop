@@ -1,9 +1,11 @@
 //! Accounts: signing in and out, connecting each one to its mail (Gmail with Google's
-//! sign-in, or IMAP and SMTP with a password or Microsoft's sign-in: the keychain, its
-//! store, its connection), switching between them, and their profile photos.
+//! sign-in, IMAP and SMTP with a password or Microsoft's sign-in, or JMAP with an API
+//! token: the keychain, its store, its connection), switching between them, and their
+//! profile photos.
 
 use super::*;
 use crate::imap_mail::Credential;
+use crate::settings::AccountRef;
 
 // How an account with its own servers signs in, from the keychain: the engine's.
 use nimbra_core::accounts::stored_credential;
@@ -13,13 +15,17 @@ const NO_MICROSOFT: &str = "This account signs in with Microsoft, which is not s
 
 impl Nimbra {
     /// Opens Google's consent page in the browser and waits for it in the background. For
-    /// an account with its own servers, asks for its password again instead.
+    /// an account with its own servers, asks for its password again instead, and for a
+    /// JMAP account its API token.
     pub(super) fn sign_in(&mut self, cx: &mut Context<Self>) {
         if self.is_microsoft(&self.account_id) {
             self.sign_in_to_microsoft_again(cx);
             return;
         }
-        if self.servers_of(&self.account_id).is_some() {
+        if matches!(
+            self.kind_of(&self.account_id),
+            Some(AccountKind::Imap | AccountKind::Jmap)
+        ) {
             let account = self.account_id.clone();
             self.open_account_sheet(Some(account), cx);
             return;
@@ -123,9 +129,27 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The account shown has its own servers (IMAP and SMTP), not Gmail.
+    /// The account shown is not Gmail's API: it has its own servers (IMAP and SMTP) or a
+    /// JMAP server, and none of Gmail's categories or its Important.
     pub(super) fn own_servers(&self) -> bool {
-        self.servers_of(&self.account_id).is_some()
+        self.not_gmail(&self.account_id)
+    }
+
+    /// Which kind an account is: `None` when it is not listed (yet: a Gmail sign-in being
+    /// added is listed once its address is known).
+    pub(super) fn kind_of(&self, id: &str) -> Option<AccountKind> {
+        self.settings
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .map(AccountRef::kind)
+    }
+
+    /// The account is listed and is not Gmail's API (IMAP, Microsoft or JMAP): it connects
+    /// with what the keychain holds for it, without Google's sign-in.
+    pub(super) fn not_gmail(&self, id: &str) -> bool {
+        self.kind_of(id)
+            .is_some_and(|kind| kind != AccountKind::Gmail)
     }
 
     /// An account's servers, if it is not Gmail.
@@ -152,17 +176,6 @@ impl Nimbra {
             return Ok(None);
         }
         self.microsoft.clone().map(Some).ok_or(())
-    }
-
-    /// The connection to an account with its own servers, from its saved password or
-    /// sign-in: `None` when there is none (yet, or any more).
-    fn imap_connection(
-        &self,
-        id: &str,
-        credential: Option<Credential>,
-    ) -> Option<Arc<mail::Client>> {
-        let account = self.settings.accounts.iter().find(|a| a.id == id)?;
-        nimbra_core::accounts::imap_connection(account, credential)
     }
 
     /// Signs in to another Gmail account in the browser, then switches to it. The account
@@ -211,7 +224,7 @@ impl Nimbra {
     /// Shows another of the accounts signed in on this Mac.
     pub(super) fn switch_account(&mut self, id: String, cx: &mut Context<Self>) {
         self.leave_sidebar(cx);
-        let reachable = self.config.is_some() || self.servers_of(&id).is_some();
+        let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
             return;
         }
@@ -222,8 +235,8 @@ impl Nimbra {
     /// Connects the account shown with its saved sign-in. `sign_in` is for when there is
     /// none: whether to go on to Google, as the button that asked for it says.
     pub(super) fn connect(&mut self, sign_in: bool, cx: &mut Context<Self>) {
-        if self.servers_of(&self.account_id).is_some() {
-            self.connect_imap(sign_in, cx);
+        if self.not_gmail(&self.account_id) {
+            self.connect_own(sign_in, cx);
             return;
         }
         let Some(config) = self.config.clone() else {
@@ -274,11 +287,14 @@ impl Nimbra {
         .detach();
     }
 
-    /// `connect` for an account with its own servers: its password, or its Microsoft
-    /// sign-in, from the keychain.
-    fn connect_imap(&mut self, sign_in: bool, cx: &mut Context<Self>) {
+    /// `connect` for an account that is not Gmail's: its password, its Microsoft sign-in or
+    /// its API token, from the keychain.
+    fn connect_own(&mut self, sign_in: bool, cx: &mut Context<Self>) {
         let id = self.account_id.clone();
         let generation = self.account_gen;
+        let Some(account) = self.settings.accounts.iter().find(|a| a.id == id).cloned() else {
+            return;
+        };
         let Ok(microsoft) = self.credential_setup(&id) else {
             self.status = Status::Failed(NO_MICROSOFT.into());
             cx.notify();
@@ -286,12 +302,11 @@ impl Nimbra {
         };
         let reading = self.read_keychain(cx);
         cx.spawn(async move |this, cx| {
-            let key = id.clone();
-            let credential = cx
+            let connection = cx
                 .background_executor()
                 .spawn(async move {
                     let _reading = reading;
-                    stored_credential(&key, microsoft.as_ref())
+                    stored_connection(&account, microsoft.as_ref())
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -301,15 +316,13 @@ impl Nimbra {
                 {
                     return;
                 }
-                match credential {
-                    Ok(credential) => match this.imap_connection(&id, credential) {
-                        Some(connection) => {
-                            this.connection = Some(connection);
-                            this.open_store(cx);
-                        }
-                        None if sign_in => this.sign_in(cx),
-                        None => this.status = Status::SignedOut,
-                    },
+                match connection {
+                    Ok(Some(connection)) => {
+                        this.connection = Some(connection);
+                        this.open_store(cx);
+                    }
+                    Ok(None) if sign_in => this.sign_in(cx),
+                    Ok(None) => this.status = Status::SignedOut,
                     Err(error) => {
                         eprintln!("nimbra: {error:#}");
                         this.status =
@@ -378,33 +391,37 @@ impl Nimbra {
         if missing.is_empty() {
             return;
         }
-        // Accounts with their own servers sign in with a password or Microsoft; Gmail ones
-        // with Google.
-        let (imap, missing): (Vec<String>, Vec<String>) = missing
-            .into_iter()
-            .partition(|id| self.servers_of(id).is_some());
+        // Accounts with their own servers sign in with a password or Microsoft, and JMAP
+        // ones with an API token; Gmail ones with Google.
+        let (own, missing): (Vec<String>, Vec<String>) =
+            missing.into_iter().partition(|id| self.not_gmail(id));
         // A Microsoft account without Microsoft's setup here waits until it is shown.
-        let imap: Vec<(String, Option<crate::microsoft::Config>)> = imap
+        let own: Vec<(AccountRef, Option<crate::microsoft::Config>)> = own
             .into_iter()
-            .filter_map(|id| Some((id.clone(), self.credential_setup(&id).ok()?)))
+            .filter_map(|id| {
+                let account = self.settings.accounts.iter().find(|a| a.id == id)?;
+                Some((account.clone(), self.credential_setup(&id).ok()?))
+            })
             .collect();
-        if !imap.is_empty() {
+        if !own.is_empty() {
             cx.spawn(async move |this, cx| {
                 let found = cx
                     .background_executor()
                     .spawn(async move {
-                        imap.into_iter()
-                            .filter_map(|(id, microsoft)| {
-                                Some((stored_credential(&id, microsoft.as_ref()).ok()??, id))
+                        own.into_iter()
+                            .filter_map(|(account, microsoft)| {
+                                let connection =
+                                    stored_connection(&account, microsoft.as_ref()).ok()??;
+                                Some((connection, account.id))
                             })
                             .collect::<Vec<_>>()
                     })
                     .await;
                 this.update(cx, |this, cx| {
-                    for (credential, id) in found {
+                    for (connection, id) in found {
                         if id != this.account_id
                             && !this.others.contains_key(&id)
-                            && let Some(connection) = this.imap_connection(&id, Some(credential))
+                            && this.not_gmail(&id)
                         {
                             this.others.insert(id.clone(), connection);
                             this.open_other_store(id, cx);
@@ -779,6 +796,7 @@ impl Nimbra {
                     servers: None,
                     oauth: None,
                     aliases: Vec::new(),
+                    jmap: None,
                 });
                 self.start_first_sync(&id, cx);
             }
@@ -1469,6 +1487,25 @@ impl Nimbra {
             .downcast_ref::<mail::SignedOut>()
             .is_some_and(|e| e.account.is_empty() || e.account == self.account_id)
     }
+}
+
+/// The connection to an account that is not Gmail's, from what the keychain holds for it:
+/// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
+/// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
+/// Blocking: macOS may ask about the keychain first.
+fn stored_connection(
+    account: &AccountRef,
+    microsoft: Option<&crate::microsoft::Config>,
+) -> anyhow::Result<Option<Arc<mail::Client>>> {
+    Ok(match account.kind() {
+        AccountKind::Jmap => {
+            nimbra_core::accounts::jmap_connection(account, crate::jmap::stored_token(&account.id)?)
+        }
+        _ => nimbra_core::accounts::imap_connection(
+            account,
+            stored_credential(&account.id, microsoft)?,
+        ),
+    })
 }
 
 /// The file the user picked as a picture, read no further than the largest one taken

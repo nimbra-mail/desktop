@@ -904,7 +904,7 @@ impl Nimbra {
     pub(super) fn gmail_at(&self, row: usize) -> bool {
         self.mails
             .get(row)
-            .is_some_and(|mail| self.servers_of(self.account_of(mail)).is_none())
+            .is_some_and(|mail| self.kind_of(self.account_of(mail)) == Some(AccountKind::Gmail))
     }
 
     /// The thread in that row in Gmail, in the browser.

@@ -109,9 +109,10 @@ impl Nimbra {
         .detach();
     }
 
-    /// Asks Gmail for each Gmail account's verified "Send mail as" addresses, at most every
-    /// five minutes an account (at once the first time, at launch), and puts them in place
-    /// of the aliases Gmail gave before (`AccountRef::set_gmail_aliases`; typed ones stay).
+    /// Asks Gmail for each Gmail account's verified "Send mail as" addresses, and each JMAP
+    /// account's server for its identities, at most every five minutes an account (at once
+    /// the first time, at launch), and puts them in place of the aliases it gave before
+    /// (`AccountRef::set_listed_aliases`; typed ones stay).
     /// Settings are saved only when they changed. An account not connected yet is asked
     /// once it is. One request an account, in the background.
     fn refresh_send_as(&mut self, cx: &mut Context<Self>) {
@@ -119,20 +120,24 @@ impl Nimbra {
         if self.is_demo() {
             return;
         }
-        let due: Vec<(String, Arc<mail::Client>)> = self
+        let due: Vec<(String, Arc<mail::Client>, AliasSource)> = self
             .settings
             .accounts
             .iter()
-            // Gmail's own API (no servers of its own): IMAP and Microsoft list none.
-            .filter(|a| a.servers.is_none())
-            .filter(|a| {
+            // Gmail's own API and JMAP's identities: IMAP and Microsoft list none.
+            .filter_map(|a| match a.kind() {
+                AccountKind::Gmail => Some((a, AliasSource::Gmail)),
+                AccountKind::Jmap => Some((a, AliasSource::Jmap)),
+                AccountKind::Imap | AccountKind::Microsoft => None,
+            })
+            .filter(|(a, _)| {
                 self.send_as_asked
                     .get(&a.id)
                     .is_none_or(|at| at.elapsed() >= EVERY)
             })
-            .filter_map(|a| Some((a.id.clone(), self.client_for(Some(&a.id))?)))
+            .filter_map(|(a, source)| Some((a.id.clone(), self.client_for(Some(&a.id))?, source)))
             .collect();
-        for (account, client) in due {
+        for (account, client, source) in due {
             self.send_as_asked
                 .insert(account.clone(), std::time::Instant::now());
             cx.spawn(async move |this, cx| {
@@ -150,7 +155,7 @@ impl Nimbra {
                         .accounts
                         .iter_mut()
                         .find(|a| a.id == account)
-                        .is_some_and(|a| a.set_gmail_aliases(&listed));
+                        .is_some_and(|a| a.set_listed_aliases(&listed, source));
                     if changed {
                         this.save_settings(cx);
                         cx.notify();
@@ -635,6 +640,7 @@ impl Nimbra {
                     )
                     .child(meta(
                         match self.label_sheet {
+                            _ if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) => "Labels are kept on your mail server: it is made (or renamed) there too.",
                             _ if self.own_servers() => "Labels are folders on your mail server: it is made (or renamed) there too.",
                             LabelSheet::Rename(_) => "Renamed in Gmail too. Use “Parent/Child” to put it inside another label.",
                             LabelSheet::New { apply: true } => "It is added to this conversation and to Gmail’s label list. Use “Parent/Child” to nest it.",

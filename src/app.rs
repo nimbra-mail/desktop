@@ -20,6 +20,7 @@ use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
 use crate::scheduled::{self, Outcome, Scheduled};
 use crate::sending::{Job, QueuedMail, Stage};
+use crate::settings::AliasSource;
 use crate::theme::{Accent, SERIF, Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
@@ -27,6 +28,7 @@ use crate::ui::{
     icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
 };
 use crate::webview::HtmlView;
+use nimbra_core::accounts::Kind as AccountKind;
 
 #[path = "message_window.rs"]
 mod message_window;
@@ -1097,8 +1099,12 @@ impl Nimbra {
         }
         // Without Google's sign-in set up, an account with its own servers still opens: the
         // sample mail is only for when there is nothing else to show.
-        let demo =
-            sample || (config.is_none() && !settings.accounts.iter().any(|a| a.servers.is_some()));
+        let demo = sample
+            || (config.is_none()
+                && !settings
+                    .accounts
+                    .iter()
+                    .any(|a| a.kind() != AccountKind::Gmail));
         let mails = if demo { inbox() } else { Vec::new() };
         // Sample data never asks the network or the real store for pictures.
         let picture_lookup: Arc<dyn pictures::Lookup> = if demo {
@@ -1799,12 +1805,12 @@ impl Nimbra {
         // No Google sign-in to use: show an account with its own servers instead.
         if this.config.is_none()
             && !this.is_demo()
-            && this.servers_of(&this.account_id).is_none()
+            && !this.not_gmail(&this.account_id)
             && let Some(id) = this
                 .settings
                 .accounts
                 .iter()
-                .find(|a| a.servers.is_some())
+                .find(|a| a.kind() != AccountKind::Gmail)
                 .map(|a| a.id.clone())
         {
             this.account_id = id;
@@ -2518,6 +2524,9 @@ impl Nimbra {
             self.status = Status::SignedOut;
             self.notice = Some(if self.is_microsoft(&self.account_id) {
                 "Your Microsoft sign-in expired. Sign in again to continue.".into()
+            } else if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) {
+                "The server stopped taking this account’s API token. Sign in again to continue."
+                    .into()
             } else if self.servers_of(&self.account_id).is_some() {
                 "The server stopped taking this account’s password. Sign in again to continue."
                     .into()
@@ -2896,7 +2905,8 @@ impl Nimbra {
     /// Shown in place of the mail panes while signed out, signing in, loading or failed.
     fn status_screen(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let servers = self.servers_of(&self.account_id);
-        let own_servers = servers.is_some();
+        let own_servers = self.own_servers();
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
         let gmail_password = servers.is_some_and(|s| s.is_gmail());
         let microsoft = self.is_microsoft(&self.account_id);
         // No account yet, while Google's sign-in is closed to new accounts: Gmail comes in
@@ -2918,6 +2928,13 @@ impl Nimbra {
             Status::SignedOut if gmail_password => (
                 "Sign in again",
                 "Google stopped taking this account’s app password. Sign in again with a new \
+                 one."
+                    .into(),
+                Some("Sign in"),
+            ),
+            Status::SignedOut if jmap => (
+                "Sign in again",
+                "The server stopped taking this account’s API token. Sign in again with a new \
                  one."
                     .into(),
                 Some("Sign in"),

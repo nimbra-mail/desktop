@@ -121,7 +121,7 @@ impl Nimbra {
             .settings
             .accounts
             .iter()
-            .filter(|a| nimbra_core::listing::takes_part(view, a.servers.is_some()))
+            .filter(|a| nimbra_core::listing::takes_part(view, a.kind() != AccountKind::Gmail))
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
                 (true, true) => self.inbox_unread(),
                 (true, false) => of(Some(&self.counts)),
@@ -152,7 +152,10 @@ impl Nimbra {
             mailbox: self.mailbox,
             every,
             folders: if every {
-                self.settings.accounts.iter().all(|a| a.servers.is_some())
+                self.settings
+                    .accounts
+                    .iter()
+                    .all(|a| a.kind() != AccountKind::Gmail)
             } else {
                 self.own_servers()
             },
@@ -818,7 +821,13 @@ impl Nimbra {
         let labels_toggle = self.section_toggle(
             t,
             "labels",
-            if !demo && self.own_servers() {
+            // A JMAP account's mailboxes work as Gmail's labels do: a message can have several.
+            if !demo
+                && matches!(
+                    self.kind_of(&self.account_id),
+                    Some(AccountKind::Imap | AccountKind::Microsoft)
+                )
+            {
                 "FOLDERS"
             } else {
                 "LABELS"

@@ -1521,6 +1521,9 @@ impl SettingsWindow {
                     && !has_chosen
                     && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
                 let sign_in_for = account.id.clone();
+                // A JMAP account takes a new API token here (the old one revoked, or
+                // refused), as the main window's Sign in again does.
+                let token_for = account.jmap.is_some().then(|| account.id.clone());
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
@@ -1664,6 +1667,18 @@ impl SettingsWindow {
                                     let id = sign_in_for.clone();
                                     this.owner
                                         .update(cx, |n, cx| n.sign_in_again_for_photo(id, cx));
+                                })),
+                        )
+                    })
+                    .when_some(token_for, |d, id| {
+                        d.child(
+                            quiet("New token")
+                                .id(("account-token", i))
+                                .tooltip(tip(t.dark, "Sign in with a new API token", ""))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let id = id.clone();
+                                    this.owner
+                                        .update(cx, |n, cx| n.open_token_form_in_settings(id, cx));
                                 })),
                         )
                     });
@@ -2501,8 +2516,12 @@ impl SettingsWindow {
                 "",
             );
         };
-        // Gmail's own API lists the addresses; IMAP and Microsoft have them typed in.
-        let gmail = account.servers.is_none();
+        // Gmail's own API lists the addresses; IMAP and Microsoft have them typed in, and a
+        // JMAP server lists its identities, with others typed in too.
+        let kind = account.kind();
+        let gmail = kind == AccountKind::Gmail;
+        let jmap = kind == AccountKind::Jmap;
+        let server_name = provider_of(&account).1;
         let placeholder = alias_placeholder(&account.email);
         if self.alias_placeholder_for.as_deref() != Some(placeholder.as_str()) {
             self.alias_address
@@ -2525,6 +2544,8 @@ impl SettingsWindow {
             "Account",
             if gmail {
                 "The addresses this account can send from, as Gmail lists them."
+            } else if jmap {
+                "The addresses this account can send from, as its server lists them, and any you add."
             } else {
                 "Other addresses this account sends from. A reply goes out from the one its message was sent to."
             },
@@ -2548,6 +2569,9 @@ impl SettingsWindow {
             let control = match alias.source {
                 crate::settings::AliasSource::Gmail => {
                     pill(t, "From Gmail", t.violet).into_any_element()
+                }
+                crate::settings::AliasSource::Jmap => {
+                    pill(t, &format!("From {server_name}"), t.violet).into_any_element()
                 }
                 crate::settings::AliasSource::Typed => {
                     let (id, address) = (account.id.clone(), alias.address.clone());
@@ -2626,7 +2650,11 @@ impl SettingsWindow {
         );
         (
             rows,
-            "Set the address up with your mail provider first. Nimbra sends from it through this account’s server, and a server that does not know it may refuse the message or send it from your own address.",
+            if jmap {
+                "Add an address as an identity in your provider’s settings first. Nimbra picks it up when it is ready, and sends from a typed one only when an identity covers it."
+            } else {
+                "Set the address up with your mail provider first. Nimbra sends from it through this account’s server, and a server that does not know it may refuse the message or send it from your own address."
+            },
         )
     }
 
@@ -4925,6 +4953,9 @@ enum Provider {
 
 /// The account's provider, and the words for its tooltip.
 fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
+    if let Some(server) = &account.jmap {
+        return (Provider::Other, jmap_provider(server).into());
+    }
     let Some(servers) = &account.servers else {
         return (Provider::Gmail, "Gmail".into());
     };
@@ -4938,6 +4969,15 @@ fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
         (Provider::Gmail, "Gmail · IMAP".into())
     } else {
         (Provider::Other, format!("IMAP · {}", servers.imap.host))
+    }
+}
+
+/// A JMAP account's provider, in words: Fastmail for Fastmail's session, else JMAP.
+fn jmap_provider(server: &crate::jmap::Server) -> &'static str {
+    if server.is_fastmail() {
+        "Fastmail"
+    } else {
+        "JMAP"
     }
 }
 
@@ -5223,6 +5263,17 @@ mod provider_tests {
             }),
             oauth: oauth.map(str::to_string),
             aliases: Vec::new(),
+            jmap: None,
+        }
+    }
+
+    fn jmap(session_url: &str) -> crate::settings::AccountRef {
+        crate::settings::AccountRef {
+            jmap: Some(crate::jmap::Server {
+                session_url: session_url.into(),
+                username: "a@example.com".into(),
+            }),
+            ..account(None, None)
         }
     }
 
@@ -5249,6 +5300,31 @@ mod provider_tests {
         );
         let zoho = provider_of(&account(Some("imap.zoho.com"), None));
         assert_eq!(zoho, (Provider::Other, "IMAP · imap.zoho.com".to_string()));
+        // A JMAP account has no servers, and is not Gmail for it.
+        assert_eq!(
+            provider_of(&jmap("https://api.fastmail.com/jmap/session")),
+            (Provider::Other, "Fastmail".to_string())
+        );
+        assert_eq!(
+            provider_of(&jmap("https://example.com/.well-known/jmap")),
+            (Provider::Other, "JMAP".to_string())
+        );
+    }
+
+    #[test]
+    fn kinds_are_read_as_before_for_gmail_imap_and_microsoft() {
+        use nimbra_core::accounts::Kind;
+        assert_eq!(account(None, None).kind(), Kind::Gmail);
+        assert_eq!(account(Some("imap.gmail.com"), None).kind(), Kind::Imap);
+        assert_eq!(account(Some("imap.zoho.com"), None).kind(), Kind::Imap);
+        assert_eq!(
+            account(Some("outlook.office365.com"), Some("microsoft")).kind(),
+            Kind::Microsoft
+        );
+        assert_eq!(
+            jmap("https://api.fastmail.com/jmap/session").kind(),
+            Kind::Jmap
+        );
     }
 }
 

@@ -27,13 +27,12 @@ fn next_run(rows: &[Shown], asked: impl Fn(&str, i64) -> bool) -> Option<&[Shown
 }
 
 impl Nimbra {
-    /// Whether an account's rows need asking: Gmail's (an account with its own servers is
-    /// IMAP, whose rows say).
+    /// Whether an account's rows need asking: Gmail's (IMAP's and JMAP's rows say).
     fn asks_files(&self, account: &str) -> bool {
         self.settings
             .accounts
             .iter()
-            .any(|a| a.id == account && a.servers.is_none())
+            .any(|a| a.id == account && a.kind() == AccountKind::Gmail)
     }
 
     /// Asks, in the background, whether the rows shown that do not say have files attached:

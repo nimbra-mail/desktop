@@ -4954,6 +4954,7 @@ mod tests {
             servers: None,
             oauth: None,
             aliases: Vec::new(),
+            jmap: None,
         };
         for (address, name) in aliases {
             account.add_alias(address, name).unwrap();
