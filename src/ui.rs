@@ -553,11 +553,18 @@ impl LoadingLine {
         fade_in.min(fade_out)
     }
 
-    /// The thin line under a toolbar: a bar glides along it, from one edge to the other,
-    /// while something loads. Its 2pt strip is always there, so nothing below it moves.
+    /// The thin line on a toolbar's bottom border: a bar glides along it, from one edge to
+    /// the other, while something loads. Placed just under the border, it takes no room:
+    /// its 2pt strip lies over the border, so nothing below it moves and no gap shows.
     /// `id` names its animation.
     pub fn view(&self, t: &Theme, id: &'static str) -> Div {
-        self.drawn(Some(t.border), id)
+        div().relative().flex_none().h_0().child(
+            self.drawn(Some(t.border), id)
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0(),
+        )
     }
 
     /// The bar alone, over a line drawn by what holds it (the Inbox zero horizon).

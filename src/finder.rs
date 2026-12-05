@@ -1733,18 +1733,9 @@ impl Nimbra {
                     )
                     .children(scope_row)
                     // The line under the accounts; while the server search runs, the loading
-                    // line the list and the reader have glides along it, laid over it so
-                    // nothing below moves.
-                    .child(
-                        div().relative().h(dp(1.)).bg(t.border).child(
-                            self.finder_line
-                                .view(t, "finder-loading")
-                                .absolute()
-                                .top(dp(-0.5))
-                                .left_0()
-                                .right_0(),
-                        ),
-                    )
+                    // line the list and the reader have glides along it.
+                    .child(div().flex_none().h(dp(1.)).bg(t.border))
+                    .child(self.finder_line.view(t, "finder-loading"))
                     .child(
                         div()
                             .id("finder-rows")
