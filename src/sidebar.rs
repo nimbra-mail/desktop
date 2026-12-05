@@ -33,34 +33,61 @@ impl Nimbra {
         if keep || (open && moving.is_none()) {
             return Some(row);
         }
-        let n = moving?;
-        Some(
-            div()
-                .flex_none()
-                .overflow_hidden()
-                .child(row)
-                .with_animation(
-                    ("fold-row", n * 1000 + id),
-                    Animation::new(FOLD).with_easing(ease_out_quint()),
-                    move |d, delta| {
-                        let shown = if open { delta } else { 1. - delta };
-                        // The text fades well before the row gets thin, so no slivers show.
-                        d.h(dp(NAV_ROW * shown)).opacity(shown.powi(3))
-                    },
-                )
-                .into_any_element(),
-        )
+        Some(folding_row(row, ("fold-row", moving? * 1000 + id), open))
     }
 
-    /// Folds the labels under a label away, or back (remembered in the settings).
+    /// Folds the labels under a label away, or back (remembered in the settings), as a
+    /// section folds.
     fn toggle_label_fold(&mut self, key: &str, cx: &mut Context<Self>) {
         if self.settings.collapsed.iter().any(|k| k == key) {
             self.settings.collapsed.retain(|k| k != key);
         } else {
             self.settings.collapsed.push(key.to_string());
         }
+        self.fold_gen += 1;
         self.save_settings(cx);
+        if !crate::system::reduces_motion() {
+            self.label_folding
+                .insert(key.to_string(), (std::time::Instant::now(), self.fold_gen));
+            // Once folded, the rows leave the layout.
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(FOLD + Duration::from_millis(20))
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.label_folding.retain(|_, (at, _)| at.elapsed() < FOLD);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
         cx.notify();
+    }
+
+    /// A label's row under a label folding or unfolding right now: growing (`true`) or
+    /// shrinking, and the fold's number. Shrinking only when that fold alone hides it, as
+    /// one under another folded label was hidden already.
+    fn label_moving(&self, row: &keyboard::LabelRow) -> Option<(bool, usize)> {
+        let moving = |key: &str| {
+            self.label_folding
+                .get(key)
+                .filter(|(at, _)| at.elapsed() < FOLD)
+                .map(|(_, n)| *n)
+        };
+        if row.kept {
+            return None;
+        }
+        match row.hidden_by.as_slice() {
+            [] => row
+                .label
+                .above
+                .iter()
+                .find_map(|key| moving(key))
+                .map(|n| (true, n)),
+            [key] => moving(key).map(|n| (false, n)),
+            _ => None,
+        }
     }
 
     /// A sidebar section title that folds its section away and back (remembered).
@@ -84,10 +111,14 @@ impl Nimbra {
             .pb(dp(8.))
             .cursor_pointer()
             .child(overline(label, t.text3).group_hover("section", move |s| s.text_color(bright)))
-            .child(
-                icon(if open { "down" } else { "next" }, 11., t.text3)
-                    .group_hover("section", move |s| s.text_color(bright)),
-            )
+            .child(fold_chevron(
+                icon("down", 11., t.text3).group_hover("section", move |s| s.text_color(bright)),
+                open,
+                self.folding
+                    .get(key)
+                    .filter(|(at, _)| at.elapsed() < FOLD)
+                    .map(|(_, n)| ("section-arrow", *n)),
+            ))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.section_open(key) {
                     this.settings.collapsed.push(key.to_string());
@@ -1213,134 +1244,173 @@ impl Nimbra {
                 // In the order dragged (each account its own). Under All inboxes, every
                 // account's labels by name, with no count and nothing to rename.
                 // As a tree: nested labels under theirs, in their colour, folding away.
-                let labels: Vec<(TreeLabel, usize, String, Option<String>)> = bar
-                    .shown_labels()
-                    .into_iter()
-                    .filter_map(|label| match label.view.base() {
-                        View::Label(index) if label.view.is_every() => self
-                            .every_labels
-                            .get(index)
-                            .map(|l| (label, index, l.name.clone(), None)),
-                        View::Label(index) => self
-                            .labels
-                            .get(index)
-                            .map(|l| (label, index, l.name.clone(), Some(l.id.clone()))),
-                        _ => None,
-                    })
-                    .collect();
-                d.children(labels.into_iter().filter_map(|(label, index, name, id)| {
-                    let view = label.view;
-                    let own = id.is_some();
-                    let count = id.as_deref().and_then(unread_in);
-                    let selected = self.mailbox == view;
-                    // Cut with "…" to the room the row has at the sidebar's width now, so a
-                    // long name shows more as the sidebar is dragged wider, and less as it
-                    // is dragged narrower. The open one is drawn in medium, a little wider.
-                    let weight = if selected {
-                        FontWeight::MEDIUM
-                    } else {
-                        FontWeight::NORMAL
-                    };
-                    let indent = LABEL_INDENT * label.depth as f32;
-                    let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
-                    let shown = fit_by(
-                        &label.name,
-                        label_room(self.side_w(), count.as_deref(), cx) - indent - arrow,
-                        |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
-                    );
-                    // A nested label is in the colour of the one at the top of its branch.
-                    let top = match label.top.base() {
-                        View::Label(top) => top,
-                        _ => index,
-                    };
-                    // After a parent's name, as after a section's title: folds the labels
-                    // under it away and back (remembered).
-                    let fold = label.parent.then(|| {
-                        let key = label.fold_key.clone();
-                        let bright = t.text2;
-                        div()
-                            .id(("label-fold", view_key(view)))
-                            .flex()
-                            .items_center()
-                            .h(dp(NAV_ROW))
-                            .cursor_pointer()
-                            .child(
-                                icon(
-                                    if label.folded { "next" } else { "down" },
-                                    FOLD_ARROW,
-                                    t.text3,
-                                )
-                                .hover(move |s| s.text_color(bright)),
-                            )
-                            .tooltip(tip(
-                                t.dark,
-                                if label.folded {
-                                    "Show labels inside"
-                                } else {
-                                    "Hide labels inside"
-                                },
-                                "",
-                            ))
-                            // Not a press on the row (which opens the label, or drags it).
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.toggle_label_fold(&key, cx);
-                            }))
-                            .into_any_element()
-                    });
-                    let row = nav_in(
-                        t,
-                        "tag",
-                        &shown,
-                        count,
-                        selected,
-                        Some(tints[top % tints.len()]),
-                        indent,
-                        fold,
-                    )
-                    .id(("mailbox", view_key(view)))
-                    .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
-                    // Right-click: rename or delete the label; under All inboxes, delete it
-                    // from the accounts picked.
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
-                            this.menu_at =
-                                (from_screen(event.position.x), from_screen(event.position.y));
-                            this.menu_dismissed = None;
-                            let menu = if own {
-                                Menu::Label(index)
+                // Those folded away are left out, but while they fold or unfold.
+                // The row, folding or unfolding, its index, its whole name and its id.
+                type Line = (
+                    LabelRow,
+                    Option<(bool, usize)>,
+                    usize,
+                    String,
+                    Option<String>,
+                );
+                let labels: Vec<Line> =
+                    bar.label_rows()
+                        .into_iter()
+                        .filter_map(|row| {
+                            let moving = self.label_moving(&row);
+                            if !row.hidden_by.is_empty() && moving.is_none() {
+                                return None;
+                            }
+                            let view = row.label.view;
+                            match view.base() {
+                                View::Label(index) if view.is_every() => self
+                                    .every_labels
+                                    .get(index)
+                                    .map(|l| (row, moving, index, l.name.clone(), None)),
+                                View::Label(index) => self.labels.get(index).map(|l| {
+                                    (row, moving, index, l.name.clone(), Some(l.id.clone()))
+                                }),
+                                _ => None,
+                            }
+                        })
+                        .collect();
+                d.children(
+                    labels
+                        .into_iter()
+                        .filter_map(|(row, moving, index, name, id)| {
+                            let kept = row.kept;
+                            let label = row.label;
+                            let view = label.view;
+                            let own = id.is_some();
+                            let count = id.as_deref().and_then(unread_in);
+                            let selected = self.mailbox == view;
+                            // Cut with "…" to the room the row has at the sidebar's width now, so a
+                            // long name shows more as the sidebar is dragged wider, and less as it
+                            // is dragged narrower. The open one is drawn in medium, a little wider.
+                            let weight = if selected {
+                                FontWeight::MEDIUM
                             } else {
-                                Menu::EveryLabel(index)
+                                FontWeight::NORMAL
                             };
-                            this.toggle_menu(menu, window, cx);
+                            let indent = LABEL_INDENT * label.depth as f32;
+                            let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
+                            let shown = fit_by(
+                                &label.name,
+                                label_room(self.side_w(), count.as_deref(), cx) - indent - arrow,
+                                |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
+                            );
+                            // A nested label is in the colour of the one at the top of its branch.
+                            let top = match label.top.base() {
+                                View::Label(top) => top,
+                                _ => index,
+                            };
+                            // After a parent's name, as after a section's title: folds the labels
+                            // under it away and back (remembered).
+                            let fold = label.parent.then(|| {
+                                let key = label.fold_key.clone();
+                                let bright = t.text2;
+                                div()
+                                    .id(("label-fold", view_key(view)))
+                                    .flex()
+                                    .items_center()
+                                    .h(dp(NAV_ROW))
+                                    .cursor_pointer()
+                                    .child(fold_chevron(
+                                        icon("down", FOLD_ARROW, t.text3)
+                                            .hover(move |s| s.text_color(bright)),
+                                        !label.folded,
+                                        self.label_folding
+                                            .get(&label.fold_key)
+                                            .filter(|(at, _)| at.elapsed() < FOLD)
+                                            .map(|(_, n)| ("label-arrow", *n)),
+                                    ))
+                                    .tooltip(tip(
+                                        t.dark,
+                                        if label.folded {
+                                            "Show labels inside"
+                                        } else {
+                                            "Hide labels inside"
+                                        },
+                                        "",
+                                    ))
+                                    // Not a press on the row (which opens the label, or drags it).
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.toggle_label_fold(&key, cx);
+                                    }))
+                                    .into_any_element()
+                            });
+                            let row = nav_in(
+                                t,
+                                "tag",
+                                &shown,
+                                count,
+                                selected,
+                                Some(tints[top % tints.len()]),
+                                indent,
+                                fold,
+                            )
+                            .id(("mailbox", view_key(view)))
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)),
+                            )
+                            // Right-click: rename or delete the label; under All inboxes, delete it
+                            // from the accounts picked.
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(
+                                    move |this, event: &gpui::MouseDownEvent, window, cx| {
+                                        this.menu_at = (
+                                            from_screen(event.position.x),
+                                            from_screen(event.position.y),
+                                        );
+                                        this.menu_dismissed = None;
+                                        let menu = if own {
+                                            Menu::Label(index)
+                                        } else {
+                                            Menu::EveryLabel(index)
+                                        };
+                                        this.toggle_menu(menu, window, cx);
+                                    },
+                                ),
+                            )
+                            .press(t);
+                            let row = draggable(
+                                row,
+                                DraggedView {
+                                    section: "labels",
+                                    view,
+                                    title: name.clone(),
+                                    dark: t.dark,
+                                },
+                                t.hover,
+                                cx,
+                            );
+                            let row = self
+                                .cursor_on(
+                                    row,
+                                    t,
+                                    &cursor,
+                                    SidebarRow::Mailbox(view),
+                                    self.mailbox == view,
+                                    NAV_RADIUS,
+                                )
+                                .into_any_element();
+                            let row = match moving {
+                                Some((open, n)) => folding_row(
+                                    row,
+                                    ("label-fold-row", n * 1000 + view_key(view)),
+                                    open,
+                                ),
+                                None => row,
+                            };
+                            // A folded section keeps the open label, and those it is under.
+                            self.fold_row("labels", kept, view_key(view), row)
                         }),
-                    )
-                    .press(t);
-                    let row = draggable(
-                        row,
-                        DraggedView {
-                            section: "labels",
-                            view,
-                            title: name.clone(),
-                            dark: t.dark,
-                        },
-                        t.hover,
-                        cx,
-                    );
-                    let row = self
-                        .cursor_on(
-                            row,
-                            t,
-                            &cursor,
-                            SidebarRow::Mailbox(view),
-                            self.mailbox == view,
-                            NAV_RADIUS,
-                        )
-                        .into_any_element();
-                    self.fold_row("labels", self.mailbox == view, view_key(view), row)
-                }))
+                )
             })
             .child(div().flex_1());
 
@@ -1691,8 +1761,9 @@ pub(super) fn panel_ease(t: f32) -> f32 {
 /// The height of a sidebar row (folding animates rows to and from it).
 pub(super) const NAV_ROW: f32 = 30.;
 
-/// How long a sidebar section takes to fold or unfold.
-pub(super) const FOLD: Duration = Duration::from_millis(240);
+/// How long a sidebar section, or a label's labels, take to fold or unfold: as long as a
+/// message in a thread (`reading::FOLD_TIME`), so every fold moves alike.
+pub(super) const FOLD: Duration = Duration::from_millis((super::reading::FOLD_TIME * 1000.) as u64);
 
 /// An account being dragged to another place in the sidebar's Accounts.
 #[derive(Clone)]
@@ -1803,6 +1874,44 @@ pub(super) fn nav(
     tint: Option<Hsla>,
 ) -> Div {
     nav_in(t, name, label, count, selected, tint, 0., None)
+}
+
+/// A sidebar row folding away (`open` false) or back: growing to or shrinking from
+/// nothing as it fades.
+fn folding_row(row: AnyElement, id: (&'static str, usize), open: bool) -> AnyElement {
+    div()
+        .flex_none()
+        .overflow_hidden()
+        .child(row)
+        .with_animation(id, Animation::new(FOLD), move |d, delta| {
+            // Eased as a message folds in a thread: the same both ways.
+            let eased = super::reading::ease_in_out(delta);
+            let shown = if open { eased } else { 1. - eased };
+            // The text fades well before the row gets thin, so no slivers show.
+            d.h(dp(NAV_ROW * shown)).opacity(shown.powi(3))
+        })
+        .into_any_element()
+}
+
+/// The arrow after a section's title or a label with labels inside: down when open,
+/// pointing at the name when folded, turning between the two while its rows fold (`moving`,
+/// the fold's id), as a message's arrow turns in a thread.
+fn fold_chevron(arrow: gpui::Svg, open: bool, moving: Option<(&'static str, usize)>) -> AnyElement {
+    // A quarter turn back from down is right.
+    let turned = |shown: f32| {
+        gpui::Transformation::rotate(gpui::radians(-(1. - shown) * std::f32::consts::FRAC_PI_2))
+    };
+    match moving {
+        Some(id) => arrow
+            .with_animation(id, Animation::new(FOLD), move |arrow, delta| {
+                let eased = super::reading::ease_in_out(delta);
+                arrow.with_transformation(turned(if open { eased } else { 1. - eased }))
+            })
+            .into_any_element(),
+        None => arrow
+            .with_transformation(turned(if open { 1. } else { 0. }))
+            .into_any_element(),
+    }
 }
 
 /// How far in a nested label's row starts, for each label it is under.

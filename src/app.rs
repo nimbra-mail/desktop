@@ -14,7 +14,7 @@ use crate::checking::{Asked, Checks, within};
 use crate::data::{COMMANDS, Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
-use crate::keyboard::{self, Pane, Row as SidebarRow, TreeLabel};
+use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
@@ -727,6 +727,9 @@ pub struct Nimbra {
     /// Sidebar sections folding or unfolding right now: when it started, and a number per
     /// fold (for its animation).
     folding: HashMap<&'static str, (std::time::Instant, usize)>,
+    /// The same for labels folding the labels under them away and back, by fold key
+    /// (`keyboard::TreeLabel::fold_key`).
+    label_folding: HashMap<String, (std::time::Instant, usize)>,
     fold_gen: usize,
     /// The time between frames while something animates (measured: 60 Hz, 120 Hz…), and
     /// when the last frame was drawn.
@@ -1279,6 +1282,7 @@ impl Nimbra {
             frame_interval: std::cell::Cell::new(1. / 60.),
             last_frame: None,
             folding: HashMap::new(),
+            label_folding: HashMap::new(),
             filter_gen: 0,
             filter_switched: None,
             fold_gen: 0,
