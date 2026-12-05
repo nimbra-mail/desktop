@@ -41,9 +41,10 @@ impl Nimbra {
                 .child(row)
                 .with_animation(
                     ("fold-row", n * 1000 + id),
-                    Animation::new(FOLD).with_easing(ease_out_quint()),
+                    Animation::new(FOLD),
                     move |d, delta| {
-                        let shown = if open { delta } else { 1. - delta };
+                        // Folding plays unfolding backwards.
+                        let shown = ease_out_quint()(if open { delta } else { 1. - delta });
                         // The text fades well before the row gets thin, so no slivers show.
                         d.h(dp(NAV_ROW * shown)).opacity(shown.powi(3))
                     },
