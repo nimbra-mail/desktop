@@ -63,6 +63,8 @@ pub enum InputEvent {
     BackTab,
     /// The text was edited by typing, pasting or deleting (not by `set`).
     Changed,
+    /// The field lost the keyboard (Tab, a click elsewhere): what was typed is done.
+    Blur,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -144,6 +146,9 @@ pub struct TextInput {
     blink_epoch: usize,
     blinking: bool,
     focused: bool,
+    /// Tells the parent when the field loses focus (`InputEvent::Blur`); set up on first draw,
+    /// which is the first time a window is at hand.
+    blur: Option<gpui::Subscription>,
 }
 
 /// How long the cursor stays on and off as it blinks, and how long it holds still after
@@ -171,6 +176,7 @@ impl TextInput {
             blink_epoch: 0,
             blinking: false,
             focused: false,
+            blur: None,
         }
     }
 
@@ -869,6 +875,10 @@ impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Focus comes in: the cursor shows at once, then blinks.
         self.focused = self.focus_handle.is_focused(window);
+        if self.blur.is_none() {
+            let focus = self.focus_handle.clone();
+            self.blur = Some(cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)));
+        }
         if self.focused && !self.blinking {
             self.hold_cursor(cx);
         }
