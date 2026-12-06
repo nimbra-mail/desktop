@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat&logo=apple" alt="macOS 15 or newer" />
+    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13 or newer" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10 and 11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 or newer" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -64,7 +64,7 @@
 
 Download it from [Releases](https://github.com/nimbra-mail/desktop/releases):
 
-- **Mac** (macOS 15 or newer): open `Nimbra.dmg` and drag Nimbra to Applications. It is signed and notarized by Apple.
+- **Mac** (macOS 13 or newer): open `Nimbra.dmg` and drag Nimbra to Applications. It is signed and notarized by Apple.
 - **Windows** (10 or 11): run `Nimbra-Setup.exe`. It installs for you alone, with no administrator password. The installer isn't signed by Microsoft yet, so Windows may warn about an unknown publisher the first time: choose **More info**, then **Run anyway**.
 - **Linux** (Ubuntu 24.04 or newer, Debian and the like; x86_64 and arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`. The package adds Nimbra's signed package source, so new versions come with the system's updates, and Nimbra offers them in the app too (**Update** installs one; Ubuntu asks for your password). A tarball that installs into your home folder, with no root, is there as well, without updates.
 

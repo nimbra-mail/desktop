@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- **Nimbra runs on macOS 15 and newer.** It said it needed macOS 26; it now opens on macOS 15 Sequoia too, tried there end to end (opening the download, the mailbox, a message, writing one and Settings). macOS 14 and older say it needs a newer macOS.
+- **Nimbra runs on macOS 13 and newer.** It said it needed macOS 26; it runs on macOS 13 Ventura, 14 Sonoma and 15 Sequoia too, tried on 13 and 15 (opening the download, the mailbox, a message, writing one and Settings).
 
 ## [0.1.35] - 2026-12-06
 
