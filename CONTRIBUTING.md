@@ -168,7 +168,7 @@ Leave out real addresses, subjects and message text. Redact screenshots.
 ## Pull requests
 
 - **Issue first.** Every pull request closes an issue: open one (or find it) before you start, and put
-  `Closes #<issue>` in the description. Comment on the issue that you're taking it, so two people don't fix the same
+  `Closes #<issue>` in the description. A feature starts as a discussion instead: link the one where it got its yes. Comment on the issue that you're taking it, so two people don't fix the same
   bug.
 - **One problem per pull request,** with everything that fix needs: code, tests, docs. Cleanup, refactors and a
   second fix go in their own pull requests.
@@ -190,10 +190,11 @@ Only the maintainer releases, with `./scripts/release <version>`: it builds, sig
 publishes the disk image as a GitHub Release. Pushing to `main` never releases anything.
 [docs/releasing.md](docs/releasing.md) has the whole process.
 
-`CHANGELOG.md` gets a `## [x.y.z] - YYYY-MM-DD` section for every release, with `### New` and `### Fixed`, written
-at release time from the commits since the last one. One line per change, in user words (what a person notices,
-not code), with the issue or pull request number and `thanks @name` for contributors. Internal changes and fixes
-for bugs that never shipped are left out. That's why commit subjects matter: they're where the changelog starts.
+The maintainer writes `CHANGELOG.md`: each change goes under `## [Unreleased]` as it is merged, in `### New`,
+`### Changed` or `### Fixed`, and a release turns that section into `## [x.y.z] - YYYY-MM-DD` and its release notes.
+One line per change, in user words (what a person notices, not code). A contributor's line ends with a thanks
+linking their GitHub profile: `Thanks, [name](https://github.com/name).` Internal changes and fixes for bugs that
+never shipped are left out. That's why commit subjects matter: they're where the changelog starts.
 
 ## Working with a coding agent
 
@@ -201,6 +202,9 @@ Using one is fine. Point it at this file and the README first. Check its diff yo
 request: you're the one answering for it. For risky logic (sync, the outbox, encryption, sign-in, races), get a
 second review before and after, and reproduce each finding before acting on it. Never let an agent near a real
 mailbox or your Keychain while it tests.
+
+Commits and pull requests are yours, not the agent's. Leave out the trailers and links agents add: no
+`Co-Authored-By:` for the agent, no session links, no "Generated with" line. The author of each commit is you.
 
 ## License
 

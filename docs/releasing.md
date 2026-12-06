@@ -112,7 +112,8 @@ Nimbra follows [semantic versioning](https://semver.org). You pick the number:
 ## Writing the changelog
 
 `CHANGELOG.md` is what users read, and it becomes the release notes. Each release is a `## [x.y.z] - YYYY-MM-DD`
-section with `### New` and `### Fixed`.
+section with `### New`, `### Changed` and `### Fixed`, each only when it has something. Use "New", never "Added": the
+words are for the people reading the release notes.
 
 - One line per change, in user words: what a person notices, not what the code does.
   "Snoozed threads show when they come back", not "add snooze_chip to list.rs".

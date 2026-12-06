@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Added
+### New
 - **Read without the split, and pick how dense the list is.** Settings › Appearance has two new choices, each picked from a preview as Theme is. Reading pane: Right of list, as before, or No split, where the list spans the window and a conversation opens in its place (Esc or the back arrow returns; J and K move without opening). Density: Default, Comfortable or Compact. Beside the reading pane, rows only tighten; with No split, Comfortable and Compact show each row on one line, with a column for the sender. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **The list is grouped by day, week, month and year.** Today, Yesterday, This Week and Last Week, then each earlier month of this year and each earlier year, under their own headings; the heading of the group you scroll through stays at the top until the next one pushes it up. Row times follow the same groups: the time today, then Yesterday, the weekday, the weekday and date, the date, and the date with its year, so yesterday's mail no longer shows only a time and older mail shows its year. Weeks start on the day your Mac's region says. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
@@ -14,7 +14,7 @@
 
 ## [0.1.31] - 2026-12-05
 
-### Added
+### New
 - **A paperclip on each message with files.** In a conversation, a message that carries files shows the list's paperclip beside its time, folded or open, in the same place so nothing moves as it opens; an image in the body is not a file. No more opening messages one by one to find the attachment. Thanks, [kwinchester531](https://github.com/kwinchester531), for the idea.
 - **Nested labels and folders as a tree.** Labels named with "/" ("Finance/Investing/Bonds") now sit under the label they are in, each with only its own name, in the colour of the one at the top of its branch, as Gmail shows them. An arrow after a label with others inside folds them away and back, remembered for each account (and for All inboxes); the open label and the labels it is in always show, and the arrow keys skip what is folded. Labels side by side keep the order they were dragged into, and one whose parent is not a label keeps its whole name. Thanks, [kwinchester531](https://github.com/kwinchester531), for the idea.
 - **Edit labels, and nest them.** Right-click a label for Edit…: its name, and for Gmail a "Nest under" list to put it inside another label or back at the top; the labels inside it move along, folds and all. "New label inside…" makes a label in it, and New label picks a parent the same way. Other accounts' folders are renamed with Edit, as Rename did.
@@ -30,7 +30,7 @@
 
 ## [0.1.30] - 2026-12-05
 
-### Added
+### New
 - **JMAP on more servers, with your password.** Nimbra now finds JMAP on servers other than Fastmail's, such as Stalwart: through the domain's `_jmap._tcp` record, the domain itself, or its `mail.` server. These sign in with your password, or with an app password or API key where the server makes them, all in the one field; Fastmail still takes an API token. **Use IMAP instead** keeps the old way in, and **Sign in again** in Settings › Accounts asks for whichever the account uses (nimbra-core 0.1.30).
 
 ### Changed
@@ -38,7 +38,7 @@
 
 ## [0.1.29] - 2026-12-05
 
-### Added
+### New
 - **Fastmail accounts over JMAP.** Add Fastmail from its own card in **Add account**, with an API token in place of your password: **Make an API token** opens Fastmail's page for one, and it needs access to Mail and to Email submission. Mail is read, searched, labelled, archived and sent over JMAP, new mail arrives the moment Fastmail announces it, and your sending identities show up as addresses to send from. Any other server with JMAP works the same way, found from your address. The token is kept in your Mac's Keychain (your login keyring on Linux, Credential Manager on Windows); when it's revoked, **Sign in again** or **New token** in Settings › Accounts takes a new one. A Fastmail account you added over IMAP stays as it is, and typing a password under **Another address** still adds one over IMAP.
 
 ### Fixed
@@ -46,7 +46,7 @@
 
 ## [0.1.28] - 2026-12-05
 
-### Added
+### New
 - **Nimbra for Linux.** Nimbra now runs on Linux (built and tested on Ubuntu 24.04, on x86_64 and arm64), with the same inbox, keys, settings and private, on-device mail as on the Mac and Windows. Install the **.deb**, or the tarball for your own account with no root. Emails show in their own formatting (WebKitGTK) and darken with the dark theme, the composer is the same rich editor, new mail arrives as desktop notifications with Archive and Mark as Read, and the unread count shows on the dock's icon (GNOME, KDE, Plank). Sign-ins stay in your login keyring. Nimbra can open at login and be your mail app for `mailto:` links, and a second launch hands its link to the one running. It draws through X11, and through XWayland in a Wayland session. Updates work as on the Mac: Nimbra says when a new version is out, **Update** installs it (your system asks for your password), and a restart opens it. The .deb adds Nimbra's signed package source, so Software Updater offers new versions too.
 
 ### Fixed
@@ -55,7 +55,7 @@
 
 ## [0.1.27] - 2026-12-04
 
-### Added
+### New
 - **Nimbra for Windows.** Nimbra now runs on Windows 10 and 11, with the same inbox, keys, settings and private, on-device mail as on the Mac. Download **Nimbra-Setup.exe** from this release: it installs for you alone, with no administrator password. Emails show in their own formatting and darken with the dark theme, new mail arrives as Windows notifications with Archive and Mark as Read, and the unread count shows on the taskbar button. Shortcuts use Ctrl where the Mac uses ⌘. Nimbra updates itself on Windows too, and only installs an update that carries Nimbra's own signature. The installer isn't signed by Microsoft yet, so Windows may warn about an unknown publisher the first time: choose **More info**, then **Run anyway**.
 
 ### Fixed
@@ -67,7 +67,7 @@
 
 ## [0.1.26] - 2026-12-04
 
-### Added
+### New
 - **Send from your other addresses.** Each account can send from addresses besides its own, such as hello@ or a second domain. Add them in **Settings › Composing › Addresses** with the name they go out with; a Gmail account lists the ones confirmed in Gmail's **Send mail as** by itself and keeps them in step. The composer's **From** menu shows each account with its addresses under it, and **Edit addresses…** opens Settings. A reply goes out from the address its message was sent to, a draft keeps its From when you open it again, and mail from any of your addresses counts as yours (nimbra-core 0.1.24).
 
 ### Changed
@@ -77,7 +77,7 @@
 
 ## [0.1.25] - 2026-12-03
 
-### Added
+### New
 - **Bigger text for your emails only.** An **Aa** button beside Reply, Reply all and Forward over each message opens a slider, from a small A to a big A, with seven text sizes from Small to Largest (24 points). Only the emails' text changes: the list, the headers and the rest of the window keep their size. ⌘+ and ⌘- move the same slider (and say the size it's at), ⌘0 goes back to Default, and Settings › Appearance › Mail text size has the slider too. The View menu has Bigger Text, Smaller Text and Default Text Size.
 - **Post-quantum encryption for mail connections.** IMAP and SMTP connections use post-quantum key exchange (X25519MLKEM768) with servers that support it, as Gmail and Fastmail do, and the usual key exchange with the rest, which still connect as before (nimbra-core 0.1.23).
 
@@ -94,7 +94,7 @@
 
 ## [0.1.24] - 2026-12-03
 
-### Added
+### New
 - **See and unblock blocked senders.** Settings › Privacy & Security › Blocked senders lists everyone you've blocked, by account, with **Unblock** beside each address, as on iPhone. Their mail already in the Blocked label stays there.
 
 ### Changed
@@ -107,7 +107,7 @@
 
 ## [0.1.23] - 2026-12-01
 
-### Added
+### New
 - **Move and delete by word in every field.** In To, Cc, Bcc, Subject, search, Add account, Settings and the label sheets, ⌥← / ⌥→ jump a word at a time (in an address, each part: mira, kovac, northwind, studio), ⇧⌥← / ⇧⌥→ select by word, ⌥⌫ / ⌥⌦ delete the word before or after, and ⌘⌫ deletes to the start of the line (⌘⌦ to its end). ⇧⌘← / ⇧⌘→ and ⇧Home / ⇧End select to either end, and ⌃E goes to the end. In a password field a word is the whole password, as on the Mac.
 
 ### Changed
@@ -132,7 +132,7 @@
 
 ## [0.1.20] - 2026-12-01
 
-### Added
+### New
 - **Drag conversations to the sidebar.** Drag a conversation (or several picked ones) onto Inbox, All inboxes or an account to bring it back to the inbox, onto Done, Trash or Spam to move it there, onto Starred to star it, onto Snoozed to snooze it, or onto a label to add it. The place you drop on lights up, and Undo works as with the keys.
 - **Shared signatures.** In Settings › Composing › Signatures, turn on Use in every account and the signature is in all your accounts, marked with a small people icon. A change to it shows in every account, and each account still picks its own default.
 
@@ -145,7 +145,7 @@
 
 ## [0.1.19] - 2026-11-30
 
-### Added
+### New
 - **Loading Gmail for the first time.** After you add an account, the card at the bottom of the window (the one updates use) says Nimbra is loading your mail for the first time, with a bar and how many conversations are in so far, until the download is done.
 
 ### Fixed
@@ -155,7 +155,7 @@
 
 ## [0.1.18] - 2026-11-30
 
-### Added
+### New
 - **Choose the app icon.** Settings › Appearance has an App Icon section with eleven icons beside the default: Daybreak, Borealis, Ember, Tide, Graphite, Paper, Full Moon, Synthwave, Sakura, Spectrum and Luxe. The one you pick shows in the Dock right away and stays there, also while Nimbra is closed.
 - **Compose from Inbox zero.** With the inbox cleared, a Compose button sits in the top right corner, so a new message is one click away without the list.
 
@@ -164,7 +164,7 @@
 
 ## [0.1.17] - 2026-11-30
 
-### Added
+### New
 - **Write several messages at once.** Each window has a message of its own: reply in a message's own window while another reply is open in the main window, pop a message out into its own window and start the next one, and switch between them as you like. Each keeps its own text, its own "Save this draft?" question and its own drafts saving in the background, and closing a window asks only about the message written in it. Quitting still finishes or saves every one of them.
 - **The subject can be selected and copied.** Drag across an open email's subject, or from it into the message under it, and ⌘C copies it, as with the message's text. It copies as written, on one line, however the reader breaks it.
 - **Double-click a word, triple-click a line.** In the reader, a double-click selects the word under the pointer and a triple-click the whole subject or paragraph, ready for ⌘C or Copy.
@@ -179,7 +179,7 @@
 
 ## [0.1.16] - 2026-11-29
 
-### Added
+### New
 - **A paperclip shows which threads have files.** A small neutral pill with a paperclip sits right after a thread's subject in the list and in the search panel's results when its messages carry attached files (images shown in the body don't count). A long subject is cut shorter to make room for it, the time never moves, and on a list too narrow to keep enough of the subject it gives way. IMAP and Microsoft accounts show it with the rows; for Gmail it is asked in the background once the rows are shown, so lists open as fast as before and the paperclips appear a moment later.
 - **Scheduled.** A mailbox under Snoozed lists the messages waiting to be sent later, soonest first, with who each goes to and when it sends. It is there only while something is scheduled (every account's under All inboxes) and goes away with the last one. Open one to Send now (⇧⌘S), Change time (H) or Cancel schedule (⌫, which leaves it in Drafts; Z undoes it). G then L goes there, and the Send later notice has a View button that opens it.
 - **Scheduled drafts stay scheduled.** In Drafts a scheduled draft shows when it sends. Opening it there says so and keeps the time for your edits (it is not sent while you edit it); sending it from the composer sends it now, and deleting it ends the schedule instead of leaving a send that finds nothing.
