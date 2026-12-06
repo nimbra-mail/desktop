@@ -1482,156 +1482,40 @@ impl Nimbra {
         }
         // With several accounts: which ones are searched, All accounts or one, as chips.
         let several = self.several_accounts();
-        let scope_row =
-            several.then(|| {
-                let picked = self.scope();
-                let chip = |id: usize, scope: Scope, face: AnyElement, label: SharedString| {
-                    let on = picked == scope;
-                    div()
-                        .id(("finder-scope", id))
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap(dp(6.))
-                        .h(dp(26.))
-                        .pl(dp(4.))
-                        .pr(dp(10.))
-                        .rounded_full()
-                        .border_1()
-                        .cursor_pointer()
-                        .when(on, |d| d.bg(t.selected).border_color(t.selected))
-                        .when(!on, |d| {
-                            d.border_color(t.border).hover(move |s| s.bg(hover))
-                        })
-                        .press(t)
-                        .child(face)
-                        .child(
-                            div()
-                                .text_size(dp(12.5))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(if on { t.text } else { t.text2 })
-                                .child(label),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            // Let go after dragging the row: that picked nothing.
-                            if this.scope_dragged {
-                                return;
-                            }
-                            this.set_scope(scope.clone(), cx);
-                            this.pending_focus = Some(this.finder.read(cx).focus_handle(cx));
-                            cx.notify();
-                        }))
-                };
-                let all = div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(dp(18.))
-                    .child(icon("mail", 13., t.text2))
-                    .into_any_element();
-                // One line, scrolled sideways; the chips fade out under an edge that has more
-                // past it, rather than being cut off there.
-                let scroll = &self.finder_scope_scroll;
-                let offset = from_screen(-scroll.offset().x);
-                let max = from_screen(scroll.max_offset().width);
-                let edge = |left: bool| {
-                    let clear = Hsla { a: 0., ..t.raised };
-                    div()
-                        .absolute()
-                        .top_0()
-                        .bottom(dp(12.))
-                        .w(dp(40.))
-                        .when(left, |d| d.left_0().bg(gradient(90., t.raised, clear)))
-                        .when(!left, |d| d.right_0().bg(gradient(270., t.raised, clear)))
-                };
-                div()
-                    .relative()
-                    .pb(dp(12.))
-                    .child(
-                        div()
-                            .id("finder-scopes")
-                            .flex()
-                            .items_center()
-                            .gap(dp(6.))
-                            .px(dp(16.))
-                            .overflow_x_scroll()
-                            .track_scroll(scroll)
-                            // Click and drag scrolls it too (a mouse has no sideways wheel).
-                            .when(self.scope_drag.as_ref().is_some_and(|d| d.moved), |d| {
-                                d.cursor(gpui::CursorStyle::ClosedHand)
-                            })
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, event: &gpui::MouseDownEvent, _, _| {
-                                    this.scope_dragged = false;
-                                    this.scope_drag = Some(crate::drag_scroll::DragScroll::start(
-                                        event.position.x,
-                                        &this.finder_scope_scroll,
-                                    ));
-                                }),
-                            )
-                            .on_mouse_move(cx.listener(
-                                |this, event: &gpui::MouseMoveEvent, _, cx| {
-                                    if event.pressed_button != Some(MouseButton::Left) {
-                                        this.scope_drag = None;
-                                        return;
-                                    }
-                                    let handle = this.finder_scope_scroll.clone();
-                                    if let Some(drag) = &mut this.scope_drag {
-                                        let moved = drag.follow(event.position.x, &handle);
-                                        this.scope_dragged |= drag.moved;
-                                        if moved || drag.moved {
-                                            cx.notify();
-                                        }
-                                    }
-                                },
-                            ))
-                            .on_mouse_up(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    this.scope_drag = None;
-                                    cx.notify();
-                                }),
-                            )
-                            .on_mouse_up_out(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    this.scope_drag = None;
-                                    cx.notify();
-                                }),
-                            )
-                            // The edges follow the scrolling. A sideways swipe is the row's
-                            // alone (GPUI scrolls the row first): nothing under it takes the
-                            // swipe's small vertical part.
-                            .on_scroll_wheel(cx.listener(
-                                |_, event: &gpui::ScrollWheelEvent, window, cx| {
-                                    let delta = event.delta.pixel_delta(window.line_height());
-                                    if delta.x.abs() > delta.y.abs() {
-                                        cx.stop_propagation();
-                                    }
-                                    cx.notify();
-                                },
-                            ))
-                            .child(chip(0, Scope::All, all, "All accounts".into()))
-                            .children(self.settings.accounts.iter().enumerate().map(
-                                |(i, account)| {
-                                    chip(
-                                        i + 1,
-                                        Scope::Account(account.id.clone()),
-                                        account_face(
-                                            &account.email,
-                                            self.photos.get(&account.id),
-                                            18.,
-                                        ),
-                                        short(&account.email, 32),
-                                    )
-                                },
-                            )),
-                    )
-                    .when(offset > 0.5, |d| d.child(edge(true)))
-                    .when(max - offset > 0.5, |d| d.child(edge(false)))
-            });
+        let scope_row = several.then(|| {
+            let picked = self.scope();
+            let chip = |id: usize, scope: Scope, face: AnyElement, label: SharedString| {
+                account_pill(t, ("finder-scope", id), picked == scope, face, label).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        // Let go after dragging the row: that picked nothing.
+                        if this.pill_dragged {
+                            return;
+                        }
+                        this.set_scope(scope.clone(), cx);
+                        this.pending_focus = Some(this.finder.read(cx).focus_handle(cx));
+                        cx.notify();
+                    }),
+                )
+            };
+            let all = every_accounts_face(t);
+            let mut chips = vec![chip(0, Scope::All, all, "All accounts".into())];
+            for (i, account) in self.settings.accounts.iter().enumerate() {
+                chips.push(chip(
+                    i + 1,
+                    Scope::Account(account.id.clone()),
+                    account_face(&account.email, self.photos.get(&account.id), 18.),
+                    short(&account.email, 32),
+                ));
+            }
+            div().pb(dp(12.)).child(self.account_pill_row(
+                t,
+                "finder-scopes",
+                &self.finder_scope_scroll,
+                16.,
+                chips,
+                cx,
+            ))
+        });
         let hint = |keys: &[&str], label: &str| {
             div()
                 .flex()

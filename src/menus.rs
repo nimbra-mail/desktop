@@ -257,6 +257,160 @@ pub(super) fn account_face(email: &str, photo: Option<&Arc<gpui::Image>>, size: 
     }
 }
 
+/// An account pill, as Search's row of accounts draws them: its face (an account's photo,
+/// or `every_accounts_face`) and its label, on surface/selected while picked. The caller
+/// adds what a click does.
+pub(super) fn account_pill(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    on: bool,
+    face: AnyElement,
+    label: SharedString,
+) -> Stateful<Div> {
+    let hover = t.hover;
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(dp(6.))
+        .h(dp(26.))
+        .pl(dp(4.))
+        .pr(dp(10.))
+        .rounded_full()
+        .border_1()
+        .cursor_pointer()
+        .when(on, |d| d.bg(t.selected).border_color(t.selected))
+        .when(!on, |d| {
+            d.border_color(t.border).hover(move |s| s.bg(hover))
+        })
+        .press(t)
+        .child(face)
+        .child(
+            div()
+                .text_size(dp(12.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(if on { t.text } else { t.text2 })
+                .child(label),
+        )
+}
+
+impl Nimbra {
+    /// A row of account pills on one line, scrolled sideways (a trackpad's swipe, or click
+    /// and drag, as a mouse has no sideways wheel); the pills fade out under an edge that
+    /// has more past it, rather than being cut off there. `inset` is the room before the
+    /// first and after the last. A pill's click should do nothing when `pill_dragged`.
+    pub(super) fn account_pill_row(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        scroll: &gpui::ScrollHandle,
+        inset: f32,
+        pills: Vec<Stateful<Div>>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let offset = from_screen(-scroll.offset().x);
+        let max = from_screen(scroll.max_offset().width);
+        let raised = t.raised;
+        let edge = move |left: bool| {
+            let clear = Hsla { a: 0., ..raised };
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(dp(40.))
+                .when(left, |d| d.left_0().bg(gradient(90., raised, clear)))
+                .when(!left, |d| d.right_0().bg(gradient(270., raised, clear)))
+        };
+        let dragging = self
+            .pill_drag
+            .as_ref()
+            .is_some_and(|(row, drag)| *row == id && drag.moved);
+        let (down, moving) = (scroll.clone(), scroll.clone());
+        div()
+            .relative()
+            .child(
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .gap(dp(6.))
+                    .px(dp(inset))
+                    .overflow_x_scroll()
+                    .track_scroll(scroll)
+                    .when(dragging, |d| d.cursor(gpui::CursorStyle::ClosedHand))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, event: &gpui::MouseDownEvent, _, _| {
+                            this.pill_dragged = false;
+                            this.pill_drag = Some((
+                                id,
+                                crate::drag_scroll::DragScroll::start(event.position.x, &down),
+                            ));
+                        }),
+                    )
+                    .on_mouse_move(
+                        cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                            if event.pressed_button != Some(MouseButton::Left) {
+                                this.pill_drag = None;
+                                return;
+                            }
+                            if let Some((row, drag)) = &mut this.pill_drag
+                                && *row == id
+                            {
+                                let moved = drag.follow(event.position.x, &moving);
+                                this.pill_dragged |= drag.moved;
+                                if moved || drag.moved {
+                                    cx.notify();
+                                }
+                            }
+                        }),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.pill_drag = None;
+                            cx.notify();
+                        }),
+                    )
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.pill_drag = None;
+                            cx.notify();
+                        }),
+                    )
+                    // The edges follow the scrolling. A sideways swipe is the row's alone
+                    // (GPUI scrolls the row first): nothing under it takes the swipe's small
+                    // vertical part.
+                    .on_scroll_wheel(cx.listener(
+                        |_, event: &gpui::ScrollWheelEvent, window, cx| {
+                            let delta = event.delta.pixel_delta(window.line_height());
+                            if delta.x.abs() > delta.y.abs() {
+                                cx.stop_propagation();
+                            }
+                            cx.notify();
+                        },
+                    ))
+                    .children(pills),
+            )
+            .when(offset > 0.5, |d| d.child(edge(true)))
+            .when(max - offset > 0.5, |d| d.child(edge(false)))
+    }
+}
+
+/// "All accounts"' face in an account pill: the mail glyph, in an avatar's place.
+pub(super) fn every_accounts_face(t: &Theme) -> AnyElement {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(18.))
+        .child(icon("mail", 13., t.text2))
+        .into_any_element()
+}
+
 /// A row in a list of accounts: its photo, its address, and a check on the one picked. The
 /// caller adds what a click does.
 pub(super) fn account_row(

@@ -818,6 +818,9 @@ pub struct Nimbra {
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
     label_picking: bool,
+    /// Where a label made from All inboxes' sidebar goes, picked in the sheet: every
+    /// account, or one; none elsewhere (the account shown, or the threads' own).
+    label_account: Option<LabelAccounts>,
     _new_label_subscription: Option<gpui::Subscription>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
@@ -1065,8 +1068,12 @@ pub struct Nimbra {
     /// The search panel's row of accounts, scrolled sideways when they do not fit, a press
     /// on it that may drag it, and whether the last press did (then letting go picks nothing).
     finder_scope_scroll: gpui::ScrollHandle,
-    scope_drag: Option<crate::drag_scroll::DragScroll>,
-    scope_dragged: bool,
+    /// A row of account pills being dragged sideways (Search's, the label sheet's), by its
+    /// id; and whether the last press dragged it, which then picks nothing.
+    pill_drag: Option<(&'static str, crate::drag_scroll::DragScroll)>,
+    pill_dragged: bool,
+    /// The label sheet's row of accounts, scrolled sideways.
+    label_account_scroll: gpui::ScrollHandle,
     pull: f32,
     pull_armed: bool,
     /// The indicator settling after release: (from height, to height). `pull_gen` restarts it.
@@ -1325,6 +1332,7 @@ impl Nimbra {
             new_label: None,
             label_parent: None,
             label_picking: false,
+            label_account: None,
             _new_label_subscription: None,
             move_targets: Vec::new(),
             editor: None,
@@ -1521,8 +1529,9 @@ impl Nimbra {
             paged: HashSet::new(),
             finder_scroll: gpui::ScrollHandle::new(),
             finder_scope_scroll: gpui::ScrollHandle::new(),
-            scope_drag: None,
-            scope_dragged: false,
+            pill_drag: None,
+            pill_dragged: false,
+            label_account_scroll: gpui::ScrollHandle::new(),
             pull: 0.,
             pull_armed: false,
             pull_anim: None,

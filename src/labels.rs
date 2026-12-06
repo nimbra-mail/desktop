@@ -14,6 +14,15 @@ pub(super) enum LabelSheet {
     EditEvery(String),
 }
 
+/// Where a label made from All inboxes' sidebar goes.
+#[derive(Clone, PartialEq)]
+pub(super) enum LabelAccounts {
+    /// Every account (one that has a label by that name already keeps it).
+    Every,
+    /// This account alone.
+    One(String),
+}
+
 impl LabelSheet {
     fn edits(&self) -> bool {
         matches!(self, Self::Edit(_) | Self::EditEvery(_))
@@ -619,6 +628,12 @@ impl Nimbra {
     }
 
     pub(super) fn open_label_sheet(&mut self, sheet: LabelSheet, cx: &mut Context<Self>) {
+        // From All inboxes' sidebar, where a new label goes is picked in the sheet: every
+        // account to start with, as All inboxes is every account's.
+        self.label_account = (matches!(sheet, LabelSheet::New { apply: false })
+            && self.mailbox.is_every()
+            && self.several_accounts())
+        .then_some(LabelAccounts::Every);
         self.label_sheet = sheet;
         self.label_parent = None;
         self.label_picking = false;
@@ -710,7 +725,15 @@ impl Nimbra {
                 }
             }
         } else {
-            self.account_id.clone()
+            match self.label_account.clone() {
+                Some(LabelAccounts::Every) => {
+                    self.close_new_label(cx);
+                    self.create_label_everywhere(name, cx);
+                    return;
+                }
+                Some(LabelAccounts::One(account)) => account,
+                None => self.account_id.clone(),
+            }
         };
         let Some(client) = self.client_for(Some(&account)) else {
             return;
@@ -766,6 +789,12 @@ impl Nimbra {
     /// The New label sheet.
     pub(super) fn new_label_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let input = self.new_label.clone();
+        // The account the label is made in, or edited in (every account's: the one shown).
+        let sheet_account = match &self.label_account {
+            Some(LabelAccounts::One(account)) => account.as_str(),
+            _ => self.account_id.as_str(),
+        };
+        let everywhere = self.label_account == Some(LabelAccounts::Every);
         div()
             .id("new-label-scrim")
             .absolute()
@@ -818,13 +847,17 @@ impl Nimbra {
                             .text_size(dp(14.))
                             .children(input),
                     )
+                    .when_some(self.label_account.clone(), |d, chosen| {
+                        d.child(self.account_choice(t, &chosen, cx))
+                    })
                     .child(self.nest_under(t, cx))
                     .child(meta(
                         match self.label_sheet {
                             LabelSheet::EditEvery(_) => "Renamed in every account that has it, on their mail servers too. The labels inside it move with it.",
+                            LabelSheet::New { .. } if everywhere => "Made in every account that does not have it yet: on their mail servers, and in Gmail.",
                             LabelSheet::Edit(_) if self.own_servers() => "Renamed and moved on your mail server too. The labels inside it move with it.",
-                            _ if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) => "Labels are kept on your mail server: it is made there too.",
-                            _ if self.own_servers() => "Labels are folders on your mail server: it is made there too.",
+                            _ if self.kind_of(sheet_account) == Some(AccountKind::Jmap) => "Labels are kept on your mail server: it is made there too.",
+                            _ if self.not_gmail(sheet_account) => "Labels are folders on your mail server: it is made there too.",
                             LabelSheet::Edit(_) => "Changed in Gmail too. The labels inside it move with it.",
                             LabelSheet::New { apply: true } => "It is added to this conversation and to Gmail’s label list.",
                             LabelSheet::New { apply: false } => "It is added to Gmail’s label list.",
@@ -857,6 +890,126 @@ impl Nimbra {
             )
     }
 
+    /// The sheet's "Account" (a label made from All inboxes' sidebar), as Search's row of
+    /// accounts: All accounts, then each account by its photo and address. Picking another
+    /// starts it at the top, as the labels to nest it under are those of the accounts picked.
+    fn account_choice(
+        &self,
+        t: &Theme,
+        chosen: &LabelAccounts,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let pill = |n: usize, pick: LabelAccounts, face: AnyElement, label: SharedString| {
+            account_pill(t, ("label-account", n), *chosen == pick, face, label).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    // Let go after dragging the row: that picked nothing.
+                    if this.pill_dragged {
+                        return;
+                    }
+                    if this.label_account.as_ref() != Some(&pick) {
+                        this.label_account = Some(pick.clone());
+                        this.label_parent = None;
+                        this.label_picking = false;
+                        cx.notify();
+                    }
+                }),
+            )
+        };
+        let mut pills = vec![pill(
+            0,
+            LabelAccounts::Every,
+            every_accounts_face(t),
+            "All accounts".into(),
+        )];
+        for (n, account) in self.settings.accounts.iter().enumerate() {
+            pills.push(pill(
+                n + 1,
+                LabelAccounts::One(account.id.clone()),
+                account_face(&account.email, self.photos.get(&account.id), 18.),
+                short(&account.email, 32),
+            ));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(6.))
+            .child(meta("Account", t.text3))
+            .child(self.account_pill_row(
+                t,
+                "label-accounts",
+                &self.label_account_scroll,
+                0.,
+                pills,
+                cx,
+            ))
+    }
+
+    /// Makes the label `name` in every account that has no label by that name (in any
+    /// case), on each one's server; the others keep theirs. A server that refuses it is
+    /// named, and the label is made in the rest all the same. Network, one account at a
+    /// time.
+    fn create_label_everywhere(&mut self, name: String, cx: &mut Context<Self>) {
+        let asked: Vec<(String, String, Arc<mail::Client>)> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| nimbra_core::listing::label_named(self.labels_of(&a.id), &name).is_none())
+            .filter_map(|a| Some((a.id.clone(), a.email.clone(), self.client_for(Some(&a.id))?)))
+            .collect();
+        if asked.is_empty() {
+            self.notice = Some(format!("Every account has “{}” already.", short(&name, 30)).into());
+            cx.notify();
+            return;
+        }
+        let generation = self.account_gen;
+        let working = self.writes.begin();
+        let made_name = name.clone();
+        cx.spawn(async move |this, cx| {
+            let results = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    asked
+                        .into_iter()
+                        .map(|(account, email, client)| {
+                            let made = client.create_label(&made_name);
+                            (account, email, made)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                let mut refused = Vec::new();
+                let mut made = 0;
+                for (account, email, result) in results {
+                    match result {
+                        Ok(label) => {
+                            made += 1;
+                            if account == this.account_id && this.account_gen == generation {
+                                this.change_labels(|labels| labels.push(label), cx);
+                            } else {
+                                this.learn_label(&account, label);
+                            }
+                        }
+                        Err(error) => refused.push(format!("{email}: {error}")),
+                    }
+                }
+                let name = short(&name, 30);
+                this.notice = Some(match (made, refused.is_empty()) {
+                    (_, true) => format!("Created “{name}” in every account.").into(),
+                    (0, false) => format!("“{name}” was not created. {}", refused.join(" ")).into(),
+                    (_, false) => {
+                        format!("Created “{name}”, but not in {}", refused.join(" ")).into()
+                    }
+                });
+                this.persist(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
     /// it can go inside as a tree (not itself, nor one inside it), to pick from.
     fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -871,7 +1024,9 @@ impl Nimbra {
         };
         // All inboxes' labels by name, or the shown account's.
         let every: Vec<mail::Label>;
-        let labels: &[mail::Label] = if matches!(self.label_sheet, LabelSheet::EditEvery(_)) {
+        let labels: &[mail::Label] = if matches!(self.label_sheet, LabelSheet::EditEvery(_))
+            || self.label_account == Some(LabelAccounts::Every)
+        {
             every = self
                 .every_labels
                 .iter()
@@ -881,6 +1036,8 @@ impl Nimbra {
                 })
                 .collect();
             &every
+        } else if let Some(LabelAccounts::One(account)) = &self.label_account {
+            self.labels_of(account)
         } else {
             &self.labels
         };
