@@ -57,6 +57,8 @@ impl Nimbra {
         self.paged.retain(|view| !matches!(view, View::Label(_)));
         // So is a check, by the label's old position: ask again.
         self.checks.forget();
+        // All inboxes lists every account's labels by name: this one's changed with them.
+        self.merge_every_labels();
         if checking {
             self.refresh(cx);
         }

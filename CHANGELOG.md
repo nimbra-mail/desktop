@@ -10,6 +10,7 @@
 - **App Icon is for the Mac only.** On Windows and Linux, Settings › Appearance offered other app icons, but picking one changed nothing: the taskbar and the dock take the installed program's icon. It is no longer shown there.
 
 ### Fixed
+- **A new label shows in All inboxes at once.** A label made while All inboxes was open (from the sidebar or a conversation's Labels menu) only appeared in the sidebar after a refresh. It now shows as soon as it is made.
 - **The update notices end in "…".** In a narrow sidebar, "Nimbra … just updated" and the update card were cut off mid-letter; they now end in "…" where they run out of room.
 - **Sharp app icons in Settings.** The icons in Settings › Appearance looked jagged on a standard-resolution display and soft at a larger interface size. Each is now made at the exact pixels it is drawn at.
 

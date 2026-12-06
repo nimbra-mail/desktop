@@ -1987,6 +1987,7 @@ impl Nimbra {
         if !labels.iter().any(|l| l.id == label.id) {
             labels.push(label);
             nimbra_core::listing::sort_labels(labels);
+            self.merge_every_labels();
         }
     }
 
