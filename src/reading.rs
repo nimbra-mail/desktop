@@ -2289,6 +2289,21 @@ impl Nimbra {
             1..=3 => format!("to {}", recipients.join(", ")),
             n => format!("to {}, {} and {} more", recipients[0], recipients[1], n - 2),
         };
+        // Cut with "…" to the room its line has beside the arrow, when it was last drawn.
+        let summary_rooms = self.address_room.clone();
+        let summary_key = format!("{thread}/{index}/to");
+        let summary_shown = {
+            let summary = short(&summary, 90);
+            let arrow = if !header.from.address.is_empty() {
+                4. + 12.
+            } else {
+                0.
+            };
+            match summary_rooms.borrow().get(&summary_key) {
+                Some(room) => fit_meta(&summary, room - arrow, cx),
+                None => summary.to_string(),
+            }
+        };
         let person = |p: &mail::Person| {
             if p.name.is_empty() {
                 p.address.clone()
@@ -2431,6 +2446,7 @@ impl Nimbra {
                             .child(
                                 div()
                                     .id(("recipients", index))
+                                    .relative()
                                     .flex()
                                     .items_center()
                                     .gap(dp(4.))
@@ -2457,7 +2473,7 @@ impl Nimbra {
                                             .min_w(dp(0.))
                                             .overflow_hidden()
                                             .whitespace_nowrap()
-                                            .child(meta(short(&summary, 90), t.text3)),
+                                            .child(meta(summary_shown, t.text3)),
                                     )
                                     .when(has_details, |d| {
                                         d.child(icon(
@@ -2465,7 +2481,27 @@ impl Nimbra {
                                             12.,
                                             t.text3,
                                         ))
-                                    }),
+                                    })
+                                    // The line's whole width, as it was last drawn, for
+                                    // cutting the summary to fit with "…".
+                                    .child(
+                                        gpui::canvas(
+                                            move |bounds, window, _| {
+                                                let width = from_screen(bounds.size.width);
+                                                let old = summary_rooms
+                                                    .borrow_mut()
+                                                    .insert(summary_key, width);
+                                                if old.is_none_or(|old| (old - width).abs() > 0.5) {
+                                                    window.refresh();
+                                                }
+                                            },
+                                            |_, _, _, _| {},
+                                        )
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .size_full(),
+                                    ),
                             ),
                     )
                     // As close together as the toolbar's icons.
@@ -2687,7 +2723,8 @@ impl Nimbra {
         };
         let base = format!("{thread}/{index}");
         let mut serial = index * 1000;
-        let mut chip = |p: &mail::Person, cx: &mut Context<Self>| {
+        // `room` is the width of the chip's line, once known.
+        let mut chip = |p: &mail::Person, room: Option<f32>, cx: &mut Context<Self>| {
             serial += 1;
             let key = format!("{base}/{serial}");
             let done = copied(&key);
@@ -2697,6 +2734,37 @@ impl Nimbra {
             let hover = t.hover;
             let hover_key = key.clone();
             let copy_button = self.copy_button(t, &key, done, "Copied");
+            // The address cut with "…" to what the line leaves it: the chip's padding, the
+            // copy button while it shows, the name and "You" with their gaps.
+            let shown = match room {
+                Some(room) => {
+                    let copy = match (&copy_button, done) {
+                        (None, _) => 0.,
+                        (Some(_), true) => self
+                            .chip_sizes
+                            .borrow()
+                            .get(COPIED_KEY)
+                            .copied()
+                            .unwrap_or(COPIED_GUESS),
+                        (Some(_), false) => COPY_ROOM,
+                    };
+                    let name = if p.name.is_empty() {
+                        0.
+                    } else {
+                        text_width_in(&p.name, 12.5, crate::theme::SANS, FontWeight::MEDIUM, cx)
+                            + 6.
+                    };
+                    // `pill`: its padding, dot, gap and border around the word.
+                    let you = if mine {
+                        6. + 7. + 6. + 6. + 9. + 2. + text_width("You", 12., crate::theme::SANS, cx)
+                    } else {
+                        0.
+                    };
+                    let left = room - 2. * CHIP_PAD - copy - name - you - 1.;
+                    fit_text(&p.address, 12.5, left, cx)
+                }
+                None => p.address.clone(),
+            };
             // Its width without the copy button (what is in it and its padding), which a
             // click or a hover does not change, for breaking the lines.
             let sizes = self.chip_sizes.clone();
@@ -2740,7 +2808,7 @@ impl Nimbra {
                         .min_w(dp(0.))
                         .truncate()
                         .text_color(if p.name.is_empty() { t.text } else { t.text3 })
-                        .child(p.address.clone()),
+                        .child(shown),
                 )
                 .when(mine, |d| d.child(pill(t, "You", t.violet).flex_none()));
             let chip = div()
@@ -2792,8 +2860,9 @@ impl Nimbra {
         let sizes = self.chip_sizes.clone();
         let people =
             |list: &[mail::Person], field: &str, chip: &mut ChipFn, cx: &mut Context<Self>| {
-                let chips: Vec<_> = list.iter().map(|p| chip(p, cx)).collect();
                 let room_key = format!("{base}/{field}");
+                let room = sizes.borrow().get(&room_key).copied();
+                let chips: Vec<_> = list.iter().map(|p| chip(p, room, cx)).collect();
                 let lines = {
                     let known = sizes.borrow();
                     known.get(&room_key).copied().and_then(|room| {
@@ -3756,7 +3825,8 @@ const COPY_GAP: f32 = 6.;
 const CHIP_PAD: f32 = 7.;
 
 /// Makes a details chip for a person: its key and the chip.
-type ChipFn<'a> = dyn FnMut(&mail::Person, &mut Context<Nimbra>) -> (String, Stateful<Div>) + 'a;
+type ChipFn<'a> =
+    dyn FnMut(&mail::Person, Option<f32>, &mut Context<Nimbra>) -> (String, Stateful<Div>) + 'a;
 
 /// Where the width of a details chip's "Copied" is noted among `chip_sizes`, and what it
 /// is taken to be before it was ever shown (design points).
@@ -4033,7 +4103,13 @@ pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {
 
 /// The text, cut with "…" so that it fits `room` (12 pt, `meta`'s size).
 fn fit_meta(text: &str, room: f32, cx: &App) -> String {
-    let width = |s: &str| text_width(s, 12., crate::theme::SANS, cx);
+    fit_text(text, 12., room, cx)
+}
+
+/// The text at `size`, cut with "…" so that it fits `room`. GPUI's own truncation lays
+/// the text out before its box has a width and crops it, without the "…".
+fn fit_text(text: &str, size: f32, room: f32, cx: &App) -> String {
+    let width = |s: &str| text_width(s, size, crate::theme::SANS, cx);
     if width(text) <= room {
         return text.to_string();
     }
