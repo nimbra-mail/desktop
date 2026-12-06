@@ -6,6 +6,8 @@
 - **The loading list matches your layout.** With No split, the list's loading placeholder drew a reading pane beside it and always used Default rows, so everything moved when the mail arrived. It now spans the window and follows the list's density. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Every message in a conversation shows its time.** A message's header and folded line showed only "Yesterday", a weekday or a date for anything before today, so messages from the same day looked alike. They now show the time, with the weekday and date unless it is today, and the year for older mail. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **An open folder keeps its unread count.** Opening a folder of an IMAP account dropped its unread count in the sidebar to nothing. It now shows the folder's unread messages. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Gmail forwards show the forwarded message.** A forwarded email showed only the note above it; the message it forwards now shows too, with everything in it. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Every folder gets its unread count.** IMAP and JMAP accounts showed a count for only their first 8 folders in the sidebar. Every folder is counted now. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.32] - 2026-12-06
 
