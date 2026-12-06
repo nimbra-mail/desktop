@@ -259,7 +259,7 @@ fn see_all_words(
 }
 
 /// A count with thousands separated: 4120 is "4,120".
-fn thousands(n: usize) -> String {
+pub(super) fn thousands(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (k, ch) in digits.chars().enumerate() {

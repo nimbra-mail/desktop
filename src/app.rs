@@ -772,6 +772,9 @@ pub struct Nimbra {
     login_item: bool,
     /// Rows picked with ⌘-click, Shift-click or ⌘A, for actions on several threads.
     picked: std::collections::BTreeSet<usize>,
+    /// Select all with more of the mailbox still to load (`list::keep_selecting_all`): the
+    /// mailbox, and how many were picked last, so a pick made meanwhile ends it.
+    selecting_all: Option<(View, usize)>,
     /// How many rows each entry of the undo history covers (one, or a whole batch).
     history_groups: Vec<usize>,
     /// Threads snoozed or waiting for a reply, kept on this Mac.
@@ -1318,6 +1321,7 @@ impl Nimbra {
             print_events,
             login_item: false,
             picked: Default::default(),
+            selecting_all: None,
             history_groups: Vec::new(),
             snoozed: Vec::new(),
             snoozed_elsewhere: Vec::new(),
@@ -2641,11 +2645,14 @@ impl Nimbra {
         })
     }
 
-    /// The server's count of unread threads in one account's mailbox, where it has one (the
-    /// sidebar's numbers): none for All inboxes, Search and mailboxes without a count.
+    /// The server's count of unread threads in the mailbox, where it has one (the sidebar's
+    /// numbers; every account's summed under All inboxes and the like): none for Search and
+    /// mailboxes without a count.
     fn server_unread(&self, view: View) -> Option<u32> {
         if view.is_every() {
-            return None;
+            return self
+                .every_sum(view)
+                .and_then(|(sum, total)| (!total).then_some(sum));
         }
         let id = match view.base() {
             View::Inbox => return Some(self.inbox_unread()),
@@ -3467,14 +3474,19 @@ impl Nimbra {
         if self.more().is_some()
             && !self.loading_more
             && !(self.in_sections() && self.folded_away(list::Section::Rest))
-            && (!self.list_laid_out() || self.near_list_end() || self.next_page_coming())
+            && (!self.list_laid_out()
+                || self.near_list_end()
+                || self.next_page_coming()
+                || self.selecting_all.is_some())
         {
             // Decided once this frame is laid out: until then a list that has just arrived
             // has no height, and it would look as if its end were in view.
             let this = cx.weak_entity();
             window.on_next_frame(move |_, cx| {
                 this.update(cx, |this, cx| {
-                    if this.near_list_end() || this.next_page_coming() {
+                    // Select all picks each page as it lands, and asks for the next.
+                    let selecting = this.keep_selecting_all(cx);
+                    if selecting || this.near_list_end() || this.next_page_coming() {
                         this.load_more(cx);
                     }
                 })

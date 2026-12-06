@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Select all selects the whole mailbox.** ⌘A and Select all picked only the conversations loaded so far, a page or two of a large inbox, unless you scrolled all the way down first. Now the rest of the mailbox loads and is selected as it comes, and the count grows until every conversation is in, up to 2,000. Changing the selection or the mailbox stops it.
+- **The Unread count under All inboxes.** In every account's mailboxes together (All inboxes, Spam and the others), the number beside Unread counted only the conversations loaded so far and climbed as more loaded. It now shows the sidebar's count, every account's added up, from the start.
+
 ## [0.1.36] - 2026-12-06
 
 ### Changed

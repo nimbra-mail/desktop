@@ -44,6 +44,10 @@ pub(super) const SETTLE_SECONDS: f32 = 0.7;
 pub(super) const LIST_MIN: f32 = 300.;
 pub(super) const LIST_MAX: f32 = 720.;
 
+/// The most Select all picks: more than that is loaded and acted on one by one, which
+/// takes too long to be what was meant.
+pub(super) const SELECT_ALL_MOST: usize = 2000;
+
 impl Nimbra {
     /// Whether nothing on screen means Inbox Zero, rather than nothing in this mailbox.
     pub(super) fn is_zero(&self) -> bool {
@@ -217,13 +221,48 @@ impl Nimbra {
             .map(|d| self.last_actions(d, t, starred, cx))
     }
 
-    /// ⌘A: every listed thread is picked.
+    /// ⌘A: every thread of the mailbox is picked, not only those listed so far: the rest
+    /// of it loads page after page, each picked as it comes (`keep_selecting_all`), up to
+    /// `SELECT_ALL_MOST`.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
         let visible = self.visible();
         if visible.len() >= 2 {
-            self.picked = visible.into_iter().collect();
-            cx.notify();
+            self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
+        self.selecting_all = (self.more().is_some() && self.picked.len() < SELECT_ALL_MOST)
+            .then_some((self.mailbox, self.picked.len()));
+        cx.notify();
+    }
+
+    /// Select all, as pages of the mailbox land: picks what is listed now, and says whether
+    /// to load the next page. It ends when the whole mailbox is in (or as much as loads), at
+    /// `SELECT_ALL_MOST`, or when the mailbox or what is picked changed meanwhile.
+    pub(super) fn keep_selecting_all(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((view, picked)) = self.selecting_all else {
+            return false;
+        };
+        if view != self.mailbox || self.picked.len() != picked {
+            self.selecting_all = None;
+            return false;
+        }
+        let visible = self.visible();
+        if visible.len() >= 2 {
+            self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
+        }
+        let capped = self.picked.len() >= SELECT_ALL_MOST;
+        let more = self.more().is_some() && !capped;
+        self.selecting_all = more.then_some((view, self.picked.len()));
+        if capped {
+            self.notice = Some(
+                format!(
+                    "Selected the first {} conversations.",
+                    super::finder::thousands(SELECT_ALL_MOST)
+                )
+                .into(),
+            );
+        }
+        cx.notify();
+        more
     }
 
     /// Several threads picked, beside the list: the first few stacked as cards, and what can

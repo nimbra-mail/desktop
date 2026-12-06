@@ -163,6 +163,15 @@ impl Nimbra {
     /// the one shown's from `counts` and the others' from the last listing of every
     /// account's mailboxes (their inboxes from `account_unread`, kept up all the time).
     pub(super) fn every_count(&self, view: View) -> Option<String> {
+        self.every_sum(view)
+            .map(|(sum, _)| sum)
+            .filter(|sum| *sum > 0)
+            .map(|sum| sum.to_string())
+    }
+
+    /// `every_count` as a number, with whether it counts every thread (Drafts) rather than
+    /// the unread. None for a mailbox with no count.
+    pub(super) fn every_sum(&self, view: View) -> Option<(u32, bool)> {
         let (id, total) = nimbra_core::listing::count_of(view, None)?;
         let of = |counts: Option<&HashMap<String, (u32, u32)>>| {
             counts
@@ -181,7 +190,7 @@ impl Nimbra {
                 (false, false) => of(self.account_counts.get(&a.id)),
             })
             .sum();
-        (sum > 0).then(|| sum.to_string())
+        Some((sum, total))
     }
 
     /// Under All inboxes, or another of every account's mailboxes: the sidebar lists every
