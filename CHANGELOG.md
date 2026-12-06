@@ -8,6 +8,9 @@
 ### Fixed
 - **Mark done on hundreds of conversations no longer freezes Nimbra.** Picking many conversations (Select all on a full inbox, say) and marking them done, trashing or labelling them sent a request for each one all at once. They took every thread the app works with while they waited on the mail server, so mailboxes stopped opening and the window seemed stuck until Nimbra was force quit. They now go out a few at a time, in order, and the rest of the app keeps working meanwhile. Quitting before they are through keeps the rest for the next launch.
 - **The Unread count in a large mailbox.** The number beside Unread at the top of the list counted only the conversations loaded so far, so an inbox with hundreds unread could say 1. Until the whole mailbox is loaded, it now shows the same count as the sidebar.
+- **A Gmail account Gmail slows down recovers instead of looking frozen.** When Gmail asked Nimbra to slow down (an account over its quota, with another app on it, say), only part of Nimbra did, and refused requests were tried again at once, so the account could stay over its quota and look stuck for hours. Nimbra now pauses the account a moment, sends more slowly for a while and speeds back up once Gmail is calm. An account Gmail never slows down is as fast as before.
+- **Read and unread changes stick on more IMAP servers.** On some servers a message read in Nimbra turned unread again, and messages read in other apps never showed as read. Nimbra now checks every message's read state when the server's list of changes leaves one out. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **IMAP messages open at once while Nimbra checks for mail.** On an account with many folders, opening a message waited for the check for new mail to go through every folder, and could take seconds. It now opens on a second connection meanwhile. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.35] - 2026-12-06
 
