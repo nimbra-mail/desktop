@@ -1248,14 +1248,16 @@ impl Nimbra {
                 items
             }
             Menu::Label(_) => {
-                let mut items = vec![("tag", "Edit…".into(), t.text2)];
-                if self.nests_labels() {
-                    items.push(("tag", "New label inside…".into(), t.text2));
-                }
-                items.push(("trash", "Delete label…".into(), t.rose));
-                items
+                vec![
+                    ("tag", "Edit…".into(), t.text2),
+                    ("tag", "New label inside…".into(), t.text2),
+                    ("trash", "Delete label…".into(), t.rose),
+                ]
             }
-            Menu::EveryLabel(_) => vec![("trash", "Delete label…".into(), t.rose)],
+            Menu::EveryLabel(_) => vec![
+                ("tag", "Edit…".into(), t.text2),
+                ("trash", "Delete label…".into(), t.rose),
+            ],
             Menu::Mailbox(view) => {
                 let section = if matches!(
                     view,
@@ -1636,16 +1638,16 @@ impl Nimbra {
                     self.list_changed(cx);
                     return;
                 };
-                let inside = self.nests_labels();
                 if choice == 0 {
                     self.open_edit_label(now, cx);
-                } else if choice == 1 && inside {
+                } else if choice == 1 {
                     self.open_new_label_inside(now, cx);
                 } else {
                     self.confirm = Some(Ask::DeleteLabel(label.id, label.name));
                     cx.notify();
                 }
             }
+            (Menu::EveryLabel(index), 0) => self.open_edit_every_label(index, cx),
             (Menu::EveryLabel(index), _) => {
                 if let Some(label) = self.every_labels.get(index).cloned() {
                     self.ask_delete_every_label(label, cx);

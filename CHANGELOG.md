@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+- **Folders inside folders on every account.** IMAP, Microsoft and JMAP accounts now nest their folders as Gmail accounts nest labels: "New label inside…" makes one inside another, and Edit's "Nest under" moves one inside another folder or back to the top, with everything inside it. It works with each server's own way of writing folders inside folders, including servers that keep every folder inside the inbox.
+- **Edit a label in All inboxes.** A label in All inboxes' sidebar can now be renamed or moved: Edit changes it in every account that has a label by that name.
+
 ### Changed
 - **App Icon is for the Mac only.** On Windows and Linux, Settings › Appearance offered other app icons, but picking one changed nothing: the taskbar and the dock take the installed program's icon. It is no longer shown there.
 
