@@ -193,7 +193,11 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   }
   const BACK = ['ArrowLeft', 'ArrowUp'];
   const ON = ['ArrowRight', 'ArrowDown'];
-  const SCROLL = { Home: -Infinity, End: Infinity, PageUp: -0.9, PageDown: 0.9 };
+  // On a Mac, Home, End and the Page keys scroll the message and leave the cursor be, as in
+  // Mail and TextEdit (⌘← and ⌘↑ move it). Elsewhere they move the cursor (Ctrl with Home
+  // or End to the message's top or bottom): the web view does that by itself.
+  const MAC = __MAC__;
+  const SCROLL = MAC ? { Home: -Infinity, End: Infinity, PageUp: -0.9, PageDown: 0.9 } : {};
 
   // Where the link field opens under: the selection, or the cursor's line. A cursor on an
   // empty line (a new message, before anything is typed) has no box of its own, so the

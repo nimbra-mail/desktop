@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Home and End in a message on Windows and Linux.** In the message you write, Home and End now move to the start or end of the line, and Ctrl+Home or Ctrl+End to the top or bottom of the message; with Shift they select, and Page Up and Page Down move the cursor a page. Before, they only scrolled the message, as on a Mac. The Mac keeps its own keys: Home and End scroll, ⌘← and ⌘→ go to the line's start or end.
+
 ## [0.1.34] - 2026-12-06
 
 ### New

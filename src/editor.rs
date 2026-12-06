@@ -168,6 +168,14 @@ fn page(nonce: &str) -> String {
         .replace("__NONCE__", nonce)
         .replace("__REGULAR__", &STANDARD.encode(REGULAR))
         .replace("__BOLD__", &STANDARD.encode(BOLD))
+        .replace(
+            "__MAC__",
+            if cfg!(target_os = "macos") {
+                "true"
+            } else {
+                "false"
+            },
+        )
 }
 
 // The HTML part sent and a draft's signature: the engine's (both apps send the same).
@@ -489,6 +497,8 @@ mod tests {
         assert!(page.contains("default-src 'none'") && page.contains("img-src data:;"));
         assert_eq!(page.matches("<script").count(), 1);
         assert!(!page.contains("__"));
+        // Home and End scroll only on a Mac; elsewhere they move the cursor.
+        assert!(page.contains(&format!("const MAC = {};", cfg!(target_os = "macos"))));
     }
 
     #[test]
