@@ -14,7 +14,8 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 
 | Key | Action |
 | --- | --- |
-| `J` / `K` or `↓` / `↑` | Next / previous thread |
+| `J` / `K` or `↓` / `↑` | Next / previous thread (with **No split**, moves through the list without opening it) |
+| `↵` | With **No split**, open the thread in the list's place; `esc` goes back to the list |
 | `←` | Move the keys to the sidebar (a hidden sidebar comes in until you leave it); `↑` `↓` or `J` `K` walk its rows, `→` or `↵` opens one, `esc` goes back to the list |
 | `Home` / `End` (or `⌘↑` / `⌘↓`) | First / last thread, or sidebar row |
 | `X` | Pick or unpick the open thread |
