@@ -2299,16 +2299,23 @@ impl SettingsWindow {
             )
         });
         let pictures = self.profile_pictures(t, cx);
-        let icons = self.app_icons(t, cx);
-        vec![
+        // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
+        // Linux desktop's dock read the installed program's own.
+        let icons = cfg!(target_os = "macos")
+            .then(|| group(t, Some("App Icon"), vec![self.app_icons(t, cx)]));
+        [
             group(t, Some("Theme"), vec![tiles]),
             group(t, None, vec![zoom_row, size_row]),
-            group(t, Some("App Icon"), vec![icons]),
+        ]
+        .into_iter()
+        .chain(icons)
+        .chain([
             group(t, Some("Reading Pane"), vec![pane_tiles]),
             group(t, Some("Density"), vec![density_tiles]),
             group(t, None, lines_row.into_iter().chain([order_row]).collect()),
             group(t, Some("Profile Pictures"), pictures),
-        ]
+        ])
+        .collect()
     }
 
     /// Choices shown as small pictures of what each looks like (Settings › Appearance), an

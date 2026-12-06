@@ -51,6 +51,7 @@ editor; see "Building and testing on Linux" below.
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
 | One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
+| Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
 | Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, a tarball and a Flatpak manifest (`scripts/bundle-linux.sh`, `linux/`) |
 

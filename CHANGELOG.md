@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **App Icon is for the Mac only.** On Windows and Linux, Settings › Appearance offered other app icons, but picking one changed nothing: the taskbar and the dock take the installed program's icon. It is no longer shown there.
+
 ### Fixed
 - **The update notices end in "…".** In a narrow sidebar, "Nimbra … just updated" and the update card were cut off mid-letter; they now end in "…" where they run out of room.
 
