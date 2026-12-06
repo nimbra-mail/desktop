@@ -28,9 +28,8 @@ ICTOOL = Path(
 SIZE = 512
 # The icon itself, centred in SIZE: the margin every Dock icon has (824 of 1024).
 BODY = 412
-# Settings shows each at 64 pt: thumbs/<key>.png, made at that size on a 2x screen (the app
-# draws a picture shrunk a lot with jagged edges), the default's in both appearances too.
-THUMB, THUMB_BODY = 128, 103
+# Settings makes its thumbnails from these at the pixels it draws them at, so the default is
+# rendered here too, in both appearances (nimbra.png, nimbra-dark.png).
 
 # Background (top, bottom); glow orbs (colour, strength) violet, rose, amber places;
 # corona (inner, outer); disc; rim stops; flap; extras. None hides a layer.
@@ -199,9 +198,8 @@ def render(doc, out, size, body, rendition="Default"):
 def main():
     if not ICTOOL.exists():
         sys.exit(f"Icon Composer's ictool not found at {ICTOOL}")
-    (OUT / "thumbs").mkdir(exist_ok=True)
-    render(BASE, OUT / "thumbs/nimbra.png", THUMB, THUMB_BODY)
-    render(BASE, OUT / "thumbs/nimbra-dark.png", THUMB, THUMB_BODY, "Dark")
+    render(BASE, OUT / "nimbra.png", SIZE, BODY)
+    render(BASE, OUT / "nimbra-dark.png", SIZE, BODY, "Dark")
     for key, theme in THEMES.items():
         doc = OUT / f"{key}.icon"
         shutil.rmtree(doc, ignore_errors=True)
@@ -218,7 +216,6 @@ def main():
             (doc / "Assets" / name).write_text(svg)
         (doc / "icon.json").write_text(json.dumps(document(theme), indent=2) + "\n")
         render(doc, OUT / f"{key}.png", SIZE, BODY)
-        render(doc, OUT / "thumbs" / f"{key}.png", THUMB, THUMB_BODY)
         print(f"{key}: {OUT / f'{key}.png'}")
 
 

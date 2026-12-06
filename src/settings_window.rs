@@ -209,6 +209,10 @@ pub(super) struct SettingsWindow {
     /// The width a card's row has inside its padding, at the window's width now: what a
     /// segmented choice must fit in (beside its label), or it is drawn as a list field.
     room: f32,
+    /// The window's device pixels per screen point, for pictures made to its pixels.
+    scale: f32,
+    /// The app icons' thumbnails being made, for the appearance and pixels asked.
+    thumbs_making: Option<(bool, u32)>,
     /// Each list field's place in the window (left, bottom, width), by the choice's id.
     choice_anchors: std::cell::RefCell<HashMap<&'static str, ChoiceAnchor>>,
     /// The "Send new messages from" field's place in the window, as `sig_anchor`.
@@ -381,6 +385,8 @@ impl SettingsWindow {
             alias_error: None,
             alias_anchor: Default::default(),
             room: f32::MAX,
+            scale: 2.,
+            thumbs_making: None,
             choice_anchors: Default::default(),
             send_anchor: Default::default(),
             armed: None,
@@ -899,6 +905,7 @@ impl Render for SettingsWindow {
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
         let pane = from_screen(window.viewport_size().width) - 210.;
         self.room = pane.min(680.) - 2. * 40. - 2. * 1. - 2. * 16.;
+        self.scale = window.scale_factor();
         let content = match tab {
             Tab::General => self.general(&t, cx),
             Tab::Accounts => self.accounts(&t, cx),
@@ -2387,9 +2394,30 @@ impl SettingsWindow {
         const PER_ROW: usize = 6;
         const GAP: f32 = 12.;
         let name_width = ((self.room - GAP * (PER_ROW - 1) as f32) / PER_ROW as f32).max(24.);
+        // The thumbnails are made at the pixels they take, so none is drawn scaled.
+        let pixels = (crate::app_icon::THUMB * crate::ui::zoom() * self.scale).round() as u32;
+        let dark = t.dark;
+        let missing = crate::app_icon::CHOICES
+            .iter()
+            .any(|c| c.thumbnail(dark, pixels).is_none());
+        if missing && self.thumbs_making != Some((dark, pixels)) {
+            self.thumbs_making = Some((dark, pixels));
+            cx.spawn(async move |this, cx| {
+                cx.background_spawn(async move { crate::app_icon::make_thumbnails(dark, pixels) })
+                    .await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            })
+            .detach();
+        }
         let mut tile = |at: usize, choice: &'static crate::app_icon::Choice| {
             let on = choice.key == current;
-            let picture = gpui::img(choice.thumbnail(t.dark)).size(dp(crate::app_icon::THUMB));
+            // Its room stays empty for the moment its thumbnail is being made.
+            let picture = match choice.thumbnail(dark, pixels) {
+                Some(thumb) => gpui::img(thumb)
+                    .size(dp(crate::app_icon::THUMB))
+                    .into_any_element(),
+                None => div().size(dp(crate::app_icon::THUMB)).into_any_element(),
+            };
             let hover = t.hover;
             div()
                 .id(("app-icon", at))

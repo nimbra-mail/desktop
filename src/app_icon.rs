@@ -10,15 +10,14 @@
 
 use std::cell::Cell;
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
-/// An icon to choose: its key (kept in `app-icon.json`), its name, its picture for the
-/// Dock (none for the default, the bundle's own) and the one Settings shows.
+/// An icon to choose: its key (kept in `app-icon.json`), its name and its picture for the
+/// Dock (none for the default, the bundle's own), which Settings shows too.
 pub struct Choice {
     pub key: &'static str,
     pub name: &'static str,
     png: Option<&'static [u8]>,
-    thumb: &'static [u8],
 }
 
 macro_rules! alternate {
@@ -31,7 +30,6 @@ macro_rules! alternate {
                 $key,
                 ".png"
             ))),
-            thumb: include_bytes!(concat!("../assets/app-icons/thumbs/", $key, ".png")),
         }
     };
 }
@@ -42,7 +40,6 @@ pub const CHOICES: [Choice; 12] = [
         key: DEFAULT,
         name: "Nimbra",
         png: None,
-        thumb: include_bytes!("../assets/app-icons/thumbs/nimbra.png"),
     },
     alternate!("daybreak", "Daybreak"),
     alternate!("borealis", "Borealis"),
@@ -59,30 +56,72 @@ pub const CHOICES: [Choice; 12] = [
 
 pub const DEFAULT: &str = "nimbra";
 
-/// The size Settings shows an icon at, in points: its thumbnail is made for it at 2x, so
-/// it is never shrunk (a picture shrunk a lot is drawn with jagged edges).
+/// The size Settings shows an icon at, in points.
 pub const THUMB: f32 = 64.;
 
-/// The thumbnails, made once; the default's dark one after them.
-static THUMBS: LazyLock<Vec<Arc<gpui::Image>>> = LazyLock::new(|| {
-    CHOICES
-        .iter()
-        .map(|choice| crate::ui::png(choice.thumb))
-        .chain(std::iter::once(crate::ui::png(include_bytes!(
-            "../assets/app-icons/thumbs/nimbra-dark.png"
-        ))))
-        .collect()
-});
+/// The default icon in each appearance, as the alternates are made (`scripts/app-icons.py`).
+const DEFAULT_LIGHT: &[u8] = include_bytes!("../assets/app-icons/nimbra.png");
+const DEFAULT_DARK: &[u8] = include_bytes!("../assets/app-icons/nimbra-dark.png");
+
+/// Thumbnails by icon, appearance (the default's) and pixels.
+type Thumbs = std::collections::HashMap<(&'static str, bool, u32), Arc<gpui::Image>>;
+
+/// Thumbnails made so far (`make_thumbnails`).
+static THUMBS: LazyLock<Mutex<Thumbs>> = LazyLock::new(Default::default);
 
 impl Choice {
-    /// What Settings shows: the default in the appearance in use (`dark`), as the Dock does.
-    pub fn thumbnail(&self, dark: bool) -> Arc<gpui::Image> {
-        if self.png.is_none() && dark {
-            return THUMBS[CHOICES.len()].clone();
-        }
-        let at = CHOICES.iter().position(|c| c.key == self.key).unwrap_or(0);
-        THUMBS[at].clone()
+    /// What Settings shows, `pixels` wide: the default in the appearance in use (`dark`), as
+    /// the Dock does. `None` until `make_thumbnails` has made it.
+    pub fn thumbnail(&self, dark: bool, pixels: u32) -> Option<Arc<gpui::Image>> {
+        let thumbs = THUMBS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        thumbs.get(&self.thumb_key(dark, pixels)).cloned()
     }
+
+    fn thumb_key(&self, dark: bool, pixels: u32) -> (&'static str, bool, u32) {
+        (self.key, dark && self.png.is_none(), pixels.clamp(16, 512))
+    }
+}
+
+/// Makes every icon's thumbnail `pixels` wide that isn't made yet, from its 512 px picture
+/// at exactly the pixels it is drawn at: the GPU draws a picture shrunk or grown with jagged
+/// or soft edges. Blocking (a few tens of milliseconds): call it off the main thread.
+pub fn make_thumbnails(dark: bool, pixels: u32) {
+    for choice in &CHOICES {
+        let key = choice.thumb_key(dark, pixels);
+        let made = THUMBS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(&key);
+        if made {
+            continue;
+        }
+        let source = match choice.png {
+            Some(png) => png,
+            None if key.1 => DEFAULT_DARK,
+            None => DEFAULT_LIGHT,
+        };
+        let image = Arc::new(gpui::Image::from_bytes(
+            gpui::ImageFormat::Png,
+            shrunk(source, key.2).unwrap_or_else(|| source.to_vec()),
+        ));
+        THUMBS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, image);
+    }
+}
+
+/// `png` as a PNG `pixels` wide, smoothed (Lanczos), or `None` if it can't be read.
+fn shrunk(png: &[u8], pixels: u32) -> Option<Vec<u8>> {
+    let picture = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?;
+    let small = picture.resize_exact(pixels, pixels, image::imageops::FilterType::Lanczos3);
+    let mut out = Vec::new();
+    small
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .ok()?;
+    Some(out)
 }
 
 thread_local! {
@@ -253,6 +292,21 @@ mod tests {
         assert_eq!(CHOICES[0].key, DEFAULT);
         assert!(CHOICES[0].png.is_none());
         assert!(CHOICES[1..].iter().all(|c| c.png.is_some()));
+    }
+
+    #[test]
+    fn thumbnails_are_made_at_the_pixels_they_are_drawn_at() {
+        for source in CHOICES
+            .iter()
+            .filter_map(|c| c.png)
+            .chain([DEFAULT_LIGHT, DEFAULT_DARK])
+        {
+            for pixels in [58, 64, 128, 160] {
+                let png = shrunk(source, pixels).unwrap();
+                let made = image::load_from_memory(&png).unwrap();
+                assert_eq!((made.width(), made.height()), (pixels, pixels));
+            }
+        }
     }
 
     #[test]

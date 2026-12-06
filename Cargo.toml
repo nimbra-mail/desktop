@@ -18,7 +18,7 @@ getrandom = "0.2"
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
 # when they arrive (`pictures::on_white`).
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png"] }
 # GPUI's log, printed with NIMBRA_LOG set (`src/logging.rs`).
 log = "0.4"
 raw-window-handle = "0.6"

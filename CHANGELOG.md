@@ -7,6 +7,7 @@
 
 ### Fixed
 - **The update notices end in "…".** In a narrow sidebar, "Nimbra … just updated" and the update card were cut off mid-letter; they now end in "…" where they run out of room.
+- **Sharp app icons in Settings.** The icons in Settings › Appearance looked jagged on a standard-resolution display and soft at a larger interface size. Each is now made at the exact pixels it is drawn at.
 
 ## [0.1.33] - 2026-12-06
 
