@@ -662,10 +662,12 @@ pub struct Nimbra {
     /// This run is the first of a new version: the sidebar links to its release notes
     /// until dismissed.
     just_updated: Option<String>,
-    /// The first load was refused for now (a rate limit): quiet tries so far, and when
-    /// the first and the last of them were (`first_sync.rs`).
+    /// The first load was refused for now (a rate limit) or took too long: quiet tries so
+    /// far, when the first and the last of them were, and whether the last took too long
+    /// (`first_sync.rs`).
     busy_tries: u32,
     busy_since: Option<(std::time::Instant, std::time::Instant)>,
+    busy_slow: bool,
     /// An account just added whose mail is coming down for the first time: the sidebar
     /// says so until it is done or dismissed.
     first_sync: Option<String>,
@@ -1276,6 +1278,7 @@ impl Nimbra {
             just_updated: None,
             busy_tries: 0,
             busy_since: None,
+            busy_slow: false,
             first_sync: None,
             unlisted_tries: 0,
             unlisted_waiting: false,
@@ -2576,7 +2579,8 @@ impl Nimbra {
             } else {
                 "Your Google sign-in expired. Connect again to continue.".into()
             });
-        // A rate limit before anything loaded: keep loading, and try again by itself.
+        // A rate limit, or a server slow to answer, before anything loaded: keep loading,
+        // and try again by itself.
         } else if self.wait_out_busy(&error, cx) {
             return;
         // An error is no reason to hide a mailbox known to be empty.

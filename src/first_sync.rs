@@ -3,7 +3,10 @@
 //!
 //! A rate limit is not a failure: the first load keeps its loading screen and tries again
 //! by itself, waiting longer each time (`busy_wait`). After a while the screen says why
-//! (`BUSY_NOTE_AFTER`). Only other errors show "Something went wrong".
+//! (`BUSY_NOTE_AFTER`). A first load that took too long (`checking::TooSlow`: a large
+//! IMAP account indexing its folders, say) is tried again the same way, for up to
+//! `SLOW_GIVE_UP`; what it did so far is kept, so each try gets further. Only other errors
+//! show "Something went wrong".
 //!
 //! An account just added gets the card at the bottom of the window that an update shows,
 //! with its bar, while its mail comes down for the first time (`first_sync_pill`), until
@@ -18,6 +21,8 @@ const BUSY_LONGEST: Duration = Duration::from_secs(60);
 const BUSY_NOTE_AFTER: Duration = Duration::from_secs(15);
 /// A rate limit this long after the last one starts the count again.
 const BUSY_FORGOTTEN: Duration = Duration::from_secs(5 * 60);
+/// A server still too slow to answer after this long: the first load says it failed.
+const SLOW_GIVE_UP: Duration = Duration::from_secs(20 * 60);
 /// How often the first-sync card's count is read again.
 const FIRST_SYNC_TICK: Duration = Duration::from_secs(2);
 
@@ -28,14 +33,31 @@ pub(super) fn busy_wait(tries: u32) -> Duration {
     doubled.min(BUSY_LONGEST)
 }
 
+/// A server slow to answer has held the first load (tries since `since`, the last at
+/// `last`) for `SLOW_GIVE_UP`: time to say so.
+fn slow_too_long(
+    busy_since: Option<(std::time::Instant, std::time::Instant)>,
+    now: std::time::Instant,
+) -> bool {
+    busy_since.is_some_and(|(since, last)| {
+        now.duration_since(last) <= BUSY_FORGOTTEN && now.duration_since(since) >= SLOW_GIVE_UP
+    })
+}
+
 impl Nimbra {
-    /// The first load was refused for now (a rate limit): the loading screen stays, and it
-    /// is tried again by itself in a while. Returns false when it is not that case.
+    /// The first load was refused for now (a rate limit) or took too long: the loading
+    /// screen stays, and it is tried again by itself in a while. Returns false when it is
+    /// not that case.
     pub(super) fn wait_out_busy(&mut self, error: &anyhow::Error, cx: &mut Context<Self>) -> bool {
-        if !kept::is_busy(error) || !self.mails.is_empty() || self.status == Status::Ready {
+        let slow = error.is::<crate::checking::TooSlow>();
+        if !(kept::is_busy(error) || slow) || !self.mails.is_empty() || self.status == Status::Ready
+        {
             return false;
         }
         let now = std::time::Instant::now();
+        if slow && slow_too_long(self.busy_since, now) {
+            return false;
+        }
         if self
             .busy_since
             .is_none_or(|(_, last)| now.duration_since(last) > BUSY_FORGOTTEN)
@@ -47,12 +69,15 @@ impl Nimbra {
             *last = now;
         }
         self.busy_tries += 1;
+        self.busy_slow = slow;
         self.status = Status::Loading;
         let wait = busy_wait(self.busy_tries);
-        eprintln!(
-            "nimbra: the mail service asked to slow down; trying again in {} s",
-            wait.as_secs()
-        );
+        let why = if slow {
+            "the mail server took too long to answer"
+        } else {
+            "the mail service asked to slow down"
+        };
+        eprintln!("nimbra: {why}; trying again in {} s", wait.as_secs());
         let generation = self.account_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -72,8 +97,14 @@ impl Nimbra {
     pub(super) fn busy_note(&self) -> Option<&'static str> {
         let (since, _) = self.busy_since?;
         (self.status == Status::Loading && since.elapsed() >= BUSY_NOTE_AFTER).then_some(
-            "The mail service asked Nimbra to slow down for a moment. It keeps trying by \
-             itself; nothing is needed from you.",
+            if self.busy_slow {
+                "The mail server is taking a while to answer: a large mailbox can take some \
+                 minutes the first time. Nimbra keeps trying by itself; nothing is needed \
+                 from you."
+            } else {
+                "The mail service asked Nimbra to slow down for a moment. It keeps trying by \
+                 itself; nothing is needed from you."
+            },
         )
     }
 
@@ -222,6 +253,19 @@ impl Nimbra {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_server_is_waited_for_up_to_twenty_minutes() {
+        let start = std::time::Instant::now();
+        let at = |secs: u64| start + Duration::from_secs(secs);
+        assert!(!slow_too_long(None, at(0)));
+        // Tried for 19 minutes, the last a minute ago: keep trying.
+        assert!(!slow_too_long(Some((at(0), at(18 * 60))), at(19 * 60)));
+        // Twenty minutes: give up.
+        assert!(slow_too_long(Some((at(0), at(19 * 60))), at(20 * 60)));
+        // The last try long ago: a new wait, not the old one's end.
+        assert!(!slow_too_long(Some((at(0), at(60))), at(20 * 60)));
+    }
 
     #[test]
     fn the_first_load_waits_longer_each_time_up_to_a_minute() {
