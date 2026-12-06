@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **The update notices end in "…".** In a narrow sidebar, "Nimbra … just updated" and the update card were cut off mid-letter; they now end in "…" where they run out of room.
+
 ## [0.1.33] - 2026-12-06
 
 ### Fixed

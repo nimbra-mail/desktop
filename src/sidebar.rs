@@ -1423,6 +1423,22 @@ impl Nimbra {
             .or_else(|| self.update_available.clone())
             .map(|version| {
                 let hover = t.selected;
+                let action = if ready { "Restart" } else { "Update" };
+                let message = if ready {
+                    format!("Nimbra {version} is ready")
+                } else {
+                    format!("Nimbra {version} is available")
+                };
+                // The sidebar less the footer's and the card's padding and border, the dot,
+                // the gaps and the action.
+                let room = self.side_w()
+                    - 2. * 12.
+                    - 2.
+                    - 2. * 10.
+                    - 7.
+                    - 2. * 8.
+                    - text_width_in(action, 12.5, crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+                    - 1.;
                 div()
                     .id("update-ready")
                     .flex()
@@ -1454,25 +1470,30 @@ impl Nimbra {
                         }
                     }))
                     .child(div().size(dp(7.)).rounded_full().bg(t.mint))
-                    .child(div().flex_1().min_w(dp(0.)).child(one_line(meta(
-                        if ready {
-                            format!("Nimbra {version} is ready")
-                        } else {
-                            format!("Nimbra {version} is available")
-                        },
-                        t.text2,
-                    ))))
                     .child(
                         div()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .child(one_line(meta(fit_at(&message, room, 12., cx), t.text2))),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
                             .text_size(dp(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.text)
-                            .child(if ready { "Restart" } else { "Update" }),
+                            .child(action),
                     )
             });
         // The first run after an update: one click reads what is new, or the X dismisses it.
         let updated = self.just_updated.clone().map(|version| {
             let (hover, close_hover) = (t.selected, t.hover);
+            // The sidebar less the footer's and the card's padding and border, the dot, the
+            // gaps and the X.
+            let room = self.side_w() - 2. * 12. - 2. - 10. - 9. - 7. - 2. * 8. - 22. - 1.;
+            let changelog = fit_by("Read the changelog", room, |s| {
+                text_width_in(s, 12.5, crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+            });
             div()
                 .id("just-updated")
                 .flex()
@@ -1497,7 +1518,7 @@ impl Nimbra {
                         .flex_1()
                         .min_w(dp(0.))
                         .child(one_line(meta(
-                            format!("Nimbra {version} just updated"),
+                            fit_at(&format!("Nimbra {version} just updated"), room, 12., cx),
                             t.text2,
                         )))
                         .child(one_line(
@@ -1505,7 +1526,7 @@ impl Nimbra {
                                 .text_size(dp(12.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.text)
-                                .child("Read the changelog"),
+                                .child(changelog),
                         )),
                 )
                 .child(
