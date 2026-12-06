@@ -959,7 +959,8 @@ impl Nimbra {
                 // Done is done: nothing there waits for you, so no count.
                 View::Done => ("done", None),
                 View::AllMail => ("archive", None),
-                View::Spam => ("ban", None),
+                // Its unread: a real message caught there is seen.
+                View::Spam => ("ban", unread_in("SPAM")),
                 View::Trash => ("trash", None),
                 _ => ("inbox", None),
             }

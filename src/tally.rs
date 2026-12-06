@@ -9,7 +9,7 @@ use crate::data::Mail;
 use crate::mail::Change;
 
 /// The sidebar counts of one account, by label id: (unread threads in the inbox that carry
-/// the label, every thread for Drafts).
+/// the label, every thread for Drafts; Spam's unread threads, which are never in the inbox).
 pub type Counts = HashMap<String, (u32, u32)>;
 
 /// When each account's counts were last changed here, so that an answer to a count asked
@@ -53,13 +53,14 @@ pub fn moves(
     change: Change,
 ) -> Vec<(String, i32, i32)> {
     let draft = labels.iter().any(|l| l == "DRAFT");
+    let spam = labels.iter().any(|l| l == "SPAM");
     let mut moves = Vec::new();
     // Every unread count is of the inbox, so a thread counts in its inbox and each of its
     // labels only while it is both unread and there.
     let unread_in = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
         moves.push(("INBOX".to_string(), delta, 0));
         for label in labels {
-            if !matches!(label.as_str(), "INBOX" | "UNREAD" | "DRAFT") {
+            if !matches!(label.as_str(), "INBOX" | "UNREAD" | "DRAFT" | "SPAM") {
                 moves.push((label.clone(), delta, 0));
             }
         }
@@ -79,6 +80,18 @@ pub fn moves(
         }
         Change::MarkRead if unread && inbox => unread_in(-1, &mut moves),
         Change::MarkUnread if !unread && inbox => unread_in(1, &mut moves),
+        _ => {}
+    }
+    // Spam counts its unread threads: one goes in or out with Spam and Not spam (or Trash,
+    // or Archive, from there), and is read or unread there.
+    let spam_unread = |delta: i32| ("SPAM".to_string(), delta, 0);
+    match change {
+        Change::Spam if unread && !spam => moves.push(spam_unread(1)),
+        Change::NotSpam | Change::Trash | Change::Archive if unread && spam => {
+            moves.push(spam_unread(-1))
+        }
+        Change::MarkRead if unread && spam => moves.push(spam_unread(-1)),
+        Change::MarkUnread if !unread && spam => moves.push(spam_unread(1)),
         _ => {}
     }
     // Drafts counts every thread: in Trash or Spam it is not there.
@@ -198,6 +211,39 @@ mod tests {
             shift(&mut counts, label, *u, *t);
         }
         assert_eq!(counts["DRAFT"], (0, 1));
+    }
+
+    #[test]
+    fn spam_counts_its_unread_threads_in_and_out() {
+        let inbox = labels(&["INBOX", "UNREAD", "Label_7"]);
+        let spam = labels(&["SPAM", "UNREAD"]);
+        let has = |moves: &[(String, i32, i32)], want: (&str, i32)| {
+            moves.iter().any(|(l, u, _)| l == want.0 && *u == want.1)
+        };
+        // Marked spam from the inbox: out of the inbox and its labels, into Spam.
+        let out = moves(&inbox, true, true, Change::Spam);
+        assert!(has(&out, ("INBOX", -1)) && has(&out, ("Label_7", -1)));
+        assert!(has(&out, ("SPAM", 1)));
+        // A read one moves nothing in Spam.
+        assert!(!has(&moves(&inbox, false, true, Change::Spam), ("SPAM", 1)));
+        // Not spam, deleted or archived from there, read or unread there.
+        for change in [
+            Change::NotSpam,
+            Change::Trash,
+            Change::Archive,
+            Change::MarkRead,
+        ] {
+            assert_eq!(
+                moves(&spam, true, false, change),
+                [("SPAM".to_string(), -1, 0)]
+            );
+        }
+        assert_eq!(
+            moves(&spam, false, false, Change::MarkUnread),
+            [("SPAM".to_string(), 1, 0)]
+        );
+        // Starring there changes no count.
+        assert!(moves(&spam, true, false, Change::Star).is_empty());
     }
 
     #[test]

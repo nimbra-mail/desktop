@@ -838,9 +838,12 @@ impl Nimbra {
         let inbox = mail.labels.iter().any(|l| l == "INBOX")
             || (mail.labels.is_empty() && inbox_like(self.mailbox));
         let mut labels = mail.labels.clone();
-        // Every row in Drafts is a draft, whatever its labels say.
+        // Every row in Drafts is a draft, whatever its labels say; every row in Spam is spam.
         if self.mailbox.base() == View::Drafts && !labels.iter().any(|l| l == "DRAFT") {
             labels.push("DRAFT".into());
+        }
+        if self.mailbox.base() == View::Spam && !labels.iter().any(|l| l == "SPAM") {
+            labels.push("SPAM".into());
         }
         let moves = crate::tally::moves(&labels, mail.unread, inbox, change);
         let account = self.account_of(mail).to_string();
