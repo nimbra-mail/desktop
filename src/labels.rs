@@ -1457,7 +1457,9 @@ impl Nimbra {
             self.pending.add(View::Label(position), &account, &now);
         }
         let working = self.writes.begin();
+        let turn = self.turns.wait();
         cx.spawn(async move |this, cx| {
+            let turn = turn.await;
             let result = cx
                 .background_executor()
                 .spawn(async move {
@@ -1465,6 +1467,7 @@ impl Nimbra {
                     client.add_label(&id, &label_id)
                 })
                 .await;
+            drop(turn);
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     if let Some(name) = labelled {

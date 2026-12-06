@@ -2902,7 +2902,10 @@ impl Nimbra {
         }
         let step = self.steps.start(account.clone(), id.clone(), change);
         let working = self.writes.begin();
+        // In line now, behind the changes made before it (`turns.rs`).
+        let turn = self.turns.wait();
         cx.spawn(async move |this, cx| {
+            let turn = turn.await;
             let result = cx
                 .background_executor()
                 .spawn(async move {
@@ -2910,6 +2913,7 @@ impl Nimbra {
                     step.run(&*client)
                 })
                 .await;
+            drop(turn);
             this.update(cx, |this, cx| {
                 let settled = this.steps.settle(&account, &id);
                 // A count asked for while it was on its way may not have it yet.

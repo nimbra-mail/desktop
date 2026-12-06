@@ -1054,7 +1054,7 @@ impl Nimbra {
     }
 
     fn list(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let unread = self.unread_listed();
+        let unread = self.unread_shown();
         let slots = self.list_slots(&self.visible());
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a

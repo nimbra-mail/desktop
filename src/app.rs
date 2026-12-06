@@ -635,6 +635,8 @@ pub struct Nimbra {
     homeless: HashMap<String, Vec<(String, mail::Change)>>,
     /// Changes to threads, until they are settled.
     steps: Steps,
+    /// Requests about one thread each go out a few at a time (`turns.rs`).
+    turns: crate::turns::Turns,
     /// The last notice about mail that was or was not kept or sent: a list arriving does
     /// not take it away, as it does a stale error.
     must_show: Option<SharedString>,
@@ -1265,6 +1267,7 @@ impl Nimbra {
             stranded: Vec::new(),
             homeless: HashMap::new(),
             steps: Steps::default(),
+            turns: crate::turns::Turns::default(),
             must_show: None,
             saves: Underway::default(),
             writes: Underway::default(),
@@ -2626,6 +2629,35 @@ impl Nimbra {
         (0..self.mails.len())
             .filter(|&i| self.mails[i].unread && self.shows(i, &query))
             .count()
+    }
+
+    /// The Unread filter's number: the unread listed, or while more of the mailbox is still
+    /// to load, the server's count for it, as the sidebar shows (only a page or two is
+    /// listed at first, and the unread can be further down). Never fewer than are listed.
+    pub(super) fn unread_shown(&self) -> usize {
+        let whole = self.is_demo() || self.more().is_none();
+        unread_to_show(self.unread_listed(), whole, || {
+            self.server_unread(self.mailbox)
+        })
+    }
+
+    /// The server's count of unread threads in one account's mailbox, where it has one (the
+    /// sidebar's numbers): none for All inboxes, Search and mailboxes without a count.
+    fn server_unread(&self, view: View) -> Option<u32> {
+        if view.is_every() {
+            return None;
+        }
+        let id = match view.base() {
+            View::Inbox => return Some(self.inbox_unread()),
+            View::Primary => "CATEGORY_PERSONAL",
+            View::Updates => "CATEGORY_UPDATES",
+            View::Promotions => "CATEGORY_PROMOTIONS",
+            View::Social => "CATEGORY_SOCIAL",
+            View::Spam => "SPAM",
+            View::Label(index) => return self.counts.get(&self.labels.get(index)?.id).map(|c| c.0),
+            _ => return None,
+        };
+        self.counts.get(id).map(|(unread, _)| *unread)
     }
 
     /// Whether any thread is listed, without collecting them.
@@ -4110,5 +4142,31 @@ mod header_tests {
         // At the default width there is room for all of it.
         let full = HeaderFit::new(452. - 1. - LIST_LEFT - LIST_RIGHT, 131., Some(126.));
         assert_eq!((full.words, full.compose), (true, ComposeLook::Keyed));
+    }
+}
+
+/// The Unread filter's number (`Nimbra::unread_shown`): the unread `listed` when the whole
+/// mailbox is, else the server's count for it, and never fewer than are listed.
+fn unread_to_show(listed: usize, whole: bool, server: impl FnOnce() -> Option<u32>) -> usize {
+    if whole {
+        return listed;
+    }
+    server().map_or(listed, |unread| listed.max(unread as usize))
+}
+
+#[cfg(test)]
+mod unread_tests {
+    use super::unread_to_show;
+
+    #[test]
+    fn the_unread_filter_counts_what_the_server_has_until_all_is_listed() {
+        // A big inbox: one unread in the first pages, 244 on the server.
+        assert_eq!(unread_to_show(1, false, || Some(244)), 244);
+        // All listed: what is listed is the count.
+        assert_eq!(unread_to_show(3, true, || panic!("not asked")), 3);
+        // Never fewer than are listed (a count from before new mail came in).
+        assert_eq!(unread_to_show(5, false, || Some(2)), 5);
+        // No count for the mailbox: what is listed.
+        assert_eq!(unread_to_show(4, false, || None), 4);
     }
 }

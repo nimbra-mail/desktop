@@ -56,6 +56,7 @@ mod taskbar;
 mod theme;
 mod toast;
 mod tooltip;
+mod turns;
 mod ui;
 mod update;
 mod usage;

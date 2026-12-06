@@ -5,6 +5,10 @@
 ### Changed
 - **Nimbra runs on macOS 13 and newer.** It said it needed macOS 26; it runs on macOS 13 Ventura, 14 Sonoma and 15 Sequoia too, tried on 13 and 15 (opening the download, the mailbox, a message, writing one and Settings).
 
+### Fixed
+- **Mark done on hundreds of conversations no longer freezes Nimbra.** Picking many conversations (Select all on a full inbox, say) and marking them done, trashing or labelling them sent a request for each one all at once. They took every thread the app works with while they waited on the mail server, so mailboxes stopped opening and the window seemed stuck until Nimbra was force quit. They now go out a few at a time, in order, and the rest of the app keeps working meanwhile. Quitting before they are through keeps the rest for the next launch.
+- **The Unread count in a large mailbox.** The number beside Unread at the top of the list counted only the conversations loaded so far, so an inbox with hundreds unread could say 1. Until the whole mailbox is loaded, it now shows the same count as the sidebar.
+
 ## [0.1.35] - 2026-12-06
 
 ### New
