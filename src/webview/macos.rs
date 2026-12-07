@@ -49,7 +49,7 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
 }
 
 /// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Tiff;
+pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
 pub struct HtmlView {
     view: WebView,

@@ -35,7 +35,7 @@ use wry::{Rect, WebView, WebViewBuilder, WebViewExtWindows as _};
 use super::{Bounds, anchor_for, dark_script, document_with, head, mark, visible_part};
 
 /// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Png;
+pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
 /// The tallest the view is made (points): taller emails are shown through it, scrolled.
 /// As tall as `mail_views` takes pictures of, so a picture is always of the whole email.

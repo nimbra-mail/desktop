@@ -20,8 +20,9 @@ getrandom = "0.2"
 # Wayland session), where WebKitGTK can be embedded in its window (`src/webview/linux.rs`).
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
-# when they arrive (`pictures::on_white`).
-image = { version = "0.25", default-features = false, features = ["png"] }
+# when they arrive (`pictures::on_white`), and an email's picture is read once, off the
+# main thread (`mail_views::picture`; TIFF on macOS).
+image = { version = "0.25", default-features = false, features = ["png", "tiff"] }
 # GPUI's log, printed with NIMBRA_LOG set (`src/logging.rs`).
 log = "0.4"
 raw-window-handle = "0.6"

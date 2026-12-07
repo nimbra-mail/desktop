@@ -5,7 +5,7 @@
 pub struct HtmlView;
 
 /// What `snapshot` answers in (it never does).
-pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Png;
+pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
 impl HtmlView {
     pub fn show(&self, _body: &str, _images: bool, _account: Option<&str>) {}

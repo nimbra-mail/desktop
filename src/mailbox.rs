@@ -311,7 +311,7 @@ impl Nimbra {
         self.undo_in_place = None;
         self.selected = 0;
         if found {
-            self.status = Status::Ready;
+            self.loaded();
             // A thread asked for (from a notification) that this list already has.
             if let Some(wanted) = self.open_when_listed.clone()
                 && self.open_listed(&wanted.account, &wanted.id, cx)
@@ -542,7 +542,7 @@ impl Nimbra {
         }
         // Whatever the answer, rows that are already here are not hidden behind the skeleton.
         if self.status == Status::Loading && !self.mails.is_empty() {
-            self.status = Status::Ready;
+            self.loaded();
         }
         cx.notify();
         true
@@ -1056,7 +1056,7 @@ impl Nimbra {
                     this.done = vec![false; mails.len()];
                     this.mails = mails;
                     this.selected = 0;
-                    this.status = Status::Ready;
+                    this.loaded();
                     this.load_selected(cx);
                 }
                 // Bring it up to date: only what changed, when the store knows from where.

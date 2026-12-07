@@ -36,7 +36,20 @@ impl Nimbra {
             Status::Ready => "loaded".into(),
             Status::Failed(why) => format!("failed ({why})"),
         };
-        out.push_str(&format!("Mailbox shown: {shown}"));
+        // Which mailbox, never a label's name (only its place in the list).
+        let whose = if self.mailbox.is_every() {
+            ", every account's"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "Made at {} (the log's times are this computer's too)\n",
+            chrono::Local::now().format("%H:%M:%S")
+        ));
+        out.push_str(&format!(
+            "Mailbox shown: {:?}{whose}, {shown}",
+            self.mailbox.base()
+        ));
         if let Some((since, last)) = self.busy_since {
             out.push_str(&format!(
                 "; waited on the server {} times, first {} s ago, last {} s ago",

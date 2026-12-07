@@ -9,8 +9,10 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use gpui::RenderImage;
 
 use crate::webview::HtmlView;
 
@@ -58,8 +60,8 @@ pub enum Event {
     Loaded(u64),
     /// How tall that view's email is, in points.
     Height(u64, f32),
-    /// A picture of that view's email (TIFF), at the width and height it was taken at.
-    Snapshot(u64, Option<Vec<u8>>, f32, f32),
+    /// A picture of that view's email, read, at the width and height it was taken at.
+    Snapshot(u64, Option<Arc<RenderImage>>, f32, f32),
     /// The process drawing that view's page has gone: it is blank until made again.
     Ended(u64),
     /// The reader asked for that view's email again (`Slot::retry`).
@@ -68,7 +70,7 @@ pub enum Event {
 
 /// A picture of an email as drawn, and the size it was drawn at (`Slot::snapshot`).
 struct Snapshot {
-    image: std::sync::Arc<gpui::Image>,
+    image: Arc<RenderImage>,
     width: f32,
     height: f32,
 }
@@ -102,6 +104,9 @@ pub struct Slot {
     snapping: Cell<bool>,
     /// The picture the app draws in its place while things move (`take_snapshots`).
     snapshot: std::cell::RefCell<Option<Snapshot>>,
+    /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
+    /// is told to drop it (`MailViews::sync`).
+    dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
     /// The column's width as last placed, shared by the window's views.
     column: Rc<Cell<f32>>,
     page: Cell<Option<Look>>,
@@ -144,8 +149,15 @@ impl Slot {
         self.height.get()
     }
 
+    /// Lets its picture go.
+    fn drop_snapshot(&self) {
+        if let Some(old) = self.snapshot.borrow_mut().take() {
+            self.dropped.borrow_mut().push(old.image);
+        }
+    }
+
     /// The picture of the email as it is drawn now (its size unchanged since), if any.
-    pub fn snapshot(&self) -> Option<std::sync::Arc<gpui::Image>> {
+    pub fn snapshot(&self) -> Option<Arc<RenderImage>> {
         let snapshot = self.snapshot.borrow();
         let snapshot = snapshot.as_ref()?;
         ((snapshot.width - self.width.get()).abs() <= 0.5
@@ -237,6 +249,26 @@ pub struct MailViews {
     /// How many times in a row each email's view was made again after its page's
     /// process went (`RESTARTS`), by key.
     restarts: HashMap<String, u32>,
+    /// Pictures let go (`Slot::dropped`).
+    dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.drop_snapshot();
+    }
+}
+
+/// A picture as the web view answers it, read into what GPUI draws, off the main thread.
+fn picture(bytes: &[u8]) -> Option<Arc<RenderImage>> {
+    let mut pixels = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT)
+        .ok()?
+        .into_rgba8();
+    // GPUI draws BGRA.
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+    Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
 }
 
 impl MailViews {
@@ -253,6 +285,7 @@ impl MailViews {
                 shown: false,
                 column: Rc::new(Cell::new(0.)),
                 restarts: HashMap::new(),
+                dropped: Rc::default(),
             },
             events,
         )
@@ -271,8 +304,11 @@ impl MailViews {
         zoom: f32,
         shown: bool,
         cover: Option<Cover>,
-        window: &gpui::Window,
+        window: &mut gpui::Window,
     ) -> bool {
+        for image in self.dropped.borrow_mut().drain(..) {
+            let _ = window.drop_image(image);
+        }
         // Left now: hidden, and kept among the last few left; older ones go.
         let mut gone: Vec<String> = self
             .slots
@@ -285,7 +321,7 @@ impl MailViews {
             if let Some(slot) = self.slots.get(&key) {
                 slot.view.set_visible(false);
                 // Pictures are for the conversation on screen only (they are large).
-                slot.snapshot.borrow_mut().take();
+                slot.drop_snapshot();
             }
             self.left.push_front(key);
         }
@@ -341,6 +377,7 @@ impl MailViews {
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
+                        dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),
                         has_history: Cell::new(false),
@@ -360,7 +397,7 @@ impl MailViews {
             if slot.page.get() != Some(look) {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
-                slot.snapshot.borrow_mut().take();
+                slot.drop_snapshot();
                 slot.view.set_dark(look.dark, look.darkened);
                 let parts = crate::quoted::split(html);
                 slot.has_history.set(!history && parts.is_some());
@@ -476,11 +513,9 @@ impl MailViews {
                 let Some(picture) = picture else {
                     return false;
                 };
+                slot.drop_snapshot();
                 *slot.snapshot.borrow_mut() = Some(Snapshot {
-                    image: std::sync::Arc::new(gpui::Image::from_bytes(
-                        crate::webview::SNAPSHOT_FORMAT,
-                        picture,
-                    )),
+                    image: picture,
                     width,
                     height,
                 });
@@ -550,8 +585,12 @@ impl MailViews {
             }
             slot.snapping.set(true);
             let (id, tell, width) = (slot.id, slot.tell.clone(), slot.width.get());
-            slot.view.snapshot(move |picture| {
-                let _ = tell.unbounded_send(Event::Snapshot(id, picture, width, height));
+            slot.view.snapshot(move |bytes| {
+                let tell = tell.clone();
+                std::thread::spawn(move || {
+                    let image = bytes.as_deref().and_then(picture);
+                    let _ = tell.unbounded_send(Event::Snapshot(id, image, width, height));
+                });
             });
         }
     }
