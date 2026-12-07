@@ -30,13 +30,21 @@ use webkit2gtk::{
     SnapshotRegion, WebViewExt as _,
 };
 use wry::dpi::{PhysicalPosition, PhysicalSize};
-use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
+use wry::{
+    NewWindowResponse, Rect, WebView, WebViewBuilder, WebViewBuilderExtUnix as _,
+    WebViewExtUnix as _,
+};
 
 use super::{
     Bounds, Navigation, anchor_for, dark_script, document_with, follow_link, head, mark,
     navigation, visible_part,
 };
 use crate::gtk_loop::{self, Parent, Waker, zoom_for_scales};
+
+thread_local! {
+    /// The view made last, while it lives: the next one shares its web process.
+    static RELATED: RefCell<gtk::glib::WeakRef<webkit2gtk::WebView>> = RefCell::default();
+}
 
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Png;
@@ -177,8 +185,14 @@ impl HtmlView {
                     loaded();
                 }
             });
+        // In the process of a view already open, if any: one process draws every email.
+        let builder = match RELATED.with(|related| related.borrow().upgrade()) {
+            Some(related) => builder.with_related_view(related),
+            None => builder,
+        };
         let view = builder.build_as_child(&parent).ok()?;
         let webkit = view.webview();
+        RELATED.with(|related| related.replace(webkit.downgrade()));
         // The mail's own scripts are dropped as the page is read; Nimbra's run. Nothing that
         // could reach out or keep data is on.
         let settings = webkit2gtk::WebViewExt::settings(&webkit)?;
