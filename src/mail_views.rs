@@ -233,7 +233,7 @@ impl Slot {
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
 /// instant: the most recently left first.
-const KEEP_LEFT: usize = 10;
+const KEEP_LEFT: usize = 3;
 
 /// The web views of the conversation a window shows.
 pub struct MailViews {
@@ -260,10 +260,22 @@ impl Drop for Slot {
 }
 
 /// A picture as the web view answers it, read into what GPUI draws, off the main thread.
-fn picture(bytes: &[u8]) -> Option<Arc<RenderImage>> {
-    let mut pixels = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT)
-        .ok()?
-        .into_rgba8();
+/// Kept at one pixel per point of `width` (the email's), not the screen's two: it only
+/// stands in while the conversation moves, and a picture the width of the pane at full
+/// resolution takes tens of megabytes.
+fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
+    let read = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT).ok()?;
+    let wanted = width.round().max(1.) as u32;
+    let read = if read.width() > wanted {
+        let height = (read.height() as f32 * wanted as f32 / read.width() as f32)
+            .round()
+            .max(1.) as u32;
+        // In whole pixels, with no buffer of floats the size of the picture beside it.
+        read.thumbnail_exact(wanted, height)
+    } else {
+        read
+    };
+    let mut pixels = read.into_rgba8();
     // GPUI draws BGRA.
     for pixel in pixels.chunks_exact_mut(4) {
         pixel.swap(0, 2);
@@ -563,10 +575,11 @@ impl MailViews {
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
     /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of very tall emails (memory).
+    /// (`reading::email_frame`). Not while they move, nor of very tall emails (memory);
+    /// at one pixel per point (`picture`).
     pub fn take_snapshots(&self, moving: bool) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
-        const TALLEST: f32 = 4000.;
+        const TALLEST: f32 = 1500.;
         if moving || !self.shown {
             return;
         }
@@ -588,7 +601,10 @@ impl MailViews {
             slot.view.snapshot(move |bytes| {
                 let tell = tell.clone();
                 std::thread::spawn(move || {
-                    let image = bytes.as_deref().and_then(picture);
+                    let image = bytes.as_deref().and_then(|bytes| picture(bytes, width));
+                    // The full-size picture it was read from is let go: tens of megabytes.
+                    drop(bytes);
+                    crate::memory::give_back();
                     let _ = tell.unbounded_send(Event::Snapshot(id, image, width, height));
                 });
             });
@@ -626,7 +642,7 @@ impl MailViews {
 
 /// How many of a thread's folded messages (the latest of them) have their emails loaded
 /// ahead, hidden, so they open at once to their height.
-const AHEAD: usize = 12;
+const AHEAD: usize = 4;
 
 /// The messages of `mail` with HTML to have as emails: the open ones, shown, and the
 /// latest folded ones, hidden (`all`: every message open, as a message window shows them;

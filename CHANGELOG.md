@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **Nimbra uses less memory.** Memory Nimbra is done with now goes back to your Mac within seconds, instead of counting as Nimbra's until macOS asks for it. Each window keeps two frames ready to show instead of three, and the buffer for the sidebar's rounded shapes covers only the sidebar. Fewer emails are kept ready around the one you read, and their stand-in pictures, shown while a conversation opens or folds, are kept at a smaller size. In one test, reading nine emails took Nimbra to 328 MB before and settles at 108 MB now, with its email process at 138 MB instead of 186 MB.
+
 ## [0.1.40] - 2026-12-07
 
 ### Changed

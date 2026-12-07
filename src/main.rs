@@ -29,6 +29,7 @@ mod list_look;
 mod listing;
 mod logging;
 mod mail_views;
+mod memory;
 mod notify;
 mod one_instance;
 mod pending;
@@ -539,6 +540,7 @@ fn main() {
     logging::keep_in_file();
     // The engine's folders, before it opens anything.
     folders::install();
+    memory::install();
     // Before any window builds its pipelines.
     erase::install();
     quitting::install();

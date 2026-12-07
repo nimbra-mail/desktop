@@ -4033,10 +4033,10 @@ pub(super) fn email_frame(
     // While it opens, the web view keeps its full height and only that much shows.
     let (height, opening) = slot.shown_height();
     let full = slot.height();
-    // Its picture, under the web view, hidden by it. While the conversation moves (a
-    // message opening or folding), the web view steps aside and the picture moves with
-    // the app's own drawing, in step: the web view reaches the screen sooner than the
-    // app's frames, so it would run ahead of them.
+    // Its picture, under the web view. While the conversation moves (a message opening
+    // or folding), the web view steps aside and the picture moves with the app's own
+    // drawing, in step: the web view reaches the screen sooner than the app's frames, so
+    // it would run ahead of them. Only then is it drawn.
     let picture = slot.snapshot();
     let stand_in = moving && picture.is_some();
     let frame = div()
@@ -4085,7 +4085,8 @@ pub(super) fn email_frame(
                 } else {
                     gpui::white()
                 })
-                .children(picture.map(|picture| {
+                // Drawn only while it stands in: kept on the GPU otherwise, for nothing.
+                .children(picture.filter(|_| stand_in).map(|picture| {
                     gpui::img(picture)
                         .absolute()
                         .top_0()

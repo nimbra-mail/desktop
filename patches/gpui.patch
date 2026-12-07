@@ -292,10 +292,68 @@ index fe197a670177689ce776b6b55d439483c43921e0..01d10c569b05320405b2ad285e3872d5
              .border_pixel(visual_set.black_pixel)
              .colormap(colormap)
 diff --git a/third_party/gpui/src/platform/mac/metal_renderer.rs b/third_party/gpui/src/platform/mac/metal_renderer.rs
-index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..9704a2dd64f6cca3bd6d7bc071ae0e907cf08851 100644
+index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73f18b8e59 100644
 --- a/third_party/gpui/src/platform/mac/metal_renderer.rs
 +++ b/third_party/gpui/src/platform/mac/metal_renderer.rs
-@@ -334,7 +334,14 @@ impl MetalRenderer {
+@@ -117,8 +117,22 @@ pub(crate) struct MetalRenderer {
+     path_intermediate_texture: Option<metal::Texture>,
+     path_intermediate_msaa_texture: Option<metal::Texture>,
+     path_sample_count: u32,
++    /// Nimbra: frames drawn in a row with no path, after which the path textures go.
++    frames_without_paths: u32,
++    /// Nimbra: where the path textures sit in the window this frame (device pixels). They
++    /// cover only the area the frame's paths take, not the whole window.
++    path_origin: Point<ScaledPixels>,
+ }
+ 
++/// Nimbra: the path textures grow in steps of this many device pixels, so that paths
++/// moving a little do not make them again each frame.
++const PATH_TEXTURE_STEP: i32 = 256;
++
++/// Nimbra: the path textures are window-sized, so they are made for the first frame that
++/// draws a path and let go after this many frames without one, not held for the window's
++/// life.
++const PATHLESS_FRAMES: u32 = 120;
++
+ #[repr(C)]
+ pub struct PathRasterizationVertex {
+     pub xy_position: Point<ScaledPixels>,
+@@ -143,7 +157,9 @@ impl MetalRenderer {
+         layer.set_device(&device);
+         layer.set_pixel_format(MTLPixelFormat::BGRA8Unorm);
+         layer.set_opaque(false);
+-        layer.set_maximum_drawable_count(3);
++        // Nimbra: two window-sized drawables, not three. Frames are drawn when something
++        // changes, not every refresh, so a third only holds memory.
++        layer.set_maximum_drawable_count(2);
+         unsafe {
+             let _: () = msg_send![&*layer, setAllowsNextDrawableTimeout: NO];
+             let _: () = msg_send![&*layer, setNeedsDisplayOnBoundsChange: YES];
+@@ -274,6 +290,8 @@ impl MetalRenderer {
+             path_intermediate_texture: None,
+             path_intermediate_msaa_texture: None,
+             path_sample_count: PATH_SAMPLE_COUNT,
++            frames_without_paths: 0,
++            path_origin: Point::default(),
+         }
+     }
+ 
+@@ -306,11 +324,9 @@ impl MetalRenderer {
+                 setDrawableSize: size
+             ];
+         }
+-        let device_pixels_size = Size {
+-            width: DevicePixels(size.width as i32),
+-            height: DevicePixels(size.height as i32),
+-        };
+-        self.update_path_intermediate_textures(device_pixels_size);
++        // Nimbra: made again at the new size by the next frame with a path (`draw`).
++        self.path_intermediate_texture = None;
++        self.path_intermediate_msaa_texture = None;
+     }
+ 
+     fn update_path_intermediate_textures(&mut self, size: Size<DevicePixels>) {
+@@ -334,7 +350,14 @@ impl MetalRenderer {
          if self.path_sample_count > 1 {
              let mut msaa_descriptor = texture_descriptor;
              msaa_descriptor.set_texture_type(metal::MTLTextureType::D2Multisample);
@@ -311,6 +369,148 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..9704a2dd64f6cca3bd6d7bc071ae0e90
              msaa_descriptor.set_sample_count(self.path_sample_count as _);
              self.path_intermediate_msaa_texture = Some(self.device.new_texture(&msaa_descriptor));
          } else {
+@@ -367,6 +390,47 @@ impl MetalRenderer {
+             return;
+         };
+ 
++        // Nimbra: the path textures only while paths are drawn (`PATHLESS_FRAMES`), and
++        // only as large as the area they take (`path_origin`).
++        if scene.paths.is_empty() {
++            self.frames_without_paths = self.frames_without_paths.saturating_add(1);
++            if self.frames_without_paths >= PATHLESS_FRAMES {
++                self.path_intermediate_texture = None;
++                self.path_intermediate_msaa_texture = None;
++            }
++        } else {
++            self.frames_without_paths = 0;
++            let mut area = scene.paths[0].clipped_bounds();
++            for path in &scene.paths[1..] {
++                area = area.union(&path.clipped_bounds());
++            }
++            let clamp = |value: f32, most: i32| (value.max(0.) as i32).min(most);
++            let left = clamp(area.origin.x.0.floor(), viewport_size.width.0);
++            let top = clamp(area.origin.y.0.floor(), viewport_size.height.0);
++            let right = clamp((area.origin.x.0 + area.size.width.0).ceil(), viewport_size.width.0);
++            let bottom =
++                clamp((area.origin.y.0 + area.size.height.0).ceil(), viewport_size.height.0);
++            self.path_origin = point(ScaledPixels(left as f32), ScaledPixels(top as f32));
++            let stepped = |length: i32, most: i32| {
++                let steps = (length.max(1) + PATH_TEXTURE_STEP - 1) / PATH_TEXTURE_STEP;
++                (steps * PATH_TEXTURE_STEP).min(most.max(1))
++            };
++            let wanted = (
++                stepped(right - left, viewport_size.width.0),
++                stepped(bottom - top, viewport_size.height.0),
++            );
++            let made = self
++                .path_intermediate_texture
++                .as_ref()
++                .map(|texture| (texture.width() as i32, texture.height() as i32));
++            if made.is_none_or(|(width, height)| width < wanted.0 || height < wanted.1) {
++                self.update_path_intermediate_textures(size(
++                    DevicePixels(wanted.0),
++                    DevicePixels(wanted.1),
++                ));
++            }
++        }
++
+         loop {
+             let mut instance_buffer = self.instance_buffer_pool.lock().acquire(&self.device);
+ 
+@@ -461,7 +525,6 @@ impl MetalRenderer {
+                         paths,
+                         instance_buffer,
+                         &mut instance_offset,
+-                        viewport_size,
+                         command_buffer,
+                     );
+ 
+@@ -552,7 +615,6 @@ impl MetalRenderer {
+         paths: &[Path<ScaledPixels>],
+         instance_buffer: &mut InstanceBuffer,
+         instance_offset: &mut usize,
+-        viewport_size: Size<DevicePixels>,
+         command_buffer: &metal::CommandBufferRef,
+     ) -> bool {
+         if paths.is_empty() {
+@@ -583,13 +645,21 @@ impl MetalRenderer {
+         command_encoder.set_render_pipeline_state(&self.paths_rasterization_pipeline_state);
+ 
+         align_offset(instance_offset);
++        // Nimbra: drawn where the texture sits (`path_origin`), at its size.
++        let origin = self.path_origin;
++        let texture_size: Size<DevicePixels> = size(
++            DevicePixels(intermediate_texture.width() as i32),
++            DevicePixels(intermediate_texture.height() as i32),
++        );
+         let mut vertices = Vec::new();
+         for path in paths {
++            let mut bounds = path.bounds.intersect(&path.content_mask.bounds);
++            bounds.origin = bounds.origin - origin;
+             vertices.extend(path.vertices.iter().map(|v| PathRasterizationVertex {
+-                xy_position: v.xy_position,
++                xy_position: v.xy_position - origin,
+                 st_position: v.st_position,
+                 color: path.color,
+-                bounds: path.bounds.intersect(&path.content_mask.bounds),
++                bounds,
+             }));
+         }
+         let vertices_bytes_len = mem::size_of_val(vertices.as_slice());
+@@ -605,8 +675,8 @@ impl MetalRenderer {
+         );
+         command_encoder.set_vertex_bytes(
+             PathRasterizationInputIndex::ViewportSize as u64,
+-            mem::size_of_val(&viewport_size) as u64,
+-            &viewport_size as *const Size<DevicePixels> as *const _,
++            mem::size_of_val(&texture_size) as u64,
++            &texture_size as *const Size<DevicePixels> as *const _,
+         );
+         command_encoder.set_fragment_buffer(
+             PathRasterizationInputIndex::Vertices as u64,
+@@ -787,6 +857,18 @@ impl MetalRenderer {
+             SpriteInputIndex::AtlasTexture as u64,
+             Some(intermediate_texture),
+         );
++        // Nimbra: where the texture sits in the window, and its size (`path_origin`).
++        let texture_rect: [f32; 4] = [
++            self.path_origin.x.0,
++            self.path_origin.y.0,
++            intermediate_texture.width() as f32,
++            intermediate_texture.height() as f32,
++        ];
++        command_encoder.set_vertex_bytes(
++            SpriteInputIndex::AtlasTextureSize as u64,
++            mem::size_of_val(&texture_rect) as u64,
++            texture_rect.as_ptr() as *const _,
++        );
+ 
+         // When copying paths from the intermediate texture to the drawable,
+         // each pixel must only be copied once, in case of transparent paths.
+diff --git a/third_party/gpui/src/platform/mac/shaders.metal b/third_party/gpui/src/platform/mac/shaders.metal
+index 7c3886031ab915e674469a6d85ef368c35b2b759..64a7ecee3e857e19db0bc3bab71f34c9308b6b2a 100644
+--- a/third_party/gpui/src/platform/mac/shaders.metal
++++ b/third_party/gpui/src/platform/mac/shaders.metal
+@@ -808,7 +808,9 @@ vertex PathSpriteVertexOutput path_sprite_vertex(
+   uint sprite_id [[instance_id]],
+   constant float2 *unit_vertices [[buffer(SpriteInputIndex_Vertices)]],
+   constant PathSprite *sprites [[buffer(SpriteInputIndex_Sprites)]],
+-  constant Size_DevicePixels *viewport_size [[buffer(SpriteInputIndex_ViewportSize)]]
++  constant Size_DevicePixels *viewport_size [[buffer(SpriteInputIndex_ViewportSize)]],
++  // Nimbra: where the path texture sits in the window, and its size.
++  constant float4 *texture_rect [[buffer(SpriteInputIndex_AtlasTextureSize)]]
+ ) {
+   float2 unit_vertex = unit_vertices[unit_vertex_id];
+   PathSprite sprite = sprites[sprite_id];
+@@ -818,7 +820,7 @@ vertex PathSpriteVertexOutput path_sprite_vertex(
+       to_device_position(unit_vertex, sprite.bounds, viewport_size);
+ 
+   float2 screen_position = float2(sprite.bounds.origin.x, sprite.bounds.origin.y) + unit_vertex * float2(sprite.bounds.size.width, sprite.bounds.size.height);
+-  float2 texture_coords = screen_position / float2(viewport_size->width, viewport_size->height);
++  float2 texture_coords = (screen_position - texture_rect->xy) / texture_rect->zw;
+ 
+   return PathSpriteVertexOutput{
+     device_position,
 diff --git a/third_party/gpui/src/platform/mac/text_system.rs b/third_party/gpui/src/platform/mac/text_system.rs
 index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f065607bc 100644
 --- a/third_party/gpui/src/platform/mac/text_system.rs
