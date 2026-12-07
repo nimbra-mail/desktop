@@ -5,6 +5,7 @@
 ### Changed
 - **Diagnostics tells when things happened.** Each line of the log starts with the time it was written, and the report says when it was made and which mailbox was on screen, so a slow step can be told from a stuck one.
 - **Emails take much less memory.** Every email open or kept ready had a web process of its own; they now share one, so a conversation uses about half the memory it did (256 MB instead of 529 MB on a Mac in one test). Opening and moving between emails is as fast as before. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Less memory for each window on Macs with Apple silicon.** The buffer rounded shapes are drawn into no longer holds memory of its own. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
 - **Large IMAP mailboxes load much faster the first time.** To find a folder's newest mail, Nimbra asked the server for the number of every message in it. On a Gmail account with an app password and hundreds of thousands of messages, that took about half a minute for All Mail and again for Sent, so the first load ran out of time and the inbox kept loading. Nimbra now asks only for the messages it shows, so a folder's size no longer slows it down. The same goes for each older page of mail and for the people Nimbra suggests when you write.
