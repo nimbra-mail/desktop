@@ -5,12 +5,51 @@
 use super::{document, follow_link, leaves_app};
 use wry::NewWindowResponse;
 use wry::dpi::{LogicalPosition, LogicalSize};
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::{Rect, WebView, WebViewBuilder, WebViewBuilderExtMacos as _};
 
 use super::Bounds;
 
+thread_local! {
+    /// The data store of every email's view: in memory only, so mail can keep nothing.
+    static STORE: objc::rc::StrongPtr = {
+        use objc::{class, msg_send, sel, sel_impl};
+        // SAFETY: main thread; the store is retained here for the app's life.
+        unsafe {
+            let store: *mut objc::runtime::Object =
+                msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
+            objc::rc::StrongPtr::retain(store)
+        }
+    };
+    /// The email view made last, while it lives (`configuration`).
+    static LAST: std::cell::RefCell<Option<objc::rc::WeakPtr>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A new view's configuration: the shared in-memory store, and the web process of the
+/// view made last, while it lives, so one process draws every email instead of one each.
+/// (WebKit shares a process only with a view named as related, which it has no public
+/// setting for; without it each view gets its own process, as before.)
+fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration> {
+    use objc::runtime::{NO, Object};
+    use objc::{class, msg_send, sel, sel_impl};
+    // SAFETY: main thread (views are made there); every object is live, and the new
+    // configuration is owned (+1) and handed to `Retained` as such.
+    unsafe {
+        let config: *mut Object = msg_send![class!(WKWebViewConfiguration), new];
+        let _: () = msg_send![config, setWebsiteDataStore: STORE.with(|store| **store)];
+        let related = LAST.with(|last| last.borrow().as_ref().map(|weak| weak.load()));
+        if let Some(related) = related.filter(|view| !view.is_null()) {
+            let shares: objc::runtime::BOOL =
+                msg_send![config, respondsToSelector: sel!(_setRelatedWebView:)];
+            if shares != NO {
+                let _: () = msg_send![config, _setRelatedWebView: *related];
+            }
+        }
+        objc2::rc::Retained::from_raw(config.cast()).expect("WKWebViewConfiguration")
+    }
+}
+
 /// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Tiff;
+pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
 pub struct HtmlView {
     view: WebView,
@@ -51,9 +90,10 @@ impl HtmlView {
         loaded: impl Fn() + 'static,
         ended: impl Fn() + 'static,
     ) -> Option<Self> {
+        // In memory only, shared with the other emails' views (`configuration`).
         let builder = WebViewBuilder::new()
+            .with_webview_configuration(configuration())
             .with_javascript_disabled()
-            .with_incognito(true)
             .with_devtools(false)
             .with_visible(false);
         let account = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
@@ -96,8 +136,11 @@ impl HtmlView {
         {
             use wry::WebViewExtMacOS as _;
             let webview = view.webview();
+            let webview = &*webview as *const _ as *mut objc::runtime::Object;
             // SAFETY: main thread, a live WKWebView that wry has just given its delegate.
-            unsafe { click::watch(&*webview as *const _ as *mut objc::runtime::Object) };
+            unsafe { click::watch(webview) };
+            // SAFETY: a live object; the pointer is weak and reads as nil once it is gone.
+            LAST.with(|last| last.replace(Some(unsafe { objc::rc::WeakPtr::new(webview) })));
         }
         Some(Self {
             view,

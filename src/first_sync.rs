@@ -101,6 +101,13 @@ impl Nimbra {
         true
     }
 
+    /// The mailbox shown has loaded: a wait for the server that held it is over.
+    pub(super) fn loaded(&mut self) {
+        self.status = Status::Ready;
+        self.busy_since = None;
+        self.busy_tries = 0;
+    }
+
     /// The loading screen's line while a rate limit has held the first load for a while.
     pub(super) fn busy_note(&self) -> Option<&'static str> {
         let (since, _) = self.busy_since?;

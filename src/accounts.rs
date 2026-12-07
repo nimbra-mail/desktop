@@ -1220,7 +1220,7 @@ impl Nimbra {
         if self.notice != self.must_show {
             self.notice = None;
         }
-        self.status = Status::Ready;
+        self.loaded();
         self.cache.insert(self.mailbox, self.listed());
         self.count_listed();
         self.persist(cx);

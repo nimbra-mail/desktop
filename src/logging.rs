@@ -3,11 +3,12 @@
 //! `NIMBRA_LOG=debug` for everything. Off by default. Never mail content: GPUI logs about
 //! windows, input and drawing only.
 //!
-//! What Nimbra prints also goes to a file of its own, `nimbra.log` (`keep_in_file`): a
-//! release build started from the Finder, the Start menu or a launcher has nowhere else to
-//! print (a Windows app has no console at all). Settings › Diagnostics reads it, for a
-//! report of a problem, and shows the file (`reveal`). It holds what the app says of what it does (a mailbox listed, a
-//! server that was slow), never mail, passwords or tokens. Kept to about `KEEP` bytes:
+//! What Nimbra prints also goes to a file of its own, `nimbra.log` (`keep_in_file`), each
+//! line after the time it was printed: a release build started from the Finder, the Start
+//! menu or a launcher has nowhere else to print (a Windows app has no console at all).
+//! Settings › Diagnostics reads it, for a report of a problem, and shows the file
+//! (`reveal`). It holds what the app says of what it does (a mailbox listed, a server that
+//! was slow), never mail, passwords or tokens. Kept to about `KEEP` bytes:
 //! the one before is kept as `nimbra.old.log`.
 
 use std::path::PathBuf;
@@ -57,9 +58,10 @@ pub fn file() -> Option<PathBuf> {
     crate::folders::logs().map(|dir| dir.join("nimbra.log"))
 }
 
-/// Sends what Nimbra prints to its log file. A release build with no terminal (started
-/// from the Finder or a launcher) writes only there; one run in a terminal, a development
-/// build say, prints there as before and writes the file too (`tee`, not on Windows).
+/// Sends what Nimbra prints to its log file, each line with the time it was printed
+/// (`copy_lines`). A release build with no terminal (started from the Finder or a
+/// launcher) writes only there; one run in a terminal, a development build say, prints
+/// there as before and writes the file too.
 pub fn keep_in_file() {
     use std::io::IsTerminal as _;
     let Some(path) = file() else {
@@ -79,8 +81,7 @@ pub fn keep_in_file() {
         return;
     };
     let terminal = std::io::stderr().is_terminal() || cfg!(debug_assertions);
-    let kept = if terminal { tee(log) } else { redirect(log) };
-    if kept {
+    if copy_lines(log, terminal) {
         eprintln!(
             "nimbra {} started ({} {})",
             env!("CARGO_PKG_VERSION"),
@@ -90,41 +91,34 @@ pub fn keep_in_file() {
     }
 }
 
-/// Points stderr at a pipe whose lines a thread of its own writes to `log` and to where
-/// stderr went before (the terminal). A panic waits a moment for its message to be copied
-/// before the process ends.
-#[cfg(unix)]
-fn tee(log: std::fs::File) -> bool {
+/// Points stderr at a pipe whose lines a thread of its own writes to `log`, each after the
+/// time it came (`stamped`), and, with `terminal`, as they are to where stderr went before.
+/// A panic waits a moment for its message to be copied before the process ends.
+fn copy_lines(log: std::fs::File, terminal: bool) -> bool {
     use std::io::{Read as _, Write as _};
-    use std::os::fd::FromRawFd as _;
-    let mut ends = [0; 2];
-    // SAFETY: plain calls on descriptors this function owns; `before` is a copy of stderr
-    // made before it is replaced, and each descriptor is handed to one `File` only.
-    let (mut reader, mut before) = unsafe {
-        let before = libc::dup(libc::STDERR_FILENO);
-        if before == -1 || libc::pipe(ends.as_mut_ptr()) == -1 {
-            return false;
-        }
-        if libc::dup2(ends[1], libc::STDERR_FILENO) == -1 {
-            return false;
-        }
-        libc::close(ends[1]);
-        (
-            std::fs::File::from_raw_fd(ends[0]),
-            std::fs::File::from_raw_fd(before),
-        )
+    let Ok((mut reader, writer)) = std::io::pipe() else {
+        return false;
     };
+    let mut before = terminal.then(stderr_copy).flatten();
+    if !point_stderr_at(writer) {
+        return false;
+    }
     let mut log = log;
     let copied = std::thread::Builder::new()
         .name("nimbra-log".into())
         .spawn(move || {
             let mut buffer = [0u8; 8192];
+            let mut line_start = true;
             while let Ok(read) = reader.read(&mut buffer) {
                 if read == 0 {
                     break;
                 }
-                let _ = before.write_all(&buffer[..read]);
-                let _ = log.write_all(&buffer[..read]);
+                let read = &buffer[..read];
+                if let Some(before) = &mut before {
+                    let _ = before.write_all(read);
+                }
+                let now = chrono::Local::now().format("%H:%M:%S").to_string();
+                let _ = log.write_all(&stamped(read, &now, &mut line_start));
             }
         })
         .is_ok();
@@ -138,34 +132,64 @@ fn tee(log: std::fs::File) -> bool {
     copied
 }
 
-/// Windows prints to a console only from a development build: it keeps printing there.
-#[cfg(not(unix))]
-fn tee(_: std::fs::File) -> bool {
-    false
+/// `text` with `time` and a space at the start of each line; `line_start` says whether the
+/// last text ended a line, and is left saying whether this one does.
+fn stamped(text: &[u8], time: &str, line_start: &mut bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len() + time.len() + 1);
+    for &byte in text {
+        if *line_start {
+            out.extend_from_slice(time.as_bytes());
+            out.push(b' ');
+        }
+        out.push(byte);
+        *line_start = byte == b'\n';
+    }
+    out
 }
 
-/// Points the process's stderr at `log`.
+/// Where stderr goes now (a terminal), for the copy of each line printed there.
 #[cfg(unix)]
-fn redirect(log: std::fs::File) -> bool {
-    use std::os::fd::AsRawFd as _;
-    // SAFETY: both are open file descriptors; 2 then refers to the log, which stays open
-    // after `log` closes its own descriptor.
-    unsafe { libc::dup2(log.as_raw_fd(), libc::STDERR_FILENO) != -1 }
+fn stderr_copy() -> Option<std::fs::File> {
+    use std::os::fd::AsFd as _;
+    let copy = std::io::stderr().as_fd().try_clone_to_owned().ok()?;
+    Some(std::fs::File::from(copy))
 }
 
-/// Points the process's stderr at `log`. The standard library looks the handle up for each
-/// write, so `eprintln!` reaches the file from then on.
+/// Where stderr goes now (a console), for the copy of each line printed there.
 #[cfg(windows)]
-fn redirect(log: std::fs::File) -> bool {
-    use std::os::windows::io::IntoRawHandle as _;
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
-    // SAFETY: an open file handle, handed over for as long as the process lasts.
-    unsafe { SetStdHandle(STD_ERROR_HANDLE, HANDLE(log.into_raw_handle())).is_ok() }
+fn stderr_copy() -> Option<std::fs::File> {
+    use std::os::windows::io::AsHandle as _;
+    let copy = std::io::stderr().as_handle().try_clone_to_owned().ok()?;
+    Some(std::fs::File::from(copy))
 }
 
 #[cfg(not(any(unix, windows)))]
-fn redirect(_: std::fs::File) -> bool {
+fn stderr_copy() -> Option<std::fs::File> {
+    None
+}
+
+/// Points the process's stderr at `writer`, which stays open for as long as it lasts.
+#[cfg(unix)]
+fn point_stderr_at(writer: std::io::PipeWriter) -> bool {
+    use std::os::fd::AsRawFd as _;
+    // SAFETY: both are open file descriptors; 2 then refers to the pipe, which stays open
+    // after `writer` closes its own descriptor.
+    unsafe { libc::dup2(writer.as_raw_fd(), libc::STDERR_FILENO) != -1 }
+}
+
+/// Points the process's stderr at `writer`. The standard library looks the handle up for
+/// each write, so `eprintln!` reaches the pipe from then on.
+#[cfg(windows)]
+fn point_stderr_at(writer: std::io::PipeWriter) -> bool {
+    use std::os::windows::io::IntoRawHandle as _;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
+    // SAFETY: an open pipe handle, handed over for as long as the process lasts.
+    unsafe { SetStdHandle(STD_ERROR_HANDLE, HANDLE(writer.into_raw_handle())).is_ok() }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn point_stderr_at(_: std::io::PipeWriter) -> bool {
     false
 }
 
@@ -196,5 +220,24 @@ pub fn reveal() {
         .spawn();
     if let Err(error) = opened {
         eprintln!("nimbra: the debug log could not be shown ({error})");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_line_starts_with_its_time_however_it_was_cut() {
+        let mut line_start = true;
+        let mut out = stamped(b"nimbra: one\nnimbra: tw", "10:00:01", &mut line_start);
+        assert!(!line_start);
+        out.extend(stamped(b"o\n", "10:00:02", &mut line_start));
+        assert!(line_start);
+        out.extend(stamped(b"three\n", "10:00:03", &mut line_start));
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "10:00:01 nimbra: one\n10:00:01 nimbra: two\n10:00:03 three\n"
+        );
     }
 }

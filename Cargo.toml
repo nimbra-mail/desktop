@@ -20,8 +20,9 @@ getrandom = "0.2"
 # Wayland session), where WebKitGTK can be embedded in its window (`src/webview/linux.rs`).
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
-# when they arrive (`pictures::on_white`).
-image = { version = "0.25", default-features = false, features = ["png"] }
+# when they arrive (`pictures::on_white`), and an email's picture is read once, off the
+# main thread (`mail_views::picture`; TIFF on macOS).
+image = { version = "0.25", default-features = false, features = ["png", "tiff"] }
 # GPUI's log, printed with NIMBRA_LOG set (`src/logging.rs`).
 log = "0.4"
 raw-window-handle = "0.6"
@@ -48,6 +49,8 @@ objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
 objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "block2", "CNContact", "CNContactFetchRequest", "CNContactFormatter", "CNContactStore", "CNFetchRequest", "CNLabeledValue"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSError", "NSNotification", "NSObject", "NSOperation", "NSString", "NSThread", "NSURL"] }
+# The email views' shared configuration (`webview/macos.rs`), at the version wry uses.
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "WKWebViewConfiguration"] }
 
 # The same versions wry uses, for what it does not pass on (see `webview.rs`).
 [target.'cfg(target_os = "windows")'.dependencies]
