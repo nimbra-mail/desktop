@@ -10,6 +10,11 @@ text color's luminance, so light text on a dark background gets the weight it ha
 The user's AppleFontSmoothing = 0 turns it off. Glyph raster bounds grow by 1 px on each side so
 the heavier strokes are not clipped. Issue: nimbra-mail/desktop#14.
 
+Paths on macOS (Nimbra's erase.rs draws its rounded cut-outs with them): on an Apple GPU the
+4x multisample buffer they are drawn into is memoryless, kept in the GPU's tile memory for the
+one pass that clears, draws and resolves it, instead of four window-sized buffers held for the
+window's life. Intel Macs keep the private buffer.
+
 Cargo.toml: taffy is pinned to =0.9.2 instead of =0.9.0, for grid 1.0.1, which fixes an
 integer overflow in grid (GHSA-38c5-483c-4qqp). Keep that pin if the patch is removed.
 
@@ -286,6 +291,26 @@ index fe197a670177689ce776b6b55d439483c43921e0..01d10c569b05320405b2ad285e3872d5
              // https://stackoverflow.com/questions/43218127/x11-xlib-xcb-creating-a-window-requires-border-pixel-if-specifying-colormap-wh
              .border_pixel(visual_set.black_pixel)
              .colormap(colormap)
+diff --git a/third_party/gpui/src/platform/mac/metal_renderer.rs b/third_party/gpui/src/platform/mac/metal_renderer.rs
+index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..9704a2dd64f6cca3bd6d7bc071ae0e907cf08851 100644
+--- a/third_party/gpui/src/platform/mac/metal_renderer.rs
++++ b/third_party/gpui/src/platform/mac/metal_renderer.rs
+@@ -334,7 +334,14 @@ impl MetalRenderer {
+         if self.path_sample_count > 1 {
+             let mut msaa_descriptor = texture_descriptor;
+             msaa_descriptor.set_texture_type(metal::MTLTextureType::D2Multisample);
+-            msaa_descriptor.set_storage_mode(metal::MTLStorageMode::Private);
++            // Nimbra: the samples are cleared, drawn and resolved in one pass, so an Apple
++            // GPU keeps them in its tile memory, not in four window-sized buffers.
++            if self.device.supports_family(metal::MTLGPUFamily::Apple1) {
++                msaa_descriptor.set_storage_mode(metal::MTLStorageMode::Memoryless);
++                msaa_descriptor.set_usage(metal::MTLTextureUsage::RenderTarget);
++            } else {
++                msaa_descriptor.set_storage_mode(metal::MTLStorageMode::Private);
++            }
+             msaa_descriptor.set_sample_count(self.path_sample_count as _);
+             self.path_intermediate_msaa_texture = Some(self.device.new_texture(&msaa_descriptor));
+         } else {
 diff --git a/third_party/gpui/src/platform/mac/text_system.rs b/third_party/gpui/src/platform/mac/text_system.rs
 index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f065607bc 100644
 --- a/third_party/gpui/src/platform/mac/text_system.rs
