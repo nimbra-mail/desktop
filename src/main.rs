@@ -83,8 +83,8 @@ use gpui::{
 };
 
 use app::{
-    AboutNimbra, ActualSize, CheckForUpdates, Compose, Dismiss, DockDrafts, DockInbox, DockSent,
-    DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow, MenuCompose,
+    AboutNimbra, ActualSize, CheckForUpdates, Compose, Diagnostics, Dismiss, DockDrafts, DockInbox,
+    DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow, MenuCompose,
     MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuReload, MenuReply, MenuReplyAll,
     MenuSearch, MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal,
     MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings,
@@ -197,7 +197,7 @@ thread_local! {
 }
 
 /// The main window, with its app.
-fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
+pub(crate) fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
     MAIN_WINDOW.with(|main| main.get())?.downcast::<Nimbra>()
 }
 
@@ -339,6 +339,7 @@ fn fixed_name(action: &str) -> &'static str {
         "Minimize" => "Minimise",
         "OpenSettings" => "Settings",
         "ReportProblem" => "Report a problem",
+        "Diagnostics" => "Diagnostics",
         "Print" => "Print conversation",
         "PrintMessage" => "Print this message",
         "OpenSidebarRow" => "Open the sidebar row",
@@ -496,6 +497,8 @@ fn app_menus() -> Vec<gpui::Menu> {
                 MenuItem::action("Report a Problem…", ReportProblem),
                 MenuItem::action(with_key("Keyboard Shortcuts", "shortcuts"), MenuShortcuts),
                 MenuItem::action("Release Notes", ReleaseNotes),
+                MenuItem::separator(),
+                MenuItem::action("Diagnostics…", Diagnostics),
             ],
         },
     ]

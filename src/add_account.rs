@@ -1559,14 +1559,46 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
     if password.is_empty() {
         return Checked::NoPassword;
     }
+    // For the debug log: whose servers, never their names (a domain can be the user's own).
+    let whose = if servers.is_gmail() {
+        "Gmail's"
+    } else {
+        "the account's"
+    };
     let credential = Credential::Password(password.clone());
+    let started = std::time::Instant::now();
     if let Err(error) = crate::imap_mail::check_login(&servers, credential) {
+        eprintln!(
+            "nimbra: adding an account: {whose} incoming server (IMAP, port {}) refused or \
+             failed after {} ms: {error:#}",
+            servers.imap.port,
+            started.elapsed().as_millis()
+        );
         return failed(email, servers, &error, "incoming (IMAP)");
     }
+    eprintln!(
+        "nimbra: adding an account: signed in to {whose} incoming server (IMAP, port {}) in \
+         {} ms",
+        servers.imap.port,
+        started.elapsed().as_millis()
+    );
+    let started = std::time::Instant::now();
     let secret = Secret::Password(password.clone());
     if let Err(error) = crate::smtp::check_login(&servers.smtp, &servers.username, &secret) {
+        eprintln!(
+            "nimbra: adding an account: {whose} outgoing server (SMTP, port {}) refused or \
+             failed after {} ms: {error:#}",
+            servers.smtp.port,
+            started.elapsed().as_millis()
+        );
         return failed(email, servers, &error, "outgoing (SMTP)");
     }
+    eprintln!(
+        "nimbra: adding an account: signed in to {whose} outgoing server (SMTP, port {}) in \
+         {} ms",
+        servers.smtp.port,
+        started.elapsed().as_millis()
+    );
     Checked::Works(servers, password)
 }
 

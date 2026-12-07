@@ -84,6 +84,9 @@ mod kept;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
 mod first_sync;
+// Settings › Diagnostics: a report to copy or send to support.
+#[path = "diagnostics.rs"]
+mod diagnostics;
 // Conversations dragged from the list onto the sidebar.
 #[path = "drag_threads.rs"]
 mod drag_threads;
@@ -193,6 +196,8 @@ actions!(
         ReportProblem,
         /// Help › Release Notes: this version's, on the website.
         ReleaseNotes,
+        /// Help › Diagnostics…: Settings › Diagnostics.
+        Diagnostics,
         HideOthers,
         ShowAll,
         Minimize,
@@ -2515,6 +2520,10 @@ impl Nimbra {
     }
 
     fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
+        // Offline says what lay under it below; everything else, here, for the debug log.
+        if !error.is::<mail::Offline>() {
+            eprintln!("nimbra: {:?} did not load: {error:#}", self.mailbox);
+        }
         // Offline is a state, not an error: keep showing what is here, and catch up later.
         if error.is::<mail::Offline>() {
             // What lay under it (a server that hung up, a timeout): "offline" alone hides it.
@@ -3826,6 +3835,9 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.step_zoom(-1, cx)))
             .on_action(cx.listener(|this, _: &ActualSize, _, cx| this.set_interface_zoom(100, cx)))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.open_settings(cx)))
+            .on_action(cx.listener(|this, _: &Diagnostics, _, cx| {
+                this.open_settings_on(Some(settings_window::Tab::Diagnostics), None, cx)
+            }))
             .on_action(cx.listener(|this, _: &CheckForUpdates, _, cx| this.check_for_updates(cx)))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             // Not under a sheet or dialog: what it is about would change beneath it.

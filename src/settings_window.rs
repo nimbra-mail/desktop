@@ -94,10 +94,11 @@ pub(super) enum Tab {
     Privacy,
     Shortcuts,
     About,
+    Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 9] = [
+    const ALL: [Tab; 10] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -107,6 +108,7 @@ impl Tab {
         Tab::Privacy,
         Tab::Shortcuts,
         Tab::About,
+        Tab::Diagnostics,
     ];
 
     fn label(self) -> &'static str {
@@ -120,6 +122,7 @@ impl Tab {
             Tab::Privacy => "Privacy & Security",
             Tab::Shortcuts => "Shortcuts",
             Tab::About => "About",
+            Tab::Diagnostics => "Diagnostics",
         }
     }
 
@@ -134,6 +137,7 @@ impl Tab {
             Tab::Privacy => "lock",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
+            Tab::Diagnostics => "pulse",
         }
     }
 }
@@ -230,6 +234,11 @@ pub(super) struct SettingsWindow {
     blocked_reading: bool,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
+    /// `None` while it is made.
+    diagnostics: Option<SharedString>,
+    /// Diagnostics: what the last button did ("Copied"), or why it could not.
+    diagnostics_note: Option<SharedString>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -450,6 +459,8 @@ impl SettingsWindow {
             },
             blocked: None,
             blocked_reading: false,
+            diagnostics: None,
+            diagnostics_note: None,
             blocked_page: false,
             _activation: None,
             _subscriptions: subscriptions,
@@ -464,6 +475,9 @@ impl SettingsWindow {
             self.sig_chips_measured = false;
         }
         self.tab = tab;
+        if tab == Tab::Diagnostics {
+            self.read_diagnostics(cx);
+        }
         self.armed = None;
         self.blocked = None;
         self.blocked_page = false;
@@ -478,6 +492,142 @@ impl SettingsWindow {
             }
         }
         cx.notify();
+    }
+
+    /// Makes the Diagnostics report anew: the app's state now, and the log read off the
+    /// main thread.
+    fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
+        self.diagnostics = None;
+        self.diagnostics_note = None;
+        // Read once this update is over: the app may be the one asking (Help ›
+        // Diagnostics… with Settings open), and it cannot be read while it is updating.
+        cx.spawn(async move |this, cx| {
+            let Ok(summary) = this.update(cx, |this, cx| this.owner.read(cx).diagnostics_summary())
+            else {
+                return;
+            };
+            let report = cx
+                .background_executor()
+                .spawn(async move { super::diagnostics::report(&summary) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.diagnostics = Some(report.into());
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Settings › Diagnostics: the report, and what can be done with it.
+    fn diagnostics(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let report = self.diagnostics.clone();
+        let ready = report.is_some();
+        let preview = div()
+            .id("diagnostics-report")
+            .h(dp(300.))
+            .overflow_y_scroll()
+            .px(dp(16.))
+            .py(dp(12.))
+            .font_family(crate::theme::MONO)
+            .text_size(dp(11.5))
+            .line_height(dp(17.))
+            .text_color(t.text2)
+            .child(
+                report
+                    .clone()
+                    .unwrap_or_else(|| "Making the report…".into()),
+            );
+        let actions = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(dp(8.))
+            .child(
+                button(t, ButtonKind::Primary, "Email to support", None)
+                    .id("diagnostics-email")
+                    .stop(self.stops.get("diagnostics-email", cx), t)
+                    .press_soft()
+                    .when(!ready, |b| b.opacity(0.6))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let Some(report) = this.diagnostics.clone() else {
+                            return;
+                        };
+                        let sent = this
+                            .owner
+                            .update(cx, |n, cx| n.email_diagnostics(report.to_string(), cx));
+                        if sent.is_ok() {
+                            // Once the app's update is over: its window is the app's.
+                            cx.defer(super::diagnostics::show_main);
+                        }
+                        this.diagnostics_note = Some(match sent {
+                            Ok(()) => format!(
+                                "A message to {} is open in the main window, with the report \
+                                 attached. Add what happened, then send it.",
+                                super::diagnostics::SUPPORT
+                            )
+                            .into(),
+                            Err(why) => why.into(),
+                        });
+                        cx.notify();
+                    })),
+            )
+            .child(
+                button(t, ButtonKind::Secondary, "Copy", None)
+                    .id("diagnostics-copy")
+                    .stop(self.stops.get("diagnostics-copy", cx), t)
+                    .press_soft()
+                    .when(!ready, |b| b.opacity(0.6))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let Some(report) = this.diagnostics.clone() else {
+                            return;
+                        };
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(report.to_string()));
+                        this.diagnostics_note = Some(
+                            format!(
+                                "Copied. Paste it in a message to {} or in a report on GitHub.",
+                                super::diagnostics::SUPPORT
+                            )
+                            .into(),
+                        );
+                        cx.notify();
+                    })),
+            )
+            .child(div().flex_1())
+            .child(
+                button(t, ButtonKind::Secondary, "Show log file", None)
+                    .id("diagnostics-file")
+                    .stop(self.stops.get("diagnostics-file", cx), t)
+                    .press_soft()
+                    .on_click(|_, _, _| crate::logging::reveal()),
+            )
+            .child(
+                button(t, ButtonKind::Secondary, "Refresh", None)
+                    .id("diagnostics-refresh")
+                    .stop(self.stops.get("diagnostics-refresh", cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(|this, _, _, cx| this.read_diagnostics(cx))),
+            );
+        vec![
+            meta(
+                "A report of how Nimbra is doing, to help with a problem such as an account \
+                 that does not finish loading. It is made on this computer and goes nowhere \
+                 until you send or copy it. Addresses, passwords and sign-ins are hidden, and \
+                 none of your mail is in it."
+                    .to_string(),
+                t.text3,
+            )
+            .into_any_element(),
+            group(t, None, vec![preview.into_any_element()]),
+            actions.into_any_element(),
+        ]
+        .into_iter()
+        .chain(
+            self.diagnostics_note
+                .clone()
+                .map(|note| meta(note.to_string(), t.text3).into_any_element()),
+        )
+        .collect()
     }
 
     /// Reads each account's blocked senders from its store (open stores only), off the
@@ -928,6 +1078,7 @@ impl Render for SettingsWindow {
             Tab::Privacy => self.privacy(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
+            Tab::Diagnostics => self.diagnostics(&t, cx),
         };
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
@@ -5411,16 +5562,18 @@ impl SettingsWindow {
                             self.stops.get("about-terms", cx),
                         ))
                         .child("·")
-                        // What Nimbra wrote of what it did, to attach to a report.
+                        // A report to send when something is wrong.
                         .child({
                             let bright = t.text;
                             div()
-                                .id("about-log")
-                                .stop_text(self.stops.get("about-log", cx), t)
+                                .id("about-diagnostics")
+                                .stop_text(self.stops.get("about-diagnostics", cx), t)
                                 .cursor_pointer()
                                 .hover(move |s| s.text_color(bright).underline())
-                                .child("Debug log")
-                                .on_click(|_, _, _| crate::logging::reveal())
+                                .child("Diagnostics")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.show(Tab::Diagnostics, None, cx)
+                                }))
                         }),
                 )
                 .into_any_element(),

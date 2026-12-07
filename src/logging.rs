@@ -3,10 +3,10 @@
 //! `NIMBRA_LOG=debug` for everything. Off by default. Never mail content: GPUI logs about
 //! windows, input and drawing only.
 //!
-//! A release build started from the Finder, the Start menu or a launcher has nowhere to
-//! print (a Windows app has no console at all), so what Nimbra prints goes to a file of its
-//! own, `nimbra.log` (`keep_in_file`), which Settings › About shows (`reveal`), for a
-//! report of a problem. It holds what the app says of what it does (a mailbox listed, a
+//! What Nimbra prints also goes to a file of its own, `nimbra.log` (`keep_in_file`): a
+//! release build started from the Finder, the Start menu or a launcher has nowhere else to
+//! print (a Windows app has no console at all). Settings › Diagnostics reads it, for a
+//! report of a problem, and shows the file (`reveal`). It holds what the app says of what it does (a mailbox listed, a
 //! server that was slow), never mail, passwords or tokens. Kept to about `KEEP` bytes:
 //! the one before is kept as `nimbra.old.log`.
 
@@ -57,13 +57,11 @@ pub fn file() -> Option<PathBuf> {
     crate::folders::logs().map(|dir| dir.join("nimbra.log"))
 }
 
-/// Sends what Nimbra prints to its log file, in a release build that has no terminal to
-/// print to. A development build, or one run in a terminal, keeps printing there.
+/// Sends what Nimbra prints to its log file. A release build with no terminal (started
+/// from the Finder or a launcher) writes only there; one run in a terminal, a development
+/// build say, prints there as before and writes the file too (`tee`, not on Windows).
 pub fn keep_in_file() {
     use std::io::IsTerminal as _;
-    if cfg!(debug_assertions) || std::io::stderr().is_terminal() {
-        return;
-    }
     let Some(path) = file() else {
         return;
     };
@@ -80,7 +78,9 @@ pub fn keep_in_file() {
     else {
         return;
     };
-    if redirect(log) {
+    let terminal = std::io::stderr().is_terminal() || cfg!(debug_assertions);
+    let kept = if terminal { tee(log) } else { redirect(log) };
+    if kept {
         eprintln!(
             "nimbra {} started ({} {})",
             env!("CARGO_PKG_VERSION"),
@@ -88,6 +88,60 @@ pub fn keep_in_file() {
             crate::usage::system_version()
         );
     }
+}
+
+/// Points stderr at a pipe whose lines a thread of its own writes to `log` and to where
+/// stderr went before (the terminal). A panic waits a moment for its message to be copied
+/// before the process ends.
+#[cfg(unix)]
+fn tee(log: std::fs::File) -> bool {
+    use std::io::{Read as _, Write as _};
+    use std::os::fd::FromRawFd as _;
+    let mut ends = [0; 2];
+    // SAFETY: plain calls on descriptors this function owns; `before` is a copy of stderr
+    // made before it is replaced, and each descriptor is handed to one `File` only.
+    let (mut reader, mut before) = unsafe {
+        let before = libc::dup(libc::STDERR_FILENO);
+        if before == -1 || libc::pipe(ends.as_mut_ptr()) == -1 {
+            return false;
+        }
+        if libc::dup2(ends[1], libc::STDERR_FILENO) == -1 {
+            return false;
+        }
+        libc::close(ends[1]);
+        (
+            std::fs::File::from_raw_fd(ends[0]),
+            std::fs::File::from_raw_fd(before),
+        )
+    };
+    let mut log = log;
+    let copied = std::thread::Builder::new()
+        .name("nimbra-log".into())
+        .spawn(move || {
+            let mut buffer = [0u8; 8192];
+            while let Ok(read) = reader.read(&mut buffer) {
+                if read == 0 {
+                    break;
+                }
+                let _ = before.write_all(&buffer[..read]);
+                let _ = log.write_all(&buffer[..read]);
+            }
+        })
+        .is_ok();
+    if copied {
+        let shown = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            shown(info);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }));
+    }
+    copied
+}
+
+/// Windows prints to a console only from a development build: it keeps printing there.
+#[cfg(not(unix))]
+fn tee(_: std::fs::File) -> bool {
+    false
 }
 
 /// Points the process's stderr at `log`.

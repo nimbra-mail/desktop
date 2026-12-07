@@ -7,7 +7,7 @@ edition = "2024"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "a469e0c9c12cdf2c412212561201f1873f6d565e" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "33221beff09d4ad3b99107525c9b1971ed76a521" }
 anyhow = "1.0.105"
 base64 = "0.22"
 chrono = "0.4.45"
@@ -35,7 +35,7 @@ url = "2.5.9"
 
 [dev-dependencies]
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "a469e0c9c12cdf2c412212561201f1873f6d565e", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "33221beff09d4ad3b99107525c9b1971ed76a521", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).

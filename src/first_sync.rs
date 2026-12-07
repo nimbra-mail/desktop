@@ -118,6 +118,12 @@ impl Nimbra {
 
     /// An account was just added: its first download gets the sidebar card.
     pub(super) fn start_first_sync(&mut self, account: &str, cx: &mut Context<Self>) {
+        if let Some(added) = self.settings.accounts.iter().find(|a| a.id == account) {
+            eprintln!(
+                "nimbra: account added ({}); downloading its mail",
+                diagnostics::kind_of(added)
+            );
+        }
         self.first_sync = Some(account.to_string());
         let account = account.to_string();
         cx.spawn(async move |this, cx| {
@@ -134,6 +140,7 @@ impl Nimbra {
                             .is_some_and(|fill| fill.progress().done);
                         if done {
                             this.first_sync = None;
+                            eprintln!("nimbra: the new account's first download is done");
                         }
                         cx.notify();
                         !done
