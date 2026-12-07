@@ -1,5 +1,14 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **Diagnostics tells when things happened.** Each line of the log starts with the time it was written, and the report says when it was made and which mailbox was on screen, so a slow step can be told from a stuck one.
+
+### Fixed
+- **Large IMAP mailboxes load much faster the first time.** To find a folder's newest mail, Nimbra asked the server for the number of every message in it. On a Gmail account with an app password and hundreds of thousands of messages, that took about half a minute for All Mail and again for Sent, so the first load ran out of time and the inbox kept loading. Nimbra now asks only for the messages it shows, so a folder's size no longer slows it down. The same goes for each older page of mail and for the people Nimbra suggests when you write.
+- **Diagnostics no longer says Nimbra is waiting on the server once the mailbox has loaded.** The line about the server taking a while stayed in the report after the wait was over.
+
 ## [0.1.39] - 2026-12-07
 
 ### New
