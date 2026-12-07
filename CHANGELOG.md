@@ -5,6 +5,10 @@
 ### New
 - **Search the Labels and Move to menus.** Both menus listed only your first 12 labels, with nested ones as flat paths. They now list every label as the sidebar's tree, with nested labels folded under their parent, and a search field at the top: type to narrow them by name, and Return picks the first match. Move to also has Create new…, which makes a label and moves the conversation into it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
+### Fixed
+- **Deleting a conversation on an IMAP account takes your own messages too.** Your replies in Sent and your drafts stayed behind when you moved a conversation to Trash or Spam, unlike on Gmail, and a message you sent yourself stayed in Sent while Nimbra showed it only in Trash. The whole conversation now goes, and Restore and Not spam put each message back where it was: your replies back in Sent, not in the Inbox.
+- **A message that arrived twice moves as one.** On mail servers that keep each message in one folder, deleting, archiving or labeling a message that was in a folder twice (imported again, or delivered twice) moved only one copy, so the other stayed in the Inbox on the server. Every copy now goes. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ## [0.1.37] - 2026-12-06
 
 ### Fixed
