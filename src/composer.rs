@@ -2154,6 +2154,7 @@ impl Nimbra {
         let saved_as = composer.saved_as.clone();
         // The account it saves to, should the composer's From change on the way.
         let saved_in = from.clone().unwrap_or_else(|| self.account_id.clone());
+        let outgoing = sent_as(&self.settings.accounts, &saved_in, outgoing);
         let saving_client = client.clone();
         cx.notify();
         let working = self.saves.begin();
@@ -4918,6 +4919,20 @@ fn several_addresses(accounts: &[crate::settings::AccountRef]) -> bool {
     accounts.len() >= 2 || accounts.iter().any(|a| !a.aliases.is_empty())
 }
 
+/// `out` as it goes from `account` (an id): an alias keeps its name, and the account's own
+/// address takes the name set for it in Settings (`AccountRef::sent_from`; never Gmail's,
+/// which adds its own).
+pub(super) fn sent_as(
+    accounts: &[crate::settings::AccountRef],
+    account: &str,
+    mut out: mail::Outgoing,
+) -> mail::Outgoing {
+    if let Some(entry) = accounts.iter().find(|a| a.id == account) {
+        out.from = entry.sent_from(out.from.as_ref());
+    }
+    out
+}
+
 /// An alias as From says it: its address and the name it is sent with.
 pub(super) fn alias_person(alias: &crate::settings::Alias) -> mail::Person {
     mail::Person {
@@ -4953,6 +4968,7 @@ mod tests {
         let mut account = crate::settings::AccountRef {
             id: email.into(),
             email: email.into(),
+            name: String::new(),
             servers: None,
             oauth: None,
             aliases: Vec::new(),

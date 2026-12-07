@@ -1,5 +1,13 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Your name on mail you send.** IMAP, Microsoft and JMAP accounts sent mail from their address alone, so it arrived from john@smith.com rather than John Smith. Settings › Composing › Addresses now has Your name for each of these accounts: mail from its address goes out as John Smith <john@smith.com>, drafts and mail sent later included. Leave it empty to send the address alone. Gmail accounts keep the name set in Gmail's own settings.
+
+### Fixed
+- **Images in an email are no longer listed as attachments.** Logos and pictures in a signature, as Outlook sends them (image001.png, image002.png…), showed in the email and again as files under it. An image the email shows is now part of it, and only real files are listed, on every account.
+
 ## [0.1.38] - 2026-12-07
 
 ### New

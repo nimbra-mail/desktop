@@ -827,6 +827,7 @@ impl Nimbra {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     id: id.clone(),
                     email: email.clone(),
+                    name: String::new(),
                     servers: Some(servers.clone()),
                     oauth,
                     aliases: Vec::new(),
@@ -977,6 +978,7 @@ impl Nimbra {
                 let account = AccountRef {
                     id: id.clone(),
                     email,
+                    name: String::new(),
                     servers: None,
                     oauth: None,
                     aliases: Vec::new(),
@@ -3049,6 +3051,7 @@ mod tests {
         let account = |id: &str, email: &str, servers: Option<Servers>| AccountRef {
             id: id.into(),
             email: email.into(),
+            name: String::new(),
             servers,
             oauth: None,
             aliases: Vec::new(),

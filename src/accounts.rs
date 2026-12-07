@@ -804,6 +804,7 @@ impl Nimbra {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     id: id.clone(),
                     email: email.to_string(),
+                    name: String::new(),
                     servers: None,
                     oauth: None,
                     aliases: Vec::new(),

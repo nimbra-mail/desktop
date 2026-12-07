@@ -660,7 +660,8 @@ impl Nimbra {
             let Some(client) = client.filter(|_| self.keeps(&account)) else {
                 continue;
             };
-            let outgoing = composer.outgoing(cx);
+            let outgoing =
+                super::composer::sent_as(&self.settings.accounts, &account, composer.outgoing(cx));
             let later = at.map(|at_ms| {
                 let item = Scheduled {
                     draft_id: String::new(), // known once it is saved
@@ -702,7 +703,11 @@ impl Nimbra {
             };
             let mail = QueuedMail {
                 draft_id: composer.draft_id.clone(),
-                outgoing: composer.outgoing(cx),
+                outgoing: super::composer::sent_as(
+                    &self.settings.accounts,
+                    &account,
+                    composer.outgoing(cx),
+                ),
             };
             let store = self.store_of(&account);
             match Job::unfinished(
@@ -1061,7 +1066,7 @@ impl Nimbra {
         };
         let mail = QueuedMail {
             draft_id: composer.draft_id.clone(),
-            outgoing,
+            outgoing: super::composer::sent_as(&self.settings.accounts, &account, outgoing),
         };
         let job = match Job::new(account, composer.serial, client, store, mail) {
             Ok(job) => job,

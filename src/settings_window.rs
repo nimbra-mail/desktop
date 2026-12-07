@@ -153,6 +153,10 @@ pub(super) struct SettingsWindow {
     /// The picked signature's name, and which signature it holds.
     sig_name: Entity<TextInput>,
     sig_name_for: Option<String>,
+    /// Composing › Addresses: the name mail from the shown account's own address goes out
+    /// with (`AccountRef::name`), and which account it holds.
+    own_name: Entity<TextInput>,
+    own_name_for: Option<String>,
     /// The HTML source as typed, for the signature it belongs to: what is kept is that,
     /// cleaned, and the source view is not loaded again with the cleaned copy while typing.
     sig_source: Option<(String, String)>,
@@ -296,6 +300,7 @@ impl SettingsWindow {
             })
         };
         let sig_name = field(cx, "Untitled");
+        let own_name = field(cx, "John Smith");
         let alias_address = field(cx, "name@domain");
         let alias_name = field(cx, "Name");
         let sidebar_focus = cx.focus_handle().tab_stop(true);
@@ -339,6 +344,11 @@ impl SettingsWindow {
                 this.name_changed(cx);
             }
         }));
+        subscriptions.push(cx.subscribe(&own_name, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Changed) {
+                this.own_name_changed(cx);
+            }
+        }));
         SettingsWindow {
             text_slider: Default::default(),
             owner,
@@ -356,6 +366,8 @@ impl SettingsWindow {
             sig_mode,
             sig_name,
             sig_name_for: None,
+            own_name,
+            own_name_for: None,
             sig_source: None,
             confirm_delete: None,
             sig_editor: None,
@@ -2924,6 +2936,40 @@ impl SettingsWindow {
         });
     }
 
+    /// Keeps what is typed as the shown account's name (`AccountRef::set_name`).
+    fn own_name_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.own_name_for.clone() else {
+            return;
+        };
+        let name = self.own_name.read(cx).text();
+        // Filled in for another account: the same name, nothing to save.
+        let unchanged = self.owner.read(cx).settings.accounts.iter().any(|a| {
+            let mut kept = a.clone();
+            kept.set_name(&name);
+            a.id == account && kept.name == a.name
+        });
+        if unchanged {
+            return;
+        }
+        self.set(cx, move |n| {
+            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
+                entry.set_name(&name);
+            }
+        });
+    }
+
+    /// The name field holds the shown account's name.
+    fn sync_own_name(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if self.own_name_for.as_deref() == Some(account.id.as_str()) {
+            return;
+        }
+        // Set before the text, so the change it makes is kept for this account.
+        self.own_name_for = Some(account.id.clone());
+        let name = account.name.clone();
+        self.own_name
+            .update(cx, |input, cx| input.set(name, usize::MAX, cx));
+    }
+
     /// Composing › Addresses: the account, its aliases (Remove for those typed, "From
     /// Gmail" for Gmail's), and a row to add one; with the caption under the card. A Gmail
     /// account lists what Gmail has and points to Gmail's settings to add one instead.
@@ -2974,6 +3020,30 @@ impl SettingsWindow {
             },
             field,
         )];
+        // The name on mail from the account's own address. Gmail sets its own (Send mail
+        // as), so it has none here.
+        if !gmail {
+            self.sync_own_name(&account, cx);
+            let focus = self.own_name.read(cx).focus_handle(cx);
+            rows.push(row(
+                t,
+                "Your name",
+                "Mail from this address goes out with it, as in \u{201c}John Smith <john@smith.com>\u{201d}. Leave it empty to send the address alone.",
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .w(dp(220.))
+                    .h(dp(34.))
+                    .px(dp(12.))
+                    .rounded(dp(9.))
+                    .bg(t.hover)
+                    .border_1()
+                    .border_color(t.border)
+                    .child(div().w_full().child(self.own_name.clone()))
+                    .child(self.stops.reveal_for(&focus)),
+            ));
+        }
         for (i, alias) in account.aliases.iter().enumerate() {
             let label = div()
                 .flex()
@@ -6000,6 +6070,7 @@ mod provider_tests {
         crate::settings::AccountRef {
             id: "a".into(),
             email: "a@example.com".into(),
+            name: String::new(),
             servers: host.map(|host| Servers {
                 username: "a@example.com".into(),
                 imap: server(host),
