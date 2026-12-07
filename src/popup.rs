@@ -267,8 +267,22 @@ mod platform {
             let Some(ns_window) = crate::appkit::ns_window(window) else {
                 return;
             };
-            // SAFETY: main thread, a live NSWindow.
+            // SAFETY: main thread, live NSWindows (the main window's, while it is noted).
             unsafe {
+                // A child window brings its parent forward with it. A notice on the main
+                // window while another of Nimbra's windows is in front (Settings, say, where
+                // an account was signed out) leaves that one in front: the main window goes
+                // back behind it, with the notice.
+                if attach && !over_key {
+                    let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+                    let key: *mut Object = msg_send![app, keyWindow];
+                    let main = MAIN.with(Cell::get) as *mut Object;
+                    if !key.is_null() && !main.is_null() && key != main && key != ns_window {
+                        let number: isize = msg_send![key, windowNumber];
+                        // NSWindowBelow = -1.
+                        let _: () = msg_send![main, orderWindow: -1isize relativeTo: number];
+                    }
+                }
                 animated(ns_window, super::ENTER, super::SETTLE, |animator| {
                     let _: () = msg_send![animator, setAlphaValue: 1f64];
                 });

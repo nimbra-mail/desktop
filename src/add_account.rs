@@ -1405,12 +1405,14 @@ impl Nimbra {
                                 _ if sheet.busy && sheet.jmap && sheet.fastmail => "Finding the server and checking the token…",
                                 _ if sheet.busy && sheet.jmap => "Finding the server and checking the password…",
                                 _ if sheet.busy => "Finding the servers and checking the password…",
-                                _ if sheet.jmap && sheet.fastmail => "The token is kept in your Mac’s keychain. You can revoke it at your provider at any time.",
-                                _ if sheet.jmap => "It is kept in your Mac’s keychain. With two-step sign-in on, use an app password or an API key.",
-                                _ => "The password is kept in your Mac’s keychain. With two-step sign-in on, use an app password.",
+                                _ if sheet.jmap && sheet.fastmail => "Kept in your Mac’s keychain. Revoke it at Fastmail any time.",
+                                _ if sheet.jmap => "Kept in your keychain. Two-step sign-in needs an app password or API key.",
+                                _ => "Kept in your Mac’s keychain. Two-step sign-in needs an app password.",
                             }),
                             t.text3,
                         )
+                        // One line whichever shows, so the form does not move as it changes.
+                        .truncate()
                         .into_any_element(),
                     })
                     .child(
@@ -1421,14 +1423,14 @@ impl Nimbra {
                             // In Settings, the page's back link goes back instead.
                             .children((asking_again || !sheet.in_settings).then(|| {
                                 if asking_again {
-                                    button(t, ButtonKind::Ghost, "Cancel", None)
+                                    button(t, ButtonKind::Secondary, "Cancel", None)
                                         .id("account-cancel")
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.close_account_sheet(cx)
                                         }))
                                 } else {
-                                    button(t, ButtonKind::Ghost, "Back", None)
+                                    button(t, ButtonKind::Secondary, "Back", None)
                                         .id("account-back")
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -1436,6 +1438,19 @@ impl Nimbra {
                                         }))
                                 }
                             }))
+                            // Back (or Cancel) on the left, framed; Help and Add on the right.
+                            .child(div().flex_1())
+                            // Next to Add, help with app passwords: on the section for the
+                            // address's provider, when it is one the page covers.
+                            .when(!sheet.microsoft, |row| {
+                                let url = help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail);
+                                row.child(
+                                    button(t, ButtonKind::Ghost, "Help", None)
+                                        .id("account-help")
+                                        .press_soft()
+                                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                                )
+                            })
                             .child(if sheet.busy {
                                 // Dimmed, with no hover or press, until the check is done.
                                 button(t, ButtonKind::Primary, "Checking…", Some("↵"))
@@ -1701,6 +1716,30 @@ fn app_password_help(provider: AppPasswordProvider) -> String {
 }
 
 const APP_PASSWORD_HELP: &str = "https://nimbra.me/help/app-passwords";
+
+/// The form's Help: the app passwords page, on the section for `email`'s provider when the
+/// page has one (Fastmail's when the form is for a Fastmail token).
+fn help_for(email: &str, fastmail: bool) -> String {
+    let domain = email
+        .trim()
+        .rsplit_once('@')
+        .map(|(_, domain)| domain.to_ascii_lowercase())
+        .unwrap_or_default();
+    let part = match domain.as_str() {
+        _ if fastmail => Some("fastmail"),
+        "gmail.com" | "googlemail.com" => Some("gmail"),
+        "icloud.com" | "me.com" | "mac.com" => Some("icloud"),
+        "aol.com" | "aim.com" => Some("aol"),
+        "ymail.com" | "rocketmail.com" => Some("yahoo"),
+        d if d.starts_with("yahoo.") => Some("yahoo"),
+        d if d.starts_with("fastmail.") => Some("fastmail"),
+        _ => None,
+    };
+    match part {
+        Some(part) => format!("{APP_PASSWORD_HELP}#{part}"),
+        None => APP_PASSWORD_HELP.into(),
+    }
+}
 
 /// Google's own page for making an app password (it needs 2-Step Verification on).
 const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
@@ -2968,6 +3007,27 @@ mod tests {
                 "iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in."
             );
         }
+    }
+
+    #[test]
+    fn help_opens_at_the_section_for_the_address() {
+        let page = "https://nimbra.me/help/app-passwords";
+        assert_eq!(help_for("ana@iCloud.com ", false), format!("{page}#icloud"));
+        assert_eq!(help_for("ana@me.com", false), format!("{page}#icloud"));
+        assert_eq!(help_for("ana@yahoo.co.uk", false), format!("{page}#yahoo"));
+        assert_eq!(help_for("ana@aol.com", false), format!("{page}#aol"));
+        assert_eq!(help_for("ana@gmail.com", false), format!("{page}#gmail"));
+        assert_eq!(
+            help_for("ana@fastmail.com", false),
+            format!("{page}#fastmail")
+        );
+        assert_eq!(
+            help_for("ana@example.com", true),
+            format!("{page}#fastmail")
+        );
+        // Not a provider the page covers, or not an address yet: the top of the page.
+        assert_eq!(help_for("ana@example.com", false), page);
+        assert_eq!(help_for("", false), page);
     }
 
     #[test]
