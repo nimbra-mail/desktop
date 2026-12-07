@@ -5409,7 +5409,19 @@ impl SettingsWindow {
                             "Terms",
                             TERMS,
                             self.stops.get("about-terms", cx),
-                        )),
+                        ))
+                        .child("·")
+                        // What Nimbra wrote of what it did, to attach to a report.
+                        .child({
+                            let bright = t.text;
+                            div()
+                                .id("about-log")
+                                .stop_text(self.stops.get("about-log", cx), t)
+                                .cursor_pointer()
+                                .hover(move |s| s.text_color(bright).underline())
+                                .child("Debug log")
+                                .on_click(|_, _, _| crate::logging::reveal())
+                        }),
                 )
                 .into_any_element(),
         ]

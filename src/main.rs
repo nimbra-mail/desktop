@@ -532,6 +532,8 @@ fn main() {
             std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", cache.join("WebView2"));
         }
     }
+    // What is printed goes to the debug log, where there is no terminal to print to.
+    logging::keep_in_file();
     // The engine's folders, before it opens anything.
     folders::install();
     // Before any window builds its pipelines.

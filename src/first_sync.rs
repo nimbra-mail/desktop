@@ -81,6 +81,14 @@ impl Nimbra {
         let generation = self.account_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
+            // The try given up on still holds the connection: the next waits for it to
+            // end, rather than queue another behind it (each would keep a thread waiting).
+            if slow {
+                let longest = std::time::Instant::now() + SLOW_GIVE_UP;
+                while crate::checking::still_going() && std::time::Instant::now() < longest {
+                    cx.background_executor().timer(BUSY_FIRST).await;
+                }
+            }
             this.update(cx, |this, cx| {
                 if this.account_gen == generation && this.status == Status::Loading {
                     this.try_again(cx);

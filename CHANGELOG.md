@@ -5,11 +5,15 @@
 ### New
 - **Your name on mail you send.** IMAP, Microsoft and JMAP accounts sent mail from their address alone, so it arrived from john@smith.com rather than John Smith. Settings › Composing › Addresses now has Your name for each of these accounts: mail from its address goes out as John Smith <john@smith.com>, drafts and mail sent later included. Leave it empty to send the address alone. Gmail accounts keep the name set in Gmail's own settings.
 - **Help with app passwords.** The form for another address has a Help button next to Add. It opens the app passwords guide at your provider's section (iCloud, Yahoo, AOL, Gmail or Fastmail) when the address is one of theirs.
+- **A debug log.** Settings › About › Debug log shows the file where Nimbra notes what it does (a mailbox listed, a server that was slow), to attach to a report of a problem. It never holds mail, passwords or tokens.
 
 ### Fixed
 - **Images in an email are no longer listed as attachments.** Logos and pictures in a signature, as Outlook sends them (image001.png, image002.png…), showed in the email and again as files under it. An image the email shows is now part of it, and only real files are listed, on every account.
 - **Signing out from Settings keeps Settings in front.** The main window no longer jumps in front of it when the notice about the account shows.
 - **The account form no longer moves as you add an account.** The note under the password stays on one line while Nimbra checks it, and Back is a framed button on the left, apart from Help and Add.
+- **Gmail with an app password loads, and stays quick.** An account with many labels and an empty inbox kept loading and slowed the app down, with few messages showing. Nimbra now reads each message's labels from Gmail itself instead of every label's folder, fills older mail on a connection of its own, and treats Gmail asking it to slow down as a wait rather than a sign-out.
+- **Done on Gmail with an app password is Gmail's own.** It lists everything archived, in Gmail or in any app, and archiving no longer makes an "Archive" label.
+- **A slow first load no longer piles up.** Nimbra waits for the try it gave up on to end before it tries again.
 
 ## [0.1.38] - 2026-12-07
 

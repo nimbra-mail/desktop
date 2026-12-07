@@ -7,7 +7,7 @@ edition = "2024"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "dded3b19e3162ea20ded6774a03da78f5bdd87e2" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "a469e0c9c12cdf2c412212561201f1873f6d565e" }
 anyhow = "1.0.105"
 base64 = "0.22"
 chrono = "0.4.45"
@@ -35,9 +35,11 @@ url = "2.5.9"
 
 [dev-dependencies]
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "dded3b19e3162ea20ded6774a03da78f5bdd87e2", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "a469e0c9c12cdf2c412212561201f1873f6d565e", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# The debug log takes stderr's place (`logging::keep_in_file`).
+libc = "0.2"
 objc = "0.2"
 block = "0.1"
 # Apple Contacts (`system_contacts_macos.rs`), at the versions wry and GPUI already use.
@@ -62,6 +64,7 @@ windows = { version = "0.62", features = [
   "Win32_Security",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Console",
   "Win32_System_DataExchange",
   "Win32_System_LibraryLoader",
   "Win32_System_Registry",

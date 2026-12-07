@@ -25,6 +25,15 @@ pub fn cache() -> Option<PathBuf> {
     return xdg("XDG_CACHE_HOME", ".cache");
 }
 
+/// The folder for the debug log (`logging::keep_in_file`): Logs on a Mac, the cache
+/// folder elsewhere.
+pub fn logs() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    return home().map(|home| home.join("Library/Logs/Nimbra"));
+    #[cfg(not(target_os = "macos"))]
+    return cache();
+}
+
 /// A file of the app's own, in `data()`.
 pub fn data_file(name: &str) -> Option<PathBuf> {
     data().map(|dir| dir.join(name))

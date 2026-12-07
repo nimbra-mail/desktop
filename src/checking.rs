@@ -6,6 +6,8 @@ use anyhow::Result;
 use futures::{FutureExt as _, StreamExt as _, stream::FuturesUnordered};
 use gpui::{BackgroundExecutor, FutureExt as _};
 use std::future::Future;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// Each request has a timeout of its own, but not while the address is being looked up,
@@ -27,17 +29,44 @@ impl std::fmt::Display for TooSlow {
 
 impl std::error::Error for TooSlow {}
 
+/// Work given up on (`within`) that is still going: it holds the account's connection, so
+/// trying again before it ends only queues behind it (`still_going`).
+static STILL_GOING: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether work given up on is still going (`STILL_GOING`).
+pub fn still_going() -> bool {
+    STILL_GOING.load(Ordering::Relaxed) > 0
+}
+
 /// Runs `work` in the background and stops waiting after `LIMIT`. A request that is already
 /// out is not interrupted, so this is for reads: a send given up on could still go out.
+/// One given up on is counted until it ends (`still_going`).
 pub async fn within<T: Send + 'static>(
     executor: &BackgroundExecutor,
     work: impl Future<Output = Result<T>> + Send + 'static,
 ) -> Result<T> {
-    executor
-        .spawn(work)
-        .with_timeout(LIMIT, executor)
-        .await
-        .unwrap_or_else(|_| Err(TooSlow.into()))
+    // 0 going, 1 given up on, 2 over.
+    let state = Arc::new(AtomicU8::new(0));
+    let ended = state.clone();
+    let task = executor.spawn(async move {
+        let result = work.await;
+        if ended.swap(2, Ordering::AcqRel) == 1 {
+            STILL_GOING.fetch_sub(1, Ordering::Relaxed);
+        }
+        result
+    });
+    match task.with_timeout(LIMIT, executor).await {
+        Ok(result) => result,
+        Err(_) => {
+            if state
+                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                STILL_GOING.fetch_add(1, Ordering::Relaxed);
+            }
+            Err(TooSlow.into())
+        }
+    }
 }
 
 /// How long a search of several accounts waits for all of them before it shows what has
