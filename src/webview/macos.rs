@@ -10,7 +10,7 @@ use wry::{Rect, WebView, WebViewBuilder};
 use super::Bounds;
 
 /// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: gpui::ImageFormat = gpui::ImageFormat::Tiff;
+pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
 pub struct HtmlView {
     view: WebView,
