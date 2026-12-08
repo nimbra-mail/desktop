@@ -3279,7 +3279,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.61.2",
+ "windows-core 0.57.0",
 ]
 
 [[package]]
@@ -4230,8 +4230,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.43"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.43#655f9ea60a65633de1fe3e1f3a152e9e5e7f418b"
+version = "0.1.44"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.44#bab0f17844727ce498bc0eea3788c6dfc0772549"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6836,7 +6836,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand 2.5.0",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
