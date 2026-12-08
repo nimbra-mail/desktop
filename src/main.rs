@@ -86,13 +86,13 @@ use gpui::{
 
 use app::{
     AboutNimbra, ActualSize, CheckForUpdates, Compose, Diagnostics, Dismiss, DockDrafts, DockInbox,
-    DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow, MenuCompose,
-    MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuReload, MenuReply, MenuReplyAll,
-    MenuSearch, MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal,
-    MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings,
-    OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll,
-    TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance,
-    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow,
+    MenuCommandPalette, MenuCompose, MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuMoveTo,
+    MenuReload, MenuReply, MenuReplyAll, MenuSearch, MenuShortcuts, MenuSnooze, MenuStar,
+    MenuToggleList, MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo,
+    Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes,
+    Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme,
+    UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -427,6 +427,10 @@ fn app_menus() -> Vec<gpui::Menu> {
                 MenuItem::os_action("Select All", input::SelectAll, OsAction::SelectAll),
                 MenuItem::separator(),
                 MenuItem::action("Find Mail", MenuSearch),
+                MenuItem::action(
+                    with_key("Command Palette…", "command-palette"),
+                    MenuCommandPalette,
+                ),
             ],
         },
         Menu {
@@ -481,6 +485,7 @@ fn app_menus() -> Vec<gpui::Menu> {
                 ),
                 MenuItem::action(with_key("Star", "toggle-star"), MenuStar),
                 MenuItem::action(with_key("Snooze…", "snooze"), MenuSnooze),
+                MenuItem::action(with_key("Move To…", "move-to"), MenuMoveTo),
                 MenuItem::action("Move to Trash", MenuTrash),
                 MenuItem::separator(),
                 MenuItem::action(with_key("Undo", "undo"), MenuUndo),

@@ -11,7 +11,7 @@ use gpui::{
 
 use crate::arrival::{Arrival, drop_for};
 use crate::checking::{Asked, Checks, within};
-use crate::data::{COMMANDS, Mail, inbox};
+use crate::data::{Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
 use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
@@ -166,6 +166,8 @@ actions!(
         MarkDone,
         Undo,
         TogglePalette,
+        OpenSnooze,
+        MoveTo,
         Dismiss,
         Confirm,
         ToggleTheme,
@@ -220,6 +222,8 @@ actions!(
         MenuStar,
         MenuTrash,
         MenuSnooze,
+        MenuMoveTo,
+        MenuCommandPalette,
         MenuUndo,
         MenuToggleOriginal,
         MenuToggleSidebar,
@@ -254,6 +258,9 @@ actions!(
         SendScheduledNow
     ]
 );
+
+/// Work a palette row leaves for once the keyboard is back on the mail (`palette_after`).
+type PaletteAfter = Box<dyn FnOnce(&mut Nimbra, &mut Window, &mut Context<Nimbra>)>;
 
 /// ⌘1 to ⌘9: All inboxes, then each account (`keyboard::Sidebar::numbered`).
 #[derive(Clone, PartialEq, Debug, gpui::Action)]
@@ -814,8 +821,6 @@ pub struct Nimbra {
     /// Threads snoozed from a mailbox that keeps listing them (All Mail, Starred, a label,
     /// search results): what Undo puts back, as `Z` would for a row taken out.
     undo_in_place: Option<Vec<threads::InPlace>>,
-    /// The choices in the open snooze palette.
-    snooze_choices: Vec<SnoozeChoice>,
     /// Where each mailbox's next page starts, when Gmail has more.
     next_pages: HashMap<View, String>,
     /// Mailboxes whose next page could not be loaded: not asked again until a refresh.
@@ -1040,8 +1045,19 @@ pub struct Nimbra {
     done: Vec<bool>,
     history: Vec<usize>,
     selected: usize,
+    /// The command palette (⌘K) or Move to (V) is open (`palette.rs`).
     palette: bool,
     palette_sel: usize,
+    palette_mode: palette::PaletteMode,
+    palette_input: Entity<TextInput>,
+    _palette_events: gpui::Subscription,
+    /// What the bar lists for the words in it.
+    palette_rows: Vec<palette::PaletteRow>,
+    palette_scroll: gpui::ScrollHandle,
+    /// What a row picked runs once the keyboard is back on the mail (an action, a menu).
+    palette_after: Option<PaletteAfter>,
+    /// The labels moved to lately, newest first, by (account, label id).
+    recent_moves: Vec<(String, String)>,
     dark: bool,
     sidebar_open: bool,
     /// Which pane Up, Down, Enter and Escape act in.
@@ -1193,6 +1209,26 @@ impl Nimbra {
             InputEvent::Enter => this.finder_open_selected(cx),
             _ => {}
         });
+        let palette_input = cx.new(|cx| {
+            TextInput::new(
+                cx,
+                "Type a command, a mailbox or words to search",
+                Theme::dark().text3,
+                Theme::dark().violet,
+            )
+        });
+        let palette_events =
+            cx.subscribe(
+                &palette_input,
+                |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::Changed => this.palette_changed(cx),
+                    InputEvent::Down | InputEvent::Tab => this.palette_step(1, cx),
+                    InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
+                    InputEvent::Enter => this.run_palette(cx),
+                    InputEvent::BackspaceAtStart => this.palette_back(cx),
+                    InputEvent::Blur => {}
+                },
+            );
         // As it was left. NIMBRA_SIDEBAR=closed or open overrides that (screenshots).
         let sidebar_open = match std::env::var("NIMBRA_SIDEBAR").as_deref() {
             Ok("closed") => false,
@@ -1353,7 +1389,6 @@ impl Nimbra {
             waking: HashSet::new(),
             wake_failures: HashMap::new(),
             undo_in_place: None,
-            snooze_choices: Vec::new(),
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
             body_failed: HashSet::new(),
@@ -1545,8 +1580,15 @@ impl Nimbra {
                 .filter(|i| *i < mails.len())
                 .unwrap_or(0),
             mails,
-            palette: screen == "palette",
+            palette: false,
             palette_sel: 0,
+            palette_mode: palette::PaletteMode::Commands,
+            palette_input,
+            _palette_events: palette_events,
+            palette_rows: Vec::new(),
+            palette_scroll: gpui::ScrollHandle::new(),
+            palette_after: None,
+            recent_moves: Vec::new(),
             dark: std::env::var("NIMBRA_THEME").as_deref() != Ok("light"),
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
             list_width,
@@ -1660,6 +1702,13 @@ impl Nimbra {
             this.status = Status::SignedOut;
             this.mails.clear();
             this.settings.accounts.clear();
+        }
+        // NIMBRA_SCREEN=palette: the command palette open (screenshots).
+        // NIMBRA_SCREEN=palette-move: Move to.
+        match screen.as_str() {
+            "palette" => this.open_palette(palette::PaletteMode::Commands, cx),
+            "palette-move" => this.open_palette(palette::PaletteMode::Move, cx),
+            _ => {}
         }
         // NIMBRA_SCREEN=compose-suggest: a new message with "j" typed in To, so the address
         // suggestions show (screenshots).
@@ -2739,8 +2788,7 @@ impl Nimbra {
 
     fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
         if self.palette {
-            let max = self.palette_len() as isize - 1;
-            self.palette_sel = (self.palette_sel as isize + delta).clamp(0, max) as usize;
+            self.palette_step(delta, cx);
         } else if self.pane == Pane::Sidebar {
             let len = self.sidebar_now().rows().len();
             self.sidebar_cursor = keyboard::step(self.sidebar_cursor, delta, len);
@@ -3426,6 +3474,9 @@ impl Nimbra {
         if !composing_elsewhere && let Some(focus) = self.pending_focus.take() {
             self.apply_focus(&focus, window);
         }
+        if let Some(after) = self.palette_after.take() {
+            cx.defer_in(window, move |this, window, cx| after(this, window, cx));
+        }
         let t = self.theme();
         let viewport = window.viewport_size();
         let viewport = (from_screen(viewport.width), from_screen(viewport.height));
@@ -3733,13 +3784,22 @@ impl Nimbra {
                     this.trash(cx)
                 }
             }))
-            .on_action(cx.listener(|this, _: &TogglePalette, window, cx| {
+            .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
-                    this.palette = false;
-                    cx.notify();
-                } else if !this.visible().is_empty() && !this.modal_open() {
+                    this.close_palette(cx);
+                } else {
+                    this.open_palette(palette::PaletteMode::Commands, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
+                if !this.palette && !this.visible().is_empty() && !this.modal_open() {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &MoveTo, _, cx| {
+                if !this.palette {
+                    this.open_palette(palette::PaletteMode::Move, cx);
                 }
             }))
             // Menu items grey out when they would do nothing (`MenuState`).
@@ -3772,6 +3832,9 @@ impl Nimbra {
                     .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| {
                         this.open_snooze(None, window, cx)
                     }))
+                    .on_action(cx.listener(|this, _: &MenuMoveTo, _, cx| {
+                        this.open_palette(palette::PaletteMode::Move, cx)
+                    }))
             })
             .when(enabled.undo, |d| {
                 d.on_action(cx.listener(|this, _: &MenuUndo, _, cx| this.undo(cx)))
@@ -3791,10 +3854,15 @@ impl Nimbra {
             }))
             .on_action(cx.listener(|this, _: &MenuToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .on_action(cx.listener(|this, _: &MenuSearch, _, cx| this.focus_search(cx)))
+            .on_action(cx.listener(|this, _: &MenuCommandPalette, _, cx| {
+                this.open_palette(palette::PaletteMode::Commands, cx)
+            }))
             .on_action(cx.listener(|this, _: &MenuShortcuts, _, cx| this.open_shortcuts(cx)))
             .on_action(cx.listener(|this, _: &SelectAllThreads, _, cx| this.select_all(cx)))
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
-                if this.menu.take().is_some() {
+                if this.palette {
+                    this.close_palette(cx);
+                } else if this.menu.take().is_some() {
                     cx.notify();
                 } else if this.finder_open {
                     this.close_finder(cx);
@@ -3830,7 +3898,7 @@ impl Nimbra {
             }))
             .on_action(cx.listener(|this, _: &Confirm, _, cx| {
                 if this.palette {
-                    this.run_command(cx);
+                    this.run_palette(cx);
                 } else if this.pane == Pane::Sidebar {
                     this.open_sidebar_row(cx);
                 } else if this.list_fills() {

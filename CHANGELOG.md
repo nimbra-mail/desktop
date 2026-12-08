@@ -2,7 +2,12 @@
 
 ## [Unreleased]
 
+### New
+- **Command palette.** ⌘K opens one bar for everything: type a few letters of an action, a mailbox, a label or an account and press Return. Each action shows its key, so it teaches them as you go, and the last row searches your mail for what you typed. Also in Edit › Command Palette….
+- **Move to with the keyboard.** V opens Move to in the same bar: the open or picked conversations' labels or folders, the inbox and Spam, found as you type (acm finds Clients/Acme), with the last places you moved to on 1, 2 and 3. A conversation moves only within its own account. Also in Message › Move To….
+
 ### Changed
+- **New keys.** ⌘K is now the command palette (Snooze stays on H), V is Move to, and Show original formatting or the reader view moved to ⇧V. If you chose the Gmail keys, ⌘K moves to the palette too. Every key can still be changed in Settings › Shortcuts.
 - **Esc closes Settings.** In the Settings window, Esc goes back from a page (Blocked senders, adding an account) as before, and closes the window from a section, as ⌘W does.
 
 ## [0.1.44] - 2026-12-08

@@ -567,12 +567,18 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
         &[
             (&[a("mark-done")], "Mark done"),
             (&[a("snooze")], "Snooze"),
-            (&[a("toggle-star")], "Star or unstar"),
-            (&[a("mark-unread")], "Mark unread or read"),
+            (&[a("move-to")], "Move to a folder or label"),
+            (
+                &[a("toggle-star"), w("/"), a("mark-unread")],
+                "Star / mark unread",
+            ),
             (&[a("trash")], "Move to trash"),
             (&[a("undo")], "Undo"),
             (&[a("select-all")], "Select all"),
-            (&[a("focus-search")], "Search"),
+            (
+                &[a("focus-search"), w("/"), a("command-palette")],
+                "Search / command palette",
+            ),
             (&[a("toggle-original")], "Original formatting or reader"),
             (&[RIGHT_CLICK], "More actions"),
         ],
@@ -1050,10 +1056,8 @@ mod tests {
         } else {
             "Ctrl+K"
         };
-        assert_eq!(
-            pieces_with(&[a("snooze")], defaults),
-            [key("H"), key(cmd_k)]
-        );
+        assert_eq!(pieces_with(&[a("snooze")], defaults), [key("H")]);
+        assert_eq!(pieces_with(&[a("command-palette")], defaults), [key(cmd_k)]);
         assert_eq!(
             pieces_with(&[Cap::GoTo], defaults),
             [

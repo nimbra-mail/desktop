@@ -32,14 +32,16 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | Key | Action |
 | --- | --- |
 | `E` | Mark done (clear them all to reach Inbox Zero) |
-| `H` or `⌘K` | Snooze menu (see [Snooze and Send later](#snooze-and-send-later)) |
+| `H` | Snooze menu (see [Snooze and Send later](#snooze-and-send-later)) |
+| `V` | Move to a folder or label (see [Command palette and Move to](#command-palette-and-move-to)) |
 | `S` | Star or unstar |
 | `U` | Mark the open thread as unread, or read again |
 | `⌫`, `⌦` or `⌘⌫` | Move to trash |
 | `Z` or `⌘Z` | Undo the last archive, move or trash (an Undo pill also appears for a few seconds) |
 | `⌘A` | Pick every thread in the list |
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
-| `V` | Switch between the reader view and the email's original formatting |
+| `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
+| `⇧V` | Switch between the reader view and the email's original formatting |
 | Right-click a thread | More actions: mark read or unread, star, mark done, trash, report spam, open in Gmail |
 
 ## Write
@@ -107,6 +109,27 @@ These keys can't be changed, and no shortcut can take them.
 | `⌥⌘H` | Hide others |
 | `⌥⇧⌘I` | Report a problem |
 
+## Command palette and Move to
+
+`⌘K` opens one bar over the window for everything: type a few letters of what you want and press `↵`. With nothing
+typed it lists the actions for the open thread, then the rest, then your mailboxes, labels and accounts; as you type,
+it finds them by their letters in order (`mov` finds Move to…, `acm` finds Clients/Acme), and its last row searches
+your mail for what you typed. Each action shows its key, the one it has now in **Settings › Shortcuts**, so the
+palette also teaches them.
+
+`V` (or **Move to…** in the palette) opens the same bar on the places the open or picked threads can go: their
+account's labels or folders, the inbox, Spam, and **New label…**. The last ones you moved to come first, on `1` `2`
+`3`. A thread only moves within its own account.
+
+| Key | What it does |
+| --- | --- |
+| type | Find an action, a mailbox or label, or (in Move to) a place |
+| `↑` `↓` or `Tab` `⇧Tab` | Move through the rows |
+| `↵` | Run the action, open the mailbox, or move there |
+| `1` `2` `3` | In Move to, with nothing typed: the places moved to lately |
+| `⌫` | In Move to, with nothing typed: back to the commands |
+| `esc` or `⌘K` | Close it |
+
 ## Snooze and Send later
 
 The Snooze menu (`H`) and Send later's (`⇧⌘↵`) work start to finish without the mouse.
@@ -134,5 +157,5 @@ In every menu, the pointer and the keys move the same highlight: the row under t
 move from.
 
 Shortcuts with a bare letter (E, R, S…) work in the list and the reading pane, not while you're typing in a field.
-The menu bar has the same actions under Message, without the single-letter shortcuts, so they never fire while you
-type.
+The menu bar has the same actions under Message (and the command palette under Edit), without the single-letter
+shortcuts, so they never fire while you type.

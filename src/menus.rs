@@ -1451,6 +1451,32 @@ impl MenuPopup {
 }
 
 impl Nimbra {
+    /// Where Move to can send the open or picked conversations: each of `labels` (their
+    /// account's), the inbox from a mailbox they are out of it in, and Spam.
+    pub(super) fn move_choices(&self, labels: &[mail::Label]) -> Vec<MoveTarget> {
+        let mut targets: Vec<MoveTarget> = labels
+            .iter()
+            .map(|l| MoveTarget::Label(l.id.clone()))
+            .collect();
+        if matches!(
+            self.mailbox.base(),
+            View::Done
+                | View::Spam
+                | View::Trash
+                | View::Label(_)
+                | View::Starred
+                | View::Important
+                | View::AllMail
+                | View::Search
+        ) {
+            targets.push(MoveTarget::Inbox);
+        }
+        if self.mailbox.base() != View::Spam && !self.is_demo() {
+            targets.push(MoveTarget::Spam);
+        }
+        targets
+    }
+
     /// Opens a toolbar menu as a small borderless window of its own, placed under the
     /// button. A separate window floats above the email's native web view, so the menu can
     /// overlap the email without moving or hiding it.
@@ -1517,26 +1543,7 @@ impl Nimbra {
                 .chain(std::iter::once(("tag", "Create new…".into(), t.text2)))
                 .collect(),
             Menu::MoveTo => {
-                let mut targets: Vec<MoveTarget> = account_labels
-                    .iter()
-                    .map(|l| MoveTarget::Label(l.id.clone()))
-                    .collect();
-                if matches!(
-                    self.mailbox.base(),
-                    View::Done
-                        | View::Spam
-                        | View::Trash
-                        | View::Label(_)
-                        | View::Starred
-                        | View::Important
-                        | View::AllMail
-                        | View::Search
-                ) {
-                    targets.push(MoveTarget::Inbox);
-                }
-                if self.mailbox.base() != View::Spam && !self.is_demo() {
-                    targets.push(MoveTarget::Spam);
-                }
+                let targets = self.move_choices(&account_labels);
                 let mut items = targets
                     .iter()
                     .enumerate()

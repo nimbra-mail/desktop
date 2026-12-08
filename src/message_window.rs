@@ -707,8 +707,14 @@ impl Render for MessageWindow {
                     n.trash_thread(row, cx)
                 })
             }))
-            // H (or ⌘K), and Message › Snooze… in the menu bar, while this window is key.
-            .on_action(cx.listener(|this, _: &TogglePalette, window, cx| this.snooze(window, cx)))
+            // H, and Message › Snooze… in the menu bar, while this window is key.
+            .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| this.snooze(window, cx)))
+            // V: the Move to menu, under its button.
+            .on_action(cx.listener(|this, _: &MoveTo, window, cx| {
+                this.on_thread(window, cx, |n, window, cx| {
+                    n.toggle_menu(Menu::MoveTo, window, cx)
+                })
+            }))
             // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back
             // here.
             .on_action(
@@ -718,6 +724,11 @@ impl Render for MessageWindow {
                 cx.listener(|this, _: &MenuUndo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
             )
             .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| this.snooze(window, cx)))
+            .on_action(cx.listener(|this, _: &MenuMoveTo, window, cx| {
+                this.on_thread(window, cx, |n, window, cx| {
+                    n.toggle_menu(Menu::MoveTo, window, cx)
+                })
+            }))
             .bg(t.surface)
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))

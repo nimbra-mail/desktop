@@ -19,11 +19,11 @@ use gpui::{Action, KeyBinding, KeyBindingContextPredicate, Keystroke, SharedStri
 use crate::app::{
     AttachFiles, Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
     GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
-    Last, MarkDone, MarkUnread, Minimize, Next, OpenInWindow, OpenSettings, PageDown, PageUp,
-    PickDown, PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, SaveDraft,
-    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash,
-    Undo,
+    Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, OpenInWindow, OpenSettings, OpenSnooze,
+    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply,
+    ReplyAll, SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
+    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar,
+    ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The mail view, while no text field has the keyboard.
@@ -136,7 +136,7 @@ pub static TABLE: &[Shortcut] = {
             "toggle-original",
             "Original formatting or reader",
             Reading,
-            &["v"],
+            &["shift-v"],
             M,
             boxed::<ToggleOriginal>,
         ),
@@ -281,10 +281,11 @@ pub static TABLE: &[Shortcut] = {
             "snooze",
             "Snooze",
             Organising,
-            &["h", "cmd-k", "ctrl-k"],
+            &["h"],
             None,
-            boxed::<TogglePalette>,
+            boxed::<OpenSnooze>,
         ),
+        s("move-to", "Move to", Organising, &["v"], M, boxed::<MoveTo>),
         s(
             "trash",
             "Move to trash",
@@ -445,6 +446,14 @@ pub static TABLE: &[Shortcut] = {
             &["cmd-shift-v", "alt-cmd-shift-v", "ctrl-shift-v"],
             E,
             boxed::<gpui::NoAction>,
+        ),
+        s(
+            "command-palette",
+            "Command palette",
+            App,
+            &["cmd-k", "ctrl-k"],
+            None,
+            boxed::<TogglePalette>,
         ),
         s(
             "focus-search",
@@ -1138,7 +1147,7 @@ static GMAIL: &[(&str, &[&str])] = &[
     ("open-in-window", &["shift-o"]),
     ("back", &["cmd-[", "u"]),
     ("mark-unread", &["shift-u", "shift-i"]),
-    ("snooze", &["b", "cmd-k", "ctrl-k"]),
+    ("snooze", &["b"]),
     (
         "trash",
         &[
@@ -1150,8 +1159,6 @@ static GMAIL: &[(&str, &[&str])] = &[
             "ctrl-backspace",
         ],
     ),
-    // `v` is Gmail's Move to: what it does here gets out of its way.
-    ("toggle-original", &["shift-v"]),
 ];
 
 /// Apple Mail's, where they are not Nimbra's: its keys are added to Nimbra's single
@@ -1213,7 +1220,7 @@ pub fn parse(bytes: &[u8]) -> Option<Overrides> {
                 let shortcut = find(&id)?;
                 let mut clean: Vec<String> = Vec::new();
                 for key in keys.iter().filter_map(|k| normalize(k)) {
-                    if !clean.contains(&key) {
+                    if !clean.contains(&key) && !retired(&id, &key) {
                         clean.push(key);
                     }
                 }
@@ -1221,6 +1228,17 @@ pub fn parse(bytes: &[u8]) -> Option<Overrides> {
             })
             .collect(),
     )
+}
+
+/// Keys an action had out of the box once and another has now, which a file saved before
+/// keeps with the action (the Gmail preset saved Snooze with ⌘K, now the command
+/// palette's): dropped as the file is read.
+const RETIRED: &[(&str, &[&str])] = &[("snooze", &["cmd-k", "ctrl-k"])];
+
+fn retired(id: &str, key: &str) -> bool {
+    RETIRED
+        .iter()
+        .any(|(action, keys)| *action == id && keys.contains(&key))
 }
 
 /// The overrides saved on this Mac. Missing or unreadable: none.
@@ -1372,14 +1390,16 @@ mod tests {
         ("z", M, "Undo"),
         ("s", M, "ToggleStar"),
         ("u", M, "MarkUnread"),
-        ("v", M, "ToggleOriginal"),
+        ("shift-v", M, "ToggleOriginal"),
         ("cmd-backspace", M, "Trash"),
         ("backspace", M, "Trash"),
         ("delete", M, "Trash"),
         ("ctrl-backspace", M, "Trash"),
         ("cmd-k", None, "TogglePalette"),
         ("ctrl-k", None, "TogglePalette"),
-        ("h", M, "TogglePalette"),
+        ("h", M, "OpenSnooze"),
+        // Added since: V moves (Show original went to ⇧V).
+        ("v", M, "MoveTo"),
         ("cmd-shift-l", None, "ToggleTheme"),
         ("ctrl-shift-l", None, "ToggleTheme"),
         ("cmd-b", None, "ToggleSidebar"),
@@ -1622,6 +1642,18 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_gives_the_command_palette_its_key_back() {
+        // The Gmail preset saved Snooze with ⌘K, and Show original on ⇧V (now its own).
+        let parsed =
+            parse(br#"{"snooze": ["b", "cmd-k", "ctrl-k"], "toggle-original": ["shift-v"]}"#)
+                .unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed["snooze"], ["b"]);
+        let palette = find("command-palette").unwrap();
+        assert_eq!(keys_in(&parsed, palette), ["cmd-k", "ctrl-k"]);
+    }
+
+    #[test]
     fn replacing_moves_the_key() {
         let none = Overrides::new();
         let fixed = vec![("cmd-q".to_string(), "Quit")];
@@ -1670,7 +1702,8 @@ mod tests {
                 shortcut.id
             );
         }
-        // ⌘K is Snooze, and Link in the editor; they never take it from each other.
+        // ⌘K is the command palette, and Link in the editor; they never take it from each
+        // other.
         let key = |k: &str| vec![normalize(k).unwrap()];
         assert!(losers(&none, "link", &key("cmd-k")).is_empty());
         assert_eq!(losers(&none, "bold", &key("cmd-s")), ["save-draft"]);

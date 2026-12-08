@@ -6,13 +6,12 @@ use super::*;
 // A thread put away until later, kept with its account: the engine's, as both apps keep it.
 pub(super) use nimbra_core::snooze::Snooze;
 
-/// One choice in the snooze palette.
+/// One choice in the snooze menu.
 #[derive(Clone)]
 pub(super) struct SnoozeChoice {
     pub(super) icon: &'static str,
     pub(super) label: String,
     pub(super) hint: String,
-    pub(super) header: Option<&'static str>,
     pub(super) until_ms: i64,
     pub(super) no_reply: bool,
 }
@@ -258,22 +257,19 @@ impl Nimbra {
         nimbra_core::snooze::menu_times(chrono::Local::now())
             .into_iter()
             .map(|(kind, when)| {
-                let (icon, name, header) = match kind {
-                    MenuTime::LaterToday => ("clock", "Later today", Some("SNOOZE")),
-                    MenuTime::InThreeHours => ("clock", "In three hours", Some("SNOOZE")),
-                    MenuTime::TomorrowMorning => ("clock", "Tomorrow morning", None),
-                    MenuTime::ThisWeekend => ("calendar", "This weekend", None),
-                    MenuTime::NextWeek => ("calendar", "Next week", None),
-                    MenuTime::NoReplyInThreeDays => {
-                        ("bell", "Remind me if no reply in 3 days", Some("REMINDER"))
-                    }
-                    MenuTime::NoReplyInAWeek => ("bell", "Remind me if no reply in a week", None),
+                let (icon, name) = match kind {
+                    MenuTime::LaterToday => ("clock", "Later today"),
+                    MenuTime::InThreeHours => ("clock", "In three hours"),
+                    MenuTime::TomorrowMorning => ("clock", "Tomorrow morning"),
+                    MenuTime::ThisWeekend => ("calendar", "This weekend"),
+                    MenuTime::NextWeek => ("calendar", "Next week"),
+                    MenuTime::NoReplyInThreeDays => ("bell", "Remind me if no reply in 3 days"),
+                    MenuTime::NoReplyInAWeek => ("bell", "Remind me if no reply in a week"),
                 };
                 SnoozeChoice {
                     icon,
                     label: name.to_string(),
                     hint: label(when),
-                    header,
                     until_ms: when.timestamp_millis(),
                     no_reply: kind.no_reply(),
                 }

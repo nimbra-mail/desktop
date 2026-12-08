@@ -30,7 +30,7 @@ impl LabelSheet {
 }
 
 /// Where Move to sends the open thread.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) enum MoveTarget {
     Inbox,
     Label(String),
@@ -546,7 +546,7 @@ impl Nimbra {
 
     /// The id of the label whose mailbox is open, in `account` (every account's view of a
     /// label has one of each).
-    fn open_label(&self, account: &str) -> Option<&str> {
+    pub(super) fn open_label(&self, account: &str) -> Option<&str> {
         match self.mailbox.base() {
             View::Label(index) if self.mailbox.is_every() => self
                 .every_labels

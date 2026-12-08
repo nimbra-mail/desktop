@@ -1080,7 +1080,7 @@ impl Nimbra {
 
     /// Runs a search: the results list, opening `open` in it if given. `open` is shown at
     /// once, and stays in the list even if Gmail's results do not include it.
-    fn search_for(&mut self, query: &str, open: Option<Mail>, cx: &mut Context<Self>) {
+    pub(super) fn search_for(&mut self, query: &str, open: Option<Mail>, cx: &mut Context<Self>) {
         let open_mail = open;
         let open = open_mail.as_ref().and_then(|m| m.id.clone());
         let recent = &mut self.settings.recent_searches;

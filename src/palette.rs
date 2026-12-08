@@ -1,144 +1,615 @@
-//! The command palette (⌘K): its commands and how it is drawn.
+//! The command palette (⌘K) and Move to (V): one bar over the window. Typed words find a
+//! command (each row shows its key, so the bar teaches them), a mailbox or label to open,
+//! or the place to move the open conversation to; the last row searches mail for them.
+
+use gpui::{HighlightStyle, StyledText};
 
 use super::*;
 
-impl Nimbra {
-    /// The snooze panel, for the threads open or picked now.
-    pub(super) fn open_palette(&mut self) {
-        self.palette = true;
-        self.palette_for = Some(self.meant_for(&self.targets()));
-    }
+/// What the bar lists.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum PaletteMode {
+    /// Commands, then mailboxes and labels to open, then a search of mail.
+    Commands,
+    /// The places the open or picked conversations can move to, in their own account.
+    Move,
+}
 
-    /// How many rows the palette has.
-    pub(super) fn palette_len(&self) -> usize {
-        if self.is_demo() {
-            COMMANDS.len()
-        } else {
-            self.snooze_choices.len()
+/// What a row does when it is picked.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum PaletteRun {
+    /// The action of the shortcut with this id (`shortcuts::TABLE`), as its key would.
+    Command(&'static str),
+    /// Move to…: the bar lists the places instead.
+    MoveMode,
+    /// Label…: the toolbar's menu of labels.
+    Labels,
+    /// Opens a mailbox, a label or an account, as its sidebar row does.
+    Go(SidebarRow),
+    Move(MoveTarget),
+    /// Move into a label made for it (the New label sheet).
+    NewLabel,
+    /// Searches mail for the words.
+    Search(String),
+}
+
+/// A row of the bar.
+#[derive(Clone, Debug)]
+pub(super) struct PaletteRow {
+    /// The heading of the group it starts (only the first row of a group has one).
+    pub head: Option<&'static str>,
+    pub icon: &'static str,
+    pub label: String,
+    /// How much of the label is the path to it, drawn dimmed ("Clients/" of
+    /// "Clients/Acme").
+    pub path: usize,
+    /// The byte offsets of the label's characters the typed words matched, drawn lit.
+    pub lit: Vec<usize>,
+    /// Said at its right, dimmed: where it is, or why.
+    pub hint: String,
+    /// The key that runs it now, as shown ("E", "G I", "⇧⌘L"), or empty.
+    pub key: SharedString,
+    pub run: PaletteRun,
+}
+
+/// The palette's commands, in the order the bar lists them: those for the open
+/// conversation (`true`) first. Each is a shortcut's id, so its name and key are the
+/// ones Settings › Shortcuts has.
+const COMMANDS: &[(&str, &str, bool)] = &[
+    ("mark-done", "done", true),
+    ("snooze", "clock", true),
+    ("move-to", "folder", true),
+    ("label", "tag", true),
+    ("reply", "reply", true),
+    ("reply-all", "reply-all", true),
+    ("forward-message", "forward", true),
+    ("toggle-star", "star", true),
+    ("mark-unread", "mail", true),
+    ("trash", "trash", true),
+    ("toggle-original", "eye", true),
+    ("open-in-window", "detach", true),
+    ("print", "printer", true),
+    ("compose", "draft", false),
+    ("undo", "back", false),
+    ("focus-search", "search", false),
+    ("reload", "reload", false),
+    ("toggle-sidebar", "sidebar", false),
+    ("toggle-list", "list", false),
+    ("toggle-theme", "moon", false),
+    ("shortcuts", "zap", false),
+    ("settings", "settings", false),
+];
+
+/// How many places moved to lately come first in Move to.
+const RECENT_MOVES: usize = 3;
+
+/// How well `query` matches `text`: its characters in order, case aside, each one found
+/// as early as it can be. `None` when they are not all there; else a score (higher is
+/// better: runs of characters, the starts of words and an early first match count) and
+/// the byte offsets of the characters matched.
+pub(super) fn fuzzy(query: &str, text: &str) -> Option<(i32, Vec<usize>)> {
+    let wanted: Vec<char> = query
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect();
+    if wanted.is_empty() {
+        return Some((0, Vec::new()));
+    }
+    let mut lit = Vec::with_capacity(wanted.len());
+    let mut score = 0;
+    let mut next = 0;
+    let mut previous: Option<(usize, char)> = None;
+    let mut last_lit: Option<usize> = None;
+    for (index, (at, ch)) in text.char_indices().enumerate() {
+        if next == wanted.len() {
+            break;
         }
+        let starts_word = previous.is_none_or(|(_, p)| !p.is_alphanumeric());
+        if ch.to_lowercase().eq(std::iter::once(wanted[next])) {
+            score += 1;
+            if starts_word {
+                score += 8;
+            }
+            if last_lit == Some(index.wrapping_sub(1)) {
+                score += 5;
+            }
+            if next == 0 {
+                score -= index.min(20) as i32;
+            }
+            lit.push(at);
+            last_lit = Some(index);
+            next += 1;
+        }
+        previous = Some((at, ch));
     }
+    (next == wanted.len()).then_some((score, lit))
+}
 
-    /// Runs the highlighted palette command. Snoozing is only simulated on the sample data;
-    /// on a real mailbox it must not archive anything, so it just says so.
-    pub(super) fn run_command(&mut self, cx: &mut Context<Self>) {
-        self.palette = false;
-        let meant = self.palette_for.clone();
-        if meant.is_some() && !self.still_meant(&meant, cx) {
+/// `rows` that match `query`, best first (a stable sort: equal ones keep their order),
+/// each with the characters it matched.
+fn ranked(rows: Vec<PaletteRow>, query: &str) -> Vec<PaletteRow> {
+    if query.trim().is_empty() {
+        return rows;
+    }
+    let mut found: Vec<(i32, PaletteRow)> = rows
+        .into_iter()
+        .filter_map(|mut row| {
+            let (score, lit) = fuzzy(query, &row.label)?;
+            row.lit = lit;
+            Some((score, row))
+        })
+        .collect();
+    found.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+    found.into_iter().map(|(_, row)| row).collect()
+}
+
+/// Puts `head` on the first of `rows`, and none on the others.
+fn headed(mut rows: Vec<PaletteRow>, head: &'static str) -> Vec<PaletteRow> {
+    for (index, row) in rows.iter_mut().enumerate() {
+        row.head = (index == 0).then_some(head);
+    }
+    rows
+}
+
+/// The icon a mailbox has in the sidebar.
+fn view_icon(view: View) -> &'static str {
+    match view.base() {
+        View::Primary => "users",
+        View::Updates | View::Reminders => "bell",
+        View::Promotions => "tag",
+        View::Social => "news",
+        View::Starred => "star",
+        View::Important => "pulse",
+        View::Snoozed => "clock",
+        View::Scheduled => "clock-arrow-up",
+        View::Drafts => "draft",
+        View::Sent => "send",
+        View::Done => "done",
+        View::AllMail => "archive",
+        View::Spam => "ban",
+        View::Trash => "trash",
+        View::Label(_) => "tag",
+        _ => "inbox",
+    }
+}
+
+impl Nimbra {
+    /// ⌘K: the bar with its commands, or (V) with the places to move to. Again, or Esc,
+    /// closes it.
+    pub(super) fn open_palette(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
+        if self.compose.is_some()
+            || self.modal_open()
+            || matches!(self.status, Status::SignedOut | Status::SigningIn)
+        {
             return;
         }
-        if self.is_demo() {
-            self.mark_done(cx);
-        } else if let Some(choice) = self.snooze_choices.get(self.palette_sel).cloned() {
-            self.snooze(choice, cx);
+        // Move to is for conversations: none open, nothing to move.
+        if mode == PaletteMode::Move && (self.targets().is_empty() || self.in_scheduled()) {
+            return;
         }
+        if self.finder_open {
+            self.close_finder(cx);
+        }
+        self.menu = None;
+        self.leave_sidebar(cx);
+        self.palette = true;
+        self.palette_for = Some(self.meant_for(&self.targets()));
+        self.set_palette_mode(mode, cx);
+        self.pending_focus = Some(self.palette_input.read(cx).focus_handle(cx));
+        cx.notify();
+    }
+
+    pub(super) fn close_palette(&mut self, cx: &mut Context<Self>) {
+        if self.palette {
+            self.palette = false;
+            self.pending_focus = Some(self.focus.clone());
+            cx.notify();
+        }
+    }
+
+    /// Lists another kind of row, from an empty field.
+    fn set_palette_mode(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
+        self.palette_mode = mode;
+        let placeholder = match mode {
+            PaletteMode::Commands => "Type a command, a mailbox or words to search",
+            PaletteMode::Move => "Folder or label",
+        };
+        self.palette_input.update(cx, |input, cx| {
+            input.set(String::new(), 0, cx);
+            input.set_placeholder(placeholder, cx);
+        });
+        self.palette_changed(cx);
+    }
+
+    /// The words changed: the rows are found again, and the first is lit.
+    pub(super) fn palette_changed(&mut self, cx: &mut Context<Self>) {
+        let query = self.palette_input.read(cx).text();
+        // 1 to 3 typed first in Move to: the place moved to lately with that key.
+        if self.palette_mode == PaletteMode::Move
+            && let Some(index) = self
+                .palette_rows
+                .iter()
+                .position(|row| !row.key.is_empty() && row.key.as_ref() == query)
+        {
+            self.palette_sel = index;
+            self.run_palette(cx);
+            return;
+        }
+        self.palette_rows = match self.palette_mode {
+            PaletteMode::Commands => self.command_rows(&query),
+            PaletteMode::Move => self.move_rows(&query),
+        };
+        self.palette_sel = 0;
+        self.palette_scroll.scroll_to_item(0);
+        cx.notify();
+    }
+
+    /// Backspace in an empty field: from Move to, back to the commands.
+    pub(super) fn palette_back(&mut self, cx: &mut Context<Self>) {
+        if self.palette_mode == PaletteMode::Move {
+            self.set_palette_mode(PaletteMode::Commands, cx);
+        }
+    }
+
+    pub(super) fn palette_step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let rows = self.palette_rows.len();
+        if rows == 0 {
+            return;
+        }
+        self.palette_sel = (self.palette_sel as isize + delta).rem_euclid(rows as isize) as usize;
+        self.palette_scroll.scroll_to_item(self.palette_sel);
+        cx.notify();
+    }
+
+    /// The commands, mailboxes and labels `query` finds, and a search of mail for it.
+    fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
+        let open = !self.targets().is_empty() && !self.in_scheduled();
+        let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {
+            head: None,
+            icon,
+            label,
+            path: 0,
+            lit: Vec::new(),
+            hint: String::new(),
+            key,
+            run,
+        };
+        let (this, app): (Vec<_>, Vec<_>) = COMMANDS
+            .iter()
+            .filter(|(_, _, conversation)| open || !conversation)
+            .filter_map(|&(id, icon, conversation)| {
+                let (name, run) = match id {
+                    "move-to" => ("Move to…", PaletteRun::MoveMode),
+                    "label" => ("Label…", PaletteRun::Labels),
+                    "snooze" => ("Snooze…", PaletteRun::Command(id)),
+                    _ => (crate::shortcuts::find(id)?.name, PaletteRun::Command(id)),
+                };
+                let key = if id == "label" {
+                    SharedString::default()
+                } else {
+                    crate::shortcuts::label(id)
+                };
+                Some((conversation, row(icon, name.to_string(), key, run)))
+            })
+            .partition(|(conversation, _)| *conversation);
+        let strip = |rows: Vec<(bool, PaletteRow)>| rows.into_iter().map(|(_, r)| r).collect();
+        let mut go = Vec::new();
+        for sidebar_row in self.sidebar_now().rows() {
+            let (icon, label, hint) = match &sidebar_row {
+                SidebarRow::AllInboxes => ("inbox", "All inboxes".to_string(), String::new()),
+                SidebarRow::Account(id) => {
+                    ("users", self.account_address(id), "Account".to_string())
+                }
+                SidebarRow::Mailbox(view) => {
+                    let title = self.title(*view).to_string();
+                    let hint = match view.base() {
+                        View::Label(_) if !self.mailbox.is_every() => {
+                            self.account_address(&self.account_id)
+                        }
+                        _ => String::new(),
+                    };
+                    (view_icon(*view), title, hint)
+                }
+                SidebarRow::Search | SidebarRow::Settings => continue,
+            };
+            let mut go_row = row(
+                icon,
+                label,
+                SharedString::default(),
+                PaletteRun::Go(sidebar_row),
+            );
+            // A label's whole name has the labels it is in: those are its path.
+            if let PaletteRun::Go(SidebarRow::Mailbox(View::Label(_))) = go_row.run {
+                go_row.path = go_row.label.rfind('/').map_or(0, |at| at + 1);
+            }
+            go_row.hint = hint;
+            go.push(go_row);
+        }
+        let words = query.trim();
+        let mut rows = Vec::new();
+        if words.is_empty() {
+            rows.extend(headed(strip(this), "This conversation"));
+            rows.extend(headed(strip(app), "Commands"));
+            rows.extend(headed(go, "Go to"));
+        } else {
+            let mut commands: Vec<PaletteRow> = strip(this);
+            commands.extend(strip(app));
+            rows.extend(headed(ranked(commands, words), "Commands"));
+            rows.extend(headed(ranked(go, words), "Go to"));
+            let search = row(
+                "search",
+                format!("Search mail for “{words}”"),
+                SharedString::default(),
+                PaletteRun::Search(words.to_string()),
+            );
+            rows.extend(headed(vec![search], "Mail"));
+        }
+        rows
+    }
+
+    /// The places the open or picked conversations can move to: those moved to lately
+    /// first, then their account's labels (or folders), the inbox and Spam where they
+    /// are not already, and a new one. Only ever their own account's: a move between two
+    /// accounts would be a copy on one server and a delete on another.
+    fn move_rows(&self, query: &str) -> Vec<PaletteRow> {
+        let account = self.targets_account();
+        let labels: &[mail::Label] = account.as_deref().map_or(&[], |a| self.labels_of(a));
+        let here = account.as_deref().and_then(|a| self.open_label(a));
+        let address = account
+            .as_deref()
+            .map(|a| self.account_address(a))
+            .unwrap_or_default();
+        let place = |target: MoveTarget| -> Option<PaletteRow> {
+            let (icon, label) = match &target {
+                MoveTarget::Inbox => ("inbox", "Inbox".to_string()),
+                MoveTarget::Spam => ("ban", "Spam".to_string()),
+                MoveTarget::Label(id) => {
+                    let label = labels.iter().find(|l| &l.id == id)?;
+                    ("folder", label.name.clone())
+                }
+            };
+            let path = match &target {
+                MoveTarget::Label(_) => label.rfind('/').map_or(0, |at| at + 1),
+                _ => 0,
+            };
+            Some(PaletteRow {
+                head: None,
+                icon,
+                label,
+                path,
+                lit: Vec::new(),
+                hint: String::new(),
+                key: SharedString::default(),
+                run: PaletteRun::Move(target),
+            })
+        };
+        let everywhere: Vec<MoveTarget> = self
+            .move_choices(labels)
+            .into_iter()
+            .filter(|target| !matches!(target, MoveTarget::Label(id) if Some(id.as_str()) == here))
+            .collect();
+        let words = query.trim();
+        let mut rows = Vec::new();
+        if words.is_empty() {
+            let recent: Vec<PaletteRow> = self
+                .recent_moves
+                .iter()
+                .filter_map(|(a, id)| {
+                    let target = MoveTarget::Label(id.clone());
+                    (Some(a) == account.as_ref() && everywhere.contains(&target))
+                        .then(|| place(target))
+                        .flatten()
+                })
+                .take(RECENT_MOVES)
+                .enumerate()
+                .map(|(index, mut row)| {
+                    row.key = (index + 1).to_string().into();
+                    row
+                })
+                .collect();
+            rows.extend(headed(recent, "Recent"));
+            let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
+            let head = if address.is_empty() {
+                "Move to"
+            } else {
+                "Everywhere"
+            };
+            let mut all = headed(all, head);
+            if let Some(first) = all.first_mut()
+                && !address.is_empty()
+            {
+                first.hint = address.clone();
+            }
+            rows.extend(all);
+        } else {
+            let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
+            rows.extend(headed(ranked(all, words), "Move to"));
+        }
+        if account.is_some() && !self.is_demo() {
+            rows.push(PaletteRow {
+                head: None,
+                icon: "tag",
+                label: "New label…".into(),
+                path: 0,
+                lit: Vec::new(),
+                hint: String::new(),
+                key: SharedString::default(),
+                run: PaletteRun::NewLabel,
+            });
+        }
+        rows
+    }
+
+    /// An account's address, as the sidebar shows it.
+    fn account_address(&self, id: &str) -> String {
+        self.email_of(id).unwrap_or_else(|| id.to_string())
+    }
+
+    /// Runs the lit row.
+    pub(super) fn run_palette(&mut self, cx: &mut Context<Self>) {
+        let Some(row) = self.palette_rows.get(self.palette_sel).cloned() else {
+            return;
+        };
+        if row.run == PaletteRun::MoveMode {
+            if !self.targets().is_empty() {
+                self.set_palette_mode(PaletteMode::Move, cx);
+            }
+            return;
+        }
+        self.close_palette(cx);
+        // Whatever the bar was opened for may have moved or gone while it was open.
+        let meant = self.palette_for.take();
+        let for_threads = matches!(
+            row.run,
+            PaletteRun::Move(_) | PaletteRun::NewLabel | PaletteRun::Labels
+        );
+        if for_threads && meant.is_some() && !self.still_meant(&meant, cx) {
+            return;
+        }
+        match row.run {
+            PaletteRun::Command(id) => {
+                let Some(shortcut) = crate::shortcuts::find(id) else {
+                    return;
+                };
+                let action = (shortcut.action)();
+                // Once the keyboard is back on the mail: the action goes where its key would.
+                self.palette_after = Some(Box::new(move |_, window, cx| {
+                    window.dispatch_action(action, cx)
+                }));
+            }
+            PaletteRun::Labels => {
+                self.palette_after = Some(Box::new(|this, window, cx| {
+                    this.toggle_menu(Menu::Labels, window, cx)
+                }));
+            }
+            PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
+            PaletteRun::Move(target) => {
+                if let (MoveTarget::Label(id), Some(account)) = (&target, self.targets_account()) {
+                    self.recent_moves
+                        .retain(|(a, l)| !(a == &account && l == id));
+                    self.recent_moves.insert(0, (account, id.clone()));
+                    self.recent_moves.truncate(12);
+                }
+                self.move_selected(target, cx)
+            }
+            PaletteRun::NewLabel => self.open_new_label(true, cx),
+            PaletteRun::Search(words) => {
+                self.focus_search(cx);
+                self.search_for(&words, None, cx);
+            }
+            PaletteRun::MoveMode => {}
+        }
+        cx.notify();
     }
 
     pub(super) fn palette(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let m = &self.mails[self.selected];
-        // The sample data shows the designed palette; a real mailbox gets real snooze times.
-        let rows: Vec<(
-            &'static str,
-            SharedString,
-            SharedString,
-            &'static str,
-            Option<&'static str>,
-        )> = if self.is_demo() {
-            COMMANDS
-                .iter()
-                .map(|(name, label, hint, key, header)| {
-                    (*name, (*label).into(), (*hint).into(), *key, *header)
-                })
-                .collect()
-        } else {
-            self.snooze_choices
-                .iter()
-                .map(|c| {
-                    (
-                        c.icon,
-                        c.label.clone().into(),
-                        c.hint.clone().into(),
-                        "",
-                        c.header,
-                    )
-                })
-                .collect()
-        };
-        let items =
-            rows.into_iter()
-                .enumerate()
-                .flat_map(|(i, (name, label, hint, key, header))| {
-                    let active = i == self.palette_sel;
-                    let hover = t.hover;
-                    let head = header.map(|h| {
-                        div()
-                            .pl(dp(12.))
-                            .pt(dp(12.))
-                            .pb(dp(6.))
-                            .child(overline(h, t.faint))
-                            .into_any_element()
-                    });
-                    let row = div()
-                        .id(("command", i))
-                        .press(t)
-                        .flex()
-                        .items_center()
-                        .gap(dp(12.))
+        let lit_color = t.violet;
+        let path_color = t.text3;
+        let rows = self
+            .palette_rows
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let active = i == self.palette_sel;
+                let hover = t.hover;
+                let lit = row
+                    .lit
+                    .iter()
+                    .map(|&at| {
+                        let end = at + row.label[at..].chars().next().map_or(1, char::len_utf8);
+                        let style = HighlightStyle {
+                            color: Some(lit_color),
+                            ..Default::default()
+                        };
+                        (at..end, style)
+                    })
+                    .collect();
+                let highlights = split_path(row.path, lit, path_color);
+                let label = StyledText::new(row.label.clone()).with_highlights(highlights);
+                let head = row.head.map(|h| {
+                    div()
                         .pl(dp(10.))
-                        .pr(dp(12.))
-                        .py(dp(8.))
-                        .rounded(dp(10.))
-                        .cursor_pointer()
-                        .when(active, |d| d.bg(t.selected))
-                        .when(!active, |d| d.hover(move |s| s.bg(hover)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.palette_sel = i;
-                            this.run_command(cx)
-                        }))
-                        .child(
+                        .pt(dp(10.))
+                        .pb(dp(4.))
+                        .child(overline(h.to_uppercase(), t.text3))
+                });
+                let line = div()
+                    .id(("palette-row", i))
+                    .flex()
+                    .items_center()
+                    .gap(dp(10.))
+                    .px(dp(10.))
+                    .h(dp(34.))
+                    .rounded(dp(8.))
+                    .cursor_pointer()
+                    .when(active, |d| d.bg(t.selected))
+                    .when(!active, |d| d.hover(move |s| s.bg(hover)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.palette_sel = i;
+                        this.run_palette(cx)
+                    }))
+                    .child(icon(row.icon, 16., if active { t.text } else { t.text2 }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(dp(380.))
+                            .truncate()
+                            .when(active, |d| d.font_weight(FontWeight::MEDIUM))
+                            .child(label),
+                    )
+                    .child(div().flex_1())
+                    .when(!row.hint.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .max_w(dp(200.))
+                                .truncate()
+                                .child(meta(row.hint.clone(), t.text3)),
+                        )
+                    })
+                    .when(!row.key.is_empty(), |d| {
+                        d.child(
                             div()
                                 .flex()
                                 .flex_none()
-                                .items_center()
-                                .justify_center()
-                                .size(dp(28.))
-                                .rounded(dp(8.))
-                                .when(active, |d| {
-                                    d.bg(gradient(135., c(0x8b7cff, 1.), c(0xff7ab6, 1.)))
-                                })
-                                .when(!active, |d| d.bg(t.hover).border_1().border_color(t.border))
-                                .child(icon(
-                                    name,
-                                    16.,
-                                    if active { gpui::white() } else { t.text2 },
-                                )),
+                                .gap(dp(3.))
+                                .children(row.key.split(' ').map(|k| kbd(t, k))),
                         )
-                        .child(
-                            div()
-                                .flex_none()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(label.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(dp(0.))
-                                .whitespace_nowrap()
-                                .overflow_hidden()
-                                .text_color(t.text3)
-                                .child(hint.clone()),
-                        )
-                        .when(!key.is_empty(), |d| d.child(kbd(t, key)))
-                        .into_any_element();
-                    head.into_iter().chain(std::iter::once(row))
-                });
-
+                    });
+                div().flex().flex_col().children(head).child(line)
+            })
+            .collect::<Vec<_>>();
+        let empty = self.palette_rows.is_empty();
         let hint = |keys: &[&str], label: &str| {
             div()
                 .flex()
                 .items_center()
                 .gap(dp(5.))
-                .children(keys.iter().map(|k| kbd(t, k)))
-                .child(meta(label.to_string(), t.text3))
+                .child(
+                    div()
+                        .flex()
+                        .gap(dp(3.))
+                        .children(keys.iter().map(|k| kbd(t, k))),
+                )
+                .child(meta(label.to_string(), t.text2))
+        };
+        let moving = self.palette_mode == PaletteMode::Move;
+        let how_many = self.targets().len();
+        let scope = if moving {
+            if how_many == 1 {
+                "1 conversation".to_string()
+            } else {
+                format!("{how_many} conversations")
+            }
+        } else {
+            "Commands".to_string()
+        };
+        let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
+            Some(PaletteRun::Move(_)) => "Move",
+            Some(PaletteRun::Go(_)) => "Open",
+            Some(PaletteRun::Search(_)) => "Search",
+            _ => "Run",
         };
 
         div()
@@ -148,97 +619,169 @@ impl Nimbra {
             .flex()
             .items_start()
             .justify_center()
-            .pt(dp(150.))
+            .pt(dp(120.))
             .bg(t.scrim)
             .occlude()
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.palette = false;
-                cx.notify();
-            }))
+            .on_click(cx.listener(|this, _, _, cx| this.close_palette(cx)))
             .child(
                 div()
                     .id("palette")
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .flex()
                     .flex_col()
-                    .w(dp(660.))
-                    .h_auto()
-                    .max_h(dp(520.))
+                    .w(dp(640.))
                     .overflow_hidden()
-                    .rounded(dp(18.))
+                    .rounded(dp(14.))
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![
-                        shadow(c(0x8b7cff, 0.22), 0., 120., 10.),
-                        shadow(c(0x000000, if t.dark { 0.6 } else { 0.2 }), 30., 80., -10.),
-                    ])
+                    .shadow(vec![shadow(
+                        c(0x000000, if t.dark { 0.45 } else { 0.18 }),
+                        24.,
+                        60.,
+                        0.,
+                    )])
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(dp(12.))
-                            .pl(dp(20.))
-                            .pr(dp(16.))
-                            .py(dp(18.))
+                            .gap(dp(10.))
+                            .px(dp(16.))
+                            .h(dp(52.))
                             .border_b_1()
                             .border_color(t.border)
-                            .child(icon("search", 18., t.text3))
+                            .child(icon(if moving { "folder" } else { "search" }, 16., t.text2))
+                            .when(moving, |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .px(dp(8.))
+                                        .py(dp(3.))
+                                        .rounded(dp(6.))
+                                        .bg(Hsla {
+                                            a: 0.16,
+                                            ..t.violet
+                                        })
+                                        .text_color(t.violet)
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child("Move to"),
+                                )
+                            })
                             .child(
                                 div()
-                                    .flex()
                                     .flex_1()
-                                    .items_center()
-                                    .gap(dp(2.))
-                                    .text_size(dp(17.))
-                                    .line_height(dp(24.))
-                                    .child("snooze until i’m free")
-                                    .child(div().w(dp(2.)).h(dp(20.)).rounded(dp(1.)).bg(t.violet)),
+                                    .text_size(dp(15.))
+                                    .child(self.palette_input.clone()),
                             )
-                            .child(pill(
-                                t,
-                                m.subject.split(',').next().unwrap_or(&m.subject),
-                                t.violet,
-                            )),
+                            .child(kbd(t, "esc")),
                     )
                     .child(
                         div()
+                            .id("palette-rows")
                             .flex()
                             .flex_col()
-                            .gap(dp(2.))
-                            .px(dp(8.))
-                            .pt(dp(6.))
-                            .pb(dp(8.))
-                            .children(items),
+                            .max_h(dp(420.))
+                            .overflow_y_scroll()
+                            .track_scroll(&self.palette_scroll)
+                            .px(dp(6.))
+                            .pt(dp(2.))
+                            .pb(dp(6.))
+                            .when(empty, |d| {
+                                d.child(div().px(dp(10.)).py(dp(12.)).text_color(t.text3).child(
+                                    if moving && self.palette_input.read(cx).text().is_empty() {
+                                        "Nowhere to move this to yet."
+                                    } else {
+                                        "No matches"
+                                    },
+                                ))
+                            })
+                            .children(rows),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(dp(16.))
-                            .pl(dp(20.))
-                            .pr(dp(18.))
-                            .py(dp(12.))
-                            .bg(t.hover)
+                            .gap(dp(14.))
+                            .px(dp(14.))
+                            .h(dp(38.))
                             .border_t_1()
                             .border_color(t.border)
-                            // Its own background: rounded with the panel, whose clip is
-                            // square (17pt, the panel's 18 inside its border).
-                            .rounded_b(dp(17.))
-                            .child(hint(&["↑", "↓"], "Navigate"))
-                            .child(hint(&["↵"], "Snooze"))
-                            .child(hint(&["esc"], "Close"))
+                            .child(meta(scope, t.text3))
                             .child(div().flex_1())
-                            .child(
-                                div()
-                                    .font_family(SERIF)
-                                    .italic()
-                                    .text_size(dp(18.))
-                                    .line_height(dp(20.))
-                                    .text_color(t.text3)
-                                    .child("Nimbra"),
-                            ),
+                            .child(hint(&["↑", "↓"], "Select"))
+                            .child(hint(&["↵"], enter))
+                            .when(moving, |d| d.child(hint(&["⌫"], "Commands"))),
                     ),
             )
+    }
+}
+
+/// The lit characters' highlights with the dimmed path (`0..path`) around them, in order,
+/// as GPUI wants its highlights: sorted and not overlapping.
+fn split_path(
+    path: usize,
+    mut lit: Vec<(std::ops::Range<usize>, HighlightStyle)>,
+    dim: Hsla,
+) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
+    lit.sort_by_key(|(range, _)| range.start);
+    let dimmed = HighlightStyle {
+        color: Some(dim),
+        ..Default::default()
+    };
+    let mut out = Vec::new();
+    let mut at = 0;
+    for (range, style) in lit {
+        if at < path && at < range.start {
+            out.push((at..range.start.min(path), dimmed));
+        }
+        at = range.end;
+        out.push((range, style));
+    }
+    if at < path {
+        out.push((at..path, dimmed));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fuzzy, split_path};
+
+    #[test]
+    fn the_typed_letters_are_found_in_order_whatever_their_case() {
+        let (_, lit) = fuzzy("mov", "Move to inbox").unwrap();
+        assert_eq!(lit, vec![0, 1, 2]);
+        assert!(fuzzy("acm", "Clients/Acme").is_some());
+        assert!(fuzzy("xyz", "Move to inbox").is_none());
+        assert!(fuzzy("vom", "Move").is_none());
+    }
+
+    #[test]
+    fn a_match_at_the_start_of_words_ranks_above_one_inside_them() {
+        let start = fuzzy("mt", "Move to").unwrap().0;
+        let inside = fuzzy("mt", "Formatting").unwrap().0;
+        assert!(start > inside);
+        let early = fuzzy("in", "Inbox").unwrap().0;
+        let late = fuzzy("in", "Move to inbox").unwrap().0;
+        assert!(early > late);
+    }
+
+    #[test]
+    fn spaces_typed_are_not_looked_for() {
+        assert!(fuzzy("move to", "Move to trash").is_some());
+        assert_eq!(fuzzy("  ", "Anything"), Some((0, Vec::new())));
+    }
+
+    #[test]
+    fn a_dimmed_path_is_cut_around_the_lit_letters() {
+        let lit = gpui::HighlightStyle {
+            color: Some(gpui::red()),
+            ..Default::default()
+        };
+        let dim = gpui::blue();
+        // "Clients/Acme": the path is 8 bytes, "l" (1) and "A" (8) are lit.
+        let out = split_path(8, vec![(1..2, lit), (8..9, lit)], dim);
+        let ranges: Vec<_> = out.iter().map(|(r, _)| r.clone()).collect();
+        assert_eq!(ranges, vec![0..1, 1..2, 2..8, 8..9]);
     }
 }

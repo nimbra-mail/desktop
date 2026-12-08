@@ -45,7 +45,7 @@
 ## Features
 
 - **Fast by nature.** Native Rust, drawn on the GPU, no Electron. Mailboxes open from an encrypted local store and refresh in the background, so the app opens straight into your mail.
-- **One key for everything.** `E` done, `H` snooze, `R` reply, `S` star, `/` search, `Z` undo. Hints show the key only while it would do something, `?` lists them all, and any of them can be changed in Settings › Shortcuts.
+- **One key for everything.** `E` done, `H` snooze, `V` move, `R` reply, `S` star, `/` search, `Z` undo, and `⌘K` finds any action by typing it. Hints show the key only while it would do something, `?` lists them all, and any of them can be changed in Settings › Shortcuts.
 - **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its unread count, plus Starred, Important, Snoozed, Reminders, Drafts, Sent, Done, All Mail, Spam, Trash and your labels. IMAP accounts keep one inbox.
 - **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works for Gmail and IMAP.
 - **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
@@ -92,9 +92,11 @@ Everything has a key. The ones you'll use most:
 | `J` / `K` | Next / previous thread |
 | `E` | Mark done |
 | `H` | Snooze |
+| `V` | Move to a folder or label |
 | `S` | Star or unstar |
 | `R` / `C` | Reply / new message |
 | `/` | Search |
+| `⌘K` | Command palette: any action, mailbox or label, by typing |
 | `Z` | Undo |
 | `?` | Every shortcut on one sheet |
 

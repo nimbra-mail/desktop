@@ -77,7 +77,6 @@ impl Purpose {
                     icon: "clock",
                     label,
                     hint,
-                    header: None,
                     until_ms: at,
                     no_reply: false,
                 })
@@ -138,7 +137,6 @@ fn choice(icon: &'static str, label: &str, when: chrono::DateTime<Local>) -> Sno
         icon,
         label: label.to_string(),
         hint: when_text(when),
-        header: None,
         until_ms: when.timestamp_millis(),
         no_reply: false,
     }
@@ -363,7 +361,6 @@ impl SnoozeMenu {
             icon: "calendar",
             label: crate::when::day(self.day, crate::when::FULL_DAY),
             hint: when_text(when),
-            header: None,
             until_ms: when.timestamp_millis(),
             no_reply: false,
         };
