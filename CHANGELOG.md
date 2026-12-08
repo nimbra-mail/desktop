@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Large IMAP mailboxes show sooner.** The inbox of an account added with a password (a Gmail app password, iCloud, Fastmail, any IMAP server) shows once its newest 100 messages are in, instead of 300, and the rest come in the background. Adding an account checks its incoming and outgoing servers at the same time, and a connection that went quiet (after a sleep, on a new network) is noticed in seconds instead of a minute.
+
 ### Fixed
 - **Move to › Inbox from a label moves the conversation.** On IMAP accounts, where a label is a folder, it copied the message to the inbox and left it in the folder, or did nothing on servers that keep a message in one folder. It now takes the label off as the conversation goes to the inbox, as Gmail's Move to does, and Undo puts it back in the folder only. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Dropping conversations on a label moves them there.** A drop only added the label, so on IMAP accounts the conversation stayed in the inbox until the next refresh. It now does what Move to does: out of the inbox at once, with Undo. Thanks, [kwinchester531](https://github.com/kwinchester531).

@@ -1566,13 +1566,32 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
         "the account's"
     };
     let credential = Credential::Password(password.clone());
+    let secret = Secret::Password(password.clone());
+    // Both servers at once: each sign-in is a few round trips, a second or more each on
+    // a slow link, and neither waits on the other.
     let started = std::time::Instant::now();
-    if let Err(error) = crate::imap_mail::check_login(&servers, credential) {
+    let (incoming, outgoing) = std::thread::scope(|scope| {
+        let outgoing = scope.spawn(|| {
+            let result = crate::smtp::check_login(&servers.smtp, &servers.username, &secret);
+            (result, started.elapsed())
+        });
+        let incoming = crate::imap_mail::check_login(&servers, credential);
+        let incoming = (incoming, started.elapsed());
+        let outgoing = outgoing.join().unwrap_or_else(|_| {
+            (
+                Err(anyhow::anyhow!("checking the outgoing server failed")),
+                started.elapsed(),
+            )
+        });
+        (incoming, outgoing)
+    });
+    let (incoming, took) = incoming;
+    if let Err(error) = incoming {
         eprintln!(
             "nimbra: adding an account: {whose} incoming server (IMAP, port {}) refused or \
              failed after {} ms: {error:#}",
             servers.imap.port,
-            started.elapsed().as_millis()
+            took.as_millis()
         );
         return failed(email, servers, &error, "incoming (IMAP)");
     }
@@ -1580,16 +1599,15 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
         "nimbra: adding an account: signed in to {whose} incoming server (IMAP, port {}) in \
          {} ms",
         servers.imap.port,
-        started.elapsed().as_millis()
+        took.as_millis()
     );
-    let started = std::time::Instant::now();
-    let secret = Secret::Password(password.clone());
-    if let Err(error) = crate::smtp::check_login(&servers.smtp, &servers.username, &secret) {
+    let (outgoing, took) = outgoing;
+    if let Err(error) = outgoing {
         eprintln!(
             "nimbra: adding an account: {whose} outgoing server (SMTP, port {}) refused or \
              failed after {} ms: {error:#}",
             servers.smtp.port,
-            started.elapsed().as_millis()
+            took.as_millis()
         );
         return failed(email, servers, &error, "outgoing (SMTP)");
     }
@@ -1597,7 +1615,7 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
         "nimbra: adding an account: signed in to {whose} outgoing server (SMTP, port {}) in \
          {} ms",
         servers.smtp.port,
-        started.elapsed().as_millis()
+        took.as_millis()
     );
     Checked::Works(servers, password)
 }
