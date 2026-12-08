@@ -6,6 +6,7 @@
 - **Move to › Inbox from a label moves the conversation.** On IMAP accounts, where a label is a folder, it copied the message to the inbox and left it in the folder, or did nothing on servers that keep a message in one folder. It now takes the label off as the conversation goes to the inbox, as Gmail's Move to does, and Undo puts it back in the folder only. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Dropping conversations on a label moves them there.** A drop only added the label, so on IMAP accounts the conversation stayed in the inbox until the next refresh. It now does what Move to does: out of the inbox at once, with Undo. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Dark emails no longer show a blank white box.** In the dark theme, an email with its own dark styles that missed a light box inside showed that box white with white text. The box now takes the dark around it; light boxes with dark text, such as white buttons, stay as sent. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Pictures drawn as backgrounds no longer sit on a white square.** With Darken emails on, an icon or picture an email draws as a CSS background (such as the trophy in Google Search Console's monthly email) kept the white of the box around it. It now shows on the dark, as other pictures do.
 
 ## [0.1.43] - 2026-12-08
 

@@ -8,7 +8,8 @@
 //
 // Colours keep their hue and have their lightness flipped (in OKLab). A light backdrop goes
 // dark, and text changes only where its backdrop did. Pictures, form fields and whatever
-// sits on a background image stay as sent, and so does a light box (a button, a card) on a
+// sits on a background image stay as sent (a background picture over the new backdrop, unless
+// a colour of its own is under it), and so does a light box (a button, a card) on a
 // dark background the mail painted itself: it was designed for the dark. Unless its text is
 // light as well: then the mail's dark styles missed the box, and it takes the dark around it.
 (() => {
@@ -190,6 +191,17 @@
         set.push(['background-color', 'transparent']); // it is the page's now
       } else if (!back) {
         // A colour this cannot read: left exactly as sent, and everything in it.
+        kept = true;
+      } else if (
+        back.alpha === 0 &&
+        text &&
+        !CONTROLS.has(tag) &&
+        style.backgroundImage !== 'none' &&
+        !PICTURES.has(tag)
+      ) {
+        // A picture with no colour of its own under it (a trophy, an icon drawn as a
+        // background): it shows over the dark backdrop, as an <img> would, and what is
+        // on it stays as sent.
         kept = true;
       } else if (
         !text ||
