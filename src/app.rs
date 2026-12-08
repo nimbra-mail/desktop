@@ -3556,7 +3556,7 @@ impl Nimbra {
         let pushed = self
             .update_window
             .and_then(|h| h.read(cx).ok().map(|pill| pill.progress.clone()));
-        if placed != self.update_window_for || shown != pushed {
+        if !menus::UpdatePlace::holds(self.update_window_for, placed) || shown != pushed {
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| this.sync_update_window(shown, placed, cx))
                     .ok();

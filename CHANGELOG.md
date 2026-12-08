@@ -6,6 +6,9 @@
 - **Nimbra opens with your mail in it.** The window's first frame already has the mailbox you left, its list and the email you were reading, where it used to show loading rows and then an empty pane until the email was drawn. Nimbra reads your mail while it starts, and keeps a picture of the open email in your account's encrypted store when you switch away, to show until the email itself is ready. In one test, Nimbra looked finished 760 ms after launch instead of 1,300 ms.
 - **Nimbra uses less memory.** Memory Nimbra is done with goes back to your Mac after it has finished something (reading emails, closing one, switching to another app), instead of counting as Nimbra's until macOS asks for it, and never while nothing is happening, so Nimbra stays as quiet in the background as before. Each window keeps a third frame ready only while it draws one after another, and the buffer for the sidebar's rounded shapes covers only the sidebar. Fewer emails are kept ready around the one you read, and their stand-in pictures, shown while a conversation opens or folds, are kept at a smaller size. In one test, reading nine emails took Nimbra to 328 MB before and settles at 108 MB now, with its email process at 138 MB instead of 186 MB.
 
+### Fixed
+- **The loading card no longer shakes while you move the window.** The card at the bottom of the window, shown while a new account's mail comes down for the first time or an update downloads, was closed and opened again at each step of the move. It now stays and moves with the window.
+
 ## [0.1.40] - 2026-12-07
 
 ### Changed

@@ -522,6 +522,20 @@ pub(super) struct UpdatePlace {
     pub(super) size: (f32, f32),
 }
 
+impl UpdatePlace {
+    /// Whether the card at `before` still fits `now`: the window may have moved, but a
+    /// child window moves with it. Only a window of another size, or another look, needs a
+    /// card of its own. Closing and opening it again at each step of a drag made it shake.
+    pub(super) fn holds(before: Option<Self>, now: Option<Self>) -> bool {
+        match (before, now) {
+            (Some(a), Some(b)) => {
+                a.frame.size == b.frame.size && a.dark == b.dark && a.size == b.size
+            }
+            (a, b) => a.is_none() && b.is_none(),
+        }
+    }
+}
+
 /// What the card at the bottom of the window shows: a new version on its way in, or an
 /// account's mail coming down for the first time (`first_sync.rs`).
 #[derive(Clone, Debug, PartialEq)]
@@ -2400,7 +2414,7 @@ impl Nimbra {
             return;
         };
         if let Some(handle) = self.update_window
-            && self.update_window_for == placed
+            && UpdatePlace::holds(self.update_window_for, placed)
         {
             let redrawn = handle.update(cx, |pill, _, cx| {
                 pill.show(progress.clone(), cx);
@@ -2625,6 +2639,34 @@ fn section_name(section: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_bottom_card_stays_when_the_window_only_moves() {
+        let place = |x: f32, width: f32, dark: bool| super::UpdatePlace {
+            frame: gpui::Bounds::new(
+                gpui::point(gpui::px(x), gpui::px(40.)),
+                gpui::size(gpui::px(width), gpui::px(800.)),
+            ),
+            dark,
+            size: (320., 64.),
+        };
+        let held = |a, b| super::UpdatePlace::holds(a, b);
+        assert!(held(
+            Some(place(0., 1200., true)),
+            Some(place(300., 1200., true))
+        ));
+        assert!(!held(
+            Some(place(0., 1200., true)),
+            Some(place(0., 900., true))
+        ));
+        assert!(!held(
+            Some(place(0., 1200., true)),
+            Some(place(0., 1200., false))
+        ));
+        assert!(!held(None, Some(place(0., 1200., true))));
+        assert!(!held(Some(place(0., 1200., true)), None));
+        assert!(held(None, None));
+    }
+
     use super::*;
     use crate::settings::{Alias, AliasSource};
 
