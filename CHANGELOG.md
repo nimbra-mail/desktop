@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Nimbra no longer quits at launch on macOS 26.** Since 0.1.41, Nimbra could quit as soon as it opened on macOS 26, when it drew more than one email at once.
+
 ## [0.1.42] - 2026-12-08
 
 ### Fixed

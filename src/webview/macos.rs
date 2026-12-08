@@ -28,6 +28,7 @@ thread_local! {
 /// view made last, while it lives, so one process draws every email instead of one each.
 /// (WebKit shares a process only with a view named as related, which it has no public
 /// setting for; without it each view gets its own process, as before.)
+#[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration> {
     use objc::runtime::{NO, Object};
     use objc::{class, msg_send, sel, sel_impl};
@@ -41,7 +42,17 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
             let shares: objc::runtime::BOOL =
                 msg_send![config, respondsToSelector: sel!(_setRelatedWebView:)];
             if shares != NO {
-                let _: () = msg_send![config, _setRelatedWebView: *related];
+                // The related view's process pool, set first: WebKit throws (and the app
+                // aborts) when a related view's pool is not the configuration's, and the
+                // WebKit of macOS 26 gives a new configuration a pool of its own instead
+                // of taking the related view's.
+                let theirs: *mut Object = msg_send![*related, configuration];
+                let pool: *mut Object = msg_send![theirs, processPool];
+                let store: *mut Object = msg_send![theirs, websiteDataStore];
+                if !pool.is_null() && store == STORE.with(|store| **store) {
+                    let _: () = msg_send![config, setProcessPool: pool];
+                    let _: () = msg_send![config, _setRelatedWebView: *related];
+                }
             }
         }
         objc2::rc::Retained::from_raw(config.cast()).expect("WKWebViewConfiguration")
