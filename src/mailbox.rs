@@ -993,9 +993,9 @@ impl Nimbra {
             self.mail_views.set_first_look(first);
         }
         self.store = Some(store);
-        // Scheduled follows self account's list, and the others'.
+        // Scheduled follows this account's list, and the others'.
         self.read_scheduled_away(cx);
-        // Snoozes kept here for another account, or elsewhere for self one.
+        // Snoozes kept here for another account, or elsewhere for this one.
         self.refile_snoozes();
         if let Some(db) = db {
             self.db_opened(self.account_id.clone(), db, cx);
@@ -1015,7 +1015,7 @@ impl Nimbra {
         if !self.scheduled.is_empty() || !self.snoozed.is_empty() {
             self.watch_schedule(cx);
         }
-        // Something is already on screen (a sign-in in self session): just refresh.
+        // Something is already on screen (a sign-in in this session): just refresh.
         if !self.mails.is_empty() || self.mailbox != view {
             self.restore_place = None;
             self.refresh(cx);
@@ -1032,7 +1032,7 @@ impl Nimbra {
             }
             self.account = saved.account.into();
             self.me_initials = saved.initials.into();
-            // What is saved only fills in: what was counted self session is newer,
+            // What is saved only fills in: what was counted this session is newer,
             // here or while another account was shown.
             if self.counts.is_empty() {
                 self.counts = saved.counts;
