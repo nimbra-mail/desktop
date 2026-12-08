@@ -1650,7 +1650,9 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed["snooze"], ["b"]);
         let palette = find("command-palette").unwrap();
-        assert_eq!(keys_in(&parsed, palette), ["cmd-k", "ctrl-k"]);
+        // ⌘K on a Mac, Ctrl+K elsewhere (cmd- reads as ctrl- there).
+        assert_eq!(keys_in(&parsed, palette), defaults_of(palette));
+        assert!(keys_in(&parsed, palette).contains(&"ctrl-k".to_string()));
     }
 
     #[test]
