@@ -19,7 +19,7 @@ const FINDER_WIDTH: f32 = 680.;
 
 /// The space around the results inside their scrolling list, kept in view when the arrow
 /// keys move to the first or last row (`reveal_finder_row`).
-const FINDER_PAD: f32 = 8.;
+pub(super) const FINDER_PAD: f32 = 8.;
 
 /// A row's padding at each side, its avatar (or icon) and the gap after it (`row_base`).
 const ROW_PAD: f32 = 12.;
@@ -993,40 +993,10 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Scrolls the results just enough to show row `child` with the list's own 8pt of space
-    /// around it, as the first row has before any scrolling: the first row goes back to the
-    /// very top, and the last stops with that space under it (GPUI's `scroll_to_item` puts a
-    /// row flush against the edge, leaving the padding out of view).
+    /// Scrolls the results just enough to show row `child` with the list's own space around
+    /// it (`reveal_row`).
     fn reveal_finder_row(&self, child: usize) {
-        let scroll = &self.finder_scroll;
-        let offset = scroll.offset();
-        if child == 0 {
-            scroll.set_offset(gpui::point(offset.x, px(0.)));
-            return;
-        }
-        let view = scroll.bounds();
-        let (Some(first), Some(row)) = (scroll.bounds_for_item(0), scroll.bounds_for_item(child))
-        else {
-            scroll.scroll_to_item(child);
-            return;
-        };
-        // Where the row sits in the list, not on screen: both bounds come from the same
-        // layout, so this holds however far the list has been scrolled since (several key
-        // presses can land before it is drawn again). The first row starts after the padding.
-        let pad = to_screen(FINDER_PAD);
-        let top = row.top() - first.top() + pad;
-        let bottom = top + row.size.height;
-        let (shown_top, shown_bottom) = (-offset.y, -offset.y + view.size.height);
-        let y = if top - pad < shown_top {
-            -(top - pad)
-        } else if bottom + pad > shown_bottom {
-            -(bottom + pad - view.size.height)
-        } else {
-            return;
-        };
-        // Never past the ends: 0 at the top, the last row and its space at the bottom.
-        let most = -scroll.max_offset().height;
-        scroll.set_offset(gpui::point(offset.x, y.clamp(most, px(0.))));
+        reveal_row(&self.finder_scroll, child, FINDER_PAD);
     }
 
     /// Return: open the highlighted result, or all results for what was typed.
@@ -1517,14 +1487,7 @@ impl Nimbra {
                 cx,
             ))
         });
-        let hint = |keys: &[&str], label: &str| {
-            div()
-                .flex()
-                .items_center()
-                .gap(dp(5.))
-                .children(keys.iter().map(|k| kbd(t, k)))
-                .child(meta(label.to_string(), t.text3))
-        };
+        let hint = |keys: &[&str], label: &str| panel_hint(t, keys, label);
         div()
             .id("finder-scrim")
             .absolute()
@@ -1532,7 +1495,7 @@ impl Nimbra {
             .flex()
             .items_start()
             .justify_center()
-            .pt(dp(140.))
+            .pt(dp(PANEL_TOP))
             .bg(t.scrim)
             .occlude()
             .on_mouse_down(
@@ -1540,20 +1503,8 @@ impl Nimbra {
                 cx.listener(|this, _, _, cx| this.close_finder(cx)),
             )
             .child(
-                div()
+                panel(t)
                     .id("finder")
-                    .w(dp(FINDER_WIDTH))
-                    .flex()
-                    .flex_col()
-                    .overflow_hidden()
-                    .rounded(dp(18.))
-                    .bg(t.raised)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .shadow(vec![
-                        shadow(c(0x8b7cff, 0.22), 0., 120., 10.),
-                        shadow(c(0x000000, if t.dark { 0.6 } else { 0.2 }), 30., 80., -10.),
-                    ])
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         div()
@@ -1633,43 +1584,13 @@ impl Nimbra {
                             .children(rows),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(dp(16.))
-                            .px(dp(20.))
-                            .py(dp(12.))
-                            .border_t_1()
-                            .border_color(t.border)
-                            .bg(t.hover)
-                            // Its own background: rounded with the panel, whose clip is
-                            // square (17pt, the panel's 18 inside its border).
-                            .rounded_b(dp(17.))
+                        panel_footer(t)
                             .child(hint(&["↑", "↓"], "Navigate"))
                             .child(hint(&["↵"], "Open"))
                             .when(several, |d| d.child(hint(&["tab"], "Account")))
                             .child(hint(&["esc"], "Close"))
                             .child(div().flex_1())
-                            // The app's icon beside its name, in the theme's appearance.
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(dp(6.))
-                                    .child(
-                                        gpui::img(if t.dark {
-                                            SMALL_ICON_DARK.clone()
-                                        } else {
-                                            SMALL_ICON.clone()
-                                        })
-                                        .flex_none()
-                                        .size(dp(18.))
-                                        // Centred on the wordmark's capitals, not its
-                                        // line box: the serif sits low in its line.
-                                        .mb(dp(1.5)),
-                                    )
-                                    .child(serif("Nimbra", 18., t.text2)),
-                            ),
+                            .child(panel_brand(t)),
                     ),
             )
     }
@@ -1744,6 +1665,110 @@ impl Nimbra {
         }
         cx.notify();
     }
+}
+
+/// Scrolls a list just enough to show row `child` with the list's own `pad` of space around
+/// it, as the first row has before any scrolling: the first row goes back to the very top,
+/// and the last stops with that space under it (GPUI's `scroll_to_item` puts a row flush
+/// against the edge, leaving the padding out of view). The search panel and the command
+/// palette both scroll this way.
+pub(super) fn reveal_row(scroll: &gpui::ScrollHandle, child: usize, pad: f32) {
+    let offset = scroll.offset();
+    if child == 0 {
+        scroll.set_offset(gpui::point(offset.x, px(0.)));
+        return;
+    }
+    let view = scroll.bounds();
+    let (Some(first), Some(row)) = (scroll.bounds_for_item(0), scroll.bounds_for_item(child))
+    else {
+        scroll.scroll_to_item(child);
+        return;
+    };
+    // Where the row sits in the list, not on screen: both bounds come from the same layout,
+    // so this holds however far the list has been scrolled since (several key presses can
+    // land before it is drawn again). The first row starts after the padding.
+    let pad = to_screen(pad);
+    let top = row.top() - first.top() + pad;
+    let bottom = top + row.size.height;
+    let (shown_top, shown_bottom) = (-offset.y, -offset.y + view.size.height);
+    let y = if top - pad < shown_top {
+        -(top - pad)
+    } else if bottom + pad > shown_bottom {
+        -(bottom + pad - view.size.height)
+    } else {
+        return;
+    };
+    // Never past the ends: 0 at the top, the last row and its space at the bottom.
+    let most = -scroll.max_offset().height;
+    scroll.set_offset(gpui::point(offset.x, y.clamp(most, px(0.))));
+}
+
+/// How far below the window's top the search panel and the command palette open.
+pub(super) const PANEL_TOP: f32 = 140.;
+
+/// The search panel's and the command palette's card: the same size, place and look, so the
+/// two read as one kind of thing.
+pub(super) fn panel(t: &Theme) -> gpui::Div {
+    div()
+        .w(dp(FINDER_WIDTH))
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(dp(18.))
+        .bg(t.raised)
+        .border_1()
+        .border_color(t.border_strong)
+        .shadow(vec![
+            shadow(c(0x8b7cff, 0.22), 0., 120., 10.),
+            shadow(c(0x000000, if t.dark { 0.6 } else { 0.2 }), 30., 80., -10.),
+        ])
+}
+
+/// A key hint in a panel's footer: its keys, then what they do.
+pub(super) fn panel_hint(t: &Theme, keys: &[&str], label: &str) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(5.))
+        .children(keys.iter().map(|k| kbd(t, k)))
+        .child(meta(label.to_string(), t.text3))
+}
+
+/// A panel's footer: its key hints, then the app's icon and name at the right.
+pub(super) fn panel_footer(t: &Theme) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(16.))
+        .px(dp(20.))
+        .py(dp(12.))
+        .border_t_1()
+        .border_color(t.border)
+        .bg(t.hover)
+        // Its own background: rounded with the panel, whose clip is square (17pt, the
+        // panel's 18 inside its border).
+        .rounded_b(dp(17.))
+}
+
+/// The app's icon beside its name, in the theme's appearance, at the right of a footer.
+pub(super) fn panel_brand(t: &Theme) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(6.))
+        .child(
+            gpui::img(if t.dark {
+                SMALL_ICON_DARK.clone()
+            } else {
+                SMALL_ICON.clone()
+            })
+            .flex_none()
+            .size(dp(18.))
+            // Centred on the wordmark's capitals, not its line box: the serif sits low in
+            // its line.
+            .mb(dp(1.5)),
+        )
+        .child(serif("Nimbra", 18., t.text2))
 }
 
 #[cfg(test)]

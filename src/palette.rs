@@ -83,6 +83,10 @@ const COMMANDS: &[(&str, &str, bool)] = &[
 /// How many places moved to lately come first in Move to.
 const RECENT_MOVES: usize = 3;
 
+/// The space around the rows, kept above the first and under the last as the list scrolls
+/// (`finder::reveal_row`): the search panel's.
+const PALETTE_PAD: f32 = super::finder::FINDER_PAD;
+
 /// How well `query` matches `text`: its characters in order, case aside, each one found
 /// as early as it can be. `None` when they are not all there; else a score (higher is
 /// better: runs of characters, the starts of words and an early first match count) and
@@ -211,13 +215,17 @@ impl Nimbra {
     /// Lists another kind of row, from an empty field.
     fn set_palette_mode(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
         self.palette_mode = mode;
-        let placeholder = match mode {
-            PaletteMode::Commands => "Type a command, a mailbox or words to search",
-            PaletteMode::Move => "Folder or label",
+        // How many are moving, now that the footer is the search panel's.
+        let placeholder = match (mode, self.targets().len()) {
+            (PaletteMode::Commands, _) => {
+                "Type a command, a mailbox or words to search".to_string()
+            }
+            (PaletteMode::Move, 0 | 1) => "Folder or label".to_string(),
+            (PaletteMode::Move, n) => format!("Folder or label for {n} conversations"),
         };
         self.palette_input.update(cx, |input, cx| {
             input.set(String::new(), 0, cx);
-            input.set_placeholder(placeholder, cx);
+            input.set_placeholder(&placeholder, cx);
         });
         self.palette_changed(cx);
     }
@@ -241,7 +249,7 @@ impl Nimbra {
             PaletteMode::Move => self.move_rows(&query),
         };
         self.palette_sel = 0;
-        self.palette_scroll.scroll_to_item(0);
+        super::finder::reveal_row(&self.palette_scroll, 0, PALETTE_PAD);
         cx.notify();
     }
 
@@ -258,7 +266,7 @@ impl Nimbra {
             return;
         }
         self.palette_sel = (self.palette_sel as isize + delta).rem_euclid(rows as isize) as usize;
-        self.palette_scroll.scroll_to_item(self.palette_sel);
+        super::finder::reveal_row(&self.palette_scroll, self.palette_sel, PALETTE_PAD);
         cx.notify();
     }
 
@@ -529,8 +537,10 @@ impl Nimbra {
                 let label = StyledText::new(row.label.clone()).with_highlights(highlights);
                 let head = row.head.map(|h| {
                     div()
-                        .pl(dp(10.))
-                        .pt(dp(10.))
+                        .pl(dp(12.))
+                        // The first heading sits on the list's own space; the others keep
+                        // a gap from the row above.
+                        .pt(dp(if i == 0 { 4. } else { 10. }))
                         .pb(dp(4.))
                         .child(overline(h.to_uppercase(), t.text3))
                 });
@@ -539,9 +549,9 @@ impl Nimbra {
                     .flex()
                     .items_center()
                     .gap(dp(10.))
-                    .px(dp(10.))
-                    .h(dp(34.))
-                    .rounded(dp(8.))
+                    .px(dp(12.))
+                    .h(dp(36.))
+                    .rounded(dp(10.))
                     .cursor_pointer()
                     .when(active, |d| d.bg(t.selected))
                     .when(!active, |d| d.hover(move |s| s.bg(hover)))
@@ -581,30 +591,8 @@ impl Nimbra {
             })
             .collect::<Vec<_>>();
         let empty = self.palette_rows.is_empty();
-        let hint = |keys: &[&str], label: &str| {
-            div()
-                .flex()
-                .items_center()
-                .gap(dp(5.))
-                .child(
-                    div()
-                        .flex()
-                        .gap(dp(3.))
-                        .children(keys.iter().map(|k| kbd(t, k))),
-                )
-                .child(meta(label.to_string(), t.text2))
-        };
+        let hint = |keys: &[&str], label: &str| super::finder::panel_hint(t, keys, label);
         let moving = self.palette_mode == PaletteMode::Move;
-        let how_many = self.targets().len();
-        let scope = if moving {
-            if how_many == 1 {
-                "1 conversation".to_string()
-            } else {
-                format!("{how_many} conversations")
-            }
-        } else {
-            "Commands".to_string()
-        };
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
             Some(PaletteRun::Move(_)) => "Move",
             Some(PaletteRun::Go(_)) => "Open",
@@ -619,38 +607,26 @@ impl Nimbra {
             .flex()
             .items_start()
             .justify_center()
-            .pt(dp(120.))
+            .pt(dp(super::finder::PANEL_TOP))
             .bg(t.scrim)
             .occlude()
             .on_click(cx.listener(|this, _, _, cx| this.close_palette(cx)))
             .child(
-                div()
+                super::finder::panel(t)
                     .id("palette")
                     .on_click(|_, _, cx| cx.stop_propagation())
-                    .flex()
-                    .flex_col()
-                    .w(dp(640.))
-                    .overflow_hidden()
-                    .rounded(dp(14.))
-                    .bg(t.raised)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .shadow(vec![shadow(
-                        c(0x000000, if t.dark { 0.45 } else { 0.18 }),
-                        24.,
-                        60.,
-                        0.,
-                    )])
+                    // The field as the search panel's: its size, space and icon.
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(dp(10.))
-                            .px(dp(16.))
-                            .h(dp(52.))
+                            .gap(dp(12.))
+                            .pl(dp(20.))
+                            .pr(dp(16.))
+                            .py(dp(16.))
                             .border_b_1()
                             .border_color(t.border)
-                            .child(icon(if moving { "folder" } else { "search" }, 16., t.text2))
+                            .child(icon(if moving { "folder" } else { "search" }, 18., t.text3))
                             .when(moving, |d| {
                                 d.child(
                                     div()
@@ -670,10 +646,10 @@ impl Nimbra {
                             .child(
                                 div()
                                     .flex_1()
-                                    .text_size(dp(15.))
+                                    .min_w(dp(0.))
+                                    .text_size(dp(17.))
                                     .child(self.palette_input.clone()),
-                            )
-                            .child(kbd(t, "esc")),
+                            ),
                     )
                     .child(
                         div()
@@ -683,9 +659,7 @@ impl Nimbra {
                             .max_h(dp(420.))
                             .overflow_y_scroll()
                             .track_scroll(&self.palette_scroll)
-                            .px(dp(6.))
-                            .pt(dp(2.))
-                            .pb(dp(6.))
+                            .p(dp(PALETTE_PAD))
                             .when(empty, |d| {
                                 d.child(div().px(dp(10.)).py(dp(12.)).text_color(t.text3).child(
                                     if moving && self.palette_input.read(cx).text().is_empty() {
@@ -698,19 +672,13 @@ impl Nimbra {
                             .children(rows),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(dp(14.))
-                            .px(dp(14.))
-                            .h(dp(38.))
-                            .border_t_1()
-                            .border_color(t.border)
-                            .child(meta(scope, t.text3))
-                            .child(div().flex_1())
-                            .child(hint(&["↑", "↓"], "Select"))
+                        super::finder::panel_footer(t)
+                            .child(hint(&["↑", "↓"], "Navigate"))
                             .child(hint(&["↵"], enter))
-                            .when(moving, |d| d.child(hint(&["⌫"], "Commands"))),
+                            .when(moving, |d| d.child(hint(&["⌫"], "Commands")))
+                            .child(hint(&["esc"], "Close"))
+                            .child(div().flex_1())
+                            .child(super::finder::panel_brand(t)),
                     ),
             )
     }
