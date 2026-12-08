@@ -183,6 +183,11 @@ impl Nimbra {
         let watch = cx.observe_window_activation(window, move |this, window, cx| {
             if window.is_window_active() {
                 this.desk_activated(key, cx);
+            } else {
+                // Left for another window or app: what it let go goes back to the system,
+                // and the open email is kept as it looks, for the next launch.
+                this.keep_first_look();
+                crate::memory::settle();
             }
         });
         self.desk_watch.push((key, watch));

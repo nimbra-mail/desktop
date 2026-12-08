@@ -246,105 +246,88 @@ impl Nimbra {
     /// Connects the account shown with its saved sign-in. `sign_in` is for when there is
     /// none: whether to go on to Google, as the button that asked for it says.
     pub(super) fn connect(&mut self, sign_in: bool, cx: &mut Context<Self>) {
-        if self.not_gmail(&self.account_id) {
-            self.connect_own(sign_in, cx);
-            return;
-        }
-        let Some(config) = self.config.clone() else {
-            return;
-        };
         let id = self.account_id.clone();
         let generation = self.account_gen;
-        let reading = self.read_keychain(cx);
-        cx.spawn(async move |this, cx| {
-            let key = id.clone();
-            let token = cx
-                .background_executor()
-                .spawn(async move {
-                    let _reading = reading;
-                    gmail::stored_refresh_token(&key)
-                })
-                .await;
-            this.update(cx, |this, cx| {
-                if this.account_gen != generation
-                    || this.account_id != id
-                    || this.connection.is_some()
-                {
-                    return;
-                }
-                match token {
-                    Ok(Some(token)) => {
-                        let email = this.email_of(&id).unwrap_or_default();
-                        this.connection = Some(crate::contacts::wrap(
-                            gmail::Client::new(config, token, id),
-                            &email,
-                        ));
-                        this.open_store(cx);
-                    }
-                    Ok(None) if sign_in => this.sign_in(cx),
-                    Ok(None) => this.status = Status::SignedOut,
-                    // Not signed out: signing in over it could wipe this account, or send
-                    // its mail from another.
-                    Err(error) => {
-                        eprintln!("nimbra: {error:#}");
-                        this.status =
-                            Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
-                    }
-                }
+        // Read at launch, while the window was made: in its first frame.
+        if let Some(read) = prefetch::connection(&id, false) {
+            self.connected(generation, &id, read, sign_in, cx);
+            return;
+        }
+        let read: Box<dyn FnOnce() -> anyhow::Result<Option<Arc<mail::Client>>> + Send> = if self
+            .not_gmail(&id)
+        {
+            let Some(account) = self.settings.accounts.iter().find(|a| a.id == id).cloned() else {
+                return;
+            };
+            let Ok(microsoft) = self.credential_setup(&id) else {
+                self.status = Status::Failed(NO_MICROSOFT.into());
                 cx.notify();
+                return;
+            };
+            Box::new(move || stored_connection(&account, microsoft.as_ref()))
+        } else {
+            let Some(config) = self.config.clone() else {
+                return;
+            };
+            let (key, email) = (id.clone(), self.email_of(&id).unwrap_or_default());
+            Box::new(move || {
+                Ok(gmail::stored_refresh_token(&key)?.map(|token| {
+                    crate::contacts::wrap(gmail::Client::new(config, token, key), &email)
+                }))
+            })
+        };
+        let prefetched = prefetch::reading(&id);
+        let reading = self.read_keychain(cx);
+        // Started now, not when the main thread is next free (a launch keeps it busy).
+        let key = id.clone();
+        let connection = cx.background_executor().spawn(async move {
+            let _reading = reading;
+            // Still being read from launch: that, not the keychain a second time.
+            match prefetched
+                .then(|| prefetch::connection(&key, true))
+                .flatten()
+            {
+                Some(read) => read,
+                None => read(),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let connection = connection.await;
+            this.update(cx, |this, cx| {
+                this.connected(generation, &id, connection, sign_in, cx);
             })
             .ok();
         })
         .detach();
     }
 
-    /// `connect` for an account that is not Gmail's: its password, its Microsoft sign-in or
-    /// its API token, from the keychain.
-    fn connect_own(&mut self, sign_in: bool, cx: &mut Context<Self>) {
-        let id = self.account_id.clone();
-        let generation = self.account_gen;
-        let Some(account) = self.settings.accounts.iter().find(|a| a.id == id).cloned() else {
+    /// The keychain read for `connect`: signed in (the store opens), or not.
+    fn connected(
+        &mut self,
+        generation: u64,
+        id: &str,
+        connection: anyhow::Result<Option<Arc<mail::Client>>>,
+        sign_in: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.account_gen != generation || self.account_id != id || self.connection.is_some() {
             return;
-        };
-        let Ok(microsoft) = self.credential_setup(&id) else {
-            self.status = Status::Failed(NO_MICROSOFT.into());
-            cx.notify();
-            return;
-        };
-        let reading = self.read_keychain(cx);
-        cx.spawn(async move |this, cx| {
-            let connection = cx
-                .background_executor()
-                .spawn(async move {
-                    let _reading = reading;
-                    stored_connection(&account, microsoft.as_ref())
-                })
-                .await;
-            this.update(cx, |this, cx| {
-                if this.account_gen != generation
-                    || this.account_id != id
-                    || this.connection.is_some()
-                {
-                    return;
-                }
-                match connection {
-                    Ok(Some(connection)) => {
-                        this.connection = Some(connection);
-                        this.open_store(cx);
-                    }
-                    Ok(None) if sign_in => this.sign_in(cx),
-                    Ok(None) => this.status = Status::SignedOut,
-                    Err(error) => {
-                        eprintln!("nimbra: {error:#}");
-                        this.status =
-                            Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
-                    }
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        }
+        match connection {
+            Ok(Some(connection)) => {
+                self.connection = Some(connection);
+                self.open_store(cx);
+            }
+            Ok(None) if sign_in => self.sign_in(cx),
+            Ok(None) => self.status = Status::SignedOut,
+            // Not signed out: signing in over it could wipe this account, or send its mail
+            // from another.
+            Err(error) => {
+                eprintln!("nimbra: {error:#}");
+                self.status = Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
+            }
+        }
+        cx.notify();
     }
 
     /// Counts a read of the keychain. One with no answer is never given up on, as macOS
@@ -1256,6 +1239,8 @@ impl Nimbra {
             self.mails.iter().filter(|m| m.loaded).count(),
             self.counts.len()
         );
+        // What listing it took is let go.
+        crate::memory::settle();
         self.load_selected(cx);
         cx.notify();
     }
@@ -1505,7 +1490,7 @@ impl Nimbra {
 /// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
 /// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
 /// Blocking: macOS may ask about the keychain first.
-fn stored_connection(
+pub(super) fn stored_connection(
     account: &AccountRef,
     microsoft: Option<&crate::microsoft::Config>,
 ) -> anyhow::Result<Option<Arc<mail::Client>>> {

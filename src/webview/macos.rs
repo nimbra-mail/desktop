@@ -299,6 +299,56 @@ impl HtmlView {
         }
     }
 
+    /// Clear (`false`) or as it is: a clear view still lays out and paints its page, so
+    /// it shows at once, painted, when made opaque again.
+    #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
+    pub fn set_opaque(&self, opaque: bool) {
+        use objc::runtime::Object;
+        use objc::{msg_send, sel, sel_impl};
+        use wry::WebViewExtMacOS as _;
+        let webview = self.view.webview();
+        let webview = &*webview as *const _ as *mut Object;
+        let alpha: f64 = if opaque { 1. } else { 0. };
+        // SAFETY: main thread, a live WKWebView.
+        unsafe {
+            let _: () = msg_send![webview, setAlphaValue: alpha];
+        }
+    }
+
+    /// A picture of the page's top `height` points, at the screen's pixels (`snapshot`
+    /// takes all of it).
+    #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
+    pub fn snapshot_top(&self, height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+        use objc::runtime::Object;
+        use objc::{class, msg_send, sel, sel_impl};
+        use wry::WebViewExtMacOS as _;
+        let webview = self.view.webview();
+        let webview = &*webview as *const _ as *mut Object;
+        let handler = block::ConcreteBlock::new(move |image: *mut Object, _: *mut Object| {
+            // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
+            answer(unsafe { tiff_of(image) });
+        })
+        .copy();
+        // SAFETY: main thread, a live WKWebView; the configuration is released once WebKit
+        // has it, and the block is copied to the heap and kept until it is called.
+        unsafe {
+            let bounds: crate::appkit::NSRect = msg_send![webview, bounds];
+            let config: *mut Object = msg_send![class!(WKSnapshotConfiguration), new];
+            // From the page's top, whichever way the view counts.
+            let flipped: objc::runtime::BOOL = msg_send![webview, isFlipped];
+            let height = f64::from(height).min(bounds.size.height);
+            let top = if flipped == objc::runtime::NO {
+                bounds.size.height - height
+            } else {
+                0.
+            };
+            let rect = crate::appkit::NSRect::new(0., top, bounds.size.width, height);
+            let _: () = msg_send![config, setRect: rect];
+            let _: () = msg_send![webview, takeSnapshotWithConfiguration: config completionHandler: &*handler];
+            let _: () = msg_send![config, release];
+        }
+    }
+
     /// Asks how tall the email is (points, at the current zoom); `answer` gets it once
     /// the page has worked it out.
     pub fn measure(&self, answer: impl Fn(f32) + Send + 'static) {

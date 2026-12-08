@@ -521,6 +521,13 @@ impl Nimbra {
             dark: self.dark,
             darkened: self.darkens_mail(),
         };
+        // The window's first frame: last time's picture of the email, its view made at
+        // the next one (making one takes a while).
+        let zoom = crate::webview::zoom_for(self.settings.reader_text);
+        if self.mail_views.defer_first(look, zoom) {
+            window.request_animation_frame();
+            return;
+        }
         // The emails are above all the app draws, so they are clipped short of the floating
         // sidebar, a frame ahead while it moves (see `pane_lead`).
         let ahead = if self.peek.moving() || self.sidebar_sliding() {
@@ -534,8 +541,6 @@ impl Nimbra {
             .map(|place| crate::mail_views::Cover::Left(place.x + self.side_w()));
         let account = self.account_of(mail).to_string();
         let shown = self.original_shown();
-        // The mail text size reaches emails in their own formatting too.
-        let zoom = crate::webview::zoom_for(self.settings.reader_text);
         if !self
             .mail_views
             .sync(wanted, look, &account, zoom, shown, cover, window)
@@ -3425,6 +3430,40 @@ impl Nimbra {
         };
         // The message, and when it has quoted history (`quoted.rs`), that history while
         // shown, under the toggle; `indent` is where the toggle lines up with the text.
+        // Before its view is made at launch: last time's picture of it, where it will be.
+        let first = conv
+            .emails
+            .filter(|_| slot.is_none())
+            .and_then(|(views, _)| views.first_look_for(&key));
+        if let Some((picture, seen, height)) = first {
+            return div()
+                .ml(dp(-ORIGINAL_SIDE))
+                .mr(dp(-ORIGINAL_SIDE))
+                .mt(dp(FOLD_LINE_PAD - gaps.0))
+                .mb(dp(-gaps.1))
+                .border_t_1()
+                .border_color(t.border)
+                .child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .h(px(height))
+                        .overflow_hidden()
+                        .bg(if self.darkens_mail() {
+                            t.surface
+                        } else {
+                            gpui::white()
+                        })
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left(px(conv.lead))
+                                .right_0()
+                                .child(gpui::img(picture).w_full().h(px(seen))),
+                        ),
+                );
+        }
         let (body, history, indent) = match slot {
             Some(slot) => {
                 let has = slot.has_history();
@@ -4038,7 +4077,20 @@ pub(super) fn email_frame(
     // drawing, in step: the web view reaches the screen sooner than the app's frames, so
     // it would run ahead of them. Only then is it drawn.
     let picture = slot.snapshot();
-    let stand_in = moving && picture.is_some();
+    // Last time's picture of it, at launch, until it has loaded (`FirstLook`).
+    let first = slot.first_look();
+    let has_first = first.is_some();
+    // Just shown: last time's picture under it until its first paint.
+    let under = slot.first_under();
+    let has_under = under.is_some();
+    // Clear over last time's picture until it has painted its page.
+    let hold = slot.hold_view();
+    // A picture let go is given back at the next frame: one comes, idle or not.
+    let letting_go = slot.letting_go();
+    let under = under.filter(|_| hold);
+    // Last time's picture is under the web view, in place from the start: the view is
+    // clear until its page paints over it, the same email at the same size.
+    let stand_in = !has_first && moving && picture.is_some();
     let frame = div()
         .ml(dp(-side))
         .mr(dp(-side))
@@ -4085,8 +4137,24 @@ pub(super) fn email_frame(
                 } else {
                     gpui::white()
                 })
+                .children(under.map(|(picture, shown)| {
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left(px(lead))
+                        .right_0()
+                        .child(gpui::img(picture).w_full().h(px(shown)))
+                }))
+                .children(first.map(|(picture, shown)| {
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left(px(lead))
+                        .right_0()
+                        .child(gpui::img(picture).w_full().h(px(shown)))
+                }))
                 // Drawn only while it stands in: kept on the GPU otherwise, for nothing.
-                .children(picture.filter(|_| stand_in).map(|picture| {
+                .children(picture.filter(|_| stand_in && !has_first).map(|picture| {
                     gpui::img(picture)
                         .absolute()
                         .top_0()
@@ -4097,7 +4165,7 @@ pub(super) fn email_frame(
                 .child(
                     gpui::canvas(
                         move |bounds, window, _| {
-                            if opening {
+                            if opening || has_under || letting_go {
                                 window.request_animation_frame();
                             }
                             if stand_in {

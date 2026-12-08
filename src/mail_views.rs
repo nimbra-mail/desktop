@@ -75,6 +75,72 @@ struct Snapshot {
     height: f32,
 }
 
+/// The record a window's first look is kept in, in the account's store (`Kept`).
+pub const KEPT_LOOK: &str = "first-look";
+
+/// How much of the open email the first look keeps, from its top, in points: a screen's
+/// worth, whatever is scrolled to.
+const FIRST_SCREEN: f32 = 1200.;
+
+/// A picture of the open email's first screen as it was drawn, kept in the account's
+/// store (encrypted, as its mail is) when the window is left. At the next launch it is
+/// drawn in the email's place until its web view has loaded the same email, at the same
+/// width, zoom and look: the window opens with the email in it.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Kept {
+    key: String,
+    width: f32,
+    height: f32,
+    zoom: f32,
+    images: bool,
+    dark: bool,
+    darkened: bool,
+    /// PNG at the screen's pixels, in base64.
+    png: String,
+}
+
+/// A kept first look, read (`Kept::read`), waiting for its email's view to be made.
+pub struct FirstLook {
+    key: String,
+    width: f32,
+    height: f32,
+    zoom: f32,
+    look: Look,
+    image: Arc<RenderImage>,
+    /// How much of the email it shows, in points.
+    shown: f32,
+}
+
+impl Kept {
+    /// Its picture, read into what GPUI draws. Blocking: off the main thread.
+    pub fn read(self) -> Option<FirstLook> {
+        use base64::Engine as _;
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(&self.png)
+            .ok()?;
+        let read = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?;
+        let shown = self.width * read.height() as f32 / read.width().max(1) as f32;
+        let mut pixels = read.into_rgba8();
+        // GPUI draws BGRA.
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        Some(FirstLook {
+            key: self.key,
+            width: self.width,
+            height: self.height,
+            zoom: self.zoom,
+            look: Look {
+                images: self.images,
+                dark: self.dark,
+                darkened: self.darkened,
+            },
+            image: Arc::new(RenderImage::new([image::Frame::new(pixels)])),
+            shown,
+        })
+    }
+}
+
 /// One message's web view, as the column places it while it is drawn.
 pub struct Slot {
     id: u64,
@@ -104,6 +170,14 @@ pub struct Slot {
     snapping: Cell<bool>,
     /// The picture the app draws in its place while things move (`take_snapshots`).
     snapshot: std::cell::RefCell<Option<Snapshot>>,
+    /// Last time's picture of it, drawn in its place until it has loaded (`FirstLook`):
+    /// the picture, the width it was taken at and how much of the email it shows.
+    first_look: std::cell::RefCell<Option<(Arc<RenderImage>, f32, f32)>>,
+    /// Once it has loaded, until when last time's picture stays under it: a web view
+    /// shown is clear until its first paint, which comes a frame or two later.
+    first_under: Cell<Option<std::time::Instant>>,
+    /// Its view is clear, last time's picture showing in its place (`hold_view`).
+    held: Cell<bool>,
     /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
     /// is told to drop it (`MailViews::sync`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
@@ -153,6 +227,65 @@ impl Slot {
     fn drop_snapshot(&self) {
         if let Some(old) = self.snapshot.borrow_mut().take() {
             self.dropped.borrow_mut().push(old.image);
+        }
+    }
+
+    /// Last time's picture of the email, while it stands in for it (`FirstLook`), and how
+    /// much of the email it shows, in points.
+    pub fn first_look(&self) -> Option<(Arc<RenderImage>, f32)> {
+        if self.first_under.get().is_some() {
+            return None;
+        }
+        let first = self.first_look.borrow();
+        let (image, width, shown) = first.as_ref()?;
+        let now = self.width.get();
+        (now <= 0. || (now - width).abs() <= 0.5).then(|| (image.clone(), *shown))
+    }
+
+    /// Last time's picture, kept under the email just shown until it has painted, and
+    /// how much of the email it shows. Let go once that is past.
+    pub fn first_under(&self) -> Option<(Arc<RenderImage>, f32)> {
+        const FIRST_PAINT: std::time::Duration = std::time::Duration::from_millis(1000);
+        let since = self.first_under.get()?;
+        if since.elapsed() >= FIRST_PAINT {
+            self.first_under.set(None);
+            self.drop_first_look();
+            return None;
+        }
+        let first = self.first_look.borrow();
+        first
+            .as_ref()
+            .map(|(image, _, shown)| (image.clone(), *shown))
+    }
+
+    /// Keeps the view clear while last time's picture stands in for it, and for a moment
+    /// once it has loaded: it paints its page's background a frame before the page.
+    /// Whether it is clear now.
+    pub fn hold_view(&self) -> bool {
+        const FIRST_PAINT: std::time::Duration = std::time::Duration::from_millis(150);
+        let hold = self.first_look.borrow().is_some()
+            && self
+                .first_under
+                .get()
+                .is_none_or(|since| since.elapsed() < FIRST_PAINT);
+        if self.held.replace(hold) != hold {
+            self.view.set_opaque(!hold);
+        }
+        hold
+    }
+
+    /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
+    pub fn letting_go(&self) -> bool {
+        !self.dropped.borrow().is_empty()
+    }
+
+    /// Lets last time's picture go: the email shows itself.
+    fn drop_first_look(&self) {
+        if let Some((image, _, _)) = self.first_look.borrow_mut().take() {
+            self.dropped.borrow_mut().push(image);
+        }
+        if self.held.replace(false) {
+            self.view.set_opaque(true);
         }
     }
 
@@ -208,6 +341,16 @@ impl Slot {
         if (self.width.replace(full.2) - full.2).abs() > 0.5 {
             self.measure();
         }
+        // Laid out at another width than last time's picture of it.
+        let other_width = self
+            .first_look
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, width, _)| (width - full.2).abs() > 0.5);
+        if other_width {
+            self.first_under.set(None);
+            self.drop_first_look();
+        }
     }
 
     /// Its height asked for early, before its page has finished loading (its images): the
@@ -251,11 +394,22 @@ pub struct MailViews {
     restarts: HashMap<String, u32>,
     /// Pictures let go (`Slot::dropped`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
+    /// Last time's first look, until the open email's view is made (`FirstLook`).
+    first_look: Option<FirstLook>,
+    /// How many of the window's first frames were drawn with the first look alone, its
+    /// view not made yet (`defer_first`).
+    first_deferred: u8,
+    /// What the first look kept now is of (`keep_first_look`): not taken again until the
+    /// open email or how it shows changes.
+    kept: Option<(String, f32, f32, f32, Look)>,
+    /// Hidden emails not made yet, waiting for an open one to load (`sync`).
+    deferred: bool,
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
         self.drop_snapshot();
+        self.drop_first_look();
     }
 }
 
@@ -277,7 +431,7 @@ fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
     };
     let mut pixels = read.into_rgba8();
     // GPUI draws BGRA.
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
@@ -298,6 +452,10 @@ impl MailViews {
                 column: Rc::new(Cell::new(0.)),
                 restarts: HashMap::new(),
                 dropped: Rc::default(),
+                first_look: None,
+                first_deferred: 0,
+                kept: None,
+                deferred: false,
             },
             events,
         )
@@ -342,10 +500,18 @@ impl MailViews {
         while self.left.len() > KEEP_LEFT {
             if let Some(oldest) = self.left.pop_back() {
                 self.slots.remove(&oldest);
+                crate::memory::settle();
             }
         }
         self.zoom = zoom;
         self.shown = shown;
+        // While an open email is still loading, the hidden ones (loaded ahead, for a fold
+        // to open at once) wait: they share its web process and would hold it up.
+        let open_loading = wanted
+            .iter()
+            .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.loaded.get()))
+            // Nor while last time's picture is still under the open one (its first paint).
+            || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
         for Wanted {
             key,
             html,
@@ -357,6 +523,10 @@ impl MailViews {
         {
             let slot = match self.slots.get(&key) {
                 Some(slot) => slot.clone(),
+                None if !open && open_loading => {
+                    self.deferred = true;
+                    continue;
+                }
                 None => {
                     let id = self.next;
                     self.next += 1;
@@ -389,6 +559,9 @@ impl MailViews {
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
+                        first_look: std::cell::RefCell::new(None),
+                        first_under: Cell::new(None),
+                        held: Cell::new(false),
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),
@@ -396,6 +569,20 @@ impl MailViews {
                         gave_up: Cell::new(false),
                         tell,
                     });
+                    // The open email's view, made at launch: last time's picture of it, as
+                    // tall as it was, until it has loaded (once: any other lets it go).
+                    if open
+                        && latest
+                        && let Some(first) = self.first_look.take().filter(|first| {
+                            first.key == key
+                                && first.look == look
+                                && (first.zoom - zoom).abs() <= f32::EPSILON
+                        })
+                    {
+                        slot.height.set(first.height);
+                        *slot.first_look.borrow_mut() =
+                            Some((first.image, first.width, first.shown));
+                    }
                     self.slots.insert(key, slot.clone());
                     slot
                 }
@@ -464,6 +651,7 @@ impl MailViews {
     fn forget(&mut self, key: &str) {
         if let Some(slot) = self.slots.remove(key) {
             slot.view.set_visible(false);
+            crate::memory::settle();
         }
         self.left.retain(|left| left != key);
     }
@@ -481,7 +669,8 @@ impl MailViews {
                     slot.loaded.set(true);
                     slot.measure();
                 }
-                false
+                // The hidden ones that waited for it are made at the next frame (`sync`).
+                std::mem::take(&mut self.deferred)
             }
             Event::Ended(id) => {
                 let Some(key) = self.key_of(id) else {
@@ -537,6 +726,17 @@ impl MailViews {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
                 };
+                // Until it has loaded, its page is not all there: last time's picture of it
+                // stays, at last time's height.
+                if slot.first_look.borrow().is_some() && slot.first_under.get().is_none() {
+                    if !slot.loaded.get() {
+                        return false;
+                    }
+                    slot.first_under.set(Some(std::time::Instant::now()));
+                    slot.height.set(height);
+                    slot.steady_since.set(std::time::Instant::now());
+                    return true;
+                }
                 let old = slot.height.replace(height);
                 if (old - height).abs() > 0.5 {
                     slot.steady_since.set(std::time::Instant::now());
@@ -604,11 +804,120 @@ impl MailViews {
                     let image = bytes.as_deref().and_then(|bytes| picture(bytes, width));
                     // The full-size picture it was read from is let go: tens of megabytes.
                     drop(bytes);
-                    crate::memory::give_back();
+                    crate::memory::settle();
                     let _ = tell.unbounded_send(Event::Snapshot(id, image, width, height));
                 });
             });
         }
+    }
+
+    /// Last time's first look, for the open email's view when it is made (`FirstLook`).
+    pub fn set_first_look(&mut self, first: FirstLook) {
+        self.kept = Some((
+            first.key.clone(),
+            first.width,
+            first.height,
+            first.zoom,
+            first.look,
+        ));
+        self.first_look = Some(first);
+    }
+
+    /// Whether to leave the views unmade for this frame: one of the window's first two
+    /// (the one drawn as it opens and the first shown), with last time's picture of the
+    /// open email to draw (`first_look_for`), so the window shows without waiting for a
+    /// web view to be made. A picture of another look or zoom is let go.
+    pub fn defer_first(&mut self, look: Look, zoom: f32) -> bool {
+        if self
+            .first_look
+            .as_ref()
+            .is_some_and(|first| first.look != look || (first.zoom - zoom).abs() > f32::EPSILON)
+        {
+            self.first_look = None;
+        }
+        const FIRST_FRAMES: u8 = 2;
+        if self.first_look.is_none() || self.first_deferred >= FIRST_FRAMES {
+            return false;
+        }
+        self.first_deferred += 1;
+        true
+    }
+
+    /// Last time's picture of the email `key`, before its view is made: the picture, how
+    /// much of the email it shows and the email's height, in points.
+    pub fn first_look_for(&self, key: &str) -> Option<(Arc<RenderImage>, f32, f32)> {
+        self.first_look
+            .as_ref()
+            .filter(|first| first.key == key)
+            .map(|first| (first.image.clone(), first.shown, first.height))
+    }
+
+    /// Takes a picture of the open email's first screen, for the next launch (`Kept`),
+    /// and hands it to `keep` off the main thread. Only when it is loaded and shown, and
+    /// is not what was kept last.
+    pub fn keep_first_look(&mut self, keep: impl FnOnce(Kept) + Send + 'static) {
+        if !self.shown {
+            return;
+        }
+        let Some((key, slot)) = self.slots.iter().find(|(_, slot)| {
+            slot.open.get()
+                && slot.latest.get()
+                && slot.loaded.get()
+                && slot.placed.get()
+                && slot.height.get() > 0.
+                && slot.first_look.borrow().is_none()
+        }) else {
+            return;
+        };
+        let Some(look) = slot.page.get() else {
+            return;
+        };
+        let (width, height, zoom) = (slot.width.get(), slot.height.get(), slot.zoom.get());
+        let now = (key.clone(), width, height, zoom, look);
+        if self.kept.as_ref() == Some(&now) {
+            return;
+        }
+        self.kept = Some(now);
+        let key = key.clone();
+        let keep = std::sync::Mutex::new(Some(keep));
+        slot.view
+            .snapshot_top(height.min(FIRST_SCREEN), move |bytes| {
+                let Some(keep) = keep.lock().ok().and_then(|mut keep| keep.take()) else {
+                    return;
+                };
+                let key = key.clone();
+                std::thread::spawn(move || {
+                    use base64::Engine as _;
+                    let Some(read) = bytes.and_then(|bytes| {
+                        image::load_from_memory_with_format(&bytes, crate::webview::SNAPSHOT_FORMAT)
+                            .ok()
+                    }) else {
+                        return;
+                    };
+                    // Quick to make (it is read once, at the next launch) over small.
+                    let mut png = Vec::new();
+                    let encoder = image::codecs::png::PngEncoder::new_with_quality(
+                        &mut png,
+                        image::codecs::png::CompressionType::Fast,
+                        image::codecs::png::FilterType::Adaptive,
+                    );
+                    if read.write_with_encoder(encoder).is_err() {
+                        return;
+                    }
+                    drop(read);
+                    keep(Kept {
+                        key,
+                        width,
+                        height,
+                        zoom,
+                        images: look.images,
+                        dark: look.dark,
+                        darkened: look.darkened,
+                        png: base64::engine::general_purpose::STANDARD.encode(&png),
+                    });
+                    crate::memory::settle();
+                });
+            });
     }
 
     pub fn hide(&mut self) {
@@ -619,6 +928,9 @@ impl MailViews {
     }
 
     pub fn clear(&mut self) {
+        if !self.slots.is_empty() {
+            crate::memory::settle();
+        }
         self.slots.clear();
         self.left.clear();
         self.restarts.clear();
@@ -704,6 +1016,50 @@ pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kept_first_look_reads_back_at_its_size() {
+        use base64::Engine as _;
+        // A picture 4 by 2 pixels of an email 2 points wide: 1 point of it shown.
+        let picture = image::RgbaImage::from_pixel(4, 2, image::Rgba([10, 20, 30, 255]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(picture)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let kept = Kept {
+            key: "a:t1<<m@x>>".into(),
+            width: 2.,
+            height: 40.,
+            zoom: 1.,
+            images: true,
+            dark: false,
+            darkened: false,
+            png: base64::engine::general_purpose::STANDARD.encode(&png),
+        };
+        let kept: Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
+        let first = kept.read().unwrap();
+        assert_eq!(first.key, "a:t1<<m@x>>");
+        assert_eq!(first.height, 40.);
+        assert_eq!(first.shown, 1.);
+        assert!(first.look.images && !first.look.dark);
+        // Drawn as GPUI draws, blue first.
+        assert_eq!(&first.image.as_bytes(0).unwrap()[..4], &[30, 20, 10, 255]);
+    }
+
+    #[test]
+    fn a_first_look_that_is_not_a_png_is_not_shown() {
+        let kept = Kept {
+            key: "k".into(),
+            width: 2.,
+            height: 4.,
+            zoom: 1.,
+            images: false,
+            dark: false,
+            darkened: false,
+            png: "bm90IGEgcGljdHVyZQ==".into(),
+        };
+        assert!(kept.read().is_none());
+    }
 
     #[test]
     fn a_message_is_known_by_its_id_else_its_place() {

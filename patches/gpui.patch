@@ -292,10 +292,10 @@ index fe197a670177689ce776b6b55d439483c43921e0..01d10c569b05320405b2ad285e3872d5
              .border_pixel(visual_set.black_pixel)
              .colormap(colormap)
 diff --git a/third_party/gpui/src/platform/mac/metal_renderer.rs b/third_party/gpui/src/platform/mac/metal_renderer.rs
-index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73f18b8e59 100644
+index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..5fc8675728e04c2674e478bf2aa8c424ef2a050f 100644
 --- a/third_party/gpui/src/platform/mac/metal_renderer.rs
 +++ b/third_party/gpui/src/platform/mac/metal_renderer.rs
-@@ -117,8 +117,22 @@ pub(crate) struct MetalRenderer {
+@@ -117,8 +117,37 @@ pub(crate) struct MetalRenderer {
      path_intermediate_texture: Option<metal::Texture>,
      path_intermediate_msaa_texture: Option<metal::Texture>,
      path_sample_count: u32,
@@ -304,8 +304,23 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
 +    /// Nimbra: where the path textures sit in the window this frame (device pixels). They
 +    /// cover only the area the frame's paths take, not the whole window.
 +    path_origin: Point<ScaledPixels>,
++    /// Nimbra: the drawables the layer keeps now (`BUSY_DRAWABLES` or `RESTING_DRAWABLES`).
++    drawables: u64,
++    /// Nimbra: whether a frame was drawn since the window last completed one, the frames
++    /// completed in a row without drawing, and when one was last drawn.
++    drew: bool,
++    frames_at_rest: u32,
++    last_drawn: Option<std::time::Instant>,
  }
  
++/// Nimbra: the drawables a window keeps while frames are drawn one after another, and
++/// once it is at rest: after `REST_FRAMES` refreshes with nothing drawn.
++const BUSY_DRAWABLES: u64 = 3;
++const RESTING_DRAWABLES: u64 = 2;
++const REST_FRAMES: u32 = 30;
++/// Nimbra: a frame drawn this soon after the last one is part of a run of them.
++const RUN_OF_FRAMES: std::time::Duration = std::time::Duration::from_millis(100);
++
 +/// Nimbra: the path textures grow in steps of this many device pixels, so that paths
 +/// moving a little do not make them again each frame.
 +const PATH_TEXTURE_STEP: i32 = 256;
@@ -318,27 +333,32 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
  #[repr(C)]
  pub struct PathRasterizationVertex {
      pub xy_position: Point<ScaledPixels>,
-@@ -143,7 +157,9 @@ impl MetalRenderer {
+@@ -143,7 +172,10 @@ impl MetalRenderer {
          layer.set_device(&device);
          layer.set_pixel_format(MTLPixelFormat::BGRA8Unorm);
          layer.set_opaque(false);
 -        layer.set_maximum_drawable_count(3);
-+        // Nimbra: two window-sized drawables, not three. Frames are drawn when something
-+        // changes, not every refresh, so a third only holds memory.
-+        layer.set_maximum_drawable_count(2);
++        // Nimbra: three window-sized drawables while frames come one after another (a
++        // launch, an animation), two once the window is at rest (`completed_frame`): a
++        // third only holds memory then, and without it a busy window waits for one.
++        layer.set_maximum_drawable_count(BUSY_DRAWABLES);
          unsafe {
              let _: () = msg_send![&*layer, setAllowsNextDrawableTimeout: NO];
              let _: () = msg_send![&*layer, setNeedsDisplayOnBoundsChange: YES];
-@@ -274,6 +290,8 @@ impl MetalRenderer {
+@@ -274,6 +306,12 @@ impl MetalRenderer {
              path_intermediate_texture: None,
              path_intermediate_msaa_texture: None,
              path_sample_count: PATH_SAMPLE_COUNT,
 +            frames_without_paths: 0,
 +            path_origin: Point::default(),
++            drawables: BUSY_DRAWABLES,
++            drew: false,
++            frames_at_rest: 0,
++            last_drawn: None,
          }
      }
  
-@@ -306,11 +324,9 @@ impl MetalRenderer {
+@@ -306,11 +344,9 @@ impl MetalRenderer {
                  setDrawableSize: size
              ];
          }
@@ -353,7 +373,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
      }
  
      fn update_path_intermediate_textures(&mut self, size: Size<DevicePixels>) {
-@@ -334,7 +350,14 @@ impl MetalRenderer {
+@@ -334,7 +370,14 @@ impl MetalRenderer {
          if self.path_sample_count > 1 {
              let mut msaa_descriptor = texture_descriptor;
              msaa_descriptor.set_texture_type(metal::MTLTextureType::D2Multisample);
@@ -369,7 +389,48 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
              msaa_descriptor.set_sample_count(self.path_sample_count as _);
              self.path_intermediate_msaa_texture = Some(self.device.new_texture(&msaa_descriptor));
          } else {
-@@ -367,6 +390,47 @@ impl MetalRenderer {
+@@ -350,6 +393,20 @@ impl MetalRenderer {
+         // nothing to do
+     }
+ 
++    /// Nimbra: the window completed a frame (each refresh, drawn or not). After
++    /// `REST_FRAMES` in a row with nothing drawn, it keeps `RESTING_DRAWABLES`.
++    pub fn completed_frame(&mut self) {
++        if std::mem::take(&mut self.drew) {
++            self.frames_at_rest = 0;
++            return;
++        }
++        self.frames_at_rest = self.frames_at_rest.saturating_add(1);
++        if self.frames_at_rest >= REST_FRAMES && self.drawables != RESTING_DRAWABLES {
++            self.drawables = RESTING_DRAWABLES;
++            self.layer.set_maximum_drawable_count(RESTING_DRAWABLES);
++        }
++    }
++
+     pub fn draw(&mut self, scene: &Scene) {
+         let layer = self.layer.clone();
+         let viewport_size = layer.drawable_size();
+@@ -357,6 +414,19 @@ impl MetalRenderer {
+             (viewport_size.width.ceil() as i32).into(),
+             (viewport_size.height.ceil() as i32).into(),
+         );
++        // Nimbra: a run of frames, after rest: the third drawable back, before waiting for
++        // one of two.
++        let now = std::time::Instant::now();
++        if self.drawables != BUSY_DRAWABLES
++            && self
++                .last_drawn
++                .is_some_and(|last| now - last < RUN_OF_FRAMES)
++        {
++            self.drawables = BUSY_DRAWABLES;
++            layer.set_maximum_drawable_count(BUSY_DRAWABLES);
++        }
++        self.drew = true;
++        self.last_drawn = Some(now);
+         let drawable = if let Some(drawable) = layer.next_drawable() {
+             drawable
+         } else {
+@@ -367,6 +437,52 @@ impl MetalRenderer {
              return;
          };
  
@@ -390,9 +451,14 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
 +            let clamp = |value: f32, most: i32| (value.max(0.) as i32).min(most);
 +            let left = clamp(area.origin.x.0.floor(), viewport_size.width.0);
 +            let top = clamp(area.origin.y.0.floor(), viewport_size.height.0);
-+            let right = clamp((area.origin.x.0 + area.size.width.0).ceil(), viewport_size.width.0);
-+            let bottom =
-+                clamp((area.origin.y.0 + area.size.height.0).ceil(), viewport_size.height.0);
++            let right = clamp(
++                (area.origin.x.0 + area.size.width.0).ceil(),
++                viewport_size.width.0,
++            );
++            let bottom = clamp(
++                (area.origin.y.0 + area.size.height.0).ceil(),
++                viewport_size.height.0,
++            );
 +            self.path_origin = point(ScaledPixels(left as f32), ScaledPixels(top as f32));
 +            let stepped = |length: i32, most: i32| {
 +                let steps = (length.max(1) + PATH_TEXTURE_STEP - 1) / PATH_TEXTURE_STEP;
@@ -417,7 +483,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
          loop {
              let mut instance_buffer = self.instance_buffer_pool.lock().acquire(&self.device);
  
-@@ -461,7 +525,6 @@ impl MetalRenderer {
+@@ -461,7 +577,6 @@ impl MetalRenderer {
                          paths,
                          instance_buffer,
                          &mut instance_offset,
@@ -425,7 +491,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
                          command_buffer,
                      );
  
-@@ -552,7 +615,6 @@ impl MetalRenderer {
+@@ -552,7 +667,6 @@ impl MetalRenderer {
          paths: &[Path<ScaledPixels>],
          instance_buffer: &mut InstanceBuffer,
          instance_offset: &mut usize,
@@ -433,7 +499,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
          command_buffer: &metal::CommandBufferRef,
      ) -> bool {
          if paths.is_empty() {
-@@ -583,13 +645,21 @@ impl MetalRenderer {
+@@ -583,13 +697,21 @@ impl MetalRenderer {
          command_encoder.set_render_pipeline_state(&self.paths_rasterization_pipeline_state);
  
          align_offset(instance_offset);
@@ -457,7 +523,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
              }));
          }
          let vertices_bytes_len = mem::size_of_val(vertices.as_slice());
-@@ -605,8 +675,8 @@ impl MetalRenderer {
+@@ -605,8 +727,8 @@ impl MetalRenderer {
          );
          command_encoder.set_vertex_bytes(
              PathRasterizationInputIndex::ViewportSize as u64,
@@ -468,7 +534,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..3d0507ce71a225b7c9ac202e79a54f73
          );
          command_encoder.set_fragment_buffer(
              PathRasterizationInputIndex::Vertices as u64,
-@@ -787,6 +857,18 @@ impl MetalRenderer {
+@@ -787,6 +909,18 @@ impl MetalRenderer {
              SpriteInputIndex::AtlasTexture as u64,
              Some(intermediate_texture),
          );
@@ -512,19 +578,21 @@ index 7c3886031ab915e674469a6d85ef368c35b2b759..64a7ecee3e857e19db0bc3bab71f34c9
    return PathSpriteVertexOutput{
      device_position,
 diff --git a/third_party/gpui/src/platform/mac/text_system.rs b/third_party/gpui/src/platform/mac/text_system.rs
-index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f065607bc 100644
+index 3d89ba79f316ca526af03eb274290d7d30aa190c..84ec79d1b7c96998b2cfe31d67018b30aad9957c 100644
 --- a/third_party/gpui/src/platform/mac/text_system.rs
 +++ b/third_party/gpui/src/platform/mac/text_system.rs
-@@ -1,7 +1,7 @@
+@@ -1,8 +1,8 @@
  use crate::{
      Bounds, DevicePixels, Font, FontFallbacks, FontFeatures, FontId, FontMetrics, FontRun,
 -    FontStyle, FontWeight, GlyphId, LineLayout, Pixels, PlatformTextSystem, Point,
 -    RenderGlyphParams, Result, SUBPIXEL_VARIANTS_X, ShapedGlyph, ShapedRun, SharedString, Size,
+-    point, px, size, swap_rgba_pa_to_bgra,
 +    FontStyle, FontWeight, GlyphId, Hsla, LineLayout, Pixels, PlatformTextSystem, Point,
-+    RenderGlyphParams, Result, Rgba, SUBPIXEL_VARIANTS_X, ShapedGlyph, ShapedRun, SharedString, Size,
-     point, px, size, swap_rgba_pa_to_bgra,
++    RenderGlyphParams, Result, Rgba, SUBPIXEL_VARIANTS_X, ShapedGlyph, ShapedRun, SharedString,
++    Size, point, px, size, swap_rgba_pa_to_bgra,
  };
  use anyhow::anyhow;
+ use cocoa::appkit::CGFloat;
 @@ -43,7 +43,7 @@ use pathfinder_geometry::{
      vector::{Vector2F, Vector2I},
  };
@@ -618,18 +686,34 @@ index 3d89ba79f316ca526af03eb274290d7d30aa190c..5770b3702af075c3d9750b3ba8b7de7f
              self.fonts[params.font_id.0]
                  .native_font()
                  .clone_with_font_size(f32::from(params.font_size) as CGFloat)
+diff --git a/third_party/gpui/src/platform/mac/window.rs b/third_party/gpui/src/platform/mac/window.rs
+index 95efffa3e77cdbeebf53acd47dd1aa9b33cb24ab..37d73a2bf1fc3eff882636628e69cee6e4a80abd 100644
+--- a/third_party/gpui/src/platform/mac/window.rs
++++ b/third_party/gpui/src/platform/mac/window.rs
+@@ -1474,6 +1474,11 @@ impl PlatformWindow for MacWindow {
+         this.renderer.draw(scene);
+     }
+ 
++    // Nimbra: the renderer keeps fewer drawables once the window is at rest.
++    fn completed_frame(&self) {
++        self.0.lock().renderer.completed_frame();
++    }
++
+     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+         self.0.lock().renderer.sprite_atlas().clone()
+     }
 diff --git a/third_party/gpui/src/platform/windows.rs b/third_party/gpui/src/platform/windows.rs
-index 9cd1a7d05f4bcc6aa097db5dad64bdbc502575fc..355917075036e21da3e032148cc73284b3f177a1 100644
+index 9cd1a7d05f4bcc6aa097db5dad64bdbc502575fc..aa0b9ded2a63d2faed18ba838fed1a9462a5767a 100644
 --- a/third_party/gpui/src/platform/windows.rs
 +++ b/third_party/gpui/src/platform/windows.rs
-@@ -26,6 +26,7 @@ pub(crate) use display::*;
+@@ -25,6 +25,7 @@ pub(crate) use dispatcher::*;
+ pub(crate) use display::*;
  pub(crate) use events::*;
  pub(crate) use keyboard::*;
- pub(crate) use platform::*;
 +pub use platform::hold_main_thread_tasks;
+ pub(crate) use platform::*;
  pub(crate) use system_settings::*;
  pub(crate) use util::*;
- pub(crate) use vsync::*;
 diff --git a/third_party/gpui/src/platform/windows/events.rs b/third_party/gpui/src/platform/windows/events.rs
 index 9c10dcec4bb629bfbc78b76e74db099ed605d8be..6803de227d757dd4e98f4894d74c7ae292018eee 100644
 --- a/third_party/gpui/src/platform/windows/events.rs

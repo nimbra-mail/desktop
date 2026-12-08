@@ -540,6 +540,8 @@ fn main() {
     logging::keep_in_file();
     // The engine's folders, before it opens anything.
     folders::install();
+    // Reads the account's sign-in and mail while the app and its window start.
+    app::prefetch();
     memory::install();
     // Before any window builds its pipelines.
     erase::install();

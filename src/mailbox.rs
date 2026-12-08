@@ -876,197 +876,205 @@ impl Nimbra {
             self.refresh(cx);
             return;
         }
+        // Where the window was left, when it is a mailbox of this account's own: opened
+        // straight into, not by way of the Inbox.
+        if self.mails.is_empty()
+            && self.open_when_listed.is_none()
+            && let Some(view) = self
+                .restore_place
+                .as_ref()
+                .and_then(|place| first_view(place, &self.account_id))
+        {
+            self.restore_place = None;
+            if view != self.mailbox {
+                self.mailbox = view;
+                self.arrival = None;
+            }
+        }
         let view = self.mailbox;
-        let view_record = self.record_for(view);
-        let kept_label = self.kept_label(view);
-        let window = kept::window_of(&self.settings);
-        let account = self.account_id.clone();
         let generation = self.account_gen;
-        let client = self.connection.clone();
+        // Read at launch (`prefetch`), for this account, mailbox and connection: shown at
+        // once, in the window's first frame.
+        if let Some(opened) =
+            prefetch::store(&self.account_id, view, self.connection.as_ref(), false)
+        {
+            self.store_opened(generation, opened, cx);
+            return;
+        }
+        let prefetched = prefetch::running();
+        let (account, client) = (self.account_id.clone(), self.connection.clone());
+        let read = StoreRead {
+            account: self.account_id.clone(),
+            view,
+            view_record: self.record_for(view),
+            kept_label: self.kept_label(view),
+            window: kept::window_of(&self.settings),
+            client: self.connection.clone(),
+        };
         let reading = self.read_keychain(cx);
+        // Started now, not when the main thread is next free (a launch keeps it busy).
+        let opened = cx.background_executor().spawn(async move {
+            // Still being read from launch: that, not the store a second time.
+            match prefetched
+                .then(|| prefetch::store(&account, view, client.as_ref(), true))
+                .flatten()
+            {
+                Some(opened) => opened,
+                None => read.run(Some(reading)),
+            }
+        });
         cx.spawn(async move |this, cx| {
-            let opened = cx
-                .background_executor()
-                .spawn(async move {
-                    let opened = crate::store::Store::open(&account);
-                    drop(reading);
-                    let store = Arc::new(opened?);
-                    let saved: Option<Saved> = store.load("meta");
-                    // The mail kept on this Mac, where the mailbox lists from; else (no
-                    // database, or a mailbox it does not keep) its record.
-                    let db = Self::open_db(&store, window);
-                    let kept = match (&db, &kept_label) {
-                        (Some(db), Some(label)) => {
-                            db.page(view, label.as_deref(), None, listing::PAGE).ok()
-                        }
-                        _ => None,
-                    }
-                    .filter(|page| !page.rows.is_empty() || page.end);
-                    let (mut mails, next) = match kept {
-                        Some(page) => (
-                            Some(
-                                page.rows
-                                    .into_iter()
-                                    .map(|row| kept::kept_mail(row, None))
-                                    .collect::<Vec<Mail>>(),
-                            ),
-                            kept::next_token(!page.end, page.cursor),
-                        ),
-                        None => (store.load(&view_record).map(loaded), None),
-                    };
-                    for mail in mails.iter_mut().flatten() {
-                        mail.refresh_time();
-                    }
-                    if let Some(mails) = &mut mails {
-                        screened(Some(&store), view, mails);
-                    }
-                    let later = scheduled::list(&store);
-                    let snoozed: Vec<Snooze> =
-                        store.load(nimbra_core::snooze::LIST).unwrap_or_default();
-                    if let Some(client) = &client {
-                        client.keep_rows_in(&store);
-                    }
-                    let unsent = client.map_or_else(Vec::new, |client| {
-                        if let Some(mut older) = store.load::<Outbox>("outbox")
-                            && !older.mail.is_empty()
-                        {
-                            older.mail.retain(|mail| {
-                                !Job::queued(&account, &client, &store, mail.clone())
-                                    .is_ok_and(|job| job.keep())
-                            });
-                            // Only the mail: the changes may have moved on meanwhile.
-                            let left = older.mail;
-                            let moved =
-                                store.update("outbox", |outbox: &mut Outbox| outbox.mail = left);
-                            if moved.is_err() {
-                                eprintln!("nimbra: could not move the offline queue over");
-                            }
-                        }
-                        Job::left_behind(&account, &client, &store)
-                    });
-                    anyhow::Ok((store, saved, (mails, next, db), unsent, later, snoozed))
-                })
-                .await;
-            let Ok((store, saved, (mails, next, db), unsent, later, snoozed)) = opened else {
-                eprintln!("nimbra: mail store unavailable; continuing without it");
-                this.update(cx, |this, cx| {
-                    if this.account_gen != generation {
-                        return;
-                    }
-                    this.inbox_saved_empty = false;
-                    this.tell(crate::wording::local(STORE_UNAVAILABLE));
-                    if !this.outbox.changes.is_empty() {
-                        this.went_offline(cx);
-                    }
-                    this.fetch_inbox(cx)
-                })
+            let opened = opened.await;
+            this.update(cx, |this, cx| this.store_opened(generation, opened, cx))
                 .ok();
-                return;
-            };
-            this.update(cx, |this, cx| {
-                if this.account_gen != generation {
-                    return;
-                }
-                // Read after what was handed to the writer until now, not above: a
-                // catch-up from before a switch may just have taken what it sent out of it.
-                // One that does so from here on is counted (`drop_caught_up`).
-                let reading = store.read_soon::<Outbox>("outbox");
-                this.outbox_pending = Some(0);
-                cx.spawn(async move |this, cx| {
-                    let read = reading.await.ok().flatten();
-                    this.update(cx, |this, cx| this.outbox_read(generation, read, cx))
-                        .ok();
-                })
-                .detach();
-                this.scheduled = later;
-                this.snoozed = snoozed;
-                this.store = Some(store);
-                // Scheduled follows this account's list, and the others'.
-                this.read_scheduled_away(cx);
-                // Snoozes kept here for another account, or elsewhere for this one.
-                this.refile_snoozes();
-                if let Some(db) = db {
-                    this.db_opened(this.account_id.clone(), db, cx);
-                }
-                this.scan_contacts(this.account_id.clone(), cx);
-                // Not only after a full listing: opening into what is saved often has none.
-                this.load_photo(this.account_id.clone(), cx);
-                if view == View::Inbox {
-                    this.inbox_saved_empty = mails.as_ref().is_some_and(Vec::is_empty);
-                }
-                for job in unsent {
-                    this.pick_up_send(job, cx);
-                }
-                if !this.outbox.changes.is_empty() || this.waiting_mail().next().is_some() {
-                    this.went_offline(cx);
-                }
-                if !this.scheduled.is_empty() || !this.snoozed.is_empty() {
-                    this.watch_schedule(cx);
-                }
-                // Something is already on screen (a sign-in in this session): just refresh.
-                if !this.mails.is_empty() || this.mailbox != view {
-                    this.restore_place = None;
-                    this.refresh(cx);
-                    return;
-                }
-                // Kept in an older rows' format: listed afresh once (`Meta::current`).
-                if let Some(saved) = saved.map(Saved::current) {
-                    if saved.account.contains('@') {
-                        let generation = this.account_gen;
-                        this.remember_account(&saved.account, cx);
-                        if this.account_gen != generation {
-                            return;
-                        }
-                    }
-                    this.account = saved.account.into();
-                    this.me_initials = saved.initials.into();
-                    // What is saved only fills in: what was counted this session is newer,
-                    // here or while another account was shown.
-                    if this.counts.is_empty() {
-                        this.counts = saved.counts;
-                    }
-                    if let Some(newer) = this.account_counts.get(&this.account_id) {
-                        this.counts.extend(newer.clone());
-                    }
-                    this.labels = saved.labels;
-                    this.synced_to = saved.synced_to;
-                }
-                // The labels kept are as they were when last saved: ask Gmail how they
-                // are now (one deleted or made since, here or elsewhere).
-                this.refresh_labels(true, cx);
-                if let Some(mut mails) = mails {
-                    let shown = this.account_id.clone();
-                    this.pending.apply(
-                        view,
-                        &shown,
-                        &mut mails,
-                        false,
-                        |_| false,
-                        |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-                    );
-                    if mails.is_empty() {
-                        // Known to be empty, so checking it again needs no loading screen.
-                        this.cache.insert(view, Vec::new());
-                    }
-                    eprintln!("nimbra: opened {} stored threads", mails.len());
-                    // Where the kept list goes on: "load more" works before any check.
-                    if let Some(next) = next {
-                        this.next_pages.insert(view, next);
-                    }
-                    this.done = vec![false; mails.len()];
-                    this.mails = mails;
-                    this.selected = 0;
-                    this.loaded();
-                    this.load_selected(cx);
-                }
-                // Bring it up to date: only what changed, when the store knows from where.
-                this.refresh(cx);
-                this.go_back_to_place(false, cx);
-                cx.notify();
-            })
-            .ok();
         })
         .detach();
+    }
+
+    /// Keeps a picture of the open email in the account's store, for the next launch to
+    /// open with (`mail_views::FirstLook`).
+    pub(super) fn keep_first_look(&mut self) {
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        self.mail_views.keep_first_look(move |kept| {
+            if store.save(crate::mail_views::KEPT_LOOK, &kept).is_err() {
+                eprintln!("nimbra: could not keep the open email's look");
+            }
+        });
+    }
+
+    /// The store opened (`open_store`): what it kept is shown, and brought up to date.
+    fn store_opened(
+        &mut self,
+        generation: u64,
+        opened: anyhow::Result<StoreOpened>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.account_gen != generation {
+            return;
+        }
+        let Ok(StoreOpened {
+            view,
+            store,
+            saved,
+            mails,
+            next,
+            db,
+            unsent,
+            later,
+            snoozed,
+            first_look,
+        }) = opened
+        else {
+            eprintln!("nimbra: mail store unavailable; continuing without it");
+            self.inbox_saved_empty = false;
+            self.tell(crate::wording::local(STORE_UNAVAILABLE));
+            if !self.outbox.changes.is_empty() {
+                self.went_offline(cx);
+            }
+            self.fetch_inbox(cx);
+            return;
+        };
+        // Read after what was handed to the writer until now, not above: a
+        // catch-up from before a switch may just have taken what it sent out of it.
+        // One that does so from here on is counted (`drop_caught_up`).
+        let reading = store.read_soon::<Outbox>("outbox");
+        self.outbox_pending = Some(0);
+        cx.spawn(async move |this, cx| {
+            let read = reading.await.ok().flatten();
+            this.update(cx, |this, cx| this.outbox_read(generation, read, cx))
+                .ok();
+        })
+        .detach();
+        self.scheduled = later;
+        self.snoozed = snoozed;
+        if let Some(first) = first_look {
+            self.mail_views.set_first_look(first);
+        }
+        self.store = Some(store);
+        // Scheduled follows self account's list, and the others'.
+        self.read_scheduled_away(cx);
+        // Snoozes kept here for another account, or elsewhere for self one.
+        self.refile_snoozes();
+        if let Some(db) = db {
+            self.db_opened(self.account_id.clone(), db, cx);
+        }
+        self.scan_contacts(self.account_id.clone(), cx);
+        // Not only after a full listing: opening into what is saved often has none.
+        self.load_photo(self.account_id.clone(), cx);
+        if view == View::Inbox {
+            self.inbox_saved_empty = mails.as_ref().is_some_and(Vec::is_empty);
+        }
+        for job in unsent {
+            self.pick_up_send(job, cx);
+        }
+        if !self.outbox.changes.is_empty() || self.waiting_mail().next().is_some() {
+            self.went_offline(cx);
+        }
+        if !self.scheduled.is_empty() || !self.snoozed.is_empty() {
+            self.watch_schedule(cx);
+        }
+        // Something is already on screen (a sign-in in self session): just refresh.
+        if !self.mails.is_empty() || self.mailbox != view {
+            self.restore_place = None;
+            self.refresh(cx);
+            return;
+        }
+        // Kept in an older rows' format: listed afresh once (`Meta::current`).
+        if let Some(saved) = saved.map(Saved::current) {
+            if saved.account.contains('@') {
+                let generation = self.account_gen;
+                self.remember_account(&saved.account, cx);
+                if self.account_gen != generation {
+                    return;
+                }
+            }
+            self.account = saved.account.into();
+            self.me_initials = saved.initials.into();
+            // What is saved only fills in: what was counted self session is newer,
+            // here or while another account was shown.
+            if self.counts.is_empty() {
+                self.counts = saved.counts;
+            }
+            if let Some(newer) = self.account_counts.get(&self.account_id) {
+                self.counts.extend(newer.clone());
+            }
+            self.labels = saved.labels;
+            self.synced_to = saved.synced_to;
+        }
+        // The labels kept are as they were when last saved: ask Gmail how they
+        // are now (one deleted or made since, here or elsewhere).
+        self.refresh_labels(true, cx);
+        if let Some(mut mails) = mails {
+            let shown = self.account_id.clone();
+            self.pending.apply(
+                view,
+                &shown,
+                &mut mails,
+                false,
+                |_| false,
+                |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+            );
+            if mails.is_empty() {
+                // Known to be empty, so checking it again needs no loading screen.
+                self.cache.insert(view, Vec::new());
+            }
+            eprintln!("nimbra: opened {} stored threads", mails.len());
+            // Where the kept list goes on: "load more" works before any check.
+            if let Some(next) = next {
+                self.next_pages.insert(view, next);
+            }
+            self.done = vec![false; mails.len()];
+            self.mails = mails;
+            self.selected = 0;
+            self.loaded();
+            self.load_selected(cx);
+        }
+        // Bring it up to date: only what changed, when the store knows from where.
+        self.refresh(cx);
+        self.go_back_to_place(false, cx);
+        cx.notify();
     }
 
     /// Once the account's store is open at launch: the mailbox it was left in, if it was
@@ -3474,6 +3482,123 @@ pub(super) fn stored(mails: &[Mail]) -> Vec<crate::data::Row> {
     mails.iter().map(|mail| mail.row.clone()).collect()
 }
 
+/// The mailbox to open first at launch, from where the window was left (`place`), when
+/// that is one of `account`'s own plain mailboxes (not a label, nor every account's).
+pub(super) fn first_view(place: &crate::place::Place, account: &str) -> Option<View> {
+    (place.account == account)
+        .then(|| place.plain_view())
+        .flatten()
+        .filter(|view| !view.is_every())
+}
+
+/// What the mail store is opened with (`Nimbra::open_store`, `prefetch`): the account, the
+/// mailbox shown first and where its rows are kept, and the account's connection.
+pub(super) struct StoreRead {
+    pub(super) account: String,
+    pub(super) view: View,
+    pub(super) view_record: String,
+    pub(super) kept_label: Option<Option<String>>,
+    pub(super) window: nimbra_core::mailstore::Window,
+    pub(super) client: Option<Arc<mail::Client>>,
+}
+
+/// The store, opened, and what the mailbox shown first has in it.
+pub(super) struct StoreOpened {
+    pub(super) view: View,
+    store: Arc<crate::store::Store>,
+    saved: Option<Saved>,
+    mails: Option<Vec<Mail>>,
+    next: Option<String>,
+    db: Option<Arc<nimbra_core::mailstore::MailStore>>,
+    unsent: Vec<Arc<Job>>,
+    later: Vec<Scheduled>,
+    snoozed: Vec<Snooze>,
+    /// The open email as it was last drawn (`mail_views::FirstLook`).
+    first_look: Option<crate::mail_views::FirstLook>,
+}
+
+impl StoreRead {
+    /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
+    /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
+    pub(super) fn run(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+        let StoreRead {
+            account,
+            view,
+            view_record,
+            kept_label,
+            window,
+            client,
+        } = self;
+        let opened = crate::store::Store::open(&account);
+        drop(reading);
+        let store = Arc::new(opened?);
+        let saved: Option<Saved> = store.load("meta");
+        // The mail kept on this Mac, where the mailbox lists from; else (no
+        // database, or a mailbox it does not keep) its record.
+        let db = Nimbra::open_db(&store, window);
+        let kept = match (&db, &kept_label) {
+            (Some(db), Some(label)) => db.page(view, label.as_deref(), None, listing::PAGE).ok(),
+            _ => None,
+        }
+        .filter(|page| !page.rows.is_empty() || page.end);
+        let (mut mails, next) = match kept {
+            Some(page) => (
+                Some(
+                    page.rows
+                        .into_iter()
+                        .map(|row| kept::kept_mail(row, None))
+                        .collect::<Vec<Mail>>(),
+                ),
+                kept::next_token(!page.end, page.cursor),
+            ),
+            None => (store.load(&view_record).map(loaded), None),
+        };
+        for mail in mails.iter_mut().flatten() {
+            mail.refresh_time();
+        }
+        if let Some(mails) = &mut mails {
+            screened(Some(&store), view, mails);
+        }
+        let later = scheduled::list(&store);
+        let snoozed: Vec<Snooze> = store.load(nimbra_core::snooze::LIST).unwrap_or_default();
+        if let Some(client) = &client {
+            client.keep_rows_in(&store);
+        }
+        let unsent = client.map_or_else(Vec::new, |client| {
+            if let Some(mut older) = store.load::<Outbox>("outbox")
+                && !older.mail.is_empty()
+            {
+                older.mail.retain(|mail| {
+                    !Job::queued(&account, &client, &store, mail.clone())
+                        .is_ok_and(|job| job.keep())
+                });
+                // Only the mail: the changes may have moved on meanwhile.
+                let left = older.mail;
+                let moved = store.update("outbox", |outbox: &mut Outbox| outbox.mail = left);
+                if moved.is_err() {
+                    eprintln!("nimbra: could not move the offline queue over");
+                }
+            }
+            Job::left_behind(&account, &client, &store)
+        });
+        let first_look = store
+            .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
+            .and_then(crate::mail_views::Kept::read);
+        Ok(StoreOpened {
+            view,
+            store,
+            saved,
+            mails,
+            next,
+            db,
+            unsent,
+            later,
+            snoozed,
+            first_look,
+        })
+    }
+}
+
 /// A list as it was kept, as rows to draw.
 pub(super) fn loaded(rows: Vec<crate::data::Row>) -> Vec<Mail> {
     rows.into_iter().map(Mail::from).collect()
@@ -3649,6 +3774,45 @@ mod opening_tests {
     fn a_slow_read_fills_the_loading_mailbox_unless_newer_mail_came_first() {
         assert_eq!(opening(true).landing(3, View::Sent, true), Landing::Fill);
         assert_eq!(opening(true).landing(3, View::Sent, false), Landing::Stale);
+    }
+}
+
+#[cfg(test)]
+mod first_view_tests {
+    use super::*;
+
+    fn place(account: &str, view: View) -> crate::place::Place {
+        crate::place::Place {
+            account: account.into(),
+            view: Some(view.number()),
+            label: None,
+            every_label: None,
+        }
+    }
+
+    #[test]
+    fn a_launch_opens_straight_into_the_mailbox_it_was_left_in() {
+        assert_eq!(first_view(&place("a1", View::Spam), "a1"), Some(View::Spam));
+        assert_eq!(
+            first_view(&place("a1", View::Inbox), "a1"),
+            Some(View::Inbox)
+        );
+    }
+
+    #[test]
+    fn not_another_accounts_mailbox_nor_every_accounts() {
+        assert_eq!(first_view(&place("a2", View::Spam), "a1"), None);
+        assert_eq!(
+            first_view(&place("a1", View::every(View::Inbox)), "a1"),
+            None
+        );
+        let label = crate::place::Place {
+            account: "a1".into(),
+            view: None,
+            label: Some("Label_1".into()),
+            every_label: None,
+        };
+        assert_eq!(first_view(&label, "a1"), None);
     }
 }
 

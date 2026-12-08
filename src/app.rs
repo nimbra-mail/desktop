@@ -81,6 +81,10 @@ mod mailbox;
 
 #[path = "kept.rs"]
 mod kept;
+// The last account's mail, read at launch while the window is made.
+#[path = "prefetch.rs"]
+mod prefetch;
+pub(crate) use prefetch::start as prefetch;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
 mod first_sync;
