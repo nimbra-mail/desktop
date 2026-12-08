@@ -12,6 +12,7 @@
 
 ### Fixed
 - **A folder's unread count moves at once.** On IMAP and JMAP accounts, marking a conversation read or unread in a folder, or opening it, changed the folder's count only at the next check for mail. It now moves the moment you do it, as the inbox's does. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Less memory for pictures.** Pictures in emails and sender pictures now leave the graphics memory when they're no longer shown: a large one held on to its space, and a sender picture stayed there for good. Sender pictures are kept to the 512 most recent, and the blurred wallpaper behind the sidebar takes a tenth of the memory it did on large displays. Thanks, [buraksoy99-a11y](https://github.com/buraksoy99-a11y).
 
 ## [0.1.44] - 2026-12-08
 
