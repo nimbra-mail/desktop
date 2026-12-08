@@ -1268,7 +1268,6 @@ impl Nimbra {
                 ))
             })
             .when(!demo, |d| {
-                let tints = t.tints;
                 // In the order dragged (each account its own). Under All inboxes, every
                 // account's labels by name, with no count and nothing to rename.
                 // As a tree: nested labels under theirs, in their colour, folding away.
@@ -1378,7 +1377,11 @@ impl Nimbra {
                                 &shown,
                                 count,
                                 selected,
-                                Some(tints[top % tints.len()]),
+                                Some(if own {
+                                    self.label_tint(t, &self.account_id, top)
+                                } else {
+                                    self.every_label_tint(t, top)
+                                }),
                                 indent,
                                 fold,
                             )

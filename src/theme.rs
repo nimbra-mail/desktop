@@ -22,6 +22,12 @@ pub fn fade(angle: f32, hex: u32, alpha: f32, end: f32) -> Background {
     )
 }
 
+/// A `#rrggbb` colour (a label's), opaque.
+pub fn hex_color(color: &str) -> Option<Hsla> {
+    let hex = color.strip_prefix('#').filter(|hex| hex.len() == 6)?;
+    u32::from_str_radix(hex, 16).ok().map(|hex| c(hex, 1.))
+}
+
 #[derive(Clone, Copy)]
 pub struct Theme {
     pub dark: bool,
@@ -43,6 +49,8 @@ pub struct Theme {
     pub sky: Hsla,
     /// Labels' colours, in turn: the accents, or Mono's plain icon colour.
     pub tints: [Hsla; 5],
+    /// Mono: labels keep its plain colour, even those given one (`label_tint`).
+    pub mono: bool,
     pub kbd_bg: Hsla,
     pub kbd_border: Hsla,
     pub shadow: Hsla,
@@ -265,6 +273,7 @@ impl Theme {
             mint,
             sky,
             tints,
+            mono: colors == Colors::Mono,
             kbd_bg: c(ink, kbd_bg),
             kbd_border: c(ink, kbd_border),
             shadow: c(p.shadow, shadow),
@@ -286,6 +295,15 @@ impl Theme {
     /// iOS's `OnAccent`.
     pub fn on_accent(&self) -> Hsla {
         gpui::white()
+    }
+
+    /// A label's colour: the one it was given (`#rrggbb`, `label_colors`), else the tint of
+    /// its place in the label list. Mono keeps its plain colour for every label.
+    pub fn label_tint(&self, color: Option<&str>, index: usize) -> Hsla {
+        match color.filter(|_| !self.mono).and_then(hex_color) {
+            Some(given) => given,
+            None => self.tints[index % self.tints.len()],
+        }
     }
 
     /// A label chip's colour.
@@ -349,3 +367,21 @@ pub const DISABLED: f32 = 0.5;
 pub const SANS: &str = "Geist";
 pub const MONO: &str = "Geist Mono";
 pub const SERIF: &str = "Instrument Serif";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_label_is_in_the_colour_it_was_given_else_its_places_tint() {
+        let t = Theme::of_colors(Colors::Nimbra, true);
+        assert_eq!(t.label_tint(Some("#4a86e8"), 3), c(0x4a86e8, 1.));
+        assert_eq!(t.label_tint(None, 6), t.tints[1]);
+        assert_eq!(t.label_tint(Some("blue"), 2), t.tints[2]);
+        // Mono keeps every label plain, given a colour or not.
+        let mono = Theme::of_colors(Colors::Mono, false);
+        assert_eq!(mono.label_tint(Some("#4a86e8"), 0), mono.text2);
+        assert_eq!(hex_color("#fb4c2f"), Some(c(0xfb4c2f, 1.)));
+        assert_eq!(hex_color("#fb4c2"), None);
+    }
+}

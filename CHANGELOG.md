@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Label colors.** Edit label (and New label) has a Color row: Automatic, or one of ten colors. A Gmail label's color is kept in Gmail, so it matches Gmail on the web and on your phone, and a color picked there shows here. Other accounts keep the color on this computer, and a renamed folder keeps its color. Labels without one keep their automatic color, and Mono keeps every label plain.
+
 ## [0.1.45] - 2026-12-08
 
 ### New

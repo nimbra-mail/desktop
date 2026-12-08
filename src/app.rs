@@ -21,7 +21,7 @@ use crate::rich::{self, Block, Kind};
 use crate::scheduled::{self, Outcome, Scheduled};
 use crate::sending::{Job, QueuedMail, Stage};
 use crate::settings::AliasSource;
-use crate::theme::{Accent, SERIF, Theme, Tone, c, fade, gradient};
+use crate::theme::{SERIF, Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
     ATTACHMENT_PILL_WIDTH, ButtonKind, Press, attachment_pill, avatar, button, dp, from_screen,
@@ -846,6 +846,9 @@ pub struct Nimbra {
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
     label_picking: bool,
+    /// The colour picked in the label sheet (`#rrggbb`, `label_colors::PALETTE`), or none
+    /// for the automatic one.
+    label_color: Option<String>,
     /// Where a label made from All inboxes' sidebar goes, picked in the sheet: every
     /// account, or one; none elsewhere (the account shown, or the threads' own).
     label_account: Option<LabelAccounts>,
@@ -1400,6 +1403,7 @@ impl Nimbra {
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
             label_parent: None,
+            label_color: None,
             label_picking: false,
             label_account: None,
             _new_label_subscription: None,
@@ -1880,6 +1884,16 @@ impl Nimbra {
                     ("mira.kovac@gmail.com".into(), "Label_2".into(), false),
                 ],
             ));
+        }
+        // NIMBRA_SCREEN=edit-label: the label sheet editing a label, Blue picked (the sample
+        // mail has no account, so the sheet opens without one).
+        if screen == "edit-label" {
+            let t = this.theme();
+            let input = cx.new(|cx| TextInput::new(cx, "Label name", t.faint, t.violet));
+            input.update(cx, |input, cx| input.set("Travel".into(), usize::MAX, cx));
+            this.label_sheet = LabelSheet::Edit("Label_4".into());
+            this.label_color = Some("#4a86e8".into());
+            this.new_label = Some(input);
         }
         // NIMBRA_SCREEN=loading holds the loading skeleton on screen (screenshots).
         if screen == "loading" {

@@ -1360,10 +1360,16 @@ impl Nimbra {
                                         ))
                                         .children(
                                             super::list::row_tag(
+                                                t,
                                                 &hit.mail,
-                                                self.labels_on(&hit.mail).next(),
+                                                self.labels_on(&hit.mail).next().map(
+                                                    |(index, label)| {
+                                                        let account = self.account_of(&hit.mail);
+                                                        (label, self.label_tint(t, account, index))
+                                                    },
+                                                ),
                                             )
-                                            .map(|(label, a)| pill(t, &label, t.accent(a))),
+                                            .map(|(label, tint)| pill(t, &label, tint)),
                                         )
                                         .child(div().flex_1())
                                         .child(mono(hit.time.clone(), t.text3)),
