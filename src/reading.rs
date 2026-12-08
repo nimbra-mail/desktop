@@ -489,28 +489,32 @@ impl Nimbra {
             !self.latest_folded(mail),
             &self.history_shown,
         );
-        // The next conversation in the list: its latest email loaded and laid out, hidden,
-        // so stepping down (J) shows it at once while keeping idle web views low (the
-        // previous one is already kept via `KEEP_LEFT`).
+        // The conversations beside it in the list: their latest email loaded and laid out,
+        // hidden, so that moving to one (J, K, a click) shows it at once.
         let visible = self.visible();
-        if let Some(at) = visible.iter().position(|row| *row == self.selected)
-            && let Some(row) = at.checked_add(1).and_then(|at| visible.get(at))
-            && let Some(other) = self.mails.get(*row)
-            && let Some(html) = other.html.as_deref()
-        {
-            wanted.push(crate::mail_views::Wanted {
-                key: crate::mail_views::message_key(
-                    &self.original_thread(other),
-                    &other.header.message_id,
-                    0,
-                ),
-                html,
-                open: false,
-                latest: true,
-                // By field (not `account_of`): the views are changed below.
-                account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
-                history: false,
-            });
+        if let Some(at) = visible.iter().position(|row| *row == self.selected) {
+            let near = [at.checked_sub(1), at.checked_add(1)];
+            for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
+                let Some(other) = self.mails.get(*row) else {
+                    continue;
+                };
+                let Some(html) = other.html.as_deref() else {
+                    continue;
+                };
+                wanted.push(crate::mail_views::Wanted {
+                    key: crate::mail_views::message_key(
+                        &self.original_thread(other),
+                        &other.header.message_id,
+                        0,
+                    ),
+                    html,
+                    open: false,
+                    latest: true,
+                    // By field (not `account_of`): the views are changed below.
+                    account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
+                    history: false,
+                });
+            }
         }
         let look = crate::mail_views::Look {
             images: self.original_images,

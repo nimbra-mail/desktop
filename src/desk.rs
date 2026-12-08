@@ -184,14 +184,9 @@ impl Nimbra {
             if window.is_window_active() {
                 this.desk_activated(key, cx);
             } else {
-                // Left for another window or app: keep the open email's first look, drop
-                // hidden/prefetched web views, snapshots, surplus avatars and DB-backed
-                // off-screen mail bodies, then hand freed pages back to the OS.
+                // Left for another window or app: what it let go goes back to the system,
+                // and the open email is kept as it looks, for the next launch.
                 this.keep_first_look();
-                this.mail_views.trim_idle(window);
-                this.pictures.trim_idle();
-                this.pictures.drain_dropped(window);
-                this.trim_loaded_bodies(true);
                 crate::memory::settle();
             }
         });

@@ -152,17 +152,12 @@ impl MessageWindow {
         &self.account
     }
 
-    /// The thread's copy in the app, when it still has it (preferring a loaded copy so
-    /// background body trimming never blanks an open message window).
+    /// The thread's copy in the app, when it still has it.
     fn found<'a>(&self, n: &'a Nimbra) -> Option<&'a Mail> {
         n.mails
             .iter()
             .chain(n.cache.values().flatten())
-            .find(|m| {
-                key_of(m) == self.key
-                    && n.account_of(m) == self.account
-                    && (m.loaded || !self.last.loaded)
-            })
+            .find(|m| key_of(m) == self.key && n.account_of(m) == self.account)
     }
 
     /// The thread as this window shows it: fresh from the app when it still has it, else

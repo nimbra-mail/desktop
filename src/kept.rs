@@ -659,8 +659,7 @@ impl Nimbra {
                             .collect();
                         this.done.extend(std::iter::repeat_n(false, fresh.len()));
                         this.mails.extend(fresh);
-                        let listed = this.listed();
-                        this.cache_view(this.mailbox, listed);
+                        this.cache.insert(this.mailbox, this.listed());
                     }
                     Err(error) => this.page_failed(view, error, cx),
                 }

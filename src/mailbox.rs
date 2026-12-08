@@ -166,7 +166,7 @@ impl Nimbra {
                 .collect();
             if account == self.account_id {
                 self.inbox_saved_empty = empty;
-                self.cache_view(View::Inbox, rows.clone());
+                self.cache.insert(View::Inbox, rows.clone());
                 // It was listed whole: a page kept from before is none any more.
                 self.next_pages.remove(&View::Inbox);
             }
@@ -185,120 +185,6 @@ impl Nimbra {
             .collect()
     }
 
-    /// Whether `mail`'s full HTML/body can be evicted from RAM because its account's local
-    /// encrypted `MailStore` can reload it in ~1 ms without a network call.
-    fn can_unload_body(&self, mail: &Mail) -> bool {
-        mail.loaded
-            && !self.is_demo()
-            && !crate::data::has_draft(mail)
-            && mail
-                .id
-                .as_deref()
-                .is_some_and(|id| !super::composer::made_up(id))
-            && self.dbs.contains_key(self.account_of(mail))
-    }
-
-    /// Strips heavy HTML/body/earlier content from DB-backed rows in `list`, keeping headers,
-    /// subjects, snippets and labels intact for instant list rendering and local search.
-    fn strip_list_bodies(&self, list: &mut [Mail]) -> bool {
-        let mut freed = false;
-        for mail in list.iter_mut() {
-            if self.can_unload_body(mail) {
-                mail.row = mail.row.without_content();
-                freed = true;
-            }
-        }
-        freed
-    }
-
-    /// Stores a mailbox listing in the session cache with DB-backed bodies stripped and
-    /// caps the total number of cached mailboxes so RAM stays bounded across folder switches.
-    pub(super) fn cache_view(&mut self, view: View, mut list: Vec<Mail>) {
-        const MAX_CACHED_VIEWS: usize = 6;
-        let mut freed = self.strip_list_bodies(&mut list);
-        self.cache.insert(view, list);
-        if self.cache.len() > MAX_CACHED_VIEWS {
-            let active = self.mailbox;
-            let drop_keys: Vec<View> = self
-                .cache
-                .keys()
-                .copied()
-                .filter(|v| {
-                    *v != view && *v != active && *v != View::Inbox && *v != View::ALL_INBOXES
-                })
-                .take(self.cache.len() - MAX_CACHED_VIEWS)
-                .collect();
-            for key in drop_keys {
-                if self.cache.remove(&key).is_some() {
-                    freed = true;
-                }
-            }
-        }
-        if freed {
-            crate::memory::settle();
-        }
-    }
-
-    /// Evicts DB-backed mail bodies from off-screen rows in `self.mails` and all cached
-    /// mailboxes. Active reading keeps a small window around the selected row for instant
-    /// J/K stepping; `idle` (window deactivated) keeps only the selected thread.
-    pub(super) fn trim_loaded_bodies(&mut self, idle: bool) {
-        if self.is_demo() || self.dbs.is_empty() {
-            return;
-        }
-        const NEIGHBOR_RADIUS: usize = 3;
-        let mut keep = HashSet::new();
-        keep.insert(self.selected);
-        if !idle {
-            let visible = self.visible();
-            if let Some(at) = visible.iter().position(|&row| row == self.selected) {
-                let start = at.saturating_sub(NEIGHBOR_RADIUS);
-                let end = (at + NEIGHBOR_RADIUS + 1).min(visible.len());
-                for &row in &visible[start..end] {
-                    keep.insert(row);
-                }
-            }
-        }
-        let mut freed = false;
-        let account_id = self.account_id.as_str();
-        for (i, mail) in self.mails.iter_mut().enumerate() {
-            if keep.contains(&i) {
-                continue;
-            }
-            let acct = mail.account.as_deref().unwrap_or(account_id);
-            let can_unload = mail.loaded
-                && !crate::data::has_draft(mail)
-                && mail
-                    .id
-                    .as_deref()
-                    .is_some_and(|id| !super::composer::made_up(id))
-                && self.dbs.contains_key(acct);
-            if can_unload {
-                mail.row = mail.row.without_content();
-                freed = true;
-            }
-        }
-        for list in self.cache.values_mut() {
-            for mail in list.iter_mut() {
-                let acct = mail.account.as_deref().unwrap_or(account_id);
-                let can_unload = mail.loaded
-                    && !crate::data::has_draft(mail)
-                    && mail
-                        .id
-                        .as_deref()
-                        .is_some_and(|id| !super::composer::made_up(id))
-                    && self.dbs.contains_key(acct);
-                if can_unload {
-                    mail.row = mail.row.without_content();
-                    freed = true;
-                }
-            }
-        }
-        if freed {
-            crate::memory::settle();
-        }
-    }
-
     /// Saves the current listing (minus threads cleared from it) for a later return.
     pub(super) fn remember_mailbox(&mut self) {
         if self.is_demo() || self.status != Status::Ready {
@@ -306,7 +192,7 @@ impl Nimbra {
         }
         let kept = self.listed();
         if self.mailbox.base() != View::Search {
-            self.cache_view(self.mailbox, kept);
+            self.cache.insert(self.mailbox, kept);
         }
     }
 
@@ -415,7 +301,7 @@ impl Nimbra {
             }
         }
         if let Some(mails) = &known {
-            self.cache_view(view, mails.clone());
+            self.cache.insert(view, mails.clone());
         }
         let found = known.is_some();
         self.mails = known.unwrap_or_default();
@@ -961,8 +847,7 @@ impl Nimbra {
                 if filled > 0 && this.mailbox == view {
                     // Count only; never log subjects or addresses.
                     eprintln!("nimbra: prefetched {filled} threads");
-                    let listed = this.listed();
-                    this.cache_view(view, listed);
+                    this.cache.insert(view, this.listed());
                     this.persist(cx);
                     cx.notify();
                 }
@@ -2663,7 +2548,6 @@ impl Nimbra {
     /// Fetches the content of the thread on show, without marking it read.
     pub(super) fn load_selected(&mut self, cx: &mut Context<Self>) {
         self.pictures.new_view(std::time::Instant::now());
-        self.trim_loaded_bodies(false);
         // Edit draft waits on one row: another row opened, it waits no more.
         if let Some(((thread, account), _)) = &self.draft_wanted
             && self.mails.get(self.selected).is_none_or(|m| {
@@ -3358,8 +3242,7 @@ impl Nimbra {
                         } else {
                             this.done.extend(std::iter::repeat_n(false, fresh.len()));
                             this.mails.extend(fresh);
-                            let listed = this.listed();
-                            this.cache_view(this.mailbox, listed);
+                            this.cache.insert(this.mailbox, this.listed());
                             this.persist(cx);
                         }
                     }

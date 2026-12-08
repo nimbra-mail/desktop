@@ -398,7 +398,7 @@ index 8282530c5efdc13ca95a1f04c0f6ef1a23c8366c..6e73ca92bc49e03dda8393fefee82c53
  
  impl MetalAtlasTexture {
 diff --git a/third_party/gpui/src/platform/mac/metal_renderer.rs b/third_party/gpui/src/platform/mac/metal_renderer.rs
-index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..d9ae3f0f8c5567c1fa77fb5d287a164933efaad2 100644
+index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..66c85b78941fe8ceb3e818e5453619dad5caf5a2 100644
 --- a/third_party/gpui/src/platform/mac/metal_renderer.rs
 +++ b/third_party/gpui/src/platform/mac/metal_renderer.rs
 @@ -56,10 +56,13 @@ pub(crate) struct InstanceBufferPool {
@@ -470,7 +470,7 @@ index 9e5d6ec5ff02c74b4f0acfada8eee3d002bfd06b..d9ae3f0f8c5567c1fa77fb5d287a1649
 +/// Nimbra: the path textures are window-sized, so they are made for the first frame that
 +/// draws a path and let go after this many frames without one, not held for the window's
 +/// life.
-+const PATHLESS_FRAMES: u32 = 30;
++const PATHLESS_FRAMES: u32 = 120;
 +
  #[repr(C)]
  pub struct PathRasterizationVertex {

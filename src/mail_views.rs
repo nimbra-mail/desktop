@@ -374,9 +374,9 @@ impl Slot {
     }
 }
 
-/// How many emails no longer wanted stay loaded, hidden, so that going back to the
-/// previous one is instant.
-const KEEP_LEFT: usize = 1;
+/// How many emails no longer wanted stay loaded, hidden, so that going back to them is
+/// instant: the most recently left first.
+const KEEP_LEFT: usize = 3;
 
 /// The web views of the conversation a window shows.
 pub struct MailViews {
@@ -924,36 +924,6 @@ impl MailViews {
         self.shown = false;
         for slot in self.slots.values() {
             slot.view.set_visible(false);
-            slot.drop_snapshot();
-        }
-    }
-
-    /// Releases hidden/prefetched web views and snapshot textures when the window goes
-    /// inactive so idle memory drops without disturbing the open email.
-    pub fn trim_idle(&mut self, window: &mut gpui::Window) {
-        let mut freed = false;
-        while let Some(oldest) = self.left.pop_back() {
-            if self.slots.remove(&oldest).is_some() {
-                freed = true;
-            }
-        }
-        let before = self.slots.len();
-        self.slots.retain(|_, slot| slot.open.get());
-        if self.slots.len() != before {
-            freed = true;
-        }
-        for slot in self.slots.values() {
-            if slot.snapshot.borrow().is_some() {
-                slot.drop_snapshot();
-                freed = true;
-            }
-        }
-        for image in self.dropped.borrow_mut().drain(..) {
-            let _ = window.drop_image(image);
-            freed = true;
-        }
-        if freed {
-            crate::memory::settle();
         }
     }
 
@@ -984,7 +954,7 @@ impl MailViews {
 
 /// How many of a thread's folded messages (the latest of them) have their emails loaded
 /// ahead, hidden, so they open at once to their height.
-const AHEAD: usize = 2;
+const AHEAD: usize = 4;
 
 /// The messages of `mail` with HTML to have as emails: the open ones, shown, and the
 /// latest folded ones, hidden (`all`: every message open, as a message window shows them;

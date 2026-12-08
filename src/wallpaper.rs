@@ -438,8 +438,7 @@ mod mac {
                 dictionaryWithObject: no_cache
                 forKey: kCIContextCacheIntermediates
             ];
-            let context: *mut Object =
-                msg_send![class!(CIContext), contextWithOptions: options];
+            let context: *mut Object = msg_send![class!(CIContext), contextWithOptions: options];
             let cg: *mut c_void = msg_send![context, createCGImage: soft fromRect: extent];
             let _: () = msg_send![context, clearCaches];
             (!cg.is_null()).then_some(cg)

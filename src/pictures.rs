@@ -31,14 +31,14 @@ pub(super) const AT_ONCE: usize = 4;
 /// Retina screen (28 to 36 pt, 56 to 72 pixels). Much larger is shrunk too far to draw
 /// smoothly: GPUI scales images without mipmaps, so their edges go jagged.
 const PIXELS: u32 = 64;
+/// The widest or tallest picture decoded as an avatar; larger ones are not shown.
+const MOST_SIDE: u32 = 4096;
 /// How long a picture that just arrived takes to cover the initials.
 const FADE: Duration = Duration::from_millis(180);
 /// Past this many senders known, what is known is forgotten (and read again from the store
-/// for whoever is on screen). Kept small so decoded textures do not pile up in the GPU atlas.
-const MOST_KNOWN: usize = 256;
-/// On window deactivation, trim cached sender avatars above this count (visible rows reload
-/// from the local store in under a millisecond).
-const IDLE_KNOWN: usize = 64;
+/// for whoever is on screen). Each is at most 64 × 64 on the GPU (16 KB), so this many keeps
+/// the pictures under 8 MB there.
+const MOST_KNOWN: usize = 512;
 /// The most senders waiting to be asked of the sources.
 const MOST_WAITING: usize = 256;
 
@@ -138,7 +138,17 @@ impl Found {
 
 /// Decodes a sender avatar to a compact (<= `PIXELS` x `PIXELS`) opaque BGRA `RenderImage`.
 fn decode_avatar(bytes: &[u8]) -> Option<Arc<gpui::RenderImage>> {
-    let mut picture = image::load_from_memory(bytes).ok()?;
+    // Pictures come from the network: one far larger than any avatar is refused before it
+    // is decoded, so a small file can't make a huge one.
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MOST_SIDE);
+    limits.max_image_height = Some(MOST_SIDE);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    reader.limits(limits);
+    let mut picture = reader.decode().ok()?;
     if picture.width() > PIXELS || picture.height() > PIXELS {
         picture = picture.thumbnail(PIXELS, PIXELS);
     }
@@ -465,26 +475,6 @@ impl Pictures {
         crate::memory::settle();
     }
 
-    /// Releases non-essential cached avatars when the window goes idle/background.
-    pub(super) fn trim_idle(&mut self) {
-        let mut freed = false;
-        for (_, found) in self.stale.drain() {
-            Self::queue_drop(&mut self.dropped, found);
-            freed = true;
-        }
-        if self.known.len() > IDLE_KNOWN {
-            for (_, known) in self.known.drain() {
-                if let Known::Found(found, _) = known {
-                    Self::queue_drop(&mut self.dropped, found);
-                    freed = true;
-                }
-            }
-        }
-        if freed {
-            crate::memory::settle();
-        }
-    }
-
     /// Where pictures are looked up, for work off the main thread (`for_notification`).
     pub(super) fn lookup(&self) -> Arc<dyn Lookup> {
         self.lookup.clone()
@@ -797,7 +787,13 @@ pub(super) fn face_of(shown: Shown, tone: Tone, initials: &str, size: f32) -> An
         .absolute()
         .inset_0()
         // Sized, not only placed by its edges: an image keeps its own size otherwise.
-        .child(img.absolute().top_0().left_0().size(dp(size)).rounded_full())
+        .child(
+            img.absolute()
+                .top_0()
+                .left_0()
+                .size(dp(size))
+                .rounded_full(),
+        )
         .child(crate::ui::avatar_ring(size));
     let fading = arrived
         .filter(|(at, _)| at.elapsed() < FADE)
@@ -838,7 +834,10 @@ impl Nimbra {
     /// DMARC, so a forged "From: me" never wears it. From what is in memory alone: no network.
     pub(super) fn own_picture(&self, address: &str, held: Held) -> Shown {
         let account = nimbra_core::accounts::own_account(&self.settings.accounts, address, held)?;
-        Some((AvatarImage::Encoded(self.photos.get(&account.id)?.clone()), None))
+        Some((
+            AvatarImage::Encoded(self.photos.get(&account.id)?.clone()),
+            None,
+        ))
     }
 
     /// What to draw for whoever wrote a message held as `held`: their account's picture when
@@ -1321,7 +1320,7 @@ mod tests {
     }
 
     #[test]
-    fn decoded_avatars_are_capped_to_pixels_and_queued_for_atlas_eviction() {
+    fn decoded_avatars_are_capped_to_pixels_and_laid_onto_white() {
         // An oversized 128x128 RGBA PNG is shrunk to <= PIXELS and laid onto white in BGRA.
         let big = png(128, &vec![[200, 100, 50, 128]; 128 * 128]);
         let render = decode_avatar(&big).expect("valid png decodes");
@@ -1331,24 +1330,15 @@ mod tests {
         let px = &render.as_bytes(0).unwrap()[..4];
         assert_eq!(px[3], 255);
         assert!(px[2] > px[0], "red channel should be at index 2 in BGRA");
-
-        // Eviction queues decoded RenderImages so the window can drop them from the GPU atlas.
-        let mut p = pictures();
-        for n in 0..=IDLE_KNOWN {
-            p.known.insert(
-                face(&format!("u{n}@example.com")),
-                Known::Found(
-                    Found {
-                        image: AvatarImage::Render(render.clone()),
-                        source: Source::Gravatar,
-                    },
-                    None,
-                ),
-            );
-        }
-        p.trim_idle();
-        assert!(p.known.is_empty());
-        assert_eq!(p.dropped.len(), IDLE_KNOWN + 1);
+        // Past MOST_SIDE, nothing is decoded.
+        let mut huge = Vec::new();
+        image::DynamicImage::ImageRgba8(image::RgbaImage::new(MOST_SIDE + 1, 1))
+            .write_to(
+                &mut std::io::Cursor::new(&mut huge),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        assert!(decode_avatar(&huge).is_none());
     }
 
     #[test]
