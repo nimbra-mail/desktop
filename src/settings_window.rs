@@ -272,8 +272,10 @@ pub(super) struct SettingsWindow {
     record_epoch: usize,
     ask: Option<Ask>,
     refused: Option<(&'static str, SharedString)>,
-    /// Reset all shortcuts asks first, in a dialog.
+    /// Reset all shortcuts, or choosing a preset over keys changed by hand, asks first, in
+    /// a dialog: `reset_to` is the preset the keys go back to.
     confirm_reset_shortcuts: bool,
+    reset_to: crate::shortcuts::Preset,
     _activation: Option<gpui::Subscription>,
     _subscriptions: Vec<gpui::Subscription>,
 }
@@ -457,6 +459,7 @@ impl SettingsWindow {
                 set_current(replace(&clear(&current(), "prev"), "mark-done", "d"));
                 true
             },
+            reset_to: crate::shortcuts::Preset::Nimbra,
             blocked: None,
             blocked_reading: false,
             diagnostics: None,
@@ -4516,11 +4519,49 @@ impl SettingsWindow {
         if !self.confirm_reset_shortcuts {
             return None;
         }
-        let changed = crate::shortcuts::current().len();
-        let detail = if changed == 1 {
-            "The one shortcut you changed goes back to its own keys.".to_string()
+        use crate::shortcuts::Preset;
+        let to = self.reset_to;
+        let (base, changed) = Preset::nearest(&crate::shortcuts::current());
+        // Back to the keys started from, or over to another preset's.
+        let (title, action, detail) = if to == base {
+            let detail = match (changed, to) {
+                (1, Preset::Nimbra) => {
+                    "The one shortcut you changed goes back to its own keys.".to_string()
+                }
+                (n, Preset::Nimbra) => {
+                    format!("The {n} shortcuts you changed go back to their own keys.")
+                }
+                (1, to) => format!(
+                    "The one shortcut you changed goes back to {}’s keys.",
+                    to.name()
+                ),
+                (n, to) => format!(
+                    "The {n} shortcuts you changed go back to {}’s keys.",
+                    to.name()
+                ),
+            };
+            (
+                "Reset all shortcuts?".to_string(),
+                "Reset".to_string(),
+                detail,
+            )
         } else {
-            format!("The {changed} shortcuts you changed go back to their own keys.")
+            let detail = if changed == 1 {
+                format!(
+                    "The one shortcut you changed takes {}’s keys too.",
+                    to.name()
+                )
+            } else {
+                format!(
+                    "The {changed} shortcuts you changed take {}’s keys too.",
+                    to.name()
+                )
+            };
+            (
+                format!("Use {}’s shortcuts?", to.name()),
+                format!("Use {}’s", to.name()),
+                detail,
+            )
         };
         let danger = div()
             .id("confirm-reset-shortcuts")
@@ -4535,7 +4576,7 @@ impl SettingsWindow {
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
             .hover(|s| s.opacity(0.9))
-            .child("Reset")
+            .child(action)
             .on_click(cx.listener(|this, _, _, cx| this.reset_all_shortcuts(cx)));
         Some(
             div()
@@ -4589,7 +4630,7 @@ impl SettingsWindow {
                                 .text_size(dp(15.))
                                 .line_height(dp(20.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child("Reset all shortcuts?"),
+                                .child(title),
                         )
                         .child(div().text_color(t.text2).child(detail))
                         .child(
@@ -4620,13 +4661,59 @@ impl SettingsWindow {
         cx.notify();
     }
 
-    /// Every shortcut back as Nimbra came.
+    /// Every shortcut as the preset asked for (`reset_to`) has it.
     fn reset_all_shortcuts(&mut self, cx: &mut Context<Self>) {
         self.confirm_reset_shortcuts = false;
         self.dialog_closed();
         self.ask = None;
         self.refused = None;
-        self.apply_shortcuts(crate::shortcuts::Overrides::new(), cx);
+        self.apply_shortcuts(self.reset_to.overrides(), cx);
+    }
+
+    /// The preset row at the top of Shortcuts: the keys to start from. Chosen over keys
+    /// changed by hand, it asks first (`reset_shortcuts_dialog`).
+    fn preset_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use crate::shortcuts::Preset;
+        let (base, changed) = Preset::nearest(&crate::shortcuts::current());
+        let offered = Preset::offered();
+        let names: Vec<&str> = offered.iter().map(|p| p.name()).collect();
+        let selected = offered.iter().position(|&p| p == base).unwrap_or(0);
+        let detail = match changed {
+            0 => String::new(),
+            1 => format!("One changed from {}’s", base.name()),
+            n => format!("{n} changed from {}’s", base.name()),
+        };
+        row(
+            t,
+            "Keys like",
+            &detail,
+            self.choice_with(
+                t,
+                "shortcut-preset",
+                "Keys like",
+                &names,
+                selected,
+                cx,
+                move |this, i, cx| {
+                    let Some(&preset) = Preset::offered().get(i) else {
+                        return;
+                    };
+                    let (base, changed) = Preset::nearest(&crate::shortcuts::current());
+                    if preset == base && changed == 0 {
+                        return;
+                    }
+                    this.reset_to = preset;
+                    if changed == 0 {
+                        this.reset_all_shortcuts(cx);
+                    } else {
+                        this.confirm_reset_shortcuts = true;
+                        this.dialog_return = Some(this.stops.handle("shortcut-preset", cx));
+                        this.pending_focus = Some(this.dialog_focus.clone());
+                        cx.notify();
+                    }
+                },
+            ),
+        )
     }
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -4957,7 +5044,7 @@ impl SettingsWindow {
                 ],
             ));
         }
-        let changed_count = shortcuts::current().len();
+        let (base, changed_count) = shortcuts::Preset::nearest(&shortcuts::current());
         let searching = !words.is_empty();
         out.insert(
             0,
@@ -5028,6 +5115,10 @@ impl SettingsWindow {
                 ))
                 .into_any_element(),
         );
+        // Above the search: the keys to start from, Nimbra's or another mail app's.
+        if !searching {
+            out.insert(0, group(t, None, vec![self.preset_row(t, cx)]));
+        }
         // At the end of the page: every shortcut back as it came.
         out.push(
             div()
@@ -5041,6 +5132,7 @@ impl SettingsWindow {
                         .when(changed_count == 0, |d| d.opacity(0.5).cursor_default())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if changed_count > 0 {
+                                this.reset_to = base;
                                 this.confirm_reset_shortcuts = true;
                                 this.dialog_return = Some(this.stops.handle("reset-shortcuts", cx));
                                 this.pending_focus = Some(this.dialog_focus.clone());

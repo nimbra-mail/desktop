@@ -1050,6 +1050,153 @@ pub fn clear(overrides: &Overrides, id: &str) -> Overrides {
     set_keys(overrides, id, &[])
 }
 
+// ------------------------------------------------------------------ presets
+
+/// A set of keys to start from: Nimbra's own, or another mail app's, for someone coming
+/// from it or using both. A preset is overrides like any change made in Settings (keys a
+/// preset takes from another action are taken as a change would take them), so changing a
+/// key after choosing one keeps working the same way. Which one is in use is not kept:
+/// it is the one the keys now are closest to (`Preset::nearest`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Preset {
+    Nimbra,
+    Gmail,
+    AppleMail,
+    Outlook,
+}
+
+impl Preset {
+    /// The presets offered here: Apple Mail's only on a Mac.
+    pub fn offered() -> &'static [Preset] {
+        if cfg!(target_os = "macos") {
+            &[
+                Preset::Nimbra,
+                Preset::Gmail,
+                Preset::AppleMail,
+                Preset::Outlook,
+            ]
+        } else {
+            &[Preset::Nimbra, Preset::Gmail, Preset::Outlook]
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Preset::Nimbra => "Nimbra",
+            Preset::Gmail => "Gmail",
+            Preset::AppleMail => "Apple Mail",
+            Preset::Outlook => "Outlook",
+        }
+    }
+
+    /// The keys each action has in this preset, where they are not Nimbra's, in order:
+    /// a later one takes its keys from an earlier one.
+    fn changes(self) -> &'static [(&'static str, &'static [&'static str])] {
+        match self {
+            Preset::Nimbra => &[],
+            Preset::Gmail => GMAIL,
+            Preset::AppleMail => APPLE_MAIL,
+            Preset::Outlook if cfg!(target_os = "macos") => OUTLOOK_MAC,
+            Preset::Outlook => OUTLOOK_WINDOWS,
+        }
+    }
+
+    /// The overrides this preset is.
+    pub fn overrides(self) -> Overrides {
+        self.changes()
+            .iter()
+            .fold(Overrides::new(), |overrides, (id, keys)| {
+                let keys: Vec<String> = keys.iter().filter_map(|k| normalize(k)).collect();
+                set_keys(&overrides, id, &keys)
+            })
+    }
+
+    /// The preset `overrides` are closest to, and how many actions' keys differ from it
+    /// (0: exactly it). Nimbra's on a tie.
+    pub fn nearest(overrides: &Overrides) -> (Preset, usize) {
+        Preset::offered()
+            .iter()
+            .map(|&preset| (preset, differences(&preset.overrides(), overrides)))
+            .min_by_key(|&(_, differ)| differ)
+            .unwrap_or((Preset::Nimbra, overrides.len()))
+    }
+}
+
+/// How many actions have other keys in `a` than in `b`.
+fn differences(a: &Overrides, b: &Overrides) -> usize {
+    TABLE
+        .iter()
+        .filter(|s| keys_in(a, s) != keys_in(b, s))
+        .count()
+}
+
+/// Gmail's keys (with its keyboard shortcuts on), where they are not Nimbra's. Each preset
+/// has only keys its app's own help pages list (support.google.com/mail/answer/6594,
+/// support.apple.com's Mail guide, support.microsoft.com's Outlook pages).
+static GMAIL: &[(&str, &[&str])] = &[
+    ("full-view", &["enter", "o"]),
+    ("open-in-window", &["shift-o"]),
+    ("back", &["cmd-[", "u"]),
+    ("mark-unread", &["shift-u", "shift-i"]),
+    ("snooze", &["b", "cmd-k", "ctrl-k"]),
+    (
+        "trash",
+        &[
+            "#",
+            "shift-3",
+            "backspace",
+            "delete",
+            "cmd-backspace",
+            "ctrl-backspace",
+        ],
+    ),
+    // `v` is Gmail's Move to: what it does here gets out of its way.
+    ("toggle-original", &["shift-v"]),
+];
+
+/// Apple Mail's, where they are not Nimbra's: its keys are added to Nimbra's single
+/// letters, which it has none of.
+static APPLE_MAIL: &[(&str, &[&str])] = &[
+    ("reply", &["r", "cmd-r"]),
+    ("reply-all", &["a", "cmd-shift-r"]),
+    ("forward-message", &["f", "cmd-shift-f"]),
+    ("reload", &["cmd-shift-n"]),
+    ("mark-done", &["e", "ctrl-cmd-a"]),
+    ("mark-unread", &["u", "cmd-shift-u"]),
+    ("send", &["cmd-shift-d", "cmd-enter", "ctrl-enter"]),
+    ("toggle-sidebar", &["ctrl-cmd-s", "cmd-b", "ctrl-b"]),
+];
+
+/// Outlook for Mac's.
+static OUTLOOK_MAC: &[(&str, &[&str])] = &[
+    ("next", &["j", "down", "ctrl-]"]),
+    ("prev", &["k", "up", "ctrl-["]),
+    ("full-view", &["enter", "cmd-o"]),
+    ("reply", &["r", "cmd-r"]),
+    ("reply-all", &["a", "cmd-shift-r"]),
+    ("forward-message", &["f", "cmd-j"]),
+    ("mark-done", &["e", "ctrl-e"]),
+    ("mark-unread", &["u", "cmd-t", "cmd-shift-t"]),
+    ("toggle-star", &["s", "ctrl-5"]),
+    ("reload", &["ctrl-cmd-k"]),
+    ("attach-files", &["cmd-e"]),
+    ("focus-search", &["/", "alt-cmd-f", "cmd-f", "ctrl-f"]),
+];
+
+/// Outlook for Windows' (its own set, not the Gmail or Yahoo set it can be switched to).
+static OUTLOOK_WINDOWS: &[(&str, &[&str])] = &[
+    ("next", &["j", "down", "ctrl-shift-."]),
+    ("prev", &["k", "up", "ctrl-shift-,"]),
+    ("reply", &["r", "ctrl-r"]),
+    ("reply-all", &["a", "ctrl-shift-r"]),
+    ("reload", &["f9"]),
+    ("forward-message", &["f", "ctrl-f"]),
+    // After Forward, which takes Ctrl F from it.
+    ("focus-search", &["/", "ctrl-e", "f3"]),
+    ("mark-unread", &["u", "ctrl-q", "ctrl-u"]),
+    ("toggle-star", &["s", "insert"]),
+];
+
 // ------------------------------------------------------------------ the file
 
 fn path() -> Option<PathBuf> {
@@ -1125,6 +1272,45 @@ pub fn save() {
 
 #[cfg(test)]
 mod tests {
+    use super::{Overrides, Preset, find, fits, normalize, replace};
+
+    #[test]
+    fn every_preset_names_real_actions_and_keys_they_can_take() {
+        for preset in [Preset::Gmail, Preset::AppleMail, Preset::Outlook] {
+            for (id, keys) in preset.changes() {
+                let shortcut = find(id).unwrap_or_else(|| panic!("{preset:?}: no action {id}"));
+                for key in *keys {
+                    let key = normalize(key)
+                        .unwrap_or_else(|| panic!("{preset:?}: {id} has no key {key:?}"));
+                    assert!(fits(shortcut, &key), "{preset:?}: {id} cannot take {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_preset_is_known_as_itself_and_counts_what_was_changed_since() {
+        assert!(Preset::Nimbra.overrides().is_empty());
+        assert_eq!(Preset::nearest(&Overrides::new()), (Preset::Nimbra, 0));
+        for &preset in Preset::offered() {
+            let keys = preset.overrides();
+            assert_eq!(Preset::nearest(&keys), (preset, 0), "{preset:?}");
+            // One key changed by hand after: still that preset, one change from it.
+            let changed = replace(&keys, "print", "cmd-alt-shift-p");
+            assert_eq!(Preset::nearest(&changed), (preset, 1), "{preset:?}");
+        }
+        let offered = Preset::offered();
+        for (i, a) in offered.iter().enumerate() {
+            for b in &offered[i + 1..] {
+                assert_ne!(
+                    a.overrides(),
+                    b.overrides(),
+                    "{a:?} and {b:?} are the same keys"
+                );
+            }
+        }
+    }
+
     #[test]
     fn hints_read_as_the_system_writes_them() {
         if cfg!(target_os = "macos") {
