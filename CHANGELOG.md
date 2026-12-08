@@ -10,6 +10,9 @@
 - **New keys.** ⌘K is now the command palette (Snooze stays on H), V is Move to, and Show original formatting or the reader view moved to ⇧V. If you chose the Gmail keys, ⌘K moves to the palette too. Every key can still be changed in Settings › Shortcuts.
 - **Esc closes Settings.** In the Settings window, Esc goes back from a page (Blocked senders, adding an account) as before, and closes the window from a section, as ⌘W does.
 
+### Fixed
+- **A folder's unread count moves at once.** On IMAP and JMAP accounts, marking a conversation read or unread in a folder, or opening it, changed the folder's count only at the next check for mail. It now moves the moment you do it, as the inbox's does. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ## [0.1.44] - 2026-12-08
 
 ### Changed

@@ -848,8 +848,9 @@ impl Nimbra {
         if self.mailbox.base() == View::Spam && !labels.iter().any(|l| l == "SPAM") {
             labels.push("SPAM".into());
         }
-        let moves = crate::tally::moves(&labels, mail.unread, inbox, change);
         let account = self.account_of(mail).to_string();
+        let folders = self.not_gmail(&account);
+        let moves = crate::tally::moves(&labels, mail.unread, inbox, folders, change);
         self.shift_counts(&account, &moves);
     }
 

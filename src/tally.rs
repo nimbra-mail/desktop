@@ -45,11 +45,13 @@ impl Tally {
 }
 
 /// What `change` to a thread does to its account's counts: (label id, unread, total), each
-/// +1 or -1. `inbox`: it is in the inbox now (before the change).
+/// +1 or -1. `inbox`: it is in the inbox now (before the change). `folders`: the account is
+/// on its own servers (IMAP, JMAP), where each folder counts its own unread threads.
 pub fn moves(
     labels: &[String],
     unread: bool,
     inbox: bool,
+    folders: bool,
     change: Change,
 ) -> Vec<(String, i32, i32)> {
     let draft = labels.iter().any(|l| l == "DRAFT");
@@ -57,13 +59,16 @@ pub fn moves(
     let mut moves = Vec::new();
     // Every unread count is of the inbox, so a thread counts in its inbox and each of its
     // labels only while it is both unread and there.
-    let unread_in = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
-        moves.push(("INBOX".to_string(), delta, 0));
+    let in_labels = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
         for label in labels {
             if !matches!(label.as_str(), "INBOX" | "UNREAD" | "DRAFT" | "SPAM") {
                 moves.push((label.clone(), delta, 0));
             }
         }
+    };
+    let unread_in = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
+        moves.push(("INBOX".to_string(), delta, 0));
+        in_labels(delta, moves);
     };
     match change {
         Change::Archive | Change::Trash | Change::Spam => {
@@ -80,6 +85,9 @@ pub fn moves(
         }
         Change::MarkRead if unread && inbox => unread_in(-1, &mut moves),
         Change::MarkUnread if !unread && inbox => unread_in(1, &mut moves),
+        // A folder's own count: read or unread outside the inbox, it moves at once too.
+        Change::MarkRead if unread && folders => in_labels(-1, &mut moves),
+        Change::MarkUnread if !unread && folders => in_labels(1, &mut moves),
         _ => {}
     }
     // Spam counts its unread threads: one goes in or out with Spam and Not spam (or Trash,
@@ -191,9 +199,9 @@ mod tests {
     #[test]
     fn trashing_a_draft_takes_it_off_drafts_and_undo_puts_it_back() {
         let draft = labels(&["DRAFT"]);
-        let out = moves(&draft, false, false, Change::Trash);
+        let out = moves(&draft, false, false, false, Change::Trash);
         assert_eq!(out, vec![("DRAFT".to_string(), 0, -1)]);
-        let back = moves(&draft, false, false, Change::Untrash);
+        let back = moves(&draft, false, false, false, Change::Untrash);
         assert_eq!(back, vec![("DRAFT".to_string(), 0, 1)]);
         let mut counts = Counts::from([("DRAFT".to_string(), (0, 2))]);
         for _ in 0..2 {
@@ -221,11 +229,14 @@ mod tests {
             moves.iter().any(|(l, u, _)| l == want.0 && *u == want.1)
         };
         // Marked spam from the inbox: out of the inbox and its labels, into Spam.
-        let out = moves(&inbox, true, true, Change::Spam);
+        let out = moves(&inbox, true, true, false, Change::Spam);
         assert!(has(&out, ("INBOX", -1)) && has(&out, ("Label_7", -1)));
         assert!(has(&out, ("SPAM", 1)));
         // A read one moves nothing in Spam.
-        assert!(!has(&moves(&inbox, false, true, Change::Spam), ("SPAM", 1)));
+        assert!(!has(
+            &moves(&inbox, false, true, false, Change::Spam),
+            ("SPAM", 1)
+        ));
         // Not spam, deleted or archived from there, read or unread there.
         for change in [
             Change::NotSpam,
@@ -234,22 +245,22 @@ mod tests {
             Change::MarkRead,
         ] {
             assert_eq!(
-                moves(&spam, true, false, change),
+                moves(&spam, true, false, false, change),
                 [("SPAM".to_string(), -1, 0)]
             );
         }
         assert_eq!(
-            moves(&spam, false, false, Change::MarkUnread),
+            moves(&spam, false, false, false, Change::MarkUnread),
             [("SPAM".to_string(), 1, 0)]
         );
         // Starring there changes no count.
-        assert!(moves(&spam, true, false, Change::Star).is_empty());
+        assert!(moves(&spam, true, false, false, Change::Star).is_empty());
     }
 
     #[test]
     fn an_unread_inbox_thread_leaving_takes_its_labels_counts_down() {
         let ids = labels(&["INBOX", "UNREAD", "CATEGORY_UPDATES", "Label_7"]);
-        let out = moves(&ids, true, true, Change::Archive);
+        let out = moves(&ids, true, true, false, Change::Archive);
         assert_eq!(
             out,
             vec![
@@ -259,21 +270,37 @@ mod tests {
             ]
         );
         // Undo is the same, the other way.
-        let back = moves(&ids, true, true, Change::Unarchive);
+        let back = moves(&ids, true, true, false, Change::Unarchive);
         assert!(
             back.iter()
                 .zip(&out)
                 .all(|(b, o)| b.0 == o.0 && b.1 == -o.1)
         );
         // Read already, or not in the inbox: no unread count moves.
-        assert!(moves(&ids, false, true, Change::Archive).is_empty());
-        assert!(moves(&labels(&["Label_7"]), true, false, Change::Trash).is_empty());
+        assert!(moves(&ids, false, true, false, Change::Archive).is_empty());
+        assert!(moves(&labels(&["Label_7"]), true, false, false, Change::Trash).is_empty());
         // Marking read and unread.
-        assert_eq!(moves(&ids, true, true, Change::MarkRead).len(), 3);
-        assert!(moves(&ids, false, true, Change::MarkRead).is_empty());
-        assert_eq!(moves(&ids, false, true, Change::MarkUnread)[0].1, 1);
+        assert_eq!(moves(&ids, true, true, false, Change::MarkRead).len(), 3);
+        assert!(moves(&ids, false, true, false, Change::MarkRead).is_empty());
+        assert_eq!(moves(&ids, false, true, false, Change::MarkUnread)[0].1, 1);
         // Starring changes no count.
-        assert!(moves(&ids, true, true, Change::Star).is_empty());
+        assert!(moves(&ids, true, true, false, Change::Star).is_empty());
+    }
+
+    #[test]
+    fn a_folder_thread_read_or_unread_moves_its_folders_count_on_own_servers() {
+        let ids = labels(&["Receipts", "SENT"]);
+        assert_eq!(
+            moves(&ids, true, false, true, Change::MarkRead),
+            [("Receipts".to_string(), -1, 0), ("SENT".to_string(), -1, 0)]
+        );
+        assert_eq!(moves(&ids, false, false, true, Change::MarkUnread)[0].1, 1);
+        // Already read, or Gmail (whose labels count only the inbox): none moves.
+        assert!(moves(&ids, false, false, true, Change::MarkRead).is_empty());
+        assert!(moves(&ids, true, false, false, Change::MarkRead).is_empty());
+        // In the inbox, the inbox and its folders move once each.
+        let inbox = labels(&["INBOX", "Receipts"]);
+        assert_eq!(moves(&inbox, true, true, true, Change::MarkRead).len(), 2);
     }
 
     #[test]
