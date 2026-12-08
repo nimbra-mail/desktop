@@ -12,6 +12,9 @@ use super::*;
 use crate::list_look::{Density, ListLook};
 use crate::settings::{MarkRead, TextSize, ThemeChoice};
 
+#[path = "swipe_settings.rs"]
+mod swipe_settings;
+
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
 /// The Default mail app row's control, in every state (the Make default button, the badge,
@@ -1696,7 +1699,8 @@ impl SettingsWindow {
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
         }
-        vec![group(t, None, rows)]
+        // Swipe Actions (`swipe_settings.rs`).
+        vec![group(t, None, rows), self.swipe_settings(t, cx)]
     }
 
     fn mail_app_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {

@@ -4,6 +4,7 @@
 
 ### New
 - **Shortcuts like Gmail, Apple Mail or Outlook.** Settings › Shortcuts › Keys like sets your shortcuts to the ones you know from Gmail, Apple Mail (on a Mac) or Outlook in one step; Nimbra's own stay the default. Change any key afterwards and the row says how many differ from the set you chose, and Reset all shortcuts goes back to that set. Each set has only keys its app's own help lists. Gmail's `v` (Move to) is next.
+- **Swipe to clear your inbox.** Swipe a row with two fingers on the trackpad, as on iPhone: right for Done, left for Snooze and Trash, and all the way left to trash it at once. The row slides out and the rows under it close up smoothly, with Undo as for the keys. Settings › General › Swipe actions sets what each way does: Done, Snooze, Trash, Read, Star or nothing.
 
 ### Changed
 - **Nimbra opens with your mail in it.** The window's first frame already has the mailbox you left, its list and the email you were reading, where it used to show loading rows and then an empty pane until the email was drawn. Nimbra reads your mail while it starts, and keeps a picture of the open email in your account's encrypted store when you switch away, to show until the email itself is ready. In one test, Nimbra looked finished 760 ms after launch instead of 1,300 ms.

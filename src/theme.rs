@@ -110,6 +110,12 @@ impl Theme {
         }
     }
 
+    /// Words and icons on an accent colour (a swipe's buttons): white in both themes, as
+    /// iOS's `OnAccent`.
+    pub fn on_accent(&self) -> Hsla {
+        gpui::white()
+    }
+
     pub fn accent(&self, a: Accent) -> Hsla {
         match a {
             Accent::Violet => self.violet,

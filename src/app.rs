@@ -119,6 +119,10 @@ use sidebar::*;
 mod list;
 use list::*;
 
+// Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
+#[path = "swiping.rs"]
+mod swiping;
+
 #[path = "desk.rs"]
 mod desk;
 use desk::desk_key_of;
@@ -1059,6 +1063,9 @@ pub struct Nimbra {
     list_width: f32,
     /// No split and row density (`list_look.rs`).
     look: crate::list_look::ListLook,
+    /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
+    swipes: crate::swipe::Swipes,
+    swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
     sidebar_grab: Option<(f32, f32)>,
@@ -1540,6 +1547,8 @@ impl Nimbra {
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
             list_width,
             look: crate::list_look::load(),
+            swipes: crate::swipe::load(),
+            swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,
             list_toggled: None,

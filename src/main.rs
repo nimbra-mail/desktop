@@ -42,6 +42,7 @@ mod scheduled_box;
 mod shortcuts;
 mod signature_images;
 mod sky;
+mod swipe;
 mod system;
 #[cfg_attr(
     not(target_os = "macos"),

@@ -450,7 +450,7 @@ impl Nimbra {
     /// resistance, letting go past the threshold starts the refresh, and the indicator
     /// springs back when it is done. Only a trackpad gesture that begins with the list
     /// already at the top counts, so the momentum of a normal scroll up never triggers it.
-    fn pull_list(&mut self, event: &gpui::ScrollWheelEvent, cx: &mut Context<Self>) {
+    pub(super) fn pull_list(&mut self, event: &gpui::ScrollWheelEvent, cx: &mut Context<Self>) {
         let at_top = f32::from(self.list_scroll.offset().y) >= -0.5;
         match event.touch_phase {
             gpui::TouchPhase::Started => {
@@ -1389,39 +1389,57 @@ impl Nimbra {
             .pr(dp(LIST_RIGHT))
             .pb(dp(10.))
             .overflow_y_scroll()
+            // Across is a row's swipe (`swiping.rs`), never a scroll of the list.
+            .map(|mut d| {
+                d.style().restrict_scroll_to_axis = Some(true);
+                d
+            })
             .track_scroll(&self.list_scroll)
             .on_scroll_wheel(cx.listener(|this, event, _, cx| this.pull_list(event, cx)))
             .children(pull.map(|strip| div().flex_none().mb(dp(SLOT_GAP)).child(strip)))
-            .child(div().flex_none().h(dp(above)))
-            .children(slots[range].iter().enumerate().map(|(n, slot)| {
-                if let Slot::Section(next) = *slot {
-                    section = Some(next);
-                }
-                let el = match *slot {
-                    Slot::Section(section) => self.section_heading(t, section, cx),
-                    Slot::Header(age) => group(age).into_any_element(),
-                    Slot::Row(i) => self.row(t, i, cx).into_any_element(),
-                    // More is on its way: placeholder rows that breathe while the next
-                    // page loads (it starts on its own as the end of the list comes near).
-                    Slot::Waiting(n) => waiting_row(t, n),
-                };
-                let gap = if first + n > 0 { SLOT_GAP } else { 0. };
-                let el = div().flex_none().pt(dp(gap)).child(el).into_any_element();
-                // A section folding or unfolding: its rows shrink or grow as they fade.
-                match section
-                    .filter(|_| !matches!(slot, Slot::Section(_)))
-                    .and_then(|s| Some((s, self.fold_moving(s.fold_key())?)))
-                {
-                    Some((s, fold)) => super::sidebar::folding_row(
-                        el,
-                        ("list-fold-row", fold * 100_000 + first + n),
-                        !self.folded(s),
-                        slot.height(row_h) + gap,
-                    ),
-                    None => el,
-                }
-            }))
-            .child(div().flex_none().h(dp(below)));
+            .child(
+                // The rows, in a box that does not move and hears the trackpad before the
+                // list scrolls: a row's swipe takes its gestures (`swiping.rs`).
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .on_scroll_wheel(cx.listener(|this, event, window, cx| {
+                        if this.swipe_wheel(event, window, cx) {
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .child(div().flex_none().h(dp(above)))
+                    .children(slots[range].iter().enumerate().map(|(n, slot)| {
+                        if let Slot::Section(next) = *slot {
+                            section = Some(next);
+                        }
+                        let el = match *slot {
+                            Slot::Section(section) => self.section_heading(t, section, cx),
+                            Slot::Header(age) => group(age).into_any_element(),
+                            Slot::Row(i) => self.swipe_row(t, i, self.row(t, i, cx), window, cx),
+                            // More is on its way: placeholder rows that breathe while the next
+                            // page loads (it starts on its own as the end of the list comes near).
+                            Slot::Waiting(n) => waiting_row(t, n),
+                        };
+                        let gap = if first + n > 0 { SLOT_GAP } else { 0. };
+                        let el = div().flex_none().pt(dp(gap)).child(el).into_any_element();
+                        // A section folding or unfolding: its rows shrink or grow as they fade.
+                        match section
+                            .filter(|_| !matches!(slot, Slot::Section(_)))
+                            .and_then(|s| Some((s, self.fold_moving(s.fold_key())?)))
+                        {
+                            Some((s, fold)) => super::sidebar::folding_row(
+                                el,
+                                ("list-fold-row", fold * 100_000 + first + n),
+                                !self.folded(s),
+                                slot.height(row_h) + gap,
+                            ),
+                            None => el,
+                        }
+                    }))
+                    .child(div().flex_none().h(dp(below))),
+            );
         div()
             .relative()
             .flex()
@@ -2186,7 +2204,7 @@ impl RowText {
 }
 const HEADER_H: f32 = 14. + 12. + 6.;
 const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
-const SLOT_GAP: f32 = 2.;
+pub(super) const SLOT_GAP: f32 = 2.;
 /// How far below a pinned heading the rows fade out.
 const PINNED_FADE: f32 = 24.;
 /// How far past the visible rows they are built, so a fast scroll never shows a gap.
@@ -2405,7 +2423,7 @@ pub(super) fn reveal_scroll(top: f32, bottom: f32, scroll: f32, height: f32) -> 
 
 /// An id for a thread's row that stays with the thread when rows move, made without
 /// building a string each frame.
-fn row_id(mail: &Mail, account: &str) -> usize {
+pub(super) fn row_id(mail: &Mail, account: &str) -> usize {
     use std::hash::{Hash, Hasher};
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     match &mail.id {

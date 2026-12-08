@@ -160,6 +160,8 @@ impl Nimbra {
         }
         // A row chosen: a thread asked for earlier does not take over when it is listed.
         self.open_when_listed = None;
+        // A row open on its swipe buttons shuts.
+        self.close_swipe(cx);
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
             self.picked.clear();
             self.open(i);
