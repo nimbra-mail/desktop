@@ -1133,8 +1133,14 @@ impl Render for SettingsWindow {
                 }
             }))
             .child(div().absolute().track_focus(&self.record_focus))
-            // Escape goes back from a page, as its back link does.
-            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.page_back(cx)))
+            // Escape goes back from a page, as its back link does, and closes the window
+            // from a section, as ⌘W does.
+            .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                if !this.page_back(cx) {
+                    // After this key press is handled: the window is busy dispatching it.
+                    window.defer(cx, |window, _| window.remove_window());
+                }
+            }))
             .relative()
             .flex()
             .size_full()
@@ -1239,7 +1245,9 @@ impl Render for SettingsWindow {
                                         .child(icon("back", 14., t.text2))
                                         .child(back)
                                         .stop_text(back_stop, &t)
-                                        .on_click(cx.listener(|this, _, _, cx| this.page_back(cx))),
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.page_back(cx);
+                                        })),
                                 )
                             })
                             .when(tab != Tab::About, |d| {
@@ -1856,10 +1864,19 @@ impl SettingsWindow {
 
     /// Back from a page under a section (its back link, or Escape): from Blocked senders
     /// to Privacy & Security, and a step back through Add account.
-    fn page_back(&mut self, cx: &mut Context<Self>) {
+    /// False when no page was open: a section is shown already.
+    fn page_back(&mut self, cx: &mut Context<Self>) -> bool {
+        let adding = self
+            .owner
+            .read(cx)
+            .account_sheet
+            .as_ref()
+            .is_some_and(|sheet| sheet.in_settings);
+        let on_page = self.blocked_page || adding;
         self.blocked_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
+        on_page
     }
 
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **Esc closes Settings.** In the Settings window, Esc goes back from a page (Blocked senders, adding an account) as before, and closes the window from a section, as ⌘W does.
+
 ## [0.1.44] - 2026-12-08
 
 ### Changed
