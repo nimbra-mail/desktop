@@ -3493,12 +3493,6 @@ impl SettingsWindow {
                 .when(alias.gmail_default, |d| {
                     d.child(meta("New messages start from it, as in Gmail.", t.text3))
                 })
-                .when(unaligned, |d| {
-                    d.child(meta(
-                        "Gmail sends it from its own servers, so some recipients may treat it as spam. In Gmail, send it through its own SMTP server, or add Gmail to its domain’s SPF and DKIM.",
-                        t.amber,
-                    ))
-                })
                 .into_any_element();
             let control = match alias.source {
                 // Listed by Gmail. Its pill says how its mail goes when Gmail hands it to
@@ -3530,7 +3524,23 @@ impl SettingsWindow {
                         .into_any_element()
                 }
             };
-            rows.push(row_with(t, label, "", control));
+            let line = row_with(t, label, "", control);
+            // Its mail may be treated as spam: a callout across the row, under it.
+            rows.push(if unaligned {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(line)
+                    .child(div().px(dp(16.)).pb(dp(12.)).child(crate::ui::callout(
+                        t,
+                        t.amber,
+                        "Gmail sends it from its own servers, so some recipients may treat it as spam. In Gmail, send it through its own SMTP server, or add Gmail to its domain’s SPF and DKIM.",
+                        None,
+                    )))
+                    .into_any_element()
+            } else {
+                line
+            });
         }
         if gmail {
             rows.push(row(

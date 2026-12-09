@@ -614,6 +614,38 @@ impl LoadingLine {
     }
 }
 
+/// A soft box in `tone` with an alert icon, the message and `after` at its end: the
+/// error callout's look, still, for a warning that stays (an alias's mail that may be
+/// treated as spam, in amber).
+pub fn callout(
+    t: &crate::theme::Theme,
+    tone: gpui::Hsla,
+    message: impl Into<SharedString>,
+    after: Option<gpui::AnyElement>,
+) -> gpui::Div {
+    div()
+        .flex()
+        .items_start()
+        .gap(dp(10.))
+        .px(dp(12.))
+        .py(dp(10.))
+        .rounded(dp(10.))
+        .bg(tone.opacity(0.1))
+        .border_1()
+        .border_color(tone.opacity(0.3))
+        .child(div().pt(dp(1.)).child(icon("alert", 15., tone)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(dp(0.))
+                .text_size(dp(12.5))
+                .line_height(dp(18.))
+                .text_color(t.text)
+                .child(message.into()),
+        )
+        .children(after)
+}
+
 /// What went wrong, in a soft rose box with an alert icon (the Add account sheet, Settings ›
 /// Privacy & Security › Contacts). It opens over a moment (its height and opacity) so what
 /// holds it grows smoothly instead of jumping. `after`, if any, sits at its end (a link).
@@ -622,27 +654,7 @@ pub fn error_callout(
     error: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    let callout = div()
-        .flex()
-        .items_start()
-        .gap(dp(10.))
-        .px(dp(12.))
-        .py(dp(10.))
-        .rounded(dp(10.))
-        .bg(t.rose.opacity(0.1))
-        .border_1()
-        .border_color(t.rose.opacity(0.3))
-        .child(div().pt(dp(1.)).child(icon("alert", 15., t.rose)))
-        .child(
-            div()
-                .flex_1()
-                .min_w(dp(0.))
-                .text_size(dp(12.5))
-                .line_height(dp(18.))
-                .text_color(t.text)
-                .child(error.clone()),
-        )
-        .children(after);
+    let callout = callout(t, t.rose, error.clone(), after);
     if crate::system::reduces_motion() {
         return callout.into_any_element();
     }
