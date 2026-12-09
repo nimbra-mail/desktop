@@ -1,6 +1,7 @@
 //! The reading pane: a thread and its messages, their headers and attachments, the original
 //! HTML view beside the native one, printing and unsubscribing.
 
+use super::selection::BLOCK_IDS;
 use super::*;
 use crate::print;
 
@@ -185,6 +186,75 @@ pub(super) fn file_look(name: &str, mime: &str) -> (&'static str, (u32, u32)) {
         _ if mime.contains("zip") || mime.contains("compressed") => ARCHIVE,
         _ => OTHER,
     }
+}
+
+/// The most of a message's text the reader lays out before "Show the whole message".
+pub(super) const SHOWN_CHARS: usize = 200_000;
+
+/// The start of a message too long to show at once: its first `SHOWN_CHARS` of text, cut
+/// at the end of a line (inside a paragraph when one alone is that long, as a log sent as
+/// text is). `None` when it is shown whole.
+fn shown_start(blocks: &[Block]) -> Option<Vec<Block>> {
+    let mut room = SHOWN_CHARS;
+    for (i, block) in blocks.iter().enumerate() {
+        if block.text.len() <= room {
+            room -= block.text.len();
+            continue;
+        }
+        let mut start = blocks[..i].to_vec();
+        // The last whole line that fits, or the room itself when its first line is longer.
+        let cut = block.text.floor_char_boundary(room);
+        let cut = block.text[..cut]
+            .rfind('\n')
+            .filter(|&n| n > 0)
+            .unwrap_or(cut);
+        if cut > 0 {
+            start.push(Block {
+                text: block.text[..cut].to_string(),
+                spans: block
+                    .spans
+                    .iter()
+                    .filter(|span| span.range.end <= cut)
+                    .cloned()
+                    .collect(),
+                ..block.clone()
+            });
+        }
+        return Some(start);
+    }
+    None
+}
+
+/// Under the start of a long message: that the rest is left out, with a button to show it.
+fn clipped_note(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    show: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    card(t)
+        .flex()
+        .items_center()
+        .gap(dp(10.))
+        .pl(dp(12.))
+        .pr(dp(6.))
+        .py(dp(6.))
+        .text_size(dp(13.))
+        .line_height(dp(18.))
+        .child(icon("file-text", 16., t.text3))
+        .child(
+            div()
+                .flex_1()
+                .min_w(dp(0.))
+                .text_color(t.text3)
+                .child("This message is long, so the rest of it isn't shown."),
+        )
+        .child(
+            button(t, ButtonKind::Secondary, "Show the whole message", None)
+                .id(id)
+                .flex_none()
+                .press_soft()
+                .on_click(show),
+        )
 }
 
 /// The strip over an email whose remote images are held back (always in the reader view; in
@@ -1514,7 +1584,7 @@ impl Nimbra {
         };
         let star = if starred { "Remove star" } else { "Star" };
         d.child(
-            icon_button(t, "star")
+            icon_button(t, if starred { "star-fill" } else { "star" })
                 .id("star")
                 .press(t)
                 .tooltip(tip(t.dark, star, crate::shortcuts::label("toggle-star")))
@@ -1542,7 +1612,7 @@ impl Nimbra {
             )
         })
         .child(
-            icon_button(t, "folder")
+            icon_button(t, "folder-input")
                 .id("move-to")
                 .relative()
                 .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
@@ -3654,18 +3724,36 @@ impl Nimbra {
                 (own, has.then_some(old), 0.)
             }
             None => {
+                // A long message (a log sent as text) shows its start, and the rest on asking.
+                let start = (!self.whole_shown.contains(&key))
+                    .then(|| shown_start(blocks))
+                    .flatten();
+                let show_whole = start.is_some().then(|| {
+                    let key = key.clone();
+                    cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
+                        this.whole_shown.insert(key.clone());
+                        cx.notify();
+                    })
+                });
                 let mut body = |blocks, base| {
                     let account = self.account_of(m);
                     self.message_body(t, blocks, base, conv.selectable, account, cx)
                         .pl(dp(40.))
                 };
+                if let (Some(start), Some(show_whole)) = (start, show_whole) {
+                    return body(&start, index * BLOCK_IDS).child(clipped_note(
+                        t,
+                        ("show-whole", index),
+                        show_whole,
+                    ));
+                }
                 match crate::quoted::history_block(blocks) {
                     Some(cut) => (
-                        body(&blocks[..cut], index * 1000),
-                        Some(shown.then(|| body(&blocks[cut..], index * 1000 + cut))),
+                        body(&blocks[..cut], index * BLOCK_IDS),
+                        Some(shown.then(|| body(&blocks[cut..], index * BLOCK_IDS + cut))),
                         40.,
                     ),
-                    None => (body(blocks, index * 1000), None, 40.),
+                    None => (body(blocks, index * BLOCK_IDS), None, 40.),
                 }
             }
         };
@@ -4702,6 +4790,43 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_message_is_shown_whole() {
+        let blocks = rich::from_text(vec!["Hi.".into(), "See you then.".into()]);
+        assert!(shown_start(&blocks).is_none());
+        let exactly = rich::from_text(vec!["a".repeat(SHOWN_CHARS)]);
+        assert!(shown_start(&exactly).is_none());
+    }
+
+    #[test]
+    fn a_long_log_shows_its_start_up_to_a_whole_line() {
+        // One paragraph of many lines, as a server's log is: cut at a line's end.
+        let line = format!("{}\n", "x".repeat(99));
+        let log = line.repeat(SHOWN_CHARS / 100 + 50);
+        let blocks = rich::from_text(vec!["Report:".into(), log.trim_end().to_string()]);
+        let start = shown_start(&blocks).unwrap();
+        assert_eq!(start.len(), 2);
+        assert_eq!(start[0], blocks[0]);
+        let kept = &start[1].text;
+        assert!(blocks[1].text.starts_with(kept.as_str()));
+        assert!(kept.ends_with('x'));
+        assert!("Report:".len() + kept.len() <= SHOWN_CHARS);
+        assert!(kept.len() > SHOWN_CHARS - 200);
+    }
+
+    #[test]
+    fn a_long_message_of_many_paragraphs_stops_before_the_one_past_the_room() {
+        let paragraph = "y".repeat(999);
+        let blocks = rich::from_text(vec![paragraph; SHOWN_CHARS / 999 + 10]);
+        let start = shown_start(&blocks).unwrap();
+        assert!(start.len() < blocks.len());
+        assert!(start.iter().map(|b| b.text.len()).sum::<usize>() <= SHOWN_CHARS);
+        // A link cut by the end of what is shown is left out, not cut short.
+        let text = format!("{} https://example.com/a", "z".repeat(SHOWN_CHARS - 10));
+        let start = shown_start(&rich::from_text(vec![text])).unwrap();
+        assert!(start[0].spans.is_empty());
+    }
 
     #[test]
     fn a_conversation_says_what_it_sets_aside() {

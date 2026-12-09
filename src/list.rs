@@ -412,7 +412,7 @@ impl Nimbra {
                                 )
                             })
                             .child(
-                                action("bulk-move", "folder", "Move to")
+                                action("bulk-move", "folder-input", "Move to")
                                     .relative()
                                     .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -1327,7 +1327,7 @@ impl Nimbra {
                             )
                             .child(
                                 segment(
-                                    "mail",
+                                    "mail-dot",
                                     "Unread",
                                     Some((&unread_text, t.faint)),
                                     self.unread_only,

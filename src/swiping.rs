@@ -202,7 +202,7 @@ impl Nimbra {
                 },
                 SwipeAction::Read => Button {
                     action,
-                    icon: "mail",
+                    icon: if mail.unread { "mail-open" } else { "mail-dot" },
                     label: if mail.unread { "Read" } else { "Unread" },
                     name: if mail.unread {
                         "Mark as read"
@@ -214,7 +214,7 @@ impl Nimbra {
                 },
                 SwipeAction::Star => Button {
                     action,
-                    icon: "star",
+                    icon: if mail.starred { "star-minus" } else { "star" },
                     label: if mail.starred { "Unstar" } else { "Star" },
                     name: if mail.starred { "Remove star" } else { "Star" },
                     shortcut: "toggle-star",

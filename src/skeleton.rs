@@ -108,7 +108,7 @@ impl Nimbra {
         let (strong, soft) = inks(t);
         // All and Unread as the list draws them (`list`): an icon and a word each, All on
         // the active look; Unread without its count, not known yet.
-        let options = [("inbox", "All", 58.), ("mail", "Unread", 86.)];
+        let options = [("inbox", "All", 58.), ("mail-dot", "Unread", 86.)];
         let switch_w = options.iter().map(|(_, _, w)| w).sum::<f32>() + 2.;
         let width = self.list_w();
         let room = width - 1. - LIST_LEFT - LIST_RIGHT;
@@ -303,7 +303,9 @@ impl Nimbra {
                 t, "forward", "Forward", worded,
             ))
             .child(div().flex_1())
-            .children(["star", "tag", "folder", "trash", "more"].map(|name| icon_button(t, name)))
+            .children(
+                ["star", "tag", "folder-input", "trash", "more"].map(|name| icon_button(t, name)),
+            )
             .when(worded, |d| {
                 d.child(super::reading::toolbar_rule(t, 7., 7.))
                     .children(["up", "down"].map(|name| icon_button(t, name)))

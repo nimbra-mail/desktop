@@ -518,7 +518,7 @@ impl Render for MessageWindow {
             .child(div().flex_1())
             // Where it goes and what it is, as in the main window's toolbar.
             .child(
-                icon_button(&t, "star")
+                icon_button(&t, if m.starred { "star-fill" } else { "star" })
                     .id("message-window-star")
                     .press(&t)
                     .tooltip(tip(t.dark, "Star", crate::shortcuts::label("toggle-star")))
@@ -542,7 +542,7 @@ impl Render for MessageWindow {
                 )
             })
             .child(
-                icon_button(&t, "folder")
+                icon_button(&t, "folder-input")
                     .id("message-window-move")
                     .relative()
                     .child(menus::anchor_for(&anchors, Menu::MoveTo))

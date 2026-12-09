@@ -58,7 +58,7 @@ pub(super) struct PaletteRow {
 const COMMANDS: &[(&str, &str, bool)] = &[
     ("mark-done", "done", true),
     ("snooze", "clock", true),
-    ("move-to", "folder", true),
+    ("move-to", "folder-input", true),
     ("label", "tag", true),
     ("reply", "reply", true),
     ("reply-all", "reply-all", true),
@@ -638,7 +638,11 @@ impl Nimbra {
                             .py(dp(16.))
                             .border_b_1()
                             .border_color(t.border)
-                            .child(icon(if moving { "folder" } else { "search" }, 18., t.text3))
+                            .child(icon(
+                                if moving { "folder-input" } else { "search" },
+                                18.,
+                                t.text3,
+                            ))
                             .when(moving, |d| {
                                 d.child(
                                     div()

@@ -7,7 +7,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MoreAction {
     ToggleOriginal,
-    MarkUnread,
+    /// Mark as read or unread, whichever the thread is not (`toggle_unread`).
+    ToggleRead,
     /// The whole conversation (a single message with its full headers).
     Print,
     PrintMessage,
@@ -35,15 +36,15 @@ impl RowAction {
     /// Icon and label for the menu.
     pub(super) fn label(self) -> (&'static str, &'static str) {
         match self {
-            RowAction::MarkRead => ("mail", "Mark as read"),
-            RowAction::MarkUnread => ("mail", "Mark as unread"),
+            RowAction::MarkRead => ("mail-open", "Mark as read"),
+            RowAction::MarkUnread => ("mail-dot", "Mark as unread"),
             RowAction::Star => ("star", "Star"),
-            RowAction::Unstar => ("star", "Remove star"),
+            RowAction::Unstar => ("star-minus", "Remove star"),
             RowAction::Done => ("done", "Mark done"),
             RowAction::MoveToInbox => ("inbox", "Move to inbox"),
             RowAction::Trash => ("trash", "Move to trash"),
             RowAction::DeleteForever => ("trash", "Delete permanently"),
-            RowAction::ReportSpam => ("bell", "Report spam"),
+            RowAction::ReportSpam => ("ban", "Report spam"),
             RowAction::OpenInGmail => ("link", "Open in Gmail"),
         }
     }
@@ -1983,13 +1984,9 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let unread = self.targets().iter().all(|i| self.mails[*i].unread);
-            let mut items = vec![if unread {
-                (MoreAction::MarkUnread, "mail", "Mark as read".into())
-            } else {
-                (MoreAction::MarkUnread, "inbox", "Mark as unread".into())
-            }];
+            let mut items = vec![read_item(unread)];
             if !demo && self.mailbox.base() != View::Spam {
-                items.push((MoreAction::Spam, "bell", "Report spam".into()));
+                items.push((MoreAction::Spam, "ban", "Report spam".into()));
             }
             return items;
         }
@@ -2006,7 +2003,10 @@ impl Nimbra {
             };
             items.push((MoreAction::ToggleOriginal, "eye", label.into()));
         }
-        items.push((MoreAction::MarkUnread, "inbox", "Mark as unread".into()));
+        // As the thread is now: read on opening, or still unread (Settings › Mark as read).
+        items.push(read_item(
+            self.mails.get(self.selected).is_some_and(|m| m.unread),
+        ));
         // A conversation prints whole or only the message being read; a lone message just
         // prints.
         let conversation = self
@@ -2017,7 +2017,7 @@ impl Nimbra {
             items.push((MoreAction::Print, "printer", "Print conversation…".into()));
             items.push((
                 MoreAction::PrintMessage,
-                "file",
+                "printer",
                 "Print this message…".into(),
             ));
         } else {
@@ -2027,13 +2027,13 @@ impl Nimbra {
             if self.gmail_at(self.selected) {
                 items.push((MoreAction::OpenInGmail, "link", "Open in Gmail".into()));
             }
-            items.push((MoreAction::Spam, "bell", "Report spam".into()));
+            items.push((MoreAction::Spam, "ban", "Report spam".into()));
             let block = if self.sender_blocked(self.selected) {
                 "Unblock sender"
             } else {
                 "Block sender"
             };
-            items.push((MoreAction::Block, "ban", block.into()));
+            items.push((MoreAction::Block, "user-round-x", block.into()));
         }
         items
     }
@@ -2112,8 +2112,7 @@ impl Nimbra {
             }
             (Menu::More, index) => match self.more_actions.get(index).copied() {
                 Some(MoreAction::ToggleOriginal) => self.toggle_original(cx),
-                Some(MoreAction::MarkUnread) if self.picked.len() >= 2 => self.toggle_unread(cx),
-                Some(MoreAction::MarkUnread) => self.mark_unread(cx),
+                Some(MoreAction::ToggleRead) => self.toggle_unread(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
                 }
@@ -2664,6 +2663,15 @@ impl Nimbra {
                     ))
             }
         })
+    }
+}
+
+/// The ⋯ menu's read item: Mark as read for unread mail, else Mark as unread.
+fn read_item(unread: bool) -> (MoreAction, &'static str, SharedString) {
+    if unread {
+        (MoreAction::ToggleRead, "mail-open", "Mark as read".into())
+    } else {
+        (MoreAction::ToggleRead, "mail-dot", "Mark as unread".into())
     }
 }
 

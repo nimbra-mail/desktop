@@ -11,13 +11,18 @@ use super::*;
 /// The open email's subject, over all of its messages.
 pub(super) const SUBJECT: usize = usize::MAX;
 
-/// Ids of the latest message's blocks start at 0; an earlier message's at (k + 1) * 1000.
-/// On screen the latest comes last, and the subject (`SUBJECT`) first.
+/// How far apart two messages' block ids are: ids of the latest message's blocks start at
+/// 0, an earlier message's at (k + 1) * `BLOCK_IDS`. Room for any message's blocks (a long
+/// plain-text one has one per paragraph).
+pub(super) const BLOCK_IDS: usize = 1 << 32;
+
+/// Where block `block` is on screen: the subject (`SUBJECT`) first, then the earlier
+/// messages, and the latest last.
 fn order(block: usize) -> usize {
     if block == SUBJECT {
         0
-    } else if block < 1000 {
-        1_000_000 + block
+    } else if block < BLOCK_IDS {
+        usize::MAX / 2 + block
     } else {
         block
     }
@@ -394,7 +399,7 @@ impl Nimbra {
         let mut blocks: Vec<(usize, &str)> = vec![(SUBJECT, subject.as_ref())];
         for (k, earlier) in mail.earlier.iter().enumerate() {
             for (i, block) in earlier.blocks.iter().enumerate() {
-                blocks.push(((k + 1) * 1000 + i, block.text.as_str()));
+                blocks.push(((k + 1) * BLOCK_IDS + i, block.text.as_str()));
             }
         }
         for (i, block) in self.latest_blocks(mail).iter().enumerate() {
@@ -454,7 +459,7 @@ mod tests {
         };
         assert_eq!(selection.in_block(SUBJECT, 10), Some(2..10));
         // An earlier message sits between them, whole.
-        assert_eq!(selection.in_block(1000, 8), Some(0..8));
+        assert_eq!(selection.in_block(BLOCK_IDS, 8), Some(0..8));
         assert_eq!(selection.in_block(0, 20), Some(0..5));
     }
 
@@ -468,17 +473,17 @@ mod tests {
                 offset: 3,
             },
             head: Point {
-                block: 1002,
+                block: BLOCK_IDS + 2,
                 offset: 4,
             },
             dragging: false,
         };
-        assert_eq!(selection.in_block(1002, 10), Some(4..10));
-        assert_eq!(selection.in_block(1003, 8), Some(0..8));
+        assert_eq!(selection.in_block(BLOCK_IDS + 2, 10), Some(4..10));
+        assert_eq!(selection.in_block(BLOCK_IDS + 3, 8), Some(0..8));
         assert_eq!(selection.in_block(0, 5), Some(0..5));
         assert_eq!(selection.in_block(1, 9), Some(0..3));
         assert_eq!(selection.in_block(2, 9), None);
-        assert_eq!(selection.in_block(1001, 9), None);
+        assert_eq!(selection.in_block(BLOCK_IDS + 1, 9), None);
     }
 
     #[test]

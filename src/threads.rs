@@ -839,13 +839,7 @@ impl Nimbra {
         row
     }
 
-    /// `U`, or "Mark as unread" in a menu: the open thread goes back to unread.
-    pub(super) fn mark_unread(&mut self, cx: &mut Context<Self>) {
-        self.menu = None;
-        self.set_unread(self.selected, true, cx);
-    }
-
-    /// The toolbar button and `U`: flips the open thread between unread and read.
+    /// `U` and the ⋯ menu: flips the open thread between unread and read.
     pub(super) fn toggle_unread(&mut self, cx: &mut Context<Self>) {
         if self.in_scheduled() {
             return;

@@ -1203,7 +1203,7 @@ impl Nimbra {
                 d.child(
                     nav(
                         t,
-                        "mail",
+                        "inbox",
                         "All inboxes",
                         Some(all_unread).filter(|n| *n > 0).map(|n| n.to_string()),
                         self.mailbox.is_every(),
