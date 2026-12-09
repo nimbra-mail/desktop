@@ -5011,6 +5011,7 @@ mod tests {
             oauth: None,
             aliases: Vec::new(),
             jmap: None,
+            own: Default::default(),
         };
         for (address, name) in aliases {
             account.add_alias(address, name).unwrap();

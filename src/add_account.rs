@@ -832,6 +832,7 @@ impl Nimbra {
                     oauth,
                     aliases: Vec::new(),
                     jmap: None,
+                    own: Default::default(),
                 });
                 self.start_first_sync(&id, cx);
             }
@@ -983,6 +984,7 @@ impl Nimbra {
                     oauth: None,
                     aliases: Vec::new(),
                     jmap: Some(server),
+                    own: Default::default(),
                 };
                 self.settings.accounts.push(account.clone());
                 self.start_first_sync(&id, cx);
@@ -3176,6 +3178,7 @@ mod tests {
             oauth: None,
             aliases: Vec::new(),
             jmap: None,
+            own: Default::default(),
         };
         let accounts = [
             // An old install's first account, Gmail's, has no id of its own.

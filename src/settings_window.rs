@@ -3151,6 +3151,26 @@ impl SettingsWindow {
         groups
     }
 
+    /// Adds the signature Gmail keeps for `address` to `account` (`import_gmail_signature`)
+    /// and shows it in the editor above, to look over.
+    fn import_gmail_signature(
+        &mut self,
+        account: &str,
+        address: &str,
+        html: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut made = None;
+        self.set(cx, |n| {
+            made = n.settings.import_gmail_signature(account, address, html);
+        });
+        if let Some(id) = made {
+            self.sig_pick = Some(SigPick::Signature(id));
+            self.sig_source = None;
+        }
+        cx.notify();
+    }
+
     /// Settings › Composing › Signatures by address: for each alias of the account whose
     /// signatures are shown, the one its mail starts with (its account's default, none or
     /// one of them), and its Gmail signature to use when Gmail has one not imported yet.
@@ -3174,6 +3194,28 @@ impl SettingsWindow {
             .map(|s| (s.id.clone(), s.name.clone()))
             .collect();
         let mut rows = Vec::new();
+        // The account's own address: its signature is the account's default (the chips
+        // above), so only Gmail's is offered here, while there is one to add.
+        if !account.own.gmail_signature.is_empty()
+            && !n
+                .settings
+                .has_signature_html(&account_id, &account.own.gmail_signature)
+        {
+            let (id, address) = (account_id.clone(), account.email.clone());
+            let html = account.own.gmail_signature.clone();
+            rows.push(row(
+                t,
+                &account.email,
+                "Gmail has a signature for this address. Use it as the account’s default.",
+                button(t, ButtonKind::Secondary, "Use Gmail’s", None)
+                    .id("own-sig-gmail")
+                    .stop(self.stops.get("own-sig-gmail", cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.import_gmail_signature(&id, &address, &html, cx)
+                    })),
+            ));
+        }
         for (i, alias) in account.aliases.iter().enumerate() {
             let n = self.owner.read(cx);
             let selected = match n
@@ -3226,18 +3268,7 @@ impl SettingsWindow {
                         "",
                     ))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let (account, address, html) =
-                            (account.clone(), address.clone(), html.clone());
-                        let mut made = None;
-                        this.set(cx, |n| {
-                            made = n.settings.import_gmail_signature(&account, &address, &html);
-                        });
-                        // Shown in the editor above, to look over.
-                        if let Some(id) = made {
-                            this.sig_pick = Some(SigPick::Signature(id));
-                            this.sig_source = None;
-                        }
-                        cx.notify();
+                        this.import_gmail_signature(&account, &address, &html, cx)
                     }))
             });
             rows.push(row(
@@ -3430,6 +3461,15 @@ impl SettingsWindow {
                     .child(self.stops.reveal_for(&focus)),
             ));
         }
+        // Gmail's reply-to address for the account's own address.
+        if !account.own.reply_to.is_empty() {
+            rows.push(row(
+                t,
+                &account.email,
+                &format!("Replies go to {}", account.own.reply_to),
+                pill(t, "From Gmail", t.violet),
+            ));
+        }
         for (i, alias) in account.aliases.iter().enumerate() {
             // What Gmail says of it: where replies go, whether new mail starts from it, and
             // when its mail may fail DMARC (`AccountRef::sent_unaligned`).
@@ -3461,23 +3501,18 @@ impl SettingsWindow {
                 })
                 .into_any_element();
             let control = match alias.source {
+                // Listed by Gmail. Its pill says how its mail goes when Gmail hands it to
+                // another SMTP server; sent by Gmail itself, it is just "From Gmail".
                 crate::settings::AliasSource::Gmail => {
-                    let via = if alias.relay.is_empty() {
-                        "Via Gmail".to_string()
+                    if alias.relay.is_empty() {
+                        pill(t, "From Gmail", if unaligned { t.amber } else { t.violet })
+                            .into_any_element()
                     } else {
-                        format!("Via {}", alias.relay)
-                    };
-                    div()
-                        .flex()
-                        .flex_none()
-                        .gap(dp(6.))
-                        .child(pill(t, "From Gmail", t.violet))
-                        .child(
-                            pill(t, &via, if unaligned { t.amber } else { t.violet })
-                                .max_w(dp(200.))
-                                .overflow_hidden(),
-                        )
-                        .into_any_element()
+                        pill(t, &format!("Via {}", alias.relay), t.violet)
+                            .max_w(dp(220.))
+                            .overflow_hidden()
+                            .into_any_element()
+                    }
                 }
                 crate::settings::AliasSource::Jmap => {
                     pill(t, &format!("From {server_name}"), t.violet).into_any_element()
@@ -6622,6 +6657,7 @@ mod provider_tests {
             oauth: oauth.map(str::to_string),
             aliases: Vec::new(),
             jmap: None,
+            own: Default::default(),
         }
     }
 

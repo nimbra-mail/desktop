@@ -802,6 +802,7 @@ impl Nimbra {
                     oauth: None,
                     aliases: Vec::new(),
                     jmap: None,
+                    own: Default::default(),
                 });
                 self.start_first_sync(&id, cx);
             }
