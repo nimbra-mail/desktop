@@ -359,6 +359,9 @@ struct Source {
     fallback_all: Vec<String>,
     /// The account the message is in (All inboxes): the reply goes out from it.
     account: Option<String>,
+    /// The conversation it is in, marked done once the answer is sent when Settings says
+    /// so (`done_after_answer`).
+    thread: Option<String>,
 }
 
 impl Source {
@@ -373,6 +376,7 @@ impl Source {
             fallback_to: mail.reply.as_ref().map(|(address, _)| address.clone()),
             fallback_all: mail.reply_all.clone(),
             account: mail.account.clone(),
+            thread: mail.id.clone(),
         }
     }
 
@@ -395,6 +399,7 @@ impl Source {
             fallback_to: None,
             fallback_all: Vec::new(),
             account: mail.account.clone(),
+            thread: mail.id.clone(),
         }
     }
 }

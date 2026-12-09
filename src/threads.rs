@@ -1013,6 +1013,45 @@ impl Nimbra {
         true
     }
 
+    /// A reply to, or forward of, a listed conversation was sent and Settings › Composing
+    /// marks it done (`done_after_answer`): in the inbox it leaves the list, as with `E`;
+    /// elsewhere it is archived and stays listed. One no longer in the inbox, or not listed
+    /// here, is left as it is.
+    pub(super) fn done_after_answer(
+        &mut self,
+        account: &str,
+        thread: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = self.account_id.clone();
+        let Some(index) = self.mails.iter().enumerate().position(|(i, m)| {
+            !self.done.get(i).copied().unwrap_or(false)
+                && m.id.as_deref() == Some(thread)
+                && m.account.as_deref().unwrap_or(&shown) == account
+        }) else {
+            return;
+        };
+        let mail = &self.mails[index];
+        let in_inbox = mail.labels.iter().any(|l| l == "INBOX")
+            || (mail.labels.is_empty() && inbox_like(self.mailbox));
+        if !in_inbox {
+            return;
+        }
+        if inbox_like(self.mailbox.base()) {
+            let open = index == self.selected;
+            self.take_out_row(index, mail::Change::Archive);
+            self.sync(index, mail::Change::Archive, true, cx);
+            if open {
+                self.load_selected(cx);
+            }
+        } else {
+            self.recount(index, mail::Change::Archive);
+            self.mails[index].labels.retain(|l| l != "INBOX");
+            self.sync(index, mail::Change::Archive, false, cx);
+        }
+        cx.notify();
+    }
+
     /// Done in a mailbox that also lists what is done (All Mail, Starred, a label, search
     /// results, every account's mailboxes): each of `rows` still in its inbox is archived in
     /// its own account and stays listed here. True when any was; otherwise a notice says

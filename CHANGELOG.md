@@ -3,11 +3,10 @@
 ## [Unreleased]
 
 ### New
-
 - **A conversation opens on what is new.** Its unread messages show open where they are instead of folded, and leaving a conversation folds it back to how it first showed. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Mark done after replying or forwarding.** A new switch in Settings › Composing: once a reply or forward has been sent, the conversation it answers is marked done and leaves the inbox, as with E. Off by default, and an undone send leaves the conversation where it was.
 
 ### Fixed
-
 - **Key symbols line up in shortcut hints.** ⌘, ⌥, ⌃ and the other key symbols in tooltips, on the Send and Send later buttons and in the shortcuts window came from a fallback font, smaller than the letters and below their line. They are now drawn as icons the letters' height. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.47] - 2026-12-09

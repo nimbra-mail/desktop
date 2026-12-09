@@ -3082,7 +3082,11 @@ impl SettingsWindow {
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (undo, quote) = (n.settings.undo_send, n.settings.quote_replies);
+        let (undo, quote, done) = (
+            n.settings.undo_send,
+            n.settings.quote_replies,
+            n.settings.done_after_answer,
+        );
         let undo_row = row(
             t,
             "Undo send",
@@ -3112,7 +3116,16 @@ impl SettingsWindow {
             cx,
             |n| n.settings.quote_replies = !n.settings.quote_replies,
         );
-        let mut rows = vec![undo_row, quote_row];
+        let done_row = self.toggle(
+            t,
+            "done-after-answer",
+            "Mark done after replying or forwarding",
+            "Once it has been sent, the conversation leaves the inbox, as with Done.",
+            done,
+            cx,
+            |n| n.settings.done_after_answer = !n.settings.done_after_answer,
+        );
+        let mut rows = vec![undo_row, quote_row, done_row];
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
         if n.settings.accounts.len() >= 2

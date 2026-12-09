@@ -370,8 +370,10 @@ impl Nimbra {
         let error = match result {
             Ok(()) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                let mut answered = None;
                 if let Some(at) = parked {
                     let (_, composer) = self.parked.remove(at);
+                    answered = composer.answers.clone();
                     // Sent from a draft: it is out of Drafts, as is its count.
                     if composer.draft_id.is_some()
                         && let Some(id) = composer.listed_as.clone()
@@ -393,6 +395,12 @@ impl Nimbra {
                     None => {
                         self.notice = Some(format!("Sent “{subject}”, which was waiting.").into())
                     }
+                }
+                // Settings › Composing: the conversation it answers is done now.
+                if self.settings.done_after_answer
+                    && let Some((account, thread)) = answered
+                {
+                    self.done_after_answer(&account, &thread, cx);
                 }
                 if matches!(self.mailbox.base(), View::Sent | View::Drafts) {
                     self.refresh(cx);

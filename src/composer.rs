@@ -89,6 +89,9 @@ pub(super) struct Composer {
     pub(super) subject: Entity<TextInput>,
     pub(super) lines: Vec<Entity<TextInput>>,
     pub(super) reply: Option<mail::ReplyTo>,
+    /// The conversation a reply or forward answers, by account then thread id: marked done
+    /// once it is sent when Settings › Composing says so.
+    pub(super) answers: Option<(String, String)>,
     /// A reply's own account and its thread there, once From changed: a reply written from
     /// another account has no thread in it (only its reply headers), and has it again when
     /// From changes back.
@@ -636,6 +639,7 @@ impl Nimbra {
             subject,
             lines: vec![line],
             reply: None,
+            answers: None,
             reply_home: None,
             full: false,
             position: None,
@@ -668,6 +672,13 @@ impl Nimbra {
         if kind != ComposeKind::New
             && let Some(source) = source
         {
+            composer.answers = source.thread.clone().map(|thread| {
+                let account = source
+                    .account
+                    .clone()
+                    .unwrap_or_else(|| self.account_id.clone());
+                (account, thread)
+            });
             use nimbra_core::composing::{self, Answer};
             // Who "me" is: every address of the account the message is in (in All inboxes,
             // not necessarily the one shown), its own and its aliases.
