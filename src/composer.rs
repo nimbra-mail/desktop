@@ -379,7 +379,6 @@ impl Composer {
             .filter(|_| self.rich)
     }
 
-    /// The message as it would be saved or sent.
     /// The thread its draft is in, as far as it knows: where a message sent from it
     /// elsewhere shows up.
     fn draft_thread(&self) -> Option<String> {
@@ -390,6 +389,7 @@ impl Composer {
             .filter(|t| !t.is_empty())
     }
 
+    /// The message as it would be saved or sent.
     pub(super) fn outgoing(&self, cx: &App) -> mail::Outgoing {
         let html = self.rich.then(|| match &self.quoted_html {
             Some(quote) => {
@@ -1987,9 +1987,6 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The draft in this row is being saved now (its composer open and saving, or closed
-    /// and its last edits on their way): the row is drawn dimmed and does not open until
-    /// the save is answered, as what it lists is about to change.
     /// Asks whether each open composer's draft is still in Drafts (one light request each,
     /// at most every `RECHECK_MS`): one sent or deleted elsewhere since says so, and what is
     /// written from then on is a new draft. A composer with unsaved edits finds out as it
@@ -2075,6 +2072,9 @@ impl Nimbra {
         })
     }
 
+    /// The draft in this row is being saved now (its composer open and saving, or closed
+    /// and its last edits on their way): the row is drawn dimmed and does not open until
+    /// the save is answered, as what it lists is about to change.
     pub(super) fn draft_saving(&self, mail: &Mail) -> bool {
         let Some(id) = mail.id.as_deref() else {
             return false;
