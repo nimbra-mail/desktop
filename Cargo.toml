@@ -7,7 +7,7 @@ edition = "2024"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "8d7984f2c125bd46b0a259ac6923324feaa9d300" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.47" }
 anyhow = "1.0.105"
 base64 = "0.22"
 chrono = "0.4.45"
@@ -36,7 +36,7 @@ url = "2.5.9"
 
 [dev-dependencies]
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "8d7984f2c125bd46b0a259ac6923324feaa9d300", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.47", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).
@@ -111,6 +111,7 @@ wry = "0.58"
 # Drop it once a gpui release includes the change.
 [patch.crates-io]
 gpui = { path = "third_party/gpui" }
-# imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted, from nimbra-core
-# (its vendor/imap-proto/NIMBRA.md). Drop it once the imap crate uses imap-proto 0.17.
-imap-proto = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.32" }
+# imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted and the PREVIEW
+# fetch attribute (RFC 8970) read, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep
+# its tag on nimbra-core's. Drop it once the imap crate uses an imap-proto that does both.
+imap-proto = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.47" }

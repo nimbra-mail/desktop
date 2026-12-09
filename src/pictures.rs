@@ -1360,11 +1360,11 @@ mod tests {
         let ids = |s: &[AvatarSourceSetting]| s.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
         assert_eq!(
             ids(&moved(&all, "website", 0)),
-            ["website", "apple", "business", "gravatar"]
+            ["website", "apple", "business", "gravatar", "google"]
         );
         assert_eq!(
             ids(&moved(&all, "business", 9)),
-            ["apple", "gravatar", "website", "business"]
+            ["apple", "gravatar", "website", "google", "business"]
         );
         assert_eq!(ids(&moved(&all, "nothing", 0)), ids(&all));
         let flipped = flipped(&all, "gravatar");
@@ -1403,7 +1403,7 @@ mod tests {
         assert!(!asks_unvouched(&all(false)));
         assert_eq!(
             Source::ALL.map(needs_pass),
-            [false, true, false, false],
+            [false, true, false, false, false],
             "Brand logos alone need a pass"
         );
         // An id this version does not know is never a source.

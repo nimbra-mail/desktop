@@ -5933,6 +5933,11 @@ fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static
             "Website Icons",
             "The icon of the sender's company website. That website sees your IP address.",
         ),
+        Source::Google => (
+            "Google Icons",
+            "The same icon as Google keeps it, for websites that turn apps away. Google \
+             sees the sender's domain and your IP address.",
+        ),
     }
 }
 
