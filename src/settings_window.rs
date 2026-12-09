@@ -16,6 +16,9 @@ use crate::theme::Colors;
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
+#[path = "settings_backup.rs"]
+mod settings_backup;
+
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
 /// The Default mail app row's control, in every state (the Make default button, the badge,
@@ -243,6 +246,10 @@ pub(super) struct SettingsWindow {
     diagnostics: Option<SharedString>,
     /// Diagnostics: what the last button did ("Copied"), or why it could not.
     diagnostics_note: Option<SharedString>,
+    /// Backup: what Export or Import did last, or why it could not.
+    backup_note: Option<SharedString>,
+    /// Backup: a file read and checked, waiting for the dialog's Replace.
+    confirm_import: Option<settings_backup::Import>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -468,6 +475,8 @@ impl SettingsWindow {
             blocked_reading: false,
             diagnostics: None,
             diagnostics_note: None,
+            backup_note: None,
+            confirm_import: None,
             blocked_page: false,
             _activation: None,
             _subscriptions: subscriptions,
@@ -1097,7 +1106,8 @@ impl Render for SettingsWindow {
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
-            .or_else(|| self.reset_shortcuts_dialog(&t, cx));
+            .or_else(|| self.reset_shortcuts_dialog(&t, cx))
+            .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
         div()
@@ -1742,7 +1752,11 @@ impl SettingsWindow {
             rows.insert(0, self.mail_app_row(t, cx));
         }
         // Swipe Actions (`swipe_settings.rs`).
-        vec![group(t, None, rows), self.swipe_settings(t, cx)]
+        vec![
+            group(t, None, rows),
+            self.swipe_settings(t, cx),
+            self.backup_settings(t, cx),
+        ]
     }
 
     /// Settings › General › Save attachments to: Downloads (0), a folder picked in the
@@ -1923,6 +1937,7 @@ impl SettingsWindow {
         self.confirm_remove.is_some()
             || self.confirm_delete.is_some()
             || self.confirm_reset_shortcuts
+            || self.confirm_import.is_some()
     }
 
     /// A section from the keyboard (⌘1-9 or Ctrl+1-9), the sections keeping the focus.
