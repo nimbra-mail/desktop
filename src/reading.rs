@@ -261,9 +261,13 @@ thread_local! {
 
 /// An attachment card's widest.
 const CARD_MAX: f32 = 360.;
+/// The room between an attachment's two buttons (Quick Look or Show in Folder, and Save).
+const BUTTONS_GAP: f32 = 2.;
+
 /// What an attachment card takes besides its name: the border, the padding (8 left, 6
-/// right), the file's tile, Quick Look and Save (30 each) and the three gaps (10 each).
-const CARD_FIXED: f32 = 2. + 8. + 6. + 3. * 30. + 3. * 10.;
+/// right), the file's tile, Quick Look and Save (30 each), the gaps beside the name (10
+/// each) and the one between the buttons.
+const CARD_FIXED: f32 = 2. + 8. + 6. + 3. * 30. + 2. * 10. + BUTTONS_GAP;
 
 /// An attachment's name cut with "…" to fit `room`, measured as it is drawn: 13 pt, in the
 /// medium weight.
@@ -3237,46 +3241,68 @@ impl Nimbra {
                                 t.text3,
                             )),
                     )
-                    .child({
-                        // Quick Look on the Mac; elsewhere the file saved and shown in its
-                        // folder, selected.
-                        let (look, glyph, label) = if cfg!(target_os = "macos") {
-                            (Fetch::Preview, "eye", "Quick Look")
-                        } else {
-                            (Fetch::Show, "folder", "Show in Folder")
-                        };
-                        let busy = self.attachment_busy.get(&att.attachment_id) == Some(&look);
-                        attachment_button(t, glyph, busy, false)
-                            .id(("attachment-preview", base + i))
-                            .press(t)
-                            .tooltip(tip(t.dark, label, ""))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.fetch_attachment(preview.clone(), from.as_deref(), look, cx)
-                            }))
-                    })
-                    .child({
-                        let busy =
-                            self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Save);
-                        let saved = self.attachment_saved.contains_key(&att.attachment_id);
-                        let label = match (saved, self.save_to.ask) {
-                            (true, true) => "Saved".to_string(),
-                            (false, true) => "Save…".to_string(),
-                            (true, false) => format!("Saved to {}", self.save_to.name()),
-                            (false, false) => format!("Save to {}", self.save_to.name()),
-                        };
-                        attachment_button(t, if saved { "done" } else { "download" }, busy, saved)
-                            .id(("attachment-save", base + i))
-                            .press(t)
-                            .tooltip(tip(t.dark, label, ""))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.fetch_attachment(
-                                    save.clone(),
-                                    save_from.as_deref(),
-                                    Fetch::Save,
-                                    cx,
+                    // Preview (or Show in Folder) and Save side by side, closer to each
+                    // other than to the name.
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(dp(BUTTONS_GAP))
+                            .child({
+                                // Quick Look on the Mac; elsewhere the file saved and shown in its
+                                // folder, selected.
+                                let (look, glyph, label) = if cfg!(target_os = "macos") {
+                                    (Fetch::Preview, "eye", "Quick Look")
+                                } else {
+                                    (Fetch::Show, "folder", "Show in Folder")
+                                };
+                                let busy =
+                                    self.attachment_busy.get(&att.attachment_id) == Some(&look);
+                                attachment_button(t, glyph, busy, false)
+                                    .id(("attachment-preview", base + i))
+                                    .press(t)
+                                    .tooltip(tip(t.dark, label, ""))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.fetch_attachment(
+                                            preview.clone(),
+                                            from.as_deref(),
+                                            look,
+                                            cx,
+                                        )
+                                    }))
+                            })
+                            .child({
+                                let busy = self.attachment_busy.get(&att.attachment_id)
+                                    == Some(&Fetch::Save);
+                                let saved = self.attachment_saved.contains_key(&att.attachment_id);
+                                let label = match (saved, self.save_to.ask) {
+                                    (true, true) => "Saved".to_string(),
+                                    (false, true) => "Save…".to_string(),
+                                    (true, false) => format!("Saved to {}", self.save_to.name()),
+                                    (false, false) => format!("Save to {}", self.save_to.name()),
+                                };
+                                attachment_button(
+                                    t,
+                                    if saved { "done" } else { "download" },
+                                    busy,
+                                    saved,
                                 )
-                            }))
-                    })
+                                .id(("attachment-save", base + i))
+                                .press(t)
+                                .tooltip(tip(t.dark, label, ""))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.fetch_attachment(
+                                            save.clone(),
+                                            save_from.as_deref(),
+                                            Fetch::Save,
+                                            cx,
+                                        )
+                                    },
+                                ))
+                            }),
+                    )
             }))
     }
 
