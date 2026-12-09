@@ -2017,12 +2017,13 @@ impl Nimbra {
             .px(dp(if original { ORIGINAL_SIDE } else { READER_SIDE }))
             .when_some(conv.widest, |d, widest| d.w_full().max_w(dp(widest)))
             .pt(dp(if original { 16. } else { 40. }))
+            // As much space under the conversation as over it.
             .pb(dp(if email_last {
                 0.
             } else if original {
                 ORIGINAL_SIDE
             } else {
-                24.
+                40.
             }))
             .child(if original {
                 // As much space under the subject as over it (the column's 16pt top), to
