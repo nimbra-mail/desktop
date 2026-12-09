@@ -3475,7 +3475,12 @@ fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
 impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
-        self.on_desk(None, cx, |this, cx| this.render_main(window, cx))
+        let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
+        // A dragged card lands or flies back over everything once let go (`glide.rs`).
+        div()
+            .size_full()
+            .child(main)
+            .child(crate::glide::layer(window))
     }
 }
 
@@ -4154,6 +4159,10 @@ impl Nimbra {
                         .overflow_hidden()
                         .occlude()
                         .when(floating, |d| d.rounded(dp(radius)).bg(t.sidebar))
+                        // Conversations dragged over it shrink, so its rows show past them.
+                        .on_drag_move::<drag_threads::DraggedThreads>(|event, _, _| {
+                            crate::glide::over_zone(event.bounds.contains(&event.event.position));
+                        })
                         // Moved up by the gap, so that docking shifts nothing vertically.
                         .child(
                             div()

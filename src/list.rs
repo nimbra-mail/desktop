@@ -936,14 +936,16 @@ impl Nimbra {
                     .then(|| self.dragged_threads(i, t.dark))
                     .flatten(),
                 |d, dragged| {
-                    d.on_drag(dragged, |dragged, _, window, cx| {
-                        window.defer(cx, |window, cx| {
-                            cx.set_active_drag_cursor_style(gpui::CursorStyle::ClosedHand, window);
-                        });
-                        cx.new(|_| dragged.clone())
+                    d.on_drag(dragged, |dragged, grab, window, cx| {
+                        crate::glide::start(dragged, grab, window, cx)
                     })
                 },
             )
+            // Its size, for its card when it is dragged (`drag_threads.rs`).
+            .child(crate::glide::measure(
+                super::drag_threads::ROWS,
+                row_id(m, self.account_of(m)) as u64,
+            ))
             // The unread dot sits in the padding, so the avatar has the same space either side.
             .when(m.unread, |d| {
                 d.child(

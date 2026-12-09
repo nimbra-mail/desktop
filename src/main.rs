@@ -18,6 +18,7 @@ mod erase;
 mod folders;
 #[cfg(target_os = "linux")]
 mod freedesktop;
+mod glide;
 #[cfg(target_os = "linux")]
 mod gtk_loop;
 mod help;

@@ -882,6 +882,13 @@ impl Nimbra {
     /// row is listed in Drafts, where everything is the user's own (with what waits in the
     /// outbox or to be sent later).
     pub(super) fn sender_avatar(&self, m: &Mail, drafts: bool, size: f32) -> AnyElement {
+        let (shown, tone, initials) = self.sender_face(m, drafts);
+        face_of(shown, tone, &initials, size)
+    }
+
+    /// What `sender_avatar` draws, as values: the picture known (if any), the tone and the
+    /// initials, so it can be drawn again later (a dragged row's card, `drag_threads.rs`).
+    pub(super) fn sender_face(&self, m: &Mail, drafts: bool) -> (Shown, Tone, String) {
         // No one named (a draft with no recipients yet): no initials made from a stand-in
         // such as "Unknown sender".
         let initials = if m.names_someone() { &m.initials } else { "" };
@@ -891,7 +898,11 @@ impl Nimbra {
             &m.sender_address
         };
         let held = held(m.header.own_copy || drafts, m.authenticity);
-        self.face_held(address, held, m.tone, initials, size)
+        (
+            self.picture_held(address, held),
+            m.tone,
+            initials.to_string(),
+        )
     }
 
     /// What notifications look their senders' pictures up with, while they show at all.

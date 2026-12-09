@@ -1272,6 +1272,8 @@ impl Render for SettingsWindow {
                     ),
             )
             .children(dialog)
+            // A dragged card lands or flies back over everything once let go (`glide.rs`).
+            .child(crate::glide::layer(window))
     }
 }
 
@@ -2013,11 +2015,6 @@ impl SettingsWindow {
         // A row about the photo goes under the accounts (see the end).
         let google = matches!(active_provider, Some(Provider::Gmail));
         let microsoft = matches!(active_provider, Some(Provider::Microsoft));
-        let photo_row = match photo_answer {
-            Some(PhotoAnswer::NotAllowed) => google || microsoft,
-            Some(PhotoAnswer::Unchecked | PhotoAnswer::None) => google,
-            _ => false,
-        };
         let mut rows: Vec<AnyElement> = accounts
             .iter()
             .enumerate()
@@ -2056,13 +2053,98 @@ impl SettingsWindow {
                     .map(|c| c.to_uppercase().to_string())
                     .unwrap_or_default();
                 let grip_id = account.id.clone();
+                let (kind, provider) = provider_of(account);
+                // The row as it shows, for its card while it is dragged (`glide::lifted`):
+                // its photo and badge, address, provider, any note, Sign out and the grip.
+                let look: crate::glide::Look = {
+                    let dark = t.dark;
+                    let photo = photos.get(&account.id).cloned();
+                    let (email, initials, provider) =
+                        (account.email.clone(), initials.clone(), provider.clone());
+                    let (error, hint) = (error.clone(), hint.clone());
+                    std::rc::Rc::new(move || {
+                        let t = Theme::of(dark);
+                        let face = match &photo {
+                            Some(photo) => me_avatar(Some(photo), &initials, 36.),
+                            None if current => me_avatar(None, &initials, 36.),
+                            None => avatar(crate::data::tone_for(&email), &initials, 36.)
+                                .into_any_element(),
+                        };
+                        let badge = div()
+                            .absolute()
+                            .right(dp(-4.))
+                            .bottom(dp(-4.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(dp(18.))
+                            .rounded_full()
+                            .bg(t.raised)
+                            .border_1()
+                            .border_color(t.border_strong)
+                            .child(provider_logo(&t, kind, 10.));
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(dp(14.))
+                            .px(dp(16.))
+                            .py(dp(14.))
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex_none()
+                                    .size(dp(36.))
+                                    .child(face)
+                                    .child(badge),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    .gap(dp(4.))
+                                    .child(
+                                        div().flex().items_center().h(dp(22.)).min_w(dp(0.)).child(
+                                            div()
+                                                .min_w(dp(0.))
+                                                .truncate()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(email.clone()),
+                                        ),
+                                    )
+                                    .child(meta(provider.clone(), t.text3))
+                                    .children(error.clone().map(|error| {
+                                        div().text_size(dp(12.5)).text_color(t.rose).child(error)
+                                    }))
+                                    .children(hint.clone().map(|hint| {
+                                        div().text_size(dp(12.5)).text_color(t.text3).child(hint)
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap(dp(4.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(dp(30.))
+                                            .child(icon("sign-out", 15., t.text3)),
+                                    )
+                                    .child(div().p(dp(6.)).child(icon("grip", 16., t.text3))),
+                            )
+                            .into_any_element()
+                    })
+                };
                 let dragged = DraggedAccount {
                     id: account.id.clone(),
-                    email: account.email.clone(),
-                    initials: initials.clone(),
+                    look,
                     dark: t.dark,
                 };
-                let (kind, provider) = provider_of(account);
                 // The photo, with where its mail comes from in a badge on its corner. Hovered,
                 // it says it can be changed: a click chooses a picture of the user's own
                 // (kept on this Mac, sent nowhere), and on one chosen an × takes the provider
@@ -2290,45 +2372,39 @@ impl SettingsWindow {
                                 .child(icon("grip", 16., t.text3)),
                         )
                     });
-                let hover = t.hover;
-                div()
+                let content = div()
                     .id(("account-row", i))
                     .flex()
                     .items_center()
                     .gap(dp(14.))
                     .px(dp(16.))
                     .py(dp(14.))
-                    // Highlighted while another is dragged over it: square where it meets the
-                    // rows around it, and rounded like the card (14, inside its border) where
-                    // it is the card's own top or bottom.
-                    .when(i == 0, |d| d.rounded_t(dp(13.)))
-                    .when(i + 1 == accounts.len() && !photo_row, |d| {
-                        d.rounded_b(dp(13.))
-                    })
                     .child(photo)
                     .child(text)
-                    .child(ends)
-                    // Dragged onto another row, it takes that row's place.
-                    .when(several, |d| {
-                        d.on_drag(dragged, |dragged, _, window, cx| {
-                            // A closed hand everywhere in the window until it is dropped (the
-                            // drag starts once this returns).
-                            window.defer(cx, |window, cx| {
-                                cx.set_active_drag_cursor_style(
-                                    gpui::CursorStyle::ClosedHand,
-                                    window,
-                                );
-                            });
-                            cx.new(|_| dragged.clone())
-                        })
-                        .drag_over::<DraggedAccount>(move |style, _, _, _| style.bg(hover))
-                        .on_drop(cx.listener(
-                            move |this, dragged: &DraggedAccount, _, cx| {
-                                let id = dragged.id.clone();
-                                this.owner.update(cx, |n, cx| n.move_account(&id, i, cx));
-                            },
-                        ))
+                    .child(ends);
+                if !several {
+                    return content.into_any_element();
+                }
+                // Dragged onto another row, it takes that row's place; the rows it passes make
+                // room for it (`glide::slot`).
+                let key = crate::glide::key_of(&account.id);
+                crate::glide::slot::<DraggedAccount>("settings-accounts", key, content)
+                    .on_drag(dragged, move |dragged, grab, window, cx| {
+                        crate::glide::start_in(
+                            "settings-accounts",
+                            key,
+                            true,
+                            dragged,
+                            grab,
+                            window,
+                            cx,
+                        )
                     })
+                    .on_drop(cx.listener(move |this, dragged: &DraggedAccount, _, cx| {
+                        crate::glide::landed();
+                        let id = dragged.id.clone();
+                        this.owner.update(cx, |n, cx| n.move_account(&id, i, cx));
+                    }))
                     .into_any_element()
             })
             .collect();
@@ -2926,10 +3002,6 @@ impl SettingsWindow {
                     .then_some((i, setting, source))
             })
             .collect();
-        let (first, last) = (
-            shown.first().map(|(i, ..)| *i),
-            shown.last().map(|(i, ..)| *i),
-        );
         let order: Vec<usize> = shown.iter().map(|(i, ..)| *i).collect();
         shown
             .into_iter()
@@ -2941,13 +3013,26 @@ impl SettingsWindow {
                 let (label, detail) = source_words(source);
                 let id = setting.id.clone();
                 let flip = id.clone();
+                // The row as it shows, for its card while it is dragged (`glide::lifted`).
+                let look: crate::glide::Look = {
+                    let (dark, on) = (t.dark, setting.enabled);
+                    std::rc::Rc::new(move || {
+                        let t = Theme::of(dark);
+                        let control = div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(dp(10.))
+                            .child(switch(&t, on))
+                            .child(div().p(dp(6.)).child(icon("grip", 16., t.text3)));
+                        row(&t, label, detail, control)
+                    })
+                };
                 let dragged = DraggedSource {
                     id: id.clone(),
-                    label,
+                    look,
                     dark: t.dark,
-                    grabbed_at: px(0.),
                 };
-                let hover = t.hover;
                 let control = div()
                     .flex()
                     .flex_none()
@@ -2991,35 +3076,29 @@ impl SettingsWindow {
                             .tooltip(tip(t.dark, "Drag to reorder", ""))
                             .child(icon("grip", 16., t.text3)),
                     );
-                div()
-                    .id(("picture-source-row", i))
-                    .w_full()
-                    // Highlighted while another is dragged over it, rounded like the card
-                    // (14, inside its border) where it is the card's top or bottom.
-                    .when(first == Some(i), |d| d.rounded_t(dp(13.)))
-                    .when(last == Some(i), |d| d.rounded_b(dp(13.)))
-                    .child(row(t, label, detail, control))
-                    .on_drag(dragged, |dragged, grabbed, window, cx| {
-                        window.defer(cx, |window, cx| {
-                            cx.set_active_drag_cursor_style(gpui::CursorStyle::ClosedHand, window);
-                        });
-                        cx.new(|_| DraggedSource {
-                            grabbed_at: grabbed.x,
-                            ..dragged.clone()
-                        })
-                    })
-                    .drag_over::<DraggedSource>(move |style, _, _, _| style.bg(hover))
-                    .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
-                        let id = dragged.id.clone();
-                        this.owner.update(cx, |n, cx| {
-                            let sources =
-                                super::pictures::moved(&n.settings.avatar_sources, &id, i);
-                            if sources != n.settings.avatar_sources {
-                                n.set_avatar_sources(sources, cx);
-                            }
-                        });
-                    }))
-                    .into_any_element()
+                // Dragged onto another row, it takes that row's place; the rows it passes make
+                // room for it (`glide::slot`).
+                let key = crate::glide::key_of(&id);
+                crate::glide::slot::<DraggedSource>(
+                    "picture-sources",
+                    key,
+                    div().w_full().child(row(t, label, detail, control)),
+                )
+                .w_full()
+                .on_drag(dragged, move |dragged, grab, window, cx| {
+                    crate::glide::start_in("picture-sources", key, true, dragged, grab, window, cx)
+                })
+                .on_drop(cx.listener(move |this, dragged: &DraggedSource, _, cx| {
+                    crate::glide::landed();
+                    let id = dragged.id.clone();
+                    this.owner.update(cx, |n, cx| {
+                        let sources = super::pictures::moved(&n.settings.avatar_sources, &id, i);
+                        if sources != n.settings.avatar_sources {
+                            n.set_avatar_sources(sources, cx);
+                        }
+                    });
+                }))
+                .into_any_element()
             })
             .collect()
     }
@@ -6234,82 +6313,70 @@ fn source_words(source: nimbra_core::avatars::Source) -> (&'static str, &'static
 }
 
 /// A source of profile pictures being dragged to another place in Settings › Appearance,
-/// and what follows the pointer meanwhile.
+/// and what follows the pointer meanwhile: its row.
 #[derive(Clone)]
 struct DraggedSource {
     id: String,
-    label: &'static str,
+    /// Its row, which its card is (`glide::lifted`).
+    look: crate::glide::Look,
     dark: bool,
-    /// How far into the row it was picked up (often at the grip, its far end): the card
-    /// ends there, its own grip under the pointer, instead of at the row's start.
-    grabbed_at: gpui::Pixels,
 }
 
-impl Render for DraggedSource {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = Theme::of(self.dark);
-        div()
-            .flex()
-            .justify_end()
-            .w((self.grabbed_at + px(20.)).max(px(220.)))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(10.))
-                    .px(dp(12.))
-                    .py(dp(8.))
-                    .rounded(dp(10.))
-                    .bg(t.raised)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
-                    .font_family(crate::theme::SANS)
-                    .text_size(dp(13.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(t.text)
-                    .cursor(gpui::CursorStyle::ClosedHand)
-                    .child(self.label)
-                    .child(icon("grip", 16., t.text3)),
-            )
+impl crate::glide::Card for DraggedSource {
+    fn card(
+        &self,
+        pose: crate::glide::Pose,
+        _: gpui::Point<gpui::Pixels>,
+        size: Option<gpui::Size<gpui::Pixels>>,
+    ) -> AnyElement {
+        lifted_row(&self.look, size, pose.lift, self.dark)
+    }
+
+    fn scales(&self) -> bool {
+        false
     }
 }
 
 /// An account being dragged to another place in Settings › Accounts, and what follows the
-/// pointer meanwhile.
+/// pointer meanwhile: its row.
 #[derive(Clone)]
 struct DraggedAccount {
     id: String,
-    email: String,
-    initials: String,
+    /// Its row, which its card is (`glide::lifted`).
+    look: crate::glide::Look,
     dark: bool,
 }
 
-impl Render for DraggedAccount {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = Theme::of(self.dark);
-        div()
-            .flex()
-            .items_center()
-            .gap(dp(10.))
-            .px(dp(12.))
-            .py(dp(8.))
-            .rounded(dp(10.))
-            .bg(t.raised)
-            .border_1()
-            .border_color(t.border_strong)
-            .shadow(vec![shadow(t.shadow, 8., 24., -6.)])
-            .font_family(crate::theme::SANS)
-            .text_size(dp(13.))
-            .text_color(t.text)
-            .cursor(gpui::CursorStyle::ClosedHand)
-            .child(avatar(
-                crate::data::tone_for(&self.email),
-                &self.initials,
-                24.,
-            ))
-            .child(self.email.clone())
+impl crate::glide::Card for DraggedAccount {
+    fn card(
+        &self,
+        pose: crate::glide::Pose,
+        _: gpui::Point<gpui::Pixels>,
+        size: Option<gpui::Size<gpui::Pixels>>,
+    ) -> AnyElement {
+        lifted_row(&self.look, size, pose.lift, self.dark)
     }
+
+    fn scales(&self) -> bool {
+        false
+    }
+}
+
+/// A Settings row lifted off its card, in the window's type, rounded as the cards are.
+fn lifted_row(
+    look: &crate::glide::Look,
+    size: Option<gpui::Size<gpui::Pixels>>,
+    lift: f32,
+    dark: bool,
+) -> AnyElement {
+    let t = Theme::of(dark);
+    let row = div()
+        .font_family(crate::theme::SANS)
+        .text_size(dp(13.))
+        .line_height(dp(18.))
+        .text_color(t.text)
+        .child(look());
+    crate::glide::lifted(row.into_any_element(), size, 14., lift, &t)
 }
 
 /// Where an account's mail comes from, for the logo at the end of its row.
