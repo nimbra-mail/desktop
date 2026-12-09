@@ -943,7 +943,7 @@ index 361d8e114308323da8629fae93d257cc38147dba..cf62af34fbd6f5d23df810e1686330cf
              runnable.run();
          }
 diff --git a/third_party/gpui/src/platform/windows/window.rs b/third_party/gpui/src/platform/windows/window.rs
-index e765fa1a22d54a645d094f0df3250f75c94387af..244d23ded20e882d9b91ebc1ac6cb5948cd599f1 100644
+index e765fa1a22d54a645d094f0df3250f75c94387af..afd2839479d007338e60231d2f1c1ef499f630e6 100644
 --- a/third_party/gpui/src/platform/windows/window.rs
 +++ b/third_party/gpui/src/platform/windows/window.rs
 @@ -19,6 +19,7 @@ use smallvec::SmallVec;
@@ -965,7 +965,19 @@ index e765fa1a22d54a645d094f0df3250f75c94387af..244d23ded20e882d9b91ebc1ac6cb594
          let hide_title_bar = params
              .titlebar
              .as_ref()
-@@ -460,6 +465,9 @@ impl WindowsWindow {
+@@ -406,6 +411,11 @@ impl WindowsWindow {
+ 
+             (WS_EX_APPWINDOW, dwstyle)
+         };
++        // A pop-up that is not to take the keyboard is never activated (Nimbra's patch):
++        // address suggestions, tooltips and notices leave focus where it was.
++        if params.kind == WindowKind::PopUp && !params.focus {
++            dwexstyle |= WS_EX_NOACTIVATE;
++        }
+         if !disable_direct_composition {
+             dwexstyle |= WS_EX_NOREDIRECTIONBITMAP;
+         }
+@@ -460,14 +470,21 @@ impl WindowsWindow {
  
          register_drag_drop(&this)?;
          configure_dwm_dark_mode(hwnd, appearance);
@@ -973,9 +985,22 @@ index e765fa1a22d54a645d094f0df3250f75c94387af..244d23ded20e882d9b91ebc1ac6cb594
 +            plain_pop_up(hwnd);
 +        }
          this.state.borrow_mut().border_offset.update(hwnd)?;
-         let placement = retrieve_window_placement(
+-        let placement = retrieve_window_placement(
++        let mut placement = retrieve_window_placement(
              hwnd,
-@@ -763,6 +771,11 @@ impl PlatformWindow for WindowsWindow {
+             display,
+             params.bounds,
+             this.state.borrow().scale_factor,
+             this.state.borrow().border_offset,
+         )?;
++        // Shown without being activated (Nimbra's patch), as above.
++        if params.kind == WindowKind::PopUp && !params.focus {
++            placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
++        }
+         if params.show {
+             unsafe { SetWindowPlacement(hwnd, &placement)? };
+         } else {
+@@ -763,6 +780,11 @@ impl PlatformWindow for WindowsWindow {
                  // ACCENT_DISABLED
                  set_window_composition_attribute(hwnd, None, 0);
              }
@@ -987,7 +1012,7 @@ index e765fa1a22d54a645d094f0df3250f75c94387af..244d23ded20e882d9b91ebc1ac6cb594
              WindowBackgroundAppearance::Transparent => {
                  // Use ACCENT_ENABLE_TRANSPARENTGRADIENT for transparent background
                  set_window_composition_attribute(hwnd, None, 2);
-@@ -1316,6 +1329,35 @@ fn retrieve_window_placement(
+@@ -1316,6 +1338,35 @@ fn retrieve_window_placement(
      Ok(placement)
  }
  
