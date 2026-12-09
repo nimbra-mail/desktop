@@ -137,6 +137,10 @@ pub struct TextInput {
     /// How far the line is scrolled left, so the cursor stays in view in a narrow field.
     scroll_x: Pixels,
     is_selecting: bool,
+    /// What a drag with the button held selects by: characters, or after a double-click
+    /// whole words from the word it picked (`drag_origin`), or after a triple-click all.
+    drag_unit: DragUnit,
+    drag_origin: Range<usize>,
     /// A password: drawn as dots, and never copied out.
     secret: bool,
     /// The cursor's blink: whether it shows now, which blink is current (a newer one ends
@@ -174,6 +178,8 @@ impl TextInput {
             last_bounds: None,
             scroll_x: px(0.),
             is_selecting: false,
+            drag_unit: DragUnit::Character,
+            drag_origin: 0..0,
             secret: false,
             cursor_shown: true,
             blink_epoch: 0,
@@ -416,11 +422,27 @@ impl TextInput {
         cx: &mut Context<Self>,
     ) {
         self.is_selecting = true;
-
-        if event.modifiers.shift {
-            self.select_to(self.index_for_mouse_position(event.position), cx);
-        } else {
-            self.move_to(self.index_for_mouse_position(event.position), cx)
+        // A double-click picks the word under the pointer, a triple-click everything, as
+        // in a Mac's (and Windows') own fields. A password is one word: it is all picked.
+        match event.click_count {
+            2 if !self.secret => {
+                let word = self.word_under(event.position);
+                self.drag_unit = DragUnit::Word;
+                self.drag_origin = word.clone();
+                self.set_selection(word, false, cx);
+            }
+            count if count >= 2 => {
+                self.drag_unit = DragUnit::All;
+                self.set_selection(0..self.content.len(), false, cx);
+            }
+            _ => {
+                self.drag_unit = DragUnit::Character;
+                if event.modifiers.shift {
+                    self.select_to(self.index_for_mouse_position(event.position), cx);
+                } else {
+                    self.move_to(self.index_for_mouse_position(event.position), cx)
+                }
+            }
         }
     }
 
@@ -429,8 +451,20 @@ impl TextInput {
     }
 
     fn on_mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.is_selecting {
-            self.select_to(self.index_for_mouse_position(event.position), cx);
+        if !self.is_selecting {
+            return;
+        }
+        match self.drag_unit {
+            DragUnit::Character => {
+                self.select_to(self.index_for_mouse_position(event.position), cx)
+            }
+            // Grows by whole words from the one double-clicked, either way.
+            DragUnit::Word => {
+                let word = self.word_under(event.position);
+                let (range, reversed) = word_drag(self.drag_origin.clone(), word);
+                self.set_selection(range, reversed, cx);
+            }
+            DragUnit::All => {}
         }
     }
 
@@ -495,6 +529,19 @@ impl TextInput {
             return self.content.len();
         }
         self.text_offset(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x))
+    }
+
+    /// The word (or run of spaces, or punctuation mark) at the pointer, from the gap a
+    /// click there puts the caret in (`word_range_at`).
+    fn word_under(&self, position: Point<Pixels>) -> Range<usize> {
+        word_range_at(&self.content, self.index_for_mouse_position(position))
+    }
+
+    fn set_selection(&mut self, range: Range<usize>, reversed: bool, cx: &mut Context<Self>) {
+        self.selected_range = range;
+        self.selection_reversed = reversed;
+        self.hold_cursor(cx);
+        cx.notify()
     }
 
     fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
@@ -994,6 +1041,73 @@ fn extend(range: Range<usize>, reversed: bool, offset: usize) -> (Range<usize>, 
     }
 }
 
+/// What a drag selects by (`TextInput::drag_unit`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum DragUnit {
+    Character,
+    Word,
+    All,
+}
+
+/// The selection a word-by-word drag makes: from the double-clicked `origin` to the word
+/// now under the pointer, and whether the caret is at its start (dragged back).
+fn word_drag(origin: Range<usize>, word: Range<usize>) -> (Range<usize>, bool) {
+    if word.start < origin.start {
+        (word.start..origin.end, true)
+    } else {
+        (origin.start..word.end.max(origin.end), false)
+    }
+}
+
+/// What a double-click picks when a click there puts the caret at `at`: the word there,
+/// else the run of spaces or the one punctuation mark there, as a Mac field does. At a
+/// word's end (a click on its last letter's right half, or on the edge of the space after
+/// it) that word: a double-click near a word always gets it. Words are as the word keys
+/// have them (`word_map`).
+fn word_range_at(text: &str, at: usize) -> Range<usize> {
+    let words = word_map(text);
+    if words.is_empty() {
+        return 0..0;
+    }
+    #[derive(PartialEq)]
+    enum Kind {
+        Word,
+        Space,
+        Mark,
+    }
+    let kind = |i: usize| {
+        let (offset, word) = words[i];
+        if word {
+            Kind::Word
+        } else if text[offset..].starts_with(char::is_whitespace) {
+            Kind::Space
+        } else {
+            Kind::Mark
+        }
+    };
+    let end_of = |i: usize| words.get(i + 1).map_or(text.len(), |(offset, _)| *offset);
+    // The character after the caret; at a word's end, or past the text's, the one before.
+    let after = words.iter().take_while(|(offset, _)| *offset < at).count();
+    let i = if after > 0 && (after == words.len() || (!words[after].1 && words[after - 1].1)) {
+        after - 1
+    } else {
+        after
+    };
+    let here = kind(i);
+    if here == Kind::Mark {
+        return words[i].0..end_of(i);
+    }
+    let mut start = i;
+    while start > 0 && kind(start - 1) == here {
+        start -= 1;
+    }
+    let mut end = i;
+    while end + 1 < words.len() && kind(end + 1) == here {
+        end += 1;
+    }
+    words[start].0..end_of(end)
+}
+
 /// The word and line keys, as `TextInput::apply` takes them.
 #[derive(Clone, Copy, Debug)]
 enum Motion {
@@ -1186,6 +1300,38 @@ mod tests {
             at = next;
         }
         (right, left)
+    }
+
+    #[test]
+    fn a_double_click_picks_the_word_under_the_pointer() {
+        let pick = |text: &str, at: usize| {
+            let range = word_range_at(text, at);
+            text[range].to_string()
+        };
+        // Anywhere in the word, at its start and at its end too.
+        assert_eq!(pick("Signature", 0), "Signature");
+        assert_eq!(pick("Signature", 8), "Signature");
+        assert_eq!(pick("Signature", 9), "Signature");
+        assert_eq!(pick("My work signature", 3), "work");
+        assert_eq!(pick("My work signature", 7), "work");
+        // A run of spaces, or one punctuation mark, away from a word's end.
+        assert_eq!(pick("one   two", 4), "   ");
+        assert_eq!(pick("a..b", 2), ".");
+        assert_eq!(pick("mira.kovac@northwind.studio", 5), "kovac");
+        // An address splits where ⌥→ stops.
+        assert_eq!(pick("mira.kovac@northwind.studio", 13), "northwind");
+        // An apostrophe stays in its word, and emoji and accents are letters.
+        assert_eq!(pick("don't stop", 2), "don't");
+        assert_eq!(pick("café ☕", 1), "café");
+        assert_eq!(pick("", 0), "");
+    }
+
+    #[test]
+    fn a_word_drag_grows_by_whole_words_either_way() {
+        // Double-clicked "two" in "one two three" (4..7).
+        assert_eq!(word_drag(4..7, 8..13), (4..13, false));
+        assert_eq!(word_drag(4..7, 0..3), (0..7, true));
+        assert_eq!(word_drag(4..7, 4..7), (4..7, false));
     }
 
     #[test]
