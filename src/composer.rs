@@ -3755,11 +3755,15 @@ impl Nimbra {
                         .flex()
                         .h_full()
                         .ml(dp(4.))
-                        .child(
-                            button("preview-file", "Preview")
-                                .child(icon("eye", 13., t.text3))
-                                .on_click(preview),
-                        )
+                        // Quick Look is the Mac's: elsewhere a file being attached is one the
+                        // user picked on this computer, or one already in the account.
+                        .when(cfg!(target_os = "macos"), |d| {
+                            d.child(
+                                button("preview-file", "Preview")
+                                    .child(icon("eye", 13., t.text3))
+                                    .on_click(preview),
+                            )
+                        })
                         .child(
                             button("remove-file", "Remove")
                                 .child(icon("x", 13., t.text3))
@@ -3812,7 +3816,7 @@ impl Nimbra {
                         this.fetch_attachment(
                             att_for_preview.clone(),
                             account.as_deref(),
-                            false,
+                            reading::Fetch::Preview,
                             cx,
                         )
                     })),

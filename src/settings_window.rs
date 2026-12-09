@@ -1649,8 +1649,12 @@ impl SettingsWindow {
 
     fn general(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (login, every, updating) =
-            (n.login_item, n.settings.check_every, n.settings.auto_update);
+        let (login, every, updating, save_to) = (
+            n.login_item,
+            n.settings.check_every,
+            n.settings.auto_update,
+            n.save_to.clone(),
+        );
         let login_row = row(
             t,
             "Open Nimbra at login",
@@ -1687,6 +1691,35 @@ impl SettingsWindow {
                 |n, i| n.settings.check_every = [10, 30, 60, 300][i],
             ),
         );
+        // Downloads, the folder chosen (its name; picking it again changes it), or the
+        // system's Save dialog for each file.
+        let other = match &save_to.folder {
+            Some(folder) => short(&crate::saving::folder_name(folder), 18).to_string(),
+            None => "Other…".to_string(),
+        };
+        let save_detail = match (&save_to.folder, save_to.ask) {
+            (_, true) => format!("Asks for each file, starting in {}.", save_to.name()),
+            (Some(folder), false) => folder.display().to_string(),
+            (None, false) => String::new(),
+        };
+        let save_row = row(
+            t,
+            "Save attachments to",
+            &save_detail,
+            self.choice_with(
+                t,
+                "save-to",
+                "Save attachments to",
+                &["Downloads", &other, "Ask each time"],
+                match (&save_to.folder, save_to.ask) {
+                    (_, true) => 2,
+                    (Some(_), false) => 1,
+                    (None, false) => 0,
+                },
+                cx,
+                |this, i, cx| this.pick_save_to(i, cx),
+            ),
+        );
         let update_row = self.toggle(
             t,
             "auto-update",
@@ -1698,7 +1731,7 @@ impl SettingsWindow {
         );
         // Opening at login is the Mac's and Linux's for now. Updating is everywhere; on
         // Linux only the .deb's Nimbra has a package source to update from.
-        let mut rows = vec![every_row];
+        let mut rows = vec![every_row, save_row];
         if cfg!(any(target_os = "macos", target_os = "linux")) {
             rows.insert(0, login_row);
         }
@@ -1710,6 +1743,58 @@ impl SettingsWindow {
         }
         // Swipe Actions (`swipe_settings.rs`).
         vec![group(t, None, rows), self.swipe_settings(t, cx)]
+    }
+
+    /// Settings › General › Save attachments to: Downloads (0), a folder picked in the
+    /// system's folder picker (1; cancelling keeps what was there), or the Save dialog for
+    /// each file (2), which starts in the folder.
+    fn pick_save_to(&mut self, i: usize, cx: &mut Context<Self>) {
+        let now = self.owner.read(cx).save_to.clone();
+        match i {
+            0 => self.owner.update(cx, |n, cx| {
+                n.set_save_to(crate::saving::SaveTo::default(), cx)
+            }),
+            2 => self.owner.update(cx, |n, cx| {
+                n.set_save_to(
+                    crate::saving::SaveTo {
+                        ask: true,
+                        ..now
+                    },
+                    cx,
+                )
+            }),
+            _ => {
+                let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+                    files: false,
+                    directories: true,
+                    multiple: false,
+                    prompt: Some("Choose".into()),
+                });
+                cx.spawn(async move |this, cx| {
+                    let Ok(Ok(Some(mut folders))) = picked.await else {
+                        return;
+                    };
+                    let Some(folder) = folders.pop().filter(|f| f.is_dir()) else {
+                        return;
+                    };
+                    this.update(cx, |this, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            n.set_save_to(
+                                crate::saving::SaveTo {
+                                    folder: Some(folder),
+                                    ask: false,
+                                },
+                                cx,
+                            )
+                        });
+                        cx.notify();
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+        }
+        cx.notify();
     }
 
     fn mail_app_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {

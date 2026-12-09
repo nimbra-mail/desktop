@@ -51,7 +51,41 @@ pub(super) fn save_new(
         }
         return Ok(path);
     }
-    anyhow::bail!("too many files with that name in Downloads")
+    anyhow::bail!("too many files with that name in {}", dir.display())
+}
+
+/// What an attachment is fetched for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fetch {
+    /// Quick Look, from a private temporary folder (the Mac's).
+    Preview,
+    /// Saved where Settings › General says; on the Mac also shown in Finder.
+    Save,
+    /// Saved there (or found where it was saved), then shown in its folder, selected: the
+    /// eye's place on Windows and Linux, which have no Quick Look.
+    Show,
+}
+
+/// Where a downloaded attachment is written.
+enum Target {
+    /// A new file in this folder, or in a private preview folder (`None`).
+    New(Option<std::path::PathBuf>),
+    /// The file the Save dialog named; the dialog has asked about replacing one.
+    Chosen(std::path::PathBuf),
+}
+
+/// Writes `bytes` to `path`, which the user named in the Save dialog (replacing what is
+/// there, as they agreed to).
+fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
+    use std::io::Write as _;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    quarantine(&file);
+    file.write_all(bytes)?;
+    Ok(())
 }
 
 /// Marks a file as downloaded, as browsers and Mail do, so Gatekeeper checks it when it is
@@ -774,57 +808,116 @@ impl Nimbra {
         .detach();
     }
 
-    /// Downloads an attachment, then either previews it with Quick Look (from a private
-    /// temporary folder) or saves it to Downloads and shows it in Finder. Nothing is opened
-    /// with another app automatically.
+    /// Downloads an attachment and does `what` with it: Quick Look from a private temporary
+    /// folder (the Mac's), or saves it where Settings › General says and shows it in its
+    /// folder (`Fetch`). Nothing is opened with another app.
     pub(super) fn fetch_attachment(
         &mut self,
         att: mail::Attachment,
         account: Option<&str>,
-        save: bool,
+        what: Fetch,
         cx: &mut Context<Self>,
     ) {
+        if self.attachment_busy.contains_key(&att.attachment_id) {
+            return;
+        }
+        let key = att.attachment_id.clone();
+        // Shown again where it was saved this session, rather than saved twice.
+        if what == Fetch::Show
+            && let Some(path) = self.attachment_files.get(&key).filter(|p| p.is_file())
+        {
+            cx.reveal_path(path);
+            return;
+        }
         // Through the account of the conversation it is in.
         let Some(client) = self.client_for(account) else {
             self.notice = Some("Attachments need a connected account.".into());
             cx.notify();
             return;
         };
-        if self.attachment_busy.contains_key(&att.attachment_id) {
-            return;
-        }
-        let key = att.attachment_id.clone();
         let from = account.unwrap_or(&self.account_id).to_string();
-        self.attachment_busy.insert(key.clone(), save);
-        cx.notify();
+        let name = mail::safe_file_name(&att.name);
+        let place = match what {
+            Fetch::Preview => None,
+            Fetch::Save | Fetch::Show => match downloads_dir() {
+                Ok(downloads) => Some(self.save_to.place(&downloads)),
+                Err(error) => {
+                    self.notice = Some(format!("Could not save the attachment: {error}").into());
+                    cx.notify();
+                    return;
+                }
+            },
+        };
         cx.spawn(async move |this, cx| {
+            // The Save dialog first, before anything is downloaded.
+            let target = match place {
+                None => Target::New(None),
+                Some(crate::saving::Place::Folder { dir, missing }) => {
+                    if let Some(missing) = missing {
+                        this.update(cx, |this, cx| {
+                            this.notice = Some(
+                                format!("{missing} isn't there, so it was saved to Downloads.")
+                                    .into(),
+                            );
+                            cx.notify();
+                        })
+                        .ok();
+                    }
+                    Target::New(Some(dir))
+                }
+                Some(crate::saving::Place::Ask(dir)) => {
+                    let Ok(asked) =
+                        this.update(cx, |_, cx| cx.prompt_for_new_path(&dir, Some(&name)))
+                    else {
+                        return;
+                    };
+                    match asked.await {
+                        Ok(Ok(Some(path))) => Target::Chosen(path),
+                        Ok(Ok(None)) | Err(_) => return,
+                        Ok(Err(error)) => {
+                            this.update(cx, |this, cx| {
+                                this.notice =
+                                    Some(format!("Could not ask where to save: {error}").into());
+                                cx.notify();
+                            })
+                            .ok();
+                            return;
+                        }
+                    }
+                }
+            };
+            let busy = key.clone();
+            if this
+                .update(cx, |this, cx| {
+                    this.attachment_busy.insert(busy, what);
+                    cx.notify();
+                })
+                .is_err()
+            {
+                return;
+            }
             let result = within(cx.background_executor(), async move {
                 let bytes = client.download(&att.message_id, &att.attachment_id)?;
-                let name = mail::safe_file_name(&att.name);
-                let dir = if save {
-                    downloads_dir()?
-                } else {
-                    preview_dir(&from)?
-                };
-                save_new(&dir, &name, &bytes)
+                match target {
+                    Target::New(Some(dir)) => save_new(&dir, &name, &bytes),
+                    Target::New(None) => save_new(&preview_dir(&from)?, &name, &bytes),
+                    Target::Chosen(path) => save_at(&path, &bytes).map(|()| path),
+                }
             })
             .await;
             this.update(cx, |this, cx| {
                 this.attachment_busy.remove(&key);
                 match result {
+                    Ok(path) if what == Fetch::Preview => quick_look(&path),
                     Ok(path) => {
-                        if save {
-                            let _ = std::process::Command::new("/usr/bin/open")
-                                .arg("-R")
-                                .arg(&path)
-                                .stdout(std::process::Stdio::null())
-                                .stderr(std::process::Stdio::null())
-                                .spawn();
-                        } else {
-                            quick_look(&path);
+                        // The Mac shows a saved file in Finder, as Mail does; elsewhere the
+                        // folder button shows it, and Save only says it is done.
+                        if what == Fetch::Show || cfg!(target_os = "macos") {
+                            cx.reveal_path(&path);
                         }
-                        if save {
-                            // A check mark on the attachment for a moment (Finder also shows it).
+                        this.attachment_files.insert(key.clone(), path);
+                        if what == Fetch::Save {
+                            // A check mark on the attachment for a moment.
                             this.attachment_saved
                                 .insert(key.clone(), std::time::Instant::now());
                             cx.spawn(async move |this, cx| {
@@ -3145,32 +3238,43 @@ impl Nimbra {
                             )),
                     )
                     .child({
-                        let busy = self.attachment_busy.get(&att.attachment_id) == Some(&false);
-                        attachment_button(t, "eye", busy, false)
+                        // Quick Look on the Mac; elsewhere the file saved and shown in its
+                        // folder, selected.
+                        let (look, glyph, label) = if cfg!(target_os = "macos") {
+                            (Fetch::Preview, "eye", "Quick Look")
+                        } else {
+                            (Fetch::Show, "folder", "Show in Folder")
+                        };
+                        let busy = self.attachment_busy.get(&att.attachment_id) == Some(&look);
+                        attachment_button(t, glyph, busy, false)
                             .id(("attachment-preview", base + i))
                             .press(t)
-                            .tooltip(tip(t.dark, "Quick Look", ""))
+                            .tooltip(tip(t.dark, label, ""))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.fetch_attachment(preview.clone(), from.as_deref(), false, cx)
+                                this.fetch_attachment(preview.clone(), from.as_deref(), look, cx)
                             }))
                     })
                     .child({
-                        let busy = self.attachment_busy.get(&att.attachment_id) == Some(&true);
+                        let busy =
+                            self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Save);
                         let saved = self.attachment_saved.contains_key(&att.attachment_id);
+                        let label = match (saved, self.save_to.ask) {
+                            (true, true) => "Saved".to_string(),
+                            (false, true) => "Save…".to_string(),
+                            (true, false) => format!("Saved to {}", self.save_to.name()),
+                            (false, false) => format!("Save to {}", self.save_to.name()),
+                        };
                         attachment_button(t, if saved { "done" } else { "download" }, busy, saved)
                             .id(("attachment-save", base + i))
                             .press(t)
-                            .tooltip(tip(
-                                t.dark,
-                                if saved {
-                                    "Saved to Downloads"
-                                } else {
-                                    "Save to Downloads"
-                                },
-                                "",
-                            ))
+                            .tooltip(tip(t.dark, label, ""))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.fetch_attachment(save.clone(), save_from.as_deref(), true, cx)
+                                this.fetch_attachment(
+                                    save.clone(),
+                                    save_from.as_deref(),
+                                    Fetch::Save,
+                                    cx,
+                                )
                             }))
                     })
             }))

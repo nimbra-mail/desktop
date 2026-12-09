@@ -667,11 +667,16 @@ pub struct Nimbra {
     /// The open thread was just marked unread by the user: it stays unread until another
     /// thread is opened, even if its text is clicked.
     kept_unread: Option<String>,
-    /// Attachments being downloaded (by attachment id; true when saving, false for a
-    /// preview), and the ones just saved. Shown on the attachment itself, not as a message
-    /// at the bottom (which would hide the email's web view while it shows).
-    attachment_busy: HashMap<String, bool>,
+    /// Attachments being downloaded (by attachment id, with what for), and the ones just
+    /// saved. Shown on the attachment itself, not as a message at the bottom (which would
+    /// hide the email's web view while it shows).
+    attachment_busy: HashMap<String, reading::Fetch>,
     attachment_saved: HashMap<String, std::time::Instant>,
+    /// Where each attachment saved this session went, so Show in Folder shows that file
+    /// again rather than saving another copy.
+    attachment_files: HashMap<String, std::path::PathBuf>,
+    /// Where saved attachments go (Settings › General, `saving.rs`).
+    save_to: crate::saving::SaveTo,
     /// The message window at the bottom (floats above the email, which is a native view)
     /// and the message it shows.
     notice_window: Option<gpui::WindowHandle<NoticeToast>>,
@@ -1337,6 +1342,8 @@ impl Nimbra {
             kept_unread: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
+            attachment_files: HashMap::new(),
+            save_to: crate::saving::load(),
             notice_window: None,
             suggest_window: None,
             contacts_scans: HashSet::new(),
@@ -2503,6 +2510,14 @@ impl Nimbra {
         }
         self.look = look;
         cx.background_spawn(async move { crate::list_look::save(look) })
+            .detach();
+        cx.notify();
+    }
+
+    /// Settings › General: where saved attachments go.
+    pub(super) fn set_save_to(&mut self, to: crate::saving::SaveTo, cx: &mut Context<Self>) {
+        self.save_to = to.clone();
+        cx.background_spawn(async move { crate::saving::save(to) })
             .detach();
         cx.notify();
     }

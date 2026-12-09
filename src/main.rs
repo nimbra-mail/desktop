@@ -38,6 +38,7 @@ mod popup;
 mod print;
 mod quitting;
 mod quoted;
+mod saving;
 mod scheduled_box;
 mod shortcuts;
 mod signature_images;
