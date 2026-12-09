@@ -3419,16 +3419,22 @@ impl Nimbra {
         const BUTTON_W: f32 = 112.;
         const BUTTON_H: f32 = 32.;
         const GAP: f32 = 16.;
+        // The open-all button's box (30pt, its 14pt icon in the middle), pulled past the
+        // edge so the icon sits over the messages' arrows.
+        const OUT: f32 = (30. - 14.) / 2.;
+        // As much space before it as after it in the original view (its side less `OUT`).
+        const ICON_GAP: f32 = ORIGINAL_SIDE - OUT;
         let link = mail.header.unsubscribe.clone();
         // A conversation opens all its messages, or puts them back as it first shows.
         let conversation = !mail.earlier.is_empty();
         let taken = if link.is_some() { BUTTON_W + GAP } else { 0. }
             + if conversation {
-                30. - (30. - 14.) / 2. + GAP
+                30. - OUT + if link.is_some() { ICON_GAP } else { GAP }
             } else {
                 0.
             };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
+        let unsubscribe = link.is_some();
         let account = mail.account.clone();
         // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
         let id = super::selection::SUBJECT;
@@ -3492,8 +3498,9 @@ impl Nimbra {
                     icon_button(t, name)
                         .id("open-all")
                         .press(t)
+                        .when(unsubscribe, |b| b.ml(dp(ICON_GAP - GAP)))
                         // Its icon over the messages' arrows (`fold_arrow`), at the edge.
-                        .mr(dp(-(30. - 14.) / 2.))
+                        .mr(dp(-OUT))
                         .tooltip(tip(t.dark, hint, ""))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_all(&target, &expanded, open, cx)
