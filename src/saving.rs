@@ -20,7 +20,10 @@ pub struct SaveTo {
 pub enum Place {
     /// A new file in this folder ("Plan 2.pdf" when "Plan.pdf" is taken). `missing` is the
     /// chosen folder's name when it is gone (an unplugged drive) and Downloads stands in.
-    Folder { dir: PathBuf, missing: Option<String> },
+    Folder {
+        dir: PathBuf,
+        missing: Option<String>,
+    },
     /// The Save dialog, starting in this folder.
     Ask(PathBuf),
 }
@@ -50,9 +53,10 @@ impl SaveTo {
 
 /// A folder's own name ("Projects"), or its whole path when it has none (a drive's root).
 pub fn folder_name(folder: &Path) -> String {
-    folder
-        .file_name()
-        .map_or_else(|| folder.display().to_string(), |name| name.to_string_lossy().into())
+    folder.file_name().map_or_else(
+        || folder.display().to_string(),
+        |name| name.to_string_lossy().into(),
+    )
 }
 
 fn path() -> Option<PathBuf> {

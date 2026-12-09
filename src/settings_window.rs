@@ -1755,13 +1755,7 @@ impl SettingsWindow {
                 n.set_save_to(crate::saving::SaveTo::default(), cx)
             }),
             2 => self.owner.update(cx, |n, cx| {
-                n.set_save_to(
-                    crate::saving::SaveTo {
-                        ask: true,
-                        ..now
-                    },
-                    cx,
-                )
+                n.set_save_to(crate::saving::SaveTo { ask: true, ..now }, cx)
             }),
             _ => {
                 let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
