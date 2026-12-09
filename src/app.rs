@@ -2532,6 +2532,18 @@ impl Nimbra {
         self.open_settings_on(None, None, cx);
     }
 
+    /// The sidebar's Settings row: the shown account's settings (Accounts, with that
+    /// account's signatures and addresses picked), or under All inboxes the Settings window
+    /// as ⌘, opens it.
+    pub(super) fn open_shown_account_settings(&mut self, cx: &mut Context<Self>) {
+        if self.every_mode() || self.account_id.is_empty() {
+            self.open_settings(cx);
+        } else {
+            let account = self.account_id.clone();
+            self.open_settings_on(Some(settings_window::Tab::Accounts), Some(account), cx);
+        }
+    }
+
     /// The Settings window, on `tab` (and for Composing, on `account`'s signatures) when
     /// one is given; brought forward as it is if already open and none is.
     fn open_settings_on(

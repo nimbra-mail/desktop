@@ -397,7 +397,7 @@ impl Nimbra {
                 self.select_mailbox(View::Inbox, cx)
             }
             SidebarRow::Account(id) => self.switch_account(id, cx),
-            SidebarRow::Settings => self.open_settings(cx),
+            SidebarRow::Settings => self.open_shown_account_settings(cx),
         }
     }
 
@@ -1581,9 +1581,27 @@ impl Nimbra {
                         })),
                 )
         });
-        // The account's name and address beside the avatar and the gear (see the row below).
-        let text_w = (self.side_w() - 2. * 12. - 2. * 6. - 28. - 2. * 10. - 30. - 1.).max(24.);
         // Settings stays at the bottom, whatever is scrolled above it.
+        // Under All inboxes (or another of every account's mailboxes) the row stands for
+        // them all: the app's icon, and how many.
+        let every = self.every_mode();
+        // The shown account's address from the accounts, so the row changes as soon as
+        // another account is picked (its saved mail, with the address, comes a moment later).
+        let shown_email: String = self
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == self.account_id)
+            .map(|a| a.email.clone())
+            .unwrap_or_else(|| self.account.to_string());
+        let shown_initial: String = shown_email
+            .chars()
+            .next()
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_else(|| self.me_initials.to_string());
+        // Room for the address: the sidebar, less the footer's and the row's padding (12 and
+        // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
+        let text_w = (self.side_w() - 2. * 12. - 2. * 6. - 28. - 2. * 10. - 30.).max(24.);
         let footer = div()
             .flex_none()
             .px(dp(12.))
@@ -1613,7 +1631,7 @@ impl Nimbra {
                 .hover(move |s| s.bg(hover))
                 .press(t)
                 .tooltip(tip(t.dark, "Settings", "⌘,"))
-                .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.open_shown_account_settings(cx)))
                 .child(
                     div()
                         .flex()
@@ -1622,36 +1640,31 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(10.))
                         .child({
-                            // With several accounts, the default one's profile.
-                            let default = (!demo && self.settings.accounts.len() >= 2)
-                                .then(|| self.settings.default_account())
-                                .flatten()
-                                .filter(|id| *id != self.account_id);
-                            match default {
-                                Some(id) => {
-                                    let initial = self
-                                        .settings
-                                        .default_email()
-                                        .and_then(|e| e.chars().next())
-                                        .map(|c| c.to_uppercase().to_string())
-                                        .unwrap_or_default();
-                                    match self.photos.get(id) {
-                                        Some(photo) => me_avatar(Some(photo), &initial, 28.),
-                                        None => avatar(
-                                            crate::data::tone_for(
-                                                self.settings.default_email().unwrap_or(""),
-                                            ),
-                                            &initial,
-                                            28.,
-                                        )
-                                        .into_any_element(),
-                                    }
-                                }
-                                None => me_avatar(
-                                    self.photos.get(&self.account_id),
-                                    &self.me_initials,
+                            // The account the sidebar shows; under every account's mailboxes, a
+                            // mark for them all.
+                            if every {
+                                // In the round frame the profile pictures have.
+                                me_avatar(
+                                    Some(if t.dark {
+                                        &*EVERY_ICON_DARK
+                                    } else {
+                                        &*EVERY_ICON
+                                    }),
+                                    "",
                                     28.,
-                                ),
+                                )
+                            } else {
+                                // As the account's row draws it: its picture, else its initial.
+                                match self.photos.get(&self.account_id) {
+                                    Some(photo) => me_avatar(Some(photo), &shown_initial, 28.),
+                                    None if !shown_email.is_empty() => avatar(
+                                        crate::data::tone_for(&shown_email),
+                                        &shown_initial,
+                                        28.,
+                                    )
+                                    .into_any_element(),
+                                    None => me_avatar(None, &shown_initial, 28.),
+                                }
                             }
                         })
                         .child(
@@ -1665,33 +1678,30 @@ impl Nimbra {
                                         .overflow_hidden()
                                         .child("Settings"),
                                 )
-                                // One line: an address too long for the sidebar ends in "…".
-                                // GPUI truncates at a width it knows when it lays the text out:
-                                // the sidebar's, less the footer's and the row's padding (12 and
-                                // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
-                                .child(
-                                    div().w(dp(text_w)).child(
-                                        meta(
-                                            match (demo, self.settings.accounts.len()) {
-                                                (true, _) => "Work · 3 accounts".to_string(),
-                                                // The one account's address: nothing else here shows it.
-                                                (false, 0 | 1) if !self.account.is_empty() => {
-                                                    short(&self.account, 22).to_string()
-                                                }
-                                                (false, 0 | 1) => "Gmail".to_string(),
-                                                // Several: the default account's address.
-                                                (false, n) => self
-                                                    .settings
-                                                    .default_email()
-                                                    .map(|e| short(e, 22).to_string())
-                                                    .unwrap_or_else(|| format!("{n} accounts")),
-                                            },
-                                            t.text3,
-                                        )
-                                        .min_w(dp(0.))
-                                        .truncate(),
+                                // One line: an address too long for the sidebar ends in "…",
+                                // measured as the update row's text is.
+                                .child(one_line(meta(
+                                    fit_at(
+                                        &match (demo, self.settings.accounts.len()) {
+                                            (true, _) => "Work · 3 accounts".to_string(),
+                                            // The one account's address: nothing else here shows it.
+                                            (false, 0 | 1) if !shown_email.is_empty() => {
+                                                shown_email.clone()
+                                            }
+                                            (false, 0 | 1) => "Gmail".to_string(),
+                                            // Several: the shown account's address, or
+                                            // under All inboxes how many there are.
+                                            (false, n) if every || shown_email.is_empty() => {
+                                                format!("{n} accounts")
+                                            }
+                                            (false, _) => shown_email.clone(),
+                                        },
+                                        text_w,
+                                        12.,
+                                        cx,
                                     ),
-                                ),
+                                    t.text3,
+                                ))),
                         ),
                 )
                 .child(
@@ -1746,6 +1756,15 @@ impl Nimbra {
             .child(footer)
     }
 }
+
+/// The app's icon for the Settings row under All inboxes, flat, light or dark with the
+/// theme: 56 pixels, for 28 pt on a Retina screen, shrunk smoothly ahead of time
+/// (`sips -Z 56`) from the full-size flat icons. GPUI scales an image down without
+/// smoothing, so a large icon drawn this small comes out jagged.
+static EVERY_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-56.png")));
+static EVERY_ICON_DARK: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
+    std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-dark-56.png")));
 
 /// `text` on one line that ends in an ellipsis when it doesn't fit. GPUI cuts text short
 /// at its box's width only for a flex item that may shrink (`min_w(0)`): in a plain box,
