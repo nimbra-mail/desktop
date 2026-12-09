@@ -48,8 +48,10 @@ pub fn downloads() -> Option<PathBuf> {
     home.map(|home| home.join("Downloads"))
 }
 
-/// Tells the engine the same folders, off a Mac (on a Mac it already uses them).
+/// Tells the engine the same folders, off a Mac (on a Mac it already uses them), and to
+/// remember Gmail's slow-downs there over a relaunch.
 pub fn install() {
+    nimbra_core::quota::keep_slow_downs();
     #[cfg(not(target_os = "macos"))]
     if let (Some(data), Some(cache)) = (data(), cache())
         && let Err(error) = nimbra_core::paths::set(&data, &cache)

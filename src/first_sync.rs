@@ -49,9 +49,10 @@ impl Nimbra {
     /// screen stays, and it is tried again by itself in a while. Returns false when it is
     /// not that case.
     pub(super) fn wait_out_busy(&mut self, error: &anyhow::Error, cx: &mut Context<Self>) -> bool {
-        let slow = error.is::<crate::checking::TooSlow>();
-        if !(kept::is_busy(error) || slow) || !self.mails.is_empty() || self.status == Status::Ready
-        {
+        // Out of time while Gmail held the account back is a slow-down, not a slow server.
+        let busy = self.held_by_limit(error);
+        let slow = !busy && error.is::<crate::checking::TooSlow>();
+        if !(busy || slow) || !self.mails.is_empty() || self.status == Status::Ready {
             return false;
         }
         let now = std::time::Instant::now();

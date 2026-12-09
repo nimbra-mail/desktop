@@ -304,7 +304,7 @@ impl Nimbra {
         error: anyhow::Error,
         cx: &mut Context<Self>,
     ) {
-        let busy = is_busy(&error);
+        let busy = self.held_by_limit(&error);
         if busy {
             self.check_failures += 1;
         }
@@ -722,6 +722,92 @@ impl Nimbra {
     }
 }
 
+impl Nimbra {
+    /// Whether `error` came of Gmail's limit: it said to slow down, or a check ran out of
+    /// time (`TooSlow`) while the account's requests waited on that limit, which is no slow
+    /// server. Said and tried again as a slow-down, not as "took too long".
+    pub(super) fn held_by_limit(&self, error: &anyhow::Error) -> bool {
+        is_busy(error)
+            || (error.is::<crate::checking::TooSlow>()
+                && nimbra_core::quota::held_back(&self.account_id))
+    }
+
+    /// A search of the account shown lists what its kept mail has at once, while Gmail is
+    /// asked (`check`): Gmail's answer, which goes further back and knows Gmail's words,
+    /// takes its place when it comes. Only for plain words: the kept mail's search knows
+    /// nothing of `from:` and the like. Nothing when the account keeps no mail.
+    pub(super) fn search_kept_first(&mut self, check: u64, cx: &mut Context<Self>) {
+        let query = self.query.clone();
+        if !kept_can_search(&query) {
+            return;
+        }
+        let Some(db) = self.db_of(&self.account_id) else {
+            return;
+        };
+        let generation = self.account_gen;
+        cx.spawn(async move |this, cx| {
+            let asked = query.clone();
+            let rows = cx
+                .background_spawn(
+                    async move { db.search(&asked, listing::PAGE).unwrap_or_default() },
+                )
+                .await;
+            this.update(cx, |this, cx| {
+                // Gmail answered first, or the search changed: its answer stands.
+                if this.account_gen != generation
+                    || this.mailbox != View::Search
+                    || this.query != query
+                    || !this.checks.is_current(check, View::Search, &query)
+                {
+                    return;
+                }
+                let mails: Vec<Mail> = rows
+                    .into_iter()
+                    .filter(|row| !hidden_from_search(&row.labels))
+                    .map(|row| kept_mail(row, None))
+                    .collect();
+                if mails.is_empty() {
+                    return;
+                }
+                // Count only; never the words searched for.
+                eprintln!(
+                    "nimbra: Search from the kept mail ({} threads)",
+                    mails.len()
+                );
+                this.install(mails, cx);
+                if this.status == Status::Loading {
+                    this.status = Status::Ready;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// Whether the kept mail can answer `query`: plain words, none of Gmail's search words
+/// (`from:`, `-word`, `"a phrase"`, `OR`), which it would read as words to find.
+pub(super) fn kept_can_search(query: &str) -> bool {
+    let words: Vec<&str> = query.split_whitespace().collect();
+    !words.is_empty()
+        && words.iter().all(|word| {
+            !word.contains(':')
+                && !word.contains('"')
+                && !word.starts_with('-')
+                && !word.starts_with('(')
+                && *word != "OR"
+                && *word != "AND"
+        })
+}
+
+/// What Gmail's search leaves out unless asked: Trash and Spam.
+fn hidden_from_search(labels: &[String]) -> bool {
+    labels
+        .iter()
+        .any(|label| label == "TRASH" || label == "SPAM")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -864,5 +950,32 @@ mod tests {
         more_of_every(&mut list, &HashSet::new(), &mut pages, results);
         assert!(list.is_empty());
         assert_eq!(pages.get("a").map(String::as_str), Some("now"));
+    }
+
+    #[test]
+    fn the_kept_mail_answers_plain_words_only() {
+        assert!(kept_can_search("invoice march"));
+        assert!(kept_can_search("  Ana  "));
+        assert!(kept_can_search("café ñu"));
+        for gmail in [
+            "",
+            "   ",
+            "from:ana",
+            "invoice -paid",
+            "\"exact phrase\"",
+            "ana OR bo",
+            "has:attachment",
+            "(ana bo)",
+        ] {
+            assert!(!kept_can_search(gmail), "{gmail}");
+        }
+    }
+
+    #[test]
+    fn trash_and_spam_stay_out_of_a_search() {
+        assert!(hidden_from_search(&["INBOX".into(), "TRASH".into()]));
+        assert!(hidden_from_search(&["SPAM".into()]));
+        assert!(!hidden_from_search(&["INBOX".into(), "UNREAD".into()]));
+        assert!(!hidden_from_search(&[]));
     }
 }

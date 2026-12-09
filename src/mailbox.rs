@@ -1894,6 +1894,10 @@ impl Nimbra {
         let view = self.mailbox;
         let check = self.checks.start(view, &self.query);
         let asked = Asked::now(self.changes_seen());
+        // A search lists what the kept mail has meanwhile.
+        if view == View::Search {
+            self.search_kept_first(check, cx);
+        }
         cx.notify();
         let label_id = match view {
             View::Label(index) => self.labels.get(index).map(|label| label.id.clone()),
