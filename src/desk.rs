@@ -221,6 +221,18 @@ impl Nimbra {
             .chain(self.desks.iter().filter_map(|d| d.compose.as_ref()))
     }
 
+    /// The window of the first composer in another window's desk that `is` picks:
+    /// `Some(None)` for the main window.
+    pub(super) fn desk_with(
+        &self,
+        is: impl Fn(&Composer) -> bool,
+    ) -> Option<Option<gpui::AnyWindowHandle>> {
+        self.desks
+            .iter()
+            .find(|d| d.compose.as_ref().is_some_and(&is))
+            .map(|d| d.key)
+    }
+
     /// The composer with this serial in another window's desk.
     pub(super) fn desk_composer_mut(&mut self, serial: u64) -> Option<&mut Composer> {
         self.desks

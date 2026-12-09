@@ -3495,6 +3495,9 @@ impl Nimbra {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.apple_contacts_activated(cx);
+                    // Back from another device or Gmail on the web: a draft open here may
+                    // have been sent or deleted there.
+                    this.recheck_drafts(cx);
                 }
             }));
             // After the first frame: nothing of it waits on the Keychain or Contacts.

@@ -5,6 +5,9 @@
 ### New
 - **Pick conversations without opening them.** Without the reading pane beside the list, no row is lit until the keyboard moves to one (J, K or an action key lights it first), and Esc puts the light out. A row's picture turns into a checkbox under the pointer, and on every row once one is picked, to pick it without opening; Shift-click adds a range, and right-clicking a picked row acts on all of them. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
+### Fixed
+- **A draft sent or deleted elsewhere no longer breaks its composer.** A Gmail draft still open in Nimbra after it was sent or deleted on another device kept failing to save with "Gmail error 404" or "Message not a draft", or said "Saved to Drafts" for a draft that was gone. Now the composer finds out as it saves, and whenever you come back to Nimbra: a callout across the composer says the message was already sent, or the draft deleted, and what you write from then on is saved as a new draft. Edits made while it was deleted are saved as a new draft instead of lost. Send on a draft that is gone sends nothing and says why; Send again sends it as a new message. A draft already open in a window of its own comes forward instead of opening twice (nimbra-core, unreleased). Thanks, [clementvnrd](https://github.com/clementvnrd), for the report.
+
 ## [0.1.48] - 2026-12-09
 
 ### New

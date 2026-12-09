@@ -452,7 +452,15 @@ impl Nimbra {
                 Some(at) if room && !unsure => {
                     job.forget();
                     let composer = &mut self.parked[at].1;
-                    composer.error = Some(format!("Not sent: {error}").into());
+                    composer.error = Some(if mail::is_gone(&error) {
+                        // Sent or deleted elsewhere: sent again only when asked again, as
+                        // a new message.
+                        composer.draft_id = None;
+                        composer.saved_thread = None;
+                        super::composer::DRAFT_GONE_ON_SEND.into()
+                    } else {
+                        format!("Not sent: {error}").into()
+                    });
                     let serial = composer.serial;
                     self.unpark(serial, cx);
                 }

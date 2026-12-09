@@ -110,6 +110,14 @@ pub(super) struct Composer {
     /// The thread its last save put it in, as Gmail answered (`SavedDraft`): what Drafts
     /// lists it under from then on.
     pub(super) saved_thread: Option<String>,
+    /// When it was last known to be in Drafts, in milliseconds since 1970 (opened, or saved
+    /// here): a draft gone since then that was sent at or after it went out elsewhere.
+    pub(super) in_drafts_at: i64,
+    /// When Drafts was last asked whether it still has the draft (`recheck_drafts`).
+    pub(super) checked_at: i64,
+    /// The message under the composer is about a failed save, and goes with the next one
+    /// that works.
+    pub(super) save_failed: bool,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
     pub(super) account: Option<String>,
     /// The alias of that account it is sent from, with its name (`settings::Alias`);
@@ -372,6 +380,16 @@ impl Composer {
     }
 
     /// The message as it would be saved or sent.
+    /// The thread its draft is in, as far as it knows: where a message sent from it
+    /// elsewhere shows up.
+    fn draft_thread(&self) -> Option<String> {
+        self.saved_thread
+            .clone()
+            .or_else(|| self.listed_as.clone().filter(|_| !self.listed_new))
+            .or_else(|| self.reply.as_ref().map(|r| r.thread_id.clone()))
+            .filter(|t| !t.is_empty())
+    }
+
     pub(super) fn outgoing(&self, cx: &App) -> mail::Outgoing {
         let html = self.rich.then(|| match &self.quoted_html {
             Some(quote) => {
@@ -650,6 +668,9 @@ impl Nimbra {
             listed_as: None,
             listed_new: false,
             saved_thread: None,
+            in_drafts_at: now_ms(),
+            checked_at: 0,
+            save_failed: false,
             // A new message is from the account shown; an answer from its message's.
             account: if kind == ComposeKind::New {
                 self.new_message_account()
@@ -1407,6 +1428,18 @@ impl Nimbra {
         if self.compose.is_some() || self.draft_saving(mail) {
             return;
         }
+        // Already open in another window: that one comes forward, so two composers never
+        // save over one draft.
+        if let Some(window) = self.draft_open_in(mail) {
+            if let Some(window) = window {
+                cx.defer(move |cx| {
+                    window
+                        .update(cx, |_, window, _| window.activate_window())
+                        .ok();
+                });
+            }
+            return;
+        }
         // A row made up for a draft written here: its own composer comes back.
         if made_up(&thread_id) {
             self.reopen_made_up(&thread_id, in_window, cx);
@@ -1957,6 +1990,91 @@ impl Nimbra {
     /// The draft in this row is being saved now (its composer open and saving, or closed
     /// and its last edits on their way): the row is drawn dimmed and does not open until
     /// the save is answered, as what it lists is about to change.
+    /// Asks whether each open composer's draft is still in Drafts (one light request each,
+    /// at most every `RECHECK_MS`): one sent or deleted elsewhere since says so, and what is
+    /// written from then on is a new draft. A composer with unsaved edits finds out as it
+    /// saves them (`save_or_redraft`).
+    pub(super) fn recheck_drafts(&mut self, cx: &mut Context<Self>) {
+        let now = now_ms();
+        let due: Vec<_> = self
+            .composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .filter(|c| {
+                !c.saving && !c.sending && now - c.in_drafts_at.max(c.checked_at) >= RECHECK_MS
+            })
+            .filter_map(|c| {
+                let id = c.draft_id.clone()?;
+                Some((
+                    c.serial,
+                    id,
+                    c.account.clone(),
+                    c.draft_thread(),
+                    c.in_drafts_at,
+                ))
+            })
+            .collect();
+        for (serial, id, account, thread, in_drafts_at) in due {
+            let Some(client) = self.client_for(account.as_deref()) else {
+                continue;
+            };
+            if let Some(composer) = self.composer_mut(serial) {
+                // Not asked again while this one runs.
+                composer.checked_at = now;
+            }
+            let asked = id.clone();
+            cx.spawn(async move |this, cx| {
+                let gone = cx
+                    .background_executor()
+                    .spawn(async move {
+                        match client.draft_exists(&asked) {
+                            Ok(true) => Ok(()),
+                            Ok(false) => Err(thread.as_deref().is_some_and(|thread| {
+                                client.sent_since(thread, in_drafts_at).unwrap_or(false)
+                            })),
+                            // Offline, or Gmail failing: asked again next time.
+                            Err(_) => Ok(()),
+                        }
+                    })
+                    .await;
+                this.update(cx, |this, cx| {
+                    let Some(composer) = this.composer_mut(serial) else {
+                        return;
+                    };
+                    // Saved since (a new draft, or the same one again): that save knows.
+                    if composer.saving || composer.draft_id.as_deref() != Some(id.as_str()) {
+                        return;
+                    }
+                    let Err(sent) = gone else {
+                        return;
+                    };
+                    composer.draft_id = None;
+                    composer.saved_thread = None;
+                    composer.saved = false;
+                    composer.save_failed = true;
+                    composer.error = Some(if sent {
+                        SentElsewhere.to_string().into()
+                    } else {
+                        DRAFT_DELETED_ELSEWHERE.into()
+                    });
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+    }
+
+    /// Whether a composer in another window has the draft behind this row of Drafts:
+    /// `Some(that window)`, `Some(None)` for the main window.
+    fn draft_open_in(&self, mail: &Mail) -> Option<Option<gpui::AnyWindowHandle>> {
+        let id = mail.id.as_deref()?;
+        let account = self.account_of(mail);
+        let shown = self.account_id.as_str();
+        self.desk_with(|c| {
+            c.listed_as.as_deref() == Some(id) && c.account.as_deref().unwrap_or(shown) == account
+        })
+    }
+
     pub(super) fn draft_saving(&self, mail: &Mail) -> bool {
         let Some(id) = mail.id.as_deref() else {
             return false;
@@ -2184,6 +2302,8 @@ impl Nimbra {
             composer.error = None;
         }
         let saved_as = composer.saved_as.clone();
+        let thread = composer.draft_thread();
+        let in_drafts_at = composer.in_drafts_at;
         // The account it saves to, should the composer's From change on the way.
         let saved_in = from.clone().unwrap_or_else(|| self.account_id.clone());
         let outgoing = sent_as(&self.settings.accounts, &saved_in, outgoing);
@@ -2195,7 +2315,13 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    let saved = client.save_draft(draft_id.as_deref(), &outgoing);
+                    let saved = save_or_redraft(
+                        &*client,
+                        draft_id.as_deref(),
+                        thread.as_deref(),
+                        in_drafts_at,
+                        &outgoing,
+                    );
                     if let Ok(saved) = &saved {
                         *saved_as.lock().unwrap() = Some((saved.id.clone(), edits));
                     }
@@ -2285,10 +2411,25 @@ impl Nimbra {
                 composer.draft_id = Some(saved.id);
                 composer.saved_edits = composer.saved_edits.max(edits);
                 composer.saved = !composer.dirty();
+                composer.in_drafts_at = now_ms();
+                if std::mem::take(&mut composer.save_failed) {
+                    composer.error = None;
+                }
                 true
+            }
+            // Sent from another device or Gmail on the web: never saved over again. What
+            // is written from now on is a new draft.
+            Err(error) if error.is::<SentElsewhere>() => {
+                composer.draft_id = None;
+                composer.saved_thread = None;
+                composer.error = Some(SentElsewhere.to_string().into());
+                composer.save_failed = true;
+                composer.after_save = None;
+                false
             }
             Err(error) => {
                 composer.error = Some(format!("The draft was not saved: {error}").into());
+                composer.save_failed = true;
                 composer.after_save = None;
                 false
             }
@@ -4618,12 +4759,29 @@ impl Nimbra {
                         ),
                 )
             })
+            // What went wrong, across the composer above its buttons.
+            .when_some(composer.error.clone(), |d, error| {
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .child(
+                            column(div())
+                                .px(dp(14.))
+                                .pt(dp(12.))
+                                .child(crate::ui::error_callout(t, &error, None)),
+                        ),
+                )
+            })
             .child(
                 div()
                     .flex()
                     .justify_center()
-                    .border_t_1()
-                    .border_color(t.border)
+                    .when(composer.error.is_none(), |d| {
+                        d.border_t_1().border_color(t.border)
+                    })
                     .child(
                         column(div())
                             .flex()
@@ -4647,22 +4805,21 @@ impl Nimbra {
                                     .flex_1()
                                     .min_w(dp(0.))
                                     .pl(dp(4.))
-                                    .text_color(if composer.error.is_some() {
-                                        t.rose
-                                    } else {
-                                        t.text3
-                                    })
-                                    .child(match &composer.error {
-                                        Some(error) => short(error, 90),
-                                        None if composer.sending => "Sending…".into(),
-                                        None if composer.saving => "Saving…".into(),
-                                        None if composer.saved => "Saved to Drafts".into(),
-                                        None if self.connection.is_none() => {
-                                            "Sample mode: nothing is sent.".into()
-                                        }
+                                    .text_color(t.text3)
+                                    // What went wrong is in the callout above.
+                                    .child(if composer.sending {
+                                        "Sending…"
+                                    } else if composer.saving {
+                                        "Saving…"
+                                    } else if composer.saved {
+                                        "Saved to Drafts"
+                                    } else if self.connection.is_none() {
+                                        "Sample mode: nothing is sent."
+                                    } else if attached {
                                         // The row above says what is attached.
-                                        None if attached => "".into(),
-                                        None => "Drop files here to attach them.".into(),
+                                        ""
+                                    } else {
+                                        "Drop files here to attach them."
                                     }),
                             )
                             .child(
@@ -5009,9 +5166,92 @@ fn draft_alias(
     })
 }
 
+/// How often an open draft is asked after, at most, when Nimbra comes back to the front.
+const RECHECK_MS: i64 = 15_000;
+
+/// Its draft was deleted on another device or Gmail on the web.
+const DRAFT_DELETED_ELSEWHERE: &str =
+    "This draft was deleted from another device. Keep writing to save it as a new draft.";
+
+/// Send found its draft gone: sent or deleted elsewhere.
+pub(super) const DRAFT_GONE_ON_SEND: &str = "Not sent: this draft was sent or deleted from another device. Send again to send it as a new message.";
+
+/// A save over a draft that is no longer in Drafts found it was sent elsewhere (another
+/// device, Gmail on the web) after it was last there.
+#[derive(Debug)]
+struct SentElsewhere;
+
+impl std::fmt::Display for SentElsewhere {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "This message was already sent from another device. Keep writing to save your changes as a new draft.",
+        )
+    }
+}
+
+impl std::error::Error for SentElsewhere {}
+
+/// Saves over `draft_id`. Should that draft be gone (sent or discarded elsewhere), it fails
+/// with [`SentElsewhere`] when a message in its thread was sent since `in_drafts_at`, and
+/// is saved as a new draft otherwise, so no edit is lost. Blocking (network).
+fn save_or_redraft(
+    client: &mail::Client,
+    draft_id: Option<&str>,
+    thread: Option<&str>,
+    in_drafts_at: i64,
+    outgoing: &mail::Outgoing,
+) -> anyhow::Result<mail::SavedDraft> {
+    match client.save_draft(draft_id, outgoing) {
+        Err(error) if draft_id.is_some() && error.is::<mail::DraftGone>() => {
+            let sent = thread
+                .is_some_and(|thread| client.sent_since(thread, in_drafts_at).unwrap_or(false));
+            if sent {
+                Err(SentElsewhere.into())
+            } else {
+                client.save_draft(None, outgoing)
+            }
+        }
+        saved => saved,
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_draft_gone_elsewhere_is_saved_again_as_a_new_one() {
+        use mail::Provider as _;
+        let fake = nimbra_core::testing::Fake::new("me@example.com");
+        let outgoing = mail::Outgoing {
+            to: "you@example.com".into(),
+            subject: "Hello".into(),
+            body: "Edits".into(),
+            ..Default::default()
+        };
+        let first = fake.save_draft(None, &outgoing).unwrap();
+        // Discarded on another device: the edits go to a new draft, not nowhere.
+        fake.delete_draft(&first.id).unwrap();
+        let saved = save_or_redraft(&*fake, Some(&first.id), Some("t"), 0, &outgoing).unwrap();
+        assert_ne!(saved.id, first.id);
+        assert!(fake.draft(&saved.id).is_ok());
+        // A draft that is there is saved over as before.
+        let again = save_or_redraft(&*fake, Some(&saved.id), Some("t"), 0, &outgoing).unwrap();
+        assert_eq!(again.id, saved.id);
+        // Asked after, as Nimbra comes back to the front: there, then gone.
+        assert!(fake.draft_exists(&saved.id).unwrap());
+        fake.delete_draft(&saved.id).unwrap();
+        assert!(!fake.draft_exists(&saved.id).unwrap());
+        // Sending it fails as gone and sends nothing, so it is never sent twice.
+        let sent = fake.send_draft(&saved.id, &outgoing).unwrap_err();
+        assert!(mail::is_gone(&sent));
+    }
 
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
