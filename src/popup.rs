@@ -198,6 +198,22 @@ mod platform {
         }
     }
 
+    /// Keeps a pop-up on the desktop (Space) it opened on, as the window it belongs to.
+    /// GPUI opens pop-ups able to join every Space, so a notice still on screen followed
+    /// a swipe to another desktop, without its window. It may still show over Nimbra in
+    /// full screen.
+    pub fn stay_on_its_desktop(window: &gpui::Window) {
+        // NSWindowCollectionBehaviorManaged | NSWindowCollectionBehaviorFullScreenAuxiliary.
+        const BEHAVIOR: usize = 1 << 2 | 1 << 8;
+        let Some(ns_window) = ns_window(window) else {
+            return;
+        };
+        // SAFETY: main thread, a live NSWindow.
+        unsafe {
+            let _: () = msg_send![ns_window, setCollectionBehavior: BEHAVIOR];
+        }
+    }
+
     pub fn attach_to_front(window: &gpui::Window) {
         let Some(ns_window) = ns_window(window) else {
             return;
@@ -387,6 +403,7 @@ mod platform {
 #[cfg(not(target_os = "macos"))]
 mod platform {
     pub fn note_main(_window: &gpui::Window) {}
+    pub fn stay_on_its_desktop(_window: &gpui::Window) {}
     pub fn attach_to_front(_window: &gpui::Window) {}
     pub fn enter(_window: &gpui::Window, _attach: bool) {}
     pub fn enter_over_key(_window: &gpui::Window) {}
@@ -523,6 +540,7 @@ pub fn open<V: 'static + gpui::Render>(
         },
         |window, cx| {
             crate::blur::no_window_shadow(window);
+            platform::stay_on_its_desktop(window);
             if attach {
                 platform::attach_to_front(window);
             }

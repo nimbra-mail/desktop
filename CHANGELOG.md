@@ -7,6 +7,7 @@
 - **Label colors.** Edit label (and New label) has a Color row: Automatic, or one of ten colors. A Gmail label's color is kept in Gmail, so it matches Gmail on the web and on your phone, and a color picked there shows here. Other accounts keep the color on this computer, and a renamed folder keeps its color. Labels without one keep their automatic color, and Mono keeps every label plain.
 
 ### Fixed
+- **Notices stay on Nimbra's desktop.** A notice such as Message sent, the Undo pill and Nimbra's menus showed on every desktop (Space) you swiped to while they were up. They now stay on the desktop with Nimbra's window.
 - **Fuller previews for IMAP mail.** When the start of a message says little (an email that opens with pages of styles, or a text version that is only links), Nimbra now asks the server for its preview, or reads the start of the HTML version, once, in the background. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **No drawn lines in previews.** Dividers and underlines a sender draws with characters (`-----`, `=====`) no longer fill list previews. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **More website icons.** A site whose page says its icon is small, and has no `/favicon.ico`, now shows its icon instead of initials. Thanks, [kwinchester531](https://github.com/kwinchester531).
