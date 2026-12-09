@@ -7,6 +7,7 @@
 
 ### Fixed
 - **A draft sent or deleted elsewhere no longer breaks its composer.** A Gmail draft still open in Nimbra after it was sent or deleted on another device kept failing to save with "Gmail error 404" or "Message not a draft", or said "Saved to Drafts" for a draft that was gone. Now the composer finds out as it saves, and whenever you come back to Nimbra: a callout across the composer says the message was already sent, or the draft deleted, and what you write from then on is saved as a new draft. Edits made while it was deleted are saved as a new draft instead of lost. Send on a draft that is gone sends nothing and says why; Send again sends it as a new message. A draft already open in a window of its own comes forward instead of opening twice (nimbra-core, unreleased). Thanks, [clementvnrd](https://github.com/clementvnrd), for the report.
+- **Address suggestions on Windows and Linux.** Typing in To, Cc or Bcc showed no suggestions there: the list's window was placed with macOS's screen coordinates, which the other systems don't have. It is now placed as the menus are, and on Windows a click on a suggestion picks it instead of closing the list.
 
 ## [0.1.48] - 2026-12-09
 

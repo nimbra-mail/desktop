@@ -40,9 +40,25 @@ pub(super) type Shown = (
     Option<gpui::DisplayId>,
 );
 
+/// Where the field's anchor (drawn at `origin` in `window`) is, as `place_suggestions`
+/// takes it. On macOS, on the screen as AppKit has it (from the bottom of the main screen),
+/// so the window can be moved there. Elsewhere, in GPUI's coordinates for the composer's
+/// display (from the top), as the menus place theirs (`menus`): AppKit's are not there.
+pub(super) fn anchor_at(window: &Window, origin: gpui::Point<gpui::Pixels>) -> Option<(f64, f64)> {
+    if cfg!(target_os = "macos") {
+        crate::blur::screen_point(window, from_screen(origin.x), from_screen(origin.y))
+    } else {
+        let corner = window.bounds().origin;
+        Some((
+            f64::from(f32::from(corner.x + origin.x)),
+            f64::from(f32::from(corner.y + origin.y)),
+        ))
+    }
+}
+
 impl Nimbra {
     /// Puts the suggestions where the field's anchor was drawn: `at` is the anchor's top
-    /// left on the screen (AppKit's, from the bottom). Opens the window, or updates and
+    /// left as `anchor_at` gives it. Opens the window, or updates and
     /// moves it; closes it when there is nothing to suggest any more.
     pub(super) fn place_suggestions(
         &mut self,
@@ -69,7 +85,12 @@ impl Nimbra {
         // `at` is on the screen already; the margins are design points.
         let zoom = f64::from(crate::ui::zoom());
         let margin = f64::from(MENU_MARGIN) * zoom;
-        let corner = (at.0 - margin, at.1 - f64::from(GAP) * zoom + margin);
+        // Down the screen is down on AppKit's y and up on GPUI's.
+        let corner = if cfg!(target_os = "macos") {
+            (at.0 - margin, at.1 - f64::from(GAP) * zoom + margin)
+        } else {
+            (at.0 - margin, at.1 + f64::from(GAP) * zoom - margin)
+        };
         let size = gpui::size(
             to_screen(SUGGEST_WIDTH + 2. * MENU_MARGIN),
             to_screen(rows as f32 * ROW + CHROME + 2. * MENU_MARGIN),
@@ -80,9 +101,19 @@ impl Nimbra {
         // later (`Window::resize`), and its own record of the size can miss that, which
         // leaves the list drawn at the old height in the new window (rows spilling out of
         // the card, or empty space under them). A window opened at its size has neither.
-        let display_id = crate::popup::display_at(at, cx);
-        if let Some((handle, _, shown_rows, shown_on)) = self.suggest_window
-            && (shown_on != display_id || shown_rows != rows)
+        // Off macOS a window is not moved once open (`blur::move_to` is AppKit's): one that
+        // goes elsewhere is opened there again, on the composer's display.
+        let display_id = if cfg!(target_os = "macos") {
+            crate::popup::display_at(at, cx)
+        } else {
+            composer_window
+                .update(cx, |_, window, cx| crate::popup::display_of(window, cx))
+                .ok()
+                .flatten()
+        };
+        let moves = !cfg!(target_os = "macos");
+        if let Some((handle, placed, shown_rows, shown_on)) = self.suggest_window
+            && (shown_on != display_id || shown_rows != rows || (moves && placed != corner))
         {
             self.suggest_window = None;
             remove_popup(handle, cx);
@@ -114,9 +145,15 @@ impl Nimbra {
         }
         let owner = cx.weak_entity();
         // On the display it goes to, so it is drawn at that display's scale.
+        // Off macOS it opens where it goes; on macOS it is moved there (AppKit's coordinates).
+        let origin = if moves {
+            gpui::point(px(corner.0 as f32), px(corner.1 as f32))
+        } else {
+            gpui::point(px(0.), px(0.))
+        };
         let opened = crate::popup::open(
             cx,
-            gpui::Bounds::new(gpui::point(px(0.), px(0.)), size),
+            gpui::Bounds::new(origin, size),
             display_id,
             false,
             true,

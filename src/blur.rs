@@ -155,7 +155,19 @@ pub fn mouse_down() -> bool {
     crate::gtk_loop::pointer().is_some_and(|(_, _, down)| down)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "windows")]
+pub fn mouse_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    };
+    // The high bit: held down now.
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
+        .iter()
+        // SAFETY: only reads the button's state.
+        .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } as u16 & 0x8000 != 0)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn mouse_down() -> bool {
     false
 }

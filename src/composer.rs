@@ -3865,11 +3865,7 @@ impl Nimbra {
             let owner = cx.weak_entity();
             let anchor = gpui::canvas(
                 move |bounds, window, cx| {
-                    let at = crate::blur::screen_point(
-                        window,
-                        from_screen(bounds.origin.x),
-                        from_screen(bounds.origin.y),
-                    );
+                    let at = suggest_popup::anchor_at(window, bounds.origin);
                     let composer_window = window.window_handle();
                     if let Some(at) = at {
                         cx.defer(move |cx| {
