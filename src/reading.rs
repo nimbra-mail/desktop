@@ -3289,11 +3289,12 @@ impl Nimbra {
         } else {
             Vec::new()
         };
-        if labels.is_empty() && !trash && !spam {
+        let aside = aside_line(mail);
+        if labels.is_empty() && !trash && !spam && aside.is_none() {
             return None;
         }
         let thread = (key, account);
-        let (restore, not_spam) = (thread.clone(), thread.clone());
+        let (restore, not_spam, shows) = (thread.clone(), thread.clone(), thread.clone());
         let banners = div()
             .flex()
             .flex_col()
@@ -3343,6 +3344,52 @@ impl Nimbra {
                                         })),
                                 )
                         })),
+                )
+            })
+            // What the conversation sets aside here (deleted, in Spam, or elsewhere when it is
+            // listed in Trash or Spam), shown in place on asking, as Gmail does.
+            .when_some(aside, |d, line| {
+                let showing = mail.showing_aside;
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(10.))
+                        .px(dp(14.))
+                        .py(dp(8.))
+                        .rounded(dp(10.))
+                        .bg(t.hover)
+                        .border_1()
+                        .border_color(t.border)
+                        .child(icon(
+                            if mail.listed_in.is_some() {
+                                "inbox"
+                            } else {
+                                "trash"
+                            },
+                            15.,
+                            t.text3,
+                        ))
+                        .child(div().flex_1().min_w(dp(0.)).child(line))
+                        .child(
+                            button(
+                                t,
+                                ButtonKind::Secondary,
+                                if showing { "Hide" } else { "Show" },
+                                None,
+                            )
+                            .id("show-aside")
+                            .flex_none()
+                            .press_soft()
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    for m in this.copies_of(&shows) {
+                                        m.show_aside(!showing);
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                        ),
                 )
             })
             .when(trash, |d| {
@@ -3767,6 +3814,7 @@ impl Nimbra {
     pub(super) fn first_look(&mut self, thread: &ThreadKey) {
         self.revealed.remove(thread);
         for m in self.copies_of(thread) {
+            m.show_aside(false);
             if m.earlier.iter().any(|e| e.expanded) {
                 m.earlier.iter_mut().for_each(|e| e.expanded = false);
             }
@@ -4112,6 +4160,25 @@ pub(super) struct Conversation<'a> {
 /// The messages of a conversation as the stack shows them, top to bottom, by their place
 /// (0 the latest, `k + 1` for `earlier[k]`, which is newest first): oldest first and the
 /// latest last, or the latest first (Settings › Appearance).
+/// What a conversation sets aside where it is listed, said in a line: "1 deleted message",
+/// "2 messages in Spam", or in Trash "1 message not in Trash". `None` when it sets none aside.
+fn aside_line(mail: &Mail) -> Option<String> {
+    use mail::Bin;
+    let n = mail.aside.len();
+    if n == 0 {
+        return None;
+    }
+    let messages = if n == 1 { "message" } else { "messages" };
+    let all = |bin: Bin| mail.aside.iter().all(|m| m.header.bin == Some(bin));
+    Some(match mail.listed_in {
+        Some(Bin::Trash) => format!("{n} {messages} not in Trash"),
+        Some(Bin::Spam) => format!("{n} {messages} not in Spam"),
+        None if all(Bin::Trash) => format!("{n} deleted {messages}"),
+        None if all(Bin::Spam) => format!("{n} {messages} in Spam"),
+        None => format!("{n} {messages} in Trash or Spam"),
+    })
+}
+
 fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
     if newest_first {
         (0..=earlier).collect()
@@ -4633,6 +4700,49 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_conversation_says_what_it_sets_aside() {
+        use crate::data::{Earlier, Header};
+        use mail::Bin;
+        let with = |listed_in: Option<Bin>, bins: &[Option<Bin>]| {
+            let mut mail = Mail::default();
+            mail.listed_in = listed_in;
+            mail.aside = bins
+                .iter()
+                .map(|bin| Earlier {
+                    header: Header {
+                        bin: *bin,
+                        ..Header::default()
+                    },
+                    ..Earlier::default()
+                })
+                .collect::<Vec<_>>()
+                .into();
+            aside_line(&mail)
+        };
+        assert_eq!(with(None, &[]), None);
+        assert_eq!(
+            with(None, &[Some(Bin::Trash)]).unwrap(),
+            "1 deleted message"
+        );
+        assert_eq!(
+            with(None, &[Some(Bin::Spam), Some(Bin::Spam)]).unwrap(),
+            "2 messages in Spam"
+        );
+        assert_eq!(
+            with(None, &[Some(Bin::Spam), Some(Bin::Trash)]).unwrap(),
+            "2 messages in Trash or Spam"
+        );
+        assert_eq!(
+            with(Some(Bin::Trash), &[None]).unwrap(),
+            "1 message not in Trash"
+        );
+        assert_eq!(
+            with(Some(Bin::Spam), &[None, None]).unwrap(),
+            "2 messages not in Spam"
+        );
+    }
 
     fn own_texts(blocks: &[Block]) -> Vec<&str> {
         own_part(blocks).iter().map(|b| b.text.as_str()).collect()

@@ -7,6 +7,7 @@
 - **Mark done after replying or forwarding.** A new switch in Settings › Composing: once a reply or forward has been sent, the conversation it answers is marked done and leaves the inbox, as with E. Off by default, and an undone send leaves the conversation where it was.
 
 ### Fixed
+- **Deleted messages stay out of a conversation.** When someone replied to a conversation you had deleted, or a reply to it landed in Spam, the old message came back: shown, counted, and restored with Restore or Not spam. A conversation now shows only the messages in the mailbox it is listed in, as Gmail does: in the inbox, a line says "1 deleted message" (or "1 message in Spam") with Show to see them in place; in Trash or Spam, only the messages there, with a line for the others. Restore and Not spam bring back only those messages (nimbra-core 0.1.52). Thanks, [kwinchester531](https://github.com/kwinchester531), for the report.
 - **Key symbols line up in shortcut hints.** ⌘, ⌥, ⌃ and the other key symbols in tooltips, on the Send and Send later buttons and in the shortcuts window came from a fallback font, smaller than the letters and below their line. They are now drawn as icons the letters' height. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.47] - 2026-12-09

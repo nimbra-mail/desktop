@@ -108,6 +108,12 @@ impl Mail {
         Row::from_summary(summary).into()
     }
 
+    /// A list row for a thread listed in `view`: in Trash or Spam it shows only the
+    /// conversation's messages there (`Row::place`).
+    pub fn listed(summary: mail::Summary, view: mail::View) -> Self {
+        Row::listed(summary, view).into()
+    }
+
     /// Recomputes the time label and the list group for a stored thread.
     pub fn refresh_time(&mut self) {
         if self.timestamp_ms > 0 {
@@ -371,6 +377,7 @@ fn sample_threads() -> Vec<Mail> {
                 authenticity: mail::Authenticity::Unknown,
                 own_copy: false,
                 delivered_to: Vec::new(),
+                bin: None,
             };
             m.participants = "Mira, Jonah and you · 3 messages".into();
             m.sample = vec![(Tone::Mint, "Yesterday"), (Tone::Violet, "Tue")];

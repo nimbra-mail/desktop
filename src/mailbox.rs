@@ -1930,7 +1930,11 @@ impl Nimbra {
                     crate::blocking::Screen::load(store).drop_threads(view, &mut page.threads);
                 }
                 // Rows are made here: each takes the local time and its formatting.
-                let threads: Vec<Mail> = page.threads.into_iter().map(Mail::from_summary).collect();
+                let threads: Vec<Mail> = page
+                    .threads
+                    .into_iter()
+                    .map(|summary| Mail::listed(summary, view))
+                    .collect();
                 anyhow::Ok((
                     page.email,
                     page.history_id,
@@ -3311,7 +3315,7 @@ impl Nimbra {
                         let fresh: Vec<Mail> = threads
                             .into_iter()
                             .filter(|s| !known.contains(&s.id))
-                            .map(Mail::from_summary)
+                            .map(|summary| Mail::listed(summary, view))
                             .collect();
                         if from_top && fresh.is_empty() && this.next_pages.contains_key(&view) {
                             this.more_failed.insert(view); // or it would ask without end
