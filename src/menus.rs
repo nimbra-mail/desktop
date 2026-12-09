@@ -1656,6 +1656,11 @@ impl Nimbra {
                     format!("Reset {} order", section_name(section)).into(),
                     t.text2,
                 ));
+                // Last, as deleting a label is: away from what is harmless.
+                if let Some(bin) = mail::Bin::of_view(view).filter(|_| !self.is_demo()) {
+                    let name = super::threads::bin_name(bin).to_lowercase();
+                    items.push(("trash", format!("Empty {name}…").into(), t.rose));
+                }
                 items
             }
             Menu::More => {
@@ -2103,11 +2108,15 @@ impl Nimbra {
                 } else {
                     "mailbox"
                 };
-                if view != View::Inbox && index == 0 {
+                // Hide (not for the inbox), Reset, then Empty (Trash and Spam).
+                let reset = usize::from(view != View::Inbox);
+                if index < reset {
                     let hidden = self.sidebar_now().is_hidden(view);
                     self.set_hidden(view, !hidden, cx);
-                } else {
+                } else if index == reset {
                     self.reset_sidebar_section(section, cx);
+                } else {
+                    self.ask_empty_bin(view, cx);
                 }
             }
             (Menu::More, index) => match self.more_actions.get(index).copied() {

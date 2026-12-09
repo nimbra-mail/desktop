@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Empty Spam and Trash in one step.** Right-click Spam or Trash in the sidebar and pick Empty spam or Empty trash: after you confirm, everything in it is deleted from the server for good, not only what the list has loaded. With All inboxes shown, it empties that folder in every account. Thanks, [krzysztof-grobelny](https://github.com/krzysztof-grobelny), for the suggestion.
 - **Pick conversations without opening them.** Without the reading pane beside the list, no row is lit until the keyboard moves to one (J, K or an action key lights it first), and Esc puts the light out. A row's picture turns into a checkbox under the pointer, and on every row once one is picked, to pick it without opening; Shift-click adds a range, and right-clicking a picked row acts on all of them. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed

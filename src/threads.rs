@@ -27,6 +27,122 @@ impl Nimbra {
         crate::listing::forget(&mut self.history, &mut self.history_groups, position);
     }
 
+    /// Asks to empty the Trash or Spam of the sidebar's `view` (its right-click menu): the
+    /// account shown's, or every account's under All inboxes.
+    pub(super) fn ask_empty_bin(&mut self, view: View, cx: &mut Context<Self>) {
+        let Some(bin) = mail::Bin::of_view(view) else {
+            return;
+        };
+        let accounts: Vec<String> = if view.is_every() {
+            self.every_accounts(view)
+                .into_iter()
+                .map(|(account, _, _)| account)
+                .collect()
+        } else if self.connection.is_some() {
+            vec![self.account_id.clone()]
+        } else {
+            Vec::new()
+        };
+        if accounts.is_empty() {
+            return;
+        }
+        self.confirm = Some(Ask::EmptyBin(bin, accounts));
+        cx.notify();
+    }
+
+    /// Empties Trash or Spam for good in these accounts (after a yes), each through its own
+    /// connection: every message in it, not only the rows listed. If the account shown's
+    /// Gmail sign-in cannot delete yet, asks to give Nimbra that permission first; another
+    /// account's is opened to do that. What one account could not delete stays there.
+    pub(super) fn empty_bin(
+        &mut self,
+        bin: mail::Bin,
+        accounts: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let clients: Vec<(String, Arc<mail::Client>)> = accounts
+            .iter()
+            .filter_map(|account| Some((account.clone(), self.client_for(Some(account))?)))
+            .collect();
+        if clients.is_empty() {
+            return;
+        }
+        let name = bin_name(bin);
+        // Shown: out of the list now, as nothing in it stays.
+        if mail::Bin::of_view(self.mailbox) == Some(bin) {
+            let emptied = |this: &Self, index: usize| {
+                let account = this.account_of(&this.mails[index]);
+                accounts.iter().any(|a| a == account)
+            };
+            for index in 0..self.mails.len() {
+                if emptied(self, index) {
+                    self.done[index] = true;
+                }
+            }
+            self.picked.clear();
+            let visible = self.visible();
+            if !visible.contains(&self.selected) {
+                self.selected = visible.first().copied().unwrap_or(0);
+            }
+            self.load_selected(cx);
+        }
+        self.notice = Some(format!("Emptying {name}…").into());
+        cx.notify();
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    let mut deleted = 0;
+                    for (account, client) in &clients {
+                        match client.empty_bin(bin) {
+                            Ok(count) => deleted += count,
+                            Err(error) => return Err((deleted, account.clone(), error)),
+                        }
+                    }
+                    Ok(deleted)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                // What the server has now (or, after a failure, what is still there).
+                this.refresh(cx);
+                match result {
+                    Ok(0) => this.notice = Some(format!("{name} was already empty.").into()),
+                    Ok(deleted) => {
+                        this.notice = Some(
+                            format!(
+                                "Deleted {deleted} message{} from {name} permanently.",
+                                if deleted == 1 { "" } else { "s" }
+                            )
+                            .into(),
+                        );
+                    }
+                    Err((_, account, error)) => {
+                        if !error.is::<gmail::NeedsFullAccess>() {
+                            this.fail(error.context(format!("{name} was not emptied")), cx);
+                        } else if account == this.account_id {
+                            this.notice = None;
+                            this.confirm = Some(Ask::GrantFullAccess(Granted::Empty(bin)));
+                        } else {
+                            let email = this.email_of(&account).unwrap_or_default();
+                            this.notice = Some(
+                                format!(
+                                    "To empty {name} in {email}, open that account and empty \
+                                     it there once."
+                                )
+                                .into(),
+                            );
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// The threads in these rows, by (thread id, account), for `delete_forever`.
     pub(super) fn delete_keys(&self, rows: &[usize]) -> Vec<(String, String)> {
         rows.iter()
@@ -124,7 +240,7 @@ impl Nimbra {
                         } else if account == this.account_id {
                             let shown: Vec<(String, String)> =
                                 ids.into_iter().filter(|(_, a)| *a == account).collect();
-                            this.confirm = Some(Ask::GrantFullAccess(shown));
+                            this.confirm = Some(Ask::GrantFullAccess(Granted::Delete(shown)));
                         } else {
                             let email = this.email_of(&account).unwrap_or_default();
                             this.notice = Some(
@@ -1626,6 +1742,14 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
     const MOST: u64 = 600;
     let doubled = FIRST.saturating_mul(1u64 << failures.saturating_sub(1).min(16));
     std::time::Duration::from_secs(doubled.min(MOST))
+}
+
+/// Trash or Spam, as the sidebar names it.
+pub(super) fn bin_name(bin: mail::Bin) -> &'static str {
+    match bin {
+        mail::Bin::Spam => "Spam",
+        mail::Bin::Trash => "Trash",
+    }
 }
 
 #[cfg(test)]

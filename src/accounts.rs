@@ -1258,7 +1258,7 @@ impl Nimbra {
 
     /// Signs in again in the browser, this time also allowing permanent deletion, then
     /// deletes the threads that were waiting.
-    pub(super) fn grant_full_access(&mut self, ids: Vec<(String, String)>, cx: &mut Context<Self>) {
+    pub(super) fn grant_full_access(&mut self, granted: Granted, cx: &mut Context<Self>) {
         let Some(config) = self.config.clone() else {
             return;
         };
@@ -1280,7 +1280,13 @@ impl Nimbra {
                         Ok(_) if this.account_gen != generation => {}
                         Ok(client) => {
                             this.connection = Some(this.signed_in_again(client));
-                            this.delete_forever(ids, cx);
+                            match granted {
+                                Granted::Delete(ids) => this.delete_forever(ids, cx),
+                                Granted::Empty(bin) => {
+                                    let account = this.account_id.clone();
+                                    this.empty_bin(bin, vec![account], cx)
+                                }
+                            }
                         }
                         Err(error) => {
                             this.notice = Some(format!("Nothing was deleted: {error}").into());

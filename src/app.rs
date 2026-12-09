@@ -299,13 +299,24 @@ enum Status {
 enum Ask {
     /// Delete these threads for good, by (thread id, account).
     DeleteForever(Vec<(String, String)>),
-    /// Ask Google for permanent deletion, then delete these threads (the account shown's).
-    GrantFullAccess(Vec<(String, String)>),
+    /// Ask Google for permanent deletion, then do what was asked (the account shown's).
+    GrantFullAccess(Granted),
+    /// Empty Trash or Spam for good, in these accounts (every account's under All inboxes).
+    EmptyBin(mail::Bin, Vec<String>),
     /// Delete a label (id, name); the mail stays.
     DeleteLabel(String, String),
     /// Delete a label of every account's (under All inboxes) from the accounts picked:
     /// its name, and by account its id and whether it is picked.
     DeleteEveryLabel(String, Vec<(String, String, bool)>),
+}
+
+/// What a permanent deletion waits for once Google has given Nimbra full mail access.
+#[derive(Clone)]
+enum Granted {
+    /// Delete these threads for good, by (thread id, account).
+    Delete(Vec<(String, String)>),
+    /// Empty Trash or Spam in the account shown.
+    Empty(mail::Bin),
 }
 
 // Changes and messages made while offline, sent once the server can be reached again.
@@ -2159,6 +2170,26 @@ impl Nimbra {
                     .into(),
                 "Continue in browser",
             ),
+            Some(Ask::EmptyBin(bin, accounts)) => {
+                let name = bin_name(*bin);
+                (
+                    format!("Empty {name}?"),
+                    if accounts.len() == 1 {
+                        format!(
+                            "Everything in {name} is deleted from the server for good. This can’t be undone."
+                        )
+                    } else {
+                        format!(
+                            "Everything in {name} is deleted from the server for good, in all {} accounts. This can’t be undone.",
+                            accounts.len()
+                        )
+                    },
+                    match bin {
+                        mail::Bin::Spam => "Empty Spam",
+                        mail::Bin::Trash => "Empty Trash",
+                    },
+                )
+            }
             Some(Ask::DeleteLabel(_, name)) => (
                 format!("Delete “{}”?", short(name, 30)),
                 if self.folders_hold_mail(&self.account_id) {
@@ -2273,8 +2304,11 @@ impl Nimbra {
                                             Some(Ask::DeleteForever(ids)) => {
                                                 this.delete_forever(ids, cx)
                                             }
-                                            Some(Ask::GrantFullAccess(ids)) => {
-                                                this.grant_full_access(ids, cx)
+                                            Some(Ask::GrantFullAccess(granted)) => {
+                                                this.grant_full_access(granted, cx)
+                                            }
+                                            Some(Ask::EmptyBin(bin, accounts)) => {
+                                                this.empty_bin(bin, accounts, cx)
                                             }
                                             Some(Ask::DeleteLabel(id, _)) => {
                                                 this.delete_label(id, cx)
