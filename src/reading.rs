@@ -4157,9 +4157,6 @@ pub(super) struct Conversation<'a> {
     pub(super) fold_lead: &'a FoldLead,
 }
 
-/// The messages of a conversation as the stack shows them, top to bottom, by their place
-/// (0 the latest, `k + 1` for `earlier[k]`, which is newest first): oldest first and the
-/// latest last, or the latest first (Settings › Appearance).
 /// What a conversation sets aside where it is listed, said in a line: "1 deleted message",
 /// "2 messages in Spam", or in Trash "1 message not in Trash". `None` when it sets none aside.
 fn aside_line(mail: &Mail) -> Option<String> {
@@ -4179,6 +4176,9 @@ fn aside_line(mail: &Mail) -> Option<String> {
     })
 }
 
+/// The messages of a conversation as the stack shows them, top to bottom, by their place
+/// (0 the latest, `k + 1` for `earlier[k]`, which is newest first): oldest first and the
+/// latest last, or the latest first (Settings › Appearance).
 fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
     if newest_first {
         (0..=earlier).collect()
