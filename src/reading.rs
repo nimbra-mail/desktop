@@ -188,9 +188,6 @@ pub(super) fn file_look(name: &str, mime: &str) -> (&'static str, (u32, u32)) {
     }
 }
 
-/// The strip over an email whose remote images are held back (always in the reader view; in
-/// the original view with Settings › Reading › Load remote images off), with the button that
-/// loads them for that email.
 /// The most of a message's text the reader lays out before "Show the whole message".
 pub(super) const SHOWN_CHARS: usize = 200_000;
 
@@ -260,6 +257,9 @@ fn clipped_note(
         )
 }
 
+/// The strip over an email whose remote images are held back (always in the reader view; in
+/// the original view with Settings › Reading › Load remote images off), with the button that
+/// loads them for that email.
 pub(super) fn images_hidden(
     t: &Theme,
     id: impl Into<gpui::ElementId>,
