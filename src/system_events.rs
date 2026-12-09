@@ -551,13 +551,20 @@ impl Nimbra {
         }
         let account = account.filter(|a| self.client_for(Some(a)).is_some());
         let editor_focus = self.editor_focus.clone();
-        // From the account the link was for: with that account's signature.
-        let signature = account.as_ref().map(|a| self.default_signature_for(a));
+        // From the account the link was for (the address it starts new mail from): with
+        // that address's signature.
+        let from = account.as_ref().map(|a| self.new_message_from(a));
+        let signature = account
+            .as_ref()
+            .map(|a| self.default_signature_for(a, from.clone().flatten().as_ref()));
         let Some(composer) = &mut self.compose else {
             return;
         };
         if account.is_some() {
             composer.account = account;
+        }
+        if let Some(from) = from {
+            composer.from = from;
         }
         if let Some(signature) = signature {
             composer.signature = signature;

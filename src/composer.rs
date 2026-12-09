@@ -391,6 +391,8 @@ impl Composer {
             kept: self.kept.clone(),
             reply: self.reply.clone(),
             from: self.from.clone(),
+            // Filled in as it goes (`sent_as`).
+            reply_to: None,
         }
     }
 
@@ -722,21 +724,28 @@ impl Nimbra {
                 }
                 composer.reply = answered.reply;
                 // A reply goes out from the address its message was sent to, when that is
-                // one of the account's aliases.
-                composer.from = composing::sent_to(&source.header, &own)
-                    .and_then(|address| self.alias_from(&account, &address));
+                // one of the account's aliases; when it was sent to none of the account's
+                // addresses, from the one Gmail starts new mail from.
+                composer.from = match composing::sent_to(&source.header, &own) {
+                    Some(address) => self.alias_from(&account, &address),
+                    None => self.new_message_from(&account),
+                };
                 // The message being answered is quoted below, folded behind "•••".
                 composer.quoted = answered.quoted;
                 focus = composer.lines[0].read(cx).focus_handle(cx);
             }
         }
-        // The editor starts empty; the account's default signature is shown under it.
+        // The editor starts empty; the signature of the address it is from is shown under
+        // it. A new message starts from the address Gmail starts new mail from.
         composer.load = Some("<div><br></div>".to_string());
-        let from = composer
+        let account = composer
             .account
             .clone()
             .unwrap_or_else(|| self.account_id.clone());
-        composer.signature = self.default_signature_for(&from);
+        if kind == ComposeKind::New {
+            composer.from = self.new_message_from(&account);
+        }
+        composer.signature = self.default_signature_for(&account, composer.from.as_ref());
         if composer.rich
             && composer
                 .lines
@@ -1007,12 +1016,24 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The signature a message from `account` starts with: the account's default.
-    pub(super) fn default_signature_for(&self, account: &str) -> Option<(String, String)> {
+    /// The signature a message from `account` starts with, sent from `from` (one of its
+    /// aliases; `None` for its own address): the alias's own when one was chosen, else the
+    /// account's default.
+    pub(super) fn default_signature_for(
+        &self,
+        account: &str,
+        from: Option<&mail::Person>,
+    ) -> Option<(String, String)> {
         self.settings
-            .default_signature(account)
+            .default_signature_from(account, from.map(|p| p.address.as_str()))
             .filter(|s| !s.html.trim().is_empty())
             .map(|s| (s.id.clone(), s.html.clone()))
+    }
+
+    /// Who a new message from `account` is from: the alias Gmail starts new mail from, or
+    /// `None` for the account's own address.
+    pub(super) fn new_message_from(&self, account: &str) -> Option<mail::Person> {
+        self.account_ref(account)?.default_from()
     }
 
     /// The menu of the From account's signatures, under the handle above the signature
@@ -3279,7 +3300,7 @@ impl Nimbra {
     /// them itself.
     ///
     /// `alias` is the account's other address picked, if one was: within the same account
-    /// only that changes (the draft stays where it is, with its signature).
+    /// only that and its signature change (the draft stays where it is).
     pub(super) fn set_compose_account(
         &mut self,
         id: String,
@@ -3298,6 +3319,7 @@ impl Nimbra {
             let called_off = composer.moving_to.take().is_some();
             if composer.from != alias {
                 composer.from = alias;
+                self.change_signature_to_from(&id);
                 self.composer_changed(cx);
             }
             if called_off {
@@ -3384,6 +3406,22 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Puts the signature of the address the composer is now from (`account`, and its
+    /// alias in `from`) in place of the one it had, when that is another.
+    fn change_signature_to_from(&mut self, account: &str) {
+        let from = self.compose.as_ref().and_then(|c| c.from.clone());
+        let signature = self.default_signature_for(account, from.as_ref());
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if composer.signature != signature {
+            composer.signature = signature;
+            composer.show_signature = true;
+            composer.edits += 1;
+            composer.saved = false;
+        }
+    }
+
     /// From changes to `id` (to its `alias`, if one was picked), for a composer with
     /// nothing left in the old account but its saved draft.
     fn switch_compose_account(
@@ -3424,16 +3462,10 @@ impl Nimbra {
             };
         }
         // A message from another account has that account's signature.
-        let signature = self.default_signature_for(&id);
+        self.change_signature_to_from(&id);
         let Some(composer) = &mut self.compose else {
             return;
         };
-        if composer.signature != signature {
-            composer.signature = signature;
-            composer.show_signature = true;
-            composer.edits += 1;
-            composer.saved = false;
-        }
         // What quitting would keep belongs to the old account: start afresh.
         composer.saved_as = SavedAs::default();
         let serial = composer.serial;
@@ -4925,13 +4957,15 @@ fn several_addresses(accounts: &[crate::settings::AccountRef]) -> bool {
 
 /// `out` as it goes from `account` (an id): an alias keeps its name, and the account's own
 /// address takes the name set for it in Settings (`AccountRef::sent_from`; never Gmail's,
-/// which adds its own).
+/// which adds its own). Mail from an alias with a reply-to address carries it as Reply-To.
 pub(super) fn sent_as(
     accounts: &[crate::settings::AccountRef],
     account: &str,
     mut out: mail::Outgoing,
 ) -> mail::Outgoing {
     if let Some(entry) = accounts.iter().find(|a| a.id == account) {
+        // Replies to an alias go where Gmail says they should.
+        out.reply_to = entry.reply_to(out.from.as_ref());
         out.from = entry.sent_from(out.from.as_ref());
     }
     out
@@ -5002,6 +5036,30 @@ mod tests {
         let aliased = account_with("me@example.com", &[("hi@example.com", "Hi")]);
         assert!(several_addresses(&[aliased]));
         assert!(!several_addresses(&[]));
+    }
+
+    #[test]
+    fn mail_from_an_alias_carries_its_reply_to() {
+        let mut account = account_with("me@example.com", &[]);
+        account.set_gmail_aliases(&[crate::settings::Alias {
+            address: "team@example.com".into(),
+            name: "Team".into(),
+            reply_to: "desk@example.com".into(),
+            ..crate::settings::Alias::default()
+        }]);
+        let accounts = [account];
+        let from_alias = sent_as(
+            &accounts,
+            "me@example.com",
+            mail::Outgoing {
+                from: Some(person("Team", "team@example.com")),
+                ..Default::default()
+            },
+        );
+        assert_eq!(from_alias.reply_to, Some(person("", "desk@example.com")));
+        assert_eq!(from_alias.from, Some(person("Team", "team@example.com")));
+        let from_own = sent_as(&accounts, "me@example.com", mail::Outgoing::default());
+        assert_eq!(from_own.reply_to, None);
     }
 
     #[test]

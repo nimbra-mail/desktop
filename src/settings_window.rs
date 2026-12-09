@@ -3134,7 +3134,8 @@ impl SettingsWindow {
         }
         let (addresses, caption) = self.addresses(t, cx);
         let signatures = self.signatures(t, cx);
-        vec![
+        let by_address = self.alias_signatures(t, cx);
+        let mut groups = vec![
             group(t, None, rows),
             group(t, Some("Addresses"), addresses),
             div()
@@ -3143,7 +3144,116 @@ impl SettingsWindow {
                 .child(meta(caption, t.text3))
                 .into_any_element(),
             group(t, Some("Signatures"), signatures),
-        ]
+        ];
+        if !by_address.is_empty() {
+            groups.push(group(t, Some("Signatures by address"), by_address));
+        }
+        groups
+    }
+
+    /// Settings › Composing › Signatures by address: for each alias of the account whose
+    /// signatures are shown, the one its mail starts with (its account's default, none or
+    /// one of them), and its Gmail signature to use when Gmail has one not imported yet.
+    fn alias_signatures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some((account_id, _)) = self.sig_account(cx) else {
+            return Vec::new();
+        };
+        let n = self.owner.read(cx);
+        let Some(account) = n
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == account_id)
+            .cloned()
+        else {
+            return Vec::new();
+        };
+        let signatures: Vec<(String, String)> = n
+            .settings
+            .signatures_of(&account_id)
+            .map(|s| (s.id.clone(), s.name.clone()))
+            .collect();
+        let mut rows = Vec::new();
+        for (i, alias) in account.aliases.iter().enumerate() {
+            let n = self.owner.read(cx);
+            let selected = match n
+                .settings
+                .alias_signature_choice(&account_id, &alias.address)
+            {
+                None => 0,
+                Some(crate::settings::AliasSignature::None) => 1,
+                Some(crate::settings::AliasSignature::Own(id)) => signatures
+                    .iter()
+                    .position(|(s, _)| s == id)
+                    .map_or(0, |k| k + 2),
+            };
+            let importable = !alias.gmail_signature.is_empty()
+                && !n
+                    .settings
+                    .has_signature_html(&account_id, &alias.gmail_signature);
+            let mut options = vec!["Account default", "No signature"];
+            options.extend(signatures.iter().map(|(_, name)| name.as_str()));
+            let ids: Vec<String> = signatures.iter().map(|(id, _)| id.clone()).collect();
+            let (account, address) = (account_id.clone(), alias.address.clone());
+            let picker = self.choice_list(
+                t,
+                alias_signature_id(i),
+                &options,
+                selected,
+                cx,
+                move |this, k, cx| {
+                    let choice = match k {
+                        0 => None,
+                        1 => Some(None),
+                        k => Some(ids.get(k - 2).map(String::as_str)),
+                    };
+                    let (account, address) = (account.clone(), address.clone());
+                    this.set(cx, move |n| {
+                        n.settings.set_alias_signature(&account, &address, choice)
+                    });
+                },
+            );
+            let import = importable.then(|| {
+                let (account, address) = (account_id.clone(), alias.address.clone());
+                let html = alias.gmail_signature.clone();
+                button(t, ButtonKind::Secondary, "Use Gmail’s", None)
+                    .id(("alias-sig-gmail", i))
+                    .stop(self.stops.get(("alias-sig-gmail", i), cx), t)
+                    .press_soft()
+                    .tooltip(tip(
+                        t.dark,
+                        "Adds the signature Gmail has for this address",
+                        "",
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let (account, address, html) =
+                            (account.clone(), address.clone(), html.clone());
+                        let mut made = None;
+                        this.set(cx, |n| {
+                            made = n.settings.import_gmail_signature(&account, &address, &html);
+                        });
+                        // Shown in the editor above, to look over.
+                        if let Some(id) = made {
+                            this.sig_pick = Some(SigPick::Signature(id));
+                            this.sig_source = None;
+                        }
+                        cx.notify();
+                    }))
+            });
+            rows.push(row(
+                t,
+                &alias.address,
+                "",
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(8.))
+                    .children(import)
+                    .child(picker),
+            ));
+        }
+        rows
     }
 
     // ------------------------------------------------------------ addresses
@@ -3321,6 +3431,9 @@ impl SettingsWindow {
             ));
         }
         for (i, alias) in account.aliases.iter().enumerate() {
+            // What Gmail says of it: where replies go, whether new mail starts from it, and
+            // when its mail may fail DMARC (`AccountRef::sent_unaligned`).
+            let unaligned = account.sent_unaligned(alias);
             let label = div()
                 .flex()
                 .flex_col()
@@ -3334,10 +3447,37 @@ impl SettingsWindow {
                 .when(!alias.name.is_empty(), |d| {
                     d.child(meta(alias.name.clone(), t.text3))
                 })
+                .when(!alias.reply_to.is_empty(), |d| {
+                    d.child(meta(format!("Replies go to {}", alias.reply_to), t.text3))
+                })
+                .when(alias.gmail_default, |d| {
+                    d.child(meta("New messages start from it, as in Gmail.", t.text3))
+                })
+                .when(unaligned, |d| {
+                    d.child(meta(
+                        "Gmail sends it from its own servers, so some recipients may treat it as spam. In Gmail, send it through its own SMTP server, or add Gmail to its domain’s SPF and DKIM.",
+                        t.amber,
+                    ))
+                })
                 .into_any_element();
             let control = match alias.source {
                 crate::settings::AliasSource::Gmail => {
-                    pill(t, "From Gmail", t.violet).into_any_element()
+                    let via = if alias.relay.is_empty() {
+                        "Via Gmail".to_string()
+                    } else {
+                        format!("Via {}", alias.relay)
+                    };
+                    div()
+                        .flex()
+                        .flex_none()
+                        .gap(dp(6.))
+                        .child(pill(t, "From Gmail", t.violet))
+                        .child(
+                            pill(t, &via, if unaligned { t.amber } else { t.violet })
+                                .max_w(dp(200.))
+                                .overflow_hidden(),
+                        )
+                        .into_any_element()
                 }
                 crate::settings::AliasSource::Jmap => {
                     pill(t, &format!("From {server_name}"), t.violet).into_any_element()
@@ -6190,6 +6330,20 @@ enum AccountPick {
 }
 
 /// Gmail's settings, on the accounts tab, where "Send mail as" addresses are added.
+/// The id of the signature picker of an account's `i`th alias (`alias_signatures`): made
+/// once for each place, as the pickers keep their state by a `&'static str`.
+fn alias_signature_id(i: usize) -> &'static str {
+    static IDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut ids = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    while ids.len() <= i {
+        let id = format!("alias-sig-{}", ids.len());
+        ids.push(Box::leak(id.into_boxed_str()));
+    }
+    ids[i]
+}
+
 const GMAIL_SEND_AS: &str = "https://mail.google.com/mail/u/0/#settings/accounts";
 
 /// The add row's address placeholder for an account: a name at its domain.

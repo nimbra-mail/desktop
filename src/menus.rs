@@ -2691,6 +2691,7 @@ mod tests {
             address: address.into(),
             name: name.into(),
             source: AliasSource::Typed,
+            ..Alias::default()
         }
     }
 
