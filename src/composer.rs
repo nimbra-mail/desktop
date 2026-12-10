@@ -751,6 +751,7 @@ impl Nimbra {
                     sender: &source.sender,
                     header: &source.header,
                     body: &source.body,
+                    html: source.html.as_deref(),
                     reply_to: source.reply_to.clone(),
                     fallback_to: source.fallback_to.clone(),
                     fallback_all: &source.fallback_all,
@@ -765,8 +766,10 @@ impl Nimbra {
             if kind == ComposeKind::Forward {
                 // The forwarded message is folded behind "•••" and added when sent. Its
                 // files go along: read from Gmail when it is saved or sent, and shown as
-                // chips, each with a button to leave it out.
+                // chips, each with a button to leave it out. With HTML it goes as it was
+                // (`message_html_quoting`); the text is the plain version and the preview.
                 composer.quoted = answered.quoted;
+                composer.quoted_html = answered.quoted_html;
                 composer.kept = answered.kept;
             } else {
                 // Each address in the field it was in (reply-all keeps Cc on Cc, and on my

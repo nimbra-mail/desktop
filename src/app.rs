@@ -364,6 +364,8 @@ struct Source {
     sender: String,
     header: crate::data::Header,
     body: Vec<Block>,
+    /// Its own HTML, which a forward carries as it was.
+    html: Option<String>,
     reply_to: Option<mail::ReplyTo>,
     /// For sample data, which has no real headers.
     fallback_to: Option<String>,
@@ -383,6 +385,7 @@ impl Source {
             sender: mail.sender.to_string(),
             header: mail.header.clone(),
             body: mail.body.to_vec(),
+            html: mail.html.clone(),
             reply_to: mail.reply.as_ref().map(|(_, reply)| reply.clone()),
             fallback_to: mail.reply.as_ref().map(|(address, _)| address.clone()),
             fallback_all: mail.reply_all.clone(),
@@ -406,6 +409,7 @@ impl Source {
             sender: earlier.sender.to_string(),
             header: earlier.header.clone(),
             body: earlier.blocks.clone(),
+            html: earlier.html.clone(),
             reply_to,
             fallback_to: None,
             fallback_all: Vec::new(),
@@ -4397,6 +4401,66 @@ impl Nimbra {
         )
         .absolute()
         .size_0()
+    }
+}
+
+#[cfg(test)]
+mod forward_tests {
+    use super::*;
+
+    #[test]
+    fn a_forward_sends_the_message_as_it_was() {
+        let mails = crate::data::inbox();
+        let mail = mails
+            .iter()
+            .find(|m| m.html.as_deref().is_some_and(|h| h.contains("<table")))
+            .expect("sample HTML mail");
+        let source = Source::latest(mail);
+        let answered = nimbra_core::composing::answer(
+            nimbra_core::composing::Answer::Forward,
+            &nimbra_core::composing::Source {
+                subject: &source.subject,
+                sender: &source.sender,
+                header: &source.header,
+                body: &source.body,
+                html: source.html.as_deref(),
+                reply_to: None,
+                fallback_to: None,
+                fallback_all: &[],
+            },
+            &["luan@example.com"],
+            "Tue",
+            false,
+        );
+        let quote = answered.quoted_html.expect("an HTML forward");
+        let sent = crate::editor::message_html_quoting("<div>FYI</div>", None, &quote);
+        // What was written, then Gmail's forward block with the original's markup.
+        assert!(
+            sent.starts_with(
+                "<div dir=\"ltr\"><div>FYI</div></div><br><div class=\"gmail_quote\">"
+            )
+        );
+        for kept in [
+            "<h2>What I would keep</h2>",
+            "<a href=\"https://example.com/nimbra-moodboard\">nimbra-moodboard</a>",
+            "<img src=\"https://example.com/aurora-reference.png\" alt=\"Aurora reference\" width=\"560\">",
+            "<th align=\"right\">Votes</th>",
+            "<p>Thanks,<br>Elena</p>",
+        ] {
+            assert!(sent.contains(kept), "{kept} in {sent}");
+        }
+        // Its style sheet stays, kept to the forwarded message: its dark mode too, never
+        // the page or what is written above it.
+        assert!(sent.contains("<style>.nimbra-forwarded{"), "{sent}");
+        assert!(sent.contains("@media (prefers-color-scheme: dark){.nimbra-forwarded{"));
+        assert!(!sent.contains("body{") && !sent.contains("}a{"));
+        // Found again when the draft is saved.
+        assert_eq!(
+            crate::editor::draft_parts(&sent)
+                .map(|(own, _)| own)
+                .as_deref(),
+            Some("<div>FYI</div>")
+        );
     }
 }
 

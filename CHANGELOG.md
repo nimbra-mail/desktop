@@ -7,6 +7,7 @@
 - **Count new mail in your folders on the app icon.** The badge on Nimbra's icon counted only the unread mail in your inboxes, so mail a filter or rule files straight into a folder never showed up there. Settings › Notifications › Badge counts can now count All folders: your own folders and labels too, never Spam, Trash, Sent, Drafts, Archive or mail from senders you blocked, and a conversation that is also in the inbox only once. Inbox stays the default. Thanks, [KSDaemon](https://github.com/KSDaemon), for the suggestion.
 
 ### Fixed
+- **Forwarding keeps the message as it was.** A forward used to send only the text of the message, so its formatting, links, tables and pictures were lost. It now goes the way it looked, with its pictures, and with anything unsafe in it (scripts, forms and the like) left out.
 - **Undo always stops a message being sent.** Sending a message, undoing it and sending it again could send it before the bar under Undo filled, while Undo still showed, because the first send's timer kept running. Each send now waits its full time again. The same could delete a discarded draft early.
 - **Loading lines and the Undo bar show in Mono.** The line that runs along the top of the list and the email while they load, the one under Inbox zero's horizon, and the bar under Undo were drawn in Mono's dark grey and could hardly be seen. In Mono they are now drawn in the text's colour: white in dark mode, black in light.
 
