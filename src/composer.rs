@@ -148,6 +148,9 @@ pub(super) struct Composer {
     /// Where the docked composer was last drawn, for the Send later menu to open by its
     /// button.
     pub(super) dock_rect: std::rc::Rc<std::cell::Cell<Option<Area>>>,
+    /// Docked, the conversation's column it keeps to: its width and side padding, as last
+    /// drawn, for the editor's text to line up with the fields (`compose_view`).
+    pub(super) dock_column: std::cell::Cell<Option<(f32, f32)>>,
     /// Top-left corner of the floating card; `None` until it is first laid out, centred.
     pub(super) position: Option<(f32, f32)>,
     pub(super) size: (f32, f32),
@@ -179,6 +182,10 @@ pub(super) enum Grab {
 }
 
 pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
+
+/// What the editor's page was last styled for: dark, full page, the colours, and docked,
+/// the column it keeps to (width, side padding).
+pub(super) type EditorLook = (bool, bool, crate::theme::Colors, Option<(f32, f32)>);
 
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
 /// and its footer, and never so tall that the conversation above it has no room.
@@ -683,6 +690,7 @@ impl Nimbra {
                 .flatten(),
             docked: true,
             dock_rect: Default::default(),
+            dock_column: Default::default(),
             position: None,
             size: (720., 520.),
             grab: None,
@@ -914,7 +922,13 @@ impl Nimbra {
         self.editor_keys = focused;
         let t = self.theme();
         let full = self.compose.as_ref().is_some_and(|c| c.full);
-        if self.editor_theme != Some((self.dark, full, crate::theme::colors())) {
+        let column = self
+            .compose
+            .as_ref()
+            .filter(|_| self.compose_docked())
+            .and_then(|c| c.dock_column.get());
+        let look = (self.dark, full, crate::theme::colors(), column);
+        if self.editor_theme != Some(look) {
             let css = |color: Hsla| {
                 let c = color.to_rgb();
                 format!(
@@ -932,10 +946,15 @@ impl Nimbra {
                 "--accent": css(t.violet),
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
-                "--max": if full { "860px" } else { "none" },
+                "--max": match column {
+                    _ if full => "860px".to_string(),
+                    Some((width, _)) => format!("{width}px"),
+                    None => "none".to_string(),
+                },
                 "--pad": if full { "24px" } else { "14px" },
+                "--side": format!("{}px", column.map_or(20., |(_, side)| side)),
             }));
-            self.editor_theme = Some((self.dark, full, crate::theme::colors()));
+            self.editor_theme = Some(look);
         }
         let shown = self.editor_shown;
         let Some(composer) = self.compose.as_mut() else {
@@ -1309,7 +1328,7 @@ impl Nimbra {
                         this.request_close_compose(cx);
                     }
                 }))
-                .child(self.compose_view(&t, viewport, cx))
+                .child(self.compose_view(&t, viewport, None, cx))
                 .into_any_element(),
         )
     }
@@ -3724,10 +3743,13 @@ impl Nimbra {
         self.client_for(Some(&id)).map(|_| id)
     }
 
+    /// `dock`: docked under a conversation, the width of its column and its side padding,
+    /// so the fields, the text and the footer line up with the messages above.
     pub(super) fn compose_view(
         &self,
         t: &Theme,
         viewport: (f32, f32),
+        dock: Option<(f32, f32)>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let Some(composer) = &self.compose else {
@@ -3744,14 +3766,22 @@ impl Nimbra {
         let (left, top) = composer
             .position
             .unwrap_or((((viewport.0 - width) / 2.).max(0.), 96.));
-        // Its own window keeps the text in a readable column instead of stretching it edge to edge.
-        let column = |d: Div| {
-            if full {
-                d.w_full().max_w(dp(860.))
-            } else {
-                d.w_full()
-            }
+        // Its own window keeps the text in a readable column instead of stretching it edge to
+        // edge; docked, it keeps to the conversation's.
+        let dock = dock.filter(|_| docked);
+        // The editor's text keeps to the same column, from the next frame.
+        if dock.is_some() && composer.dock_column.replace(dock) != dock {
+            cx.notify();
+        }
+        let column = |d: Div| match dock {
+            _ if full => d.w_full().max_w(dp(860.)),
+            Some((width, _)) => d.w_full().max_w(dp(width)),
+            None => d.w_full(),
         };
+        // How far in the rows start: the labels and the text, and the icons (whose buttons
+        // pad their glyphs by 6 more).
+        let side = dock.map_or(20., |(_, side)| side);
+        let icons = side - 6.;
         let field = |label: &str,
                      input: &Entity<TextInput>,
                      lead: Vec<AnyElement>,
@@ -3768,7 +3798,7 @@ impl Nimbra {
                         .flex()
                         .items_center()
                         .gap(dp(12.))
-                        .px(dp(20.))
+                        .px(dp(side))
                         .py(dp(10.))
                         .child(
                             div()
@@ -3962,7 +3992,7 @@ impl Nimbra {
                 .h(dp(0.))
                 .flex()
                 .justify_center()
-                .child(column(div()).pl(dp(84.)).pr(dp(20.)).child(anchor));
+                .child(column(div()).pl(dp(side + 64.)).pr(dp(side)).child(anchor));
             (s.field, strip.into_any_element())
         });
         let mut drop_for = |f: Field| -> Option<AnyElement> {
@@ -4196,14 +4226,13 @@ impl Nimbra {
             }))
             .drag_over::<gpui::ExternalPaths>(move |style, _, _, _| style.border_color(accent))
             .when(full, |d| d.relative().size_full())
-            // Under the conversation, as wide as its column.
+            // Under the conversation, across the whole pane, divided from it by a line like its own.
             .when(docked, |d| {
                 d.relative()
                     .w_full()
                     .h(dp(height))
-                    .rounded(dp(18.))
-                    .border_1()
-                    .border_color(t.border_strong)
+                    .border_t_1()
+                    .border_color(t.border)
                     .child(
                         gpui::canvas(
                             {
@@ -4265,7 +4294,7 @@ impl Nimbra {
                             .flex()
                             .items_center()
                             .gap(dp(8.))
-                            .px(dp(20.))
+                            .px(dp(side))
                             // The same above and below, so the buttons sit in the middle,
                             // level with From.
                             .py(dp(8.))
@@ -4496,7 +4525,7 @@ impl Nimbra {
                                 .flex()
                                 .items_center()
                                 .gap(dp(2.))
-                                .px(dp(14.))
+                                .px(dp(icons))
                                 .py(dp(5.))
                                 .child(tool(0, "bold", "Bold", "⌘B", "bold", f[0]))
                                 .child(tool(1, "italic", "Italic", "⌘I", "italic", f[1]))
@@ -4592,7 +4621,7 @@ impl Nimbra {
                             column(div())
                                 .flex()
                                 .flex_col()
-                                .px(dp(20.))
+                                .px(dp(side))
                                 .py(dp(if full { 24. } else { 14. }))
                                 .text_size(dp(15.))
                                 .children(composer.lines.iter().cloned())
@@ -4856,9 +4885,9 @@ impl Nimbra {
                                         .flex()
                                         .items_start()
                                         .gap(dp(8.))
-                                        .pl(dp(20.))
+                                        .pl(dp(side))
                                         // The footer's, so the arrow ends in line with Send.
-                                        .pr(dp(14.))
+                                        .pr(dp(side))
                                         .child(clip)
                                         .when(more || open, |d| d.child(arrow.mt(dp(FILES_PAD)))),
                                 ),
@@ -4875,7 +4904,7 @@ impl Nimbra {
                         .border_color(t.border)
                         .child(
                             column(div())
-                                .px(dp(14.))
+                                .px(dp(icons))
                                 .pt(dp(12.))
                                 .child(crate::ui::error_callout(t, &error, None)),
                         ),
@@ -4893,7 +4922,10 @@ impl Nimbra {
                             .flex()
                             .items_center()
                             .gap(dp(8.))
-                            .px(dp(14.))
+                            // The paperclip's glyph in line with the text; Send's edge with
+                            // Cc Bcc's and the header's buttons.
+                            .pl(dp(icons))
+                            .pr(dp(side))
                             .py(dp(12.))
                             .child(
                                 icon_button(t, "clip")
@@ -5085,15 +5117,15 @@ impl Nimbra {
                         }))
                         .absolute()
                         // Over the composer's border too, which would stay bright around the
-                        // dimmed composer otherwise.
+                        // dimmed composer otherwise (docked, it only has one on top).
                         .top(dp(-1.))
-                        .left(dp(-1.))
-                        .right(dp(-1.))
-                        .bottom(dp(-1.))
+                        .left(dp(if docked { 0. } else { -1. }))
+                        .right(dp(if docked { 0. } else { -1. }))
+                        .bottom(dp(if docked { 0. } else { -1. }))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .when(!full, |d| d.rounded(dp(18.)))
+                        .when(!full && !docked, |d| d.rounded(dp(18.)))
                         .bg(t.scrim)
                         .occlude()
                         .child(

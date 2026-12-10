@@ -29,7 +29,7 @@ pub(super) struct Desk {
     editor_ready: bool,
     editor_painted: bool,
     editor_shown: Option<u64>,
-    editor_theme: Option<(bool, bool, crate::theme::Colors)>,
+    editor_theme: Option<super::EditorLook>,
     editor_focus: FocusHandle,
     editor_keys: bool,
     editor_window: Option<gpui::AnyWindowHandle>,

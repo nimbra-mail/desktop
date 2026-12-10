@@ -570,7 +570,7 @@ pub struct Nimbra {
     /// Which composer the editor shows.
     editor_shown: Option<u64>,
     /// The colours and layout last given to the editor.
-    editor_theme: Option<(bool, bool, crate::theme::Colors)>,
+    editor_theme: Option<EditorLook>,
     /// GPUI's keyboard focus while typing in the editor (its "Editor" key context).
     editor_focus: FocusHandle,
     /// "Save this draft?" over the composer: holds the keyboard while it shows (Esc
@@ -1708,6 +1708,18 @@ impl Nimbra {
             "compose" | "send-later" | "send-later-date"
         ) {
             this.open_compose(ComposeKind::New, cx);
+        }
+        // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
+        if screen == "reply" {
+            // Once the conversation is open, as a click on Reply would find it.
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(800))
+                    .await;
+                this.update(cx, |this, cx| this.open_compose(ComposeKind::Reply, cx))
+                    .ok();
+            })
+            .detach();
         }
         // NIMBRA_SCREEN=offline: as if the network were gone (screenshots).
         // NIMBRA_SCREEN=up-to-date: Check for Updates, a moment after the window is up (the
@@ -4253,7 +4265,7 @@ impl Nimbra {
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(
                 self.compose.is_some() && !composing_elsewhere && !self.compose_docked(),
-                |d| d.child(self.compose_view(&t, viewport, cx)),
+                |d| d.child(self.compose_view(&t, viewport, None, cx)),
             )
             .when(self.new_label.is_some(), |d| {
                 d.child(self.new_label_view(&t, cx))

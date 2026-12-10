@@ -9,7 +9,7 @@
 :root { --bg: #16151c; --text: #eeeef2; --dim: #8c8a99; --accent: #8b7cff; --line: rgba(255,255,255,.12); --shadow: rgba(0,0,0,.45); --max: none; --pad: 14px; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
 body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
-#wrap { box-sizing: border-box; max-width: var(--max); margin: 0 auto; padding: var(--pad) 20px 28px; }
+#wrap { box-sizing: border-box; max-width: var(--max); margin: 0 auto; padding: var(--pad) var(--side, 20px) 28px; }
 #editor { outline: none; overflow-wrap: break-word; caret-color: var(--accent); }
 #editor:empty::before { content: attr(data-placeholder); color: var(--dim); pointer-events: none; }
 #editor a { color: var(--accent); }

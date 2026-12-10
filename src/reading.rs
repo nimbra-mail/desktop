@@ -2019,21 +2019,14 @@ impl Nimbra {
                         }
                     }),
                 )
-                .child(
-                    div()
-                        .flex_none()
-                        .flex()
-                        .justify_center()
-                        .px(dp(16.))
-                        .pt(dp(8.))
-                        .pb(dp(16.))
-                        .child(
-                            div()
-                                .w_full()
-                                .max_w(dp(column))
-                                .child(self.compose_view(t, viewport, cx)),
-                        ),
-                )
+                // Across the whole pane, its rows as far in as an email's in the original
+                // view (in line with its attachments), in the reader too.
+                .child(div().flex_none().w_full().child(self.compose_view(
+                    t,
+                    viewport,
+                    Some((pane_w, ORIGINAL_SIDE)),
+                    cx,
+                )))
             })
             .children(self.menu_view(t, cx))
     }
@@ -2133,7 +2126,14 @@ impl Nimbra {
             .pb(dp(if email_last {
                 0.
             } else if original {
+                // A thread's latest message, last, has its own 14 under it: what follows the
+                // email (its attachments) has as much room under it as at its side.
                 ORIGINAL_SIDE
+                    - if !m.earlier.is_empty() && !newest_first {
+                        LATEST_PAD
+                    } else {
+                        0.
+                    }
             } else {
                 40.
             }))
@@ -2263,7 +2263,7 @@ impl Nimbra {
                                 .flex_col()
                                 .gap(dp(12.))
                                 .pt(dp(FOLD_LINE_PAD))
-                                .pb(dp(14.))
+                                .pb(dp(LATEST_PAD))
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
@@ -4440,6 +4440,9 @@ const FOLD_LINE_PAD: f32 = 12.;
 
 /// The original view's gap between the parts of a conversation.
 const ORIGINAL_GAP: f32 = 12.;
+
+/// Under a thread's latest message, open in the stack of folded ones.
+const LATEST_PAD: f32 = 14.;
 
 /// The paperclip beside a message's time.
 const MESSAGE_CLIP: f32 = 12.;

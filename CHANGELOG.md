@@ -3,14 +3,16 @@
 ## [Unreleased]
 
 ### New
-- **Write a reply under its conversation.** Reply, Reply all and Forward now open under the conversation, as wide as it, so the email you're answering stays in view while you write. Drag its top edge to make it taller. A button in its header pops it out to float and docks it back, and opening another conversation floats it. A new message floats as before. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Write a reply under its conversation.** Reply, Reply all and Forward now open under the conversation, across the pane, so the email you're answering stays in view while you write. Drag its top edge to make it taller. A button in its header pops it out to float and docks it back, and opening another conversation floats it. A new message floats as before. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed
 - **Open in its own window replaces Full page.** ⇧⌘F and the menu now open the message you're writing in a window of its own, in front, in the composer's colours. The floating composer no longer dims the mail: an HTML email shows around it and still scrolls. The signature sits right under what you write, a click below the text writes at its end, and the quoted message shows without "> " before each line. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A reply under its conversation sits flush in the pane.** It runs edge to edge with a line on top, its fields, text and buttons in line with the attachments above, in the original view and the reader alike. Under a thread's attachments there is as much room as at their side.
 
 ### Fixed
 - **A conversation deleted forever stays gone.** Deleting a conversation forever while Nimbra was checking for mail could bring it back to the list for a few seconds, though the server had deleted it. It now stays out. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
 - **A dragged conversation stays card-sized with no split.** With the list across the whole window, a dragged conversation's card stretched over the sidebar and its lines overlapped. It now keeps a row's size and stays under the pointer. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
+- **Send lines up with the composer's other buttons.** Send and Send later stood a little further right than Cc Bcc and the buttons at the top. They now end on the same line.
 - **Key symbols sit on the letters' line.** In shortcut hints (the Send and Send later buttons, tooltips, the shortcuts window and Settings › Shortcuts), ⌘, ⇧, the arrows and the other key symbols sat a point above the letters on a Mac, and touched what came next. They are now centred on the letters, with a little room between them.
 - **The update's progress bar shows in Mono.** It was drawn in Mono's dark grey on a dark card and could hardly be seen while an update downloaded. In Mono it is now drawn in the text's colour.
 
