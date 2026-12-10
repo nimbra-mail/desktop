@@ -30,12 +30,26 @@ pub struct Look {
 /// app draws.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Cover {
-    /// A rounded hole (window points) where it sits on top of an email, such as a floating
+    /// A rounded hole (design points) where it sits on top of an email, such as a floating
     /// reply: the email shows around it.
     Hole((f32, f32, f32, f32)),
-    /// It floats in from the window's left edge as far as this (window points), as the
+    /// It floats in from the window's left edge as far as this (design points), as the
     /// hidden sidebar does: the emails are clipped short of it.
     Left(f32),
+}
+
+impl Cover {
+    /// As the views take it: the hole, and how far from the left the app draws over them,
+    /// in window points (`zoom` the interface's, `ui::zoom`). The app measures in design
+    /// points, which are window points only at 100%; at any other size the hole would sit
+    /// up and left of what it is for, and smaller.
+    fn in_window(cover: Option<Self>, zoom: f32) -> (Option<(f32, f32, f32, f32)>, f32) {
+        match cover {
+            Some(Cover::Hole((x, y, w, h))) => (Some((x * zoom, y * zoom, w * zoom, h * zoom)), 0.),
+            Some(Cover::Left(left)) => (None, left * zoom),
+            None => (None, 0.),
+        }
+    }
 }
 
 /// A message to show: its key (`message_key`) and its HTML. A message's HTML never
@@ -636,11 +650,7 @@ impl MailViews {
                 slot.measure();
             }
             if open {
-                let (hole, left) = match cover {
-                    Some(Cover::Hole(hole)) => (Some(hole), 0.),
-                    Some(Cover::Left(left)) => (None, left),
-                    None => (None, 0.),
-                };
+                let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
                 // One that never answered stays out of the way of the reader's offer to try
@@ -693,7 +703,7 @@ impl MailViews {
         (self.shown && open).then_some(link.as_str())
     }
 
-    /// Where the link shows, as a hole in the emails (window points).
+    /// Where the link shows, as a hole in the emails (design points).
     fn peek_hole(&self) -> Option<Cover> {
         let bounds = self.peek.drawn.get().filter(|_| self.link().is_some())?;
         // A little wider than the pill all round: the hole's soft edge would otherwise
@@ -1096,6 +1106,22 @@ pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn covers_reach_the_views_in_window_points_at_any_interface_size() {
+        let hole = Some(Cover::Hole((100., 200., 300., 40.)));
+        assert_eq!(
+            Cover::in_window(hole, 1.),
+            (Some((100., 200., 300., 40.)), 0.)
+        );
+        // At 125% the pill or reply is drawn 1.25 times as far and as large.
+        assert_eq!(
+            Cover::in_window(hole, 1.25),
+            (Some((125., 250., 375., 50.)), 0.)
+        );
+        assert_eq!(Cover::in_window(Some(Cover::Left(240.)), 0.9), (None, 216.));
+        assert_eq!(Cover::in_window(None, 1.25), (None, 0.));
+    }
 
     #[test]
     fn a_kept_first_look_reads_back_at_its_size() {

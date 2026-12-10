@@ -4629,6 +4629,9 @@ pub(super) fn email_frame(
     line: bool,
     t: &Theme,
 ) -> Div {
+    // How far the pane is still to slide by the next frame, measured in design points: in
+    // window points, as the view and `px` take it.
+    let lead = f32::from(crate::ui::to_screen(lead));
     // While it opens, the web view keeps its full height and only that much shows.
     let (height, opening) = slot.shown_height();
     let full = slot.height();
