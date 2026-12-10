@@ -688,7 +688,8 @@ impl Nimbra {
             dock_on: (kind != ComposeKind::New)
                 .then(|| self.mails.get(self.selected).map(|m| self.thread_key(m)))
                 .flatten(),
-            docked: true,
+            // Under it, or floating, as the last reply was left (the pop-out button).
+            docked: !self.composer_place.reply_floats,
             dock_rect: Default::default(),
             dock_column: Default::default(),
             position: None,
@@ -1173,6 +1174,10 @@ impl Nimbra {
         viewport: (f32, f32),
         cx: &mut Context<Self>,
     ) {
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.release_composer(cx);
+            return;
+        }
         let docked = self.compose_docked();
         let Some(composer) = &mut self.compose else {
             return;
@@ -1180,10 +1185,6 @@ impl Nimbra {
         let Some((grab, start, position, size)) = composer.grab else {
             return;
         };
-        if event.pressed_button != Some(MouseButton::Left) {
-            composer.grab = None;
-            return;
-        }
         let dx = from_screen(event.position.x) - start.0;
         let dy = from_screen(event.position.y) - start.1;
         match grab {
@@ -1493,14 +1494,67 @@ impl Nimbra {
     }
 
     /// Pops a docked reply out to float, or docks it under its conversation again.
+    /// The next reply opens as this one is left.
     fn toggle_dock(&mut self, cx: &mut Context<Self>) {
-        if let Some(composer) = &mut self.compose {
-            composer.docked = !composer.docked;
-            composer.grab = None;
-            if composer.docked {
-                self.reader_scroll.scroll_to_bottom();
-            }
-            cx.notify();
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.docked = !composer.docked;
+        composer.grab = None;
+        let docked = composer.docked;
+        if docked {
+            self.reader_scroll.scroll_to_bottom();
+        } else {
+            // Placed again as it floats: where the card was last left (`Nimbra::render`).
+            composer.position = None;
+        }
+        self.keep_composer_place(
+            crate::composer_place::ComposerPlace {
+                reply_floats: !docked,
+                ..self.composer_place
+            },
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// Lets go of the composer; a card floating in the main window is kept where it was
+    /// left, for the next one there.
+    pub(super) fn release_composer(&mut self, cx: &mut Context<Self>) {
+        let docked = self.compose_docked();
+        let elsewhere = self.compose_host.is_some();
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if composer.grab.take().is_none() {
+            return;
+        }
+        cx.notify();
+        if docked || elsewhere || composer.full {
+            return;
+        }
+        if let Some((x, y)) = composer.position {
+            let card = Some((x, y, composer.size.0, composer.size.1));
+            self.keep_composer_place(
+                crate::composer_place::ComposerPlace {
+                    card,
+                    ..self.composer_place
+                },
+                cx,
+            );
+        }
+    }
+
+    /// Where the composer opens from now on (`composer_place.rs`).
+    fn keep_composer_place(
+        &mut self,
+        place: crate::composer_place::ComposerPlace,
+        cx: &mut Context<Self>,
+    ) {
+        if place != self.composer_place {
+            self.composer_place = place;
+            cx.background_spawn(async move { crate::composer_place::save(place) })
+                .detach();
         }
     }
 
@@ -5211,12 +5265,7 @@ impl Nimbra {
             )
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    if let Some(composer) = &mut this.compose {
-                        composer.grab = None;
-                        cx.notify();
-                    }
-                }),
+                cx.listener(|this, _, _, cx| this.release_composer(cx)),
             )
             // The mail behind stays readable and scrolls, as over a message window; in the
             // main window nothing else there is clicked meanwhile.

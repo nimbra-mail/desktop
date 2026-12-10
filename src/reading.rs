@@ -2129,12 +2129,7 @@ impl Nimbra {
                 )
                 .on_mouse_up(
                     MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
-                        if let Some(composer) = &mut this.compose {
-                            composer.grab = None;
-                            cx.notify();
-                        }
-                    }),
+                    cx.listener(|this, _, _, cx| this.release_composer(cx)),
                 )
                 // Across the whole pane, its rows as far in as an email's in the original
                 // view (in line with its attachments), in the reader too.

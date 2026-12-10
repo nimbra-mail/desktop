@@ -1127,6 +1127,8 @@ pub struct Nimbra {
     list_width: f32,
     /// No split and row density (`list_look.rs`).
     look: crate::list_look::ListLook,
+    /// Where the composer opens, as last left (`composer_place.rs`).
+    composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
     swipes: crate::swipe::Swipes,
     swiping: swiping::Swiping,
@@ -1647,6 +1649,7 @@ impl Nimbra {
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
             list_width,
             look: crate::list_look::load(),
+            composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             swiping: Default::default(),
             list_grab: None,
@@ -3625,12 +3628,23 @@ impl Nimbra {
         let t = self.theme();
         let viewport = window.viewport_size();
         let viewport = (from_screen(viewport.width), from_screen(viewport.height));
-        // The floating composer needs a concrete position before it can be dragged.
+        // The floating composer needs a concrete position before it can be dragged: where
+        // the last one was left (`composer_place.rs`), or centred near the top. Docked, the
+        // card is not drawn and keeps its own height.
+        let kept = self
+            .composer_place
+            .card_in(viewport, COMPOSER_MIN)
+            .filter(|_| !self.compose_docked());
         if let Some(composer) = &mut self.compose
             && composer.position.is_none()
             && !composing_elsewhere
         {
-            composer.position = Some((((viewport.0 - composer.size.0) / 2.).max(0.), 96.));
+            if let Some((x, y, w, h)) = kept {
+                composer.position = Some((x, y));
+                composer.size = (w, h);
+            } else {
+                composer.position = Some((((viewport.0 - composer.size.0) / 2.).max(0.), 96.));
+            }
         }
         // Measure the display's frame interval from back-to-back frames (an animation keeps
         // them coming), smoothed; long gaps between idle frames are ignored.
