@@ -13,9 +13,15 @@
 //!   app (`PAGE_SCRIPT`, `wheel`).
 //! - `dark_mail.js` is in every page from its start, and does its work only in a page that
 //!   carries this view's own mark (`mark`), which no mail can know.
+//! - A page is handed over as a string (`NavigateToString`), which WebView2 refuses past
+//!   2 MB: a mail with a large picture in it (pictures are in the page as data URLs). One
+//!   that size is served instead from the app's own address (`super::PAGE_HOST`), and if
+//!   even that fails a note says so, rather than leaving the view blank.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER,
@@ -30,9 +36,12 @@ use webview2_com::{
 use windows::Win32::Foundation::HWND;
 use windows::core::{HSTRING, Interface as _};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
-use wry::{Rect, WebView, WebViewBuilder, WebViewExtWindows as _};
+use wry::http::{Request, Response, header};
+use wry::{Rect, WebView, WebViewBuilder, WebViewBuilderExtWindows as _, WebViewExtWindows as _};
 
-use super::{Bounds, anchor_for, dark_script, document_with, head, mark, peeked, visible_part};
+use super::{
+    Bounds, PAGE_HOST, anchor_for, dark_script, document_with, head, mark, peeked, visible_part,
+};
 
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
@@ -52,6 +61,49 @@ fn dark_surface() -> wry::RGBA {
 
 /// The corner radius of a hole (points), as the Mac's.
 const HOLE_RADIUS: f32 = 18.;
+
+/// The app's own scheme, which wry serves on Windows at `https://nimbrapage.localhost/`
+/// (`PAGE_HOST`, with `with_https_scheme`).
+const PAGE_SCHEME: &str = "nimbrapage";
+
+/// The most `NavigateToString` takes: 2 MB, which WebView2's documentation does not say
+/// is counted in bytes of UTF-8 or of UTF-16, so the larger (UTF-16) is counted.
+const LARGEST_STRING: usize = 2 * 1024 * 1024;
+
+/// Whether `html` can be handed over as a string (`LARGEST_STRING`).
+fn fits_as_string(html: &str) -> bool {
+    html.len() <= LARGEST_STRING / 2 || html.encode_utf16().count() * 2 <= LARGEST_STRING
+}
+
+/// The page served at the app's own address: its number and its HTML. Only the page last
+/// handed over is served, and only at its own path.
+type Served = Arc<Mutex<Option<(u64, Arc<[u8]>)>>>;
+
+/// What the app's own address answers `path` (`/<number>`): the page served, while it is
+/// the one asked for. WebView2 caches none of it, and the mail's remote pictures are not
+/// told where they were shown (no referrer).
+fn serve(served: &Served, path: &str) -> Response<Cow<'static, [u8]>> {
+    let page = served
+        .lock()
+        .ok()
+        .and_then(|page| page.as_ref().map(|(n, html)| (*n, html.clone())))
+        .filter(|(n, _)| path.strip_prefix('/') == Some(n.to_string().as_str()));
+    let response = Response::builder()
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::REFERRER_POLICY, "no-referrer")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    match page {
+        Some((_, html)) => response
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .body(Cow::Owned(html.to_vec())),
+        None => response.status(404).body(Cow::Borrowed(&[][..])),
+    }
+    .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
+}
+
+/// What the view shows when an email cannot be loaded at all.
+const TOO_LARGE: &str =
+    "<p style=\"margin:16px 0;opacity:.6\">This message is too large to show here.</p>";
 
 /// Nimbra's script in every page, before the mail: up and down scrolling goes to the app
 /// (the email is as tall as its page, so it has nothing to scroll), sideways scrolling stays
@@ -118,6 +170,9 @@ pub struct HtmlView {
     /// How far down the email its page is scrolled (points; `anchor_for`).
     anchor: Cell<f32>,
     applied: Cell<Option<Applied>>,
+    /// The page served at the app's own address (`serve`), and the last one's number.
+    served: Served,
+    pages: Cell<u64>,
 }
 
 impl HtmlView {
@@ -142,6 +197,7 @@ impl HtmlView {
         let zoom = Rc::new(Cell::new(1f32));
         // The app's window, which the page's scrolling goes to (set once the view is made).
         let host = Rc::new(Cell::new(HWND::default()));
+        let served: Served = Arc::default();
         // Neither of wry's navigation handlers, as they are not told whether it was a
         // click: `click::watch` has its own. (wry still refuses every pop-up.) Nothing a
         // mail points at is downloaded, and the view does not take the keyboard when made.
@@ -156,6 +212,11 @@ impl HtmlView {
             .with_focused(false)
             .with_initialization_script(PAGE_SCRIPT)
             .with_initialization_script(dark_script(&mark))
+            .with_https_scheme(true)
+            .with_custom_protocol(PAGE_SCHEME.into(), {
+                let served = served.clone();
+                move |_, request: Request<Vec<u8>>| serve(&served, request.uri().path())
+            })
             .with_ipc_handler({
                 let (zoom, host) = (zoom.clone(), host.clone());
                 move |request| wheel(request.body(), zoom.get(), host.get())
@@ -195,6 +256,8 @@ impl HtmlView {
             last: Cell::new(None),
             anchor: Cell::new(0.),
             applied: Cell::new(None),
+            served,
+            pages: Cell::new(0),
         })
     }
 
@@ -245,10 +308,46 @@ impl HtmlView {
         self.anchor.set(0.);
         self.applied.set(None);
         self.loads.set(self.loads.get() + 1);
-        if self.view.load_html(html).is_err() {
+        // The last page served goes, with any large picture in it.
+        if let Ok(mut page) = self.served.lock() {
+            *page = None;
+        }
+        let loaded = (fits_as_string(html) && self.view.load_html(html).is_ok())
+            || self.load_served(html)
+            || {
+                log::warn!("an email of {} bytes could not be shown", html.len());
+                self.view
+                    .load_html(&document_with(
+                        TOO_LARGE,
+                        false,
+                        &head(&self.mark, self.darkened.get()),
+                    ))
+                    .is_ok()
+            };
+        if !loaded {
             self.loads.set(self.loads.get().saturating_sub(1));
         }
         self.place_again();
+    }
+
+    /// Loads `html` from the app's own address (`serve`), for a page too large to hand
+    /// over as a string.
+    fn load_served(&self, html: &str) -> bool {
+        let n = self.pages.get() + 1;
+        self.pages.set(n);
+        let Ok(mut page) = self.served.lock() else {
+            return false;
+        };
+        *page = Some((n, Arc::from(html.as_bytes())));
+        drop(page);
+        let shown = self
+            .view
+            .load_url(&format!("https://{PAGE_HOST}/{n}"))
+            .is_ok();
+        if !shown && let Ok(mut page) = self.served.lock() {
+            *page = None;
+        }
+        shown
     }
 
     /// Asks the print page whether it is ready (`print::READY`); `answer` gets what
@@ -743,6 +842,25 @@ mod click {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_too_large_for_a_string_is_served() {
+        assert!(fits_as_string(&"a".repeat(LARGEST_STRING / 2)));
+        assert!(!fits_as_string(&"a".repeat(LARGEST_STRING / 2 + 1)));
+        // Counted in UTF-16: a character outside the BMP is two units.
+        assert!(fits_as_string(&"é".repeat(LARGEST_STRING / 2)));
+        assert!(!fits_as_string(&"😀".repeat(LARGEST_STRING / 4 + 1)));
+        let served: Served = Arc::new(Mutex::new(Some((3, Arc::from(&b"<p>Hi</p>"[..])))));
+        let page = serve(&served, "/3");
+        assert_eq!(page.status(), 200);
+        assert_eq!(&page.body()[..], b"<p>Hi</p>");
+        assert_eq!(page.headers()[header::REFERRER_POLICY], "no-referrer");
+        // Only the page last handed over, at its own path.
+        for path in ["/2", "/4", "/", "/3/x", "/03", ""] {
+            assert_eq!(serve(&served, path).status(), 404, "{path}");
+        }
+        assert_eq!(serve(&Arc::default(), "/3").status(), 404);
+    }
 
     #[test]
     fn the_page_scroll_becomes_wheel_units() {

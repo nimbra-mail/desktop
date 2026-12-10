@@ -168,9 +168,29 @@ pub(crate) fn without_links(html: &str) -> String {
     out
 }
 
-/// Only web and mail links may leave the app.
+/// Only web and mail links may leave the app. Its own pages' address (`own_page`) is none
+/// of them: a mail's relative link resolves to it there.
 fn is_external_link(link: &str) -> bool {
-    url::Url::parse(link).is_ok_and(|url| matches!(url.scheme(), "http" | "https" | "mailto"))
+    url::Url::parse(link).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https" | "mailto") && url.host_str() != Some(PAGE_HOST)
+    })
+}
+
+/// The host WebView2 loads a page from when it is too large to be handed over as a string
+/// (`windows.rs`): wry's form of the app's own `nimbrapage` scheme, which only the app
+/// serves, and only the page it was last given.
+const PAGE_HOST: &str = "nimbrapage.localhost";
+
+/// A page of the app's own at `PAGE_HOST`, over HTTPS on its own port, as wry serves it.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn own_page(link: &str) -> bool {
+    url::Url::parse(link).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.host_str() == Some(PAGE_HOST)
+            && url.port().is_none()
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
 }
 
 /// The link under the pointer, as a view tells the app (`with_events`): only one that may
@@ -202,13 +222,15 @@ enum Navigation {
 }
 
 /// `loads` is how many documents Nimbra handed the view that have not started yet. WebView2
-/// starts each as a navigation to a data URL (or about:blank), and counts it as the user's
-/// own, as it does everything an app asks of it. So a load is told by its URL and by one
-/// being due, never by the click flag; at any other time those URLs go nowhere. (WebKitGTK
-/// starts each as about:blank; `linux.rs` lets no data: URL count as a load.)
+/// starts each as a navigation to a data URL (or about:blank), or to the app's own page
+/// (`own_page`) for one too large for that, and counts it as the user's own, as it does
+/// everything an app asks of it. So a load is told by its URL and by one being due, never
+/// by the click flag; at any other time those URLs go nowhere. (WebKitGTK starts each as
+/// about:blank; `linux.rs` lets no data: URL count as a load.)
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
-    if loads > 0 && (link == "about:blank" || link.starts_with("data:text/html")) {
+    if loads > 0 && (link == "about:blank" || link.starts_with("data:text/html") || own_page(link))
+    {
         Navigation::Load
     } else if leaves_app(link, clicked) {
         Navigation::Open
@@ -527,6 +549,16 @@ mod tests {
             ("mailto:a@b.co", true, 0, Open),
             ("file:///c:/windows/system32/calc.exe", true, 0, Stop),
             ("ms-msdt:/id", true, 0, Stop),
+            // A page too large to hand over as a string, served by the app.
+            ("https://nimbrapage.localhost/7", true, 1, Load),
+            ("https://nimbrapage.localhost/7", false, 1, Load),
+            // Only while one is due, and never as a link: a mail's relative link
+            // resolves there.
+            ("https://nimbrapage.localhost/7", false, 0, Stop),
+            ("https://nimbrapage.localhost/a", true, 0, Stop),
+            ("http://nimbrapage.localhost/7", true, 1, Stop),
+            ("https://nimbrapage.localhost:8080/7", true, 1, Stop),
+            ("https://u@nimbrapage.localhost/7", false, 1, Stop),
         ] {
             assert_eq!(
                 navigation(link, clicked, loads),
@@ -554,6 +586,8 @@ mod tests {
             "about:blank",
             "x-apple:foo",
             "not a url",
+            "https://nimbrapage.localhost/a",
+            "https://NIMBRAPAGE.localhost/a",
         ] {
             assert!(!is_external_link(bad), "{bad}");
         }
