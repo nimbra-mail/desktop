@@ -10,6 +10,7 @@
 
 ### Fixed
 - **A conversation deleted forever stays gone.** Deleting a conversation forever while Nimbra was checking for mail could bring it back to the list for a few seconds, though the server had deleted it. It now stays out. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
+- **A dragged conversation stays card-sized with no split.** With the list across the whole window, a dragged conversation's card stretched over the sidebar and its lines overlapped. It now keeps a row's size and stays under the pointer. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
 
 ## [0.1.49] - 2026-12-10
 
