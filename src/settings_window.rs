@@ -1282,6 +1282,23 @@ impl Render for SettingsWindow {
 /// A group of rows on a card.
 fn group(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
     let count = rows.len();
+    let rows = rows
+        .into_iter()
+        .enumerate()
+        .map(|(i, row)| {
+            div()
+                .when(i + 1 < count, |d| d.border_b_1().border_color(t.border))
+                .child(row)
+                .into_any_element()
+        })
+        .collect();
+    group_divided(t, title, rows)
+}
+
+/// A group whose rows draw their own lines between them (`divided`): rows that slide while
+/// another is dragged past them (`glide::slot`) take their line with them, instead of
+/// sliding under one that stays.
+fn group_divided(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -1299,13 +1316,17 @@ fn group(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
                 .bg(t.raised)
                 .border_1()
                 .border_color(t.border)
-                .children(rows.into_iter().enumerate().map(move |(i, row)| {
-                    div()
-                        .when(i + 1 < count, |d| d.border_b_1().border_color(t.border))
-                        .child(row)
-                })),
+                .children(rows),
         )
         .into_any_element()
+}
+
+/// The row at `at` of a `group_divided`, with the line above it (none above the first).
+fn divided(t: &Theme, at: usize, row: impl IntoElement) -> gpui::Div {
+    div()
+        .w_full()
+        .when(at > 0, |d| d.border_t_1().border_color(t.border))
+        .child(row)
 }
 
 /// A row: label and explanation on the left, the control on the right.
@@ -2388,24 +2409,28 @@ impl SettingsWindow {
                 // Dragged onto another row, it takes that row's place; the rows it passes make
                 // room for it (`glide::slot`).
                 let key = crate::glide::key_of(&account.id);
-                crate::glide::slot::<DraggedAccount>("settings-accounts", key, content)
-                    .on_drag(dragged, move |dragged, grab, window, cx| {
-                        crate::glide::start_in(
-                            "settings-accounts",
-                            key,
-                            true,
-                            dragged,
-                            grab,
-                            window,
-                            cx,
-                        )
-                    })
-                    .on_drop(cx.listener(move |this, dragged: &DraggedAccount, _, cx| {
-                        crate::glide::landed();
-                        let id = dragged.id.clone();
-                        this.owner.update(cx, |n, cx| n.move_account(&id, i, cx));
-                    }))
-                    .into_any_element()
+                crate::glide::slot::<DraggedAccount>(
+                    "settings-accounts",
+                    key,
+                    divided(t, i, content),
+                )
+                .on_drag(dragged, move |dragged, grab, window, cx| {
+                    crate::glide::start_in(
+                        "settings-accounts",
+                        key,
+                        true,
+                        dragged,
+                        grab,
+                        window,
+                        cx,
+                    )
+                })
+                .on_drop(cx.listener(move |this, dragged: &DraggedAccount, _, cx| {
+                    crate::glide::landed();
+                    let id = dragged.id.clone();
+                    this.owner.update(cx, |n, cx| n.move_account(&id, i, cx));
+                }))
+                .into_any_element()
             })
             .collect();
         if rows.is_empty() {
@@ -2467,8 +2492,21 @@ impl SettingsWindow {
             )),
             Some(PhotoAnswer::Theirs) | None => {}
         }
+        // The accounts' rows draw their lines as they slide (`divided`); the rows under them
+        // get theirs here.
+        let rows = rows
+            .into_iter()
+            .enumerate()
+            .map(|(at, row)| {
+                if several && at < count {
+                    row
+                } else {
+                    divided(t, at, row).into_any_element()
+                }
+            })
+            .collect();
         vec![
-            group(t, None, rows),
+            group_divided(t, None, rows),
             div()
                 .flex()
                 .flex_col()
@@ -2726,7 +2764,7 @@ impl SettingsWindow {
             group(t, Some("Reading Pane"), vec![pane_tiles]),
             group(t, Some("Density"), vec![density_tiles]),
             group(t, None, lines_row.into_iter().chain([order_row]).collect()),
-            group(t, Some("Profile Pictures"), pictures),
+            group_divided(t, Some("Profile Pictures"), pictures),
         ])
         .collect()
     }
@@ -3077,12 +3115,12 @@ impl SettingsWindow {
                             .child(icon("grip", 16., t.text3)),
                     );
                 // Dragged onto another row, it takes that row's place; the rows it passes make
-                // room for it (`glide::slot`).
+                // room for it (`glide::slot`), each with its line.
                 let key = crate::glide::key_of(&id);
                 crate::glide::slot::<DraggedSource>(
                     "picture-sources",
                     key,
-                    div().w_full().child(row(t, label, detail, control)),
+                    divided(t, at, row(t, label, detail, control)),
                 )
                 .w_full()
                 .on_drag(dragged, move |dragged, grab, window, cx| {
