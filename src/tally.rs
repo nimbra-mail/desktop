@@ -111,6 +111,41 @@ pub fn moves(
     moves
 }
 
+/// What `change` to a thread does to its account's unread outside the inbox (the badge's
+/// Count: All folders, `listing::unread_elsewhere`): -1, 0 or +1. Counted there while it is
+/// unread, in one of the user's own folders or labels, and not in the inbox, Spam or Trash.
+/// `inbox`: it is in the inbox now (before the change). `folders`: the account keeps each
+/// message in one folder (IMAP, JMAP), so archiving moves it out of the user's folder; on
+/// Gmail it keeps its labels and so is counted from then.
+pub fn elsewhere(
+    labels: &[String],
+    unread: bool,
+    inbox: bool,
+    folders: bool,
+    change: Change,
+) -> i32 {
+    let own = labels.iter().any(|l| own_label(l));
+    let away = labels.iter().any(|l| l == "SPAM" || l == "TRASH");
+    let before = own && unread && !inbox && !away;
+    let after = match change {
+        Change::MarkRead | Change::Unarchive | Change::Trash | Change::Spam => false,
+        Change::MarkUnread => own && !inbox && !away,
+        Change::Archive => !folders && own && unread && !away,
+        // Back where it was, its labels with it.
+        Change::Untrash | Change::NotSpam => own && unread && !inbox,
+        Change::Star | Change::Unstar => before,
+    };
+    i32::from(after) - i32::from(before)
+}
+
+/// One of the user's own labels or folders, not one the mail server keeps for itself.
+fn own_label(id: &str) -> bool {
+    !matches!(
+        id,
+        "INBOX" | "UNREAD" | "DRAFT" | "SPAM" | "TRASH" | "SENT" | "STARRED" | "IMPORTANT" | "CHAT"
+    ) && !id.starts_with("CATEGORY_")
+}
+
 /// An account's counts as the server found them (`found`, for the mailboxes asked about)
 /// put where the sidebar reads them: the account shown's merged into `counts`, so its
 /// labels' counts, not asked about, stay; another's in place of what it had. An empty
@@ -301,6 +336,36 @@ mod tests {
         // In the inbox, the inbox and its folders move once each.
         let inbox = labels(&["INBOX", "Receipts"]);
         assert_eq!(moves(&inbox, true, true, true, Change::MarkRead).len(), 2);
+    }
+
+    #[test]
+    fn the_unread_in_the_users_own_labels_and_out_of_the_inbox_move_at_once() {
+        let work = labels(&["Label_1", "UNREAD"]);
+        let delta = |labels: &[String], unread, inbox, folders, change| {
+            elsewhere(labels, unread, inbox, folders, change)
+        };
+        // Read and unread where it is counted.
+        assert_eq!(delta(&work, true, false, false, Change::MarkRead), -1);
+        assert_eq!(delta(&work, false, false, false, Change::MarkUnread), 1);
+        // Already read, or in the inbox (counted there): nothing.
+        assert_eq!(delta(&work, false, false, false, Change::MarkRead), 0);
+        assert_eq!(delta(&work, true, true, false, Change::MarkRead), 0);
+        // Gmail: archiving an unread labelled inbox thread leaves it in its label, counted
+        // now; on one-folder servers it goes to Archive, not counted.
+        assert_eq!(delta(&work, true, true, false, Change::Archive), 1);
+        assert_eq!(delta(&work, true, true, true, Change::Archive), 0);
+        assert_eq!(delta(&work, true, false, true, Change::Archive), -1);
+        // Moved to the inbox, Trash or Spam: no longer counted; back from Trash: again.
+        assert_eq!(delta(&work, true, false, false, Change::Unarchive), -1);
+        assert_eq!(delta(&work, true, false, false, Change::Trash), -1);
+        assert_eq!(delta(&work, true, false, false, Change::Spam), -1);
+        let binned = labels(&["Label_1", "TRASH"]);
+        assert_eq!(delta(&binned, true, false, false, Change::Untrash), 1);
+        // Stars change nothing; nor does anything to a thread with none of the user's labels.
+        assert_eq!(delta(&work, true, false, false, Change::Star), 0);
+        let system = labels(&["CATEGORY_UPDATES", "IMPORTANT", "STARRED"]);
+        assert_eq!(delta(&system, true, false, false, Change::MarkRead), 0);
+        assert_eq!(delta(&system, false, false, false, Change::MarkUnread), 0);
     }
 
     #[test]

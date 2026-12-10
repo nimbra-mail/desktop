@@ -46,7 +46,8 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 }
 
 // The Dock badge's number: the engine's (both apps count the same).
-pub(super) use nimbra_core::notifying::inbox_badge;
+use nimbra_core::notifying::badge;
+use nimbra_core::settings::BadgeCount;
 
 pub(super) fn theme_label(choice: ThemeChoice) -> &'static str {
     match choice {
@@ -729,13 +730,19 @@ impl Nimbra {
         self.counts.get("INBOX").map_or(0, |(unread, _)| *unread)
     }
 
-    /// The Dock icon's number: unread conversations in every signed-in account's inbox.
+    /// The Dock icon's number: unread conversations in every signed-in account's inbox, and
+    /// with Count: All folders in their own folders and labels too.
     pub(super) fn update_badge(&mut self) {
         let count = if self.settings.dock_badge && crate::notify::badges_allowed() {
             let shown = self.connection.is_some().then(|| self.inbox_unread());
-            inbox_badge(&self.account_id, shown, &self.account_unread, |id| {
-                self.others.contains_key(id)
-            })
+            badge(
+                self.settings.badge_count,
+                &self.account_id,
+                shown,
+                &self.account_unread,
+                &self.unread_elsewhere,
+                |id| self.others.contains_key(id),
+            )
         } else {
             0
         };
@@ -743,6 +750,62 @@ impl Nimbra {
             crate::system::set_badge(count);
             self.badge = Some(count);
         }
+    }
+
+    /// Whether the badge counts every folder now, so each account's unread outside its
+    /// inbox is kept (`unread_elsewhere`).
+    pub(super) fn wants_elsewhere(&self) -> bool {
+        self.settings.dock_badge && self.settings.badge_count == BadgeCount::AllFolders
+    }
+
+    /// Asks `account` (every connected one with `None`) for its unread outside the inbox,
+    /// in the background, while the badge counts every folder. A number asked for before a
+    /// change made here is dropped, as the inbox's is (`Tally::fresh`): the next check asks
+    /// again.
+    pub(super) fn count_elsewhere(&mut self, account: Option<&str>, cx: &mut Context<Self>) {
+        if !self.wants_elsewhere() {
+            return;
+        }
+        let shown = self
+            .connection
+            .clone()
+            .map(|client| (self.account_id.clone(), client));
+        let clients: Vec<(String, Arc<mail::Client>)> = shown
+            .into_iter()
+            .chain(self.others.iter().map(|(id, c)| (id.clone(), c.clone())))
+            .filter(|(id, _)| account.is_none_or(|only| only == id))
+            .collect();
+        let stamp = self.tally.stamp();
+        for (id, client) in clients {
+            cx.spawn(async move |this, cx| {
+                let counted = cx
+                    .background_executor()
+                    .spawn(async move { nimbra_core::listing::unread_elsewhere(&*client) })
+                    .await;
+                let Some(unread) = counted else {
+                    return; // offline: the last number stays until the next check
+                };
+                this.update(cx, |this, cx| {
+                    if this.wants_elsewhere() && this.tally.fresh(&id, stamp) {
+                        this.unread_elsewhere.insert(id, unread);
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+    }
+
+    /// Badge app icon or its Count changed in Settings: every account is counted at once,
+    /// or what was counted is let go.
+    pub(super) fn badge_changed(&mut self, cx: &mut Context<Self>) {
+        if self.wants_elsewhere() {
+            self.count_elsewhere(None, cx);
+        } else {
+            self.unread_elsewhere.clear();
+        }
+        self.update_badge();
     }
 
     /// Light, Dark, or following the Mac; remembered.

@@ -10,7 +10,7 @@ use super::settings_keys::{
 };
 use super::*;
 use crate::list_look::{Density, ListLook};
-use crate::settings::{MarkRead, TextSize, ThemeChoice};
+use crate::settings::{BadgeCount, MarkRead, TextSize, ThemeChoice};
 use crate::theme::Colors;
 
 #[path = "swipe_settings.rs"]
@@ -891,6 +891,16 @@ impl SettingsWindow {
         self.owner.update(cx, |n, cx| {
             change(n);
             n.save_settings(cx);
+            cx.notify();
+        });
+    }
+
+    /// `set` for the badge's settings: what it counts is asked for (or let go) at once.
+    fn set_badge(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Nimbra)) {
+        self.owner.update(cx, |n, cx| {
+            change(n);
+            n.save_settings(cx);
+            n.badge_changed(cx);
             cx.notify();
         });
     }
@@ -5168,11 +5178,12 @@ impl SettingsWindow {
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (on, sound, badge, pictures) = (
+        let (on, sound, badge, pictures, counts) = (
             n.settings.notifications,
             n.settings.notify_sound,
             n.settings.dock_badge,
             n.settings.notification_pictures,
+            n.settings.badge_count,
         );
         // Said only when macOS is the reason nothing shows (read again on activation).
         let blocked =
@@ -5253,23 +5264,69 @@ impl SettingsWindow {
                 switch(t, pictures).opacity(0.45).cursor_default(),
             )
         };
-        let badge_row = self.toggle(
+        let badge_row = row(
             t,
-            "dock-badge",
             "Badge app icon",
             if crate::notify::badges_allowed() {
                 ""
             } else {
                 &blocked
             },
-            badge,
-            cx,
-            |n| n.settings.dock_badge = !n.settings.dock_badge,
+            switch(t, badge)
+                .id("dock-badge")
+                .stop(self.stops.get("dock-badge", cx).round(10.5), t)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set_badge(cx, |n| n.settings.dock_badge = !n.settings.dock_badge)
+                })),
         );
+        // What the number counts: mail a filter files away is in a folder, not the inbox.
+        // Like the sound, inert while there is no badge.
+        let options = ["Inbox", "All folders"];
+        let picked = usize::from(counts == BadgeCount::AllFolders);
+        let counts_detail = if counts == BadgeCount::AllFolders {
+            "Your own folders and labels too. Never Spam, Trash or Sent."
+        } else {
+            ""
+        };
+        let counts_row = if badge {
+            row(
+                t,
+                "Badge counts",
+                counts_detail,
+                self.choice_with(
+                    t,
+                    "badge-count",
+                    "Badge counts",
+                    &options,
+                    picked,
+                    cx,
+                    |this, i, cx| {
+                        this.set_badge(cx, move |n| {
+                            n.settings.badge_count = [BadgeCount::Inbox, BadgeCount::AllFolders][i]
+                        })
+                    },
+                ),
+            )
+        } else {
+            row(
+                t,
+                "Badge counts",
+                counts_detail,
+                div().opacity(0.45).child(self.choice_with(
+                    t,
+                    "badge-count",
+                    "Badge counts",
+                    &options,
+                    picked,
+                    cx,
+                    |_, _, _| {},
+                )),
+            )
+        };
         vec![group(
             t,
             None,
-            vec![notify_row, sound_row, pictures_row, badge_row],
+            vec![notify_row, sound_row, pictures_row, badge_row, counts_row],
         )]
     }
 

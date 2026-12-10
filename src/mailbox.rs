@@ -1591,6 +1591,8 @@ impl Nimbra {
                             return (Vec::new(), store);
                         }
                         this.notify_from = Some(at);
+                        // Its own folders' unread, for a badge that counts them.
+                        this.count_elsewhere(Some(&account), cx);
                         let changed = changes.as_ref().is_some_and(|c| !c.threads.is_empty());
                         if changed {
                             this.feed_changes += 1;
@@ -1797,6 +1799,7 @@ impl Nimbra {
                         if this.tally.fresh(&id, stamp) {
                             this.account_unread.insert(id.clone(), unread);
                         }
+                        this.count_elsewhere(Some(&id), cx);
                         if !woken.is_empty() {
                             // Its store's list changed: the chips and Snoozed follow it.
                             this.reread_snoozed_of(id.clone(), cx);

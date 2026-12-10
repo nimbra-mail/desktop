@@ -1007,6 +1007,25 @@ impl Nimbra {
         let folders = self.not_gmail(&account);
         let moves = crate::tally::moves(&labels, mail.unread, inbox, folders, change);
         self.shift_counts(&account, &moves);
+        // The badge's count of the account's own folders, when it counts them. A thread put
+        // away in Blocked is never in it.
+        let names = if account == self.account_id {
+            Some(&self.labels)
+        } else {
+            self.account_labels.get(&account)
+        };
+        let blocked = names
+            .into_iter()
+            .flatten()
+            .any(|l| crate::blocking::is_label(&l.name) && labels.contains(&l.id));
+        let elsewhere = crate::tally::elsewhere(&labels, mail.unread, inbox, folders, change);
+        if elsewhere != 0
+            && !blocked
+            && let Some(count) = self.unread_elsewhere.get_mut(&account)
+        {
+            *count = count.saturating_add_signed(elsewhere);
+            self.tally.touch(&account);
+        }
     }
 
     /// Moves `account`'s counts by (label id, unread, total), in every place they are kept:

@@ -1398,6 +1398,7 @@ impl Nimbra {
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
         self.account_unread.remove(&account);
+        self.unread_elsewhere.remove(&account);
         self.tally.forget(&account);
         self.account_counts.remove(&account);
         self.inboxes_saved_empty.remove(&account);
@@ -1450,6 +1451,7 @@ impl Nimbra {
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
         self.account_unread.remove(&account);
+        self.unread_elsewhere.remove(&account);
         self.tally.forget(&account);
         self.inboxes_saved_empty.remove(&account);
         // Another account is signed in: show that one.

@@ -621,6 +621,10 @@ pub struct Nimbra {
     others: HashMap<String, Arc<mail::Client>>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
+    /// Unread conversations in each account's own folders and labels and not in its inbox
+    /// (`listing::unread_elsewhere`), the shown one's too: kept only while the Dock badge
+    /// counts every folder (`wants_elsewhere`).
+    unread_elsewhere: HashMap<String, u32>,
     /// Conversations open in windows of their own.
     message_windows: Vec<gpui::WindowHandle<MessageWindow>>,
     /// Archive or Mark as Read from a notification for an account not connected yet (the
@@ -1475,6 +1479,7 @@ impl Nimbra {
             pending_notes: Vec::new(),
             others: HashMap::new(),
             account_unread: HashMap::new(),
+            unread_elsewhere: HashMap::new(),
             every_labels: Vec::new(),
             account_labels: HashMap::new(),
             restore_place: crate::place::load(),
