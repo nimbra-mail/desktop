@@ -1,5 +1,16 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Write a reply under its conversation.** Reply, Reply all and Forward now open under the conversation, as wide as it, so the email you're answering stays in view while you write. Drag its top edge to make it taller. A button in its header pops it out to float and docks it back, and opening another conversation floats it. A new message floats as before. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Changed
+- **Open in its own window replaces Full page.** ⇧⌘F and the menu now open the message you're writing in a window of its own, in front, in the composer's colours. The floating composer no longer dims the mail: an HTML email shows around it and still scrolls. The signature sits right under what you write, a click below the text writes at its end, and the quoted message shows without "> " before each line. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Fixed
+- **A conversation deleted forever stays gone.** Deleting a conversation forever while Nimbra was checking for mail could bring it back to the list for a few seconds, though the server had deleted it. It now stays out. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
+
 ## [0.1.49] - 2026-12-10
 
 ### New
