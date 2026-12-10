@@ -48,12 +48,12 @@ const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU]
 #[cfg(not(target_os = "linux"))]
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
 
-/// Where each version's release notes are, by its tag.
-const RELEASE_NOTES: &str = "https://nimbra.me/release-notes#v";
+/// Where each version's release notes are: a page of its own, named by the version.
+const RELEASE_NOTES: &str = "https://nimbra.me/release-notes/";
 
-/// The release notes of `version` on the website.
+/// The page of `version`'s release notes on the website (its number, without a "v").
 pub fn release_notes(version: &str) -> String {
-    format!("{RELEASE_NOTES}{version}")
+    format!("{RELEASE_NOTES}{}", version.trim_start_matches('v'))
 }
 
 /// Whether `current` runs for the first time after an update from `last_run`, the version
@@ -542,7 +542,11 @@ mod tests {
         assert!(!first_run_after_update("", "0.1.4", false));
         assert_eq!(
             release_notes("0.1.3"),
-            "https://nimbra.me/release-notes#v0.1.3"
+            "https://nimbra.me/release-notes/0.1.3"
+        );
+        assert_eq!(
+            release_notes("v0.1.3"),
+            "https://nimbra.me/release-notes/0.1.3"
         );
     }
 
