@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Undo always stops a message being sent.** Sending a message, undoing it and sending it again could send it before the bar under Undo filled, while Undo still showed, because the first send's timer kept running. Each send now waits its full time again. The same could delete a discarded draft early.
+
 ## [0.1.50] - 2026-12-10
 
 ### New

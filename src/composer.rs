@@ -2743,6 +2743,8 @@ impl Nimbra {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
             return;
         };
+        // Back: its timer no longer finishes it.
+        self.parked_due.remove(&serial);
         // Back in the message window it was discarded in, while that is still open.
         if let Some(home) = self.parked[pos].1.discarded_in.take()
             && self.desk_at != Some(home)
@@ -2990,10 +2992,20 @@ impl Nimbra {
         delay: Duration,
         cx: &mut Context<Self>,
     ) {
+        // Only the latest timer of a composer finishes it: one brought back with Undo and
+        // parked again (sent again) keeps its full delay, whatever the first timer says.
+        self.parked_timer += 1;
+        let timer = self.parked_timer;
+        self.parked_due.insert(serial, timer);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
-            this.update(cx, |this, cx| this.finish_parked(serial, cx))
-                .ok();
+            this.update(cx, |this, cx| {
+                if this.parked_due.get(&serial) == Some(&timer) {
+                    this.parked_due.remove(&serial);
+                    this.finish_parked(serial, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }

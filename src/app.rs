@@ -635,6 +635,10 @@ pub struct Nimbra {
     settings_window: Option<gpui::WindowHandle<SettingsWindow>>,
     /// Composers that are closed but still saving, waiting to send, or discarded.
     parked: Vec<(Parked, Composer)>,
+    /// The timer that finishes each parked composer, by serial (`finish_parked_later`).
+    parked_due: std::collections::HashMap<u64, u64>,
+    /// The last timer's number, counting up.
+    parked_timer: u64,
     composer_serial: u64,
     /// Messages to send later, from this Mac.
     scheduled: Vec<Scheduled>,
@@ -1499,6 +1503,8 @@ impl Nimbra {
             copy_hover: HashMap::new(),
             chip_sizes: Default::default(),
             parked: Vec::new(),
+            parked_due: Default::default(),
+            parked_timer: 0,
             composer_serial: 0,
             scheduled: Vec::new(),
             sending_scheduled: HashSet::new(),
