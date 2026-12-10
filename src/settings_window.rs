@@ -10,7 +10,7 @@ use super::settings_keys::{
 };
 use super::*;
 use crate::list_look::{Density, ListLook};
-use crate::settings::{BadgeCount, MarkRead, TextSize, ThemeChoice};
+use crate::settings::{BadgeCount, MarkRead, NotifyAbout, TextSize, ThemeChoice};
 use crate::theme::Colors;
 
 #[path = "swipe_settings.rs"]
@@ -5178,12 +5178,13 @@ impl SettingsWindow {
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (on, sound, badge, pictures, counts) = (
+        let (on, sound, badge, pictures, counts, about) = (
             n.settings.notifications,
             n.settings.notify_sound,
             n.settings.dock_badge,
             n.settings.notification_pictures,
             n.settings.badge_count,
+            n.settings.notify_about,
         );
         // Said only when macOS is the reason nothing shows (read again on activation).
         let blocked =
@@ -5201,6 +5202,48 @@ impl SettingsWindow {
             cx,
             |n| n.settings.notifications = !n.settings.notifications,
         );
+        // Which new mail notifies: mail a filter files away is in a folder, not the inbox.
+        // Like the sound, inert while there are no notifications.
+        let folders = ["Inbox", "All folders"];
+        let about_picked = usize::from(about == NotifyAbout::AllFolders);
+        let about_detail = if about == NotifyAbout::AllFolders {
+            "Your own folders and labels too. Never Spam, Trash or Sent."
+        } else {
+            ""
+        };
+        let about_row = if on {
+            row(
+                t,
+                "Notify about",
+                about_detail,
+                self.choice(
+                    t,
+                    "notify-about",
+                    "Notify about",
+                    &folders,
+                    about_picked,
+                    cx,
+                    |n, i| {
+                        n.settings.notify_about = [NotifyAbout::Inbox, NotifyAbout::AllFolders][i]
+                    },
+                ),
+            )
+        } else {
+            row(
+                t,
+                "Notify about",
+                about_detail,
+                div().opacity(0.45).child(self.choice_with(
+                    t,
+                    "notify-about",
+                    "Notify about",
+                    &folders,
+                    about_picked,
+                    cx,
+                    |_, _, _| {},
+                )),
+            )
+        };
         // "Play a sound", and a button beside it that plays the sound now.
         let hover = t.hover;
         let label = div()
@@ -5326,7 +5369,14 @@ impl SettingsWindow {
         vec![group(
             t,
             None,
-            vec![notify_row, sound_row, pictures_row, badge_row, counts_row],
+            vec![
+                notify_row,
+                about_row,
+                sound_row,
+                pictures_row,
+                badge_row,
+                counts_row,
+            ],
         )]
     }
 

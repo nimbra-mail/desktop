@@ -1560,6 +1560,11 @@ impl Nimbra {
                     .update(cx, |this, _| this.notify_from.clone())
                     .ok()
                     .flatten();
+                // Its own folders looked at for new mail on every check, while it notifies.
+                let watch = this
+                    .update(cx, |this, _| this.notifies_filed())
+                    .unwrap_or(false);
+                client.watch_elsewhere(watch);
                 let check = {
                     let client = client.clone();
                     cx.background_executor()
@@ -1583,12 +1588,13 @@ impl Nimbra {
                     continue; // offline or signed out: try again next time
                 };
                 first = false;
-                let (fresh, store) = this
+                let (fresh, filed, store, notify_filed) = this
                     .update(cx, |this, cx| {
                         let store = this.store.clone();
+                        let notify_filed = this.notifies_filed();
                         // Switched accounts meanwhile: this feed belongs to the other one.
                         if this.account_gen != generation {
-                            return (Vec::new(), store);
+                            return (Vec::new(), Vec::new(), store, notify_filed);
                         }
                         this.notify_from = Some(at);
                         // Its own folders' unread, for a badge that counts them.
@@ -1608,12 +1614,19 @@ impl Nimbra {
                         let Some(changes) = changes else {
                             // First look: what blocked senders left in the inbox meanwhile.
                             this.sweep_blocked(this.account_id.clone(), cx);
-                            return (Vec::new(), store);
+                            return (Vec::new(), Vec::new(), store, notify_filed);
                         };
-                        (changes.new_unread_inbox, store)
+                        // Mail filed in the account's own folders: screened, and with Notify
+                        // about: All folders told about.
+                        let filed = if this.screens_filed() {
+                            changes.new_unread_elsewhere
+                        } else {
+                            Vec::new()
+                        };
+                        (changes.new_unread_inbox, filed, store, notify_filed)
                     })
                     .unwrap_or_default();
-                if fresh.is_empty() {
+                if fresh.is_empty() && filed.is_empty() {
                     continue;
                 }
                 let pictures = this
@@ -1625,9 +1638,8 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         // Sender and subject for the first few; the rest are summed up.
-                        let news =
-                            nimbra_core::notifying::new_mail(&*client, store.as_deref(), fresh);
-                        let rows = arrivals(&*client, &news);
+                        let news = news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
+                        let rows = arrivals(&*client, &news, &fresh);
                         let faces = faces_of(&news.named, pictures.as_ref());
                         (news.fresh, (news.named, rows, faces))
                     })
@@ -1736,20 +1748,29 @@ impl Nimbra {
                         .update(cx, |this, _| this.notification_pictures())
                         .ok()
                         .flatten();
+                    let (screen_filed, notify_filed) = this
+                        .update(cx, |this, _| (this.screens_filed(), this.notifies_filed()))
+                        .unwrap_or_default();
+                    client.watch_elsewhere(notify_filed);
                     let checked = cx
                         .background_executor()
                         .spawn(async move {
                             let swept = from.is_none();
-                            let (at, fresh, changed) = match from {
-                                None => (client.profile()?.1, Vec::new(), false),
+                            let (at, fresh, filed, changed) = match from {
+                                None => (client.profile()?.1, Vec::new(), Vec::new(), false),
                                 Some(from) => match client.history(&from) {
                                     Ok(changes) => (
                                         changes.latest.clone(),
-                                        changes.new_unread_inbox.clone(),
+                                        changes.new_unread_inbox,
+                                        if screen_filed {
+                                            changes.new_unread_elsewhere
+                                        } else {
+                                            Vec::new()
+                                        },
                                         !changes.threads.is_empty(),
                                     ),
                                     Err(error) if error.is::<mail::HistoryExpired>() => {
-                                        (client.profile()?.1, Vec::new(), true)
+                                        (client.profile()?.1, Vec::new(), Vec::new(), true)
                                     }
                                     Err(error) => return Err(error),
                                 },
@@ -1769,8 +1790,8 @@ impl Nimbra {
                                 crate::blocking::sweep(&*client, store);
                             }
                             let news =
-                                nimbra_core::notifying::new_mail(&*client, store.as_deref(), fresh);
-                            let rows = arrivals(&*client, &news);
+                                news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
+                            let rows = arrivals(&*client, &news, &fresh);
                             let unread = listing::inbox_unread(&*client);
                             let faces = faces_of(&news.named, pictures.as_ref());
                             let (summaries, extra) = (news.named, news.more);
@@ -3548,11 +3569,43 @@ fn faces_of(
 /// The threads that just arrived (`new_mail`), as list rows: the ones named in a
 /// notification with their content, so that opening one from it shows it at once, and the
 /// next few without. Network: a call per thread.
-fn arrivals(client: &mail::Client, news: &nimbra_core::notifying::NewMail) -> Vec<Mail> {
+/// New mail to tell about (`notifying::new_mail`): the inbox's (`inbox`), and with
+/// `notify_filed` the mail filed in the account's own folders (`filed`,
+/// `Changes::new_unread_elsewhere`). Blocked senders' are put away wherever they came, so
+/// filed mail is screened even when it does not notify (the badge may count it). Blocking
+/// (network).
+fn news_of(
+    client: &mail::Client,
+    store: Option<&nimbra_core::store::Store>,
+    inbox: &[String],
+    filed: Vec<String>,
+    notify_filed: bool,
+) -> nimbra_core::notifying::NewMail {
+    let filed: Vec<String> = filed.into_iter().filter(|t| !inbox.contains(t)).collect();
+    if notify_filed {
+        let all = inbox.iter().cloned().chain(filed).collect();
+        return nimbra_core::notifying::new_mail(client, store, all);
+    }
+    if let Some(store) = store
+        && !filed.is_empty()
+    {
+        crate::blocking::screen(client, store, filed);
+    }
+    nimbra_core::notifying::new_mail(client, store, inbox.to_vec())
+}
+
+/// The rows of new mail that go in the lists: those `news` has of the inbox's (`inbox`),
+/// never mail filed in a folder, which is not in the inbox or All inboxes.
+fn arrivals(
+    client: &mail::Client,
+    news: &nimbra_core::notifying::NewMail,
+    inbox: &[String],
+) -> Vec<Mail> {
     const LISTED: usize = 20;
     let mut rows: Vec<Mail> = news
         .named
         .iter()
+        .filter(|summary| inbox.contains(&summary.id))
         .map(|summary| {
             let mut mail = Mail::from_summary(summary.clone());
             if let Ok(messages) = client.thread(&summary.id) {
@@ -3564,6 +3617,7 @@ fn arrivals(client: &mail::Client, news: &nimbra_core::notifying::NewMail) -> Ve
     let unnamed = news
         .fresh
         .iter()
+        .filter(|id| inbox.contains(id))
         .filter(|id| !news.named.iter().any(|named| &named.id == *id))
         .take(LISTED.saturating_sub(rows.len()));
     for id in unnamed {
@@ -3733,6 +3787,59 @@ fn page_due(left: f32, view_h: f32) -> bool {
 /// one would leave a gap above it, or rows twice.
 fn page_still_next(next: Option<&String>, asked: &str) -> bool {
     next.is_some_and(|next| next == asked)
+}
+
+#[cfg(test)]
+mod filed_mail_tests {
+    use super::*;
+    use nimbra_core::testing::Fake;
+
+    fn ids(list: &[String]) -> Vec<&str> {
+        list.iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn filed_mail_notifies_only_when_wanted_and_never_joins_the_lists() {
+        let fake = Fake::new("me@example.com");
+        *fake.labels.lock().unwrap() = vec![mail::Label::new("Label_1", "Work")];
+        fake.add(Fake::thread("in", &["INBOX", "UNREAD"], 2));
+        fake.add(Fake::thread("filed", &["Label_1", "UNREAD"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let store = crate::store::Store::temp();
+        let inbox = vec!["in".to_string()];
+        let filed = || vec!["filed".to_string()];
+
+        // Notify about: Inbox. The filed thread is screened but never told about.
+        let news = news_of(&*client, Some(&store), &inbox, filed(), false);
+        assert_eq!(ids(&news.fresh), ["in"]);
+        // All folders: both are told about, but only the inbox's goes in the lists.
+        let news = news_of(&*client, Some(&store), &inbox, filed(), true);
+        assert_eq!(ids(&news.fresh), ["in", "filed"]);
+        let rows = arrivals(&*client, &news, &inbox);
+        let listed: Vec<String> = rows.iter().filter_map(|m| m.id.clone()).collect();
+        assert_eq!(ids(&listed), ["in"]);
+    }
+
+    #[test]
+    fn a_blocked_sender_filed_in_a_folder_never_notifies() {
+        let fake = Fake::new("me@example.com");
+        *fake.labels.lock().unwrap() = vec![mail::Label::new("Label_1", "Work")];
+        fake.add(Fake::thread("filed", &["Label_1", "UNREAD"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let store = crate::store::Store::temp();
+        nimbra_core::blocking::set(&store, "filed@example.com", true).unwrap();
+        for notify_filed in [true, false] {
+            let news = news_of(
+                &*client,
+                Some(&store),
+                &[],
+                vec!["filed".into()],
+                notify_filed,
+            );
+            assert!(news.fresh.is_empty(), "{notify_filed}");
+            assert!(news.named.is_empty());
+        }
+    }
 }
 
 #[cfg(test)]

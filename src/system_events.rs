@@ -47,7 +47,7 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 
 // The Dock badge's number: the engine's (both apps count the same).
 use nimbra_core::notifying::badge;
-use nimbra_core::settings::BadgeCount;
+use nimbra_core::settings::{BadgeCount, NotifyAbout};
 
 pub(super) fn theme_label(choice: ThemeChoice) -> &'static str {
     match choice {
@@ -756,6 +756,17 @@ impl Nimbra {
     /// inbox is kept (`unread_elsewhere`).
     pub(super) fn wants_elsewhere(&self) -> bool {
         self.settings.dock_badge && self.settings.badge_count == BadgeCount::AllFolders
+    }
+
+    /// Whether new mail filed in the user's own folders notifies (Notify about: All folders).
+    pub(super) fn notifies_filed(&self) -> bool {
+        self.settings.notifications && self.settings.notify_about == NotifyAbout::AllFolders
+    }
+
+    /// Whether new mail filed in the user's own folders is screened for blocked senders:
+    /// when it notifies, or when the badge counts it.
+    pub(super) fn screens_filed(&self) -> bool {
+        self.notifies_filed() || self.wants_elsewhere()
     }
 
     /// Asks `account` (every connected one with `None`) for its unread outside the inbox,

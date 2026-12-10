@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Get notified about new mail in your folders.** Mail a filter or rule files straight into one of your folders or labels never notified. Settings › Notifications › Notify about can now be All folders: new mail in your own folders and labels notifies too, never in Spam, Trash, Sent, Drafts or Archive, and mail from senders you blocked never notifies wherever it lands (it goes to Blocked). On IMAP accounts your folders are checked for new mail as often as the inbox while it is on. Inbox stays the default. Thanks, [KSDaemon](https://github.com/KSDaemon), for the suggestion.
 - **Count new mail in your folders on the app icon.** The badge on Nimbra's icon counted only the unread mail in your inboxes, so mail a filter or rule files straight into a folder never showed up there. Settings › Notifications › Badge counts can now count All folders: your own folders and labels too, never Spam, Trash, Sent, Drafts, Archive or mail from senders you blocked, and a conversation that is also in the inbox only once. Inbox stays the default. Thanks, [KSDaemon](https://github.com/KSDaemon), for the suggestion.
 
 ### Fixed
