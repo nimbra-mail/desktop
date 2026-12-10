@@ -8,6 +8,7 @@
 
 ### Fixed
 - **The link pill and floating messages line up at every interface size.** With Settings › Appearance › Interface size at anything but 100%, the email was cut around the wrong place: hovering a link showed an empty box instead of where it goes, and a new message floating over an email had the email drawn over its edges.
+- **A reply's footer keeps its height when an update notice shows.** The footer of a reply at the bottom of the reading pane grew to match the sidebar's foot whenever a "Nimbra just updated" or "update ready" notice was there. It now stays in line with the Settings row.
 - **Forwarding keeps the message as it was.** A forward used to send only the text of the message, so its formatting, links, tables and pictures were lost. It now goes the way it looked, with its pictures, and with anything unsafe in it (scripts, forms and the like) left out.
 - **Undo always stops a message being sent.** Sending a message, undoing it and sending it again could send it before the bar under Undo filled, while Undo still showed, because the first send's timer kept running. Each send now waits its full time again. The same could delete a discarded draft early.
 - **Loading lines and the Undo bar show in Mono.** The line that runs along the top of the list and the email while they load, the one under Inbox zero's horizon, and the bar under Undo were drawn in Mono's dark grey and could hardly be seen. In Mono they are now drawn in the text's colour: white in dark mode, black in light.

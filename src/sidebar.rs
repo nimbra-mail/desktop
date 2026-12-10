@@ -1695,17 +1695,6 @@ impl Nimbra {
             .border_color(t.border_strong)
             .children(update)
             .children(updated)
-            // Its height, for a docked reply's footer (`compose_view`).
-            .child({
-                let foot = self.sidebar_foot.clone();
-                gpui::canvas(
-                    // Inside the 1 pt line on top, which counts too.
-                    move |bounds, _, _| foot.set(crate::ui::from_screen(bounds.size.height) + 1.),
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full()
-            })
             // The whole row opens Settings: the profile, its name and the gear. Light and
             // dark live in Settings › Appearance (and ⌘⇧L), not here.
             .child({
@@ -1728,6 +1717,22 @@ impl Nimbra {
                 .press(t)
                 .tooltip(tip(t.dark, "Settings", "⌘,"))
                 .on_click(cx.listener(|this, _, _, cx| this.open_shown_account_settings(cx)))
+                // The footer's height for a docked reply's footer to meet it in one line
+                // (`compose_view`): this row's, the footer's padding (8 a side) and the 1 pt
+                // line on top. Never an update notice above it, which comes and goes: the
+                // reply's footer keeps its own height.
+                .relative()
+                .child({
+                    let foot = self.sidebar_foot.clone();
+                    gpui::canvas(
+                        move |bounds, _, _| {
+                            foot.set(crate::ui::from_screen(bounds.size.height) + 2. * 8. + 1.)
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full()
+                })
                 .child(
                     div()
                         .flex()
