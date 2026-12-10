@@ -681,6 +681,12 @@ pub struct Nimbra {
     retry_gen: u64,
     /// The accounts whose offline queue is being sent right now.
     catching_up: HashSet<String>,
+    /// Each account's catch-ups that stopped while its server answered: what waits first is
+    /// set aside after a few (`outbox::Stuck`).
+    stuck: HashMap<String, crate::outbox::Stuck>,
+    /// What the debug log last said about each account's catch-up, said again only when
+    /// it changes.
+    catch_up_said: HashMap<String, String>,
     /// Those of `sends` that could not leave this Mac and wait for the connection.
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
@@ -1383,6 +1389,8 @@ impl Nimbra {
             retrying: false,
             retry_gen: 0,
             catching_up: HashSet::new(),
+            stuck: HashMap::new(),
+            catch_up_said: HashMap::new(),
             queue: Vec::new(),
             sends: Vec::new(),
             stranded: Vec::new(),

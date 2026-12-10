@@ -94,8 +94,37 @@ impl Nimbra {
                 }
             };
             out.push_str(&format!("     Mail on this computer: {fill}\n"));
+            out.push_str(&self.waiting_line(&account.id));
         }
         out
+    }
+
+    /// What waits to go out for an account and why it has not, when anything does: a
+    /// stuck catch-up shows "offline" while the server answers.
+    fn waiting_line(&self, account: &str) -> String {
+        let mut parts = Vec::new();
+        if account == self.account_id {
+            let changes = self.outbox.changes.len();
+            let messages = self.waiting_mail().count();
+            if changes > 0 || messages > 0 {
+                parts.push(format!("{changes} changes and {messages} messages"));
+            }
+            if self.offline {
+                parts.push("shown as offline".into());
+            }
+        } else if self.away_waiting.contains(account) {
+            parts.push("changes".into());
+        }
+        if let Some(stuck) = self.stuck.get(account).filter(|stuck| stuck.tries() > 0) {
+            parts.push(format!("stopped {} times in a row", stuck.tries()));
+        }
+        if let Some(said) = self.catch_up_said.get(account) {
+            parts.push(format!("last try: {said}"));
+        }
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!("     Waiting to go out: {}\n", parts.join("; "))
     }
 
     /// Settings › Diagnostics › Email to support: a new message to `SUPPORT` with `report`

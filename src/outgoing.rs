@@ -4,7 +4,7 @@
 
 use super::*;
 
-use crate::outbox::{CaughtUp, catch_up, with_caught_up};
+use crate::outbox::{CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
 
 /// Send, while From is changing and the files are still being read from the old account.
 const MOVING_ATTACHMENTS: &str =
@@ -12,6 +12,15 @@ const MOVING_ATTACHMENTS: &str =
 
 /// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
 /// it is sent from this Mac, so Nimbra has to be open then.
+/// Changes the server answered but never took, set aside after a few tries.
+pub(super) fn set_aside_notice(count: usize) -> String {
+    if count == 1 {
+        "Back online. One change could not be made on the server.".into()
+    } else {
+        format!("Back online. {count} changes could not be made on the server.")
+    }
+}
+
 pub(super) fn scheduled_notice(when: &str) -> String {
     format!("Scheduled for {when}. Keep Nimbra open to send it.")
 }
@@ -21,6 +30,36 @@ impl Nimbra {
     pub(super) fn stop_retrying(&mut self) {
         self.retrying = false;
         self.retry_gen += 1;
+    }
+
+    /// Says in the debug log why an account's catch-up did not get through, once until
+    /// that changes: "offline" alone hides it.
+    pub(super) fn say_catch_up(
+        &mut self,
+        account: &str,
+        result: &anyhow::Result<CaughtUp>,
+        stuck: &Stuck,
+    ) {
+        let said = match (result, stuck.why()) {
+            (Err(error), _) => format!("still offline: {error:#}"),
+            (Ok(_), Some(why)) => format!(
+                "the server answers, but not to what waits first (set aside after {TRIES} tries): {why}"
+            ),
+            (Ok(done), None) => {
+                if done.set_aside > 0 {
+                    eprintln!(
+                        "nimbra: set aside {} waiting change(s) the server never took",
+                        done.set_aside
+                    );
+                }
+                self.catch_up_said.remove(account);
+                return;
+            }
+        };
+        if self.catch_up_said.get(account) != Some(&said) {
+            eprintln!("nimbra: {said}");
+            self.catch_up_said.insert(account.to_string(), said);
+        }
     }
 
     /// The shown account's messages that wait for the connection.
@@ -62,23 +101,27 @@ impl Nimbra {
             }
             let store = this.other_stores.get(account).cloned()?;
             // One at a time per account, with the shown account's loop too.
-            this.catching_up
-                .insert(account.to_string())
-                .then_some(store)
+            this.catching_up.insert(account.to_string()).then(|| {
+                let stuck = this.stuck.remove(account).unwrap_or_default();
+                (store, stuck)
+            })
         });
-        let Ok(Some(store)) = claimed else {
+        let Ok(Some((store, mut stuck))) = claimed else {
             return;
         };
         let (client, kept_in) = (client.clone(), store.clone());
-        let made = cx
+        let (result, stuck) = cx
             .background_executor()
             .spawn(async move {
                 let changes = kept_in.load::<Outbox>("outbox").unwrap_or_default().changes;
-                catch_up(&*client, &changes, &[]).map_or(0, |done| done.changes)
+                (catch_up(&*client, &changes, &[], &mut stuck), stuck)
             })
             .await;
+        let made = result.as_ref().map_or(0, |done| done.changes);
         let Ok(left) = this.update(cx, |this, cx| {
             this.catching_up.remove(account);
+            this.say_catch_up(account, &result, &stuck);
+            this.stuck.insert(account.to_string(), stuck);
             let queued = this.away_queued;
             let left = this.drop_caught_up(account, Some(&store), made, true, cx);
             cx.notify();
@@ -198,20 +241,23 @@ impl Nimbra {
                     }
                     let changes = this.outbox.changes.clone();
                     let queue: Vec<_> = this.waiting_mail().cloned().collect();
-                    Ok(Some((client, account, this.store.clone(), changes, queue)))
+                    let stuck = this.stuck.remove(&account).unwrap_or_default();
+                    Ok(Some((client, account, this.store.clone(), changes, queue, stuck)))
                 });
-                let (client, account, store, changes, queue) = match next {
+                let (client, account, store, changes, queue, mut stuck) = match next {
                     Ok(Ok(Some(next))) => next,
                     Ok(Ok(None)) => continue,
                     _ => break,
                 };
-                let result = cx
+                let (result, stuck) = cx
                     .background_executor()
-                    .spawn(async move { catch_up(&*client, &changes, &queue) })
+                    .spawn(async move { (catch_up(&*client, &changes, &queue, &mut stuck), stuck) })
                     .await;
                 let done = this.update(cx, |this, cx| {
                     // First, and whoever is shown by now.
                     this.catching_up.remove(&account);
+                    this.say_catch_up(&account, &result, &stuck);
+                    this.stuck.insert(account.clone(), stuck);
                     let changed = result.as_ref().map_or(0, |done| done.changes);
                     this.drop_caught_up(&account, store.as_ref(), changed, false, cx);
                     let left = |job: &Arc<Job>| matches!(job.stage(), Stage::Held | Stage::Out);
@@ -224,7 +270,7 @@ impl Nimbra {
                         return true;
                     }
                     match result {
-                        Ok(CaughtUp { changes, sent, kept }) => {
+                        Ok(CaughtUp { changes, set_aside, sent, kept }) => {
                             if this.outbox.changes.is_empty() && this.waiting_mail().next().is_none() {
                                 this.offline = false;
                                 this.stop_retrying();
@@ -236,6 +282,8 @@ impl Nimbra {
                                     format!("Back online. “{subject}” {what}. {where_now}")
                                 } else if sent > 0 {
                                     format!("Back online. {sent} waiting message{} sent.", if sent == 1 { " was" } else { "s were" })
+                                } else if set_aside > 0 {
+                                    set_aside_notice(set_aside)
                                 } else {
                                     "Back online.".to_string()
                                 });
