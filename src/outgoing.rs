@@ -10,8 +10,6 @@ use crate::outbox::{CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
 const MOVING_ATTACHMENTS: &str =
     "The attachments are still moving to the account you picked. Try again in a moment.";
 
-/// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
-/// it is sent from this Mac, so Nimbra has to be open then.
 /// Changes the server answered but never took, set aside after a few tries.
 pub(super) fn set_aside_notice(count: usize) -> String {
     if count == 1 {
@@ -21,6 +19,8 @@ pub(super) fn set_aside_notice(count: usize) -> String {
     }
 }
 
+/// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
+/// it is sent from this Mac, so Nimbra has to be open then.
 pub(super) fn scheduled_notice(when: &str) -> String {
     format!("Scheduled for {when}. Keep Nimbra open to send it.")
 }
