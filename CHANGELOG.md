@@ -12,6 +12,7 @@
 - **A conversation deleted forever stays gone.** Deleting a conversation forever while Nimbra was checking for mail could bring it back to the list for a few seconds, though the server had deleted it. It now stays out. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
 - **A dragged conversation stays card-sized with no split.** With the list across the whole window, a dragged conversation's card stretched over the sidebar and its lines overlapped. It now keeps a row's size and stays under the pointer. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.
 - **Key symbols sit on the letters' line.** In shortcut hints (the Send and Send later buttons, tooltips, the shortcuts window and Settings › Shortcuts), ⌘, ⇧, the arrows and the other key symbols sat a point above the letters on a Mac, and touched what came next. They are now centred on the letters, with a little room between them.
+- **The update's progress bar shows in Mono.** It was drawn in Mono's dark grey on a dark card and could hardly be seen while an update downloaded. In Mono it is now drawn in the text's colour.
 
 ## [0.1.49] - 2026-12-10
 

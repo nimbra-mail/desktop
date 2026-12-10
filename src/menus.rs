@@ -833,14 +833,14 @@ impl UpdatePill {
                 .h_full()
                 .w(gpui::relative(0.3))
                 .rounded_full()
-                .bg(crate::ui::primary_fill(0.))
+                .bg(crate::ui::bar_fill(t))
                 .into_any_element()
         } else {
             div()
                 .h_full()
                 .w(gpui::relative(fraction.unwrap_or(0.)))
                 .rounded_full()
-                .bg(crate::ui::primary_fill(0.))
+                .bg(crate::ui::bar_fill(t))
                 .into_any_element()
         };
         frame

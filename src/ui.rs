@@ -394,6 +394,16 @@ pub fn primary_fill(level: f32) -> gpui::Background {
     gradient(90., mix(from), mix(to))
 }
 
+/// A progress bar's fill: the primary buttons' gradient, or in Mono, whose buttons are dark
+/// grey, the text colour, so the bar shows on a dark card as on a light one.
+pub fn bar_fill(t: &Theme) -> gpui::Background {
+    if crate::theme::colors() == crate::theme::Colors::Mono {
+        t.text.into()
+    } else {
+        primary_fill(0.)
+    }
+}
+
 /// Each primary button's glow, by key: whether the pointer is on it, and the fade toward
 /// that (from `from`, since `since`).
 #[derive(Clone, Copy, Default)]
