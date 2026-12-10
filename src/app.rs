@@ -2068,8 +2068,8 @@ impl Nimbra {
     /// clicked keeps the system's keyboard, and typing would go there, even with the email
     /// hidden under the search panel. So the email gives it back, unless the message editor
     /// (a web view too) is what gets it.
-    fn apply_focus(&self, focus: &FocusHandle, window: &mut Window) {
-        window.focus(focus);
+    fn apply_focus(&self, focus: &FocusHandle, window: &mut Window, cx: &mut App) {
+        window.focus(focus, cx);
         if *focus != self.editor_focus {
             self.mail_views.release_keyboard();
         }
@@ -2432,7 +2432,7 @@ impl Nimbra {
             bounds.origin.x += to_screen(offset);
             bounds.origin.y += to_screen(offset);
             let me = owner.clone();
-            let opened = cx.open_window(
+            let opened = cx.open_window_sync(
                 gpui::WindowOptions {
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
                     ..crate::ui::app_window(
@@ -2466,7 +2466,7 @@ impl Nimbra {
                         .timer(std::time::Duration::from_millis(900))
                         .await;
                     handle
-                        .update(cx, |view, window, _| view.reveal_now(window))
+                        .update(cx, |view, window, cx| view.reveal_now(window, cx))
                         .ok();
                 })
                 .detach();
@@ -2649,7 +2649,7 @@ impl Nimbra {
             let (display_id, bounds) =
                 crate::popup::over_main_window(gpui::size(to_screen(860.), to_screen(620.)), cx);
             let me = owner.clone();
-            let opened = cx.open_window(
+            let opened = cx.open_window_sync(
                 gpui::WindowOptions {
                     window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
                     ..crate::ui::app_window(
@@ -3600,7 +3600,7 @@ impl Nimbra {
             self.follow_modal(window, cx);
         }
         if !composing_elsewhere && let Some(focus) = self.pending_focus.take() {
-            self.apply_focus(&focus, window);
+            self.apply_focus(&focus, window, cx);
         }
         if let Some(after) = self.palette_after.take() {
             cx.defer_in(window, move |this, window, cx| after(this, window, cx));

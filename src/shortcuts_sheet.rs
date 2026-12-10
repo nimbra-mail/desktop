@@ -68,7 +68,7 @@ impl ShortcutsSheet {
         let key = event.keystroke.key.as_str();
         let typed = event.keystroke.key_char.as_deref();
         // The key that opened it closes it too, as changed in Settings.
-        let pressed = event.keystroke.unparse();
+        let pressed = event.keystroke.unparse(crate::shortcuts::OS);
         if crate::shortcuts::keys("shortcuts").contains(&pressed) {
             return self.close(window, cx);
         }
@@ -295,7 +295,7 @@ impl Nimbra {
             // Over the main window, on its display.
             let (display_id, bounds) = crate::popup::over_main_window(size, cx);
             let me = owner.clone();
-            let opened = cx.open_window(
+            let opened = cx.open_window_sync(
                 gpui::WindowOptions {
                     is_resizable: false,
                     ..crate::ui::app_window(
@@ -308,7 +308,7 @@ impl Nimbra {
                 |window, cx| {
                     cx.new(|cx| {
                         let focus = cx.focus_handle();
-                        window.focus(&focus);
+                        window.focus(&focus, cx);
                         // NIMBRA_SHORTCUTS_TAB=<n> switches to tab n a second after opening
                         // (screenshots of the switch).
                         if let Some(tab) = std::env::var("NIMBRA_SHORTCUTS_TAB")

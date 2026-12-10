@@ -50,7 +50,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: desktop
-      # Cargo builds gpui from third_party/gpui: gpui 0.2.2 from crates.io plus patches/gpui.patch.
+      # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
+      # plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
         shell: bash

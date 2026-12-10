@@ -256,8 +256,8 @@ flatpak install --user flathub org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.r
 flatpak-builder --user --install --force-clean build-flatpak linux/com.riangle.nimbra.yml
 ```
 
-The generator leaves out the patched GPUI (Cargo.lock names it by its path), so the
-manifest has the gpui 0.2.2 crate as a source of its own, checked by the SHA-256 in
-`scripts/gpui-patch.sh`, and applies `patches/gpui.patch` to it before building, as
-`sync` does. A Flatpak build carries no sign-in clients or usage key: they are secrets and
+The generator leaves out the patched GPUI (Cargo.lock names its crates by their paths),
+so the manifest has each of GPUI 0.3.0's patched crates as a source of its own, checked by
+the SHA-256s in `scripts/gpui-patch.sh`, and applies `patches/gpui.patch` to them before
+building, as `sync` does. A Flatpak build carries no sign-in clients or usage key: they are secrets and
 never go in the manifest.

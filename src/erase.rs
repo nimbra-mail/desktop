@@ -2,16 +2,14 @@
 //! to the window's blurred background. The floating sidebar needs one, with round corners:
 //! GPUI clips to rectangles only, and the content under the panel has to follow its curve.
 //!
-//! GPUI 0.2 has no such blend mode. Neither it nor Nimbra draws paths, so the Metal pipeline
-//! that copies paths to the window (labelled "path_sprites") is built with an erasing blend.
+//! GPUI has no such blend mode. Neither it nor Nimbra draws paths, so the Metal pipeline
+//! that draws paths to the window (labelled "path_tiles") is built with an erasing blend.
 //! **A path therefore erases: do not draw anything else with `paint_path`.** Where the
 //! pipeline is not the one expected (another GPUI, not macOS) a path is painted as usual,
 //! and the shape is simply opaque, in the colour given.
 //!
-//! `fade` also needs to lay a see-through colour back, and GPUI adds up alpha instead of
-//! compositing it: on the sidebar's material that comes out opaque, a dark band. So the
-//! underline pipeline (a plain rectangle) composites alpha too. Over anything opaque, where
-//! underlines of text are, that is the same as before.
+//! What is laid back over an erased stretch (`fade`'s material, `glass`'s tint) composites
+//! its alpha over what is left, as every GPUI pipeline does.
 
 use gpui::{
     Bounds, Hsla, IntoElement, PathBuilder, Pixels, ScrollHandle, Styled, UnderlineStyle, canvas,
@@ -66,7 +64,7 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
             };
             let covered = |row: usize| strength * covered(row as f32 / lines as f32);
             // A layer each, so that all of it is erased before any is laid back.
-            window.paint_layer(bounds, |window| {
+            window.paint_layer(|window| {
                 for row in 0..lines {
                     if let Some(path) = shape(line(row), 0.) {
                         let erased = erased(covered(row), material.a);
@@ -80,11 +78,11 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
                     }
                 }
             });
-            window.paint_layer(bounds, |window| {
+            window.paint_layer(|window| {
                 for row in 0..lines {
                     let laid = material.a * covered(row);
                     let line = line(row);
-                    // An underline for how it blends: see the top of this file.
+                    // An underline: a plain rectangle, with no soft edges to add up.
                     let style = UnderlineStyle {
                         thickness: line.size.height,
                         color: Some(Hsla {
@@ -106,19 +104,19 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
 }
 
 /// A rounded pane on `material` that is more see-through than it, in the colour `tint`:
-/// `opacity` is what it comes out at. A tinted quad alone comes out opaque, as GPUI adds its
-/// alpha to the material's, and the blur behind is lost.
+/// `opacity` is what it comes out at. A tinted quad alone comes out more opaque than the
+/// material around it (its alpha composites over the material's), and less blur shows.
 pub fn glass(radius: f32, material: Hsla, tint: Hsla, opacity: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            window.paint_layer(bounds, |window| {
+            window.paint_layer(|window| {
                 if let Some(path) = shape(bounds, radius) {
                     let a = thinned(material.a, tint.a, opacity);
                     window.paint_path(path, Hsla { a, ..material });
                 }
             });
-            window.paint_layer(bounds, |window| {
+            window.paint_layer(|window| {
                 window.paint_quad(fill(bounds, tint).corner_radii(px(radius)));
             });
         },
@@ -127,9 +125,14 @@ pub fn glass(radius: f32, material: Hsla, tint: Hsla, opacity: f32) -> impl Into
     .inset_0()
 }
 
-/// How much to erase so that `added`, which is added, brings it to `opacity`.
+/// How much of `material` to erase so that `added`, laid over what is left, brings it to
+/// `opacity`.
 fn thinned(material: f32, added: f32, opacity: f32) -> f32 {
-    (1. - (opacity - added) / material).clamp(0., 1.)
+    if material <= f32::EPSILON || added >= 1. {
+        return 0.;
+    }
+    let left = (opacity - added) / (1. - added);
+    (1. - left / material).clamp(0., 1.)
 }
 
 /// How much of what is under the fade is hidden, `at` of the way down it: eased at both ends.
@@ -148,7 +151,7 @@ fn erased(covered: f32, opacity: f32) -> f32 {
     (1. - (1. - covered) / left).clamp(0., 1.)
 }
 
-fn shape(bounds: Bounds<Pixels>, radius: f32) -> Option<gpui::Path<Pixels>> {
+fn shape(bounds: Bounds<Pixels>, radius: f32) -> Option<gpui::Path> {
     let (left, top) = (f32::from(bounds.left()), f32::from(bounds.top()));
     let (right, bottom) = (f32::from(bounds.right()), f32::from(bounds.bottom()));
     let r = radius
@@ -197,10 +200,8 @@ mod platform {
     use objc::runtime::{Class, Imp, Object, Sel};
     use objc::{msg_send, sel, sel_impl};
 
-    /// What `build_path_sprite_pipeline_state` in GPUI's Metal renderer calls it.
-    const LABEL: &CStr = c"path_sprites";
-    /// And the pipeline that lays colour back in `fade`.
-    const OVER_LABEL: &CStr = c"underlines";
+    /// What GPUI's Metal renderer calls the pipeline that draws paths.
+    const LABEL: &CStr = c"path_tiles";
     const ZERO: usize = 0;
     const ONE_MINUS_SOURCE_ALPHA: usize = 5;
 
@@ -239,18 +240,13 @@ mod platform {
             return std::ptr::null_mut();
         };
         // SAFETY: Metal's own arguments, passed on to the method this stands in for. Only
-        // GPUI's path and underline pipelines are changed, and only their blend.
+        // GPUI's path pipeline is changed, and only its blend.
         unsafe {
             if !descriptor.is_null() {
                 let label: *mut Object = msg_send![descriptor, label];
                 if !label.is_null() {
                     let text: *const std::os::raw::c_char = msg_send![label, UTF8String];
-                    if !text.is_null() && CStr::from_ptr(text) == OVER_LABEL {
-                        let all: *mut Object = msg_send![descriptor, colorAttachments];
-                        let target: *mut Object = msg_send![all, objectAtIndexedSubscript: 0usize];
-                        let _: () = msg_send![target,
-                            setDestinationAlphaBlendFactor: ONE_MINUS_SOURCE_ALPHA];
-                    } else if !text.is_null() && CStr::from_ptr(text) == LABEL {
+                    if !text.is_null() && CStr::from_ptr(text) == LABEL {
                         let all: *mut Object = msg_send![descriptor, colorAttachments];
                         let target: *mut Object = msg_send![all, objectAtIndexedSubscript: 0usize];
                         // Nothing of the path, and what is there less the path's coverage.
@@ -323,8 +319,14 @@ mod tests {
         ] {
             let (material, tint) = (theme.sidebar.a, theme.selected.a);
             let erased = thinned(material, tint, material);
-            assert!((material * (1. - erased) + tint - material).abs() < 1e-4);
-            assert!(erased > 0. && erased < 1.);
+            let left = material * (1. - erased);
+            assert!((tint + left * (1. - tint) - material).abs() < 1e-4);
+            // Where the sidebar is opaque (off a Mac) there is nothing to erase.
+            if material < 1. {
+                assert!(erased > 0. && erased < 1.);
+            } else {
+                assert_eq!(erased, 0.);
+            }
         }
     }
 

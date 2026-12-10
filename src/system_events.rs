@@ -429,7 +429,7 @@ impl Nimbra {
                 };
                 // The window may be hidden (⌘W): brought back before it is acted in.
                 if shows {
-                    cx.update(crate::show_main_window).ok();
+                    cx.update(crate::show_main_window);
                 }
                 if this
                     .update(cx, |this, cx| this.on_system_event(event, cx))

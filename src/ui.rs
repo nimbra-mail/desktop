@@ -320,6 +320,7 @@ pub fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
         offset: point(px(0.), to_screen(y)),
         blur_radius: to_screen(blur),
         spread_radius: to_screen(spread),
+        inset: false,
     }
 }
 

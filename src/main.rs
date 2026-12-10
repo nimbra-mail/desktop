@@ -82,8 +82,8 @@ use std::borrow::Cow;
 use crate::ui::to_screen;
 
 use gpui::{
-    App, Application, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance,
-    WindowBounds, WindowOptions, point, prelude::*, px, size,
+    App, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance, WindowBounds,
+    WindowOptions, point, prelude::*, px, size,
 };
 
 use app::{
@@ -332,7 +332,7 @@ pub fn fixed_keys() -> Vec<(String, &'static str)> {
             let key = binding
                 .keystrokes()
                 .iter()
-                .map(|k| k.unparse())
+                .map(|k| k.unparse(crate::shortcuts::OS))
                 .collect::<Vec<_>>()
                 .join(" ");
             (key, fixed_name(binding.action().name()))
@@ -411,6 +411,7 @@ fn app_menus() -> Vec<gpui::Menu> {
     use gpui::{Menu, MenuItem, OsAction};
     vec![
         Menu {
+            disabled: false,
             name: "Nimbra".into(),
             items: vec![
                 MenuItem::action("About Nimbra", AboutNimbra),
@@ -426,6 +427,7 @@ fn app_menus() -> Vec<gpui::Menu> {
             ],
         },
         Menu {
+            disabled: false,
             name: "File".into(),
             items: vec![
                 shortcut_item("New Message", "compose", Compose, MenuCompose),
@@ -440,6 +442,7 @@ fn app_menus() -> Vec<gpui::Menu> {
         // The Edit menu gives ⌘X, ⌘C, ⌘V and ⌘A to whichever view has the keyboard,
         // including the message editor (a web view only gets them through the menu).
         Menu {
+            disabled: false,
             name: "Edit".into(),
             items: vec![
                 MenuItem::os_action("Cut", input::Cut, OsAction::Cut),
@@ -455,6 +458,7 @@ fn app_menus() -> Vec<gpui::Menu> {
             ],
         },
         Menu {
+            disabled: false,
             name: "View".into(),
             items: vec![
                 MenuItem::action("Show or Hide Sidebar", MenuToggleSidebar),
@@ -476,6 +480,7 @@ fn app_menus() -> Vec<gpui::Menu> {
                 MenuItem::separator(),
                 // Checked by `set_menu_check`, which finds it by these titles.
                 MenuItem::submenu(Menu {
+                    disabled: false,
                     name: "Appearance".into(),
                     items: vec![
                         MenuItem::action("System", UseSystemAppearance),
@@ -493,6 +498,7 @@ fn app_menus() -> Vec<gpui::Menu> {
             ],
         },
         Menu {
+            disabled: false,
             name: "Message".into(),
             items: vec![
                 MenuItem::action(with_key("Reply", "reply"), MenuReply),
@@ -513,6 +519,7 @@ fn app_menus() -> Vec<gpui::Menu> {
             ],
         },
         Menu {
+            disabled: false,
             name: "Window".into(),
             items: vec![
                 MenuItem::action("Minimize", Minimize),
@@ -520,6 +527,7 @@ fn app_menus() -> Vec<gpui::Menu> {
             ],
         },
         Menu {
+            disabled: false,
             name: "Help".into(),
             items: vec![
                 MenuItem::action("Report a Problem…", ReportProblem),
@@ -574,7 +582,7 @@ fn main() {
     erase::install();
     quitting::install();
     popup::install();
-    let app = Application::new().with_assets(Assets);
+    let app = gpui_platform::application().with_assets(Assets);
     // Clicking the Dock icon while the window is hidden brings it back.
     app.on_reopen(show_main_window);
     // Links from other apps, also the one that launched Nimbra: they wait for the app.
@@ -689,7 +697,7 @@ fn main() {
             None => WindowBounds::Windowed(bounds),
         };
         let main_window = cx
-            .open_window(
+            .open_window_sync(
                 WindowOptions {
                     window_background: WindowBackgroundAppearance::Blurred,
                     window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
@@ -728,14 +736,14 @@ fn main() {
                     });
                     let view = cx.new(Nimbra::new);
                     view.update(cx, |_, cx| keep_frame(window, cx));
-                    window.focus(&view.read(cx).focus_handle());
+                    window.focus(&view.read(cx).focus_handle(), cx);
                     view
                 },
             )
             .expect("window should open");
         MAIN_WINDOW.with(|main| main.set(Some(main_window.into())));
         // Quit with the main window. A menu pop-up closing must not end the app.
-        cx.on_window_closed(|cx| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
@@ -769,7 +777,7 @@ mod tests {
         let mut typed = Vec::new();
         let mut actions = Vec::new();
         for key in keys {
-            typed.push(Keystroke::parse(key).unwrap());
+            typed.push(Keystroke::parse_with_os(key, crate::shortcuts::OS).unwrap());
             let (bindings, pending) = keymap.bindings_for_input(&typed, &path);
             actions.extend(bindings.iter().map(|b| b.action().name().to_string()));
             if !pending {

@@ -45,7 +45,7 @@ pub fn ensure(urls: Vec<String>, cx: &mut gpui::App, done: impl FnOnce(&mut gpui
             })
             .await;
         if arrived {
-            cx.update(done).ok();
+            cx.update(done);
         }
     })
     .detach();

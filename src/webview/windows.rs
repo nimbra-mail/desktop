@@ -166,7 +166,7 @@ impl HtmlView {
         let from = window.window_handle();
         // WebView2 pumps the window's messages while it is made: the app's own tasks wait
         // until it is done, as the app is borrowed here (a render).
-        let (view, loads) = gpui::hold_main_thread_tasks(|| {
+        let (view, loads) = gpui_platform_windows::hold_main_thread_tasks(|| {
             let view = builder.build_as_child(window).ok()?;
             // Without the check there is no view at all (the reader shows the mail instead).
             let loads = click::watch(&view, account.clone(), from)?;

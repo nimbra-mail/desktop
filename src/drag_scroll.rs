@@ -35,7 +35,7 @@ impl DragScroll {
             return false;
         }
         self.moved = true;
-        let max = handle.max_offset().width;
+        let max = handle.max_offset().x;
         let to = (self.offset + dx).clamp(-max, px(0.));
         let now = handle.offset();
         if now.x == to {

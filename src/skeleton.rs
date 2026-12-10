@@ -60,7 +60,7 @@ fn inks(t: &Theme) -> (Hsla, Hsla) {
 fn ink(width: impl Into<gpui::Length> + Clone, thick: f32, line: f32, color: Hsla) -> Div {
     div()
         .flex()
-        .flex_shrink()
+        .flex_shrink_1()
         .min_w(dp(0.))
         .items_center()
         .h(dp(line))

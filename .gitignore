@@ -2,7 +2,7 @@
 .DS_Store
 dist/
 
-# Made by scripts/gpui-patch.sh sync: gpui 0.2.2 plus patches/gpui.patch
+# Made by scripts/gpui-patch.sh sync: GPUI 0.3.0's crates plus patches/gpui.patch
 /third_party/gpui/
 tasks/
 

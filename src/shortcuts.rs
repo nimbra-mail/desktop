@@ -14,7 +14,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{LazyLock, Mutex, RwLock};
 
-use gpui::{Action, KeyBinding, KeyBindingContextPredicate, Keystroke, SharedString};
+use gpui::{
+    Action, KeyBinding, KeyBindingContextPredicate, Keystroke, OperatingSystem, SharedString,
+};
 
 use crate::app::{
     AttachFiles, Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
@@ -24,6 +26,16 @@ use crate::app::{
     ReplyAll, SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
     ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar,
     ToggleStar, ToggleTheme, Trash, Undo,
+};
+
+/// The operating system key bindings are read and written for: GPUI spells the platform
+/// key, and reads `secondary-`, by it.
+pub const OS: OperatingSystem = if cfg!(target_os = "macos") {
+    OperatingSystem::Mac
+} else if cfg!(target_os = "windows") {
+    OperatingSystem::Windows
+} else {
+    OperatingSystem::Linux
 };
 
 /// The mail view, while no text field has the keyboard.
@@ -585,8 +597,9 @@ pub fn normalize(key: &str) -> Option<String> {
     let steps = key
         .split_whitespace()
         .map(|step| {
-            let parsed = Keystroke::parse(step).ok()?;
-            (!MODIFIER_NAMES.contains(&parsed.key.as_str())).then(|| parsed.unparse())
+            let parsed = Keystroke::parse_with_os(step, crate::shortcuts::OS).ok()?;
+            (!MODIFIER_NAMES.contains(&parsed.key.as_str()))
+                .then(|| parsed.unparse(crate::shortcuts::OS))
         })
         .collect::<Option<Vec<_>>>()?;
     (!steps.is_empty() && steps.len() <= 2).then(|| steps.join(" "))
@@ -595,7 +608,8 @@ pub fn normalize(key: &str) -> Option<String> {
 /// Whether the key has ⌘ or ⌃ (in any step).
 fn is_chord(key: &str) -> bool {
     key.split_whitespace().any(|step| {
-        Keystroke::parse(step).is_ok_and(|k| k.modifiers.platform || k.modifiers.control)
+        Keystroke::parse_with_os(step, crate::shortcuts::OS)
+            .is_ok_and(|k| k.modifiers.platform || k.modifiers.control)
     })
 }
 
@@ -647,15 +661,7 @@ fn binding(key: &str, action: Box<dyn Action>, context: Option<&str>) -> Option<
     let context = context
         .and_then(|c| KeyBindingContextPredicate::parse(c).ok())
         .map(Rc::new);
-    KeyBinding::load(
-        key,
-        action,
-        context,
-        false,
-        None,
-        &gpui::DummyKeyboardMapper,
-    )
-    .ok()
+    KeyBinding::load_for_os(key, action, context, None, OS).ok()
 }
 
 /// `bindings` with exact repeats taken out, the first kept. Off a Mac ⌘ is Ctrl, so an
@@ -665,7 +671,11 @@ pub fn unique(bindings: Vec<KeyBinding>) -> Vec<KeyBinding> {
     bindings
         .into_iter()
         .filter(|b| {
-            let keys: Vec<String> = b.keystrokes().iter().map(|k| k.unparse()).collect();
+            let keys: Vec<String> = b
+                .keystrokes()
+                .iter()
+                .map(|k| k.unparse(crate::shortcuts::OS))
+                .collect();
             seen.insert((
                 keys.join(" "),
                 b.predicate().map(|p| p.to_string()),
@@ -815,7 +825,7 @@ pub fn glyph(key: &str) -> String {
 }
 
 fn step_glyph(step: &str) -> String {
-    let Ok(k) = Keystroke::parse(step) else {
+    let Ok(k) = Keystroke::parse_with_os(step, crate::shortcuts::OS) else {
         return step.to_string();
     };
     let m = k.modifiers;
@@ -891,14 +901,14 @@ pub fn caps(keys: &[String]) -> Vec<(String, Vec<String>)> {
 /// the ⌃ twin of a ⌘ key.
 pub fn compact(keys: &[String]) -> Vec<String> {
     let twin_of = |key: &str| -> Option<String> {
-        let k = Keystroke::parse(key).ok()?;
+        let k = Keystroke::parse_with_os(key, crate::shortcuts::OS).ok()?;
         if key.contains(' ') || !k.modifiers.control || k.modifiers.platform {
             return None;
         }
         let mut cmd = k.clone();
         cmd.modifiers.control = false;
         cmd.modifiers.platform = true;
-        Some(cmd.unparse())
+        Some(cmd.unparse(crate::shortcuts::OS))
     };
     let shown: Vec<String> = keys
         .iter()
@@ -1446,10 +1456,11 @@ mod tests {
     ];
 
     fn spelled(key: &str) -> Vec<String> {
-        KeyBinding::new(key, gpui::NoAction, None)
+        KeyBinding::load_for_os(key, Box::new(gpui::NoAction), None, None, OS)
+            .unwrap()
             .keystrokes()
             .iter()
-            .map(|k| k.unparse())
+            .map(|k| k.unparse(crate::shortcuts::OS))
             .collect()
     }
 
@@ -1491,7 +1502,7 @@ mod tests {
                 (
                     b.keystrokes()
                         .iter()
-                        .map(|k| k.unparse())
+                        .map(|k| k.unparse(crate::shortcuts::OS))
                         .collect::<Vec<_>>(),
                     b.action().name().to_string(),
                 )

@@ -1063,12 +1063,12 @@ impl Render for SettingsWindow {
             }));
         }
         if let Some(focus) = self.pending_focus.take() {
-            window.focus(&focus);
+            window.focus(&focus, cx);
         }
         // The Add account form (it belongs to the app) wants the keyboard.
         let form = self.owner.update(cx, |n, _| n.account_form_in_settings());
         if let Some(Some(focus)) = &form {
-            window.focus(focus);
+            window.focus(focus, cx);
         }
         self.sig_focused = self.sig_editor_focus.is_focused(window);
         self.sync_signature_editor(window, cx);
@@ -1132,7 +1132,7 @@ impl Render for SettingsWindow {
             .on_action(cx.listener(|this, _: &IntoPage, window, cx| {
                 crate::ui::set_keyboard_focus(true);
                 this.stops.reveal();
-                window.focus_next();
+                window.focus_next(cx);
                 cx.notify();
             }))
             // A key typed for a shortcut (Shortcuts): the app's keys are let go meanwhile,
@@ -1884,7 +1884,7 @@ impl SettingsWindow {
         self.owner.update(cx, |n, cx| n.move_account(id, to, cx));
         crate::ui::set_keyboard_focus(true);
         self.stops.reveal();
-        window.focus(&self.stops.handle(("account-grip", to), cx));
+        window.focus(&self.stops.handle(("account-grip", to), cx), cx);
         cx.notify();
     }
 
@@ -1906,7 +1906,7 @@ impl SettingsWindow {
         });
         crate::ui::set_keyboard_focus(true);
         self.stops.reveal();
-        window.focus(&self.stops.handle(("picture-source-grip", to), cx));
+        window.focus(&self.stops.handle(("picture-source-grip", to), cx), cx);
         cx.notify();
     }
 
@@ -1923,13 +1923,13 @@ impl SettingsWindow {
             } else {
                 confirm
             };
-            window.focus(next);
+            window.focus(next, cx);
         } else {
             self.stops.reveal();
             if back {
-                window.focus_prev();
+                window.focus_prev(cx);
             } else {
-                window.focus_next();
+                window.focus_next(cx);
             }
         }
         cx.notify();
@@ -1949,7 +1949,7 @@ impl SettingsWindow {
         }
         crate::ui::set_keyboard_focus(true);
         self.show(tab, None, cx);
-        window.focus(&self.sidebar_focus);
+        window.focus(&self.sidebar_focus, cx);
     }
 
     /// The next section (`by` 1) or the one before (-1), stopping at the ends.
@@ -4118,7 +4118,7 @@ impl SettingsWindow {
         // it (in the card's colour), as the search panel's accounts do.
         let scroll = &self.sig_chips_scroll;
         let offset = from_screen(-scroll.offset().x);
-        let max = from_screen(scroll.max_offset().width);
+        let max = from_screen(scroll.max_offset().x);
         let edge = |left: bool| {
             let clear = Hsla { a: 0., ..t.raised };
             div()
@@ -4183,18 +4183,16 @@ impl SettingsWindow {
                             cx.notify();
                         }),
                     )
-                    .on_scroll_wheel(cx.listener(
-                        |_, event: &gpui::ScrollWheelEvent, window, cx| {
-                            // A sideways swipe is the row's alone: the row has scrolled by now
-                            // (GPUI runs its own scrolling first), and the page under it must not
-                            // take the swipe's small vertical part and bob up and down.
-                            let delta = event.delta.pixel_delta(window.line_height());
-                            if delta.x.abs() > delta.y.abs() {
-                                cx.stop_propagation();
-                            }
-                            cx.notify();
-                        },
-                    ))
+                    .on_scroll(cx.listener(|_, event: &gpui::ScrollEvent, window, cx| {
+                        // A sideways swipe is the row's alone: the row has scrolled by now
+                        // (GPUI runs its own scrolling first), and the page under it must not
+                        // take the swipe's small vertical part and bob up and down.
+                        let delta = event.delta.pixel_delta(window.line_height());
+                        if delta.x.abs() > delta.y.abs() {
+                            cx.stop_propagation();
+                        }
+                        cx.notify();
+                    }))
                     .children(chips),
             )
             .when(offset > 0.5, |d| d.child(edge(true)))
@@ -4566,9 +4564,9 @@ impl SettingsWindow {
             crate::ui::set_keyboard_focus(true);
             self.stops.reveal();
             if back {
-                window.focus_prev();
+                window.focus_prev(cx);
             } else {
-                window.focus_next();
+                window.focus_next(cx);
             }
             // The keys come back to the window now, and its frame stops showing the focus.
             editor.blur();
@@ -5768,7 +5766,7 @@ impl SettingsWindow {
         self.last_record = Some(id);
         self.record_epoch += 1;
         cx.clear_key_bindings();
-        window.focus(&self.record_focus);
+        window.focus(&self.record_focus, cx);
         cx.notify();
     }
 
@@ -5801,7 +5799,7 @@ impl SettingsWindow {
             self.keys_back(cx);
             return;
         }
-        let Some(step) = shortcuts::normalize(&keystroke.unparse()) else {
+        let Some(step) = shortcuts::normalize(&keystroke.unparse(crate::shortcuts::OS)) else {
             return;
         };
         let needs_chord = shortcuts::find(record.id).is_some_and(shortcuts::needs_chord);
@@ -6587,7 +6585,7 @@ impl Render for AccountPicker {
         // The keys go to the list as it opens: ↑ ↓, Return, Escape.
         if !self.focused {
             self.focused = true;
-            window.focus(&self.focus);
+            window.focus(&self.focus, cx);
         }
         let t = Theme::of(self.dark);
         let hover = t.hover;

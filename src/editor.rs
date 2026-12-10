@@ -260,7 +260,9 @@ mod platform {
             // WebView2 pumps the window's messages while it is made: the app's own tasks wait
             // (see `webview::HtmlView::with_events`).
             #[cfg(target_os = "windows")]
-            let view = gpui::hold_main_thread_tasks(|| builder.build_as_child(window)).ok()?;
+            let view =
+                gpui_platform_windows::hold_main_thread_tasks(|| builder.build_as_child(window))
+                    .ok()?;
             #[cfg(target_os = "macos")]
             let view = builder.build_as_child(window).ok()?;
             // An X11 window inside GPUI's (`gtk_loop::Parent`).

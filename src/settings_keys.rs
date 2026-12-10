@@ -94,11 +94,18 @@ pub(crate) fn bindings() -> Vec<KeyBinding> {
         )
     };
     for page in 0..9 {
-        keys.push(KeyBinding::new(
-            &format!("{modifier}-{}", page + 1),
-            ShowPage(page),
-            settings,
-        ));
+        keys.extend(
+            KeyBinding::load_for_os(
+                &format!("{modifier}-{}", page + 1),
+                Box::new(ShowPage(page)),
+                settings
+                    .and_then(|c| gpui::KeyBindingContextPredicate::parse(c).ok())
+                    .map(std::rc::Rc::new),
+                None,
+                crate::shortcuts::OS,
+            )
+            .ok(),
+        );
     }
     for &(key, next) in platform {
         if next {

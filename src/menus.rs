@@ -311,7 +311,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Div {
         let offset = from_screen(-scroll.offset().x);
-        let max = from_screen(scroll.max_offset().width);
+        let max = from_screen(scroll.max_offset().x);
         let raised = t.raised;
         let edge = move |left: bool| {
             let clear = Hsla { a: 0., ..raised };
@@ -384,15 +384,13 @@ impl Nimbra {
                     // The edges follow the scrolling. A sideways swipe is the row's alone
                     // (GPUI scrolls the row first): nothing under it takes the swipe's small
                     // vertical part.
-                    .on_scroll_wheel(cx.listener(
-                        |_, event: &gpui::ScrollWheelEvent, window, cx| {
-                            let delta = event.delta.pixel_delta(window.line_height());
-                            if delta.x.abs() > delta.y.abs() {
-                                cx.stop_propagation();
-                            }
-                            cx.notify();
-                        },
-                    ))
+                    .on_scroll(cx.listener(|_, event: &gpui::ScrollEvent, window, cx| {
+                        let delta = event.delta.pixel_delta(window.line_height());
+                        if delta.x.abs() > delta.y.abs() {
+                            cx.stop_propagation();
+                        }
+                        cx.notify();
+                    }))
                     .children(pills),
             )
             .when(offset > 0.5, |d| d.child(edge(true)))
@@ -1903,7 +1901,7 @@ impl Nimbra {
                     let t = Theme::of(dark);
                     let search =
                         cx.new(|cx| crate::input::TextInput::new(cx, "Search", t.faint, t.violet));
-                    window.focus(&search.focus_handle(cx));
+                    window.focus(&search.focus_handle(cx), cx);
                     let _typing = cx.subscribe(&search, |this: &mut MenuPopup, _, event, cx| {
                         if matches!(event, InputEvent::Changed) {
                             this.searched(cx);

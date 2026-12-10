@@ -320,7 +320,7 @@ impl TextInput {
     fn tab(&mut self, _: &Tab, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab_moves_focus {
             crate::ui::set_keyboard_focus(true);
-            window.focus_next();
+            window.focus_next(cx);
         } else {
             cx.emit(InputEvent::Tab);
         }
@@ -329,7 +329,7 @@ impl TextInput {
     fn back_tab(&mut self, _: &BackTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab_moves_focus {
             crate::ui::set_keyboard_focus(true);
-            window.focus_prev();
+            window.focus_prev(cx);
         } else {
             cx.emit(InputEvent::BackTab);
         }
@@ -749,14 +749,6 @@ struct PrepaintState {
     selection: Option<PaintQuad>,
 }
 
-impl IntoElement for TextElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for TextElement {
     type RequestLayoutState = ();
     type PrepaintState = PrepaintState;
@@ -925,6 +917,8 @@ impl Element for TextElement {
             line.paint(
                 point(bounds.left() - scroll_x, bounds.top()),
                 window.line_height(),
+                gpui::TextAlign::Left,
+                None,
                 window,
                 cx,
             )

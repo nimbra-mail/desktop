@@ -1108,7 +1108,7 @@ impl Nimbra {
         }
         let handle = &self.reader_scroll;
         let page = f32::from(handle.bounds().size.height) * 0.9;
-        let max = f32::from(handle.max_offset().height);
+        let max = f32::from(handle.max_offset().y);
         let offset = handle.offset();
         let y = (f32::from(offset.y) + if down { -page } else { page }).clamp(-max, 0.);
         handle.set_offset(gpui::point(offset.x, px(y)));
@@ -4829,6 +4829,8 @@ mod tests {
     }
 
     #[test]
+    // `listed_in` is the inner mail's, through `DerefMut`: no initializer reaches it.
+    #[allow(clippy::field_reassign_with_default)]
     fn a_conversation_says_what_it_sets_aside() {
         use crate::data::{Earlier, Header};
         use mail::Bin;

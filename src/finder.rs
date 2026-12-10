@@ -1724,7 +1724,7 @@ pub(super) fn reveal_row(scroll: &gpui::ScrollHandle, child: usize, pad: f32) {
         return;
     };
     // Never past the ends: 0 at the top, the last row and its space at the bottom.
-    let most = -scroll.max_offset().height;
+    let most = -scroll.max_offset().y;
     scroll.set_offset(gpui::point(offset.x, y.clamp(most, px(0.))));
 }
 

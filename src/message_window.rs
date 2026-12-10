@@ -95,7 +95,7 @@ impl MessageWindow {
     /// Shows the window once nothing in it is still being drawn (its content not fetched
     /// yet does not count: that can take a while, and the loading line says so), or once it
     /// has waited `REVEAL_WITHIN`. Until then it is drawn unseen.
-    fn reveal(&mut self, drawing: bool, window: &mut Window) {
+    fn reveal(&mut self, drawing: bool, window: &mut Window, cx: &mut App) {
         let Some(since) = self.unseen_since else {
             return;
         };
@@ -105,16 +105,16 @@ impl MessageWindow {
         }
         self.unseen_since = None;
         crate::blur::set_alpha(window, 1.);
-        self.take_keyboard(window);
+        self.take_keyboard(window, cx);
     }
 
     /// The window is seen now: it takes the keyboard, so R, E and the rest work at once. It
     /// opened see-through, and the second click of the double-click that opened it went
     /// through it to the main window, which took the keyboard back; and an email loading
     /// may have taken it from the window's own view.
-    fn take_keyboard(&self, window: &mut Window) {
+    fn take_keyboard(&self, window: &mut Window, cx: &mut App) {
         window.activate_window();
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         self.mail_views.release_keyboard();
     }
 
@@ -137,10 +137,10 @@ impl MessageWindow {
 
     /// Shows the window now if it is still unseen: the guard for a window that draws no
     /// frames while unseen (macOS may count a transparent window as hidden).
-    pub(super) fn reveal_now(&mut self, window: &mut Window) {
+    pub(super) fn reveal_now(&mut self, window: &mut Window, cx: &mut App) {
         if self.unseen_since.take().is_some() {
             crate::blur::set_alpha(window, 1.);
-            self.take_keyboard(window);
+            self.take_keyboard(window, cx);
         }
     }
 
@@ -426,7 +426,7 @@ impl Render for MessageWindow {
                     .iter()
                     .filter_map(|key| self.mail_views.slot(key))
                     .any(|slot| slot.waiting()));
-        self.reveal(loading && m.loaded, window);
+        self.reveal(loading && m.loaded, window, cx);
         if self.loading_line.update(loading) {
             window.request_animation_frame();
         }
@@ -656,7 +656,7 @@ impl Render for MessageWindow {
             std::mem::replace(&mut self.had_reply, compose.is_some()) && compose.is_none();
         if !self.focused_once || reply_gone {
             self.focused_once = true;
-            window.focus(&self.focus);
+            window.focus(&self.focus, cx);
             self.mail_views.release_keyboard();
         }
         // Dragging to select follows the pointer over the whole window.

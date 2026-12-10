@@ -268,7 +268,7 @@ impl Nimbra {
     /// while the gesture's way is not yet clear): the list must not scroll with it.
     pub(super) fn swipe_wheel(
         &mut self,
-        event: &gpui::ScrollWheelEvent,
+        event: &gpui::ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -280,7 +280,8 @@ impl Nimbra {
         let phase = match event.touch_phase {
             gpui::TouchPhase::Started => Phase::Started,
             gpui::TouchPhase::Moved => Phase::Moved,
-            gpui::TouchPhase::Ended => Phase::Ended,
+            // Fingers the system took away count as lifted.
+            gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => Phase::Ended,
         };
         let (dx, dy) = (from_screen(delta.x), from_screen(delta.y));
         let now = Instant::now();
@@ -591,11 +592,12 @@ impl Nimbra {
         let key = row_id(mail, self.account_of(mail));
         // The box stays where the row is listed as the row slides in it: it says which row
         // is under the pointer, for the list's box to act on (`swipe_wheel`).
-        let under = div().relative().on_scroll_wheel(cx.listener(
-            move |this, _: &gpui::ScrollWheelEvent, _, _| {
-                this.swiping.hover = Some((index, key));
-            },
-        ));
+        let under =
+            div()
+                .relative()
+                .on_scroll(cx.listener(move |this, _: &gpui::ScrollEvent, _, _| {
+                    this.swiping.hover = Some((index, key));
+                }));
         let slid = [
             &self.swiping.leaving,
             &self.swiping.row,

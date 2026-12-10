@@ -459,7 +459,9 @@ pub fn over_main_window(
     };
     // The display's usable part, in the display's own coordinates (as a window's are).
     let whole = cx.find_display(display).map(|d| d.bounds()).unwrap_or(main);
-    let area = platform::visible_area(u32::from(display))
+    let area = u32::try_from(u64::from(display))
+        .ok()
+        .and_then(platform::visible_area)
         .map(|(x, y, w, h)| {
             Bounds::new(
                 point(px(x as f32), px(y as f32)),
@@ -501,7 +503,7 @@ pub fn display_at(at: (f64, f64), cx: &gpui::App) -> Option<gpui::DisplayId> {
     cx.displays()
         .into_iter()
         .map(|display| display.id())
-        .find(|id| u32::from(*id) == number)
+        .find(|id| u64::from(*id) == u64::from(number))
 }
 
 /// Opens a pop-up: a borderless, transparent window at `bounds` (on `display_id`, so it is
@@ -525,7 +527,7 @@ pub fn open<V: 'static + gpui::Render>(
     attach: bool,
     build: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>,
 ) -> anyhow::Result<gpui::WindowHandle<V>> {
-    cx.open_window(
+    cx.open_window_sync(
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
             titlebar: None,

@@ -71,12 +71,13 @@ pub fn install(cx: &mut gpui::App) {
     cx.spawn(async move |cx| {
         while let Some(scroll) = received.next().await {
             let _ = scroll.window.update(cx, |_, window, cx| {
-                window.dispatch_input(
-                    gpui::PlatformInput::ScrollWheel(gpui::ScrollWheelEvent {
+                window.dispatch_event(
+                    gpui::PlatformInput::Scroll(gpui::ScrollEvent {
                         position: scroll.position,
                         delta: gpui::ScrollDelta::Pixels(scroll.delta),
                         modifiers: window.modifiers(),
                         touch_phase: gpui::TouchPhase::Moved,
+                        source: gpui::ScrollSource::Pointer,
                     }),
                     cx,
                 );

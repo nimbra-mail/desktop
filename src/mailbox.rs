@@ -3222,8 +3222,8 @@ impl Nimbra {
     /// heights. In points, so it holds at any interface zoom. Never before the list has
     /// been laid out (its height is not known yet).
     pub(super) fn near_list_end(&self) -> bool {
-        let left = from_screen(self.list_scroll.max_offset().height)
-            + from_screen(self.list_scroll.offset().y);
+        let left =
+            from_screen(self.list_scroll.max_offset().y) + from_screen(self.list_scroll.offset().y);
         page_due(left, from_screen(self.list_scroll.bounds().size.height))
     }
 

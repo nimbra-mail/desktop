@@ -1247,7 +1247,7 @@ impl Nimbra {
                     .focused(cx)
                     .filter(|focused| *focused != self.ask_focus);
             }
-            self.apply_focus(&focus, window);
+            self.apply_focus(&focus, window, cx);
         }
         self.sync_editor(window, cx);
         let t = self.theme();
@@ -1326,7 +1326,7 @@ impl Nimbra {
             let (display_id, bounds) =
                 crate::popup::over_main_window(gpui::size(to_screen(820.), to_screen(700.)), cx);
             let me = owner.clone();
-            let opened = cx.open_window(
+            let opened = cx.open_window_sync(
                 gpui::WindowOptions {
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
                     ..crate::ui::app_window(
@@ -4611,7 +4611,7 @@ impl Nimbra {
                 // also hides the top of the next line. Solid for the outer part, so nothing
                 // shows through right at the line.
                 let scrolled = -from_screen(fold.scroll.offset().y);
-                let end = from_screen(fold.scroll.max_offset().height);
+                let end = from_screen(fold.scroll.max_offset().y);
                 let top = (scrolled / FILES_PAD).clamp(0., 1.);
                 // Not scrolling, the bottom one is always there: it is the card's colour over
                 // empty space, and it must not wait for the chips to be measured, or a line
@@ -4654,7 +4654,7 @@ impl Nimbra {
                                 }
                             })
                             // The fades follow the scroll.
-                            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+                            .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
                             .child(lines),
                     )
                     .when(top > 0., |d| {
@@ -4730,7 +4730,7 @@ impl Nimbra {
                         .justify_end()
                         // Gives way when the composer is short (resized, Cc and Bcc open),
                         // down to one line, so the footer always stays in the card.
-                        .flex_shrink()
+                        .flex_shrink_1()
                         .min_h(dp(FILES_LINE + FILES_PAD * 2. + 1.))
                         .overflow_hidden()
                         .h(dp(room + FILES_PAD * 2. + 1.))

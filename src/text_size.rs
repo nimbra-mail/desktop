@@ -434,7 +434,7 @@ impl Nimbra {
                     TextSizePopup::dismiss,
                 );
                 let focus = cx.focus_handle();
-                window.focus(&focus);
+                window.focus(&focus, cx);
                 TextSizePopup {
                     owner,
                     dark,

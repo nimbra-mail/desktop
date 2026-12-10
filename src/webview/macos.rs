@@ -2,6 +2,8 @@
 //! done through AppKit and WebKit directly. See `super` for what every platform's view
 //! must do.
 
+#![allow(unexpected_cfgs)] // emitted by the objc crate's macros
+
 use super::{document, follow_link, leaves_app};
 use wry::NewWindowResponse;
 use wry::dpi::{LogicalPosition, LogicalSize};

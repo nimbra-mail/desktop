@@ -12,11 +12,12 @@
 #   flatpak-builder --user --install --force-clean build-flatpak linux/com.riangle.nimbra.yml
 #   flatpak run com.riangle.nimbra
 #
-# The patched GPUI: scripts/gpui-patch.sh downloads gpui 0.2.2 from crates.io, which an
-# offline build cannot do, and Cargo.lock names gpui by its path (third_party/gpui), so
-# cargo-sources.json leaves it out. Here the crate is an `archive` source of its own,
-# checked by the same SHA-256 as in the script, unpacked into third_party/gpui, and
-# patches/gpui.patch is applied to it in the first build step, as `sync` does.
+# The patched GPUI: scripts/gpui-patch.sh downloads GPUI 0.3.0's crates from crates.io,
+# which an offline build cannot do, and Cargo.lock names them by their paths
+# (third_party/gpui/<crate>), so cargo-sources.json leaves them out. Here each crate is an
+# `archive` source of its own, checked by the same SHA-256 as in the script, unpacked into
+# third_party/gpui/<crate>, and patches/gpui.patch is applied to them in the first build
+# step, as `sync` does. Cargo needs every patched crate, the other systems' too.
 #
 # Not built in: the Google and Microsoft sign-in clients and the usage counts' key. They
 # are repository secrets and never go into a public manifest, so a build from here adds
@@ -57,10 +58,11 @@ modules:
   - name: nimbra
     buildsystem: simple
     build-commands:
-      # The patched GPUI, as scripts/gpui-patch.sh sync makes it: the crate (already in
-      # third_party/gpui, from the archive below) without the registry's file, plus the patch.
-      - rm -f third_party/gpui/.cargo_vcs_info.json
-      - git apply --whitespace=nowarn patches/gpui.patch
+      # The patched GPUI, as scripts/gpui-patch.sh sync makes it: the crates (already in
+      # third_party/gpui, from the archives below) without the registry's file, plus the
+      # patch.
+      - rm -f third_party/gpui/*/.cargo_vcs_info.json
+      - git apply --allow-empty --whitespace=nowarn patches/gpui.patch
       - cargo --offline build --release
       - install -Dm755 target/release/nimbra /app/bin/nimbra
       - install -Dm644 linux/com.riangle.nimbra.desktop /app/share/applications/com.riangle.nimbra.desktop
@@ -82,12 +84,38 @@ modules:
           - target
           - dist
           - third_party/gpui
-      # gpui 0.2.2 from crates.io, checked by the SHA-256 in scripts/gpui-patch.sh.
+      # GPUI 0.3.0's patched crates from crates.io, checked by the SHA-256s in
+      # scripts/gpui-patch.sh.
       - type: archive
-        url: https://static.crates.io/crates/gpui/gpui-0.2.2.crate
-        sha256: 979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707
+        url: https://static.crates.io/crates/gpui/gpui-0.3.0.crate
+        sha256: 92c8921628e3982138048a3f759d156040a440ca299c99977a8472e4c311035c
         archive-type: tar-gzip
-        dest: third_party/gpui
+        dest: third_party/gpui/gpui
+      - type: archive
+        url: https://static.crates.io/crates/gpui_platform_apple/gpui_platform_apple-0.3.0.crate
+        sha256: 40c66e5c761edd470af0006b280667165bc660767e4baf1f426eed6315ee7c52
+        archive-type: tar-gzip
+        dest: third_party/gpui/gpui_platform_apple
+      - type: archive
+        url: https://static.crates.io/crates/gpui_platform_linux/gpui_platform_linux-0.3.0.crate
+        sha256: 661f1ddbc3dd778f083f4bdffc931dfc13ad02c6d4c1b6b434c4b85dbcf12f51
+        archive-type: tar-gzip
+        dest: third_party/gpui/gpui_platform_linux
+      - type: archive
+        url: https://static.crates.io/crates/gpui_platform_macos/gpui_platform_macos-0.3.0.crate
+        sha256: c824aeadb7d718d6407c7cb61912844a89e948085419446b641af737657d3afd
+        archive-type: tar-gzip
+        dest: third_party/gpui/gpui_platform_macos
+      - type: archive
+        url: https://static.crates.io/crates/gpui_platform_windows/gpui_platform_windows-0.3.0.crate
+        sha256: 95287a8a84146797f782a341fabb59650cb433cb24c5b02711406c3a5b30b700
+        archive-type: tar-gzip
+        dest: third_party/gpui/gpui_platform_windows
+      - type: archive
+        url: https://static.crates.io/crates/gpui_renderer_d3d11/gpui_renderer_d3d11-0.3.0.crate
+        sha256: 45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447
+        archive-type: tar-gzip
+        dest: third_party/gpui/gpui_renderer_d3d11
       # Every other crate, and the git ones (nimbra-core, imap-proto), with the Cargo
       # config that points Cargo at them. See the top of this file.
       - cargo-sources.json

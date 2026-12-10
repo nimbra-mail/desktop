@@ -452,14 +452,14 @@ impl Nimbra {
     /// resistance, letting go past the threshold starts the refresh, and the indicator
     /// springs back when it is done. Only a trackpad gesture that begins with the list
     /// already at the top counts, so the momentum of a normal scroll up never triggers it.
-    pub(super) fn pull_list(&mut self, event: &gpui::ScrollWheelEvent, cx: &mut Context<Self>) {
+    pub(super) fn pull_list(&mut self, event: &gpui::ScrollEvent, cx: &mut Context<Self>) {
         let at_top = f32::from(self.list_scroll.offset().y) >= -0.5;
         match event.touch_phase {
             gpui::TouchPhase::Started => {
                 self.pull_armed = at_top && !self.pull_hold;
                 return;
             }
-            gpui::TouchPhase::Ended => {
+            gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => {
                 self.pull_armed = false;
                 if self.pull <= 0. {
                     return;
@@ -1471,7 +1471,7 @@ impl Nimbra {
                 d
             })
             .track_scroll(&self.list_scroll)
-            .on_scroll_wheel(cx.listener(|this, event, _, cx| this.pull_list(event, cx)))
+            .on_scroll(cx.listener(|this, event, _, cx| this.pull_list(event, cx)))
             .children(pull.map(|strip| div().flex_none().mb(dp(SLOT_GAP)).child(strip)))
             .child(
                 // The rows, in a box that does not move and hears the trackpad before the
@@ -1480,7 +1480,7 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .on_scroll_wheel(cx.listener(|this, event, window, cx| {
+                    .on_scroll(cx.listener(|this, event, window, cx| {
                         if this.swipe_wheel(event, window, cx) {
                             cx.stop_propagation();
                         }

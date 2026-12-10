@@ -466,9 +466,9 @@ impl SnoozeMenu {
         self.stop = stop;
         self.ring = true;
         if stop == Stop::Typed {
-            window.focus(&self.typed.focus_handle(cx));
+            window.focus(&self.typed.focus_handle(cx), cx);
         } else {
-            window.focus(&self.focus);
+            window.focus(&self.focus, cx);
         }
         cx.notify();
     }
@@ -1337,9 +1337,9 @@ impl Nimbra {
                     _ => Stop::Grid,
                 };
                 if matches!(mode, Mode::Calendar(..)) && stop == Stop::Typed {
-                    window.focus(&typed.focus_handle(cx));
+                    window.focus(&typed.focus_handle(cx), cx);
                 } else {
-                    window.focus(&focus);
+                    window.focus(&focus, cx);
                 }
                 // Back from the calendar with the keys: on Pick a date.
                 let sel = if keys.is_some() && mode == Mode::List {
