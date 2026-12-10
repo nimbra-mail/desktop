@@ -69,6 +69,16 @@ pub async fn within<T: Send + 'static>(
     }
 }
 
+/// Runs `work` ahead of every other request to the account (`quota::interactive`) when
+/// `view` is a search, which someone is waiting on as they type; otherwise as it is.
+pub fn searching<R>(view: View, work: impl FnOnce() -> R) -> R {
+    if view.base() == View::Search {
+        nimbra_core::quota::interactive(work)
+    } else {
+        work()
+    }
+}
+
 /// How long a search of several accounts waits for all of them before it shows what has
 /// come: the slower ones' results are put in at their dates when they come.
 pub const SEARCH_GRACE: Duration = Duration::from_millis(1000);

@@ -208,6 +208,11 @@ impl Nimbra {
         if !self.keeps(&account) {
             return;
         }
+        // Its connection is made before its database opens: from now on it looks in the
+        // database for rows it listed before, a relaunch ago too, instead of fetching them.
+        if let Some(client) = self.client_for(Some(&account)) {
+            client.keep_listed_in(&db);
+        }
         self.dbs.insert(account, db);
         self.tend_fills(cx);
     }
@@ -674,7 +679,7 @@ impl Nimbra {
     /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
     /// what was kept months ago is found offline too.
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
-        if search_words(query).is_empty() {
+        if Terms::of(query).is_empty() {
             return;
         }
         let scope = self.scope();
@@ -786,18 +791,24 @@ impl Nimbra {
     }
 }
 
-/// Whether the kept mail can answer `query`: plain words, none of Gmail's search words
-/// (`from:`, `-word`, `"a phrase"`, `OR`), which it would read as words to find.
+/// Whether the kept mail can answer `query`: plain words and `with:` an address (a person
+/// picked in the search panel), none of Gmail's other search words (`from:`, `-word`,
+/// `"a phrase"`, `OR`), which it would read as words to find.
 pub(super) fn kept_can_search(query: &str) -> bool {
     let words: Vec<&str> = query.split_whitespace().collect();
+    let with = |word: &str| {
+        finder::with_address(word)
+            .is_some_and(|address| nimbra_core::mail::people_search_query(&address).is_some())
+    };
     !words.is_empty()
         && words.iter().all(|word| {
-            !word.contains(':')
-                && !word.contains('"')
-                && !word.starts_with('-')
-                && !word.starts_with('(')
-                && *word != "OR"
-                && *word != "AND"
+            with(word)
+                || !word.contains(':')
+                    && !word.contains('"')
+                    && !word.starts_with('-')
+                    && !word.starts_with('(')
+                    && *word != "OR"
+                    && *word != "AND"
         })
 }
 
@@ -957,7 +968,11 @@ mod tests {
         assert!(kept_can_search("invoice march"));
         assert!(kept_can_search("  Ana  "));
         assert!(kept_can_search("café ñu"));
+        assert!(kept_can_search("with:kristina@riangle.com"));
+        assert!(kept_can_search("deck WITH:\"Ana@Example.com\""));
         for gmail in [
+            "with:ana",
+            "with:",
             "",
             "   ",
             "from:ana",

@@ -1918,15 +1918,17 @@ impl Nimbra {
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
-                let mut page = listing::first_page(
-                    &*client,
-                    view,
-                    label_id.as_deref(),
-                    listing::PAGE,
-                    need_labels,
-                    &known_labels,
-                    count,
-                )?;
+                let mut page = crate::checking::searching(view, || {
+                    listing::first_page(
+                        &*client,
+                        view,
+                        label_id.as_deref(),
+                        listing::PAGE,
+                        need_labels,
+                        &known_labels,
+                        count,
+                    )
+                })?;
                 if let Some(store) = &store {
                     crate::blocking::Screen::load(store).drop_threads(view, &mut page.threads);
                 }
@@ -2181,13 +2183,15 @@ impl Nimbra {
                             {
                                 every_kept(&*client, &db, &account, view, label.as_deref(), count)?
                             }
-                            _ => listing::account_view::<Mail>(
-                                &*client,
-                                &account,
-                                view,
-                                label.as_deref(),
-                                count,
-                            )?,
+                            _ => crate::checking::searching(view, || {
+                                listing::account_view::<Mail>(
+                                    &*client,
+                                    &account,
+                                    view,
+                                    label.as_deref(),
+                                    count,
+                                )
+                            })?,
                         };
                         screened(store.as_deref(), view, &mut part.0);
                         // The sidebar's counts of every account's mailboxes, while here.
@@ -3281,8 +3285,9 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let page = (!from_top).then_some(page.as_str());
-                let (mut threads, next) =
-                    client.threads_page(view, label_id.as_deref(), count, page)?;
+                let (mut threads, next) = crate::checking::searching(view, || {
+                    client.threads_page(view, label_id.as_deref(), count, page)
+                })?;
                 if let Some(store) = &store {
                     crate::blocking::Screen::load(store).drop_threads(view, &mut threads);
                 }

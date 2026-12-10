@@ -107,6 +107,38 @@ index b995508cc3f554e82bf3990708e248671b5c90aa..2e4c8438b5c8a712cb028a761fcb8dcb
              let is_platform = component.eq_ignore_ascii_case("cmd")
                  || component.eq_ignore_ascii_case("super")
                  || component.eq_ignore_ascii_case("win");
+diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
+index 1e993e6493892a51fa90956743cc259efdbeb32e..99b7b39fe24ce89302a0dbc0cb4ed2cadaa5a0ce 100644
+--- a/third_party/gpui/gpui/src/window.rs
++++ b/third_party/gpui/gpui/src/window.rs
+@@ -3454,17 +3454,24 @@ impl Window {
+     /// by the platform's resize callback, but exposed publicly for test infrastructure.
+     pub fn bounds_changed(&mut self, cx: &mut App) {
+         let scale_factor = self.platform_window.scale_factor();
+-        if self.scale_factor != scale_factor {
++        let rescaled = self.scale_factor != scale_factor;
++        if rescaled {
+             self.scale_factor = scale_factor;
+             if let Some(layout_engine) = self.layout_engine.as_mut() {
+                 layout_engine.clear_layout_cache();
+             }
+         }
+-        self.viewport_size = self.platform_window.content_size();
++        let viewport_size = self.platform_window.content_size();
++        let resized = self.viewport_size != viewport_size;
++        self.viewport_size = viewport_size;
+         cx.sync_window_update_display(self);
+         self.mouse_position = self.platform_window.mouse_position();
+ 
+-        self.refresh();
++        // Nimbra: a window that only moved draws nothing new. Redrawing it all on every
++        // step of a drag (a long list too) took the frames the drag needed.
++        if rescaled || resized {
++            self.refresh();
++        }
+ 
+         self.bounds_observers
+             .clone()
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f1387ef6c473 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs

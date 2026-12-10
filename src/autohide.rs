@@ -211,9 +211,19 @@ mod platform {
                     found
                 }
             });
+            // `LIGHTS_TOP` from the window's top, in the buttons' own view: measured where
+            // that view is, never assumed to be the stock title bar, which GPUI (0.3 on)
+            // makes taller when it places them (`move_traffic_light`).
             let outer: NSRect = msg_send![ns_window, frame];
-            let inner: NSRect = msg_send![ns_window, contentLayoutRect];
-            let y = outer.size.height - inner.size.height - LIGHTS_TOP - frames[0].size.height;
+            let parent: *mut Object = msg_send![buttons[0], superview];
+            if parent.is_null() {
+                return;
+            }
+            let bounds: NSRect = msg_send![parent, bounds];
+            let in_window: NSRect =
+                msg_send![parent, convertRect: bounds toView: std::ptr::null_mut::<Object>()];
+            let y = outer.size.height - LIGHTS_TOP - frames[0].size.height - in_window.origin.y
+                + bounds.origin.y;
             let to = |kind: usize| NSPoint {
                 x: x + spacing * kind as f64,
                 y,

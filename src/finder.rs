@@ -309,6 +309,9 @@ fn inserted_above<K: PartialEq>(before: &[K], after: &[K], now: usize) -> Vec<us
 /// the mail is: in the list on screen (`view` None) or kept for a mailbox.
 pub(super) struct Searchable {
     text: String,
+    /// The addresses it was from, to or copied to (`exchanged_with`), lowercased, each
+    /// between spaces: what a `with:` word finds.
+    addresses: String,
     view: Option<View>,
     row: usize,
     identity: String,
@@ -328,18 +331,56 @@ pub(super) fn search_text(mail: &Mail) -> String {
     .to_lowercase()
 }
 
-/// The words of a query to look for here, lowercased; Gmail operators are left to Gmail.
-pub(super) fn search_words(query: &str) -> Vec<String> {
-    query
-        .to_lowercase()
-        .split_whitespace()
-        .filter(|w| !w.contains(':'))
-        .map(str::to_string)
-        .collect()
+/// Every address a thread was from, to or copied to, as written.
+fn exchanged_with(mail: &Mail) -> impl Iterator<Item = &str> {
+    let headers = std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
+    std::iter::once(mail.sender_address.as_str()).chain(headers.flat_map(|h| {
+        std::iter::once(&h.from)
+            .chain(&h.to)
+            .chain(&h.cc)
+            .map(|p| p.address.as_str())
+    }))
+}
+
+/// `Searchable::addresses` of a mail.
+fn search_addresses(mail: &Mail) -> String {
+    let mut addresses = String::from(" ");
+    for address in exchanged_with(mail).filter(|a| !a.is_empty()) {
+        addresses.push_str(&address.to_lowercase());
+        addresses.push(' ');
+    }
+    addresses
+}
+
+/// What a query looks for here, lowercased: its words, and the addresses of its `with:`
+/// words (`mail::people_search_query`). Other Gmail operators are left to Gmail.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Terms {
+    pub(super) words: Vec<String>,
+    pub(super) with: Vec<String>,
+}
+
+impl Terms {
+    pub(super) fn of(query: &str) -> Self {
+        let mut terms = Terms::default();
+        for word in query.split_whitespace() {
+            match with_address(word) {
+                Some(address) => terms.with.push(address),
+                None if !word.contains(':') => terms.words.push(word.to_lowercase()),
+                None => {}
+            }
+        }
+        terms
+    }
+
+    /// Nothing to look for here.
+    pub(super) fn is_empty(&self) -> bool {
+        self.words.is_empty() && self.with.is_empty()
+    }
 }
 
 /// The address of a `with:` search word (`mail::people_search_query`), lowercased.
-fn with_address(word: &str) -> Option<String> {
+pub(super) fn with_address(word: &str) -> Option<String> {
     let (key, value) = word.split_once(':')?;
     key.eq_ignore_ascii_case("with")
         .then(|| value.trim_matches('"').to_lowercase())
@@ -359,26 +400,23 @@ pub(super) fn sample_found(mail: &Mail, query: &str) -> bool {
         }
     }
     let text = text.join(" ");
-    let headers = || std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
-    let exchanged = |address: &str| {
-        mail.sender_address.eq_ignore_ascii_case(address)
-            || headers().any(|h| {
-                std::iter::once(&h.from)
-                    .chain(&h.to)
-                    .chain(&h.cc)
-                    .any(|p| p.address.eq_ignore_ascii_case(address))
-            })
-    };
+    let exchanged = |address: &str| exchanged_with(mail).any(|a| a.eq_ignore_ascii_case(address));
     with.iter().all(|address| exchanged(address))
         && [&mail.sender, &mail.subject, &mail.snippet]
             .iter()
             .any(|field| field.to_lowercase().contains(&text))
 }
 
-/// The entries holding every word, newest first, at most `limit`.
-pub(super) fn matching(index: &[Searchable], words: &[String], limit: usize) -> Vec<usize> {
+/// The entries holding every word and every `with:` address, newest first, at most
+/// `limit`.
+pub(super) fn matching(index: &[Searchable], terms: &Terms, limit: usize) -> Vec<usize> {
+    let with: Vec<String> = terms.with.iter().map(|a| format!(" {a} ")).collect();
     let mut found: Vec<usize> = (0..index.len())
-        .filter(|&k| words.iter().all(|w| index[k].text.contains(w.as_str())))
+        .filter(|&k| {
+            let entry = &index[k];
+            terms.words.iter().all(|w| entry.text.contains(w.as_str()))
+                && with.iter().all(|a| entry.addresses.contains(a.as_str()))
+        })
         .collect();
     found.sort_by(|a, b| index[*b].timestamp_ms.cmp(&index[*a].timestamp_ms));
     found.truncate(limit);
@@ -578,7 +616,9 @@ impl Nimbra {
                 .map(|(account, client)| {
                     let q = query.clone();
                     let page = within(&executor, async move {
-                        client.threads_page(View::Search, Some(&q), PANEL_PAGE, None)
+                        crate::checking::searching(View::Search, || {
+                            client.threads_page(View::Search, Some(&q), PANEL_PAGE, None)
+                        })
                     });
                     async move { (account, page.await) }
                 })
@@ -872,8 +912,8 @@ impl Nimbra {
     /// Gmail), newest first. A small corpus is searched at once; a large one off the main
     /// thread (`finder_coming`), its hits put in when they come if nothing was typed since.
     fn local_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) -> Vec<Hit> {
-        let words = search_words(query);
-        if words.is_empty() {
+        let terms = Terms::of(query);
+        if terms.is_empty() {
             return Vec::new();
         }
         let index = match &self.finder_index {
@@ -885,13 +925,13 @@ impl Nimbra {
             }
         };
         if index.len() <= SEARCH_INLINE {
-            return self.hits_at(&index, &matching(&index, &words, LOCAL_HITS));
+            return self.hits_at(&index, &matching(&index, &terms, LOCAL_HITS));
         }
         self.finder_coming.local = true;
         cx.spawn(async move |this, cx| {
             let found = {
                 let index = index.clone();
-                cx.background_spawn(async move { matching(&index, &words, LOCAL_HITS) })
+                cx.background_spawn(async move { matching(&index, &terms, LOCAL_HITS) })
                     .await
             };
             this.update(cx, |this, cx| {
@@ -928,6 +968,7 @@ impl Nimbra {
             .filter(|(_, _, mail)| seen.insert(identity(mail)))
             .map(|(view, row, mail)| Searchable {
                 text: search_text(mail),
+                addresses: search_addresses(mail),
                 view,
                 row,
                 identity: identity(mail).to_string(),
@@ -1975,6 +2016,7 @@ mod tests {
     fn entry(text: &str, timestamp_ms: i64) -> Searchable {
         Searchable {
             text: text.to_lowercase(),
+            addresses: String::from(" "),
             view: None,
             row: 0,
             identity: String::new(),
@@ -2028,8 +2070,49 @@ mod tests {
 
     #[test]
     fn a_query_keeps_its_words_lowercased_and_leaves_operators_to_gmail() {
-        assert_eq!(search_words("  Mira  from:ana DECK "), ["mira", "deck"]);
-        assert!(search_words("is:unread").is_empty());
+        assert_eq!(Terms::of("  Mira  from:ana DECK ").words, ["mira", "deck"]);
+        assert!(Terms::of("is:unread").is_empty());
+        let terms = Terms::of("WITH:\"Ana@Example.com\" deck with:bo@example.com");
+        assert_eq!(terms.words, ["deck"]);
+        assert_eq!(terms.with, ["ana@example.com", "bo@example.com"]);
+    }
+
+    #[test]
+    fn a_with_word_finds_the_threads_its_address_was_in_as_a_whole_address() {
+        let with = |text: &str, addresses: &str, timestamp_ms: i64| Searchable {
+            addresses: format!(" {addresses} "),
+            ..entry(text, timestamp_ms)
+        };
+        let index = [
+            with("Q4 deck", "me@example.com kristina@riangle.com", 10),
+            with("Lunch", "kristina@riangle.com", 30),
+            with("Deck again", "ana@kristina@riangle.com", 40),
+            with("Deck", "nina@riangle.com", 20),
+        ];
+        let find = |query: &str| matching(&index, &Terms::of(query), 8);
+        assert_eq!(find("with:kristina@riangle.com"), [1, 0]);
+        assert_eq!(find("with:Kristina@Riangle.com deck"), [0]);
+        assert!(find("with:riangle.com").is_empty());
+    }
+
+    #[test]
+    fn a_mail_s_addresses_are_every_header_s_from_to_and_cc() {
+        let mut mail = crate::data::inbox().remove(0);
+        mail.header.cc = vec![nimbra_core::mail::Person {
+            name: "Cy".into(),
+            address: "Cy@Example.com".into(),
+        }];
+        let addresses = search_addresses(&mail);
+        assert!(addresses.contains(" cy@example.com "));
+        assert!(addresses.starts_with(' ') && addresses.ends_with(' '));
+        let entry = Searchable {
+            addresses,
+            ..entry(&search_text(&mail), 1)
+        };
+        assert_eq!(
+            matching(&[entry], &Terms::of("with:cy@example.com"), 8),
+            [0]
+        );
     }
 
     #[test]
@@ -2040,10 +2123,10 @@ mod tests {
             entry("mira deck review", 20),
             entry("deck only", 40),
         ];
-        let words = search_words("DECK mira");
-        assert_eq!(matching(&index, &words, 8), [2, 0]);
-        assert_eq!(matching(&index, &search_words("deck"), 2), [3, 2]);
-        assert!(matching(&index, &search_words("nothing"), 8).is_empty());
+        let terms = Terms::of("DECK mira");
+        assert_eq!(matching(&index, &terms, 8), [2, 0]);
+        assert_eq!(matching(&index, &Terms::of("deck"), 2), [3, 2]);
+        assert!(matching(&index, &Terms::of("nothing"), 8).is_empty());
     }
 
     #[test]
