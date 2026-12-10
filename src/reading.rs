@@ -298,7 +298,11 @@ pub(super) fn emails_link_peek(t: &Theme, views: &crate::mail_views::MailViews) 
                 },
                 |_, _, _, _| {},
             )
+            // Over the whole pill: with no inset it would start inside its border and
+            // padding, and the hole would sit right of and below the pill.
             .absolute()
+            .top_0()
+            .left_0()
             .size_full(),
         ),
     )

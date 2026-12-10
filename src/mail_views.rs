@@ -696,13 +696,16 @@ impl MailViews {
     /// Where the link shows, as a hole in the emails (window points).
     fn peek_hole(&self) -> Option<Cover> {
         let bounds = self.peek.drawn.get().filter(|_| self.link().is_some())?;
+        // A little wider than the pill all round: the hole's soft edge would otherwise
+        // fall on the pill's border and hide it.
+        const MARGIN: f32 = 2.;
         let (x, y) = (bounds.origin.x, bounds.origin.y);
         let (w, h) = (bounds.size.width, bounds.size.height);
         Some(Cover::Hole((
-            crate::ui::from_screen(x),
-            crate::ui::from_screen(y),
-            crate::ui::from_screen(w),
-            crate::ui::from_screen(h),
+            crate::ui::from_screen(x) - MARGIN,
+            crate::ui::from_screen(y) - MARGIN,
+            crate::ui::from_screen(w) + 2. * MARGIN,
+            crate::ui::from_screen(h) + 2. * MARGIN,
         )))
     }
 
