@@ -8,6 +8,7 @@
 ### Changed
 - **Open in its own window replaces Full page.** ⇧⌘F and the menu now open the message you're writing in a window of its own, in front, in the composer's colours. The floating composer no longer dims the mail: an HTML email shows around it and still scrolls. The signature sits right under what you write, a click below the text writes at its end, and the quoted message shows without "> " before each line. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A reply under its conversation sits flush in the pane.** It runs edge to edge with a line on top, its fields, text and buttons in line with the attachments above, in the original view and the reader alike. Under a thread's attachments there is as much room as at their side.
+- **The composer's footer and From match their neighbours.** Docked beside the open sidebar, a reply's footer is as tall as the sidebar's, so the lines above them meet. Your picture in From is as small as the recipients' in their chips, with the same room before the address.
 
 ### Fixed
 - **A conversation deleted forever stays gone.** Deleting a conversation forever while Nimbra was checking for mail could bring it back to the list for a few seconds, though the server had deleted it. It now stays out. Thanks, [kwinchester531](https://github.com/kwinchester531), for the fix and the report.

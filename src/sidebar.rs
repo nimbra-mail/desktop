@@ -1687,6 +1687,7 @@ impl Nimbra {
         // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
         let text_w = (self.side_w() - 2. * 12. - 2. * 6. - 28. - 2. * 10. - 30.).max(24.);
         let footer = div()
+            .relative()
             .flex_none()
             .px(dp(12.))
             .py(dp(8.))
@@ -1694,6 +1695,17 @@ impl Nimbra {
             .border_color(t.border_strong)
             .children(update)
             .children(updated)
+            // Its height, for a docked reply's footer (`compose_view`).
+            .child({
+                let foot = self.sidebar_foot.clone();
+                gpui::canvas(
+                    // Inside the 1 pt line on top, which counts too.
+                    move |bounds, _, _| foot.set(crate::ui::from_screen(bounds.size.height) + 1.),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full()
+            })
             // The whole row opens Settings: the profile, its name and the gear. Light and
             // dark live in Settings › Appearance (and ⌘⇧L), not here.
             .child({

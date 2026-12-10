@@ -788,6 +788,9 @@ pub struct Nimbra {
     /// The time between frames while something animates (measured: 60 Hz, 120 Hz…), and
     /// when the last frame was drawn.
     frame_interval: std::cell::Cell<f32>,
+    /// The sidebar's footer's height as last laid out, for a docked reply's footer to meet
+    /// it in one line.
+    sidebar_foot: std::rc::Rc<std::cell::Cell<f32>>,
     last_frame: Option<std::time::Instant>,
     /// When the sidebar last started opening or closing (to keep the email still meanwhile).
     sidebar_toggled: Option<std::time::Instant>,
@@ -1403,6 +1406,7 @@ impl Nimbra {
             docked_from: None,
             watching_edge: false,
             frame_interval: std::cell::Cell::new(1. / 60.),
+            sidebar_foot: Default::default(),
             last_frame: None,
             folding: HashMap::new(),
             label_folding: HashMap::new(),

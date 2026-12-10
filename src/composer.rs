@@ -3781,6 +3781,9 @@ impl Nimbra {
         // How far in the rows start: the labels and the text, and the icons (whose buttons
         // pad their glyphs by 6 more).
         let side = dock.map_or(20., |(_, side)| side);
+        let dock_foot = Some(self.sidebar_foot.get()).filter(|foot| {
+            dock.is_some() && *foot > 0. && self.sidebar_open && !self.sidebar_sliding()
+        });
         let icons = side - 6.;
         let field = |label: &str,
                      input: &Entity<TextInput>,
@@ -4328,15 +4331,17 @@ impl Nimbra {
                                             .find(|(account, _)| *account == id)
                                     })
                                     .map_or_else(|| email.clone(), |(_, email)| email);
-                                let face = menus::account_face(&account_email, photo.as_ref(), 20.);
+                                // As big as the recipients' pictures in their chips below.
+                                let face = menus::account_face(&account_email, photo.as_ref(), 16.);
                                 let anchor = self.from_anchor.clone();
                                 let hover = t.hover;
                                 let (ring, from_focus) = (t.violet, composer.from_focus.clone());
                                 let changes = self.can_change_from();
                                 // The label is the fields' label column (56 wide, 12 to the
                                 // value) and only the photo and address are the button. This
-                                // row's gap is 8, and the button's padding takes the other 4,
-                                // so the photo starts where the fields' values do.
+                                // row's gap is 8, and the button's padding takes the other 4
+                                // and 3 more: the photo and the address sit as a recipient's
+                                // do in their chip below.
                                 d.child(
                                     div()
                                         .w(dp(56.))
@@ -4350,7 +4355,8 @@ impl Nimbra {
                                         .flex()
                                         .items_center()
                                         .relative()
-                                        .gap(dp(8.))
+                                        // A chip's: its gap and its photo's margin.
+                                        .gap(dp(5.))
                                         .min_w(dp(0.))
                                         // A clear border, for the focus ring; the padding is
                                         // 1 less to keep the photo where it was.
@@ -4914,9 +4920,13 @@ impl Nimbra {
                 div()
                     .flex()
                     .justify_center()
+                    .items_center()
                     .when(composer.error.is_none(), |d| {
                         d.border_t_1().border_color(t.border)
                     })
+                    // Docked beside the open sidebar, as tall as its footer, so the two lines
+                    // above them meet.
+                    .when_some(dock_foot, |d, foot| d.min_h(dp(foot)))
                     .child(
                         column(div())
                             .flex()

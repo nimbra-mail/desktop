@@ -136,8 +136,10 @@ pub(super) struct AccountChoice {
     pub(super) on: bool,
 }
 
-/// How far the photo sits in from the composer's From button's left edge (its padding).
-pub(super) const FROM_PHOTO_INSET: f32 = 4.;
+/// How far the photo sits in from the composer's From button's left edge (its padding):
+/// 3 more than the 4 that would start it where the fields' values do, as a recipient's
+/// sits in its chip (border and padding).
+pub(super) const FROM_PHOTO_INSET: f32 = 7.;
 
 /// The height of a row in a list of accounts.
 pub(super) const ACCOUNT_ROW: f32 = 40.;
