@@ -170,6 +170,21 @@ pub(super) enum ComposeKind {
     Reply,
     ReplyAll,
     Forward,
+    /// A forward with the message as it arrived attached as a `.eml`, nothing quoted.
+    ForwardAsAttachment,
+}
+
+impl ComposeKind {
+    /// What an answer of this kind is to the engine (a new message is none: `Reply`).
+    pub(super) fn answer(self) -> nimbra_core::composing::Answer {
+        use nimbra_core::composing::Answer;
+        match self {
+            ComposeKind::Forward => Answer::Forward,
+            ComposeKind::ForwardAsAttachment => Answer::ForwardAsAttachment,
+            ComposeKind::ReplyAll => Answer::ReplyAll,
+            ComposeKind::New | ComposeKind::Reply => Answer::Reply,
+        }
+    }
 }
 
 /// What the mouse is doing to the floating composer.
@@ -732,7 +747,7 @@ impl Nimbra {
                     .unwrap_or_else(|| self.account_id.clone());
                 (account, thread)
             });
-            use nimbra_core::composing::{self, Answer};
+            use nimbra_core::composing;
             // Who "me" is: every address of the account the message is in (in All inboxes,
             // not necessarily the one shown), its own and its aliases.
             let account = source
@@ -741,11 +756,7 @@ impl Nimbra {
                 .unwrap_or_else(|| self.account_id.clone());
             let own = self.own_addresses(&account);
             let answered = composing::answer(
-                match kind {
-                    ComposeKind::Forward => Answer::Forward,
-                    ComposeKind::ReplyAll => Answer::ReplyAll,
-                    _ => Answer::Reply,
-                },
+                kind.answer(),
                 &composing::Source {
                     subject: &source.subject,
                     sender: &source.sender,
@@ -763,11 +774,16 @@ impl Nimbra {
             composer
                 .subject
                 .update(cx, |input, cx| input.set(answered.subject, usize::MAX, cx));
-            if kind == ComposeKind::Forward {
+            if matches!(
+                kind,
+                ComposeKind::Forward | ComposeKind::ForwardAsAttachment
+            ) {
                 // The forwarded message is folded behind "•••" and added when sent. Its
                 // files go along: read from Gmail when it is saved or sent, and shown as
                 // chips, each with a button to leave it out. With HTML it goes as it was
                 // (`message_html_quoting`); the text is the plain version and the preview.
+                // Forwarded as an attachment, nothing is quoted: its one file is the
+                // message as it arrived (`.eml`), read the same way.
                 composer.quoted = answered.quoted;
                 composer.quoted_html = answered.quoted_html;
                 composer.kept = answered.kept;
@@ -4107,7 +4123,8 @@ impl Nimbra {
                 .border_color(t.border)
                 .child(icon("clip", 13., t.text3))
                 .child(short(name, 32))
-                .child(meta(file_size(size), t.text3))
+                // A forwarded message's size is not known until it is read.
+                .when(size > 0, |d| d.child(meta(file_size(size), t.text3)))
                 .child(
                     div()
                         .flex()

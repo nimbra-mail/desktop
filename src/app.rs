@@ -217,6 +217,8 @@ actions!(
         MenuReply,
         MenuReplyAll,
         MenuForwardMessage,
+        /// Message › Forward as Attachment (no shortcut).
+        MenuForwardAsAttachment,
         MenuMarkDone,
         MenuMarkUnread,
         MenuStar,
@@ -3996,6 +3998,11 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &MenuForwardMessage, _, cx| {
                     this.open_compose(ComposeKind::Forward, cx)
                 }))
+                .on_action(cx.listener(
+                    |this, _: &MenuForwardAsAttachment, _, cx| {
+                        this.open_compose(ComposeKind::ForwardAsAttachment, cx)
+                    },
+                ))
             })
             .when(enabled.done, |d| {
                 d.on_action(cx.listener(|this, _: &MenuMarkDone, _, cx| this.mark_done(cx)))
@@ -4461,6 +4468,54 @@ mod forward_tests {
                 .as_deref(),
             Some("<div>FYI</div>")
         );
+    }
+
+    #[test]
+    fn a_forward_as_attachment_sends_the_message_as_it_arrived() {
+        let mails = crate::data::inbox();
+        let mail = mails
+            .iter()
+            .find(|m| m.html.as_deref().is_some_and(|h| h.contains("<table")))
+            .expect("sample HTML mail");
+        let mut source = Source::latest(mail);
+        let forward = |source: &Source| {
+            nimbra_core::composing::answer(
+                ComposeKind::ForwardAsAttachment.answer(),
+                &nimbra_core::composing::Source {
+                    subject: &source.subject,
+                    sender: &source.sender,
+                    header: &source.header,
+                    body: &source.body,
+                    html: source.html.as_deref(),
+                    reply_to: None,
+                    fallback_to: None,
+                    fallback_all: &[],
+                },
+                &["luan@example.com"],
+                "Tue",
+                false,
+            )
+        };
+        // Sample mail has no key: forwarded as Forward is, quoted, with its own files.
+        let fallback = forward(&source);
+        assert!(fallback.quoted.is_some() && fallback.quoted_html.is_some());
+        assert_eq!(fallback.kept, source.header.attachments);
+        // With its key: one file, the message as it arrived, and nothing quoted.
+        source.header.key = "18c2f".into();
+        let answered = forward(&source);
+        assert_eq!(answered.subject, format!("Fwd: {}", source.subject));
+        assert!(answered.quoted.is_none() && answered.quoted_html.is_none());
+        assert!(answered.to.is_empty() && answered.reply.is_none());
+        let [eml] = answered.kept.as_slice() else {
+            panic!("one attachment: {:?}", answered.kept);
+        };
+        assert_eq!(eml.message_id, "18c2f");
+        assert_eq!(eml.attachment_id, mail::ORIGINAL);
+        assert_eq!(eml.mime, "message/rfc822");
+        assert!(eml.name.ends_with(".eml"), "{}", eml.name);
+        // Not known until it is read at send (`file_size` shows nothing for it).
+        assert_eq!(eml.size, 0);
+        assert_eq!(file_size(eml.size), "");
     }
 }
 

@@ -90,12 +90,12 @@ use gpui::{
 use app::{
     AboutNimbra, ActualSize, CheckForUpdates, Compose, Diagnostics, Dismiss, DockDrafts, DockInbox,
     DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow,
-    MenuCommandPalette, MenuCompose, MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuMoveTo,
-    MenuReload, MenuReply, MenuReplyAll, MenuSearch, MenuShortcuts, MenuSnooze, MenuStar,
-    MenuToggleList, MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo,
-    Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes,
-    Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme,
-    UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    MenuCommandPalette, MenuCompose, MenuForwardAsAttachment, MenuForwardMessage, MenuMarkDone,
+    MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuSearch, MenuShortcuts,
+    MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme,
+    MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit,
+    ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList,
+    ToggleTheme, UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -505,6 +505,7 @@ fn app_menus() -> Vec<gpui::Menu> {
                 MenuItem::action(with_key("Reply", "reply"), MenuReply),
                 MenuItem::action(with_key("Reply All", "reply-all"), MenuReplyAll),
                 MenuItem::action(with_key("Forward", "forward-message"), MenuForwardMessage),
+                MenuItem::action("Forward as Attachment", MenuForwardAsAttachment),
                 MenuItem::separator(),
                 MenuItem::action(with_key("Mark Done", "mark-done"), MenuMarkDone),
                 MenuItem::action(

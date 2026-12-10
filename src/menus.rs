@@ -12,6 +12,8 @@ pub(super) enum MoreAction {
     /// The whole conversation (a single message with its full headers).
     Print,
     PrintMessage,
+    /// The message as it arrived, attached to a new one (`ComposeKind::ForwardAsAttachment`).
+    ForwardAsAttachment,
     OpenInGmail,
     Spam,
     Block,
@@ -2009,6 +2011,14 @@ impl Nimbra {
         items.push(read_item(
             self.mails.get(self.selected).is_some_and(|m| m.unread),
         ));
+        // Forward's other way, which the toolbar has no room for (not a draft's).
+        if !draft {
+            items.push((
+                MoreAction::ForwardAsAttachment,
+                "forward",
+                "Forward as attachment".into(),
+            ));
+        }
         // A conversation prints whole or only the message being read; a lone message just
         // prints.
         let conversation = self
@@ -2124,6 +2134,9 @@ impl Nimbra {
                 }
                 Some(MoreAction::PrintMessage) => {
                     self.print_selected(crate::print::Scope::Message, cx)
+                }
+                Some(MoreAction::ForwardAsAttachment) => {
+                    self.open_compose(ComposeKind::ForwardAsAttachment, cx)
                 }
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),

@@ -1,5 +1,13 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Forward an email as an attachment.** Pick Forward as attachment in the ⋯ menu above an email, or Message › Forward as Attachment, and the email goes along as a file (.eml), exactly as it arrived: its headers, formatting and attachments untouched, with nothing quoted under what you write. The file is read from your account when you send or save the draft.
+
+### Fixed
+- **Forwarding a newsletter keeps its layout.** A forwarded newsletter whose pictures were sized in decimals shifted right of centre, and its background colour was lost. It now goes centred, on its own background.
+
 ## [0.1.51] - 2026-12-10
 
 ### New
