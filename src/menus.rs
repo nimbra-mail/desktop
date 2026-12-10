@@ -1030,12 +1030,9 @@ impl Render for UndoToast {
                                     }))
                             }),
                     )
-                    // The update's bar: a track, and the time gone by filling it.
+                    // The countdown's bar: a track, and the time gone by filling it.
                     .children(self.countdown.map(|countdown| {
-                        let fill = div()
-                            .h_full()
-                            .rounded_full()
-                            .bg(crate::ui::primary_fill(0.));
+                        let fill = div().h_full().rounded_full().bg(crate::ui::bar_fill(&t));
                         div()
                             .mx(dp(16.))
                             .h(dp(4.))

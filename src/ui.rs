@@ -614,7 +614,7 @@ impl LoadingLine {
     /// `id` names its animation.
     pub fn view(&self, t: &Theme, id: &'static str) -> Div {
         div().relative().flex_none().h_0().child(
-            self.drawn(Some(t.border), id)
+            self.drawn(t, Some(t.border), id)
                 .absolute()
                 .bottom_0()
                 .left_0()
@@ -623,17 +623,25 @@ impl LoadingLine {
     }
 
     /// The bar alone, over a line drawn by what holds it (the Inbox zero horizon).
-    pub fn bar_only(&self, id: &'static str) -> Div {
-        self.drawn(None, id)
+    pub fn bar_only(&self, t: &Theme, id: &'static str) -> Div {
+        self.drawn(t, None, id)
     }
 
-    fn drawn(&self, strip: Option<Hsla>, id: &'static str) -> Div {
+    fn drawn(&self, t: &Theme, strip: Option<Hsla>, id: &'static str) -> Div {
         let line = div().relative().flex_none().h(dp(2.)).overflow_hidden();
         let Some(shown) = self.shown else {
             return line;
         };
         let until = self.until;
         let border = strip.unwrap_or(gpui::transparent_black());
+        // Fading in from its tail: the primary colours, or in Mono, whose primary is dark
+        // grey, the text colour, so it shows in dark mode as in light (`bar_fill`).
+        let (from, to) = if crate::theme::colors() == crate::theme::Colors::Mono {
+            (t.text.opacity(0.), t.text)
+        } else {
+            let (from, to) = crate::theme::primary();
+            (c(from, 0.), c(to, 1.))
+        };
         line.child(div().absolute().inset_0().with_animation(
             id,
             // Only asks for a frame each time: where the bar is and how much the strip
@@ -655,11 +663,7 @@ impl LoadingLine {
                         .h_full()
                         .w(gpui::relative(BAR))
                         .rounded_full()
-                        .bg(gradient(
-                            90.,
-                            c(crate::theme::primary().0, 0.),
-                            c(crate::theme::primary().1, 1.),
-                        ))
+                        .bg(gradient(90., from, to))
                         .left(gpui::relative(Self::bar_left(shown, now))),
                 )
             },

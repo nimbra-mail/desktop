@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Undo always stops a message being sent.** Sending a message, undoing it and sending it again could send it before the bar under Undo filled, while Undo still showed, because the first send's timer kept running. Each send now waits its full time again. The same could delete a discarded draft early.
+- **Loading lines and the Undo bar show in Mono.** The line that runs along the top of the list and the email while they load, the one under Inbox zero's horizon, and the bar under Undo were drawn in Mono's dark grey and could hardly be seen. In Mono they are now drawn in the text's colour: white in dark mode, black in light.
 
 ## [0.1.50] - 2026-12-10
 

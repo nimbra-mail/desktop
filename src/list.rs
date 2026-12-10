@@ -1960,7 +1960,7 @@ impl Nimbra {
                                     .left_0()
                                     .right_0()
                                     .top(dp(-0.5))
-                                    .child(self.zero_line.bar_only("zero-waiting")),
+                                    .child(self.zero_line.bar_only(t, "zero-waiting")),
                             )
                         }),
                 )
