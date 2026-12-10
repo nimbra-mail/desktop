@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### New
-- **Count new mail in your folders on the app icon.** The badge on Nimbra's icon counted only the unread mail in your inboxes, so mail a filter or rule files straight into a folder never showed up there. Settings › Notifications › Badge counts can now count All folders: your own folders and labels too, never Spam, Trash, Sent, Drafts, Archive or mail from senders you blocked, and a conversation that is also in the inbox only once. Inbox stays the default. Thanks, [KSDaemon](https://github.com/KSDaemon).
+- **Count new mail in your folders on the app icon.** The badge on Nimbra's icon counted only the unread mail in your inboxes, so mail a filter or rule files straight into a folder never showed up there. Settings › Notifications › Badge counts can now count All folders: your own folders and labels too, never Spam, Trash, Sent, Drafts, Archive or mail from senders you blocked, and a conversation that is also in the inbox only once. Inbox stays the default. Thanks, [KSDaemon](https://github.com/KSDaemon), for the suggestion.
 
 ### Fixed
 - **Undo always stops a message being sent.** Sending a message, undoing it and sending it again could send it before the bar under Undo filled, while Undo still showed, because the first send's timer kept running. Each send now waits its full time again. The same could delete a discarded draft early.
