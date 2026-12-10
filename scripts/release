@@ -15,6 +15,8 @@
 #   5. packs Nimbra-<version>.dmg, signs, notarizes and staples that too
 #   6. commits "chore(release): <version>", tags v<version>, pushes both
 #   7. publishes the GitHub Release with the DMG and the changelog section as its notes
+#   8. points the Homebrew cask (nimbra-mail/homebrew-tap) at the new DMG, except for an
+#      alpha or beta
 # Nothing is committed or pushed before the notarized DMG exists. --dry-run stops after
 # step 5 and puts Cargo.toml back. docs/releasing.md has the one-time setup.
 set -euo pipefail
@@ -220,3 +222,31 @@ gh release create "$TAG" "$DMG" dist/Nimbra.dmg dist/SHA256SUMS.txt dist/latest.
   --title "$TITLE" --notes-file dist/notes.md --verify-tag ${STAGE:+--prerelease}
 say "Released $TITLE"
 echo "$(gh release view "$TAG" --json url -q .url)"
+
+# 8. Homebrew. The cask in nimbra-mail/homebrew-tap gets this version and the DMG's checksum,
+# so `brew install --cask nimbra-mail/tap/nimbra` installs it. An alpha or beta is left out.
+# The release is out either way: if this fails, it says what to set by hand.
+if [ -z "$STAGE" ]; then
+  say "Updating the Homebrew cask"
+  SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+  TAP="$(mktemp -d)"
+  CASK="$TAP/Casks/nimbra.rb"
+  set_cask() {
+    gh repo clone nimbra-mail/homebrew-tap "$TAP" -- --quiet --depth 1 || return 1
+    sed -i '' -E "s/^  version \"[^\"]*\"/  version \"$VERSION\"/; s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" "$CASK" || return 1
+    # Both lines must now say this release, or the cask's layout changed: nothing is pushed.
+    local cask
+    cask="$(cat "$CASK")"
+    [[ "$cask" == *$'\n  version "'"$VERSION"$'"\n'* && "$cask" == *$'\n  sha256 "'"$SHA"$'"\n'* ]] || return 1
+    git -C "$TAP" commit --quiet -am "chore: nimbra $VERSION" || return 1
+    git -C "$TAP" push --quiet origin HEAD
+  }
+  if set_cask; then
+    echo "brew install --cask nimbra-mail/tap/nimbra now installs $VERSION"
+  else
+    echo "The Homebrew cask was not updated. In nimbra-mail/homebrew-tap's Casks/nimbra.rb, set" >&2
+    echo "  version \"$VERSION\"" >&2
+    echo "  sha256 \"$SHA\"" >&2
+  fi
+  rm -rf "$TAP"
+fi

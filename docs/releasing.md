@@ -56,6 +56,11 @@ pushed until the notarized disk image exists, so a failed run leaves nothing hal
 6. **Commit and tag.** Commits `chore(release): <version>`, tags `v<version>`, and pushes both.
 7. **GitHub Release.** Publishes `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`, and
    `SHA256SUMS.txt`, with the changelog section as the notes.
+8. **Homebrew.** Sets the new version and the DMG's SHA-256 in `Casks/nimbra.rb` of
+   [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap), commits `chore: nimbra <version>` and
+   pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new version. An alpha or beta is left
+   out. It runs with your own `gh` sign-in; if it fails, the release is still out and the script prints the two
+   lines to set by hand.
 
 Notarizing takes a minute or two per upload, so a whole release takes about five to ten minutes.
 

@@ -64,7 +64,7 @@
 
 Download it from [Releases](https://github.com/nimbra-mail/desktop/releases):
 
-- **Mac** (macOS 13 or newer): open `Nimbra.dmg` and drag Nimbra to Applications. It is signed and notarized by Apple.
+- **Mac** (macOS 13 or newer): open `Nimbra.dmg` and drag Nimbra to Applications. It is signed and notarized by Apple. Or install it with [Homebrew](https://github.com/nimbra-mail/homebrew-tap): `brew trust --cask nimbra-mail/tap/nimbra`, then `brew install --cask nimbra-mail/tap/nimbra`.
 - **Windows** (10 or 11): run `Nimbra-Setup.exe`. It installs for you alone, with no administrator password. The installer isn't signed by Microsoft yet, so Windows may warn about an unknown publisher the first time: choose **More info**, then **Run anyway**.
 - **Linux** (Ubuntu 24.04 or newer, Debian and the like; x86_64 and arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`. The package adds Nimbra's signed package source, so new versions come with the system's updates, and Nimbra offers them in the app too (**Update** installs one; Ubuntu asks for your password). A tarball that installs into your home folder, with no root, is there as well, without updates.
 
