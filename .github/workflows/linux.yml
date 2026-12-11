@@ -240,7 +240,9 @@ jobs:
         with:
           name: nimbra-linux-appimage-${{ matrix.arch }}
           path: packages
+      # bash: Debian 12's sh has no pipefail.
       - name: Run it
+        shell: bash
         run: |
           set -euo pipefail
           chmod +x packages/nimbra-*.AppImage
