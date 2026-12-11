@@ -201,21 +201,45 @@ Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --releas
 Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
 
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
-(`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb and
-the tarball, checks the desktop file and the metainfo, installs the .deb to see its
-dependencies resolve, and uploads both as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
+(`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the
+.rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
+dependencies resolve, and uploads them as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
+`check-rpm` then installs the .rpm in a `fedora:latest` container and checks that every
+library the binary links resolves.
 
 ### Packages
 
-`scripts/bundle-linux.sh` builds the release binary and packs it two ways, in `dist/`:
+`scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`:
 
 - `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
   the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
-  and `uninstall.sh`. The installed desktop file runs the binary by its full path.
+  and `uninstall.sh`. The installed desktop file runs the binary by its full path. It
+  updates itself (see below).
 - `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
   `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
   xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
   desktop database and the icon cache.
+- `nimbra-<version>-1.<arch>.rpm`: the same files in `/usr`, for Fedora (40 or later) and
+  openSUSE Tumbleweed, made with `rpmbuild` (apt's `rpm` package on the Ubuntu runner).
+  rpmbuild reads its dependencies from the binary, as library names
+  (`libwebkit2gtk-4.1.so.0()(64bit)`), which both distributions resolve to their own
+  packages; Vulkan and fontconfig, opened at run time, are named in the spec. It installs
+  Nimbra's DNF repository (`/etc/yum.repos.d/nimbra.repo`, and on openSUSE the same in
+  `/etc/zypp/repos.d`, written by its `%post` and removed with it) and the key
+  (`/usr/share/nimbra/nimbra.asc`, a copy of `linux/nimbra-archive-key.asc`), so dnf,
+  zypper and GNOME Software bring new versions. dnf imports the key from the repository's
+  `gpgkey=` the first time it updates from it; rpm can't import one while it installs a
+  package.
+
+On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
+`scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
+version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package names;
+`openssl-3`, as Arch's `openssl` is OpenSSL 4. The same file goes to the AUR as
+`nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts. The
+same package, built by `scripts/arch-repo.sh`, is in Nimbra's pacman repository
+(`https://nimbra.me/arch/$arch`, x86_64 and aarch64 for Arch Linux ARM: the package only
+copies files, so the official x86_64 container makes both), which people add once (the downloads page
+shows how); someone who installed with the PKGBUILD moves to it with `pacman -Syu`.
 
 `NIMBRA_BINARY=<path>` packs a binary already built and skips the build. Like the Mac and
 Windows releases, a release build carries the Google and Microsoft sign-in clients and the
@@ -236,27 +260,44 @@ What the packages install comes from `linux/`:
   `scripts/linux-icons.sh` from the app icon (`assets/AppIcon.icon`, through Icon Composer
   on a Mac). The PNGs are committed; run the script again when the icon changes.
 
-Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), so the system's updates bring new versions. In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version Software Updater installed meanwhile is offered as a restart too. The Linux workflow signs the index at each release (`scripts/apt-index.sh`, key in the `NIMBRA_APT_SIGNING_KEY` secret) and attaches it to the GitHub Release; the website serves it from the newest release and redirects package downloads there. The tarball has no updates.
+On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
+
+The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks only `bin/nimbra` into `~/.cache/nimbra/update`, and once Nimbra quits the new binary is copied beside the old one and renamed over it, then opened if the person asked for a restart.
 
 On a release tag, the `publish` job in `.github/workflows/linux.yml` attaches both packages
 for both architectures to the GitHub Release and adds them to its `SHA256SUMS.txt`, after
 `scripts/release` has made the release. It and the Windows `publish` job edit that file one
 at a time (a shared concurrency group).
 
-`linux/com.riangle.nimbra.yml` is a Flatpak manifest, a start for Flathub: GNOME 51 runtime,
-the rust-stable SDK extension, X11 only. Flathub builds offline, so every crate comes from
+`linux/com.riangle.nimbra.yml` is the Flatpak manifest: GNOME 51 runtime, Rust from
+rust-lang.org (checked by SHA-256, as the SDK's rust-stable extension can trail GPUI's
+minimum), X11 only. Flathub builds offline, so every crate comes from
 `linux/cargo-sources.json`, which is not in the repo. Make it from Cargo.lock with
 `flatpak-cargo-generator.py` (from github.com/flatpak/flatpak-builder-tools, `cargo/`)
 whenever Cargo.lock changes, then build from the repo's root:
 
 ```sh
 python3 flatpak-cargo-generator.py Cargo.lock -o linux/cargo-sources.json
-flatpak install --user flathub org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.rust-stable//26.08
+flatpak install --user flathub org.gnome.Sdk//51
 flatpak-builder --user --install --force-clean build-flatpak linux/com.riangle.nimbra.yml
 ```
 
 The generator leaves out the patched GPUI (Cargo.lock names its crates by their paths),
 so the manifest has each of GPUI 0.3.0's patched crates as a source of its own, checked by
 the SHA-256s in `scripts/gpui-patch.sh`, and applies `patches/gpui.patch` to them before
-building, as `sync` does. A Flatpak build carries no sign-in clients or usage key: they are secrets and
-never go in the manifest.
+building, as `sync` does. A build from the checkout carries no sign-in clients or usage key.
+
+Flathub builds from its own repo, `flathub/com.riangle.nimbra`, which holds the manifest and
+`cargo-sources.json` for the current release. After each release, make both with
+`scripts/flathub.sh <version> <folder>` and open a pull request there with them; Flathub's
+bot builds it, and merging publishes it. The script takes this manifest from the release's
+tag, builds from that tag and commit instead of the checkout, and adds the Google and
+Microsoft sign-in clients from `~/.config/nimbra/oauth.env`. They are public in that repo
+on purpose: an installed app cannot keep a secret (both providers treat desktop clients as
+public, and PKCE protects the sign-in), and every release binary already carries them. The
+usage key stays out, and a Flathub build has no update feed: Flathub updates it.
+
+The metainfo's screenshots are served by the website (`public/flathub/` in nimbra-mail/website,
+at `https://nimbra.me/flathub/`), so they must be deployed before Flathub builds. They are
+window captures on Fedora (GNOME) of the sample data: `NIMBRA_DEMO=1` with `NIMBRA_OPEN=0`
+(dark and light) and `NIMBRA_SCREEN=zero`. Retake them when the window changes much.
