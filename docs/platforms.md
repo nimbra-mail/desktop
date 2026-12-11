@@ -52,7 +52,7 @@ editor; see "Building and testing on Linux" below.
 | One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
-| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, a tarball and a Flatpak manifest (`scripts/bundle-linux.sh`, `linux/`) |
+| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, an .rpm, a tarball, an AppImage and a Flatpak manifest (`scripts/bundle-linux.sh`, `scripts/appimage.sh`, `linux/`) |
 
 ## Emails in their own formatting
 
@@ -231,6 +231,24 @@ library the binary links resolves.
   `gpgkey=` the first time it updates from it; rpm can't import one while it installs a
   package.
 
+`scripts/appimage.sh` packs a binary as `nimbra-<version>-linux-<arch>.AppImage`: one file
+that runs on most desktops with WebKitGTK, GTK, GLib and libsoup inside it (with linuxdeploy
+and its GTK plugin, appimagetool and the AppImage runtime, each pinned to a version and its
+SHA-256). CI's `appimage` job builds that binary again in an Ubuntu 22.04 container and packs
+it there, with 22.04's WebKitGTK (which Ubuntu still updates), so it needs glibc 2.35, not
+24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
+(2.35 or newer), the graphics drivers, X11 and Wayland's client libraries, fontconfig,
+FreeType, and GnuTLS with p11-kit, so TLS finds each distribution's trusted certificates.
+`linux/AppRun` starts it: it points GTK and GIO at the files inside, keeps the host's own
+values as `NIMBRA_HOST_<name>`, and the programs Nimbra opens (a link's browser, an
+attachment's app, the log folder) get those back (`restore_host_environment`, in the GPUI
+patch), so they never load the AppImage's GTK. Links go through the system's `xdg-open`
+there, not GIO, whose launcher (`gio-launch-desktop`) is not inside. WebKitGTK starts its helper processes from a
+path built into the library; the script rewrites it to `././/lib/…`, which finds them from
+the folder AppRun starts Nimbra in. `check-appimage` (`scripts/check-appimage.sh`) runs it on
+Fedora, Debian 12 and 13, and openSUSE, and on Arch for x86_64, with no WebKitGTK or GTK installed:
+every library resolves, and Nimbra starts with WebKit's processes.
+
 On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
 `scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
 version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package names;
@@ -263,6 +281,8 @@ What the packages install comes from `linux/`:
 On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
 
 The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks only `bin/nimbra` into `~/.cache/nimbra/update`, and once Nimbra quits the new binary is copied beside the old one and renamed over it, then opened if the person asked for a restart.
+
+The AppImage updates itself the same way, when its runtime says which file it is (`APPIMAGE`, with this binary inside `APPDIR`) and that file's folder is writable. Its feed is `latest-appimage-<machine>.json`, signed over the same text with a `kind=appimage` line, so a tarball's signature never passes for an AppImage's, nor the other way. The new AppImage is checked, kept in `~/.cache/nimbra/update`, and once Nimbra quits copied beside the old file and renamed over it, under the old file's name.
 
 On a release tag, the `publish` job in `.github/workflows/linux.yml` attaches both packages
 for both architectures to the GitHub Release and adds them to its `SHA256SUMS.txt`, after

@@ -120,6 +120,49 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
      fn load_internal<'a>(
          keystrokes: &'a str,
          action: Box<dyn Action>,
+diff --git a/third_party/gpui/gpui/src/platform.rs b/third_party/gpui/gpui/src/platform.rs
+index 5607135c957c8cdea4416833bf61834366b82fdf..e62ef19e266520e72d77decad052dcf2c9534e37 100644
+--- a/third_party/gpui/gpui/src/platform.rs
++++ b/third_party/gpui/gpui/src/platform.rs
+@@ -314,6 +314,30 @@ pub enum WindowingRequest {
+     Windowed(GraphicalEnvironment),
+ }
+ 
++/// Gives `command` the environment the app was started with, where a launcher changed it to
++/// find libraries the app carries (Nimbra's AppImage, its `AppRun`): each variable named in
++/// `NIMBRA_APPIMAGE_ENV` gets back its value from `NIMBRA_HOST_<name>`, or is removed if it
++/// had none, and the program starts in the folder the app was started in. A browser or an
++/// attachment's app must not load the app's own GTK modules. Does nothing elsewhere.
++#[cfg(any(target_os = "linux", target_os = "freebsd"))]
++pub fn restore_host_environment(command: &mut std::process::Command) {
++    let Some(names) = std::env::var_os("NIMBRA_APPIMAGE_ENV") else {
++        return;
++    };
++    for name in names.to_string_lossy().split_whitespace() {
++        match std::env::var_os(format!("NIMBRA_HOST_{name}")) {
++            Some(value) => command.env(name, value),
++            None => command.env_remove(name),
++        };
++        command.env_remove(format!("NIMBRA_HOST_{name}"));
++    }
++    command.env_remove("NIMBRA_APPIMAGE_ENV");
++    if let Some(folder) = std::env::var_os("NIMBRA_HOST_PWD") {
++        command.current_dir(folder);
++    }
++    command.env_remove("NIMBRA_HOST_PWD");
++}
++
+ #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+ impl GraphicalEnvironment {
+     /// Reads the display variables from this process's environment.
+@@ -344,6 +368,7 @@ impl GraphicalEnvironment {
+                 None => command.env_remove(name),
+             };
+         }
++        restore_host_environment(command);
+     }
+ 
+     /// Returns the session's desktop environment, if `XDG_CURRENT_DESKTOP` names one.
 diff --git a/third_party/gpui/gpui/src/platform/app_menu.rs b/third_party/gpui/gpui/src/platform/app_menu.rs
 index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a70bf21bf1 100644
 --- a/third_party/gpui/gpui/src/platform/app_menu.rs
