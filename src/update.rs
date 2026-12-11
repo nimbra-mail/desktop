@@ -18,6 +18,9 @@
 //! download are the Linux release's tarball for this machine, which must match its SHA-256
 //! and carry Nimbra's Ed25519 signature for that version and machine.
 //!
+//! The Intel Macs' build reads its own feed, `latest-intel.json` on the newest release,
+//! whose disk image is the Intel one; under Rosetta it reads the main feed instead.
+//!
 //! A build without `NIMBRA_UPDATE_FEED` (any build that isn't a release) never updates.
 //! Settings › General › Update automatically turns the checks off.
 
@@ -45,6 +48,41 @@ const LEGACY_DOWNLOADS: &str = "https://github.com/luangjokaj/nimbra/releases/do
 const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU] = \"62TSR9B3L6\"";
 /// A download (disk image, installer or tarball) bigger than this is not Nimbra.
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
+
+/// The Intel Macs' own feed, among the newest release's files: the main feed's disk image
+/// is for Apple silicon only, and the Intel build is its own (`Nimbra-Intel-<version>.dmg`).
+#[cfg(target_os = "macos")]
+const INTEL_FEED: &str =
+    "https://github.com/nimbra-mail/desktop/releases/latest/download/latest-intel.json";
+
+/// The feed for this Mac: the Intel build reads its own, except under Rosetta. On an Apple
+/// silicon Mac (moved there with Migration Assistant, say) it moves to the main build.
+#[cfg(target_os = "macos")]
+fn mac_feed(feed: String) -> String {
+    if cfg!(target_arch = "x86_64") && !translated() {
+        INTEL_FEED.to_string()
+    } else {
+        feed
+    }
+}
+
+/// Whether this process runs under Rosetta.
+#[cfg(target_os = "macos")]
+fn translated() -> bool {
+    let mut value: libc::c_int = 0;
+    let mut size = std::mem::size_of::<libc::c_int>();
+    // SAFETY: a NUL-terminated name, and a buffer of an int with its size.
+    let found = unsafe {
+        libc::sysctlbyname(
+            c"sysctl.proc_translated".as_ptr(),
+            (&raw mut value).cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    found == 0 && value == 1
+}
 
 /// Where each version's release notes are: a page of its own, named by the version.
 const RELEASE_NOTES: &str = "https://nimbra.me/release-notes/";
@@ -236,6 +274,8 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let built_in = built_in.map(str::to_string);
     #[cfg(target_os = "linux")]
     let built_in = built_in.map(|feed| linux::feed(&feed, &install));
+    #[cfg(target_os = "macos")]
+    let built_in = built_in.map(mac_feed);
     let feed = asked
         .or(built_in)
         .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;

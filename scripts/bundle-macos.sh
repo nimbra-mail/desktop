@@ -5,7 +5,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="target/bundle/Nimbra.app"
+# NIMBRA_MAC_TARGET (x86_64-apple-darwin) builds for that kind of Mac instead of this one,
+# into target/bundle-<target>: the Intel Macs' build.
+TARGET="${NIMBRA_MAC_TARGET:-}"
+if [ -n "$TARGET" ]; then
+  APP="target/bundle-$TARGET/Nimbra.app"
+  BIN="target/$TARGET/release/nimbra"
+else
+  APP="target/bundle/Nimbra.app"
+  BIN="target/release/nimbra"
+fi
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 
 # Build-time settings for official builds (the usage-count key), kept outside the repo.
@@ -41,11 +50,18 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
 fi
 
 scripts/gpui-patch.sh sync
-cargo build --release
+if [ -n "$TARGET" ]; then
+  # Rustup's toolchain: Homebrew's Rust, often first on PATH, builds only for this Mac.
+  export PATH="$HOME/.cargo/bin:$PATH"
+  rustup target add "$TARGET" >/dev/null
+  cargo build --release --target "$TARGET"
+else
+  cargo build --release
+fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp target/release/nimbra "$APP/Contents/MacOS/nimbra"
+cp "$BIN" "$APP/Contents/MacOS/nimbra"
 # The sound mail notifications play (src/notify.rs).
 cp assets/sounds/mail.caf "$APP/Contents/Resources/mail.caf"
 cp assets/sounds/welcome.caf "$APP/Contents/Resources/welcome.caf"
@@ -83,7 +99,7 @@ xcrun actool assets/AppIcon.icon \
   --platform macosx \
   --target-device mac \
   --minimum-deployment-target 13.0 \
-  --output-partial-info-plist target/bundle/icon-info.plist \
+  --output-partial-info-plist "$(dirname "$APP")/icon-info.plist" \
   --output-format human-readable-text --errors --warnings >/dev/null
 
 cat > "$APP/Contents/Info.plist" <<PLIST
