@@ -756,6 +756,10 @@ pub fn request_permission() {}
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn show_while_active() {}
 
+/// Windows and Linux build a notification's buttons with it, in the language shown.
+#[cfg(not(target_os = "macos"))]
+pub fn set_buttons() {}
+
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
 
