@@ -11,6 +11,7 @@
 - **Larger interface sizes: 150% and 175%.** Settings › Appearance › Interface size (and ⌥⌘+) now goes past 125%, on a screen with room for the window at that size: a laptop's screen offers up to 110% or 125%, a large monitor 150% or 175%. Move the window to a smaller screen and it draws at the largest size that fits there, then back to yours on a larger one.
 
 ### Fixed
+- **A new message stays on top of the open email on Linux.** The floating message window no longer goes under the email in the reading pane, whole or along its edges, wherever it is moved.
 - **Settings fits a narrow window.** The color and app icon choices go onto more rows instead of running into each other, the mail text size slider moves under its words, and the list of sections scrolls instead of squeezing together.
 - **A server whose certificate is for another name can still be added.** A mail server reached by a name of your own, as a domain hosted at DreamHost often is, shows a certificate for the hosting company's name, and Nimbra refused to connect. It now says which name the certificate is for and offers to use it, checked as usual. Thanks, [dapperfu](https://github.com/dapperfu), for the report.
 - **Proton Mail Bridge and other mail programs on your computer can be added.** A server on this computer (127.0.0.1) with a certificate of its own, as Proton Mail Bridge has, was refused. Nimbra now shows its fingerprint and lets you trust that one certificate, for that account only; any other certificate is still refused.

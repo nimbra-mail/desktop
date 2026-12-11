@@ -486,7 +486,7 @@ pub fn frame(window: &gpui::Window) -> Option<(i32, i32, i32, i32)> {
 }
 
 /// Runs `act` with Xlib and GDK's X display (the one GTK and the web views use).
-fn with_xlib<T>(
+pub(crate) fn with_xlib<T>(
     act: impl FnOnce(&x11_dl::xlib::Xlib, *mut x11_dl::xlib::Display) -> T,
 ) -> Option<T> {
     use x11_dl::xlib::Xlib;
