@@ -3,7 +3,7 @@
 settings-backup = Резервная копия
 settings-backup-title = Резервная копия настроек
 # Shown under the buttons until one is used.
-settings-backup-detail = Параметры, подписи, адреса, цвета ярлыков, сочетания клавиш и действия смахивания в одном файле. Данные входа и почта в него не попадают. Файл не зашифрован.
+settings-backup-detail = Параметры, аккаунты, подписи, адреса, цвета ярлыков, сочетания клавиш и действия смахивания в одном файле. Пароли, данные входа и почта в него не попадают. Файл не зашифрован.
 settings-backup-export = Экспорт…
 settings-backup-import = Импорт…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Не удалось открыть файл: { $err
 settings-backup-not-read = Не удалось прочитать файл: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Импортировано из «{ $name }».
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Войдите в { $accounts } на боковой панели.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -44,3 +47,6 @@ settings-backup-replace-missing =
         [1] { $accounts } нет на этом { -device }: добавьте его, затем импортируйте снова, чтобы вернуть его подписи.
        *[other] { $accounts } нет на этом { -device }: добавьте их, затем импортируйте снова, чтобы вернуть их подписи.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Также будут добавлены { $accounts }, без входа: войдите, когда импорт завершится.

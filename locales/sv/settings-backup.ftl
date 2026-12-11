@@ -3,7 +3,7 @@
 settings-backup = Säkerhetskopia
 settings-backup-title = Säkerhetskopiera inställningar
 # Shown under the buttons until one is used.
-settings-backup-detail = Inställningar, signaturer, adresser, etikettfärger, kortkommandon och svepåtgärder, i en fil. Inloggningar och e-post ingår inte. Filen är inte krypterad.
+settings-backup-detail = Inställningar, konton, signaturer, adresser, etikettfärger, kortkommandon och svepåtgärder, i en fil. Lösenord, inloggningar och e-post ingår inte. Filen är inte krypterad.
 settings-backup-export = Exportera…
 settings-backup-import = Importera…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Den kunde inte öppnas: { $error }
 settings-backup-not-read = Den kunde inte läsas: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Importerat från ”{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Logga in på { $accounts } från sidofältet.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -44,3 +47,6 @@ settings-backup-replace-missing =
         [one] { $accounts } finns inte på din { -device }: lägg till kontot och importera sedan igen för att få tillbaka dess signaturer.
        *[other] { $accounts } finns inte på din { -device }: lägg till kontona och importera sedan igen för att få tillbaka deras signaturer.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Den lägger också till { $accounts }, utloggat: logga in när den är klar.

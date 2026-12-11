@@ -3,7 +3,7 @@
 settings-backup = Yedekleme
 settings-backup-title = Ayarları yedekle
 # Shown under the buttons until one is used.
-settings-backup-detail = Tercihler, imzalar, adresler, etiket renkleri, kısayollar ve kaydırma eylemleri tek bir dosyada. Oturum bilgileri ve postalar dahil değildir. Dosya şifrelenmez.
+settings-backup-detail = Tercihler, hesaplar, imzalar, adresler, etiket renkleri, kısayollar ve kaydırma eylemleri tek bir dosyada. Parolalar, oturum bilgileri ve postalar dahil değildir. Dosya şifrelenmez.
 settings-backup-export = Dışa aktar…
 settings-backup-import = İçe aktar…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Dosya açılamadı: { $error }
 settings-backup-not-read = Dosya okunamadı: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = “{ $name }” dosyasından içe aktarıldı.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Kenar çubuğundan { $accounts } hesaplarında oturum açın.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -44,3 +47,6 @@ settings-backup-replace-missing =
         [one] { $accounts } hesabı bu { -device } üzerinde yok: ekleyin, sonra imzalarını geri getirmek için yeniden içe aktarın.
        *[other] { $accounts } hesapları bu { -device } üzerinde yok: ekleyin, sonra imzalarını geri getirmek için yeniden içe aktarın.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Ayrıca { $accounts } hesaplarını oturum kapalı olarak ekler: bitince oturum açın.

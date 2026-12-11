@@ -3,7 +3,7 @@
 settings-backup = Varmuuskopio
 settings-backup-title = Varmuuskopioi asetukset
 # Shown under the buttons until one is used.
-settings-backup-detail = Asetukset, allekirjoitukset, osoitteet, tunnisteiden värit, pikanäppäimet ja pyyhkäisytoiminnot yhdessä tiedostossa. Kirjautumiset ja viestit jäävät pois. Tiedostoa ei salata.
+settings-backup-detail = Asetukset, tilit, allekirjoitukset, osoitteet, tunnisteiden värit, pikanäppäimet ja pyyhkäisytoiminnot yhdessä tiedostossa. Salasanat, kirjautumiset ja viestit jäävät pois. Tiedostoa ei salata.
 settings-backup-export = Vie…
 settings-backup-import = Tuo…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Sitä ei voitu avata: { $error }
 settings-backup-not-read = Sitä ei voitu lukea: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Tuotu tiedostosta ”{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Kirjaudu sivupalkista tileille { $accounts }.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -45,3 +48,6 @@ settings-backup-replace-missing =
         [one] Tämä tili ei ole tässä { -device }: { $accounts }. Lisää se ja tuo sitten uudelleen palauttaaksesi sen allekirjoitukset.
        *[other] Nämä tilit eivät ole tässä { -device }: { $accounts }. Lisää ne ja tuo sitten uudelleen palauttaaksesi niiden allekirjoitukset.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Se lisää myös tilit { $accounts } kirjautumatta: kirjaudu sisään, kun tuonti on valmis.

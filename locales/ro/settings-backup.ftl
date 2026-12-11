@@ -3,7 +3,7 @@
 settings-backup = Backup
 settings-backup-title = Fă backup setărilor
 # Shown under the buttons until one is used.
-settings-backup-detail = Preferințe, semnături, adrese, culorile etichetelor, scurtături și acțiuni de glisare, într-un singur fișier. Conectările și e-mailurile nu sunt incluse. Fișierul nu este criptat.
+settings-backup-detail = Preferințe, conturi, semnături, adrese, culorile etichetelor, scurtături și acțiuni de glisare, într-un singur fișier. Parolele, conectările și e-mailurile nu sunt incluse. Fișierul nu este criptat.
 settings-backup-export = Exportă…
 settings-backup-import = Importă…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Nu a putut fi deschis: { $error }
 settings-backup-not-read = Nu a putut fi citit: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Importat din „{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Conectați-vă la { $accounts } din bara laterală.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -47,3 +50,6 @@ settings-backup-replace-missing =
         [few] { $accounts } nu sunt pe acest { -device }: adăugați-le, apoi importați din nou pentru a le recupera semnăturile.
        *[other] { $accounts } nu sunt pe acest { -device }: adăugați-le, apoi importați din nou pentru a le recupera semnăturile.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Adaugă și { $accounts }, deconectat: conectați-vă după ce se termină.
