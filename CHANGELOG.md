@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **A window that lost its graphics card on Linux no longer freezes.** After a driver reset, say after hours in the background, Nimbra tried to get the graphics card back on every frame, waiting each time, so the window took no clicks or keys and never drew again. It now tries again after a second, then less often, and the log says when the card was lost or recovered. Thanks, [ju-li](https://github.com/ju-li), for the report.
 - **The window fits half the screen.** Nimbra's window could not be made narrower than 1120 points, so tiled to half of a 1920-wide screen (GNOME's tiling, a tiling extension, split view) it ran past the middle and its right side was cut off. It now goes down to 900: in a narrow window the list gives way first, so the reading pane keeps all its buttons, and it is back to the width you gave it when the window is wider again. Thanks, [CptWonderful](https://github.com/CptWonderful), for the report.
 - **Emails are no longer black on Linux with an NVIDIA graphics card.** With NVIDIA's driver, as under XWayland on GNOME, an email in its original formatting showed as a black box. It now shows. Thanks, [CptWonderful](https://github.com/CptWonderful), for the report.
 - **Pictures in a signature keep their size in a new message.** A signature's picture with a width and height, such as a 24 px icon drawn from a larger image so it stays sharp, showed at the image's full size under what you write. It now shows at the size the message is sent with. Thanks, [rebdeg](https://github.com/rebdeg), for the report.
