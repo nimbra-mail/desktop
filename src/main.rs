@@ -604,6 +604,13 @@ fn dock_menu() -> Vec<gpui::MenuItem> {
 }
 
 fn main() {
+    // WebKitGTK's DMABUF renderer draws the reader black on some setups (NVIDIA's driver,
+    // an XWayland window). Its older renderer draws everywhere. One set by the user stays.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: first thing in main, before any other thread exists.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     logging::install();
     // A second launch brings the running Nimbra forward instead (Windows; a Mac never
     // starts a second copy).

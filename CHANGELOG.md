@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Emails are no longer black on Linux with an NVIDIA graphics card.** With NVIDIA's driver, as under XWayland on GNOME, an email in its original formatting showed as a black box. It now shows. Thanks, [CptWonderful](https://github.com/CptWonderful), for the report.
 - **Pictures in a signature keep their size in a new message.** A signature's picture with a width and height, such as a 24 px icon drawn from a larger image so it stays sharp, showed at the image's full size under what you write. It now shows at the size the message is sent with. Thanks, [rebdeg](https://github.com/rebdeg), for the report.
 - **The card for a new account's first load is all in your language.** For an account that is not Gmail or Outlook, Gmail added with an app password included, it read "your mail" in English inside the translated words. It now reads "Loading your mail for the first time…" in each language. Thanks, [temp](https://github.com/temp), for the report.
 - **No more Inbox zero flash on Unread.** Moving between mailboxes with Unread on showed "Inbox zero." for a moment while the mailbox was checked, though it had mail, all of it read. It now shows "Nothing unread" from the start.
