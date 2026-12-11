@@ -53,9 +53,15 @@ pushed until the notarized disk image exists, so a failed run leaves nothing hal
    signs, notarizes and staples it too, and checks both with Gatekeeper. The window's layout is in
    `scripts/dmg-settings.py`, written by [dmgbuild](https://dmgbuild.readthedocs.io), which the script installs once
    into its own Python environment in `~/.cache/nimbra`.
+   **Intel Macs** get the same, built for `x86_64-apple-darwin` (`NIMBRA_MAC_TARGET`, with rustup's toolchain, since
+   Homebrew's Rust builds only for this Mac): `Nimbra-Intel-<version>.dmg` and its own update feed,
+   `latest-intel.json`. The Intel build reads that feed straight from the newest release, and under Rosetta (on an
+   Apple silicon Mac) the main one instead (`src/update.rs`). It is not on Homebrew. `--skip-intel` leaves it out of
+   a release.
 6. **Commit and tag.** Commits `chore(release): <version>`, tags `v<version>`, and pushes both.
-7. **GitHub Release.** Publishes `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`, and
-   `SHA256SUMS.txt`, with the changelog section as the notes.
+7. **GitHub Release.** Publishes `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`,
+   `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
+   the changelog section as the notes.
 8. **Homebrew.** Sets the new version and the DMG's SHA-256 in `Casks/nimbra.rb` of
    [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap), commits `chore: nimbra <version>` and
    pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new version. An alpha or beta is left

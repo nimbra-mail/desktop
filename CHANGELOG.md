@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Nimbra for Intel Macs.** Each release now has a version for Macs with an Intel processor, on the downloads page beside the Mac download. It updates itself like the main one, and if it finds itself on an Apple silicon Mac it moves to the main version. It is built for Intel Macs and tested by people who use them. Thanks, [MbarkT3STO](https://github.com/MbarkT3STO), for the suggestion.
+
 ## [0.1.54] - 2026-12-11
 
 ### New
