@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds Nimbra for Linux and packs it two ways, in dist/:
+# Builds Nimbra for Linux and packs it three ways, in dist/:
 #
 #   nimbra-<version>-linux-<arch>.tar.gz   the binary, desktop file, metainfo and icons, with
 #                                          install.sh (into ~/.local, no root) and uninstall.sh
 #   nimbra_<version>_<debarch>.deb         the same, installed into /usr (Ubuntu 24.04)
+#   nimbra-<version>-1.<arch>.rpm          the same, installed into /usr (Fedora, openSUSE)
 #
 # A release build carries the Google and Microsoft sign-in clients and the usage counts'
 # key, as the Mac one does (scripts/bundle-macos.sh): from the environment (CI passes the
@@ -11,7 +12,7 @@
 # in-app updater on Linux: updates come with the package.
 #
 # NIMBRA_BINARY=<path> packs that binary and skips the build. CARGO_TARGET_DIR is honoured.
-# Needs dpkg-deb for the .deb (it is skipped without it).
+# Needs dpkg-deb for the .deb and rpmbuild for the .rpm (each is skipped without its tool).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -146,10 +147,7 @@ tar -C "$scratch" --owner=0 --group=0 --numeric-owner -czf "$tarball" "$name"
 echo "$tarball"
 
 # The .deb.
-if ! command -v dpkg-deb >/dev/null; then
-  echo "dpkg-deb not found: no .deb" >&2
-  exit 0
-fi
+pack_deb() {
 debarch="$(dpkg --print-architecture)"
 root="$scratch/deb"
 lay_out "$root/usr"
@@ -192,3 +190,61 @@ EOF
 deb="$DIST/nimbra_${VERSION}_${debarch}.deb"
 dpkg-deb --build --root-owner-group -Zxz "$root" "$deb" >/dev/null
 echo "$deb"
+}
+
+# The .rpm: the same files in /usr, with no package source yet, so it updates by hand like
+# the tarball (src/update_linux.rs offers updates only to the .deb's Nimbra). rpmbuild reads
+# the libraries the binary links from the binary itself (libwebkit2gtk-4.1.so.0()(64bit) and
+# so on), so the one package installs on Fedora and openSUSE alike, whatever each names its
+# packages. Vulkan and fontconfig are opened at run time, so they are named here.
+pack_rpm() {
+local top="$scratch/rpmbuild" tree="$scratch/rpm"
+lay_out "$tree/usr"
+install -Dm644 LICENSE "$tree/usr/share/licenses/nimbra/LICENSE"
+mkdir -p "$top"
+cat >"$top/nimbra.spec" <<EOF
+Name: nimbra
+Version: $VERSION
+Release: 1
+Summary: A calm, fast email client
+License: MIT
+URL: https://nimbra.me
+Requires: libvulkan.so.1()(64bit)
+Requires: libfontconfig.so.1()(64bit)
+# Packed from a binary already built and stripped: no debug package, no build-id links,
+# and none of the distribution's post-install steps.
+%global debug_package %{nil}
+%global _build_id_links none
+%global __spec_install_post %{nil}
+
+%description
+A native email client written in Rust and drawn on the GPU. Every action is one key, your
+mail stays on your computer, and there is nothing in it you did not ask for. Gmail,
+Microsoft and any IMAP account, split inbox, snooze and reminders.
+
+%install
+cp -a "$tree/." "%{buildroot}/"
+
+%files
+%license /usr/share/licenses/nimbra/LICENSE
+/usr/bin/nimbra
+/usr/share/applications/$APP_ID.desktop
+/usr/share/metainfo/$APP_ID.metainfo.xml
+/usr/share/icons/hicolor/*/apps/$APP_ID.png
+EOF
+rpmbuild -bb --quiet --target "$ARCH" --define "_topdir $top" "$top/nimbra.spec" >/dev/null
+local rpm="$DIST/nimbra-$VERSION-1.$ARCH.rpm"
+mv "$top/RPMS/$ARCH/nimbra-$VERSION-1.$ARCH.rpm" "$rpm"
+echo "$rpm"
+}
+
+if command -v dpkg-deb >/dev/null; then
+  pack_deb
+else
+  echo "dpkg-deb not found: no .deb" >&2
+fi
+if command -v rpmbuild >/dev/null; then
+  pack_rpm
+else
+  echo "rpmbuild not found: no .rpm" >&2
+fi

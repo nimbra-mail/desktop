@@ -10,7 +10,7 @@
 #   2. CHANGELOG.md: uses its section for <version>, or turns its Unreleased section into
 #      one, or drafts one from the commits since
 #      the last release (feat → New, fix/perf → Fixed) for you to review
-#   3. sets the version in Cargo.toml and Cargo.lock
+#   3. sets the version in Cargo.toml and Cargo.lock, and adds it to the Linux metainfo
 #   4. builds Nimbra.app, signs it for distribution, notarizes and staples it
 #   5. packs Nimbra-<version>.dmg, signs, notarizes and staples that too
 #   6. commits "chore(release): <version>", tags v<version>, pushes both
@@ -147,9 +147,10 @@ sed 's/^/  /' dist/notes.md
 say "Version $VERSION"
 # Until the release commit, any stop (or a dry run) puts the version back.
 RESTORE=1
+METAINFO=linux/com.riangle.nimbra.metainfo.xml
 restore_version() {
   if [ "$RESTORE" = 1 ]; then
-    git checkout --quiet -- Cargo.toml Cargo.lock
+    git checkout --quiet -- Cargo.toml Cargo.lock "$METAINFO"
     echo "Cargo.toml is back at $CURRENT." >&2
   fi
 }
@@ -160,6 +161,20 @@ text = open("Cargo.toml").read()
 open("Cargo.toml", "w").write(re.sub(r'(?m)^version = "[^"]*"', f'version = "{sys.argv[1]}"', text, count=1))
 PY
 cargo metadata --offline --format-version 1 >/dev/null
+# The release in the AppStream entry, newest first: software centers and Flathub show it.
+python3 - "$VERSION" "$TAG" "$METAINFO" <<'PY'
+import datetime, sys
+version, tag, path = sys.argv[1:4]
+text = open(path).read()
+if f'<release version="{version}"' not in text:
+    entry = (
+        f'    <release version="{version}" date="{datetime.date.today().isoformat()}">\n'
+        f'      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/{tag}</url>\n'
+        f'    </release>\n'
+    )
+    assert "  <releases>\n" in text, "no <releases> in " + path
+    open(path, "w").write(text.replace("  <releases>\n", "  <releases>\n" + entry, 1))
+PY
 
 # 4. The app.
 say "Building, signing and notarizing Nimbra.app"
@@ -205,7 +220,7 @@ fi
 # 6. Commit, tag, push.
 say "Committing and tagging $TAG"
 RESTORE=0
-git add Cargo.toml Cargo.lock CHANGELOG.md
+git add Cargo.toml Cargo.lock CHANGELOG.md "$METAINFO"
 # Nothing to commit when the version and its changelog were already in main (a first
 # release that keeps Cargo.toml's version): the tag then goes on main as it is.
 if ! git diff --cached --quiet; then

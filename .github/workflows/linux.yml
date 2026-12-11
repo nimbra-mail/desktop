@@ -1,13 +1,14 @@
 name: Linux
 
 # A Linux build of the app, on Ubuntu 24.04 for x86_64 and arm64: built, tested, and packed
-# by scripts/bundle-linux.sh into a .deb and a tarball (with install.sh, for ~/.local),
-# uploaded as nimbra-linux-<arch>.
+# by scripts/bundle-linux.sh into a .deb, an .rpm and a tarball (with install.sh, for
+# ~/.local), uploaded as nimbra-linux-<arch>. `check-rpm` installs the .rpm on Fedora.
 #
-# On a release tag (vX.Y.Z), the `publish` job also attaches both packages for both
-# architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches the
-# signed index of the APT repository (scripts/apt-index.sh), which nimbra.me/apt serves from
-# the newest release: the .deb adds that source, so the system's updates bring new versions.
+# On a release tag (vX.Y.Z), the `publish` job also attaches the packages for both
+# architectures to that GitHub Release, adds them to its SHA256SUMS.txt, attaches Arch's
+# PKGBUILD (scripts/pkgbuild.sh) and the signed index of the APT repository
+# (scripts/apt-index.sh), which nimbra.me/apt serves from the newest release: the .deb adds
+# that source, so the system's updates bring new versions.
 # See docs/platforms.md.
 on:
   push:
@@ -54,7 +55,7 @@ jobs:
             libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
             libfontconfig-dev libfreetype-dev \
             libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
-            libdbus-1-dev libzstd-dev
+            libdbus-1-dev libzstd-dev rpm
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
@@ -87,7 +88,7 @@ jobs:
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, packed as is (no second build, no secrets here).
-      - name: Pack the .deb and the tarball
+      - name: Pack the .deb, the .rpm and the tarball
         run: scripts/bundle-linux.sh
         env:
           NIMBRA_BINARY: target/release/nimbra
@@ -109,11 +110,39 @@ jobs:
           path: |
             desktop/dist/nimbra-*-linux-*.tar.gz
             desktop/dist/nimbra_*.deb
+            desktop/dist/nimbra-*.rpm
           if-no-files-found: error
+
+  check-rpm:
+    name: Install the .rpm on Fedora (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: nimbra-linux-${{ matrix.arch }}
+          path: packages
+      # Its dependencies are the libraries the binary links: every one must resolve.
+      - name: Install and check
+        run: |
+          set -euo pipefail
+          dnf install -y ./packages/nimbra-*.rpm
+          test -x /usr/bin/nimbra
+          if ldd /usr/bin/nimbra | grep 'not found'; then exit 1; fi
+          dnf remove -y nimbra
 
   publish:
     name: Publish the Linux release
-    needs: build
+    needs: [build, check-rpm]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -149,6 +178,8 @@ jobs:
             "nimbra-$version-linux-aarch64.tar.gz"
             "nimbra_${version}_amd64.deb"
             "nimbra_${version}_arm64.deb"
+            "nimbra-${version}-1.x86_64.rpm"
+            "nimbra-${version}-1.aarch64.rpm"
           )
           for file in "${files[@]}"; do
             test -f "packages/$file" || { echo "No $file"; ls packages; exit 1; }
@@ -162,6 +193,10 @@ jobs:
           mv sums/kept.txt sums/SHA256SUMS.txt
           (cd packages && gh release upload "$TAG" "${files[@]}" ../sums/SHA256SUMS.txt \
             -R "$GITHUB_REPOSITORY" --clobber)
+          # Arch's PKGBUILD (nimbra-bin), checking the tarballs by their SHA-256s: on Arch,
+          # `makepkg -si` with it installs this version.
+          desktop/scripts/pkgbuild.sh "$version" packages > PKGBUILD
+          gh release upload "$TAG" PKGBUILD -R "$GITHUB_REPOSITORY" --clobber
       # Last, once the packages are there: the website serves the newest release that has
       # the index, so it never points at a .deb not yet uploaded.
       - name: Sign and attach the APT repository index

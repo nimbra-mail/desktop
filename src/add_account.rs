@@ -2119,6 +2119,8 @@ fn provider_card(
                 .flex()
                 .flex_col()
                 .gap(dp(3.))
+                // Left aligned wherever the cards sit: the welcome screen centers its text.
+                .text_left()
                 .child(
                     div()
                         .text_size(dp(14.5))

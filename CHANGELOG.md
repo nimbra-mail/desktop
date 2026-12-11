@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+### New
+- **Nimbra for Fedora, openSUSE and Arch.** Each release now has an .rpm for Fedora 40 or later and openSUSE Tumbleweed (`sudo dnf install ./nimbra-*.rpm`, or `zypper install` on openSUSE), and a PKGBUILD for Arch, Manjaro and EndeavourOS (`makepkg -si`). Both are for x86_64 and ARM. They don't update by themselves yet: install the next version the same way.
+
 ### Fixed
 - **No more Inbox zero flash on Unread.** Moving between mailboxes with Unread on showed "Inbox zero." for a moment while the mailbox was checked, though it had mail, all of it read. It now shows "Nothing unread" from the start.
+- **The welcome screen's account cards read from the left.** Google, Microsoft and Another address, and the line under each, were centred between the logo and the arrow. They now line up beside the logo, as they do in Settings.
 
 ## [0.1.53] - 2026-12-11
 

@@ -83,8 +83,10 @@ New mail arrives at once where the server supports it (IMAP IDLE, JMAP push), an
 - **Mac** (macOS 13+): [`Nimbra.dmg`](https://nimbra.me/download), or `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 and 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 and arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` on openSUSE)
+- **Arch, Manjaro, EndeavourOS:** download the release's `PKGBUILD`, then `makepkg -si`
 
-Nimbra updates itself on all three. It is in alpha: expect rough edges. [Connecting your mail](docs/accounts.md) covers Gmail, Microsoft, IMAP and JMAP, [CHANGELOG.md](CHANGELOG.md) has what's new, and [Developing Nimbra](docs/development.md) has how to build it yourself.
+Nimbra updates itself on the Mac and Windows, and through apt on Ubuntu and Debian; the .rpm and the PKGBUILD update by hand for now. It is in alpha: expect rough edges. [Connecting your mail](docs/accounts.md) covers Gmail, Microsoft, IMAP and JMAP, [CHANGELOG.md](CHANGELOG.md) has what's new, and [Developing Nimbra](docs/development.md) has how to build it yourself.
 
 ## Keys
 
