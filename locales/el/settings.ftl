@@ -439,3 +439,20 @@ settings-source-google-detail = Το ίδιο εικονίδιο όπως το �
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Εικόνα
 settings-signature-image-alt = Εικόνα: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Επεξεργασία λογαριασμού
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Όνομα
+settings-account-nickname-detail = Εμφανίζεται στην πλαϊνή στήλη αντί για τη διεύθυνση. Δεν αποστέλλεται ποτέ.
+settings-account-color = Χρώμα
+settings-account-color-detail = Χρωματίζει την επιλογή στην πλαϊνή στήλη όσο εμφανίζεται αυτός ο λογαριασμός.
+# The group title above signing in again.
+settings-account-sign-in = Σύνδεση
+settings-account-change-servers = Αλλαγή διακομιστών
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Εισερχόμενα { $incoming }, εξερχόμενα { $outgoing }. Αλλάξτε τους ή τον κωδικό: το Nimbra τους ελέγχει πριν τους κρατήσει.
+settings-account-token-detail = Συνδέεται με διακριτικό API από το Fastmail. Δημιουργήστε νέο αν το παλιό σταμάτησε να λειτουργεί.
+settings-account-password-detail = Συνδέεται με τον κωδικό του ή ένα κλειδί API.
+settings-account-sign-in-microsoft = Συνδέεται με τη Microsoft, στο πρόγραμμα περιήγησης.
+settings-account-sign-in-google = Συνδέεται με τη Google, στο πρόγραμμα περιήγησης.

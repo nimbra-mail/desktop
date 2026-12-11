@@ -439,3 +439,20 @@ settings-source-google-detail = Det samme ikonet slik Google lagrer det, for net
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Bilde
 settings-signature-image-alt = Bilde: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Rediger konto
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Navn
+settings-account-nickname-detail = Vises i sidepanelet i stedet for adressen. Sendes aldri.
+settings-account-color = Farge
+settings-account-color-detail = Farger det valgte i sidepanelet mens denne kontoen vises.
+# The group title above signing in again.
+settings-account-sign-in = Pålogging
+settings-account-change-servers = Endre tjenere
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Innkommende { $incoming }, utgående { $outgoing }. Endre dem eller passordet: Nimbra sjekker dem før de lagres.
+settings-account-token-detail = Logger på med et API-token fra Fastmail. Lag et nytt hvis det gamle sluttet å virke.
+settings-account-password-detail = Logger på med passordet sitt eller en API-nøkkel.
+settings-account-sign-in-microsoft = Logger på med Microsoft i nettleseren din.
+settings-account-sign-in-google = Logger på med Google i nettleseren din.

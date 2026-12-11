@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Name, color and sign in again for each account.** The new pencil beside an account in Settings › Accounts opens its page. Give the account a name to show in the sidebar instead of its address, and a color: while that account is shown, what is selected in the sidebar takes its color. Sign in again from there with Google or Microsoft, change an account's servers or password, or make a new Fastmail token.
 - **Larger interface sizes: 150% and 175%.** Settings › Appearance › Interface size (and ⌥⌘+) now goes past 125%, on a screen with room for the window at that size: a laptop's screen offers up to 110% or 125%, a large monitor 150% or 175%. Move the window to a smaller screen and it draws at the largest size that fits there, then back to yours on a larger one.
 
 ### Fixed

@@ -457,3 +457,20 @@ settings-source-google-detail = Та сама іконка в тому вигл�
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Зображення
 settings-signature-image-alt = Зображення: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Змінити обліковий запис
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Назва
+settings-account-nickname-detail = Показується на бічній панелі замість адреси. Ніколи не надсилається.
+settings-account-color = Колір
+settings-account-color-detail = Забарвлює виділення на бічній панелі, поки показано цей обліковий запис.
+# The group title above signing in again.
+settings-account-sign-in = Вхід
+settings-account-change-servers = Змінити сервери
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Вхідний { $incoming }, вихідний { $outgoing }. Змініть їх або пароль: Nimbra перевірить їх перед збереженням.
+settings-account-token-detail = Входить з API-токеном Fastmail. Створіть новий, якщо старий перестав працювати.
+settings-account-password-detail = Входить з паролем або ключем API.
+settings-account-sign-in-microsoft = Входить через Microsoft у браузері.
+settings-account-sign-in-google = Входить через Google у браузері.

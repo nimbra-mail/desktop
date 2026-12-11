@@ -203,8 +203,8 @@ impl Nimbra {
         self.open_account_form(None, true, cx);
     }
 
-    /// Opens the form for a JMAP account's new API token in the Settings window's
-    /// Accounts section.
+    /// Opens the form for an existing account in the Settings window's Accounts section:
+    /// a JMAP account's new API token, or an account's servers and password.
     pub(super) fn open_token_form_in_settings(&mut self, account: String, cx: &mut Context<Self>) {
         self.open_account_form(Some(account), true, cx);
     }
@@ -876,6 +876,8 @@ impl Nimbra {
             }
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
+                    nickname: String::new(),
+                    color: None,
                     id: id.clone(),
                     email: email.clone(),
                     name: String::new(),
@@ -1025,6 +1027,8 @@ impl Nimbra {
             }
             None => {
                 let account = AccountRef {
+                    nickname: String::new(),
+                    color: None,
                     id: id.clone(),
                     email,
                     name: String::new(),
@@ -3413,6 +3417,8 @@ mod tests {
     #[test]
     fn an_address_already_here_is_refused_however_it_signs_in() {
         let account = |id: &str, email: &str, servers: Option<Servers>| AccountRef {
+            nickname: String::new(),
+            color: None,
             id: id.into(),
             email: email.into(),
             name: String::new(),

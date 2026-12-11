@@ -742,6 +742,20 @@ impl Nimbra {
         floating: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // One account shown: what is selected takes its colour, if it has one. All inboxes
+        // keeps the app's own.
+        let tinted = if self.mailbox.is_every() {
+            *t
+        } else {
+            t.with_account_color(
+                self.settings
+                    .accounts
+                    .iter()
+                    .find(|a| a.id == self.account_id)
+                    .and_then(|a| a.color.as_deref()),
+            )
+        };
+        let t = &tinted;
         let cursor = (self.pane == Pane::Sidebar)
             .then(|| {
                 let rows = self.sidebar_now().rows();
@@ -800,8 +814,9 @@ impl Nimbra {
                     // Not under every account's mailboxes: All inboxes is the one highlighted then.
                     let shown = account.id == self.account_id && !self.mailbox.is_every();
                     let id = account.id.clone();
-                    let initial = account
-                        .email
+                    // Its nickname, if it has one, else its address.
+                    let shown_name = account.shown_name().to_string();
+                    let initial = shown_name
                         .chars()
                         .next()
                         .map(|c| c.to_uppercase().to_string())
@@ -838,7 +853,7 @@ impl Nimbra {
                                 .whitespace_nowrap()
                                 .text_color(if shown { t.text } else { t.text2 })
                                 .child(fit(
-                                    &account.email,
+                                    &shown_name,
                                     label_room(self.side_w(), count.as_deref(), cx),
                                     cx,
                                 )),
@@ -865,9 +880,11 @@ impl Nimbra {
                             account.email.clone(),
                             self.photos.get(&account.id).cloned(),
                         );
-                        let (initial, count) = (initial.clone(), count.clone());
+                        let (initial, count, name) =
+                            (initial.clone(), count.clone(), shown_name.clone());
+                        let color = account.color.clone();
                         std::rc::Rc::new(move || {
-                            let t = Theme::of(dark);
+                            let t = Theme::of(dark).with_account_color(color.as_deref());
                             div()
                                 .flex()
                                 .flex_none()
@@ -888,7 +905,7 @@ impl Nimbra {
                                         .min_w(dp(0.))
                                         .truncate()
                                         .text_color(if shown { t.text } else { t.text2 })
-                                        .child(email.clone()),
+                                        .child(name.clone()),
                                 )
                                 .children(
                                     count

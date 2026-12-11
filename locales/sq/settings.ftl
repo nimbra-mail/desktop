@@ -442,3 +442,20 @@ settings-source-google-detail = E njëjta ikonë siç e mban Google, për faqet 
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Imazh
 settings-signature-image-alt = Imazh: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Ndrysho llogarinë
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Emri
+settings-account-nickname-detail = Shfaqet në shiritin anësor në vend të adresës. Nuk dërgohet kurrë.
+settings-account-color = Ngjyra
+settings-account-color-detail = Ngjyros përzgjedhjen në shiritin anësor sa kohë shfaqet kjo llogari.
+# The group title above signing in again.
+settings-account-sign-in = Hyrja
+settings-account-change-servers = Ndrysho serverat
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Hyrës { $incoming }, dalës { $outgoing }. Ndryshojini ose ndryshoni fjalëkalimin: Nimbra i kontrollon para se t’i ruajë.
+settings-account-token-detail = Hyn me një token API nga Fastmail. Krijoni një të ri nëse i vjetri nuk punon më.
+settings-account-password-detail = Hyn me fjalëkalimin e saj ose një çelës API.
+settings-account-sign-in-microsoft = Hyn me Microsoft, në shfletuesin tuaj.
+settings-account-sign-in-google = Hyn me Google, në shfletuesin tuaj.

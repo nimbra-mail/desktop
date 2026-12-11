@@ -432,3 +432,20 @@ settings-source-google-detail = 앱의 접근을 막는 웹 사이트를 위해 
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = 이미지
 settings-signature-image-alt = 이미지: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = 계정 편집
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = 이름
+settings-account-nickname-detail = 사이드바에 주소 대신 표시됩니다. 보내지지 않습니다.
+settings-account-color = 색상
+settings-account-color-detail = 이 계정을 보는 동안 사이드바의 선택 항목을 이 색으로 표시합니다.
+# The group title above signing in again.
+settings-account-sign-in = 로그인
+settings-account-change-servers = 서버 변경
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = 수신 { $incoming }, 발신 { $outgoing }. 서버나 암호를 바꾸면 Nimbra가 확인한 뒤 저장합니다.
+settings-account-token-detail = Fastmail API 토큰으로 로그인합니다. 기존 토큰이 작동하지 않으면 새로 만드세요.
+settings-account-password-detail = 암호 또는 API 키로 로그인합니다.
+settings-account-sign-in-microsoft = 브라우저에서 Microsoft로 로그인합니다.
+settings-account-sign-in-google = 브라우저에서 Google로 로그인합니다.

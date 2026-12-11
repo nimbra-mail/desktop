@@ -491,3 +491,20 @@ settings-source-google-detail = Stejná ikona, jakou si ukládá Google, pro web
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Obrázek
 settings-signature-image-alt = Obrázek: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Upravit účet
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Název
+settings-account-nickname-detail = Zobrazuje se v postranním panelu místo adresy. Nikdy se neodesílá.
+settings-account-color = Barva
+settings-account-color-detail = Obarví výběr v postranním panelu, když je zobrazen tento účet.
+# The group title above signing in again.
+settings-account-sign-in = Přihlášení
+settings-account-change-servers = Změnit servery
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Příchozí { $incoming }, odchozí { $outgoing }. Změň je nebo heslo: Nimbra je před uložením ověří.
+settings-account-token-detail = Přihlašuje se tokenem API z Fastmailu. Vytvoř nový, pokud starý přestal fungovat.
+settings-account-password-detail = Přihlašuje se svým heslem nebo klíčem API.
+settings-account-sign-in-microsoft = Přihlašuje se přes Microsoft v prohlížeči.
+settings-account-sign-in-google = Přihlašuje se přes Google v prohlížeči.

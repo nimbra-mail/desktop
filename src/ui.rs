@@ -92,6 +92,51 @@ pub fn set_zoom_to_fit(wanted: f32, cx: &gpui::App) {
     set_zoom(zoom_that_fits(wanted, room));
 }
 
+/// A colour to pick: none first (a dashed ring: the app's own, or a label's automatic
+/// one), then each of `label_colors::PALETTE`, the one `picked` ringed. They wrap onto
+/// another line where the row is too narrow. `on_pick(color)` makes each one's click.
+pub fn color_swatches(
+    t: &crate::theme::Theme,
+    id: &'static str,
+    picked: Option<&str>,
+    mut on_pick: impl FnMut(
+        Option<&'static str>,
+    )
+        -> Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>,
+) -> Div {
+    let colors = std::iter::once(None).chain(
+        nimbra_core::label_colors::PALETTE
+            .iter()
+            .map(|(_, color)| Some(*color)),
+    );
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(dp(6.))
+        .children(colors.enumerate().map(|(n, color)| {
+            let selected = picked == color;
+            let dot = div().size(dp(20.)).rounded_full();
+            let dot = match color {
+                // As it is, also in Mono: it is the colour Gmail shows.
+                Some(color) => dot.when_some(crate::theme::hex_color(color), |d, c| d.bg(c)),
+                None => dot.border_1().border_dashed().border_color(t.text3),
+            };
+            let click = on_pick(color);
+            div()
+                .id((id, n))
+                .size(dp(26.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .cursor_pointer()
+                .when(selected, |d| d.border_1().border_color(t.text))
+                .child(dot)
+                .on_click(move |event, window, cx| click(event, window, cx))
+        }))
+}
+
 /// A size in design points: `n` points at 100%, scaled with the interface zoom.
 pub fn dp(n: f32) -> Rems {
     rems(n / 16.)

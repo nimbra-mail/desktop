@@ -439,3 +439,20 @@ settings-source-google-detail = Sama kuvake, jonka Google säilyttää, sivustoi
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Kuva
 settings-signature-image-alt = Kuva: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Muokkaa tiliä
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Nimi
+settings-account-nickname-detail = Näkyy sivupalkissa osoitteen sijaan. Ei lähde koskaan viestien mukana.
+settings-account-color = Väri
+settings-account-color-detail = Värittää sivupalkin valinnan, kun tämä tili on näkyvissä.
+# The group title above signing in again.
+settings-account-sign-in = Kirjautuminen
+settings-account-change-servers = Vaihda palvelimet
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Saapuva { $incoming }, lähtevä { $outgoing }. Vaihda ne tai salasana: Nimbra tarkistaa ne ennen tallentamista.
+settings-account-token-detail = Kirjautuu Fastmailin API-tunnuksella. Luo uusi, jos vanha lakkasi toimimasta.
+settings-account-password-detail = Kirjautuu salasanallaan tai API-avaimella.
+settings-account-sign-in-microsoft = Kirjautuu Microsoftilla selaimessasi.
+settings-account-sign-in-google = Kirjautuu Googlella selaimessasi.
