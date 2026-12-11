@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Stern
 shortcuts-action-snooze = Zurückstellen
 shortcuts-action-move-to = Verschieben nach
 shortcuts-action-trash = In den Papierkorb
+shortcuts-action-report-spam = Als Spam melden
 shortcuts-action-undo = Rückgängig
 shortcuts-action-pick-thread = Geöffnete Konversation auswählen
 shortcuts-action-pick-down = Auch die nächste auswählen

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Hvězdička
 shortcuts-action-snooze = Odložit
 shortcuts-action-move-to = Přesunout do
 shortcuts-action-trash = Přesunout do koše
+shortcuts-action-report-spam = Nahlásit spam
 shortcuts-action-undo = Zpět
 shortcuts-action-pick-thread = Vybrat otevřenou konverzaci
 shortcuts-action-pick-down = Vybrat i následující

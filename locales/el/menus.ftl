@@ -53,6 +53,7 @@ menu-message-star = Αστέρι
 menu-message-snooze = Αναβολή…
 menu-message-move-to = Μετακίνηση σε…
 menu-message-move-to-trash = Μετακίνηση στον Κάδο
+menu-message-report-spam = Αναφορά ως ανεπιθύμητου
 menu-message-undo = Αναίρεση
 
 # The system's Window menu: macOS adds its list of windows to it.

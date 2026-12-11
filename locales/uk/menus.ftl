@@ -53,6 +53,7 @@ menu-message-star = Позначити зірочкою
 menu-message-snooze = Відкласти…
 menu-message-move-to = Перемістити…
 menu-message-move-to-trash = Перемістити в кошик
+menu-message-report-spam = Позначити як спам
 menu-message-undo = Скасувати
 
 # The system's Window menu: macOS adds its list of windows to it.

@@ -53,6 +53,7 @@ menu-message-star = スターを付ける
 menu-message-snooze = スヌーズ…
 menu-message-move-to = 移動…
 menu-message-move-to-trash = ゴミ箱に入れる
+menu-message-report-spam = 迷惑メールとして報告
 menu-message-undo = 取り消す
 
 # The system's Window menu: macOS adds its list of windows to it.

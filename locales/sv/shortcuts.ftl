@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Stjärnmärk
 shortcuts-action-snooze = Snooza
 shortcuts-action-move-to = Flytta till
 shortcuts-action-trash = Flytta till papperskorgen
+shortcuts-action-report-spam = Rapportera som skräppost
 shortcuts-action-undo = Ångra
 shortcuts-action-pick-thread = Markera den öppna konversationen
 shortcuts-action-pick-down = Markera även nästa

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Suivre
 shortcuts-action-snooze = Reporter
 shortcuts-action-move-to = Déplacer vers
 shortcuts-action-trash = Placer dans la corbeille
+shortcuts-action-report-spam = Signaler comme spam
 shortcuts-action-undo = Annuler
 shortcuts-action-pick-thread = Sélectionner la conversation ouverte
 shortcuts-action-pick-down = Sélectionner aussi la suivante

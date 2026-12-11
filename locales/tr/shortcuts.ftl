@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Yıldızla
 shortcuts-action-snooze = Ertele
 shortcuts-action-move-to = Taşı
 shortcuts-action-trash = Çöp kutusuna taşı
+shortcuts-action-report-spam = Spam bildir
 shortcuts-action-undo = Geri al
 shortcuts-action-pick-thread = Açık görüşmeyi seç
 shortcuts-action-pick-down = Sonrakini de seç

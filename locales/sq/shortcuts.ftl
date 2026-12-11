@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Yll
 shortcuts-action-snooze = Shtyj
 shortcuts-action-move-to = Zhvendos te
 shortcuts-action-trash = Hidh në kosh
+shortcuts-action-report-spam = Raporto si spam
 shortcuts-action-undo = Zhbëj
 shortcuts-action-pick-thread = Zgjidh bisedën e hapur
 shortcuts-action-pick-down = Zgjidh edhe tjetrën

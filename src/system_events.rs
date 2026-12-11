@@ -125,6 +125,8 @@ pub(super) struct MenuState {
     pub done: bool,
     /// The open or picked threads: read or unread, star, trash, snooze.
     pub targets: bool,
+    /// Report Spam: the targets, where it reports them (in Spam the key says Not spam).
+    pub spam: bool,
     pub undo: bool,
     /// Original formatting or the reader, for a message that has both.
     pub original: bool,
@@ -143,6 +145,7 @@ impl Nimbra {
             answer: open && !self.palette && self.compose.is_none(),
             done: targets && self.done_change().is_some(),
             targets,
+            spam: targets && self.spam_change() == Some(mail::Change::Spam),
             undo: !modal && self.can_undo(),
             original: open
                 && (self.original || self.mails.get(self.selected).is_some_and(|m| m.has_html())),

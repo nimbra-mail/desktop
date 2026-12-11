@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Позначити зірочкою
 shortcuts-action-snooze = Відкласти
 shortcuts-action-move-to = Перемістити
 shortcuts-action-trash = Перемістити в кошик
+shortcuts-action-report-spam = Позначити як спам
 shortcuts-action-undo = Скасувати
 shortcuts-action-pick-thread = Вибрати відкриту розмову
 shortcuts-action-pick-down = Вибрати також наступну

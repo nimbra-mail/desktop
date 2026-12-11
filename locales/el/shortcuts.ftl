@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Αστέρι
 shortcuts-action-snooze = Αναβολή
 shortcuts-action-move-to = Μετακίνηση σε
 shortcuts-action-trash = Μετακίνηση στον Κάδο
+shortcuts-action-report-spam = Αναφορά ως ανεπιθύμητου
 shortcuts-action-undo = Αναίρεση
 shortcuts-action-pick-thread = Επιλογή της ανοιχτής συζήτησης
 shortcuts-action-pick-down = Επιλογή και της επόμενης

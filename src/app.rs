@@ -176,6 +176,7 @@ actions!(
         ToggleStar,
         MarkUnread,
         Trash,
+        ReportSpam,
         Compose,
         Reply,
         ReplyAll,
@@ -223,6 +224,7 @@ actions!(
         MenuMarkUnread,
         MenuStar,
         MenuTrash,
+        MenuReportSpam,
         MenuSnooze,
         MenuMoveTo,
         MenuCommandPalette,
@@ -4047,6 +4049,11 @@ impl Nimbra {
                     this.trash(cx)
                 }
             }))
+            .on_action(cx.listener(|this, _: &ReportSpam, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.report_spam(cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
                     this.close_palette(cx);
@@ -4104,6 +4111,9 @@ impl Nimbra {
                     .on_action(cx.listener(|this, _: &MenuMoveTo, _, cx| {
                         this.open_palette(palette::PaletteMode::Move, cx)
                     }))
+            })
+            .when(enabled.spam, |d| {
+                d.on_action(cx.listener(|this, _: &MenuReportSpam, _, cx| this.report_spam(cx)))
             })
             .when(enabled.undo, |d| {
                 d.on_action(cx.listener(|this, _: &MenuUndo, _, cx| this.undo(cx)))

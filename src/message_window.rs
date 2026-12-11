@@ -734,6 +734,17 @@ impl Render for MessageWindow {
                     n.trash_thread(row, cx)
                 })
             }))
+            // !: Report spam, or Not spam for a thread already in Spam.
+            .on_action(cx.listener(|this, _: &ReportSpam, window, cx| {
+                let mail = this.mail(cx);
+                let Some(change) = this.owner.read(cx).spam_change_of(&mail) else {
+                    return;
+                };
+                this.act(window, cx, change, move |n, row, cx| {
+                    n.remove_thread(row, change, cx);
+                    true
+                })
+            }))
             // H, and Message › Snooze… in the menu bar, while this window is key.
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| this.snooze(window, cx)))
             // V: the Move to menu, under its button.

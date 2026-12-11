@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Пометить
 shortcuts-action-snooze = Отложить
 shortcuts-action-move-to = Переместить
 shortcuts-action-trash = Переместить в корзину
+shortcuts-action-report-spam = Сообщить о спаме
 shortcuts-action-undo = Отменить
 shortcuts-action-pick-thread = Выбрать открытую цепочку
 shortcuts-action-pick-down = Выбрать также следующую
