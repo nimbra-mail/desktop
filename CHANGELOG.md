@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.54] - 2026-12-11
 
 ### New
 - **Nimbra as an AppImage.** Each release now has an AppImage for x86_64 and ARM: one file that runs on most Linux desktops from 2022 on (glibc 2.35 or newer, so Ubuntu 22.04 and Debian 12 too), with WebKitGTK and GTK inside, so there is nothing to install first. Make it executable and open it. It updates itself, keeping its name and folder. Thanks, [ad-on-is](https://github.com/ad-on-is), for the suggestion.
