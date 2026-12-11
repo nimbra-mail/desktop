@@ -148,6 +148,18 @@ fn ranked(rows: Vec<PaletteRow>, query: &str) -> Vec<PaletteRow> {
     found.into_iter().map(|(_, row)| row).collect()
 }
 
+/// The key that moves to the recent place at `index` at once: 1 to 3, typed first in Move
+/// to. None when a place's name has that digit ("2026"): typed, it starts finding the
+/// place instead.
+fn quick_key(index: usize, places: &[PaletteRow]) -> SharedString {
+    let key = (index + 1).to_string();
+    if places.iter().any(|place| place.label.contains(&key)) {
+        SharedString::default()
+    } else {
+        key.into()
+    }
+}
+
 /// Puts `head` on the first of `rows`, and none on the others.
 fn headed(mut rows: Vec<PaletteRow>, head: SharedString) -> Vec<PaletteRow> {
     for (index, row) in rows.iter_mut().enumerate() {
@@ -410,6 +422,7 @@ impl Nimbra {
         let words = query.trim();
         let mut rows = Vec::new();
         if words.is_empty() {
+            let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             let recent: Vec<PaletteRow> = self
                 .recent_moves
                 .iter()
@@ -422,12 +435,11 @@ impl Nimbra {
                 .take(RECENT_MOVES)
                 .enumerate()
                 .map(|(index, mut row)| {
-                    row.key = (index + 1).to_string().into();
+                    row.key = quick_key(index, &all);
                     row
                 })
                 .collect();
             rows.extend(headed(recent, t!("palette-head-recent")));
-            let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             let head = if address.is_empty() {
                 t!("palette-head-move-to")
             } else {
@@ -734,7 +746,31 @@ fn split_path(
 
 #[cfg(test)]
 mod tests {
-    use super::{fuzzy, split_path};
+    use super::{PaletteRow, PaletteRun, fuzzy, quick_key, split_path};
+
+    fn place(name: &str) -> PaletteRow {
+        PaletteRow {
+            head: None,
+            icon: "folder",
+            label: name.to_string(),
+            path: 0,
+            lit: Vec::new(),
+            hint: String::new(),
+            key: Default::default(),
+            run: PaletteRun::MoveMode,
+        }
+    }
+
+    #[test]
+    fn a_recent_place_is_one_key_away_unless_a_name_has_that_digit() {
+        let plain = [place("Inbox"), place("Clients/Acme"), place("Travel")];
+        let keys: Vec<_> = (0..3).map(|i| quick_key(i, &plain)).collect();
+        assert_eq!(keys, ["1", "2", "3"]);
+        // Typing "2026" finds the folder: 2 is not a jump there, 1 and 3 still are.
+        let years = [place("Inbox"), place("2026"), place("Travel")];
+        let keys: Vec<_> = (0..3).map(|i| quick_key(i, &years)).collect();
+        assert_eq!(keys, ["1", "", "3"]);
+    }
 
     #[test]
     fn the_typed_letters_are_found_in_order_whatever_their_case() {

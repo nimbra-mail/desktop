@@ -9,6 +9,7 @@
 ### Fixed
 - **An account no longer says it is offline when it is not.** When a server kept refusing one change or message that waited for the connection, the account showed as offline for good, even though its mail kept coming in. After about a minute of tries the change is set aside and you are told it could not be made, and a message goes to Drafts so you can send it again. Settings › Diagnostics now says what is waiting to go out for each account and why it has not.
 - **Forwarding a newsletter keeps its layout.** A forwarded newsletter whose pictures were sized in decimals shifted right of centre, and its background colour was lost. It now goes centred, on its own background.
+- **Move to finds folders whose names start with a number.** Typing "2026" in Move to moved the mail at once to your second recent place on the 2, instead of finding the folder named 2026. A number now jumps to a recent place only when no folder or label name has that digit in it; otherwise it starts finding, like any letter. Thanks, El_Duderito, for the report.
 
 ## [0.1.51] - 2026-12-10
 
