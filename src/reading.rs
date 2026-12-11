@@ -264,13 +264,14 @@ fn clipped_note(
 
 /// Where a link goes, at the bottom left of the reader while the pointer is on it, as a
 /// browser shows it: the text of a link can say anything, its address cannot. The host
-/// stands out from the rest.
-pub(super) fn link_peek(t: &Theme, link: &str) -> Div {
+/// stands out from the rest. `bottom` is how far up it sits: over a reply docked under
+/// the conversation, never on it.
+pub(super) fn link_peek(t: &Theme, link: &str, bottom: f32) -> Div {
     let (before, host, after) = link_parts(link);
     div()
         .absolute()
         .left(dp(8.))
-        .bottom(dp(8.))
+        .bottom(dp(bottom))
         .max_w(gpui::relative(0.8))
         .flex()
         .overflow_hidden()
@@ -290,10 +291,14 @@ pub(super) fn link_peek(t: &Theme, link: &str) -> Div {
 
 /// `link_peek` for the link under the pointer in an email in its own formatting, noting
 /// where it is drawn, for the hole the email leaves there.
-pub(super) fn emails_link_peek(t: &Theme, views: &crate::mail_views::MailViews) -> Option<Div> {
+pub(super) fn emails_link_peek(
+    t: &Theme,
+    views: &crate::mail_views::MailViews,
+    bottom: f32,
+) -> Option<Div> {
     let drawn = views.peek.drawn.clone();
     Some(
-        link_peek(t, views.link()?).child(
+        link_peek(t, views.link()?, bottom).child(
             gpui::canvas(
                 // Moved: the hole follows at the next frame.
                 move |bounds, window, _| {
@@ -2186,11 +2191,12 @@ impl Nimbra {
                 )))
             })
             .children(self.menu_view(t, cx))
-            .children(
+            .children({
+                let bottom = self.link_peek_bottom();
                 self.peeked_link(&selectable.place)
-                    .map(|link| link_peek(t, link))
-                    .or_else(|| emails_link_peek(t, &self.mail_views)),
-            )
+                    .map(|link| link_peek(t, link, bottom))
+                    .or_else(|| emails_link_peek(t, &self.mail_views, bottom))
+            })
     }
 
     /// A conversation as the reader draws it, in the main window's reading pane and in a

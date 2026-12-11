@@ -769,8 +769,8 @@ impl Render for MessageWindow {
                 self.owner
                     .read(cx)
                     .peeked_link(&super::selection::Place::Window(self.key.clone()))
-                    .map(|link| super::reading::link_peek(&t, link))
-                    .or_else(|| super::reading::emails_link_peek(&t, &self.mail_views)),
+                    .map(|link| super::reading::link_peek(&t, link, 8.))
+                    .or_else(|| super::reading::emails_link_peek(&t, &self.mail_views, 8.)),
             )
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
                 if this.mail_views.pointer_moved(event.position) {

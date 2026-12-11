@@ -1493,6 +1493,20 @@ impl Nimbra {
         self.compose.as_ref().is_some_and(|c| c.docked) && self.dock_here()
     }
 
+    /// How far up the reading pane the link pill sits: 8 px over its bottom, or over a reply
+    /// docked there, so the pill never covers the composer's buttons and status.
+    pub(super) fn link_peek_bottom(&self) -> f32 {
+        let docked = self
+            .compose
+            .as_ref()
+            .filter(|_| self.compose_docked())
+            .zip(self.frame)
+            .map_or(0., |(composer, frame)| {
+                dock_height(composer.size.1, from_screen(frame.size.height))
+            });
+        docked + 8.
+    }
+
     /// The composer is a reply whose conversation is open in the main window's reading pane,
     /// where it can be docked.
     fn dock_here(&self) -> bool {
@@ -4709,11 +4723,17 @@ impl Nimbra {
                                         f32::from(bounds.origin.y),
                                     ));
                                     if let Some(editor) = &editor {
+                                        // In whole points, rounded inward: resizing leaves
+                                        // the space a fraction (the edge follows the
+                                        // mouse), and a native view rounded outward covers
+                                        // the line under it.
+                                        let top = f32::from(bounds.origin.y).ceil();
+                                        let bottom = f32::from(bounds.bottom()).floor();
                                         editor.set_bounds(
                                             f32::from(bounds.origin.x) + inset,
-                                            f32::from(bounds.origin.y),
+                                            top,
                                             f32::from(bounds.size.width) - 2. * inset,
-                                            f32::from(bounds.size.height),
+                                            (bottom - top).max(1.),
                                         );
                                     }
                                 },
@@ -5063,6 +5083,11 @@ impl Nimbra {
                                     .min_w(dp(0.))
                                     .pl(dp(4.))
                                     .text_color(t.text3)
+                                    // One line, cut with "…" where the buttons leave too
+                                    // little room (a longer language, a narrow composer).
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
                                     // What went wrong is in the callout above.
                                     .child(if composer.sending {
                                         t!("compose-status-sending")

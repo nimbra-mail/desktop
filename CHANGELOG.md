@@ -1,5 +1,12 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **The line under a reply you're writing stays on one line.** Where the composer was narrow or the words longer, as in some languages, "Drop files here to attach them." and the other notes beside the paperclip wrapped onto a second line. They now stay on one line and end in "…" when there is no room.
+- **A link's address no longer covers a reply under its conversation.** Pointing at a link in the email above a reply showed its address over the reply's buttons. It now shows just above the reply.
+- **The line above a reply's buttons stays whole while you resize it.** Dragging the top of a reply under its conversation could hide the line between what you write and the Send buttons.
+
 ## [0.1.52] - 2026-12-11
 
 ### New
