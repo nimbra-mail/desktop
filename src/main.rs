@@ -77,7 +77,7 @@ mod window_frame;
 // The engine, as it was before it moved to its own crate: `crate::mail` and the like.
 use nimbra_core::{
     blocking, contacts, discover, gmail, imap_mail, jmap, leaving, mail, mailto, microsoft, outbox,
-    rich, scheduled, sending, servers, settings, signature, smtp, store,
+    rich, scheduled, sending, servers, settings, signature, smtp, store, tls,
 };
 
 use std::borrow::Cow;
@@ -604,6 +604,13 @@ fn dock_menu() -> Vec<gpui::MenuItem> {
 }
 
 fn main() {
+    // WebKitGTK's DMABUF renderer draws the reader black on some setups (NVIDIA's driver,
+    // an XWayland window). Its older renderer draws everywhere. One set by the user stays.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: first thing in main, before any other thread exists.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     logging::install();
     // A second launch brings the running Nimbra forward instead (Windows; a Mac never
     // starts a second copy).
@@ -694,9 +701,10 @@ fn main() {
         apply_shortcuts(cx);
 
         // The interface zoom and colours, before anything is sized or drawn.
-        crate::ui::set_zoom(settings.zoom());
+        // The size picked, or the largest below it that fits the screen.
+        crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::theme::set_colors(settings.theme_colors);
-        const MIN_SIZE: (f32, f32) = (1120., 720.);
+        const MIN_SIZE: (f32, f32) = crate::ui::MIN_WINDOW;
         // Back where it was, on the same display, if that is still connected.
         let saved = window_frame::load().and_then(|saved| {
             let display = cx

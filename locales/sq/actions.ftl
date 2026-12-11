@@ -13,6 +13,8 @@ actions-menu-open-in-gmail = Hap në Gmail
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Po ngarkohet { $service } për herë të parë…
+# The same, for an account with no service name to show (IMAP, JMAP).
+actions-menu-first-sync-mail = Po ngarkohet posta për herë të parë…
 # Beside it: how many conversations were kept so far.
 actions-menu-first-sync-count =
     { $n ->

@@ -1190,7 +1190,8 @@ impl Render for SettingsWindow {
             .text_size(dp(13.))
             .line_height(dp(18.))
             .text_color(t.text)
-            // The sections.
+            // The sections: each at its height, the list scrolling where the window is too
+            // short for all of them (a large interface size).
             .child(
                 div()
                     .flex()
@@ -1198,54 +1199,74 @@ impl Render for SettingsWindow {
                     .flex_none()
                     .w(dp(210.))
                     .h_full()
-                    .px(dp(12.))
-                    .pt(dp(52.))
-                    .gap(dp(2.))
+                    .pt(dp(49.))
                     .bg(t.sidebar)
                     .border_r_1()
                     .border_color(t.border)
-                    .children(Tab::ALL.iter().enumerate().map(|(i, item)| {
-                        let item = *item;
-                        let on = item == tab;
+                    .child(
                         div()
-                            .id(("settings-tab", i))
+                            .id("settings-sections")
                             .flex()
-                            .items_center()
-                            .gap(dp(10.))
-                            .px(dp(10.))
-                            .h(dp(32.))
-                            .rounded(dp(8.))
-                            .cursor_pointer()
-                            .when(on, |d| d.bg(t.selected).font_weight(FontWeight::MEDIUM))
-                            // The section shown holds the sections' focus: ↑ and ↓ move it.
-                            .when(on, |d| {
-                                d.key_context("SettingsSidebar")
-                                    .track_focus(&sidebar_focus)
-                                    .relative()
-                                    .child(super::settings_keys::ring(&sidebar_focus, 8., &t))
-                            })
-                            .when(!on, |d| d.hover(move |s| s.bg(hover)))
-                            .press(&t)
-                            .child(icon(item.icon(), 16., if on { t.violet } else { t.text2 }))
-                            // A long name (some languages' Privacy & Security) ends in … within
-                            // the row instead of running past it.
-                            .child(
+                            .flex_col()
+                            .flex_1()
+                            .min_h(dp(0.))
+                            .overflow_y_scroll()
+                            .px(dp(12.))
+                            .pt(dp(3.))
+                            .pb(dp(12.))
+                            .gap(dp(2.))
+                            .children(Tab::ALL.iter().enumerate().map(|(i, item)| {
+                                let item = *item;
+                                let on = item == tab;
                                 div()
-                                    .flex_1()
-                                    .min_w(dp(0.))
-                                    .overflow_hidden()
-                                    .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .text_color(if on { t.text } else { t.text2 })
-                                    .child(item.label()),
-                            )
-                            // The sections keep the focus, so ↑ ↓, Tab and the page keys go on from
-                            // here after a click too.
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.show(item, None, cx);
-                                this.pending_focus = Some(this.sidebar_focus.clone());
-                            }))
-                    })),
+                                    .id(("settings-tab", i))
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap(dp(10.))
+                                    .px(dp(10.))
+                                    .h(dp(32.))
+                                    .rounded(dp(8.))
+                                    .cursor_pointer()
+                                    .when(on, |d| d.bg(t.selected).font_weight(FontWeight::MEDIUM))
+                                    // The section shown holds the sections' focus: ↑ and ↓ move it.
+                                    .when(on, |d| {
+                                        d.key_context("SettingsSidebar")
+                                            .track_focus(&sidebar_focus)
+                                            .relative()
+                                            .child(super::settings_keys::ring(
+                                                &sidebar_focus,
+                                                8.,
+                                                &t,
+                                            ))
+                                    })
+                                    .when(!on, |d| d.hover(move |s| s.bg(hover)))
+                                    .press(&t)
+                                    .child(icon(
+                                        item.icon(),
+                                        16.,
+                                        if on { t.violet } else { t.text2 },
+                                    ))
+                                    // A long name (some languages' Privacy & Security) ends in … within
+                                    // the row instead of running past it.
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(dp(0.))
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .text_color(if on { t.text } else { t.text2 })
+                                            .child(item.label()),
+                                    )
+                                    // The sections keep the focus, so ↑ ↓, Tab and the page keys go on from
+                                    // here after a click too.
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.show(item, None, cx);
+                                        this.pending_focus = Some(this.sidebar_focus.clone());
+                                    }))
+                            })),
+                    ),
             )
             // The section itself.
             .child(
@@ -2627,7 +2648,8 @@ impl SettingsWindow {
             n.settings.theme,
             n.settings.theme_colors,
             n.settings.reader_text,
-            (n.settings.zoom() * 100.).round() as u16,
+            // The size drawn at: what was picked, or the largest that fits below it.
+            (crate::ui::zoom() * 100.).round() as u16,
             n.settings.newest_first,
             n.settings.subject_own_line,
             n.look,
@@ -2710,8 +2732,14 @@ impl SettingsWindow {
                     .update(cx, |n, cx| n.set_theme_colors(Colors::ALL[i], cx))
             },
         );
-        // The same slider as the Aa button's over each message.
-        let size_row = row(
+        // The same slider as the Aa button's over each message: beside its words where
+        // both fit, under them where they don't.
+        let size_row = if self.room < 220. + 16. + 240. {
+            stacked_row
+        } else {
+            row
+        };
+        let size_row = size_row(
             t,
             &t!("settings-text-size"),
             &t!(
@@ -2746,7 +2774,9 @@ impl SettingsWindow {
                     },
                 )),
         );
-        let steps = crate::settings::ZOOM_STEPS;
+        // Only the sizes the main window fits on its screen at (`ui::sizes_that_fit`).
+        let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
+        let labels: Vec<String> = steps.iter().map(|s| format!("{s}%")).collect();
         let zoom_row = row(
             t,
             &t!("settings-interface-size"),
@@ -2755,11 +2785,7 @@ impl SettingsWindow {
                 t,
                 "interface-size",
                 &t!("settings-interface-size"),
-                &steps
-                    .map(|s| format!("{s}%"))
-                    .iter()
-                    .map(String::as_str)
-                    .collect::<Vec<_>>(),
+                &labels.iter().map(String::as_str).collect::<Vec<_>>(),
                 steps.iter().position(|s| *s == zoom).unwrap_or(1),
                 cx,
                 move |this, i, cx| {
@@ -2903,62 +2929,97 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
+        const GAP: f32 = 16.;
+        // As many to a row as leaves room for the longest name, the rows even; a short row
+        // keeps the others' widths, with empty room at its end.
+        let least = options
+            .iter()
+            .map(|(label, _)| label_width(cx, label, 13.).ceil() + 8.)
+            .fold(56., f32::max);
+        let count = options.len();
+        let per_row = per_row(count, self.room, GAP, least);
+        let mut tiles: Vec<AnyElement> = options
+            .into_iter()
+            .enumerate()
+            .map(|(i, (label, picture))| {
+                let on = i == selected;
+                let pick = pick.clone();
+                let mut preview = div();
+                preview.style().aspect_ratio = Some(150. / 92.);
+                div()
+                    .id((id, i))
+                    .stop(self.stops.get((id, i), cx), t)
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(dp(8.))
+                    .cursor_pointer()
+                    .child(
+                        preview
+                            .flex()
+                            .w_full()
+                            .rounded(dp(10.))
+                            .overflow_hidden()
+                            .border_2()
+                            .border_color(if on { t.violet } else { t.border })
+                            .child(picture),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .whitespace_nowrap()
+                            .text_color(if on { t.text } else { t.text2 })
+                            .when(on, |d| d.font_weight(FontWeight::MEDIUM))
+                            .child(label),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| pick(this, i, cx)))
+                    .into_any_element()
+            })
+            .collect();
+        let mut rows = Vec::new();
+        while !tiles.is_empty() {
+            let rest = tiles.split_off(per_row.min(tiles.len()));
+            let mut row = std::mem::replace(&mut tiles, rest);
+            while row.len() < per_row {
+                row.push(div().flex_1().into_any_element());
+            }
+            rows.push(div().flex().gap(dp(GAP)).children(row));
+        }
         div()
             .flex()
-            .gap(dp(16.))
+            .flex_col()
+            .gap(dp(GAP))
             .p(dp(16.))
-            .children(
-                options
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, (label, picture))| {
-                        let on = i == selected;
-                        let pick = pick.clone();
-                        let mut preview = div();
-                        preview.style().aspect_ratio = Some(150. / 92.);
-                        div()
-                            .id((id, i))
-                            .stop(self.stops.get((id, i), cx), t)
-                            .flex_1()
-                            .min_w(dp(0.))
-                            .flex()
-                            .flex_col()
-                            .gap(dp(8.))
-                            .cursor_pointer()
-                            .child(
-                                preview
-                                    .flex()
-                                    .w_full()
-                                    .rounded(dp(10.))
-                                    .overflow_hidden()
-                                    .border_2()
-                                    .border_color(if on { t.violet } else { t.border })
-                                    .child(picture),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .justify_center()
-                                    .text_color(if on { t.text } else { t.text2 })
-                                    .when(on, |d| d.font_weight(FontWeight::MEDIUM))
-                                    .child(label),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| pick(this, i, cx)))
-                    }),
-            )
+            .children(rows)
             .into_any_element()
     }
 
-    /// Settings › Appearance › App Icon: the icons to pick from, six to a row, the one in
-    /// the Dock ringed. A pick shows in the Dock at once (`app_icon::choose`).
+    /// Settings › Appearance › App Icon: the icons to pick from, six to a row where they fit
+    /// (fewer, in even rows, where they don't), the one in the Dock ringed. A pick shows in the Dock at once (`app_icon::choose`).
     fn app_icons(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let current = crate::app_icon::current();
         // A tile's width: a card row's room (`self.room`, the grid has a row's padding),
-        // shared by six with the gaps between them. The name gets it as a definite width,
-        // which GPUI's truncating needs (it keeps the size a line first measured at).
-        const PER_ROW: usize = 6;
+        // shared by as many as leaves each its ringed icon and, where it can, its longest
+        // name. The name gets it as a definite width, which GPUI's truncating needs (it
+        // keeps the size a line first measured at).
         const GAP: f32 = 12.;
-        let name_width = ((self.room - GAP * (PER_ROW - 1) as f32) / PER_ROW as f32).max(24.);
+        let ring = crate::app_icon::THUMB + 2. * 2. + 2. * 2.;
+        let longest = crate::app_icon::CHOICES
+            .iter()
+            .map(|c| {
+                let name = crate::i18n::lookup(&format!("settings-app-icon-{}", c.key), None);
+                label_width(cx, &name, 12.).ceil() + 4.
+            })
+            .fold(0., f32::max);
+        let count = crate::app_icon::CHOICES.len();
+        let mut per = per_row(count, self.room, GAP, ring.max(longest));
+        // No room for the names at any count: the most that keep the icons whole.
+        if (self.room - GAP * (per - 1) as f32) / (per as f32) < longest {
+            per = per_row(count, self.room, GAP, ring);
+        }
+        let name_width = ((self.room - GAP * (per - 1) as f32) / per as f32).max(24.);
         // The thumbnails are made at the pixels they take, so none is drawn scaled.
         let pixels = (crate::app_icon::THUMB * crate::ui::zoom() * self.scale).round() as u32;
         let dark = t.dark;
@@ -3033,12 +3094,12 @@ impl SettingsWindow {
             .flex_col()
             .gap(dp(14.))
             .p(dp(16.))
-            .children(choices.chunks(PER_ROW).enumerate().map(|(r, chunk)| {
+            .children(choices.chunks(per).enumerate().map(|(r, chunk)| {
                 div().flex().gap(dp(GAP)).children(
                     chunk
                         .iter()
                         .enumerate()
-                        .map(|(i, choice)| tile(r * PER_ROW + i, choice)),
+                        .map(|(i, choice)| tile(r * per + i, choice)),
                 )
             }))
             .child(meta(t!("settings-app-icon-detail").to_string(), t.text3))
@@ -6662,6 +6723,22 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
 }
 
 /// How wide `text` is drawn in the controls' medium sans at `size` (`app::text_width_in`).
+/// How many of `count` tiles go in a row of `room` (design points) with `gap` between
+/// them: the most that leaves each at least `least` wide, from the counts that split them
+/// into rows of the same length (6 into 6, 3 or 2), so the rows stay even; the fewest of
+/// those where none leaves enough.
+fn per_row(count: usize, room: f32, gap: f32, least: f32) -> usize {
+    let counts: Vec<usize> = (1..=count.max(1))
+        .rev()
+        .filter(|k| count.is_multiple_of(*k))
+        .collect();
+    counts
+        .iter()
+        .copied()
+        .find(|&k| (room - gap * (k - 1) as f32) / k as f32 >= least)
+        .unwrap_or(counts.last().copied().unwrap_or(1))
+}
+
 fn label_width(cx: &App, text: &str, size: f32) -> f32 {
     crate::app::text_width_in(text, size, crate::theme::SANS, FontWeight::MEDIUM, cx)
 }
@@ -7149,11 +7226,7 @@ mod provider_tests {
     use crate::servers::{Security, Server, Servers};
 
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
-        let server = |host: &str| Server {
-            host: host.into(),
-            port: 993,
-            security: Security::Tls,
-        };
+        let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             id: "a".into(),
             email: "a@example.com".into(),

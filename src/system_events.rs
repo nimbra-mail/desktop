@@ -827,7 +827,8 @@ impl Nimbra {
     /// `percent` (kept to a step, see `Settings::zoom`).
     pub(super) fn set_interface_zoom(&mut self, percent: u16, cx: &mut Context<Self>) {
         self.settings.interface_zoom = percent;
-        crate::ui::set_zoom(self.settings.zoom());
+        crate::ui::set_zoom_to_fit(self.settings.zoom(), cx);
+        grow_to_fit_zoom(cx);
         // Menus and toasts are their own windows, sized for the zoom they opened at.
         self.close_menu_window(cx);
         self.save_settings(cx);
@@ -849,10 +850,24 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// ⌥⌘+ and ⌥⌘-: the next interface size up or down, stopping at either end.
+    /// The main window moved to another screen: draws at the size picked, or the largest
+    /// below it that fits there.
+    pub(super) fn refit_zoom(&mut self, cx: &mut Context<Self>) {
+        let was = crate::ui::zoom();
+        crate::ui::set_zoom_to_fit(self.settings.zoom(), cx);
+        if crate::ui::zoom() != was {
+            grow_to_fit_zoom(cx);
+            self.close_menu_window(cx);
+            cx.refresh_windows();
+            cx.notify();
+        }
+    }
+
+    /// ⌥⌘+ and ⌥⌘-: the next interface size up or down that fits the screen, stopping at
+    /// either end.
     pub(super) fn step_zoom(&mut self, by: isize, cx: &mut Context<Self>) {
-        let steps = crate::settings::ZOOM_STEPS;
-        let now = (self.settings.zoom() * 100.).round() as u16;
+        let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
+        let now = (crate::ui::zoom() * 100.).round() as u16;
         let at = steps.iter().position(|s| *s == now).unwrap_or(1) as isize;
         let to = (at + by).clamp(0, steps.len() as isize - 1) as usize;
         self.set_interface_zoom(steps[to], cx);
@@ -1046,6 +1061,31 @@ pub(super) enum Job {
 /// What the update's card says once the new version is ready (beside its Restart button).
 pub(super) fn update_notice(version: &str) -> SharedString {
     t!("system-update-card-ready", version = version)
+}
+
+/// A main window smaller than its smallest size at the zoom grows to it (it fits: only sizes
+/// that fit the screen are drawn at), so nothing is cut at a larger size. Deferred: it is
+/// asked for while the app is being updated, and a resize tells the app again.
+fn grow_to_fit_zoom(cx: &mut gpui::App) {
+    cx.defer(|cx| {
+        let Some(main) = crate::main_window(cx) else {
+            return;
+        };
+        main.update(cx, |_, window, _| {
+            let now = window.bounds().size;
+            let least = gpui::size(
+                crate::ui::to_screen(crate::ui::MIN_WINDOW.0),
+                crate::ui::to_screen(crate::ui::MIN_WINDOW.1),
+            );
+            if !window.is_maximized() && (now.width < least.width || now.height < least.height) {
+                window.resize(gpui::size(
+                    now.width.max(least.width),
+                    now.height.max(least.height),
+                ));
+            }
+        })
+        .ok();
+    });
 }
 
 #[cfg(test)]

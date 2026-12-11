@@ -31,7 +31,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #signature a { color: var(--accent) !important; text-decoration: none; }
 #signature table { border-collapse: collapse; }
 #signature img { display: none; }
-#signature img.nimbra-picture { display: inline-block; max-width: 100%; max-height: 160px; width: auto; height: auto; vertical-align: middle; }
+/* At the size its width and height give it, as it is sent; its own size without them. */
+#signature img.nimbra-picture { display: inline-block; max-width: 100%; max-height: 160px; object-fit: contain; vertical-align: middle; }
 .nimbra-image { display: inline-block; padding: 0 6px; border: 1px solid var(--line) !important; border-radius: 4px; font-size: 11px; line-height: 16px; white-space: nowrap; }
 #more { display: none; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); font: inherit; line-height: 18px; cursor: pointer; }
 #quote { display: none; margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--line); color: var(--dim); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: break-word; }
