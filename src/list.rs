@@ -354,7 +354,11 @@ impl Nimbra {
                             .map(|(k, i)| card(k, *i)),
                     ),
             )
-            .child(serif(&t!("list-bulk-selected", n = count), 44., t.text))
+            .child(
+                serif(&t!("list-bulk-selected", n = count), 44., t.text)
+                    .px(dp(EMPTY_SIDE))
+                    .text_center(),
+            )
             // Two rows, what it is and where it goes, so a wrap never strands one button.
             .child(
                 div()
@@ -1743,6 +1747,9 @@ impl Nimbra {
             .items_center()
             .justify_center()
             .gap(dp(14.))
+            // A title too long for one line wraps centred, clear of the pane's edges.
+            .px(dp(EMPTY_SIDE))
+            .text_center()
             .bg(t.surface)
             .child(serif(&title, 56., t.text))
             .child(

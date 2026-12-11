@@ -3201,6 +3201,9 @@ fn subject_line(size: f32) -> f32 {
     (size * 1.25).round()
 }
 
+/// The room at either side of a big centred title on an empty pane, when it wraps.
+pub(crate) const EMPTY_SIDE: f32 = 48.;
+
 fn serif(text: &str, size: f32, color: Hsla) -> Div {
     // The tail of the title (after the last comma, or the last word) is set in italic.
     let start = text
@@ -3504,6 +3507,9 @@ impl Nimbra {
             .items_center()
             .justify_center()
             .gap(dp(14.))
+            // A title too long for one line wraps centred, clear of the pane's edges.
+            .px(dp(EMPTY_SIDE))
+            .text_center()
             .bg(t.surface)
             .children(icon)
             .child(enter(1, serif(&title, 56., t.text).into_any_element()))
