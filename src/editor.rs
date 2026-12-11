@@ -242,6 +242,9 @@ mod platform {
         /// Its size as last set, in X11 pixels.
         #[cfg(target_os = "linux")]
         size: std::cell::Cell<(i32, i32)>,
+        /// Where it was last put, in X11 pixels: left, top, width, height.
+        #[cfg(target_os = "linux")]
+        placed: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
     }
 
     impl EditorView {
@@ -349,6 +352,8 @@ mod platform {
                 scale: window.scale_factor(),
                 #[cfg(target_os = "linux")]
                 size: std::cell::Cell::new((1, 1)),
+                #[cfg(target_os = "linux")]
+                placed: std::cell::Cell::new(None),
             })
         }
 
@@ -447,11 +452,16 @@ mod platform {
                 let px = |v: f32| (v * self.scale).round() as i32;
                 let size = (px(width).max(1), px(height).max(1));
                 self.size.set(size);
+                let at = (px(x), px(y), size.0, size.1);
+                if self.placed.replace(Some(at)) == Some(at) {
+                    return;
+                }
                 let _ = self.view.set_bounds(Rect {
-                    position: wry::dpi::PhysicalPosition::new(px(x), px(y)).into(),
+                    position: wry::dpi::PhysicalPosition::new(at.0, at.1).into(),
                     size: wry::dpi::PhysicalSize::new(size.0 as u32, size.1 as u32).into(),
                 });
                 self.fit();
+                self.repaint();
             }
         }
 
@@ -461,7 +471,20 @@ mod platform {
             #[cfg(target_os = "linux")]
             if visible {
                 self.fit();
+                self.repaint();
             }
+        }
+
+        /// Has the page paint all of itself again. Moved, or shown again, the view window
+        /// is wiped by X, and GTK leaves a window inside wry's foreign one unpainted: only
+        /// what the page drew next showed (the line being typed), the rest black. A change
+        /// to the body's look makes WebKit draw the whole page.
+        #[cfg(target_os = "linux")]
+        fn repaint(&self) {
+            let _ = self.view.evaluate_script(
+                "(()=>{const b=document.body;if(!b)return;b.style.opacity='0.999';\
+                 requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.opacity='';}));})()",
+            );
         }
 
         /// GTK lays the page out at the size it is given (`gtk_loop::fit`).

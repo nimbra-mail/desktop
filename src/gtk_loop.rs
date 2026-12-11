@@ -315,6 +315,29 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
     window.set_default_size(width, height);
     window.resize(width, height);
     window.size_allocate(&gtk::Allocation::new(0, 0, width, height));
+    keep_contents(&window);
+}
+
+/// No background for the view's X window: wry makes it black, so X wiped what a resize
+/// uncovered to black, and GDK doesn't repaint a foreign window when X says so. The page
+/// then showed black but for what it drew next, such as the line being typed in a
+/// composer.
+fn keep_contents(window: &gtk::Window) {
+    use gtk::prelude::*;
+    let Some(xid) = WidgetExt::window(window)
+        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return;
+    };
+    with_xlib(|xlib, display| {
+        // SAFETY: GDK's display and a window of it, alive while GTK is. 0 is None: keep
+        // what is there.
+        unsafe {
+            (xlib.XSetWindowBackgroundPixmap)(display, xid, 0);
+            (xlib.XFlush)(display);
+        }
+    });
 }
 
 /// Gives the keyboard to `webview` (a click in it, or the app asking): X11 moves it into a
