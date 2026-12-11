@@ -1292,7 +1292,7 @@ impl Nimbra {
         let (print_events, print_incoming) = futures::channel::mpsc::unbounded();
         let (wake_pictures, pictures_noted) = futures::channel::mpsc::unbounded();
         let mut settings = crate::settings::load();
-        crate::ui::set_zoom(settings.zoom());
+        crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
         // Screenshots show the sample account with signatures of its own.
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
@@ -3639,6 +3639,7 @@ impl Nimbra {
         // they open on as they are placed by its frame.
         crate::popup::note_main(window);
         self.display = crate::popup::display_of(window, cx);
+        crate::ui::note_main_display(self.display);
         // A window that only moves is not drawn again (GPUI, `Window::bounds_changed`), so
         // its frame and display are kept here too: the Undo pill opens at once, before the
         // next frame, and placed by the old ones it showed off its window after a move to
@@ -3646,7 +3647,13 @@ impl Nimbra {
         if self._placement.is_none() {
             self._placement = Some(cx.observe_window_bounds(window, |this, window, cx| {
                 this.frame = Some(window.bounds());
-                this.display = crate::popup::display_of(window, cx);
+                let display = crate::popup::display_of(window, cx);
+                if display != this.display {
+                    crate::ui::note_main_display(display);
+                    // Another screen: the size picked may fit now, or no longer.
+                    this.refit_zoom(cx);
+                }
+                this.display = display;
             }));
         }
         // Every window draws at the interface zoom.
