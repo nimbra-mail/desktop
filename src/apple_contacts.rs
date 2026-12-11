@@ -65,15 +65,17 @@ pub(super) struct Row {
     pub(super) fix: Fix,
 }
 
-pub(super) const ABOUT: &str = "Suggests addresses, finds people in search and shows their \
-                                photos, from the contacts on this Mac. Nothing is sent anywhere.";
-pub(super) const RESTRICTED: &str = "Apple Contacts is not available on this Mac.";
-pub(super) const DENIED: &str =
-    "Nimbra is not allowed to read your contacts. You can allow it in System Settings.";
-pub(super) const NOT_ASKED: &str = "Nimbra needs your permission to read your contacts.";
-pub(super) const WAITING: &str = "Waiting for macOS to ask you for access.";
-pub(super) const NOT_READ: &str = "Your contacts could not be read.";
-pub(super) const READING: &str = "Reading your contacts.";
+// What the row says, by message (Settings › Privacy › Apple Contacts).
+pub(super) fn about() -> SharedString {
+    t!("app-contacts-about")
+}
+const RESTRICTED: &str = "app-contacts-restricted";
+const DENIED: &str = "app-contacts-denied";
+const NOT_ASKED: &str = "app-contacts-not-asked";
+const WAITING: &str = "app-contacts-waiting";
+/// The message for what went wrong reading them (`error`).
+const NOT_READ: &str = "app-contacts-not-read";
+const READING: &str = "app-contacts-reading";
 
 /// The least time between two reads Nimbra coming to the front starts: changes come from
 /// `observe_changes`, so this only catches one it missed.
@@ -95,7 +97,7 @@ pub(super) struct AppleContacts {
     again: bool,
     /// When the last read began.
     read_at: Option<Instant>,
-    /// What went wrong opening or reading them, until they are read.
+    /// What went wrong opening or reading them, until they are read: its message's key.
     pub(super) error: Option<&'static str>,
     /// What the user's own card was last read as (`me_print`).
     me: Option<u64>,
@@ -306,7 +308,7 @@ impl AppleContacts {
     }
 
     pub(super) fn row(&self) -> Row {
-        let row = |detail: &str, problem, fix| Row {
+        let row = |detail: SharedString, problem, fix| Row {
             on: self.on,
             available: true,
             refused: self.access == Access::Denied,
@@ -314,51 +316,43 @@ impl AppleContacts {
             problem,
             fix,
         };
+        let says = |key: &str| crate::i18n::lookup(key, None);
         if self.access == Access::Restricted {
             return Row {
                 on: false,
                 available: false,
-                ..row(RESTRICTED, false, Fix::None)
+                ..row(says(RESTRICTED), false, Fix::None)
             };
         }
         // Off, but macOS was told no: the switch cannot turn it on, so the row says why.
         if !self.on && self.access == Access::Denied {
-            return row(DENIED, true, Fix::OpenSettings);
+            return row(says(DENIED), true, Fix::OpenSettings);
         }
         if !self.on {
-            return row(ABOUT, false, Fix::None);
+            return row(about(), false, Fix::None);
         }
         match self.access {
-            Access::NotDetermined if self.asking => row(WAITING, false, Fix::None),
-            Access::NotDetermined => row(NOT_ASKED, true, Fix::Ask),
-            Access::Denied | Access::Restricted => row(DENIED, true, Fix::OpenSettings),
+            Access::NotDetermined if self.asking => row(says(WAITING), false, Fix::None),
+            Access::NotDetermined => row(says(NOT_ASKED), true, Fix::Ask),
+            Access::Denied | Access::Restricted => row(says(DENIED), true, Fix::OpenSettings),
             Access::Authorized => match (self.error, self.kept) {
-                (Some(problem), _) => row(problem, true, Fix::Retry),
-                (None, Some(count)) => row(&count_words(count), false, Fix::None),
-                (None, None) if self.reading || self.opening => row(READING, false, Fix::None),
-                (None, None) => row(ABOUT, false, Fix::None),
+                (Some(problem), _) => row(says(problem), true, Fix::Retry),
+                (None, Some(count)) => row(count_words(count), false, Fix::None),
+                (None, None) if self.reading || self.opening => {
+                    row(says(READING), false, Fix::None)
+                }
+                (None, None) => row(about(), false, Fix::None),
             },
         }
     }
 }
 
 /// How many cards are kept, as a sentence.
-fn count_words(count: u32) -> String {
-    match count {
-        0 => "No contacts with an email address on this Mac.".into(),
-        1 => "1 contact with an email address.".into(),
-        n => {
-            let digits = n.to_string();
-            let mut grouped = String::new();
-            for (i, digit) in digits.chars().enumerate() {
-                if i > 0 && (digits.len() - i) % 3 == 0 {
-                    grouped.push(',');
-                }
-                grouped.push(digit);
-            }
-            format!("{grouped} contacts with an email address.")
-        }
-    }
+/// `{ $n }` is the count for the plural, `{ $count }` the same with its thousands
+/// grouped as the language writes it ("1,204").
+fn count_words(count: u32) -> SharedString {
+    let grouped = crate::i18n::number(count.into());
+    t!("app-contacts-count", n = count, count = grouped)
 }
 
 /// The switch, kept on this Mac apart from the engine's settings: off until turned on.
@@ -737,9 +731,9 @@ mod tests {
             assert_eq!(
                 apple.row().detail,
                 match access {
-                    Access::Restricted => RESTRICTED,
-                    Access::Denied => DENIED,
-                    _ => ABOUT,
+                    Access::Restricted => crate::i18n::lookup(RESTRICTED, None),
+                    Access::Denied => crate::i18n::lookup(DENIED, None),
+                    _ => about(),
                 }
             );
         }
@@ -749,7 +743,7 @@ mod tests {
     fn turning_it_on_asks_macos_the_first_time_only() {
         let mut apple = ready(Access::NotDetermined, false);
         assert_eq!(apple.set_on(true), Step::AskAccess);
-        assert_eq!(apple.row().detail, WAITING);
+        assert_eq!(apple.row().detail, crate::i18n::lookup(WAITING, None));
         assert_eq!(apple.connect(), Step::Nothing, "never twice at once");
         // Allowed: the book is read.
         apple.asking = false;
@@ -758,7 +752,13 @@ mod tests {
         let mut refused = ready(Access::Denied, false);
         assert_eq!(refused.set_on(true), Step::Nothing);
         let row = refused.row();
-        assert_eq!((row.detail.as_str(), row.fix), (DENIED, Fix::OpenSettings));
+        assert_eq!(
+            (row.detail.as_str(), row.fix),
+            (
+                crate::i18n::lookup(DENIED, None).as_ref(),
+                Fix::OpenSettings
+            )
+        );
         // Allowed before: read at once, opening the book first when it is not open.
         assert_eq!(ready(Access::Authorized, false).set_on(true), Step::Read);
         assert_eq!(
@@ -871,7 +871,7 @@ mod tests {
         let row = apple.row();
         assert_eq!(
             (row.detail.as_str(), row.problem, row.fix),
-            (NOT_READ, true, Fix::Retry)
+            ("Your contacts could not be read.", true, Fix::Retry)
         );
         assert_eq!(apple.retry(), Step::Read);
         apple.read_done(apple.turn(), Some(1204));
@@ -884,9 +884,9 @@ mod tests {
 
     #[test]
     fn every_line_is_a_full_sentence_without_dashes() {
-        for line in [
-            ABOUT, RESTRICTED, DENIED, NOT_ASKED, WAITING, NOT_READ, READING,
-        ] {
+        let lines = [RESTRICTED, DENIED, NOT_ASKED, WAITING, NOT_READ, READING]
+            .map(|key| crate::i18n::lookup(key, None));
+        for line in lines.iter().chain([&about()]) {
             assert!(line.ends_with('.'), "{line}");
             assert!(!line.contains('\u{2014}'), "{line}");
         }

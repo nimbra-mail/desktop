@@ -99,7 +99,7 @@ impl Nimbra {
                 row.header.attachments = draft.attachments.clone();
             }
             None => {
-                row.sender = "To: …".to_string();
+                row.sender = t!("scheduling-to-unknown").to_string();
                 row.header.own_copy = true;
             }
         }
@@ -346,7 +346,7 @@ impl Nimbra {
             return;
         }
         let Some(store) = self.store_of(&keeper) else {
-            self.tell(crate::wording::local(STORE_UNAVAILABLE));
+            self.tell(crate::app::store_unavailable());
             return;
         };
         let writing = self.writes.begin();
@@ -360,7 +360,7 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 if added.is_err() {
-                    this.tell("The schedule could not be saved.");
+                    this.tell(t!("scheduling-not-saved"));
                 }
                 this.reread_scheduled(cx);
                 this.watch_schedule(cx);
@@ -378,13 +378,13 @@ impl Nimbra {
             return;
         };
         if self.sending_scheduled.contains(&w.item.draft_id) {
-            self.tell("It is being sent now.");
+            self.tell(t!("scheduling-being-sent"));
             cx.notify();
             return;
         }
         let record = Self::record_of(&w, w.item.at_ms);
         self.drop_schedule(&w, cx);
-        self.offer_undo("Schedule cancelled. It is in Drafts.", cx);
+        self.offer_undo(t!("scheduling-cancelled"), cx);
         // After the pill: offering it forgets what Z did before.
         self.undo_unscheduled = Some((w.keeper.clone(), record));
         cx.notify();
@@ -407,7 +407,7 @@ impl Nimbra {
                         .await;
                     this.update(cx, |this, cx| {
                         if removed.is_err() {
-                            this.tell("The schedule could not be cancelled.");
+                            this.tell(t!("scheduling-not-cancelled"));
                         }
                         this.reread_scheduled(cx);
                     })
@@ -415,7 +415,7 @@ impl Nimbra {
                 })
                 .detach();
             } else {
-                self.tell(crate::wording::local(STORE_UNAVAILABLE));
+                self.tell(crate::app::store_unavailable());
             }
         }
         self.scheduled_changed(cx);
@@ -431,13 +431,10 @@ impl Nimbra {
     /// A scheduled draft opened from Drafts: the notice says its edits keep the time.
     pub(super) fn opening_scheduled_draft(&mut self, account: &str, draft_id: &str) {
         if let Some(w) = self.waiting_for(account, draft_id) {
-            self.notice = Some(
-                format!(
-                    "This message is scheduled for {}. Your edits keep that time; Send sends it now.",
-                    long_date(w.item.at_ms)
-                )
-                .into(),
-            );
+            self.notice = Some(t!(
+                "scheduling-opened-draft",
+                when = long_date(w.item.at_ms)
+            ));
         }
     }
 
@@ -493,7 +490,7 @@ impl Nimbra {
             return;
         };
         if self.is_demo() {
-            self.notice = Some("Sample mode: nothing is sent.".into());
+            self.notice = Some(t!("scheduling-sample-mode-send"));
             cx.notify();
             return;
         }
@@ -504,7 +501,7 @@ impl Nimbra {
             (self.store_of(&w.keeper), self.client_for(Some(&w.account)))
         else {
             self.sending_scheduled.remove(&w.item.draft_id);
-            self.tell("This account is not connected right now.");
+            self.tell(t!("scheduling-not-connected"));
             cx.notify();
             return;
         };
@@ -523,13 +520,11 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 this.sending_scheduled.remove(&w.item.draft_id);
                 match outcome {
-                    Some(Outcome::Sent) => this.notice = Some(format!("Sent: {subject}").into()),
-                    Some(Outcome::Gone) => this.tell(format!(
-                        "“{subject}” is no longer in Drafts: check Sent to see if it went out."
-                    )),
-                    None => this.tell(format!(
-                        "“{subject}” was not sent. It stays scheduled, and is tried again at its time."
-                    )),
+                    Some(Outcome::Sent) => {
+                        this.notice = Some(t!("scheduling-sent-now", subject = &subject))
+                    }
+                    Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
+                    None => this.tell(t!("scheduling-not-sent", subject = &subject)),
                 }
                 this.reread_scheduled(cx);
                 if outcome.is_some() {
@@ -557,16 +552,16 @@ impl Nimbra {
             .into_iter()
             .find(|w| w.account == account && w.item.draft_id == draft_id)
         else {
-            self.tell("It is no longer scheduled.");
+            self.tell(t!("scheduling-no-longer"));
             return;
         };
         if self.sending_scheduled.contains(&draft_id) {
-            self.tell("It is being sent now.");
+            self.tell(t!("scheduling-being-sent"));
             return;
         }
         let record = Self::record_of(&w, at);
         self.put_waiting(w.keeper.clone(), record, cx);
-        self.notice = Some(format!("Rescheduled for {}.", long_date(at)).into());
+        self.notice = Some(t!("scheduling-rescheduled", when = long_date(at)));
         cx.notify();
     }
 
@@ -586,7 +581,7 @@ impl Nimbra {
             .is_some_and(|w| self.sending_scheduled.contains(&w.item.draft_id));
         let when = waiting
             .as_ref()
-            .map(|w| format!("Sends {}", long_date(w.item.at_ms)))
+            .map(|w| t!("scheduling-sends", when = long_date(w.item.at_ms)))
             .unwrap_or_default();
         let anchor = self.snooze_anchor.clone();
         let send_key = crate::shortcuts::label("send-scheduled-now");
@@ -597,28 +592,37 @@ impl Nimbra {
                 button(
                     t,
                     ButtonKind::Primary,
-                    if sending { "Sending…" } else { "Send now" },
+                    &if sending {
+                        t!("scheduling-sending")
+                    } else {
+                        t!("scheduling-send-now")
+                    },
                     None,
                 )
                 .id("send-scheduled-now")
                 .press_soft()
                 .when(sending, |b| b.opacity(0.6))
-                .tooltip(tip(t.dark, "Send it now", send_key.clone()))
+                .tooltip(tip(t.dark, t!("scheduling-send-it-now"), send_key.clone()))
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                    this.set_hint(*hovered, "Send it now", send_key.clone(), cx)
+                    // The hint is told apart by its message's key.
+                    this.set_hint(*hovered, "scheduling-send-it-now", send_key.clone(), cx)
                 }))
                 .on_click(cx.listener(|this, _, _, cx| this.send_scheduled_now(cx))),
             )
             .child(div().w(dp(6.)))
             .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
             .child(
-                action_button(t, "clock", "Change time", !narrow)
+                action_button(t, "clock", &t!("scheduling-change-time"), !narrow)
                     .id("change-time")
                     .relative()
                     .press(t)
-                    .tooltip(tip(t.dark, "Change when it sends", time_key.clone()))
+                    .tooltip(tip(
+                        t.dark,
+                        t!("scheduling-change-time-tip"),
+                        time_key.clone(),
+                    ))
                     .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.set_hint(*hovered, "Change when it sends", time_key.clone(), cx)
+                        this.set_hint(*hovered, "scheduling-change-time-tip", time_key.clone(), cx)
                     }))
                     // Where Change time's menu drops from, also when opened with H.
                     .child(
@@ -639,21 +643,12 @@ impl Nimbra {
                     })),
             )
             .child(
-                action_button(t, "x", "Cancel schedule", !narrow)
+                action_button(t, "x", &t!("scheduling-cancel"), !narrow)
                     .id("cancel-schedule")
                     .press(t)
-                    .tooltip(tip(
-                        t.dark,
-                        "Cancel schedule: it stays in Drafts",
-                        cancel_key.clone(),
-                    ))
+                    .tooltip(tip(t.dark, t!("scheduling-cancel-tip"), cancel_key.clone()))
                     .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.set_hint(
-                            *hovered,
-                            "Cancel schedule: it stays in Drafts",
-                            cancel_key.clone(),
-                            cx,
-                        )
+                        this.set_hint(*hovered, "scheduling-cancel-tip", cancel_key.clone(), cx)
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_schedule(cx))),
             )

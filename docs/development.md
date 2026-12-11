@@ -86,6 +86,7 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/window_frame.rs`, `src/place.rs`: the main window's frame, and the account and mailbox it shows, across launches
 - `src/wallpaper.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
 - `src/ui.rs`, `src/input.rs`: shared building blocks and the text field
+- `src/i18n.rs`, `locales/`: the languages Nimbra speaks: every word the app shows is a Fluent message in `locales/<id>/` (English in `en-US`), drawn with `t!("key")`; `build.rs` builds the files in (see [Translations](../CONTRIBUTING.md#translations))
 - `assets/`: the app icon, bundled Geist and Instrument Serif fonts (OFL) and Lucide-style icons
 
 Code that differs between macOS, Windows and other systems sits behind one module per capability; see [Platforms](platforms.md).

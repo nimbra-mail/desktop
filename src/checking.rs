@@ -23,7 +23,7 @@ pub struct TooSlow;
 
 impl std::fmt::Display for TooSlow {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("The mail server took too long to answer. Reload to try again.")
+        f.write_str(&t!("system-checking-too-slow"))
     }
 }
 

@@ -109,6 +109,32 @@ Found a security problem? Don't open an issue: see [SECURITY.md](SECURITY.md).
 - Doc comments say what a thing is for, in plain sentences, and the why goes in the commit message. Don't comment
   what the code already says.
 - No new dependencies without a reason in the pull request. Every one is code we ship and have to trust.
+- Every word the app shows goes through `t!("key")`, with its English in `locales/en-US/` (see
+  [Translations](#translations)). Log lines and test text stay plain English.
+
+## Translations
+
+Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal) and Albanian. Each language is a
+folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) file per part of the app; English
+(`en-US`) has every message, and a message a language lacks is shown in English.
+
+- **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
+  key named after its part of the app (`settings-…`, `list-…`), and a comment when its meaning or what `{ $x }` is
+  would not be clear to a translator. Counts use Fluent's plural selectors, never `if n == 1`.
+- **The words that name the computer** ("this Mac", the Keychain, ⌘) are terms in `locales/<id>/platform/`, one file
+  per system: write `this { -device }`, never "this Mac". A sentence that reads differently on each system can choose
+  by `{ $os -> [macos] … [windows] … *[linux] … }`.
+- **Translating?** Copy the English file you are translating into your language's folder and translate the text
+  after each `=`, keeping the keys, the `{ $variables }`, the `{ -terms }` and the selectors' structure. Machine
+  translation is a fine first draft; a native speaker's read is what makes it ready. Keep Nimbra's tone: calm, plain,
+  short. No em dashes.
+- **What is missing?** `scripts/i18n-coverage.py de` lists the messages a language lacks and the ones English no
+  longer has; `scripts/i18n-coverage.py` writes the table in the README.
+- **A new language** needs its folder (with the three `platform/` files), a line in `Language` in
+  [`src/i18n.rs`](src/i18n.rs), and its id in `CFBundleLocalizations` in `scripts/bundle-macos.sh`.
+
+`cargo test` checks every language against English: no message English lacks, the same `{ $variables }` in each,
+every message drawn without an error on every system, and every key the code draws present in English.
 
 ## Testing
 

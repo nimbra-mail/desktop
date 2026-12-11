@@ -65,12 +65,12 @@ impl Section {
         Section::App,
     ];
 
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> SharedString {
         match self {
-            Section::Reading => "Reading",
-            Section::Organising => "Organising",
-            Section::Writing => "Writing",
-            Section::App => "App",
+            Section::Reading => t!("shortcuts-section-reading"),
+            Section::Organising => t!("shortcuts-section-organising"),
+            Section::Writing => t!("shortcuts-section-writing"),
+            Section::App => t!("shortcuts-section-app"),
         }
     }
 }
@@ -79,8 +79,6 @@ impl Section {
 pub struct Shortcut {
     /// Its name in `shortcuts.json`, which never changes.
     pub id: &'static str,
-    /// What Settings and the conflict prompt call it.
-    pub name: &'static str,
     pub section: Section,
     /// Its keys out of the box. The first is the one tooltips show; the ⌃ twins of ⌘ keys,
     /// for keyboards without ⌘, come last.
@@ -90,13 +88,20 @@ pub struct Shortcut {
     pub action: fn() -> Box<dyn Action>,
 }
 
+impl Shortcut {
+    /// What Settings, the menus and the conflict prompt call it: the message
+    /// `shortcuts-action-<id>`.
+    pub fn name(&self) -> SharedString {
+        crate::i18n::lookup(&format!("shortcuts-action-{}", self.id), None)
+    }
+}
+
 fn boxed<A: Action + Default>() -> Box<dyn Action> {
     Box::new(A::default())
 }
 
 const fn s(
     id: &'static str,
-    name: &'static str,
     section: Section,
     defaults: &'static [&'static str],
     chord: Option<&'static str>,
@@ -104,7 +109,6 @@ const fn s(
 ) -> Shortcut {
     Shortcut {
         id,
-        name,
         section,
         defaults,
         chord,
@@ -120,187 +124,44 @@ const E: Option<&str> = Some(EDITOR);
 pub static TABLE: &[Shortcut] = {
     use Section::*;
     &[
-        s(
-            "next",
-            "Next conversation",
-            Reading,
-            &["j", "down"],
-            M,
-            boxed::<Next>,
-        ),
-        s(
-            "prev",
-            "Previous conversation",
-            Reading,
-            &["k", "up"],
-            M,
-            boxed::<Prev>,
-        ),
-        s(
-            "full-view",
-            "Full view",
-            Reading,
-            &["enter"],
-            M,
-            boxed::<Confirm>,
-        ),
+        s("next", Reading, &["j", "down"], M, boxed::<Next>),
+        s("prev", Reading, &["k", "up"], M, boxed::<Prev>),
+        s("full-view", Reading, &["enter"], M, boxed::<Confirm>),
         s(
             "toggle-original",
-            "Original formatting or reader",
             Reading,
             &["shift-v"],
             M,
             boxed::<ToggleOriginal>,
         ),
-        s("back", "Go back", Reading, &["cmd-["], None, boxed::<Back>),
-        s(
-            "forward",
-            "Go forward",
-            Reading,
-            &["cmd-]"],
-            None,
-            boxed::<Forward>,
-        ),
-        s(
-            "first",
-            "First conversation",
-            Reading,
-            &["home", "cmd-up"],
-            M,
-            boxed::<First>,
-        ),
-        s(
-            "last",
-            "Last conversation",
-            Reading,
-            &["end", "cmd-down"],
-            M,
-            boxed::<Last>,
-        ),
-        s(
-            "page-down",
-            "Page down",
-            Reading,
-            &["space"],
-            M,
-            boxed::<PageDown>,
-        ),
-        s(
-            "page-up",
-            "Page up",
-            Reading,
-            &["shift-space"],
-            M,
-            boxed::<PageUp>,
-        ),
-        s(
-            "open-in-window",
-            "Open in its own window",
-            Reading,
-            &["o"],
-            M,
-            boxed::<OpenInWindow>,
-        ),
+        s("back", Reading, &["cmd-["], None, boxed::<Back>),
+        s("forward", Reading, &["cmd-]"], None, boxed::<Forward>),
+        s("first", Reading, &["home", "cmd-up"], M, boxed::<First>),
+        s("last", Reading, &["end", "cmd-down"], M, boxed::<Last>),
+        s("page-down", Reading, &["space"], M, boxed::<PageDown>),
+        s("page-up", Reading, &["shift-space"], M, boxed::<PageUp>),
+        s("open-in-window", Reading, &["o"], M, boxed::<OpenInWindow>),
         s(
             "focus-sidebar",
-            "Move to the sidebar",
             Reading,
             &["left"],
             M,
             boxed::<FocusSidebar>,
         ),
-        s(
-            "go-inbox",
-            "Go to Inbox",
-            Reading,
-            &["g i"],
-            M,
-            boxed::<GoInbox>,
-        ),
-        s(
-            "go-starred",
-            "Go to Starred",
-            Reading,
-            &["g s"],
-            M,
-            boxed::<GoStarred>,
-        ),
-        s(
-            "go-snoozed",
-            "Go to Snoozed",
-            Reading,
-            &["g b"],
-            M,
-            boxed::<GoSnoozed>,
-        ),
-        s(
-            "go-scheduled",
-            "Go to Scheduled",
-            Reading,
-            &["g l"],
-            M,
-            boxed::<GoScheduled>,
-        ),
-        s(
-            "go-sent",
-            "Go to Sent",
-            Reading,
-            &["g t"],
-            M,
-            boxed::<GoSent>,
-        ),
-        s(
-            "go-drafts",
-            "Go to Drafts",
-            Reading,
-            &["g d"],
-            M,
-            boxed::<GoDrafts>,
-        ),
-        s(
-            "go-all-mail",
-            "Go to All Mail",
-            Reading,
-            &["g a"],
-            M,
-            boxed::<GoAllMail>,
-        ),
-        s(
-            "mark-done",
-            "Mark done",
-            Organising,
-            &["e"],
-            M,
-            boxed::<MarkDone>,
-        ),
-        s(
-            "mark-unread",
-            "Read or unread",
-            Organising,
-            &["u"],
-            M,
-            boxed::<MarkUnread>,
-        ),
-        s(
-            "toggle-star",
-            "Star",
-            Organising,
-            &["s"],
-            M,
-            boxed::<ToggleStar>,
-        ),
-        s(
-            "snooze",
-            "Snooze",
-            Organising,
-            &["h"],
-            None,
-            boxed::<OpenSnooze>,
-        ),
-        s("move-to", "Move to", Organising, &["v"], M, boxed::<MoveTo>),
+        s("go-inbox", Reading, &["g i"], M, boxed::<GoInbox>),
+        s("go-starred", Reading, &["g s"], M, boxed::<GoStarred>),
+        s("go-snoozed", Reading, &["g b"], M, boxed::<GoSnoozed>),
+        s("go-scheduled", Reading, &["g l"], M, boxed::<GoScheduled>),
+        s("go-sent", Reading, &["g t"], M, boxed::<GoSent>),
+        s("go-drafts", Reading, &["g d"], M, boxed::<GoDrafts>),
+        s("go-all-mail", Reading, &["g a"], M, boxed::<GoAllMail>),
+        s("mark-done", Organising, &["e"], M, boxed::<MarkDone>),
+        s("mark-unread", Organising, &["u"], M, boxed::<MarkUnread>),
+        s("toggle-star", Organising, &["s"], M, boxed::<ToggleStar>),
+        s("snooze", Organising, &["h"], None, boxed::<OpenSnooze>),
+        s("move-to", Organising, &["v"], M, boxed::<MoveTo>),
         s(
             "trash",
-            "Move to trash",
             Organising,
             &["backspace", "delete", "cmd-backspace", "ctrl-backspace"],
             M,
@@ -308,23 +169,14 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "undo",
-            "Undo",
             Organising,
             &["z", "cmd-z", "ctrl-z"],
             Some("Mail"),
             boxed::<Undo>,
         ),
-        s(
-            "pick-thread",
-            "Pick the open conversation",
-            Organising,
-            &["x"],
-            M,
-            boxed::<PickThread>,
-        ),
+        s("pick-thread", Organising, &["x"], M, boxed::<PickThread>),
         s(
             "pick-down",
-            "Pick the next one too",
             Organising,
             &["shift-down", "shift-j"],
             M,
@@ -332,7 +184,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "pick-up",
-            "Pick the one above too",
             Organising,
             &["shift-up", "shift-k"],
             M,
@@ -340,32 +191,16 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "select-all",
-            "Select all",
             Organising,
             &["cmd-a", "ctrl-a"],
             M,
             boxed::<SelectAllThreads>,
         ),
-        s(
-            "compose",
-            "New message",
-            Writing,
-            &["c", "cmd-n"],
-            None,
-            boxed::<Compose>,
-        ),
-        s("reply", "Reply", Writing, &["r"], M, boxed::<Reply>),
-        s(
-            "reply-all",
-            "Reply all",
-            Writing,
-            &["a"],
-            M,
-            boxed::<ReplyAll>,
-        ),
+        s("compose", Writing, &["c", "cmd-n"], None, boxed::<Compose>),
+        s("reply", Writing, &["r"], M, boxed::<Reply>),
+        s("reply-all", Writing, &["a"], M, boxed::<ReplyAll>),
         s(
             "forward-message",
-            "Forward",
             Writing,
             &["f"],
             M,
@@ -373,7 +208,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "send",
-            "Send",
             Writing,
             &["cmd-enter", "ctrl-enter"],
             C,
@@ -381,7 +215,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "send-later",
-            "Send later",
             Writing,
             &["cmd-shift-enter", "ctrl-shift-enter"],
             C,
@@ -389,7 +222,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "send-scheduled-now",
-            "Send a scheduled message now",
             Writing,
             &["cmd-shift-s", "ctrl-shift-s"],
             M,
@@ -397,7 +229,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "save-draft",
-            "Save draft",
             Writing,
             &["cmd-s", "ctrl-s"],
             C,
@@ -405,7 +236,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "attach-files",
-            "Attach files",
             Writing,
             &["cmd-shift-a", "ctrl-shift-a"],
             C,
@@ -413,7 +243,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "full-compose",
-            "Open in its own window",
             Writing,
             &["cmd-shift-f", "ctrl-shift-f"],
             C,
@@ -421,7 +250,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "bold",
-            "Bold",
             Writing,
             &["cmd-b", "ctrl-b"],
             E,
@@ -429,7 +257,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "italic",
-            "Italic",
             Writing,
             &["cmd-i", "ctrl-i"],
             E,
@@ -437,7 +264,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "underline",
-            "Underline",
             Writing,
             &["cmd-u", "ctrl-u"],
             E,
@@ -445,7 +271,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "link",
-            "Link",
             Writing,
             &["cmd-k", "ctrl-k"],
             E,
@@ -453,7 +278,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "paste-plain",
-            "Paste without formatting",
             Writing,
             &["cmd-shift-v", "alt-cmd-shift-v", "ctrl-shift-v"],
             E,
@@ -461,7 +285,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "command-palette",
-            "Command palette",
             App,
             &["cmd-k", "ctrl-k"],
             None,
@@ -469,23 +292,14 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "focus-search",
-            "Search",
             App,
             &["/", "cmd-f", "ctrl-f"],
             Some("Mail"),
             boxed::<FocusSearch>,
         ),
-        s(
-            "reload",
-            "Check for mail",
-            App,
-            &["cmd-r", "ctrl-r"],
-            None,
-            boxed::<Reload>,
-        ),
+        s("reload", App, &["cmd-r", "ctrl-r"], None, boxed::<Reload>),
         s(
             "toggle-sidebar",
-            "Show or hide sidebar",
             App,
             &["cmd-b", "ctrl-b"],
             None,
@@ -493,7 +307,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "toggle-list",
-            "Show or hide message list",
             App,
             &["cmd-shift-b", "ctrl-shift-b"],
             None,
@@ -501,7 +314,6 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "toggle-theme",
-            "Switch light and dark",
             App,
             &["cmd-shift-l", "ctrl-shift-l"],
             None,
@@ -509,60 +321,23 @@ pub static TABLE: &[Shortcut] = {
         ),
         s(
             "shortcuts",
-            "Keyboard shortcuts",
             App,
             &["?", "shift-/"],
             M,
             boxed::<ToggleShortcuts>,
         ),
-        s(
-            "settings",
-            "Settings",
-            App,
-            &["cmd-,"],
-            None,
-            boxed::<OpenSettings>,
-        ),
-        s(
-            "print",
-            "Print conversation",
-            App,
-            &["cmd-p"],
-            None,
-            boxed::<Print>,
-        ),
+        s("settings", App, &["cmd-,"], None, boxed::<OpenSettings>),
+        s("print", App, &["cmd-p"], None, boxed::<Print>),
         s(
             "print-message",
-            "Print this message",
             App,
             &["cmd-shift-p"],
             None,
             boxed::<PrintMessage>,
         ),
-        s(
-            "close-window",
-            "Close window",
-            App,
-            &["cmd-w"],
-            None,
-            boxed::<HideWindow>,
-        ),
-        s(
-            "minimise",
-            "Minimise",
-            App,
-            &["cmd-m"],
-            None,
-            boxed::<Minimize>,
-        ),
-        s(
-            "hide-app",
-            "Hide Nimbra",
-            App,
-            &["cmd-h"],
-            None,
-            boxed::<HideApp>,
-        ),
+        s("close-window", App, &["cmd-w"], None, boxed::<HideWindow>),
+        s("minimise", App, &["cmd-m"], None, boxed::<Minimize>),
+        s("hide-app", App, &["cmd-h"], None, boxed::<HideApp>),
     ]
 };
 
@@ -941,7 +716,7 @@ pub enum Taken {
     /// The action itself.
     Own,
     /// A key that cannot be changed, by what it does.
-    Fixed(&'static str),
+    Fixed(SharedString),
     /// Other actions, by id.
     Used(Vec<&'static str>),
 }
@@ -951,10 +726,10 @@ pub fn taken(
     overrides: &Overrides,
     id: &str,
     key: &str,
-    fixed: &[(String, &'static str)],
+    fixed: &[(String, SharedString)],
 ) -> Taken {
     if let Some((_, name)) = fixed.iter().find(|(k, _)| clashes(k, key)) {
-        return Taken::Fixed(name);
+        return Taken::Fixed(name.clone());
     }
     let Some(own) = find(id) else {
         return Taken::Free;
@@ -1301,6 +1076,14 @@ pub fn save() {
 #[cfg(test)]
 mod tests {
     use super::{Overrides, Preset, find, fits, normalize, replace};
+
+    #[test]
+    fn every_action_has_a_name_in_english() {
+        for shortcut in super::TABLE {
+            let key = format!("shortcuts-action-{}", shortcut.id);
+            assert_ne!(shortcut.name().as_ref(), key, "no English for {key}");
+        }
+    }
 
     #[test]
     fn every_preset_names_real_actions_and_keys_they_can_take() {
@@ -1669,12 +1452,15 @@ mod tests {
     #[test]
     fn replacing_moves_the_key() {
         let none = Overrides::new();
-        let fixed = vec![("cmd-q".to_string(), "Quit")];
+        let fixed = vec![("cmd-q".to_string(), SharedString::from("Quit"))];
         assert_eq!(
             taken(&none, "reply", "e", &fixed),
             Taken::Used(vec!["mark-done"])
         );
-        assert_eq!(taken(&none, "reply", "cmd-q", &fixed), Taken::Fixed("Quit"));
+        assert_eq!(
+            taken(&none, "reply", "cmd-q", &fixed),
+            Taken::Fixed("Quit".into())
+        );
         assert_eq!(taken(&none, "reply", "r", &fixed), Taken::Own);
         assert_eq!(taken(&none, "reply", "y", &fixed), Taken::Free);
         // G starts every Go to.

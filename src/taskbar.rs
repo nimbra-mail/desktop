@@ -51,8 +51,11 @@ pub fn set_badge(count: u32) {
             let Some(icon) = badge(&label(count)) else {
                 return;
             };
-            let said =
-                taskbar.SetOverlayIcon(window, icon, &HSTRING::from(format!("{count} unread")));
+            let said = taskbar.SetOverlayIcon(
+                window,
+                icon,
+                &HSTRING::from(t!("system-taskbar-unread", n = count).as_ref()),
+            );
             let _ = DestroyIcon(icon);
             said
         }

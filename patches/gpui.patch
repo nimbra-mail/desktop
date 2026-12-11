@@ -28,6 +28,10 @@ gpui_platform_windows:
   its clear corners stay see-through, and Windows 11 neither rounds it nor puts its frame's
   shadow around it.
 
+gpui (app_menu.rs) and gpui_platform_macos: Menu::windows_menu marks the menu AppKit makes
+its Window menu (setWindowsMenu), which GPUI found by the English name "Window": Nimbra's
+menus are translated.
+
 gpui_platform_linux (X11): a pop-up opened to take the keyboard gets it once it is on screen
 (the window manager leaves pop-ups alone); focus that goes to a child window (an embedded web
 view) leaves the window active, and a click on the window takes the keyboard back.
@@ -41,6 +45,30 @@ it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is lef
 
 To change the patch: run sync, edit third_party/gpui, then scripts/gpui-patch.sh write.
 
+diff --git a/third_party/gpui/gpui/examples/image/image.rs b/third_party/gpui/gpui/examples/image/image.rs
+index a2a9030d35c4bc60793131bac8e7b9924162e0f6..8fc1221e037bb49b12639426aa27f26b88f9a7d4 100644
+--- a/third_party/gpui/gpui/examples/image/image.rs
++++ b/third_party/gpui/gpui/examples/image/image.rs
+@@ -175,6 +175,7 @@ fn run_example() {
+             name: "Image".into(),
+             items: vec![MenuItem::action("Quit", Quit)],
+             disabled: false,
++            windows_menu: false,
+         }]);
+ 
+         let window_options = WindowOptions {
+diff --git a/third_party/gpui/gpui/examples/text.rs b/third_party/gpui/gpui/examples/text.rs
+index 1e15ef0aecd7d3c9ee0ca5bb379b877d4528dbe4..b8595c0c8fc1cbe9bdc7dadf5a81ef928ffee77e 100644
+--- a/third_party/gpui/gpui/examples/text.rs
++++ b/third_party/gpui/gpui/examples/text.rs
+@@ -374,6 +374,7 @@ fn run_example() {
+         cx.set_menus(vec![Menu {
+             name: "GPUI Typography".into(),
+             disabled: false,
++            windows_menu: false,
+             items: vec![],
+         }]);
+ 
 diff --git a/third_party/gpui/gpui/src/app.rs b/third_party/gpui/gpui/src/app.rs
 index f1a55cb5ca1072fa240d45749ed747b538642663..c668e815bfd925d1ac3666dcdf2bf94423bf0eac 100644
 --- a/third_party/gpui/gpui/src/app.rs
@@ -88,6 +116,37 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
      fn load_internal<'a>(
          keystrokes: &'a str,
          action: Box<dyn Action>,
+diff --git a/third_party/gpui/gpui/src/platform/app_menu.rs b/third_party/gpui/gpui/src/platform/app_menu.rs
+index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a70bf21bf1 100644
+--- a/third_party/gpui/gpui/src/platform/app_menu.rs
++++ b/third_party/gpui/gpui/src/platform/app_menu.rs
+@@ -10,6 +10,10 @@ pub struct Menu {
+ 
+     /// Whether this menu is disabled
+     pub disabled: bool,
++
++    /// Nimbra: the system's Window menu (macOS adds its window list to it), whatever its
++    /// name says in the language shown.
++    pub windows_menu: bool,
+ }
+ 
+ impl Menu {
+@@ -19,6 +23,7 @@ impl Menu {
+             name: name.into(),
+             items: vec![],
+             disabled: false,
++            windows_menu: false,
+         }
+     }
+ 
+@@ -412,6 +417,7 @@ mod tests {
+             name: "Submenu".into(),
+             items: vec![],
+             disabled: true,
++            windows_menu: false,
+         });
+         assert_eq!(
+             match &submenu {
 diff --git a/third_party/gpui/gpui/src/platform/keystroke.rs b/third_party/gpui/gpui/src/platform/keystroke.rs
 index b995508cc3f554e82bf3990708e248671b5c90aa..2e4c8438b5c8a712cb028a761fcb8dcb662969d4 100644
 --- a/third_party/gpui/gpui/src/platform/keystroke.rs
@@ -393,6 +452,27 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
          };
  
          state.windows.insert(x_window, window_ref);
+diff --git a/third_party/gpui/gpui_platform_macos/src/platform.rs b/third_party/gpui/gpui_platform_macos/src/platform.rs
+index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c6197a3a11b3 100644
+--- a/third_party/gpui/gpui_platform_macos/src/platform.rs
++++ b/third_party/gpui/gpui_platform_macos/src/platform.rs
+@@ -296,7 +296,7 @@ impl MacPlatform {
+                 menu_item.setSubmenu(Some(&menu));
+                 application_menu.addItem(&menu_item);
+ 
+-                if menu_config.name == "Window" {
++                if menu_config.windows_menu {
+                     let app: *mut AnyObject = msg_send![APP_CLASS, sharedApplication];
+                     let _: () = msg_send![app, setWindowsMenu: &*menu];
+                 }
+@@ -443,6 +443,7 @@ impl MacPlatform {
+                     name,
+                     items,
+                     disabled,
++                    ..
+                 }) => {
+                     let item = NSMenuItem::new(self.1);
+                     let submenu = NSMenu::new(self.1);
 diff --git a/third_party/gpui/gpui_platform_macos/src/window.rs b/third_party/gpui/gpui_platform_macos/src/window.rs
 index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c75149d610839 100644
 --- a/third_party/gpui/gpui_platform_macos/src/window.rs

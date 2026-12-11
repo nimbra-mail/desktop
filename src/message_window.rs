@@ -330,15 +330,16 @@ impl Nimbra {
 fn worded_toolbar(original: bool, cx: &App) -> f32 {
     let mut width = 84.
         + 14.
-        + super::reading::worded_action("Done", cx)
-        + super::reading::worded_action("Snooze", cx)
-        + super::reading::worded_action("Reply", cx)
+        + super::reading::worded_action(&t!("reading-done"), cx)
+        + super::reading::worded_action(&t!("reading-snooze"), cx)
+        + super::reading::worded_action(&t!("reading-reply"), cx)
         + 2. * 30.
         + 5. * 30.
         + 10. * 2.;
     if original {
-        let view = super::reading::button_width("Reader view", cx)
-            .max(super::reading::button_width("Show original", cx));
+        let view = super::reading::button_width(&t!("reading-reader-view"), cx).max(
+            super::reading::button_width(&t!("reading-show-original"), cx),
+        );
         width += 1. + 2. * 6. + view + 2. * 2.;
     }
     width
@@ -435,7 +436,7 @@ impl Render for MessageWindow {
         let worded = width >= worded_toolbar(m.has_html(), cx);
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
-        let tool = |name: &'static str, label: &'static str, id: usize| {
+        let tool = |name: &'static str, label: SharedString, id: usize| {
             let key = crate::shortcuts::label(match id {
                 0 => "reply",
                 1 => "reply-all",
@@ -448,8 +449,8 @@ impl Render for MessageWindow {
                 .press(&t)
                 .tooltip(tip(t.dark, label, key))
         };
-        let action = |name: &'static str, word: &'static str, label: &'static str, id: usize| {
-            super::reading::action_button(&t, name, word, worded)
+        let action = |name: &'static str, word: SharedString, label: SharedString, id: usize| {
+            super::reading::action_button(&t, name, &word, worded)
                 .id(("message-window-action", id))
                 .press(&t)
                 .tooltip(tip(
@@ -476,17 +477,19 @@ impl Render for MessageWindow {
             .on_mouse_down(MouseButton::Left, |event, window, cx| {
                 drag_or_zoom(event, window, cx)
             })
-            .child(action("done", "Done", "Mark done", 3).on_click(cx.listener(
-                |this, _, window, cx| {
-                    this.act(window, cx, mail::Change::Archive, |n, row, cx| {
-                        n.done_thread(row, cx)
-                    })
-                },
-            )))
+            .child(
+                action("done", t!("reading-done"), t!("reading-mark-done"), 3).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.act(window, cx, mail::Change::Archive, |n, row, cx| {
+                            n.done_thread(row, cx)
+                        })
+                    }),
+                ),
+            )
             // Snooze beside Done, as in the main window; its menu drops from under it.
             .child({
                 let anchor = self.snooze_anchor.clone();
-                action("clock", "Snooze", "Snooze", 5)
+                action("clock", t!("reading-snooze"), t!("reading-snooze"), 5)
                     .relative()
                     .child(
                         gpui::canvas(
@@ -505,13 +508,15 @@ impl Render for MessageWindow {
             })
             // Reply with its word, Reply all and Forward as icons beside it, as in the main
             // window.
-            .child(action("reply", "Reply", "Reply", 0).on_click(
-                cx.listener(|this, _, window, cx| this.reply(ComposeKind::Reply, window, cx)),
-            ))
-            .child(tool("reply-all", "Reply all", 1).on_click(
+            .child(
+                action("reply", t!("reading-reply"), t!("reading-reply"), 0).on_click(
+                    cx.listener(|this, _, window, cx| this.reply(ComposeKind::Reply, window, cx)),
+                ),
+            )
+            .child(tool("reply-all", t!("reading-reply-all"), 1).on_click(
                 cx.listener(|this, _, window, cx| this.reply(ComposeKind::ReplyAll, window, cx)),
             ))
-            .child(tool("forward", "Forward", 2).on_click(
+            .child(tool("forward", t!("reading-forward"), 2).on_click(
                 cx.listener(|this, _, window, cx| this.reply(ComposeKind::Forward, window, cx)),
             ))
             .child(div().flex_1())
@@ -520,7 +525,11 @@ impl Render for MessageWindow {
                 icon_button(&t, if m.starred { "star-fill" } else { "star" })
                     .id("message-window-star")
                     .press(&t)
-                    .tooltip(tip(t.dark, "Star", crate::shortcuts::label("toggle-star")))
+                    .tooltip(tip(
+                        t.dark,
+                        t!("reading-star"),
+                        crate::shortcuts::label("toggle-star"),
+                    ))
                     .when(m.starred, |d| d.bg(t.selected))
                     .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
             )
@@ -532,7 +541,7 @@ impl Render for MessageWindow {
                         .relative()
                         .child(menus::anchor_for(&anchors, Menu::Labels))
                         .press(&t)
-                        .tooltip(tip(t.dark, "Add a label", ""))
+                        .tooltip(tip(t.dark, t!("reading-add-label"), ""))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.on_thread(window, cx, |n, window, cx| {
                                 n.toggle_menu(Menu::Labels, window, cx)
@@ -546,27 +555,29 @@ impl Render for MessageWindow {
                     .relative()
                     .child(menus::anchor_for(&anchors, Menu::MoveTo))
                     .press(&t)
-                    .tooltip(tip(t.dark, "Move to", ""))
+                    .tooltip(tip(t.dark, t!("reading-move-to"), ""))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::MoveTo, window, cx)
                         })
                     })),
             )
-            .child(tool("trash", "Move to trash", 4).on_click(cx.listener(
-                |this, _, window, cx| {
-                    this.act(window, cx, mail::Change::Trash, |n, row, cx| {
-                        n.trash_thread(row, cx)
-                    })
-                },
-            )))
+            .child(
+                tool("trash", t!("reading-move-to-trash"), 4).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.act(window, cx, mail::Change::Trash, |n, row, cx| {
+                            n.trash_thread(row, cx)
+                        })
+                    },
+                )),
+            )
             .child(
                 icon_button(&t, "more")
                     .id("message-window-more")
                     .relative()
                     .child(menus::anchor_for(&anchors, Menu::More))
                     .press(&t)
-                    .tooltip(tip(t.dark, "More actions", ""))
+                    .tooltip(tip(t.dark, t!("reading-more-actions"), ""))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::More, window, cx)
@@ -581,10 +592,10 @@ impl Render for MessageWindow {
                     button(
                         &t,
                         ButtonKind::Ghost,
-                        if self.original {
-                            "Reader view"
+                        &if self.original {
+                            t!("reading-reader-view")
                         } else {
-                            "Show original"
+                            t!("reading-show-original")
                         },
                         None,
                     )

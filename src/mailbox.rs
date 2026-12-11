@@ -870,7 +870,7 @@ impl Nimbra {
         });
         // NIMBRA_NOTIFY_TEST=1 posts one sample notification, to check the setup.
         if std::env::var_os("NIMBRA_NOTIFY_TEST").is_some() {
-            crate::notify::show("test", "Nimbra", "Notifications are working.", true);
+            crate::notify::show("test", "Nimbra", &t!("app-mailbox-notify-test"), true);
         }
         self.connect_others(cx);
         if self.store.is_some() {
@@ -970,7 +970,7 @@ impl Nimbra {
         else {
             eprintln!("nimbra: mail store unavailable; continuing without it");
             self.inbox_saved_empty = false;
-            self.tell(crate::wording::local(STORE_UNAVAILABLE));
+            self.tell(store_unavailable());
             if !self.outbox.changes.is_empty() {
                 self.went_offline(cx);
             }
@@ -1674,7 +1674,7 @@ impl Nimbra {
                         crate::notify::show(
                             &format!("acct:{account}:more"),
                             "Nimbra",
-                            &format!("{extra} more new messages"),
+                            &t!("app-mailbox-more-new", n = extra),
                             this.settings.notify_sound,
                         );
                     }
@@ -1855,10 +1855,10 @@ impl Nimbra {
                                 let whose = item.mail.account.as_deref().unwrap_or(&id);
                                 crate::notify::show(
                                     &format!("acct:{whose}:{}", item.thread_id),
-                                    if item.no_reply {
-                                        "No reply yet"
+                                    &if item.no_reply {
+                                        t!("app-mailbox-no-reply-yet")
                                     } else {
-                                        "Back from snooze"
+                                        t!("app-mailbox-back-from-snooze")
                                     },
                                     &item.mail.subject,
                                     this.settings.notify_sound,
@@ -1868,7 +1868,7 @@ impl Nimbra {
                                 crate::notify::show(
                                     &format!("acct:{id}:more"),
                                     "Nimbra",
-                                    &format!("{extra} more new messages"),
+                                    &t!("app-mailbox-more-new", n = extra),
                                     this.settings.notify_sound,
                                 );
                             }
@@ -2399,13 +2399,7 @@ impl Nimbra {
         if quiet {
             self.sync_owed = true;
         } else if done && listing.failed > 0 {
-            self.notice = Some(
-                format!(
-                    "{} account(s) could not be checked; showing the rest.",
-                    listing.failed
-                )
-                .into(),
-            );
+            self.notice = Some(t!("app-mailbox-not-checked", n = listing.failed));
         }
         // Count only; never addresses or subjects.
         eprintln!(
@@ -2852,7 +2846,10 @@ impl Nimbra {
                 {
                     // Listed again in Drafts, where it still is.
                     this.pending.forget(View::Drafts, &account, &thread);
-                    this.notice = Some(format!("The draft was not deleted: {error}").into());
+                    this.notice = Some(t!(
+                        "app-mailbox-draft-not-deleted",
+                        error = error_text(&error)
+                    ));
                     cx.notify();
                 }
             })
@@ -3061,9 +3058,7 @@ impl Nimbra {
                         this.save_outbox();
                         this.went_offline(cx);
                     } else if this.queue_away(&account, waiting) {
-                        this.notice = Some(
-                            "That account is offline. The change is made when it is back.".into(),
-                        );
+                        this.notice = Some(t!("app-mailbox-account-offline"));
                         cx.notify();
                     } else {
                         kept = false;

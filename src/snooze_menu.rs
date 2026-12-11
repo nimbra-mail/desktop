@@ -45,20 +45,20 @@ pub(super) enum Purpose {
 
 impl Purpose {
     /// The menu's title, over its times.
-    fn title(self) -> &'static str {
+    fn title(self) -> SharedString {
         match self {
-            Purpose::Snooze => "Snooze",
-            Purpose::SendLater => "Send later",
-            Purpose::Reschedule => "Change time",
+            Purpose::Snooze => t!("snooze-menu-title"),
+            Purpose::SendLater => t!("snooze-menu-title-send-later"),
+            Purpose::Reschedule => t!("snooze-menu-title-reschedule"),
         }
     }
 
     /// The button under the calendar.
-    fn confirm(self) -> &'static str {
+    fn confirm(self) -> SharedString {
         match self {
-            Purpose::Snooze => "Snooze",
-            Purpose::SendLater => "Schedule",
-            Purpose::Reschedule => "Reschedule",
+            Purpose::Snooze => t!("snooze-menu-confirm"),
+            Purpose::SendLater => t!("snooze-menu-confirm-send-later"),
+            Purpose::Reschedule => t!("snooze-menu-confirm-reschedule"),
         }
     }
 
@@ -126,13 +126,17 @@ impl Mode {
 fn when_text(when: chrono::DateTime<Local>) -> String {
     let days = (when.date_naive() - Local::now().date_naive()).num_days();
     match days {
-        0 => format!("Today, {}", crate::when::local(when, crate::when::TIME)),
+        0 => t!(
+            "snooze-menu-today",
+            time = crate::when::local(when, crate::when::TIME)
+        )
+        .to_string(),
         1..=6 => crate::when::local(when, crate::when::WEEKDAY_TIME),
         _ => crate::when::local(when, crate::when::WEEKDAY_DAY_TIME),
     }
 }
 
-fn choice(icon: &'static str, label: &str, when: chrono::DateTime<Local>) -> SnoozeChoice {
+fn choice(icon: &'static str, label: SharedString, when: chrono::DateTime<Local>) -> SnoozeChoice {
     SnoozeChoice {
         icon,
         label: label.to_string(),
@@ -149,12 +153,12 @@ pub(super) fn quick_times() -> Vec<SnoozeChoice> {
     nimbra_core::snooze::quick_times(Local::now())
         .into_iter()
         .map(|(kind, when)| match kind {
-            Quick::LaterToday => choice("clock", "Later today", when),
-            Quick::InThreeHours => choice("clock", "In three hours", when),
-            Quick::Tomorrow => choice("calendar", "Tomorrow", when),
-            Quick::TomorrowEvening => choice("calendar", "Tomorrow evening", when),
-            Quick::ThisWeekend => choice("calendar", "This weekend", when),
-            Quick::NextWeek => choice("calendar", "Next week", when),
+            Quick::LaterToday => choice("clock", t!("snooze-menu-later-today"), when),
+            Quick::InThreeHours => choice("clock", t!("snooze-menu-in-three-hours"), when),
+            Quick::Tomorrow => choice("calendar", t!("snooze-menu-tomorrow"), when),
+            Quick::TomorrowEvening => choice("calendar", t!("snooze-menu-tomorrow-evening"), when),
+            Quick::ThisWeekend => choice("calendar", t!("snooze-menu-this-weekend"), when),
+            Quick::NextWeek => choice("calendar", t!("snooze-menu-next-week"), when),
         })
         .collect()
 }
@@ -728,7 +732,7 @@ impl SnoozeMenu {
             .child(
                 row(pick_date)
                     .child(icon("calendar", 16., t.text2))
-                    .child(div().flex_1().child("Pick a date"))
+                    .child(div().flex_1().child(t!("snooze-menu-pick-date")))
                     .child(icon("next", 14., t.text3))
                     .on_click(
                         cx.listener(move |this, _, window, cx| {
@@ -740,7 +744,7 @@ impl SnoozeMenu {
                 d.child(divider()).child(
                     row(alert_row)
                         .child(icon("bell", 16., t.amber))
-                        .child(div().flex_1().child("Only if nobody replies"))
+                        .child(div().flex_1().child(t!("snooze-menu-no-reply")))
                         .child(switch)
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_alert(cx))),
                 )
@@ -874,15 +878,27 @@ impl SnoozeMenu {
                         )),
                     ),
             )
-            .child(div().flex().flex_none().h(dp(CAL_DAYS)).children(
-                ["M", "T", "W", "T", "F", "S", "S"].into_iter().map(|d| {
-                    div()
-                        .w(dp(CELL))
-                        .flex()
-                        .justify_center()
-                        .child(meta(d, t.text3))
-                }),
-            ))
+            .child(
+                div().flex().flex_none().h(dp(CAL_DAYS)).children(
+                    [
+                        t!("snooze-menu-monday"),
+                        t!("snooze-menu-tuesday"),
+                        t!("snooze-menu-wednesday"),
+                        t!("snooze-menu-thursday"),
+                        t!("snooze-menu-friday"),
+                        t!("snooze-menu-saturday"),
+                        t!("snooze-menu-sunday"),
+                    ]
+                    .into_iter()
+                    .map(|d| {
+                        div()
+                            .w(dp(CELL))
+                            .flex()
+                            .justify_center()
+                            .child(meta(d, t.text3))
+                    }),
+                ),
+            )
             .child(div().flex().flex_wrap().w(dp(7. * CELL)).children(cells))
             .child(
                 div()
@@ -911,7 +927,7 @@ impl SnoozeMenu {
                     .hover(move |s| s.bg(hover))
                     .when(hours, |d| d.bg(hover))
                     .child(icon("clock", 16., t.violet))
-                    .child(div().flex_1().child("Time"))
+                    .child(div().flex_1().child(t!("snooze-menu-time")))
                     .child(div().text_color(t.text2).child(time_text(time)))
                     .child(icon(if hours { "up" } else { "down" }, 14., t.text3))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -940,7 +956,9 @@ impl SnoozeMenu {
                             t.border_strong
                         })
                         .child(div().flex_1().child(self.typed.clone()))
-                        .when(self.typed_bad, |d| d.child(meta("Not a time", t.rose))),
+                        .when(self.typed_bad, |d| {
+                            d.child(meta(t!("snooze-menu-not-a-time"), t.rose))
+                        }),
                 )
                 .child(
                     div()
@@ -1017,7 +1035,7 @@ impl SnoozeMenu {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.text)
                             .child(icon("back", 12., t.text2))
-                            .child("Quick times")
+                            .child(t!("snooze-menu-quick-times"))
                             .press_soft()
                             .on_click(cx.listener(|this, _, window, cx| this.back(window, cx))),
                     )
@@ -1026,9 +1044,9 @@ impl SnoozeMenu {
                         let label = if ready {
                             self.purpose.confirm()
                         } else {
-                            "Pick a later time"
+                            t!("snooze-menu-pick-later")
                         };
-                        let button = button(t, ButtonKind::Primary, label, Some("↵"))
+                        let button = button(t, ButtonKind::Primary, &label, Some("↵"))
                             .text_size(dp(12.))
                             .h(dp(FOOT_BUTTON))
                             .py_0()
@@ -1311,7 +1329,12 @@ impl Nimbra {
                 let focus = cx.focus_handle();
                 let t = Theme::of(dark);
                 let typed = cx.new(|cx| {
-                    crate::input::TextInput::new(cx, "Any time, like 4:45 PM", t.faint, t.violet)
+                    crate::input::TextInput::new(
+                        cx,
+                        &t!("snooze-menu-time-placeholder"),
+                        t.faint,
+                        t.violet,
+                    )
                 });
                 let _typing = cx.subscribe_in(
                     &typed,

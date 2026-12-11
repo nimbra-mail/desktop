@@ -17,15 +17,15 @@ const THUMB: f32 = 16.;
 const INSET: f32 = 7.;
 
 /// What the size is called, in the popover and in Settings.
-pub(super) fn size_name(size: TextSize) -> &'static str {
+pub(super) fn size_name(size: TextSize) -> SharedString {
     match size {
-        TextSize::Small => "Small",
-        TextSize::Default => "Default",
-        TextSize::Medium => "Medium",
-        TextSize::Large => "Large",
-        TextSize::ExtraLarge => "Extra large",
-        TextSize::Huge => "Huge",
-        TextSize::Largest => "Largest",
+        TextSize::Small => t!("settings-text-size-small"),
+        TextSize::Default => t!("settings-text-size-default"),
+        TextSize::Medium => t!("settings-text-size-medium"),
+        TextSize::Large => t!("settings-text-size-large"),
+        TextSize::ExtraLarge => t!("settings-text-size-extra-large"),
+        TextSize::Huge => t!("settings-text-size-huge"),
+        TextSize::Largest => t!("settings-text-size-largest"),
     }
 }
 
@@ -305,7 +305,7 @@ impl Render for TextSizePopup {
             cx,
             |this: &mut Self, size, cx| this.pick(size, cx),
         );
-        let name = format!("{} text size", size_name(size));
+        let name = t!("settings-text-size-named", size = size_name(size));
         let label = div()
             .id("text-size-name")
             .flex_1()
@@ -318,7 +318,7 @@ impl Render for TextSizePopup {
                 let bright = t.text2;
                 d.cursor_pointer()
                     .hover(move |s| s.text_color(bright))
-                    .tooltip(tip(t.dark, "Back to Default", "⌘0"))
+                    .tooltip(tip(t.dark, &t!("settings-text-size-back-to-default"), "⌘0"))
                     .on_click(cx.listener(|this, _, _, cx| this.pick(TextSize::Default, cx)))
             });
         div()
@@ -374,7 +374,7 @@ impl Nimbra {
         let size = self.settings.reader_text.step(by);
         self.set_text_size(size, cx);
         if self.text_size_window.is_none() {
-            self.notice = Some(format!("{} text size", size_name(size)).into());
+            self.notice = Some(t!("settings-text-size-named", size = size_name(size)));
         }
         cx.notify();
     }

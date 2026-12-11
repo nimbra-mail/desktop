@@ -272,7 +272,7 @@ pub(super) struct StillSaving;
 
 impl std::fmt::Display for StillSaving {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("That draft is still saving. Try again in a moment.")
+        f.write_str(&t!("compose-still-saving"))
     }
 }
 
@@ -662,8 +662,8 @@ impl Nimbra {
             return;
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
-        let (subject, s2) = self.new_field(Field::Subject, "Subject", cx);
-        let (line, s3) = self.new_field(Field::Line(0), "Write your message…", cx);
+        let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
+        let (line, s3) = self.new_field(Field::Line(0), &t!("compose-body-placeholder"), cx);
         let (cc, s4) = self.new_field(Field::Cc, "", cx);
         let (bcc, s5) = self.new_field(Field::Bcc, "", cx);
         self.composer_serial += 1;
@@ -1269,13 +1269,13 @@ impl Nimbra {
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,
-    ) -> Option<&'static str> {
+    ) -> Option<SharedString> {
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
             this.compose.as_ref().map(|composer| {
                 if composer.reply.is_some() {
-                    "Reply"
+                    t!("compose-reply")
                 } else {
-                    "New message"
+                    t!("compose-new-message")
                 }
             })
         })
@@ -1409,7 +1409,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
                     ..crate::ui::app_window(
-                        "New message",
+                        t!("compose-new-message"),
                         gpui::WindowBounds::Windowed(bounds),
                         display_id,
                         18.,
@@ -1461,8 +1461,7 @@ impl Nimbra {
         let home = self.compose_home.filter(|home| cx.windows().contains(home));
         // That window has a message of its own being written: this one stays here.
         if self.desk_busy(home) {
-            self.notice =
-                Some("Finish the message in that window first, then put this one back.".into());
+            self.notice = Some(t!("compose-desk-busy"));
             cx.notify();
             return;
         }
@@ -2214,7 +2213,7 @@ impl Nimbra {
                     composer.error = Some(if sent {
                         SentElsewhere.to_string().into()
                     } else {
-                        DRAFT_DELETED_ELSEWHERE.into()
+                        t!("compose-draft-deleted-elsewhere")
                     });
                     cx.notify();
                 })
@@ -2427,7 +2426,7 @@ impl Nimbra {
         let client = self.client_for(from.as_deref());
         let Some(client) = client else {
             if explicit && let Some(composer) = self.composer_mut(serial) {
-                composer.error = Some("Sample mode: drafts are not saved.".into());
+                composer.error = Some(t!("compose-sample-mode-drafts"));
                 cx.notify();
             }
             return;
@@ -2590,7 +2589,7 @@ impl Nimbra {
                 false
             }
             Err(error) => {
-                composer.error = Some(format!("The draft was not saved: {error}").into());
+                composer.error = Some(t!("compose-not-saved", error = error.to_string()));
                 composer.save_failed = true;
                 composer.after_save = None;
                 false
@@ -2784,14 +2783,11 @@ impl Nimbra {
         if self.compose.is_some() {
             let (_, composer) = self.parked.remove(pos);
             let subject = composer.subject.read(cx).text();
-            self.notice = Some(
-                format!(
-                    "“{}” needs attention: {}",
-                    short(&subject, 40),
-                    composer.error.clone().unwrap_or_default()
-                )
-                .into(),
-            );
+            self.notice = Some(t!(
+                "compose-needs-attention",
+                subject = short(&subject, 40),
+                error = composer.error.clone().unwrap_or_default()
+            ));
             return;
         }
         let (_, mut composer) = self.parked.remove(pos);
@@ -3000,7 +2996,7 @@ impl Nimbra {
             self.show_draft_row(account, &id, false, cx);
         }
         self.parked.push((Parked::Discarded, composer));
-        self.offer_undo("Draft discarded", cx);
+        self.offer_undo(t!("compose-draft-discarded"), cx);
         self.finish_parked_later(serial, UNDO_DELAY, cx);
         cx.notify();
     }
@@ -3084,7 +3080,7 @@ impl Nimbra {
                             match result {
                                 Err(error) => {
                                     this.notice =
-                                        Some(format!("The draft was not deleted: {error}").into());
+                                        Some(t!("compose-not-deleted", error = error.to_string()));
                                     // Back in Drafts.
                                     if let Some(id) = &listed {
                                         this.show_draft_row(account.clone(), id, true, cx);
@@ -3272,7 +3268,7 @@ impl Nimbra {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Attach".into()),
+            prompt: Some(t!("compose-attach")),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(paths))) = picked.await {
@@ -3304,11 +3300,11 @@ impl Nimbra {
                     for path in paths.into_iter().take(20) {
                         let meta = std::fs::metadata(&path)?;
                         if !meta.is_file() {
-                            anyhow::bail!("Folders can’t be attached. Zip them first.");
+                            anyhow::bail!("{}", t!("compose-no-folders"));
                         }
                         total += meta.len();
                         if total > mail::ATTACHMENT_LIMIT {
-                            anyhow::bail!("Attachments can be 25 MB in total.");
+                            anyhow::bail!("{}", t!("compose-too-large"));
                         }
                         let name = path
                             .file_name()
@@ -3654,7 +3650,7 @@ impl Nimbra {
             return;
         }
         if self.client_for(Some(&id)).is_none() {
-            self.notice = Some("That account is not connected yet. Try again in a moment.".into());
+            self.notice = Some(t!("compose-not-connected"));
             cx.notify();
             return;
         }
@@ -3723,10 +3719,7 @@ impl Nimbra {
             }
             Err(error) => {
                 composer.moving_to = None;
-                self.notice = Some(
-                    format!("From was not changed: the attachments could not be read ({error}).")
-                        .into(),
-                );
+                self.notice = Some(t!("compose-from-not-changed", error = error.to_string()));
             }
         }
         cx.notify();
@@ -3757,7 +3750,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         if self.client_for(Some(&id)).is_none() {
-            self.notice = Some("That account is not connected yet. Try again in a moment.".into());
+            self.notice = Some(t!("compose-not-connected"));
             cx.notify();
             return;
         }
@@ -3991,8 +3984,8 @@ impl Nimbra {
                 .hover(move |s| s.bg(hover).border_color(ring).text_color(bright))
                 .active(move |s| s.bg(held))
                 .focus(move |s| s.border_color(accent).text_color(bright))
-                .tooltip(tip(t.dark, "Add Cc and Bcc", ""))
-                .child("Cc Bcc")
+                .tooltip(tip(t.dark, t!("compose-add-cc-bcc"), ""))
+                .child(t!("compose-cc-bcc"))
                 .on_action(cx.listener(|this, _: &PillOpen, _, cx| this.open_cc(cx)))
                 .on_action(cx.listener(|this, _: &PillNext, _, cx| {
                     this.step_stop(Stop::ShowCc, 1, true, cx)
@@ -4029,7 +4022,7 @@ impl Nimbra {
                 .border_color(t.border)
                 .cursor_pointer()
                 .hover(move |s| s.border_color(ring))
-                .tooltip(tip(t.dark, "Hide Cc and Bcc", ""))
+                .tooltip(tip(t.dark, t!("compose-hide-cc-bcc"), ""))
                 .child(
                     div()
                         .size_full()
@@ -4095,7 +4088,7 @@ impl Nimbra {
             let hover = t.hover;
             // Each button is a square as tall as the chip, with a line on its left in the
             // chip's border colour.
-            let button = |key: &'static str, label: &'static str| {
+            let button = |key: &'static str, label: SharedString| {
                 div()
                     .id((key, id))
                     .flex()
@@ -4134,13 +4127,13 @@ impl Nimbra {
                         // user picked on this computer, or one already in the account.
                         .when(cfg!(target_os = "macos"), |d| {
                             d.child(
-                                button("preview-file", "Preview")
+                                button("preview-file", t!("compose-preview-file"))
                                     .child(icon("eye", 13., t.text3))
                                     .on_click(preview),
                             )
                         })
                         .child(
-                            button("remove-file", "Remove")
+                            button("remove-file", t!("compose-remove-file"))
                                 .child(icon("x", 13., t.text3))
                                 .on_click(remove),
                         ),
@@ -4210,9 +4203,9 @@ impl Nimbra {
             .collect();
         let accent = t.violet;
         let title = if composer.draft_id.is_some() {
-            Some("Draft")
+            Some(t!("compose-pill-draft"))
         } else if composer.reply.is_some() {
-            Some("Reply")
+            Some(t!("compose-reply"))
         } else {
             None
         };
@@ -4224,7 +4217,7 @@ impl Nimbra {
             .gap(dp(8.))
             // What it is (a draft being edited, or a reply), as a pill before
             // the buttons. A new message has none.
-            .children(title.map(|title| pill(t, title, accent).mr(dp(4.))))
+            .children(title.map(|title| pill(t, &title, accent).mr(dp(4.))))
             // A reply: out from under its conversation to float, or back under it.
             .when(self.dock_here(), |d| {
                 d.child(
@@ -4234,9 +4227,9 @@ impl Nimbra {
                         .tooltip(tip(
                             t.dark,
                             if docked {
-                                "Pop out"
+                                t!("compose-pop-out")
                             } else {
-                                "Under the conversation"
+                                t!("compose-dock")
                             },
                             "",
                         ))
@@ -4254,7 +4247,7 @@ impl Nimbra {
                     icon_button(t, "detach")
                         .id("compose-detach")
                         .press(t)
-                        .tooltip(tip(t.dark, "Open in its own window", ""))
+                        .tooltip(tip(t.dark, t!("compose-open-window"), ""))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -4271,7 +4264,7 @@ impl Nimbra {
                     icon_button(t, "x")
                         .id("compose-close")
                         .press(t)
-                        .tooltip(tip(t.dark, "Close", "esc"))
+                        .tooltip(tip(t.dark, t!("compose-close"), "esc"))
                         // On press, not release: a press that takes the
                         // keyboard from the editor (a native view) can lose
                         // its release, which made a click need doing twice.
@@ -4289,7 +4282,7 @@ impl Nimbra {
                     icon_button(t, "attach")
                         .id("compose-attach")
                         .press(t)
-                        .tooltip(tip(t.dark, "Back into the window", ""))
+                        .tooltip(tip(t.dark, t!("compose-back-into-window"), ""))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -4433,7 +4426,7 @@ impl Nimbra {
                                         .w(dp(56.))
                                         .flex_none()
                                         .text_color(t.text3)
-                                        .child("From"),
+                                        .child(t!("compose-from")),
                                 )
                                 .child(
                                     div()
@@ -4489,11 +4482,7 @@ impl Nimbra {
                                                 .when(self.menu == Some(Menu::From), |d| {
                                                     d.bg(t.selected)
                                                 })
-                                                .tooltip(tip(
-                                                    t.dark,
-                                                    "Send from another address",
-                                                    "",
-                                                ))
+                                                .tooltip(tip(t.dark, t!("compose-from-tip"), ""))
                                                 .child(icon("down", 12., t.text3))
                                                 // Where it is, for its menu to open under it.
                                                 .child(
@@ -4529,7 +4518,7 @@ impl Nimbra {
                                         }),
                                 )
                                 .when(moving, |d| {
-                                    d.child(meta("Moving the attachments…".to_string(), t.text3))
+                                    d.child(meta(t!("compose-moving-attachments"), t.text3))
                                 })
                             })
                             .child(div().flex_1())
@@ -4539,7 +4528,7 @@ impl Nimbra {
                     ),
             )
             .child(field(
-                "To",
+                &t!("compose-to"),
                 &composer.to,
                 pills(Field::To, cx),
                 cc_toggle,
@@ -4547,20 +4536,32 @@ impl Nimbra {
             ))
             .children(drop_for(Field::To))
             .when(composer.show_cc, |d| {
-                d.child(field("Cc", &composer.cc, pills(Field::Cc, cx), None, None))
-                    .children(drop_for(Field::Cc))
-                    // The arrow is the Bcc row's, drawn over the line above it, so it is on
-                    // top of both rows.
-                    .child(field(
-                        "Bcc",
-                        &composer.bcc,
-                        pills(Field::Bcc, cx),
-                        cc_fold,
-                        None,
-                    ))
-                    .children(drop_for(Field::Bcc))
+                d.child(field(
+                    &t!("compose-cc"),
+                    &composer.cc,
+                    pills(Field::Cc, cx),
+                    None,
+                    None,
+                ))
+                .children(drop_for(Field::Cc))
+                // The arrow is the Bcc row's, drawn over the line above it, so it is on
+                // top of both rows.
+                .child(field(
+                    &t!("compose-bcc"),
+                    &composer.bcc,
+                    pills(Field::Bcc, cx),
+                    cc_fold,
+                    None,
+                ))
+                .children(drop_for(Field::Bcc))
             })
-            .child(field("Subject", &composer.subject, Vec::new(), None, None))
+            .child(field(
+                &t!("compose-subject"),
+                &composer.subject,
+                Vec::new(),
+                None,
+                None,
+            ))
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
@@ -4619,16 +4620,30 @@ impl Nimbra {
                                 .gap(dp(2.))
                                 .px(dp(icons))
                                 .py(dp(5.))
-                                .child(tool(0, "bold", "Bold", "⌘B", "bold", f[0]))
-                                .child(tool(1, "italic", "Italic", "⌘I", "italic", f[1]))
-                                .child(tool(2, "underline", "Underline", "⌘U", "underline", f[2]))
+                                .child(tool(0, "bold", "compose-format-bold", "⌘B", "bold", f[0]))
+                                .child(tool(
+                                    1,
+                                    "italic",
+                                    "compose-format-italic",
+                                    "⌘I",
+                                    "italic",
+                                    f[1],
+                                ))
+                                .child(tool(
+                                    2,
+                                    "underline",
+                                    "compose-format-underline",
+                                    "⌘U",
+                                    "underline",
+                                    f[2],
+                                ))
                                 .child(gap())
-                                .child(tool(3, "link", "Link", "⌘K", "link", false))
+                                .child(tool(3, "link", "compose-format-link", "⌘K", "link", false))
                                 .child(gap())
                                 .child(tool(
                                     4,
                                     "bullets",
-                                    "Bulleted list",
+                                    "compose-format-bullets",
                                     "⇧⌘8",
                                     "insertUnorderedList",
                                     f[3],
@@ -4636,17 +4651,24 @@ impl Nimbra {
                                 .child(tool(
                                     5,
                                     "numbers",
-                                    "Numbered list",
+                                    "compose-format-numbers",
                                     "⇧⌘7",
                                     "insertOrderedList",
                                     f[4],
                                 ))
-                                .child(tool(6, "quote", "Quote", "", "blockquote", false))
+                                .child(tool(
+                                    6,
+                                    "quote",
+                                    "compose-format-quote",
+                                    "",
+                                    "blockquote",
+                                    false,
+                                ))
                                 .child(gap())
                                 .child(tool(
                                     7,
                                     "clear-format",
-                                    "Clear formatting",
+                                    "compose-format-clear",
                                     "",
                                     "removeFormat",
                                     false,
@@ -4660,7 +4682,8 @@ impl Nimbra {
                                             .gap(dp(8.))
                                             .text_size(dp(12.))
                                             .text_color(t.text2)
-                                            .child(label)
+                                            // The hint keeps the message's key.
+                                            .child(crate::i18n::lookup(label, None))
                                             .when(!key.is_empty(), |d| d.child(kbd(t, key))),
                                     )
                                 }),
@@ -4925,9 +4948,9 @@ impl Nimbra {
                     .tooltip(tip(
                         t.dark,
                         if open {
-                            "Show one line"
+                            t!("compose-files-fold")
                         } else {
-                            "Show every attachment"
+                            t!("compose-files-unfold")
                         },
                         "",
                     ))
@@ -5029,7 +5052,7 @@ impl Nimbra {
                                     .press(t)
                                     .tooltip(tip(
                                         t.dark,
-                                        "Attach files",
+                                        t!("compose-attach-files"),
                                         crate::shortcuts::label("attach-files"),
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
@@ -5042,25 +5065,25 @@ impl Nimbra {
                                     .text_color(t.text3)
                                     // What went wrong is in the callout above.
                                     .child(if composer.sending {
-                                        "Sending…"
+                                        t!("compose-status-sending")
                                     } else if composer.saving {
-                                        "Saving…"
+                                        t!("compose-status-saving")
                                     } else if composer.saved {
-                                        "Saved to Drafts"
+                                        t!("compose-status-saved")
                                     } else if self.connection.is_none() {
-                                        "Sample mode: nothing is sent."
+                                        t!("compose-status-sample")
                                     } else if attached {
                                         // The row above says what is attached.
-                                        ""
+                                        SharedString::default()
                                     } else {
-                                        "Drop files here to attach them."
+                                        t!("compose-status-drop")
                                     }),
                             )
                             .child(
                                 icon_button(t, "trash")
                                     .id("discard")
                                     .press(t)
-                                    .tooltip(tip(t.dark, "Discard draft", ""))
+                                    .tooltip(tip(t.dark, t!("compose-discard-draft"), ""))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.discard_compose(cx)),
                                     ),
@@ -5069,25 +5092,19 @@ impl Nimbra {
                                 button(
                                     t,
                                     ButtonKind::Secondary,
-                                    "Send later",
+                                    &t!("compose-send-later"),
                                     Some(crate::shortcuts::label("send-later").as_str())
                                         .filter(|k| !k.is_empty()),
                                 )
                                 .id("send-later")
                                 .press_soft()
-                                .tooltip(tip(
-                                    t.dark,
-                                    crate::wording::local(
-                                        "Sent from this Mac while Nimbra is running",
-                                    ),
-                                    "",
-                                ))
+                                .tooltip(tip(t.dark, t!("compose-send-later-tip"), ""))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.open_send_later_menu(window, cx),
                                 )),
                             )
                             .child(crate::ui::glow(
-                                button(t, ButtonKind::Primary, "Send", Some("⌘↵"))
+                                button(t, ButtonKind::Primary, &t!("compose-send"), Some("⌘↵"))
                                     .id("send")
                                     .press_soft()
                                     .when(composer.sending, |d| d.opacity(0.5))
@@ -5238,11 +5255,8 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(t.border)
                                 .shadow(vec![shadow(c(0x000000, 0.35), 18., 50., -8.)])
-                                .child(serif("Save this draft?", 24., t.text))
-                                .child(meta(
-                                    "Keep it in Drafts to finish later, or discard what you wrote.",
-                                    t.text2,
-                                ))
+                                .child(serif(&t!("compose-save-title"), 24., t.text))
+                                .child(meta(t!("compose-save-detail"), t.text2))
                                 .child(
                                     div()
                                         .flex()
@@ -5250,30 +5264,51 @@ impl Nimbra {
                                         .gap(dp(8.))
                                         .pt(dp(4.))
                                         .child(
-                                            button(t, ButtonKind::Ghost, "Discard", Some("⌘⌫"))
-                                                .id("ask-discard")
-                                                .press_soft()
-                                                .text_color(t.rose)
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                            button(
+                                                t,
+                                                ButtonKind::Ghost,
+                                                &t!("compose-discard"),
+                                                Some("⌘⌫"),
+                                            )
+                                            .id("ask-discard")
+                                            .press_soft()
+                                            .text_color(t.rose)
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(false, cx)
-                                                })),
+                                                }),
+                                            ),
                                         )
                                         .child(div().flex_1())
                                         .child(
-                                            button(t, ButtonKind::Secondary, "Cancel", Some("esc"))
-                                                .id("ask-cancel")
-                                                .press_soft()
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                            button(
+                                                t,
+                                                ButtonKind::Secondary,
+                                                &t!("compose-cancel"),
+                                                Some("esc"),
+                                            )
+                                            .id("ask-cancel")
+                                            .press_soft()
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
                                                     this.request_close_compose(cx)
-                                                })),
+                                                }),
+                                            ),
                                         )
                                         .child(crate::ui::glow(
-                                            button(t, ButtonKind::Primary, "Save draft", Some("↵"))
-                                                .id("ask-save")
-                                                .press_soft()
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                            button(
+                                                t,
+                                                ButtonKind::Primary,
+                                                &t!("compose-save-draft"),
+                                                Some("↵"),
+                                            )
+                                            .id("ask-save")
+                                            .press_soft()
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(true, cx)
-                                                })),
+                                                }),
+                                            ),
                                             "ask-save",
                                             true,
                                         )),
@@ -5331,7 +5366,7 @@ impl Render for ComposeWindow {
             // Sent, closed or discarded: the window goes with it.
             window.defer(cx, |window, _| window.remove_window());
         } else if let Some(title) = owner.update(cx, |n, cx| n.hosted_title(window, cx)) {
-            window.set_window_title(title);
+            window.set_window_title(&title);
         }
         div()
             .relative()
@@ -5422,12 +5457,10 @@ fn draft_alias(
 /// How often an open draft is asked after, at most, when Nimbra comes back to the front.
 const RECHECK_MS: i64 = 15_000;
 
-/// Its draft was deleted on another device or Gmail on the web.
-const DRAFT_DELETED_ELSEWHERE: &str =
-    "This draft was deleted from another device. Keep writing to save it as a new draft.";
-
 /// Send found its draft gone: sent or deleted elsewhere.
-pub(super) const DRAFT_GONE_ON_SEND: &str = "Not sent: this draft was sent or deleted from another device. Send again to send it as a new message.";
+pub(super) fn draft_gone_on_send() -> SharedString {
+    t!("compose-draft-gone-on-send")
+}
 
 /// A save over a draft that is no longer in Drafts found it was sent elsewhere (another
 /// device, Gmail on the web) after it was last there.
@@ -5436,9 +5469,7 @@ struct SentElsewhere;
 
 impl std::fmt::Display for SentElsewhere {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(
-            "This message was already sent from another device. Keep writing to save your changes as a new draft.",
-        )
+        f.write_str(&t!("compose-sent-elsewhere"))
     }
 }
 

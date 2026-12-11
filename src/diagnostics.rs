@@ -135,24 +135,22 @@ impl Nimbra {
         &mut self,
         report: String,
         cx: &mut Context<Self>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), SharedString> {
         if self.settings.accounts.is_empty() {
-            return Err("Add an account to send mail from, or copy the report instead.");
+            return Err(t!("app-diagnostics-no-account"));
         }
         if self.compose.is_some() {
-            return Err("Finish or close the message you are writing, then try again.");
+            return Err(t!("app-diagnostics-composing"));
         }
+        // The subject stays in English, for support to find the messages by.
         let link = format!(
             "mailto:{SUPPORT}?subject={}&body={}",
             percent("Nimbra diagnostics"),
-            percent(
-                "What happened, and what were you doing?\n\n\n\
-                 The diagnostics report is attached. It holds no mail, addresses or passwords."
-            )
+            percent(&t!("app-diagnostics-body"))
         );
         self.open_mailto(&link, None, None, cx);
         let Some(composer) = &mut self.compose else {
-            return Err("The message could not be opened. Copy the report instead.");
+            return Err(t!("app-diagnostics-not-opened"));
         };
         composer.files.push(mail::OutgoingFile {
             name: FILE_NAME.into(),

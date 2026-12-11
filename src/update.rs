@@ -196,16 +196,16 @@ fn checked(manifest: Manifest) -> Result<Manifest> {
             .split('.')
             .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
     if !numbers {
-        bail!("the update's version is not a version");
+        bail!("{}", t!("system-update-error-bad-version"));
     }
     let ours = [DOWNLOADS, LEGACY_DOWNLOADS]
         .iter()
         .any(|base| manifest.url.starts_with(base));
     if !ours || manifest.url.contains("..") {
-        bail!("the update is not from Nimbra's releases");
+        bail!("{}", t!("system-update-error-not-ours"));
     }
     if manifest.sha256.len() != 64 || !manifest.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
-        bail!("the update has no valid checksum");
+        bail!("{}", t!("system-update-error-no-checksum"));
     }
     Ok(manifest)
 }
@@ -230,8 +230,8 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let feed = std::env::var("NIMBRA_UPDATE_FEED")
         .ok()
         .or(FEED.map(str::to_string))
-        .ok_or_else(|| anyhow!("this build does not update itself"))?;
-    let install = bundle().ok_or_else(|| anyhow!("not running from Nimbra.app"))?;
+        .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;
+    let install = bundle().ok_or_else(|| anyhow!("{}", t!("system-update-error-not-bundle")))?;
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
@@ -239,9 +239,9 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let manifest: Manifest = agent
         .get(&feed)
         .call()
-        .context("asking for the newest version")?
+        .with_context(|| t!("system-update-error-asking"))?
         .into_json()
-        .context("reading the newest version")?;
+        .with_context(|| t!("system-update-error-reading"))?;
     let manifest = checked(manifest)?;
     if !newer(&manifest.version, env!("CARGO_PKG_VERSION")) {
         return Ok(Found::Current);
@@ -267,13 +267,21 @@ fn get_ready(
     reporter: &Reporter,
 ) -> Result<Found> {
     // The new app replaces the old one in its folder: that folder must be writable.
-    let folder = install.parent().ok_or_else(|| anyhow!("no folder"))?;
+    let folder = install
+        .parent()
+        .ok_or_else(|| anyhow!("{}", t!("system-update-error-no-folder")))?;
     if !writable(folder) {
-        bail!("Nimbra can't update itself in {}", folder.display());
+        bail!(
+            "{}",
+            t!(
+                "system-update-error-folder",
+                folder = folder.display().to_string()
+            )
+        );
     }
-    let work = work_dir().ok_or_else(|| anyhow!("no home folder"))?;
+    let work = work_dir().ok_or_else(|| anyhow!("{}", t!("system-update-error-no-home")))?;
     let _ = std::fs::remove_dir_all(&work);
-    std::fs::create_dir_all(&work).context("making the update folder")?;
+    std::fs::create_dir_all(&work).with_context(|| t!("system-update-error-making-folder"))?;
     let result = fetch_and_unpack(agent, &manifest, &work, reporter);
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&work);
@@ -310,7 +318,7 @@ fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Re
     let response = agent
         .get(&manifest.url)
         .call()
-        .context("downloading the update")?;
+        .with_context(|| t!("system-update-error-downloading"))?;
     // Only for the progress bar: the size limit and the checksum decide what is kept.
     let total = response
         .header("Content-Length")
@@ -320,7 +328,9 @@ fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Re
     let mut bytes = Vec::with_capacity(total.unwrap_or(0) as usize);
     let mut chunk = vec![0; 64 * 1024];
     loop {
-        let read = reader.read(&mut chunk).context("downloading the update")?;
+        let read = reader
+            .read(&mut chunk)
+            .with_context(|| t!("system-update-error-downloading"))?;
         if read == 0 {
             break;
         }
@@ -331,13 +341,13 @@ fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Re
         });
     }
     if bytes.len() as u64 > MAX_DOWNLOAD {
-        bail!("the update is too large");
+        bail!("{}", t!("system-update-error-too-large"));
     }
     progress(Stage::Verifying);
     let sum = Sha256::digest(&bytes);
     let hex: String = sum.iter().map(|b| format!("{b:02x}")).collect();
     if hex != manifest.sha256.to_ascii_lowercase() {
-        bail!("the update is damaged (checksum mismatch)");
+        bail!("{}", t!("system-update-error-damaged"));
     }
     Ok(bytes)
 }
@@ -351,7 +361,7 @@ fn fetch_and_unpack(
 ) -> Result<()> {
     let bytes = download(agent, manifest, reporter)?;
     let dmg = work.join("Nimbra.dmg");
-    std::fs::write(&dmg, &bytes).context("saving the update")?;
+    std::fs::write(&dmg, &bytes).with_context(|| t!("system-update-error-saving"))?;
 
     // Its app, copied out of the mounted image.
     let mount = work.join("mount");
@@ -382,13 +392,19 @@ fn fetch_and_unpack(
         .args(["--verify", "--deep", "--strict", "-R"])
         .arg(format!("={REQUIREMENT}"))
         .arg(&staged))
-    .context("the update is not signed by Nimbra")?;
+    .with_context(|| t!("system-update-error-not-signed"))?;
     run(Command::new("/usr/sbin/spctl")
         .args(["--assess", "--type", "execute"])
         .arg(&staged))
-    .context("the update is not notarized")?;
+    .with_context(|| t!("system-update-error-not-notarized"))?;
     if version_of(&staged).as_deref() != Some(manifest.version.as_str()) {
-        bail!("the update is not version {}", manifest.version);
+        bail!(
+            "{}",
+            t!(
+                "system-update-error-wrong-version",
+                version = &manifest.version
+            )
+        );
     }
     // Nimbra quarantines what it writes (LSFileQuarantineEnabled), this copy included. Once
     // it is checked above, it is ours: left quarantined, macOS would run it from a random
@@ -397,7 +413,7 @@ fn fetch_and_unpack(
     run(Command::new("/usr/bin/xattr")
         .args(["-d", "-r", "com.apple.quarantine"])
         .arg(&staged))
-    .context("clearing the update's quarantine")?;
+    .with_context(|| t!("system-update-error-quarantine"))?;
     Ok(())
 }
 
@@ -494,7 +510,7 @@ pub use linux::{bundle, install, install_on_quit, staged};
 /// Only Linux's system installs an update when asked: elsewhere `check` gets it ready.
 #[cfg(not(target_os = "linux"))]
 pub fn install(_version: &str, _reporter: &Reporter) -> Result<()> {
-    bail!("this system installs updates by itself")
+    bail!("{}", t!("system-update-error-system-installs"))
 }
 
 #[cfg(test)]

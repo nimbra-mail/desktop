@@ -7,22 +7,19 @@ use super::*;
 use crate::outbox::{CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
 
 /// Send, while From is changing and the files are still being read from the old account.
-const MOVING_ATTACHMENTS: &str =
-    "The attachments are still moving to the account you picked. Try again in a moment.";
+fn moving_attachments() -> SharedString {
+    t!("sending-moving-attachments")
+}
 
 /// Changes the server answered but never took, set aside after a few tries.
 pub(super) fn set_aside_notice(count: usize) -> String {
-    if count == 1 {
-        "Back online. One change could not be made on the server.".into()
-    } else {
-        format!("Back online. {count} changes could not be made on the server.")
-    }
+    t!("sending-set-aside", n = count).to_string()
 }
 
 /// What the toast says once a message is scheduled for `when` (as `when::soon` writes it):
 /// it is sent from this Mac, so Nimbra has to be open then.
 pub(super) fn scheduled_notice(when: &str) -> String {
-    format!("Scheduled for {when}. Keep Nimbra open to send it.")
+    t!("scheduling-notice", when = when).to_string()
 }
 
 impl Nimbra {
@@ -277,15 +274,15 @@ impl Nimbra {
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
                                 this.tell(if let Some((subject, unsure, saved)) = kept.first() {
                                     let subject = short(subject, 40);
-                                    let what = if *unsure { "may already be sent: check Sent" } else { "could not be sent" };
-                                    let where_now = if *saved { "It is in Drafts." } else { "It is kept on this Mac." };
-                                    format!("Back online. “{subject}” {what}. {where_now}")
+                                    let unsure = if *unsure { "yes" } else { "no" };
+                                    let saved = if *saved { "yes" } else { "no" };
+                                    t!("sending-back-online-kept", subject = subject, unsure = unsure, saved = saved).to_string()
                                 } else if sent > 0 {
-                                    format!("Back online. {sent} waiting message{} sent.", if sent == 1 { " was" } else { "s were" })
+                                    t!("sending-back-online-sent", n = sent).to_string()
                                 } else if set_aside > 0 {
                                     set_aside_notice(set_aside)
                                 } else {
-                                    "Back online.".to_string()
+                                    t!("sending-back-online").to_string()
                                 });
                                 this.refresh(cx);
                                 cx.notify();
@@ -439,10 +436,8 @@ impl Nimbra {
                 match serial {
                     // Its sending pill says it, if it's still there.
                     Some(_) if self.show_sent(cx) => {}
-                    Some(_) => self.notice = Some("Message sent.".into()),
-                    None => {
-                        self.notice = Some(format!("Sent “{subject}”, which was waiting.").into())
-                    }
+                    Some(_) => self.notice = Some(t!("sending-sent")),
+                    None => self.notice = Some(t!("sending-sent-waiting", subject = subject)),
                 }
                 // Settings › Composing: the conversation it answers is done now.
                 if self.settings.done_after_answer
@@ -480,18 +475,13 @@ impl Nimbra {
             self.queue.push(job);
             if shown {
                 if kept {
-                    self.notice = Some(
-                        "You’re offline. The message will be sent when the connection is back."
-                            .into(),
-                    );
+                    self.notice = Some(t!("sending-offline-queued"));
                 } else {
-                    self.tell("You’re offline, and the message can’t be kept on this Mac. Don’t quit until it has been sent.");
+                    self.tell(t!("sending-offline-not-kept"));
                 }
                 self.went_offline(cx);
             } else {
-                self.notice = Some(
-                    format!("“{subject}” will be sent when you next open its account.").into(),
-                );
+                self.notice = Some(t!("sending-when-account-opens", subject = subject));
             }
         } else {
             self.sends.retain(|j| !Arc::ptr_eq(j, &job));
@@ -505,9 +495,9 @@ impl Nimbra {
                         // a new message.
                         composer.draft_id = None;
                         composer.saved_thread = None;
-                        super::composer::DRAFT_GONE_ON_SEND.into()
+                        super::composer::draft_gone_on_send()
                     } else {
-                        format!("Not sent: {error}").into()
+                        t!("sending-not-sent-error", error = error.to_string())
                     });
                     let serial = composer.serial;
                     self.unpark(serial, cx);
@@ -518,11 +508,9 @@ impl Nimbra {
                         self.parked.remove(at);
                     }
                     let why = if unsure {
-                        format!(
-                            "“{subject}” may already be sent: check Sent before sending it again."
-                        )
+                        t!("sending-maybe-sent", subject = subject).to_string()
                     } else {
-                        format!("“{subject}” was not sent.")
+                        t!("sending-not-sent", subject = subject).to_string()
                     };
                     self.send_to_drafts(job, why, cx);
                     if unsure && shown && offline {
@@ -566,12 +554,12 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 let said = if saved {
-                    format!("{why} It is in Drafts.")
+                    t!("sending-why-in-drafts", why = why)
                 } else if job.kept() {
-                    format!("{why} It is kept on this Mac.")
+                    t!("sending-why-kept", why = why)
                 } else {
                     this.stranded.push(job);
-                    format!("{why} It could not be saved anywhere, so quitting loses it.")
+                    t!("sending-why-lost", why = why)
                 };
                 this.tell(said);
                 cx.notify();
@@ -586,9 +574,9 @@ impl Nimbra {
         use crate::outbox::PickUp;
         let subject = short(&job.subject(), 40);
         let what = if subject.trim().is_empty() {
-            "A message".to_string()
+            t!("sending-a-message").to_string()
         } else {
-            format!("“{subject}”")
+            t!("sending-quoted-subject", subject = &subject).to_string()
         };
         match crate::outbox::pick_up(job.stage()) {
             PickUp::Send => {
@@ -597,18 +585,20 @@ impl Nimbra {
             }
             PickUp::MaybeSent => self.send_to_drafts(
                 job,
-                format!("“{subject}” may already be sent: check Sent before sending it again."),
+                t!("sending-maybe-sent", subject = &subject).to_string(),
                 cx,
             ),
-            PickUp::Refused => self.send_to_drafts(job, format!("“{subject}” was not sent."), cx),
-            PickUp::Writing => self.send_to_drafts(
+            PickUp::Refused => self.send_to_drafts(
                 job,
-                format!("{what} was being written when Nimbra quit."),
+                t!("sending-not-sent", subject = &subject).to_string(),
                 cx,
             ),
+            PickUp::Writing => {
+                self.send_to_drafts(job, t!("sending-quit-writing", what = what).to_string(), cx)
+            }
             PickUp::Unscheduled => self.send_to_drafts(
                 job,
-                format!("{what} was not scheduled before Nimbra quit."),
+                t!("sending-quit-unscheduled", what = what).to_string(),
                 cx,
             ),
             PickUp::Discard => {
@@ -843,11 +833,13 @@ impl Nimbra {
             .into_iter()
             .map(|(kind, when)| {
                 let (label, hint) = match kind {
-                    Later::InAnHour => ("In an hour", local(when, TIME)),
-                    Later::ThisEvening => ("This evening", local(when, TIME)),
-                    Later::TomorrowMorning => ("Tomorrow morning", local(when, WEEKDAY_TIME)),
+                    Later::InAnHour => (t!("scheduling-in-an-hour"), local(when, TIME)),
+                    Later::ThisEvening => (t!("scheduling-this-evening"), local(when, TIME)),
+                    Later::TomorrowMorning => {
+                        (t!("scheduling-tomorrow-morning"), local(when, WEEKDAY_TIME))
+                    }
                     Later::MondayMorning => (
-                        "Monday morning",
+                        t!("scheduling-monday-morning"),
                         format!("{}, {}", local(when, DAY_MONTH), local(when, TIME)),
                     ),
                 };
@@ -864,17 +856,17 @@ impl Nimbra {
             return;
         };
         if demo {
-            composer.error = Some("Sample mode: nothing is scheduled.".into());
+            composer.error = Some(t!("scheduling-sample-mode"));
             cx.notify();
             return;
         }
         if nowhere_to_keep {
-            composer.error = Some(crate::wording::local(STORE_UNAVAILABLE).into());
+            composer.error = Some(crate::app::store_unavailable());
             cx.notify();
             return;
         }
         if composer.moving_to.is_some() {
-            composer.error = Some(MOVING_ATTACHMENTS.into());
+            composer.error = Some(moving_attachments());
             cx.notify();
             return;
         }
@@ -952,7 +944,7 @@ impl Nimbra {
             self.notice_action = Some((text.clone(), NoticeAction::ViewScheduled));
             self.notice = Some(text);
         } else {
-            self.tell(format!("“{subject}” was not scheduled. It is in Drafts."));
+            self.tell(t!("scheduling-not-scheduled", subject = subject));
         }
         if added && self.account_id == owner {
             self.read_scheduled(true, cx);
@@ -1065,11 +1057,9 @@ impl Nimbra {
                     let subject = short(&item.subject, 40);
                     match &outcome {
                         Some(Outcome::Sent) => {
-                            this.notice = Some(format!("Scheduled message sent: {subject}").into());
+                            this.notice = Some(t!("scheduling-sent", subject = &subject));
                         }
-                        Some(Outcome::Gone) => this.tell(format!(
-                            "“{subject}” is no longer in Drafts: check Sent to see if it went out."
-                        )),
+                        Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = subject)),
                         // Offline and the like: tried again on the next check.
                         None => {}
                     }
@@ -1100,7 +1090,7 @@ impl Nimbra {
             return;
         }
         if composer.moving_to.is_some() {
-            composer.error = Some(MOVING_ATTACHMENTS.into());
+            composer.error = Some(moving_attachments());
             cx.notify();
             return;
         }
@@ -1108,8 +1098,8 @@ impl Nimbra {
         if let Err(not_ready) = crate::outbox::ready(&outgoing) {
             composer.error = Some(match not_ready {
                 crate::outbox::NotReady::Recipients(error) => error.into(),
-                crate::outbox::NotReady::Empty => "Write a subject or a message first.".into(),
-                crate::outbox::NotReady::TooLarge => "Attachments can be 25 MB in total.".into(),
+                crate::outbox::NotReady::Empty => t!("sending-empty"),
+                crate::outbox::NotReady::TooLarge => t!("sending-too-large"),
             });
             cx.notify();
             return;
@@ -1119,12 +1109,12 @@ impl Nimbra {
             self.compose = None;
             self.composer_gone(cx);
             self.pending_focus = Some(self.focus.clone());
-            self.notice = Some("Sample mode: the message was not sent anywhere.".into());
+            self.notice = Some(t!("sending-sample-mode"));
             cx.notify();
             return;
         }
         let Some(client) = client else {
-            composer.error = Some("That account is not connected. Try again in a moment.".into());
+            composer.error = Some(t!("sending-not-connected"));
             cx.notify();
             return;
         };
@@ -1135,7 +1125,7 @@ impl Nimbra {
         let job = match Job::new(account, composer.serial, client, store, mail) {
             Ok(job) => job,
             Err(error) => {
-                composer.error = Some(format!("Not sent: {error}").into());
+                composer.error = Some(t!("sending-not-sent-error", error = error.to_string()));
                 cx.notify();
                 return;
             }
@@ -1158,7 +1148,7 @@ impl Nimbra {
         if hold.is_zero() {
             self.finish_parked(serial, cx);
         } else {
-            self.offer_undo_for("Sending…", Some(hold), cx);
+            self.offer_undo_for(t!("sending-sending"), Some(hold), cx);
             self.finish_parked_later(serial, hold, cx);
         }
         cx.notify();
@@ -1177,6 +1167,47 @@ mod tests {
             "Scheduled for tomorrow at 9:00 AM. Keep Nimbra open to send it."
         );
         assert!(!text.contains('—'));
+    }
+
+    #[test]
+    fn the_notices_read_as_they_did() {
+        let kept = t!(
+            "sending-back-online-kept",
+            subject = "Hi",
+            unsure = "yes",
+            saved = "no"
+        );
+        let device = match crate::i18n::os() {
+            "macos" => "this Mac",
+            "windows" => "this PC",
+            _ => "this computer",
+        };
+        assert_eq!(
+            kept,
+            format!("Back online. “Hi” may already be sent: check Sent. It is kept on {device}.")
+        );
+        let kept = t!(
+            "sending-back-online-kept",
+            subject = "Hi",
+            unsure = "no",
+            saved = "yes"
+        );
+        assert_eq!(
+            kept,
+            "Back online. “Hi” could not be sent. It is in Drafts."
+        );
+        assert_eq!(
+            t!("sending-back-online-sent", n = 1),
+            "Back online. 1 waiting message was sent."
+        );
+        assert_eq!(
+            t!("sending-back-online-sent", n = 3),
+            "Back online. 3 waiting messages were sent."
+        );
+        assert_eq!(
+            set_aside_notice(1),
+            "Back online. One change could not be made on the server."
+        );
     }
 
     #[test]

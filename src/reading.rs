@@ -246,14 +246,19 @@ fn clipped_note(
                 .flex_1()
                 .min_w(dp(0.))
                 .text_color(t.text3)
-                .child("This message is long, so the rest of it isn't shown."),
+                .child(t!("reading-long-message")),
         )
         .child(
-            button(t, ButtonKind::Secondary, "Show the whole message", None)
-                .id(id)
-                .flex_none()
-                .press_soft()
-                .on_click(show),
+            button(
+                t,
+                ButtonKind::Secondary,
+                &t!("reading-show-whole-message"),
+                None,
+            )
+            .id(id)
+            .flex_none()
+            .press_soft()
+            .on_click(show),
         )
 }
 
@@ -341,14 +346,14 @@ pub(super) fn images_hidden(
     load: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
-    const SAYS: &str = "Remote images are hidden to protect your privacy.";
+    let says = t!("reading-images-hidden");
     let id: gpui::ElementId = id.into();
     let key = format!("{id:?}");
     // Cut to fit with "…" by the room it had when last drawn: GPUI's own truncation
     // measures the text before the row has its width, and crops it instead (as the
     // sidebar's account rows find, `fit`).
     let room = STRIP_ROOM.with(|rooms| rooms.borrow().get(&key).copied());
-    let shown = room.map_or_else(|| SAYS.to_string(), |room| fit(SAYS, room, cx));
+    let shown = room.map_or_else(|| says.to_string(), |room| fit(&says, room, cx));
     card(t)
         .min_w(dp(0.))
         .flex()
@@ -391,7 +396,7 @@ pub(super) fn images_hidden(
                 ),
         )
         .child(
-            button(t, ButtonKind::Secondary, "Load images", None)
+            button(t, ButtonKind::Secondary, &t!("reading-load-images"), None)
                 .id(id)
                 .flex_none()
                 .press_soft()
@@ -577,9 +582,13 @@ pub(super) enum PrintEvent {
 pub(crate) fn file_size(bytes: u64) -> String {
     match bytes {
         0 => String::new(),
-        b if b < 1024 => format!("{b} B"),
-        b if b < 1024 * 1024 => format!("{} KB", b / 1024),
-        b => format!("{:.1} MB", b as f64 / (1024. * 1024.)),
+        b if b < 1024 => t!("reading-size-bytes", size = b).to_string(),
+        b if b < 1024 * 1024 => t!("reading-size-kb", size = b / 1024).to_string(),
+        b => t!(
+            "reading-size-mb",
+            size = format!("{:.1}", b as f64 / (1024. * 1024.))
+        )
+        .to_string(),
     }
 }
 
@@ -591,7 +600,7 @@ impl Nimbra {
             .get(self.selected)
             .is_some_and(|mail| mail.has_html());
         if !self.original && !has_html {
-            self.notice = Some("This message has no HTML version to show.".into());
+            self.notice = Some(t!("reading-no-html"));
         } else {
             self.original = !self.original;
         }
@@ -733,7 +742,7 @@ impl Nimbra {
             // No web view on this platform: the native reader.
             self.original = false;
             self.mail_views.clear();
-            self.notice = Some("The original view is not available on this system.".into());
+            self.notice = Some(t!("reading-original-unavailable"));
             return;
         }
         // An email shows once its text is laid out, without waiting for its images.
@@ -756,7 +765,7 @@ impl Nimbra {
             return;
         };
         if !mail.loaded {
-            self.notice = Some("The message is still loading. Try again in a moment.".into());
+            self.notice = Some(t!("reading-still-loading"));
             cx.notify();
             return;
         }
@@ -805,10 +814,11 @@ impl Nimbra {
             scope,
             place: (count - chosen[0], count),
             messages,
-            printed: format!(
-                "Printed from Nimbra on {}",
-                crate::when::local(chrono::Local::now(), crate::when::LONG)
-            ),
+            printed: t!(
+                "reading-printed-on",
+                date = crate::when::local(chrono::Local::now(), crate::when::LONG)
+            )
+            .to_string(),
             images,
         };
         self.print_pending = Some(print::document(&page));
@@ -938,7 +948,7 @@ impl Nimbra {
             this.update(cx, |this, cx| match result {
                 Ok(path) => quick_look(&path),
                 Err(error) => {
-                    this.notice = Some(format!("Could not preview the file: {error}").into());
+                    this.notice = Some(t!("reading-preview-failed", error = error.to_string()));
                     cx.notify();
                 }
             })
@@ -970,7 +980,7 @@ impl Nimbra {
         }
         // Through the account of the conversation it is in.
         let Some(client) = self.client_for(account) else {
-            self.notice = Some("Attachments need a connected account.".into());
+            self.notice = Some(t!("reading-attachments-need-account"));
             cx.notify();
             return;
         };
@@ -981,7 +991,7 @@ impl Nimbra {
             Fetch::Save | Fetch::Show => match downloads_dir() {
                 Ok(downloads) => Some(self.save_to.place(&downloads)),
                 Err(error) => {
-                    self.notice = Some(format!("Could not save the attachment: {error}").into());
+                    self.notice = Some(t!("reading-save-failed", error = error.to_string()));
                     cx.notify();
                     return;
                 }
@@ -994,10 +1004,7 @@ impl Nimbra {
                 Some(crate::saving::Place::Folder { dir, missing }) => {
                     if let Some(missing) = missing {
                         this.update(cx, |this, cx| {
-                            this.notice = Some(
-                                format!("{missing} isn't there, so it was saved to Downloads.")
-                                    .into(),
-                            );
+                            this.notice = Some(t!("reading-saved-to-downloads", folder = &missing));
                             cx.notify();
                         })
                         .ok();
@@ -1016,7 +1023,7 @@ impl Nimbra {
                         Ok(Err(error)) => {
                             this.update(cx, |this, cx| {
                                 this.notice =
-                                    Some(format!("Could not ask where to save: {error}").into());
+                                    Some(t!("reading-ask-save-failed", error = error.to_string()));
                                 cx.notify();
                             })
                             .ok();
@@ -1071,7 +1078,7 @@ impl Nimbra {
                         }
                     }
                     Err(error) => {
-                        this.notice = Some(format!("Could not get the attachment: {error}").into())
+                        this.notice = Some(t!("reading-download-failed", error = error.to_string()))
                     }
                 }
                 cx.notify();
@@ -1109,14 +1116,13 @@ impl Nimbra {
             return;
         }
         let Some(mail) = mail::unsubscribe_mail(link) else {
-            self.notice = Some("This list’s unsubscribe address is not valid.".into());
+            self.notice = Some(t!("reading-unsubscribe-invalid"));
             cx.notify();
             return;
         };
         // Never into a message that is being written: it would gain the list as a recipient.
         if self.compose.is_some() || self.palette {
-            self.notice =
-                Some("Finish or close what you are writing, then click Unsubscribe again.".into());
+            self.notice = Some(t!("reading-unsubscribe-busy"));
             cx.notify();
             return;
         }
@@ -1461,9 +1467,9 @@ impl Nimbra {
                             .child(icon("image", 15., t.text3)),
                     )
                     .child(div().flex_1().min_w(dp(0.)).child(if alt.is_empty() {
-                        "Image".to_string()
+                        t!("reading-image")
                     } else {
-                        format!("Image: {alt}")
+                        t!("reading-image-alt", alt = alt)
                     })),
             },
         };
@@ -1530,12 +1536,20 @@ impl Nimbra {
                             .items_center()
                             .gap(dp(8.))
                             .child(icon("sparkles", 16., t.mint))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Brief"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(t!("reading-brief")),
+                            )
                             .child(
                                 meta(
-                                    match &m.thread {
-                                        Some(n) => format!("from {n} messages"),
-                                        None => "from 1 message".to_string(),
+                                    match m.thread.as_deref().map(str::parse::<u64>) {
+                                        Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                        Some(Err(_)) => t!(
+                                            "reading-brief-from",
+                                            n = m.thread.as_deref().unwrap_or_default()
+                                        ),
+                                        None => t!("reading-brief-from", n = 1),
                                     },
                                     t.text3,
                                 )
@@ -1647,18 +1661,18 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Div {
         d.child(
-            action_button(t, "done", "Done", !narrow)
+            action_button(t, "done", &t!("reading-done"), !narrow)
                 .id("mark-done")
                 .press(t)
                 .tooltip(tip(
                     t.dark,
-                    "Mark done",
+                    t!("reading-mark-done"),
                     crate::shortcuts::label("mark-done"),
                 ))
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                     this.set_hint(
                         *hovered,
-                        "Mark done",
+                        "reading-mark-done",
                         crate::shortcuts::label("mark-done"),
                         cx,
                     )
@@ -1668,13 +1682,22 @@ impl Nimbra {
         .child({
             // Where the Snooze menu drops from, also when opened with H.
             let anchor = self.snooze_anchor.clone();
-            action_button(t, "clock", "Snooze", !narrow)
+            action_button(t, "clock", &t!("reading-snooze"), !narrow)
                 .id("snooze")
                 .relative()
                 .press(t)
-                .tooltip(tip(t.dark, "Snooze", crate::shortcuts::label("snooze")))
+                .tooltip(tip(
+                    t.dark,
+                    t!("reading-snooze"),
+                    crate::shortcuts::label("snooze"),
+                ))
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    this.set_hint(*hovered, "Snooze", crate::shortcuts::label("snooze"), cx)
+                    this.set_hint(
+                        *hovered,
+                        "reading-snooze",
+                        crate::shortcuts::label("snooze"),
+                        cx,
+                    )
                 }))
                 .child(
                     gpui::canvas(
@@ -1706,17 +1729,26 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Div {
         // In Drafts it deletes the draft itself (`sync`).
+        // Message keys: the hover hints know a button by its key (`set_hint`).
         let trash = if self.mailbox.base() == View::Drafts {
-            "Discard draft"
+            "reading-discard-draft"
         } else {
-            "Move to trash"
+            "reading-move-to-trash"
         };
-        let star = if starred { "Remove star" } else { "Star" };
+        let star = if starred {
+            "reading-remove-star"
+        } else {
+            "reading-star"
+        };
         d.child(
             icon_button(t, if starred { "star-fill" } else { "star" })
                 .id("star")
                 .press(t)
-                .tooltip(tip(t.dark, star, crate::shortcuts::label("toggle-star")))
+                .tooltip(tip(
+                    t.dark,
+                    crate::i18n::lookup(star, None),
+                    crate::shortcuts::label("toggle-star"),
+                ))
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     this.set_hint(*hovered, star, crate::shortcuts::label("toggle-star"), cx)
                 }))
@@ -1730,9 +1762,9 @@ impl Nimbra {
                     .relative()
                     .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
                     .press(t)
-                    .tooltip(tip(t.dark, "Add a label", ""))
+                    .tooltip(tip(t.dark, t!("reading-add-label"), ""))
                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                        this.set_hint(*hovered, "Add a label", "", cx)
+                        this.set_hint(*hovered, "reading-add-label", "", cx)
                     }))
                     .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -1746,9 +1778,9 @@ impl Nimbra {
                 .relative()
                 .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
                 .press(t)
-                .tooltip(tip(t.dark, "Move to", ""))
+                .tooltip(tip(t.dark, t!("reading-move-to"), ""))
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    this.set_hint(*hovered, "Move to", "", cx)
+                    this.set_hint(*hovered, "reading-move-to", "", cx)
                 }))
                 .on_click(
                     cx.listener(|this, _, window, cx| this.toggle_menu(Menu::MoveTo, window, cx)),
@@ -1758,7 +1790,11 @@ impl Nimbra {
             icon_button(t, "trash")
                 .id("trash")
                 .press(t)
-                .tooltip(tip(t.dark, trash, crate::shortcuts::label("trash")))
+                .tooltip(tip(
+                    t.dark,
+                    crate::i18n::lookup(trash, None),
+                    crate::shortcuts::label("trash"),
+                ))
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     this.set_hint(*hovered, trash, crate::shortcuts::label("trash"), cx)
                 }))
@@ -1770,9 +1806,9 @@ impl Nimbra {
                 .relative()
                 .child(menus::anchor_for(&self.menu_anchors, Menu::More))
                 .press(t)
-                .tooltip(tip(t.dark, "More actions", ""))
+                .tooltip(tip(t.dark, t!("reading-more-actions"), ""))
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    this.set_hint(*hovered, "More actions", "", cx)
+                    this.set_hint(*hovered, "reading-more-actions", "", cx)
                 }))
                 .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
                 .on_click(
@@ -1921,13 +1957,14 @@ impl Nimbra {
             .child(
                 toolbar(t)
                     .child({
-                        // No split: back to the list it replaced (Esc).
+                        // No split: back to the list it replaced (Esc). `what` is a
+                        // message key, which also names the hover hint (`set_hint`).
                         let (glyph, what, keys) = if self.look.no_split {
-                            ("back", "Back to list", "esc".into())
+                            ("back", "reading-back-to-list", "esc".into())
                         } else {
                             (
                                 "list",
-                                "Show or hide message list",
+                                "reading-toggle-list",
                                 crate::shortcuts::label("toggle-list"),
                             )
                         };
@@ -1935,7 +1972,7 @@ impl Nimbra {
                         icon_button(t, glyph)
                             .id("toggle-list")
                             .press(t)
-                            .tooltip(tip(t.dark, what, keys))
+                            .tooltip(tip(t.dark, crate::i18n::lookup(what, None), keys))
                             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                                 this.set_hint(*hovered, what, hint.clone(), cx)
                             }))
@@ -1948,10 +1985,10 @@ impl Nimbra {
                         d.when(is_draft, |d| {
                             d.child(div().w(dp(6.)))
                                 .child(crate::ui::glow(
-                                    button(t, ButtonKind::Primary, "Edit draft", None)
+                                    button(t, ButtonKind::Primary, &t!("reading-edit-draft"), None)
                                         .id("edit-draft")
                                         .press_soft()
-                                        .tooltip(tip(t.dark, "Open this draft in the editor", ""))
+                                        .tooltip(tip(t.dark, t!("reading-edit-draft-tip"), ""))
                                         .on_hover(cx.listener(
                                             |this, hovered: &bool, window, cx| {
                                                 crate::ui::glow_hovered(
@@ -1961,7 +1998,7 @@ impl Nimbra {
                                                 );
                                                 this.set_hint(
                                                     *hovered,
-                                                    "Open this draft in the editor",
+                                                    "reading-edit-draft-tip",
                                                     "",
                                                     cx,
                                                 )
@@ -1984,14 +2021,18 @@ impl Nimbra {
                         .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
                         .map(|d| self.first_actions(d, t, narrow, cx))
                         .child(
-                            action_button(t, "reply", "Reply", !narrow)
+                            action_button(t, "reply", &t!("reading-reply"), !narrow)
                                 .id("reply")
                                 .press(t)
-                                .tooltip(tip(t.dark, "Reply", crate::shortcuts::label("reply")))
+                                .tooltip(tip(
+                                    t.dark,
+                                    t!("reading-reply"),
+                                    crate::shortcuts::label("reply"),
+                                ))
                                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                     this.set_hint(
                                         *hovered,
-                                        "Reply",
+                                        "reading-reply",
                                         crate::shortcuts::label("reply"),
                                         cx,
                                     )
@@ -2001,18 +2042,18 @@ impl Nimbra {
                                 })),
                         )
                         .child(
-                            action_button(t, "reply-all", "Reply all", false)
+                            action_button(t, "reply-all", &t!("reading-reply-all"), false)
                                 .id("reply-all")
                                 .press(t)
                                 .tooltip(tip(
                                     t.dark,
-                                    "Reply all",
+                                    t!("reading-reply-all"),
                                     crate::shortcuts::label("reply-all"),
                                 ))
                                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                     this.set_hint(
                                         *hovered,
-                                        "Reply all",
+                                        "reading-reply-all",
                                         crate::shortcuts::label("reply-all"),
                                         cx,
                                     )
@@ -2022,18 +2063,18 @@ impl Nimbra {
                                 })),
                         )
                         .child(
-                            action_button(t, "forward", "Forward", false)
+                            action_button(t, "forward", &t!("reading-forward"), false)
                                 .id("forward")
                                 .press(t)
                                 .tooltip(tip(
                                     t.dark,
-                                    "Forward",
+                                    t!("reading-forward"),
                                     crate::shortcuts::label("forward-message"),
                                 ))
                                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                     this.set_hint(
                                         *hovered,
-                                        "Forward",
+                                        "reading-forward",
                                         crate::shortcuts::label("forward-message"),
                                         cx,
                                     )
@@ -2053,13 +2094,13 @@ impl Nimbra {
                                         .press(t)
                                         .tooltip(tip(
                                             t.dark,
-                                            "Previous thread",
+                                            t!("reading-previous-thread"),
                                             crate::shortcuts::label("prev"),
                                         ))
                                         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                             this.set_hint(
                                                 *hovered,
-                                                "Previous thread",
+                                                "reading-previous-thread",
                                                 crate::shortcuts::label("prev"),
                                                 cx,
                                             )
@@ -2073,13 +2114,13 @@ impl Nimbra {
                                         .press(t)
                                         .tooltip(tip(
                                             t.dark,
-                                            "Next thread",
+                                            t!("reading-next-thread"),
                                             crate::shortcuts::label("next"),
                                         ))
                                         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                             this.set_hint(
                                                 *hovered,
-                                                "Next thread",
+                                                "reading-next-thread",
                                                 crate::shortcuts::label("next"),
                                                 cx,
                                             )
@@ -2531,8 +2572,8 @@ impl Nimbra {
         if !self.body_failed.contains(&key) {
             return line;
         }
-        line.child("This message could not be loaded.").child(
-            button(t, ButtonKind::Secondary, "Try again", None)
+        line.child(t!("reading-load-failed")).child(
+            button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                 .id("message-retry")
                 .press_soft()
                 .on_click(move |_, _, cx| {
@@ -2578,17 +2619,23 @@ impl Nimbra {
         let card_thread = thread.clone();
         let label = |p: &mail::Person| {
             if self.shown_owns(&p.address) {
-                "me".to_string()
+                t!("reading-recipient-me").to_string()
             } else {
                 p.label().to_string()
             }
         };
         let recipients: Vec<String> = header.to.iter().chain(&header.cc).map(label).collect();
         let summary = match recipients.len() {
-            0 if header.from.address.is_empty() => "to you".to_string(),
-            0 => "to undisclosed recipients".to_string(),
-            1..=3 => format!("to {}", recipients.join(", ")),
-            n => format!("to {}, {} and {} more", recipients[0], recipients[1], n - 2),
+            0 if header.from.address.is_empty() => t!("reading-to-you").to_string(),
+            0 => t!("reading-to-undisclosed").to_string(),
+            1..=3 => t!("reading-to", names = recipients.join(", ")).to_string(),
+            n => t!(
+                "reading-to-more",
+                first = &recipients[0],
+                second = &recipients[1],
+                n = n - 2
+            )
+            .to_string(),
         };
         // Cut with "…" to the room its line has beside the arrow, when it was last drawn.
         let summary_rooms = self.address_room.clone();
@@ -2614,7 +2661,7 @@ impl Nimbra {
         };
         let source_index = index;
         let reply_button =
-            |name: &'static str, tip_text: &'static str, kind: ComposeKind, id: usize| {
+            |name: &'static str, tip_text: SharedString, kind: ComposeKind, id: usize| {
                 icon_button(t, name)
                     .id(("message-action", id))
                     .press(t)
@@ -2820,19 +2867,19 @@ impl Nimbra {
                             .gap(dp(2.))
                             .child(reply_button(
                                 "reply",
-                                "Reply to this message",
+                                t!("reading-reply-to-message"),
                                 ComposeKind::Reply,
                                 index * 3,
                             ))
                             .child(reply_button(
                                 "reply-all",
-                                "Reply all to this message",
+                                t!("reading-reply-all-to-message"),
                                 ComposeKind::ReplyAll,
                                 index * 3 + 1,
                             ))
                             .child(reply_button(
                                 "forward",
-                                "Forward this message",
+                                t!("reading-forward-message"),
                                 ComposeKind::Forward,
                                 index * 3 + 2,
                             ))
@@ -2843,7 +2890,11 @@ impl Nimbra {
                                     .relative()
                                     .child(text_size::anchor(&self.text_size_anchors, index))
                                     .press(t)
-                                    .tooltip(tip(t.dark, "Text size", "⌘+  ⌘−"))
+                                    .tooltip(tip(
+                                        t.dark,
+                                        t!("reading-text-size"),
+                                        t!("reading-text-size-keys"),
+                                    ))
                                     .when(
                                         self.text_size_window.is_some()
                                             && self.text_size_for == Some(index),
@@ -2873,7 +2924,7 @@ impl Nimbra {
                                     super::threads::snooze_chip(
                                         t,
                                         name,
-                                        format!("Until {when}").into(),
+                                        t!("reading-snoozed-until", when = when),
                                     ),
                                 )
                             }),
@@ -3036,7 +3087,7 @@ impl Nimbra {
             let mine = self.shown_owns(&p.address);
             let hover = t.hover;
             let hover_key = key.clone();
-            let copy_button = self.copy_button(t, &key, done, "Copied");
+            let copy_button = self.copy_button(t, &key, done, &t!("reading-copied"));
             // The address cut with "…" to what the line leaves it: the chip's padding, the
             // copy button while it shows, the name and "You" with their gaps.
             let shown = match room {
@@ -3059,7 +3110,12 @@ impl Nimbra {
                     };
                     // `pill`: its padding, dot, gap and border around the word.
                     let you = if mine {
-                        6. + 7. + 6. + 6. + 9. + 2. + text_width("You", 12., crate::theme::SANS, cx)
+                        6. + 7.
+                            + 6.
+                            + 6.
+                            + 9.
+                            + 2.
+                            + text_width(&t!("reading-you"), 12., crate::theme::SANS, cx)
                     } else {
                         0.
                     };
@@ -3113,7 +3169,9 @@ impl Nimbra {
                         .text_color(if p.name.is_empty() { t.text } else { t.text3 })
                         .child(shown),
                 )
-                .when(mine, |d| d.child(pill(t, "You", t.violet).flex_none()));
+                .when(mine, |d| {
+                    d.child(pill(t, &t!("reading-you"), t.violet).flex_none())
+                });
             let chip = div()
                 .id(("detail-person", serial))
                 .relative()
@@ -3133,7 +3191,7 @@ impl Nimbra {
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     this.hover_copy(&hover_key, *hovered, cx)
                 }))
-                .tooltip(tip(t.dark, "Copy address", ""))
+                .tooltip(tip(t.dark, t!("reading-copy-address"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.copy_text(key.clone(), address.clone(), cx)
                 }));
@@ -3231,20 +3289,20 @@ impl Nimbra {
                     .into_any_element()
             };
         // The whole header as text, for "Copy all".
-        let mut all = vec![format!("From: {}", person(&header.from))];
+        let mut all = vec![t!("reading-copied-from", value = person(&header.from)).to_string()];
         let join = |list: &[mail::Person]| list.iter().map(person).collect::<Vec<_>>().join(", ");
         if !header.to.is_empty() {
-            all.push(format!("To: {}", join(&header.to)));
+            all.push(t!("reading-copied-to", value = join(&header.to)).to_string());
         }
         if !header.cc.is_empty() {
-            all.push(format!("Cc: {}", join(&header.cc)));
+            all.push(t!("reading-copied-cc", value = join(&header.cc)).to_string());
         }
         if let Some(p) = &header.reply_to {
-            all.push(format!("Reply-To: {}", person(p)));
+            all.push(t!("reading-copied-reply-to", value = person(p)).to_string());
         }
         let date = (header.date_ms > 0).then(|| long_date(header.date_ms));
         if let Some(date) = &date {
-            all.push(format!("Date: {date}"));
+            all.push(t!("reading-copied-date", value = date).to_string());
         }
         let all = all.join("\n");
         let all_key = format!("{base}/all");
@@ -3276,16 +3334,16 @@ impl Nimbra {
             .shadow(vec![shadow(c(0x000000, 0.06), 1., 3., 0.)])
             .text_size(dp(12.5))
             .line_height(dp(18.))
-            .child(row("From", from))
-            .children(to.map(|v| row("To", v)))
-            .children(cc.map(|v| row("Cc", v)))
-            .children(reply_to.map(|v| row("Reply-To", v)))
+            .child(row(&t!("reading-field-from"), from))
+            .children(to.map(|v| row(&t!("reading-field-to"), v)))
+            .children(cc.map(|v| row(&t!("reading-field-cc"), v)))
+            .children(reply_to.map(|v| row(&t!("reading-field-reply-to"), v)))
             .children(date.map(|date| {
                 let text = date.clone();
                 let hover_key = date_key.clone();
-                let copy_button = self.copy_button(t, &date_key, date_done, "Copied");
+                let copy_button = self.copy_button(t, &date_key, date_done, &t!("reading-copied"));
                 row(
-                    "Date",
+                    &t!("reading-field-date"),
                     // As wide as the date, as an address is.
                     div()
                         .flex()
@@ -3307,7 +3365,7 @@ impl Nimbra {
                                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                                     this.hover_copy(&hover_key, *hovered, cx)
                                 }))
-                                .tooltip(tip(t.dark, "Copy date", ""))
+                                .tooltip(tip(t.dark, t!("reading-copy-date"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.copy_text(date_key.clone(), text.clone(), cx)
                                 })),
@@ -3343,7 +3401,11 @@ impl Nimbra {
                                 13.,
                                 if all_done { t.mint } else { t.text2 },
                             ))
-                            .child(if all_done { "Copied" } else { "Copy all" })
+                            .child(if all_done {
+                                t!("reading-copied")
+                            } else {
+                                t!("reading-copy-all")
+                            })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.copy_text(all_key.clone(), all.clone(), cx)
                             })),
@@ -3378,8 +3440,10 @@ impl Nimbra {
                     .rsplit('.')
                     .next()
                     .filter(|e| *e != att.name)
-                    .unwrap_or("file")
-                    .to_uppercase();
+                    .map_or_else(
+                        || t!("reading-attachment-kind-file").to_string(),
+                        |e| e.to_uppercase(),
+                    );
                 card(t)
                     .flex()
                     .items_center()
@@ -3440,9 +3504,9 @@ impl Nimbra {
                                 // Quick Look on the Mac; elsewhere the file saved and shown in its
                                 // folder, selected.
                                 let (look, glyph, label) = if cfg!(target_os = "macos") {
-                                    (Fetch::Preview, "eye", "Quick Look")
+                                    (Fetch::Preview, "eye", t!("reading-quick-look"))
                                 } else {
-                                    (Fetch::Show, "folder", "Show in Folder")
+                                    (Fetch::Show, "folder", t!("reading-show-in-folder"))
                                 };
                                 let busy =
                                     self.attachment_busy.get(&att.attachment_id) == Some(&look);
@@ -3464,10 +3528,14 @@ impl Nimbra {
                                     == Some(&Fetch::Save);
                                 let saved = self.attachment_saved.contains_key(&att.attachment_id);
                                 let label = match (saved, self.save_to.ask) {
-                                    (true, true) => "Saved".to_string(),
-                                    (false, true) => "Save…".to_string(),
-                                    (true, false) => format!("Saved to {}", self.save_to.name()),
-                                    (false, false) => format!("Save to {}", self.save_to.name()),
+                                    (true, true) => t!("reading-saved"),
+                                    (false, true) => t!("reading-save-ask"),
+                                    (true, false) => {
+                                        t!("reading-saved-to", folder = self.save_to.name())
+                                    }
+                                    (false, false) => {
+                                        t!("reading-save-to", folder = self.save_to.name())
+                                    }
                                 };
                                 attachment_button(
                                     t,
@@ -3567,7 +3635,7 @@ impl Nimbra {
                                         .cursor_pointer()
                                         .text_color(t.text3)
                                         .hover(move |s| s.bg(hover))
-                                        .tooltip(tip(t.dark, "Remove label", ""))
+                                        .tooltip(tip(t.dark, t!("reading-remove-label"), ""))
                                         .child("×")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(row) =
@@ -3609,7 +3677,11 @@ impl Nimbra {
                             button(
                                 t,
                                 ButtonKind::Secondary,
-                                if showing { "Hide" } else { "Show" },
+                                &if showing {
+                                    t!("reading-aside-hide")
+                                } else {
+                                    t!("reading-aside-show")
+                                },
                                 None,
                             )
                             .id("show-aside")
@@ -3641,12 +3713,12 @@ impl Nimbra {
                         .child(icon("trash", 15., t.text3))
                         // The sentence wraps; the button keeps its size and stays inside.
                         .child(div().flex_1().min_w(dp(0.)).child(if self.own_servers() {
-                            "In Trash. Your mail server may delete it after a while."
+                            t!("reading-in-trash-own-server")
                         } else {
-                            "In Trash. Gmail deletes it for good after 30 days."
+                            t!("reading-in-trash-gmail")
                         }))
                         .child(
-                            button(t, ButtonKind::Secondary, "Restore", None)
+                            button(t, ButtonKind::Secondary, &t!("reading-restore"), None)
                                 .id("restore")
                                 .flex_none()
                                 .press_soft()
@@ -3672,11 +3744,9 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.rose.opacity(0.4))
                         .child(icon("bell", 15., t.rose))
-                        .child(div().flex_1().min_w(dp(0.)).child(
-                            "This message is in Spam. Be careful with its links and attachments.",
-                        ))
+                        .child(div().flex_1().min_w(dp(0.)).child(t!("reading-in-spam")))
                         .child(
-                            button(t, ButtonKind::Secondary, "Not spam", None)
+                            button(t, ButtonKind::Secondary, &t!("reading-not-spam"), None)
                                 .id("not-spam")
                                 .flex_none()
                                 .press_soft()
@@ -3748,14 +3818,14 @@ impl Nimbra {
             .when_some(link, |d, link| {
                 // Where it goes is the sender's choice, so the tooltip says.
                 let hint = match url::Url::parse(&link).ok() {
-                    Some(url) if url.scheme() == "https" => format!(
-                        "Opens {} in your browser to unsubscribe",
-                        short(url.host_str().unwrap_or("the list’s page"), 48)
-                    ),
-                    _ => "Prepares an unsubscribe email for you to send".to_string(),
+                    Some(url) if url.scheme() == "https" => match url.host_str() {
+                        Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
+                        None => t!("reading-unsubscribe-opens-page"),
+                    },
+                    _ => t!("reading-unsubscribe-prepares"),
                 };
                 d.child(
-                    button(t, ButtonKind::Secondary, "Unsubscribe", None)
+                    button(t, ButtonKind::Secondary, &t!("reading-unsubscribe"), None)
                         .id("unsubscribe")
                         .justify_center()
                         .w(dp(BUTTON_W))
@@ -3777,9 +3847,9 @@ impl Nimbra {
                 // All open once every message is: the latest always is.
                 let open = !expanded.iter().all(|e| *e);
                 let (name, hint) = if open {
-                    ("unfold", "Expand all")
+                    ("unfold", t!("reading-expand-all"))
                 } else {
-                    ("fold", "Collapse all")
+                    ("fold", t!("reading-collapse-all"))
                 };
                 d.child(
                     icon_button(t, name)
@@ -3928,9 +3998,9 @@ impl Nimbra {
         };
         // A reply's quoted history, left out behind "•••" (`quoted.rs`), as Gmail has it.
         let hint = if shown {
-            "Hide expanded content"
+            t!("reading-quoted-hide")
         } else {
-            "Show trimmed content"
+            t!("reading-quoted-show")
         };
         let toggle = div()
             // Another id once clicked, so its tooltip goes and comes back with the new hint.
@@ -4091,7 +4161,7 @@ impl Nimbra {
             .iter()
             .any(|account| account.owns(&from.address));
         if own {
-            "Me".into()
+            t!("reading-me")
         } else if !from.address.trim().is_empty() {
             from.address.trim().to_string().into()
         } else {
@@ -4164,9 +4234,9 @@ impl Nimbra {
         let names: Vec<String> = senders.iter().take(3).map(|&k| first_name(k)).collect();
         let from = match (names.as_slice(), senders.len()) {
             ([one], _) => one.clone(),
-            ([a, b], _) => format!("{a} and {b}"),
-            ([a, b, c], 3) => format!("{a}, {b} and {c}"),
-            ([a, b, _], more) => format!("{a}, {b} and {} others", more - 2),
+            ([a, b], _) => t!("reading-senders-two", a = a, b = b).to_string(),
+            ([a, b, c], 3) => t!("reading-senders-three", a = a, b = b, c = c).to_string(),
+            ([a, b, _], more) => t!("reading-senders-more", a = a, b = b, n = more - 2).to_string(),
             _ => String::new(),
         };
         let shown = senders.len().min(3) as f32;
@@ -4214,7 +4284,7 @@ impl Nimbra {
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text2)
-                    .child(format!("{count} hidden messages")),
+                    .child(t!("reading-hidden-messages", n = count)),
             )
             .child(
                 div()
@@ -4224,7 +4294,7 @@ impl Nimbra {
                     .overflow_hidden()
                     .text_ellipsis()
                     .text_color(t.text3)
-                    .child(format!("from {from}")),
+                    .child(t!("reading-hidden-from", names = from)),
             )
             .child(
                 icon("unfold", 14., t.faint)
@@ -4421,15 +4491,17 @@ fn aside_line(mail: &Mail) -> Option<String> {
     if n == 0 {
         return None;
     }
-    let messages = if n == 1 { "message" } else { "messages" };
     let all = |bin: Bin| mail.aside.iter().all(|m| m.header.bin == Some(bin));
-    Some(match mail.listed_in {
-        Some(Bin::Trash) => format!("{n} {messages} not in Trash"),
-        Some(Bin::Spam) => format!("{n} {messages} not in Spam"),
-        None if all(Bin::Trash) => format!("{n} deleted {messages}"),
-        None if all(Bin::Spam) => format!("{n} {messages} in Spam"),
-        None => format!("{n} {messages} in Trash or Spam"),
-    })
+    Some(
+        match mail.listed_in {
+            Some(Bin::Trash) => t!("reading-aside-not-in-trash", n = n),
+            Some(Bin::Spam) => t!("reading-aside-not-in-spam", n = n),
+            None if all(Bin::Trash) => t!("reading-aside-deleted", n = n),
+            None if all(Bin::Spam) => t!("reading-aside-in-spam", n = n),
+            None => t!("reading-aside-in-trash-or-spam", n = n),
+        }
+        .to_string(),
+    )
 }
 
 /// The messages of a conversation as the stack shows them, top to bottom, by their place
@@ -4672,9 +4744,9 @@ pub(super) fn email_frame(
                 .px(dp(side))
                 .py(dp(ORIGINAL_GAP + gaps.1.max(0.)))
                 .text_color(t.text3)
-                .child("This message could not be shown.")
+                .child(t!("reading-show-failed"))
                 .child(
-                    button(t, ButtonKind::Secondary, "Try again", None)
+                    button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                         .id(("email-retry", id))
                         .press_soft()
                         .on_click(move |_, _, _| slot.retry()),
@@ -4851,9 +4923,9 @@ fn worded_toolbar(draft: bool, cx: &App) -> f32 {
     let mut width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + word("Done")
-        + word("Snooze")
-        + word("Reply")
+        + word(&t!("reading-done"))
+        + word(&t!("reading-snooze"))
+        + word(&t!("reading-reply"))
         + 2. * 30.
         + 5. * 30.
         + rule(7., 7.)
@@ -4861,7 +4933,7 @@ fn worded_toolbar(draft: bool, cx: &App) -> f32 {
         + 15. * 2.;
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
-        let button = button_width("Edit draft", cx);
+        let button = button_width(&t!("reading-edit-draft"), cx);
         let after = 7. + GLYPH_INSET + 6. - (LIST_RIGHT - 7. - 2. - GLYPH_INSET);
         width += 6. + button + after + 3. * 2.;
     }
@@ -4880,8 +4952,8 @@ pub(super) fn worded_bulk(extra: f32, cx: &App) -> f32 {
     2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + worded_action("Done", cx)
-        + worded_action("Snooze", cx)
+        + worded_action(&t!("reading-done"), cx)
+        + worded_action(&t!("reading-snooze"), cx)
         + extra
         + 5. * 30.
         + 11. * 2.
@@ -4956,7 +5028,7 @@ pub(super) fn own_part(blocks: &[Block]) -> &[Block] {
 }
 
 fn no_content_line(t: &Theme) -> Div {
-    div().text_color(t.text3).child("No content")
+    div().text_color(t.text3).child(t!("reading-no-content"))
 }
 
 #[cfg(test)]

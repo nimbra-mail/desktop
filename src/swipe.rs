@@ -44,14 +44,14 @@ impl SwipeAction {
     ];
 
     /// Its name in Settings.
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> gpui::SharedString {
         match self {
-            SwipeAction::None => "None",
-            SwipeAction::Done => "Done",
-            SwipeAction::Snooze => "Snooze",
-            SwipeAction::Trash => "Trash",
-            SwipeAction::Read => "Read",
-            SwipeAction::Star => "Star",
+            SwipeAction::None => t!("actions-swipe-none"),
+            SwipeAction::Done => t!("actions-swipe-done"),
+            SwipeAction::Snooze => t!("actions-swipe-snooze"),
+            SwipeAction::Trash => t!("actions-swipe-trash"),
+            SwipeAction::Read => t!("actions-swipe-read"),
+            SwipeAction::Star => t!("actions-swipe-star"),
         }
     }
 }

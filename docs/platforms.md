@@ -11,8 +11,7 @@ behind a small module with one function or type per capability, and the system-s
 code lives in that module only:
 
 - **One module per capability.** The rest of the app calls `folders::data()`,
-  `webview::HtmlView::place(...)` or `wording::local(...)` and never asks which system it is
-  on.
+  `webview::HtmlView::place(...)` or `t!("key")` and never asks which system it is on.
 - **`cfg` inside the module, not at the call site.** A screen does not grow
   `#[cfg(target_os = "windows")]` branches. When a capability has no equivalent on a
   system, its module gives a version that does nothing, or the closest fallback, with the
@@ -37,7 +36,7 @@ editor; see "Building and testing on Linux" below.
 | --- | --- | --- | --- | --- |
 | App folders | `src/folders.rs` | `~/Library/Application Support`, `~/Library/Caches` | `%APPDATA%`, `%LOCALAPPDATA%` | XDG folders |
 | Sign-ins | nimbra-core (`keyring`) | Keychain | Credential Manager | the Secret Service (GNOME Keyring, KWallet) |
-| Words that name the computer | `src/wording.rs` | as written | this PC, Credential Manager, Ctrl | this computer, login keyring, Ctrl |
+| Words that name the computer | `locales/<id>/platform/` (`src/i18n.rs`) | this Mac, the Keychain, ⌘ | this PC, Credential Manager, Ctrl | this computer, the login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
 | Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WebKitGTK (`linux.rs`), in an X11 window inside GPUI's |

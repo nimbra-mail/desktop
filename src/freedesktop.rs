@@ -135,22 +135,24 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
     if in_flatpak() {
         return set_open_at_login_portal(on);
     }
-    let file = autostart_file().ok_or("Could not find your settings folder.")?;
+    let file =
+        autostart_file().ok_or_else(|| t!("system-login-item-no-settings-folder").to_string())?;
     if !on {
         return match std::fs::remove_file(&file) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(_) => Err("Could not turn off opening at login.".into()),
+            Err(_) => Err(t!("system-login-item-off-failed").to_string()),
         };
     }
-    let exe = std::env::current_exe().map_err(|_| "Could not find Nimbra's program file.")?;
+    let exe =
+        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
     let entry = autostart_entry(&exe.to_string_lossy());
     let folder = file
         .parent()
-        .ok_or("Could not find your settings folder.")?;
+        .ok_or_else(|| t!("system-login-item-no-settings-folder").to_string())?;
     std::fs::create_dir_all(folder)
         .and_then(|()| std::fs::write(&file, entry))
-        .map_err(|_| "Could not save the login item.".to_string())
+        .map_err(|_| t!("system-login-item-save-failed").to_string())
 }
 
 /// The desktop entry that opens Nimbra at login, with `exe` quoted as the Desktop Entry
@@ -180,9 +182,12 @@ fn autostart_entry(exe: &str) -> String {
 
 /// The Background portal adds (or takes away) Nimbra's autostart entry for it.
 fn set_open_at_login_portal(on: bool) -> Result<(), String> {
-    let bus = session().ok_or("Could not reach the desktop's services.")?;
+    let bus = session().ok_or_else(|| t!("system-login-item-no-desktop").to_string())?;
     let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-    options.insert("reason", Value::from("Check for new mail when you log in."));
+    options.insert(
+        "reason",
+        Value::from(t!("system-login-item-reason").to_string()),
+    );
     options.insert("autostart", Value::Bool(on));
     options.insert("commandline", Value::from(vec!["nimbra"]));
     options.insert("dbus-activatable", Value::Bool(false));
@@ -193,14 +198,15 @@ fn set_open_at_login_portal(on: bool) -> Result<(), String> {
         "RequestBackground",
         &("", options),
     )
-    .map_err(|_| "The desktop did not allow Nimbra to open at login.".to_string())?;
-    let file = login_choice_file().ok_or("Could not save the choice.")?;
+    .map_err(|_| t!("system-login-item-refused-desktop").to_string())?;
+    let file =
+        login_choice_file().ok_or_else(|| t!("system-login-item-choice-failed").to_string())?;
     if on {
-        std::fs::write(file, b"").map_err(|_| "Could not save the choice.".to_string())
+        std::fs::write(file, b"").map_err(|_| t!("system-login-item-choice-failed").to_string())
     } else {
         match std::fs::remove_file(file) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err("Could not save the choice.".into())
+                Err(t!("system-login-item-choice-failed").to_string())
             }
             _ => Ok(()),
         }
@@ -245,13 +251,13 @@ pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(),
     std::thread::spawn(move || {
         use gtk::gio::prelude::AppInfoExt;
         let made = if in_flatpak() {
-            Err("Choose Nimbra for email in your system's Settings › Default Applications.".into())
+            Err(t!("system-mail-app-flatpak").to_string())
         } else {
             match ours() {
-                None => Err("Nimbra is not installed for this desktop.".into()),
+                None => Err(t!("system-mail-app-not-installed").to_string()),
                 Some(app) => app
                     .set_as_default_for_type("x-scheme-handler/mailto")
-                    .map_err(|_| "Could not make Nimbra the default mail app.".to_string()),
+                    .map_err(|_| t!("system-mail-app-failed").to_string()),
             }
         };
         done.send(made).ok();
@@ -516,6 +522,10 @@ pub mod notifications {
         sound: bool,
     ) {
         let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
+        // The buttons, in the language shown now.
+        let open = t!("system-notification-open").to_string();
+        let archive = t!("system-notification-archive").to_string();
+        let mark_read = t!("system-notification-mark-read").to_string();
         send(move |bus| {
             let replaces = shown()
                 .lock()
@@ -526,9 +536,9 @@ pub mod notifications {
                 .unwrap_or(0);
             let markup = capabilities(bus).iter().any(|c| c == "body-markup");
             let body = if markup { escape(&body) } else { body };
-            let mut list = vec!["default", "Open"];
+            let mut list = vec!["default", open.as_str()];
             if actions {
-                list.extend([ARCHIVE, "Archive", MARK_READ, "Mark as Read"]);
+                list.extend([ARCHIVE, archive.as_str(), MARK_READ, mark_read.as_str()]);
             }
             let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
             hints.insert("desktop-entry", Value::from(APP_ID));

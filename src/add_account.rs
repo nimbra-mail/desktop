@@ -40,9 +40,14 @@ pub(super) const GOOGLE_SIGN_IN_FOR_NEW: bool = false;
 const FASTMAIL_TOKENS: &str = "https://app.fastmail.com/settings/security/tokens";
 
 /// The API token field's hint.
-const TOKEN_HINT: &str = "Paste the token here";
+fn token_hint() -> SharedString {
+    t!("accounts-token-hint")
+}
+
 /// The secret field's hint for a JMAP server other than Fastmail's.
-const SECRET_HINT: &str = "Password, app password or API key";
+fn secret_hint() -> SharedString {
+    t!("accounts-secret-hint")
+}
 
 /// The open Add account sheet.
 pub(super) struct AccountSheet {
@@ -176,7 +181,7 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(6.))
                         .child(icon("lock", 12., t.text3))
-                        .child(meta("Private by default.".to_string(), t.text3)),
+                        .child(meta(t!("accounts-private"), t.text3)),
                 )
                 .into_any_element(),
         )
@@ -219,9 +224,9 @@ impl Nimbra {
             })
         };
         let email = field(cx, "you@example.com");
-        let password = field(cx, "Password or app password");
+        let password = field(cx, &t!("accounts-password-hint"));
         password.update(cx, |input, _| input.set_secret(true));
-        let username = field(cx, "Usually your address");
+        let username = field(cx, &t!("accounts-username-hint"));
         let imap_host = field(cx, "imap.example.com");
         let imap_port = field(cx, "993");
         let smtp_host = field(cx, "smtp.example.com");
@@ -237,8 +242,12 @@ impl Nimbra {
             email.update(cx, |input, cx| input.set(address, usize::MAX, cx));
             if let Some(server) = &account.jmap {
                 (jmap, fastmail) = (true, server.is_fastmail());
-                let hint = if fastmail { TOKEN_HINT } else { SECRET_HINT };
-                password.update(cx, |input, cx| input.set_placeholder(hint, cx));
+                let hint = if fastmail {
+                    token_hint()
+                } else {
+                    secret_hint()
+                };
+                password.update(cx, |input, cx| input.set_placeholder(&hint, cx));
             }
             if let Some(servers) = &account.servers {
                 manual = true;
@@ -351,8 +360,7 @@ impl Nimbra {
         fill(sheet, &guess("ana@example.com"), cx);
         sheet.manual = true;
         sheet.choosing = false;
-        sheet.error =
-            Some("Nimbra could not find this account’s servers. Check them above.".into());
+        sheet.error = Some(t!("accounts-servers-not-found").into());
         cx.notify();
     }
 
@@ -444,7 +452,7 @@ impl Nimbra {
         let email = sheet.email.read(cx).text().trim().to_string();
         let password = sheet.password.read(cx).text();
         if !mail::is_address(&email) {
-            sheet.error = Some("Type your whole email address.".into());
+            sheet.error = Some(t!("accounts-whole-address").into());
             cx.notify();
             return;
         }
@@ -459,11 +467,14 @@ impl Nimbra {
             let token = password;
             let fastmail = sheet.fastmail;
             if token.trim().is_empty() {
-                sheet.error = Some(if fastmail {
-                    "Paste the API token.".into()
-                } else {
-                    "Type the account’s password.".into()
-                });
+                sheet.error = Some(
+                    if fastmail {
+                        t!("accounts-paste-token")
+                    } else {
+                        t!("accounts-type-password")
+                    }
+                    .into(),
+                );
                 sheet.retype_password(&mut self.pending_focus, cx);
                 cx.notify();
                 return;
@@ -493,7 +504,7 @@ impl Nimbra {
         // always need one.
         let chose_password = sheet.chose_password.as_deref() == Some(&email.to_lowercase());
         if password.is_empty() && (sheet.manual || chose_password) {
-            sheet.error = Some("Type the account’s password.".into());
+            sheet.error = Some(t!("accounts-type-password").into());
             sheet.retype_password(&mut self.pending_focus, cx);
             cx.notify();
             return;
@@ -502,7 +513,7 @@ impl Nimbra {
             match typed_servers(sheet, cx) {
                 Ok(servers) => Some(servers),
                 Err(error) => {
-                    sheet.error = Some(error.to_string().into());
+                    sheet.error = Some(error_text(&error).into());
                     cx.notify();
                     return;
                 }
@@ -566,7 +577,7 @@ impl Nimbra {
                 cx.notify();
             }
             Checked::NoPassword => {
-                sheet.error = Some("Type the account’s password.".into());
+                sheet.error = Some(t!("accounts-type-password").into());
                 sheet.retype_password(&mut self.pending_focus, cx);
                 cx.notify();
             }
@@ -574,12 +585,7 @@ impl Nimbra {
                 self.continue_with_microsoft(cx);
             }
             Checked::OAuth(provider) => {
-                sheet.error = Some(
-                    format!(
-                        "{provider} accounts need {provider}’s own sign-in, which Nimbra does not have yet."
-                    )
-                    .into(),
-                );
+                sheet.error = Some(t!("accounts-oauth-missing", provider = provider).into());
                 cx.notify();
             }
             // Nothing found, or the servers found did not take it: shown, to fix.
@@ -588,8 +594,7 @@ impl Nimbra {
                     fill(sheet, &servers, cx);
                     sheet.manual = true;
                 }
-                sheet.error =
-                    Some("Nimbra could not find this account’s servers. Check them above.".into());
+                sheet.error = Some(t!("accounts-servers-not-found").into());
                 cx.notify();
             }
             Checked::Failed {
@@ -654,7 +659,7 @@ impl Nimbra {
             return;
         };
         if config.is_placeholder() {
-            sheet.error = Some("Signing in with Microsoft is off in this preview copy.".into());
+            sheet.error = Some(t!("accounts-microsoft-off").into());
             cx.notify();
             return;
         }
@@ -663,7 +668,7 @@ impl Nimbra {
         let (pending, url) = match crate::microsoft::SignIn::start(&config, hint.as_deref()) {
             Ok(started) => started,
             Err(error) => {
-                sheet.error = Some(error.to_string().into());
+                sheet.error = Some(error_text(&error).into());
                 cx.notify();
                 return;
             }
@@ -685,9 +690,7 @@ impl Nimbra {
                     crate::imap_mail::check_login(&servers, Credential::Microsoft(tokens.clone()))
                         .map_err(|error| {
                             if error.is::<mail::Offline>() {
-                                anyhow::anyhow!(
-                                    "Microsoft’s mail server could not be reached. Check the connection and try again."
-                                )
+                                anyhow::anyhow!(t!("accounts-microsoft-unreachable").to_string())
                             } else {
                                 error
                             }
@@ -709,7 +712,7 @@ impl Nimbra {
                         let credential = Credential::Microsoft(tokens);
                         this.keep_imap_account(for_account, email, credential, servers, true, cx)
                     }
-                    Err(error) => Err(error.to_string().into()),
+                    Err(error) => Err(error_text(&error).into()),
                 };
                 if let Err(error) = kept
                     && let Some(sheet) = &mut this.account_sheet
@@ -739,12 +742,12 @@ impl Nimbra {
         if for_account.is_none()
             && let Some(why) = already_here(&self.settings.accounts, &email)
         {
-            return Err(why.into());
+            return Err(why);
         }
         let new = for_account.is_none();
         let id = match for_account {
             Some(id) => id,
-            None => mail::new_account_id().map_err(|error| error.to_string())?,
+            None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
         let asked_in = self
             .account_sheet
@@ -880,10 +883,7 @@ impl Nimbra {
                 }
             }
             JmapChecked::NotFound => {
-                sheet.error = Some(
-                    "Nimbra could not find a JMAP server for this address. Check the address, or add it under Another address with a password."
-                        .into(),
-                );
+                sheet.error = Some(t!("accounts-no-jmap").into());
             }
             JmapChecked::Failed(why) => {
                 sheet.error = Some(why.into());
@@ -907,12 +907,12 @@ impl Nimbra {
         if for_account.is_none()
             && let Some(why) = already_here(&self.settings.accounts, &email)
         {
-            return Err(why.into());
+            return Err(why);
         }
         let new = for_account.is_none();
         let id = match for_account {
             Some(id) => id,
-            None => mail::new_account_id().map_err(|error| error.to_string())?,
+            None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
         let Some(sheet) = &mut self.account_sheet else {
             return Ok(());
@@ -1017,9 +1017,9 @@ impl Nimbra {
         let asking_again = sheet.for_account.is_some();
         let body = if sheet.choosing {
             let title = if self.settings.accounts.is_empty() {
-                "Add an inbox"
+                t!("accounts-add-inbox")
             } else {
-                "Add another inbox"
+                t!("accounts-add-another-inbox")
             };
             div()
                 .flex()
@@ -1033,7 +1033,7 @@ impl Nimbra {
                         .gap(dp(12.))
                         .pt(dp(10.))
                         .child(div().pb(dp(12.)).child(provider_fan(t)))
-                        .child(serif(title, 32., t.text))
+                        .child(serif(&title, 32., t.text))
                         .child(
                             div()
                                 .max_w(dp(330.))
@@ -1041,9 +1041,7 @@ impl Nimbra {
                                 .text_size(dp(13.5))
                                 .line_height(dp(19.))
                                 .text_color(t.text2)
-                                .child(crate::wording::local(
-                                    "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.",
-                                )),
+                                .child(t!("app-welcome-private")),
                         ),
                 )
                 .child(self.account_choice_cards(t, t.hover, cx))
@@ -1054,7 +1052,7 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(6.))
                         .child(icon("lock", 12., t.text3))
-                        .child(meta("Private by default.".to_string(), t.text3)),
+                        .child(meta(t!("accounts-private"), t.text3)),
                 )
         } else {
             div()
@@ -1062,12 +1060,12 @@ impl Nimbra {
                 .flex_col()
                 .gap(dp(14.))
                 .child(serif(
-                    match () {
-                        _ if asking_again => "Sign in again",
-                        _ if sheet.gmail => "Gmail",
-                        _ if sheet.jmap && sheet.fastmail => "Fastmail",
-                        _ if sheet.jmap => "JMAP",
-                        _ => "Another address",
+                    &match () {
+                        _ if asking_again => t!("app-status-sign-in-again"),
+                        _ if sheet.gmail => "Gmail".into(),
+                        _ if sheet.jmap && sheet.fastmail => "Fastmail".into(),
+                        _ if sheet.jmap => "JMAP".into(),
+                        _ => t!("accounts-another-address"),
                     },
                     28.,
                     t.text,
@@ -1119,7 +1117,7 @@ impl Nimbra {
                                 .top(dp(12.))
                                 .right(dp(12.))
                                 .press(t)
-                                .tooltip(tip(t.dark, "Close", "esc"))
+                                .tooltip(tip(t.dark, t!("accounts-close"), "esc"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
                                 ),
@@ -1147,7 +1145,7 @@ impl Nimbra {
                 .gap(dp(6.))
                 .pl(dp(4.))
                 .child(icon("lock", 12., t.text3))
-                .child(meta("Private by default.".to_string(), t.text3));
+                .child(meta(t!("accounts-private"), t.text3));
             return vec![
                 self.account_choice_cards(t, t.raised, cx)
                     .into_any_element(),
@@ -1174,15 +1172,16 @@ impl Nimbra {
 
     /// The Settings page the form is on, while it is there: the back link's label (the
     /// page it goes back to) and the page's title.
-    pub(super) fn account_settings_title(&self) -> Option<(&'static str, &'static str)> {
+    pub(super) fn account_settings_title(&self) -> Option<(SharedString, SharedString)> {
         let sheet = self.account_sheet.as_ref().filter(|s| s.in_settings)?;
+        let (accounts, add) = (t!("accounts-accounts"), t!("accounts-add-account"));
         Some(match () {
-            _ if sheet.for_account.is_some() => ("Accounts", "Sign in again"),
-            _ if sheet.choosing => ("Accounts", "Add account"),
-            _ if sheet.gmail => ("Add account", "Gmail"),
-            _ if sheet.jmap && sheet.fastmail => ("Add account", "Fastmail"),
-            _ if sheet.jmap => ("Add account", "JMAP"),
-            _ => ("Add account", "Another address"),
+            _ if sheet.for_account.is_some() => (accounts, t!("app-status-sign-in-again")),
+            _ if sheet.choosing => (accounts, add),
+            _ if sheet.gmail => (add, "Gmail".into()),
+            _ if sheet.jmap && sheet.fastmail => (add, "Fastmail".into()),
+            _ if sheet.jmap => (add, "JMAP".into()),
+            _ => (add, t!("accounts-another-address")),
         })
     }
 
@@ -1329,7 +1328,7 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(6.))
-                .child(meta("Security".to_string(), t.text3))
+                .child(meta(t!("accounts-security"), t.text3))
                 .child(
                     div()
                         .relative()
@@ -1355,130 +1354,141 @@ impl Nimbra {
                 .flex()
                 .gap(dp(8.))
                 .child(div().flex_1().min_w(dp(0.)).child(field(label, host)))
-                .child(div().w(dp(76.)).flex_none().child(field("Port", port)))
+                .child(
+                    div()
+                        .w(dp(76.))
+                        .flex_none()
+                        .child(field(&t!("accounts-port"), port)),
+                )
                 .child(div().w(dp(SWITCH_W)).flex_none().child(secured))
         };
         div()
             .flex()
             .flex_col()
             .gap(dp(14.))
-                    .child(field("Email", &sheet.email))
-                    .child(field(
-                        match () {
-                            _ if sheet.gmail => "App password",
-                            _ if sheet.jmap && sheet.fastmail => "API token",
-                            _ => "Password",
-                        },
-                        &sheet.password,
+            .child(field(&t!("accounts-email"), &sheet.email))
+            .child(field(
+                &match () {
+                    _ if sheet.gmail => t!("accounts-app-password"),
+                    _ if sheet.jmap && sheet.fastmail => t!("accounts-api-token"),
+                    _ => t!("accounts-password"),
+                },
+                &sheet.password,
+            ))
+            .when(sheet.manual, |d| {
+                d.child(field(&t!("accounts-user-name"), &sheet.username))
+                    .child(server_row(
+                        &t!("accounts-incoming"),
+                        &sheet.imap_host,
+                        &sheet.imap_port,
+                        security("imap-security", sheet.imap_security, true, cx).into_any_element(),
                     ))
-                    .when(sheet.manual, |d| {
-                        d.child(field("User name", &sheet.username))
-                            .child(server_row(
-                                "Incoming (IMAP)",
-                                &sheet.imap_host,
-                                &sheet.imap_port,
-                                security("imap-security", sheet.imap_security, true, cx)
-                                    .into_any_element(),
-                            ))
-                            .child(server_row(
-                                "Outgoing (SMTP)",
-                                &sheet.smtp_host,
-                                &sheet.smtp_port,
-                                security("smtp-security", sheet.smtp_security, false, cx)
-                                    .into_any_element(),
-                            ))
-                    })
-                    .child(match &sheet.error {
-                        Some(error) => error_callout(
-                            t,
-                            &error.text,
-                            error
-                                .app_password
-                                // The Gmail form has its callout under its title already.
-                                .filter(|_| !sheet.gmail)
-                                .map(|provider| {
-                                    let (label, url) = app_password_action(provider);
-                                    link_button(t, "account-app-password", label, url, &sheet.how, cx)
-                                }),
-                        ),
-                        None => meta(
-                            crate::wording::local(match () {
-                                _ if sheet.microsoft => "Finish signing in with Microsoft in your browser…",
-                                _ if sheet.busy && sheet.jmap && sheet.fastmail => "Finding the server and checking the token…",
-                                _ if sheet.busy && sheet.jmap => "Finding the server and checking the password…",
-                                _ if sheet.busy => "Finding the servers and checking the password…",
-                                _ if sheet.jmap && sheet.fastmail => "Kept in your Mac’s keychain. Revoke it at Fastmail any time.",
-                                _ if sheet.jmap => "Kept in your keychain. Two-step sign-in needs an app password or API key.",
-                                _ => "Kept in your Mac’s keychain. Two-step sign-in needs an app password.",
-                            }),
-                            t.text3,
+                    .child(server_row(
+                        &t!("accounts-outgoing"),
+                        &sheet.smtp_host,
+                        &sheet.smtp_port,
+                        security("smtp-security", sheet.smtp_security, false, cx)
+                            .into_any_element(),
+                    ))
+            })
+            .child(match &sheet.error {
+                Some(error) => error_callout(
+                    t,
+                    &error.text,
+                    error
+                        .app_password
+                        // The Gmail form has its callout under its title already.
+                        .filter(|_| !sheet.gmail)
+                        .map(|provider| {
+                            let (label, url) = app_password_action(provider);
+                            link_button(t, "account-app-password", label, url, &sheet.how, cx)
+                        }),
+                ),
+                None => meta(
+                    match () {
+                        _ if sheet.microsoft => t!("accounts-finish-microsoft"),
+                        _ if sheet.busy && sheet.jmap && sheet.fastmail => {
+                            t!("accounts-checking-token")
+                        }
+                        _ if sheet.busy && sheet.jmap => t!("accounts-checking-jmap-password"),
+                        _ if sheet.busy => t!("accounts-checking-password"),
+                        _ if sheet.jmap && sheet.fastmail => t!("accounts-kept-token"),
+                        _ if sheet.jmap => t!("accounts-kept-jmap"),
+                        _ => t!("accounts-kept-password"),
+                    },
+                    t.text3,
+                )
+                // One line whichever shows, so the form does not move as it changes.
+                .truncate()
+                .into_any_element(),
+            })
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(dp(8.))
+                    // In Settings, the page's back link goes back instead.
+                    .children((asking_again || !sheet.in_settings).then(|| {
+                        if asking_again {
+                            button(t, ButtonKind::Secondary, &t!("app-cancel"), None)
+                                .id("account-cancel")
+                                .press_soft()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
+                                )
+                        } else {
+                            button(t, ButtonKind::Secondary, &t!("accounts-back"), None)
+                                .id("account-back")
+                                .press_soft()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.back_to_account_choices(cx)),
+                                )
+                        }
+                    }))
+                    // Back (or Cancel) on the left, framed; Help and Add on the right.
+                    .child(div().flex_1())
+                    // Next to Add, help with app passwords: on the section for the
+                    // address's provider, when it is one the page covers.
+                    .when(!sheet.microsoft, |row| {
+                        let url =
+                            help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail);
+                        row.child(
+                            button(t, ButtonKind::Ghost, &t!("accounts-help"), None)
+                                .id("account-help")
+                                .press_soft()
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
                         )
-                        // One line whichever shows, so the form does not move as it changes.
-                        .truncate()
-                        .into_any_element(),
                     })
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(dp(8.))
-                            // In Settings, the page's back link goes back instead.
-                            .children((asking_again || !sheet.in_settings).then(|| {
-                                if asking_again {
-                                    button(t, ButtonKind::Secondary, "Cancel", None)
-                                        .id("account-cancel")
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.close_account_sheet(cx)
-                                        }))
+                    .child(if sheet.busy {
+                        // Dimmed, with no hover or press, until the check is done.
+                        button(t, ButtonKind::Primary, &t!("accounts-checking"), Some("↵"))
+                            .id("account-continue")
+                            .opacity(0.5)
+                            .cursor_default()
+                            .into_any_element()
+                    } else {
+                        crate::ui::glow(
+                            button(
+                                t,
+                                ButtonKind::Primary,
+                                &if asking_again {
+                                    t!("app-status-sign-in")
                                 } else {
-                                    button(t, ButtonKind::Secondary, "Back", None)
-                                        .id("account-back")
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.back_to_account_choices(cx)
-                                        }))
-                                }
-                            }))
-                            // Back (or Cancel) on the left, framed; Help and Add on the right.
-                            .child(div().flex_1())
-                            // Next to Add, help with app passwords: on the section for the
-                            // address's provider, when it is one the page covers.
-                            .when(!sheet.microsoft, |row| {
-                                let url = help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail);
-                                row.child(
-                                    button(t, ButtonKind::Ghost, "Help", None)
-                                        .id("account-help")
-                                        .press_soft()
-                                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                                )
-                            })
-                            .child(if sheet.busy {
-                                // Dimmed, with no hover or press, until the check is done.
-                                button(t, ButtonKind::Primary, "Checking…", Some("↵"))
-                                    .id("account-continue")
-                                    .opacity(0.5)
-                                    .cursor_default()
-                                    .into_any_element()
-                            } else {
-                                crate::ui::glow(
-                                    button(
-                                        t,
-                                        ButtonKind::Primary,
-                                        if asking_again { "Sign in" } else { "Add" },
-                                        Some("↵"),
-                                    )
-                                    .id("account-continue")
-                                    .press_soft()
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.account_sheet_continue(cx)),
-                                    ),
-                                    "account-continue",
-                                    true,
-                                )
-                                .into_any_element()
-                            }),
-                    )
+                                    t!("accounts-add")
+                                },
+                                Some("↵"),
+                            )
+                            .id("account-continue")
+                            .press_soft()
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.account_sheet_continue(cx)),
+                            ),
+                            "account-continue",
+                            true,
+                        )
+                        .into_any_element()
+                    }),
+            )
     }
 }
 
@@ -1519,10 +1529,10 @@ fn google_without_password(open: bool, set_up: bool) -> Result<(), Problem> {
     match (open, set_up) {
         (true, true) => Ok(()),
         (false, _) => Err(Problem {
-            text: "Type an app password from your Google Account. Nimbra can’t use Google sign-in for new accounts yet.".into(),
+            text: t!("accounts-google-app-password-only"),
             app_password: Some(AppPasswordProvider::Google),
         }),
-        (true, false) => Err("Type the account’s password.".into()),
+        (true, false) => Err(t!("accounts-type-password").into()),
     }
 }
 
@@ -1595,7 +1605,7 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
             servers.imap.port,
             took.as_millis()
         );
-        return failed(email, servers, &error, "incoming (IMAP)");
+        return failed(email, servers, &error, "incoming");
     }
     eprintln!(
         "nimbra: adding an account: signed in to {whose} incoming server (IMAP, port {}) in \
@@ -1611,7 +1621,7 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
             servers.smtp.port,
             took.as_millis()
         );
-        return failed(email, servers, &error, "outgoing (SMTP)");
+        return failed(email, servers, &error, "outgoing");
     }
     eprintln!(
         "nimbra: adding an account: signed in to {whose} outgoing server (SMTP, port {}) in \
@@ -1651,7 +1661,7 @@ fn check_jmap(
     };
     let secret = match secret {
         Ok(secret) => secret,
-        Err(error) => return JmapChecked::Failed(error.to_string().into()),
+        Err(error) => return JmapChecked::Failed(error_text(&error).into()),
     };
     let (session, login) = match session {
         Some(kept) => kept,
@@ -1679,11 +1689,11 @@ fn check_jmap(
 /// to do), or that it could not be reached.
 fn explain_jmap(error: &anyhow::Error) -> SharedString {
     if error.is::<crate::jmap::Refused>() {
-        error.to_string().into()
+        error_text(error).into()
     } else if error.is::<mail::Offline>() {
-        "The server could not be reached. Check the connection and try again.".into()
+        t!("accounts-server-unreachable")
     } else {
-        error.to_string().into()
+        error_text(error).into()
     }
 }
 
@@ -1692,7 +1702,7 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
     let ask_username = icloud_wants_its_address(email, &servers, app_password);
     Checked::Failed {
         why: if ask_username {
-            ICLOUD_CUSTOM_DOMAIN.into()
+            icloud_custom_domain()
         } else {
             explain(error, which, servers.is_gmail())
         },
@@ -1704,7 +1714,9 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
 }
 
 /// What a refused iCloud sign-in says for an address on the user's own domain.
-const ICLOUD_CUSTOM_DOMAIN: &str = "iCloud signs in an address on your own domain with your iCloud address, not this one. Type it as the User name below (it ends in @icloud.com, @me.com or @mac.com) and use an app-specific password from account.apple.com.";
+fn icloud_custom_domain() -> SharedString {
+    t!("accounts-icloud-custom-domain")
+}
 
 /// iCloud refused a sign-in for an iCloud+ custom domain (`email` is not an iCloud address,
 /// though iCloud hosts its mail), under its own name: the custom address, or the part
@@ -1739,20 +1751,12 @@ fn app_password(error: &anyhow::Error) -> Option<AppPasswordProvider> {
 }
 
 /// What to do when `provider`'s servers want an app password.
-fn use_app_password(provider: AppPasswordProvider) -> &'static str {
+fn use_app_password(provider: AppPasswordProvider) -> SharedString {
     match provider {
-        AppPasswordProvider::Google => {
-            "Use an app password from your Google Account, not your Google password."
-        }
-        AppPasswordProvider::Yahoo => {
-            "Yahoo takes only an app password here, not your Yahoo password. Make one in Yahoo’s Account security settings and paste it in."
-        }
-        AppPasswordProvider::Aol => {
-            "AOL takes only an app password here, not your AOL password. Make one in AOL’s Account security settings and paste it in."
-        }
-        AppPasswordProvider::Apple => {
-            "iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in."
-        }
+        AppPasswordProvider::Google => t!("accounts-use-app-password-google"),
+        AppPasswordProvider::Yahoo => t!("accounts-use-app-password-yahoo"),
+        AppPasswordProvider::Aol => t!("accounts-use-app-password-aol"),
+        AppPasswordProvider::Apple => t!("accounts-use-app-password-apple"),
     }
 }
 
@@ -1801,12 +1805,18 @@ const APPLE_ACCOUNT: &str = "https://account.apple.com";
 
 /// What the button for `provider`'s app password says, and where it goes: Google's and
 /// Apple's own pages; for the others, whose pages move, the help page at their part.
-fn app_password_action(provider: AppPasswordProvider) -> (&'static str, String) {
+fn app_password_action(provider: AppPasswordProvider) -> (SharedString, String) {
     match provider {
-        AppPasswordProvider::Google => ("Make an app password", GOOGLE_APP_PASSWORDS.into()),
-        AppPasswordProvider::Apple => ("Make an app-specific password", APPLE_ACCOUNT.into()),
+        AppPasswordProvider::Google => (
+            t!("accounts-make-app-password"),
+            GOOGLE_APP_PASSWORDS.into(),
+        ),
+        AppPasswordProvider::Apple => (
+            t!("accounts-make-app-specific-password"),
+            APPLE_ACCOUNT.into(),
+        ),
         AppPasswordProvider::Yahoo | AppPasswordProvider::Aol => {
-            ("Step by step", app_password_help(provider))
+            (t!("accounts-step-by-step"), app_password_help(provider))
         }
     }
 }
@@ -1903,7 +1913,7 @@ fn footer_link(
 fn link_button(
     t: &Theme,
     id: &'static str,
-    label: &'static str,
+    label: SharedString,
     url: String,
     focus: &FocusHandle,
     cx: &mut Context<Nimbra>,
@@ -1938,7 +1948,7 @@ fn link_button(
 fn text_link(
     t: &Theme,
     id: &'static str,
-    label: &'static str,
+    label: SharedString,
     url: String,
     focus: &FocusHandle,
     cx: &mut Context<Nimbra>,
@@ -2187,10 +2197,10 @@ impl<T: Into<SharedString>> From<T> for Problem {
     }
 }
 
-/// A readable reason a server refused.
+/// A readable reason a server refused. `which` is "incoming" (IMAP) or "outgoing" (SMTP).
 fn explain(error: &anyhow::Error, which: &str, gmail: bool) -> SharedString {
     if let Some(provider) = app_password(error) {
-        use_app_password(provider).into()
+        use_app_password(provider)
     } else if refused(error) {
         // The server's own words, when it gave a reason ("enable IMAP first"). Gmail's add
         // nothing to this.
@@ -2199,16 +2209,17 @@ fn explain(error: &anyhow::Error, which: &str, gmail: bool) -> SharedString {
             .filter(|_| !gmail)
             .map(|said| said.0.trim().to_string())
             .filter(|said| !said.is_empty())
-            .map(|said| format!(" It said: “{said}”."))
+            .map(|said| t!("accounts-server-said", said = said).to_string())
             .unwrap_or_default();
-        format!(
-            "The {which} server did not take that password.{reason} Check that IMAP is on for the account, and with two-step sign-in, use an app password."
-        )
-        .into()
+        t!("accounts-server-refused", which = which, reason = reason)
     } else if error.is::<mail::Offline>() {
-        format!("The {which} server could not be reached. Check its name and port.").into()
+        t!("accounts-server-not-reached", which = which)
     } else {
-        format!("The {which} server: {error}").into()
+        t!(
+            "accounts-server-error",
+            which = which,
+            error = error_text(error)
+        )
     }
 }
 
@@ -2224,14 +2235,14 @@ fn guess(email: &str) -> Servers {
 
 /// Why an address cannot be added: it is here already, signed in with Google or with its
 /// own servers.
-fn already_here(accounts: &[AccountRef], email: &str) -> Option<&'static str> {
+fn already_here(accounts: &[AccountRef], email: &str) -> Option<SharedString> {
     let existing = accounts
         .iter()
         .find(|a| a.email.eq_ignore_ascii_case(email.trim()))?;
     Some(if existing.kind() == nimbra_core::accounts::Kind::Gmail {
-        "That address is already in Nimbra, with Google."
+        t!("accounts-already-with-google")
     } else {
-        "That account is already in Nimbra."
+        t!("accounts-already-there")
     })
 }
 
@@ -2319,7 +2330,7 @@ impl Nimbra {
                     .email
                     .update(cx, |input, cx| input.set_placeholder("you@gmail.com", cx));
                 sheet.password.update(cx, |input, cx| {
-                    input.set_placeholder("16 letters from Google", cx)
+                    input.set_placeholder(&t!("accounts-app-password-hint"), cx)
                 });
                 let email = sheet.email.read(cx).focus_handle(cx);
                 self.account_sheet_focus(email);
@@ -2436,26 +2447,26 @@ impl Nimbra {
             .account_choices()
             .into_iter()
             .map(|choice| {
-                let (title, detail, logo): (&str, &str, AnyElement) = match choice {
+                let (title, detail, logo): (SharedString, SharedString, AnyElement) = match choice {
                     Choice::Google => (
-                        "Google",
+                        "Google".into(),
                         if GOOGLE_SIGN_IN_FOR_NEW {
-                            "Gmail and Google Workspace. Sign in on Google’s page."
+                            t!("accounts-card-google")
                         } else {
-                            "Gmail, with an app password from your Google Account."
+                            t!("accounts-card-google-app-password")
                         },
                         gpui::img(GOOGLE_LOGO.clone())
                             .size(dp(20.))
                             .into_any_element(),
                     ),
                     Choice::Microsoft => (
-                        "Microsoft",
-                        "Outlook.com, Hotmail and Microsoft 365. Sign in on Microsoft’s page.",
+                        "Microsoft".into(),
+                        t!("accounts-card-microsoft"),
                         microsoft_logo(9.).into_any_element(),
                     ),
                     Choice::Other => (
-                        "Another address",
-                        "Fastmail, iCloud, Zoho or your own domain. Nimbra finds the servers.",
+                        t!("accounts-another-address"),
+                        t!("accounts-card-other"),
                         icon("mail", 19., t.violet).into_any_element(),
                     ),
                 };
@@ -2464,8 +2475,8 @@ impl Nimbra {
                     t,
                     fill,
                     choice,
-                    title,
-                    detail,
+                    &title,
+                    &detail,
                     logo,
                     working,
                     // Waiting for Microsoft leaves every card open: one stops that wait.
@@ -2484,10 +2495,7 @@ impl Nimbra {
                         .flex()
                         .items_center()
                         .gap(dp(6.))
-                        .child(meta(
-                            "Finish signing in with Microsoft in your browser…".to_string(),
-                            t.text3,
-                        ))
+                        .child(meta(t!("accounts-finish-microsoft"), t.text3))
                         .child(
                             div()
                                 .id("account-microsoft-cancel")
@@ -2497,7 +2505,7 @@ impl Nimbra {
                                 .text_color(t.violet)
                                 .cursor_pointer()
                                 .hover(move |s| s.text_color(bright).underline())
-                                .child("Cancel")
+                                .child(t!("app-cancel"))
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_microsoft(cx))),
                         )
                         .into_any_element(),
@@ -2522,44 +2530,34 @@ impl Nimbra {
         };
         if sheet.jmap {
             let (title, body) = if sheet.fastmail {
-                (
-                    "Fastmail signs in with an API token",
-                    "Make one in Fastmail’s settings with access to Mail, and to Email submission so Nimbra can send. Your password stays with Fastmail.",
-                )
+                (t!("accounts-fastmail-title"), t!("accounts-fastmail-body"))
             } else {
-                (
-                    "This server has JMAP",
-                    "Sign in with your password. Where your provider makes app passwords or API keys, one of those works too.",
-                )
+                (t!("accounts-jmap-title"), t!("accounts-jmap-body"))
             };
             let actions = sheet.fastmail.then(|| {
                 link_button(
                     t,
                     "account-api-token",
-                    "Make an API token",
+                    t!("accounts-make-api-token"),
                     FASTMAIL_TOKENS.into(),
                     &sheet.how,
                     cx,
                 )
             });
-            return key_callout(t, title, body, actions);
+            return key_callout(t, &title, &body, actions);
         }
         if !sheet.gmail {
-            return meta(
-                "Fastmail, iCloud, Zoho or your own domain. Nimbra finds the servers.".to_string(),
-                t.text3,
-            )
-            .into_any_element();
+            return meta(t!("accounts-card-other"), t.text3).into_any_element();
         }
         let (title, body) = (
-            "Google is still reviewing Nimbra",
-            "Until then, add Gmail with an app password. It takes a minute and needs 2-Step Verification on.",
+            t!("accounts-google-review-title"),
+            t!("accounts-google-review-body"),
         );
         let (label, url) = app_password_action(AppPasswordProvider::Google);
         key_callout(
             t,
-            title,
-            body,
+            &title,
+            &body,
             Some(
                 div()
                     .flex()
@@ -2577,7 +2575,7 @@ impl Nimbra {
                     .child(text_link(
                         t,
                         "account-app-password-help",
-                        "Step by step",
+                        t!("accounts-step-by-step"),
                         app_password_help(AppPasswordProvider::Google),
                         &sheet.steps,
                         cx,
@@ -2690,17 +2688,29 @@ impl Nimbra {
         }
         let typed = sheet.email.read(cx).text().trim().to_lowercase();
         let (question, label, token) = if sheet.jmap && sheet.fastmail {
-            ("Rather use IMAP?", "Use a password instead", false)
+            (
+                t!("accounts-rather-imap"),
+                t!("accounts-use-password-instead"),
+                false,
+            )
         } else if sheet.jmap {
-            ("Rather use IMAP?", "Use IMAP instead", false)
+            (
+                t!("accounts-rather-imap"),
+                t!("accounts-use-imap-instead"),
+                false,
+            )
         } else if sheet.chose_password.as_deref() == Some(typed.as_str()) && sheet.fastmail {
             (
-                "This server also takes API tokens.",
-                "Use an API token instead",
+                t!("accounts-takes-tokens"),
+                t!("accounts-use-token-instead"),
                 true,
             )
         } else if sheet.chose_password.as_deref() == Some(typed.as_str()) {
-            ("This server also has JMAP.", "Use JMAP instead", true)
+            (
+                t!("accounts-has-jmap"),
+                t!("accounts-use-jmap-instead"),
+                true,
+            )
         } else {
             return None;
         };
@@ -2756,7 +2766,7 @@ impl Nimbra {
                 .border_color(t.border)
                 .text_size(dp(12.5))
                 .text_color(t.text3)
-                .child("Signed in with Google before?")
+                .child(t!("app-google-before"))
                 .child(
                     div()
                         .id("account-google-sign-in")
@@ -2765,7 +2775,7 @@ impl Nimbra {
                         .text_color(t.violet)
                         .cursor_pointer()
                         .hover(move |s| s.text_color(bright).underline())
-                        .child("Use Google sign-in")
+                        .child(t!("app-use-google-sign-in"))
                         .on_click(cx.listener(|this, _, _, cx| this.use_google_sign_in(cx))),
                 )
                 .into_any_element(),
@@ -2792,7 +2802,14 @@ impl AccountSheet {
             if fastmail {
                 input.set(String::new(), 0, cx);
             }
-            input.set_placeholder(if fastmail { TOKEN_HINT } else { SECRET_HINT }, cx);
+            input.set_placeholder(
+                &if fastmail {
+                    token_hint()
+                } else {
+                    secret_hint()
+                },
+                cx,
+            );
         });
     }
 
@@ -2810,7 +2827,7 @@ impl AccountSheet {
             .update(cx, |input, cx| input.set_placeholder("you@example.com", cx));
         self.password.update(cx, |input, cx| {
             input.set(String::new(), 0, cx);
-            input.set_placeholder("Password or app password", cx);
+            input.set_placeholder(&t!("accounts-password-hint"), cx);
         });
     }
 
@@ -2873,7 +2890,7 @@ fn typed_servers(sheet: &AccountSheet, cx: &mut Context<Nimbra>) -> anyhow::Resu
             .parse::<u16>()
             .ok()
             .filter(|p| *p > 0)
-            .ok_or_else(|| anyhow::anyhow!("The {which} port is a number, such as 993 or 465."))
+            .ok_or_else(|| anyhow::anyhow!(t!("accounts-port-number", which = which).to_string()))
     };
     let servers = Servers {
         username: sheet.username.read(cx).text().trim().to_string(),
@@ -2977,7 +2994,7 @@ mod tests {
             assert!(refused(&error));
             assert_eq!(app_password(&error), Some(AppPasswordProvider::Google));
             assert_eq!(
-                explain(&error, "incoming (IMAP)", true),
+                explain(&error, "incoming", true),
                 "Use an app password from your Google Account, not your Google password."
             );
         }
@@ -2990,7 +3007,7 @@ mod tests {
             assert!(refused(&error));
             assert_eq!(app_password(&error), Some(AppPasswordProvider::Yahoo));
             assert_eq!(
-                explain(&error, "incoming (IMAP)", false),
+                explain(&error, "incoming", false),
                 "Yahoo takes only an app password here, not your Yahoo password. Make one in Yahoo’s Account security settings and paste it in."
             );
         }
@@ -2998,7 +3015,7 @@ mod tests {
             assert!(refused(&error));
             assert_eq!(app_password(&error), Some(AppPasswordProvider::Aol));
             assert_eq!(
-                explain(&error, "outgoing (SMTP)", false),
+                explain(&error, "outgoing", false),
                 "AOL takes only an app password here, not your AOL password. Make one in AOL’s Account security settings and paste it in."
             );
         }
@@ -3016,7 +3033,7 @@ mod tests {
                 .into_iter()
                 .next()
                 .unwrap();
-            match failed(email, servers(username), &error, "incoming (IMAP)") {
+            match failed(email, servers(username), &error, "incoming") {
                 Checked::Failed {
                     why,
                     ask_username,
@@ -3036,7 +3053,7 @@ mod tests {
         for username in ["you@example.com", "You@Example.COM", "you", "YOU"] {
             let (ask, why) = check("you@example.com", username, apple);
             assert!(ask, "{username}");
-            assert_eq!(why, ICLOUD_CUSTOM_DOMAIN);
+            assert_eq!(why, icloud_custom_domain());
         }
         // Another name typed for it (an iCloud address, a short name): the password.
         for username in ["you@icloud.com", "johnappleseed"] {
@@ -3065,7 +3082,7 @@ mod tests {
             assert!(refused(&error));
             assert_eq!(app_password(&error), Some(AppPasswordProvider::Apple));
             assert_eq!(
-                explain(&error, "incoming (IMAP)", false),
+                explain(&error, "incoming", false),
                 "iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in."
             );
         }
@@ -3112,12 +3129,15 @@ mod tests {
     fn googles_and_apples_buttons_go_to_their_pages_and_the_others_to_the_steps() {
         assert_eq!(
             app_password_action(AppPasswordProvider::Google),
-            ("Make an app password", GOOGLE_APP_PASSWORDS.to_string())
+            (
+                "Make an app password".into(),
+                GOOGLE_APP_PASSWORDS.to_string()
+            )
         );
         assert_eq!(
             app_password_action(AppPasswordProvider::Apple),
             (
-                "Make an app-specific password",
+                "Make an app-specific password".into(),
                 "https://account.apple.com".to_string()
             )
         );
@@ -3125,13 +3145,16 @@ mod tests {
         assert_eq!(
             app_password_action(AppPasswordProvider::Yahoo),
             (
-                "Step by step",
+                "Step by step".into(),
                 app_password_help(AppPasswordProvider::Yahoo)
             )
         );
         assert_eq!(
             app_password_action(AppPasswordProvider::Aol),
-            ("Step by step", app_password_help(AppPasswordProvider::Aol))
+            (
+                "Step by step".into(),
+                app_password_help(AppPasswordProvider::Aol)
+            )
         );
     }
 
@@ -3143,18 +3166,14 @@ mod tests {
 
     #[test]
     fn a_wrong_app_password_is_refused_without_gmails_words() {
-        let why = explain(
-            &refusal("Invalid credentials (Failure)"),
-            "incoming (IMAP)",
-            true,
-        );
+        let why = explain(&refusal("Invalid credentials (Failure)"), "incoming", true);
         assert!(
             why.starts_with("The incoming (IMAP) server did not take that password."),
             "{why}"
         );
         assert!(!why.contains("Invalid credentials"), "{why}");
         // Another provider's reason is what tells someone what to do.
-        let why = explain(&refusal("Enable IMAP first"), "incoming (IMAP)", false);
+        let why = explain(&refusal("Enable IMAP first"), "incoming", false);
         assert!(why.contains("“Enable IMAP first”"), "{why}");
     }
 
@@ -3163,7 +3182,7 @@ mod tests {
         let error = anyhow::Error::from(mail::Offline);
         assert!(!refused(&error));
         assert_eq!(
-            explain(&error, "outgoing (SMTP)", true),
+            explain(&error, "outgoing", true),
             "The outgoing (SMTP) server could not be reached. Check its name and port."
         );
     }
@@ -3190,12 +3209,12 @@ mod tests {
                 Some(crate::servers::gmail("ana@example.com")),
             ),
         ];
-        let google = Some("That address is already in Nimbra, with Google.");
+        let google = Some("That address is already in Nimbra, with Google.".into());
         assert_eq!(already_here(&accounts, "first@example.com"), google);
         assert_eq!(already_here(&accounts, " JO@example.com "), google);
         assert_eq!(
             already_here(&accounts, "Ana@Example.com"),
-            Some("That account is already in Nimbra.")
+            Some("That account is already in Nimbra.".into())
         );
         assert_eq!(already_here(&accounts, "new@example.com"), None);
         // A JMAP account has no servers either, but it is not Google's.
@@ -3203,7 +3222,7 @@ mod tests {
         fastmail.jmap = Some(fastmail_session());
         assert_eq!(
             already_here(&[fastmail], "Jo@Fastmail.com"),
-            Some("That account is already in Nimbra.")
+            Some("That account is already in Nimbra.".into())
         );
     }
 

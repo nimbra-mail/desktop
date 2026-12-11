@@ -95,9 +95,9 @@ pub fn document(page: &Page) -> String {
     );
     let (place, count) = page.place;
     let kind = match page.scope {
-        Scope::Conversation => format!("Conversation · {count} messages"),
-        Scope::Message if count > 1 => format!("Message {place} of {count}"),
-        Scope::Message => "Message".to_string(),
+        Scope::Conversation => t!("reading-print-conversation", n = count),
+        Scope::Message if count > 1 => t!("reading-print-message-of", place = place, n = count),
+        Scope::Message => t!("reading-print-message"),
     };
     out.push_str(&format!(
         "<header class=\"np-mast\"><span class=\"np-word\">Nimbra</span>\
@@ -105,11 +105,11 @@ pub fn document(page: &Page) -> String {
         esc(&kind)
     ));
     let subject = if page.subject.trim().is_empty() {
-        "(no subject)"
+        t!("reading-print-no-subject")
     } else {
-        page.subject
+        page.subject.to_string().into()
     };
-    out.push_str(&format!("<h1 class=\"np-subject\">{}</h1>", esc(subject)));
+    out.push_str(&format!("<h1 class=\"np-subject\">{}</h1>", esc(&subject)));
     match page.scope {
         Scope::Conversation => {
             let mut people: Vec<&str> = Vec::new();
@@ -155,10 +155,10 @@ fn compact(m: &Message, images: bool) -> String {
     };
     let mut to = Vec::new();
     if !m.header.to.is_empty() {
-        to.push(format!("to {}", names(&m.header.to)));
+        to.push(t!("reading-print-to", names = names(&m.header.to)).to_string());
     }
     if !m.header.cc.is_empty() {
-        to.push(format!("cc {}", names(&m.header.cc)));
+        to.push(t!("reading-print-cc", names = names(&m.header.cc)).to_string());
     }
     let to = if to.is_empty() {
         String::new()
@@ -186,7 +186,7 @@ fn full(m: &Message, images: bool) -> String {
     let mut rows = String::new();
     let mut row = |label: &str, value: String| {
         if !value.is_empty() {
-            rows.push_str(&format!("<dt>{label}</dt><dd>{}</dd>", esc(&value)));
+            rows.push_str(&format!("<dt>{}</dt><dd>{}</dd>", esc(label), esc(&value)));
         }
     };
     let from = if m.header.from.address.is_empty() {
@@ -194,17 +194,17 @@ fn full(m: &Message, images: bool) -> String {
     } else {
         person(&m.header.from)
     };
-    row("From", from);
-    row("To", people(&m.header.to));
-    row("Cc", people(&m.header.cc));
+    row(&t!("reading-field-from"), from);
+    row(&t!("reading-field-to"), people(&m.header.to));
+    row(&t!("reading-field-cc"), people(&m.header.cc));
     if let Some(reply_to) = &m.header.reply_to
         && !reply_to
             .address
             .eq_ignore_ascii_case(&m.header.from.address)
     {
-        row("Reply-To", person(reply_to));
+        row(&t!("reading-field-reply-to"), person(reply_to));
     }
-    row("Date", m.date.clone());
+    row(&t!("reading-field-date"), m.date.clone());
     format!(
         "<dl class=\"np-fields\">{rows}</dl><div class=\"np-body np-single\">{}{}</div>",
         body(&m.body, images),
@@ -405,7 +405,8 @@ fn contained(html: &str) -> String {
     out
 }
 
-fn esc(text: &str) -> String {
+/// `text` safe inside HTML, as text or a quoted attribute.
+pub(crate) fn esc(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

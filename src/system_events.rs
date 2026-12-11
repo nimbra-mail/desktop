@@ -49,11 +49,12 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 use nimbra_core::notifying::badge;
 use nimbra_core::settings::{BadgeCount, NotifyAbout};
 
-pub(super) fn theme_label(choice: ThemeChoice) -> &'static str {
+/// The theme's item in View › Appearance (the same messages the menu is built with).
+pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     match choice {
-        ThemeChoice::System => "System",
-        ThemeChoice::Light => "Light",
-        ThemeChoice::Dark => "Dark",
+        ThemeChoice::System => t!("menu-appearance-system"),
+        ThemeChoice::Light => t!("menu-appearance-light"),
+        ThemeChoice::Dark => t!("menu-appearance-dark"),
     }
 }
 
@@ -203,11 +204,8 @@ impl Nimbra {
             return;
         }
         if !crate::update::enabled() {
-            self.update_status = Some("This build doesn’t update itself.".into());
-            self.notice = Some(
-                "This build doesn’t update itself. Download Nimbra from nimbra.me for updates."
-                    .into(),
-            );
+            self.update_status = Some(t!("system-update-not-here"));
+            self.notice = Some(t!("system-update-not-here-notice"));
             cx.notify();
             return;
         }
@@ -257,13 +255,10 @@ impl Nimbra {
             return false;
         }
         self.update_checking = true;
-        self.update_status = Some(
-            match kind {
-                Job::Check => "Checking for updates…",
-                Job::Install => "Updating…",
-            }
-            .into(),
-        );
+        self.update_status = Some(match kind {
+            Job::Check => t!("system-update-checking"),
+            Job::Install => t!("system-update-installing"),
+        });
         // Asked for: the card says so at once, and turns into the download, or the answer.
         if told {
             self.update_progress = Some(checking());
@@ -305,7 +300,7 @@ impl Nimbra {
                         this.update_available = None;
                         // Count only; never more than the version.
                         eprintln!("nimbra: update {version} ready");
-                        this.update_status = Some(format!("Nimbra {version} is ready.").into());
+                        this.update_status = Some(t!("system-update-ready", version = &version));
                         // Said where the download was shown, in the same card, with its
                         // Restart button.
                         this.show_update_ready(&version, cx);
@@ -313,12 +308,13 @@ impl Nimbra {
                     }
                     Ok(crate::update::Found::Available(version)) => {
                         eprintln!("nimbra: update {version} available");
-                        this.update_status = Some(format!("Nimbra {version} is available.").into());
+                        this.update_status =
+                            Some(t!("system-update-available", version = &version));
                         this.show_update_available(&version, cx);
                         this.update_available = Some(version);
                     }
                     Ok(crate::update::Found::Current) => {
-                        this.update_status = Some("Nimbra is up to date.".into());
+                        this.update_status = Some(t!("system-update-current"));
                         // Said in the card an update shows in, as asked for.
                         if told {
                             this.show_up_to_date(cx);
@@ -328,14 +324,24 @@ impl Nimbra {
                     Err(error) => {
                         eprintln!("nimbra: no update: {error:#}");
                         let (status, notice) = match kind {
-                            Job::Check => {
-                                ("Couldn’t check for updates", "Couldn’t check for updates")
-                            }
-                            Job::Install => ("Couldn’t update", "Couldn’t update Nimbra"),
+                            Job::Check => (
+                                t!("system-update-check-failed"),
+                                t!(
+                                    "system-update-check-failed-notice",
+                                    error = error.to_string()
+                                ),
+                            ),
+                            Job::Install => (
+                                t!("system-update-install-failed"),
+                                t!(
+                                    "system-update-install-failed-notice",
+                                    error = error.to_string()
+                                ),
+                            ),
                         };
-                        this.update_status = Some(format!("{status}.").into());
+                        this.update_status = Some(status);
                         if told {
-                            this.notice = Some(format!("{notice}: {error}.").into());
+                            this.notice = Some(notice);
                         }
                     }
                 }
@@ -473,7 +479,7 @@ impl Nimbra {
                 action,
             } => self.answer_notification(account, thread, action, cx),
             Event::QuitPutOff => {
-                self.tell(crate::wording::local(QUIT_WOULD_LOSE));
+                self.tell(t!("system-quit-would-lose"));
                 cx.notify();
             }
             Event::Woke | Event::Online => self.check_when_settled(cx),
@@ -526,15 +532,13 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let Some(mail) = crate::mailto::parse(link) else {
-            self.notice = Some("This email link is not valid.".into());
+            self.notice = Some(t!("system-mailto-invalid"));
             cx.notify();
             return;
         };
         // Never into a message that is being written: it would gain the link's recipients.
         if self.compose.is_some() || self.palette {
-            self.notice = Some(
-                "Finish or close the message you are writing, then open the link again.".into(),
-            );
+            self.notice = Some(t!("system-mailto-busy"));
             cx.notify();
             return;
         }
@@ -681,13 +685,10 @@ impl Nimbra {
             } else if since.elapsed() < NOTE_WAIT {
                 self.pending_notes.push((since, account, thread, action));
             } else {
-                self.notice = Some(
-                    match action {
-                        NoteAction::MarkRead => "Could not mark the message as read.",
-                        _ => "Could not archive the message.",
-                    }
-                    .into(),
-                );
+                self.notice = Some(match action {
+                    NoteAction::MarkRead => t!("system-notification-mark-read-failed"),
+                    _ => t!("system-notification-archive-failed"),
+                });
                 cx.notify();
             }
         }
@@ -832,6 +833,20 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Settings › General › Language: speaks `language` (None: the system's) in every
+    /// window and the menu bar from now on; remembered.
+    pub(super) fn set_language(&mut self, language: Option<String>, cx: &mut Context<Self>) {
+        self.settings.language = language;
+        crate::i18n::set(crate::i18n::resolve(self.settings.language.as_deref()));
+        // Menus and toasts are their own windows, drawn in the language they opened in.
+        self.close_menu_window(cx);
+        crate::apply_shortcuts(cx);
+        crate::notify::set_buttons();
+        self.save_settings(cx);
+        cx.refresh_windows();
+        cx.notify();
+    }
+
     /// ⌥⌘+ and ⌥⌘-: the next interface size up or down, stopping at either end.
     pub(super) fn step_zoom(&mut self, by: isize, cx: &mut Context<Self>) {
         let steps = crate::settings::ZOOM_STEPS;
@@ -885,8 +900,8 @@ impl Nimbra {
         };
         self.dark = forced.unwrap_or(mac_dark);
         crate::integration::set_menu_check(
-            &["View", "Appearance"],
-            theme_label(self.settings.theme),
+            &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
+            &theme_label(self.settings.theme),
         );
         cx.notify();
     }
@@ -1004,15 +1019,19 @@ fn checking() -> crate::update::Progress {
 }
 
 /// What the update's card says while it checks.
-pub(super) const CHECKING: &str = "Checking for updates…";
+pub(super) fn checking_text() -> SharedString {
+    t!("system-update-card-checking")
+}
 
 /// What the update's card says when asked and there is nothing newer.
-pub(super) const UP_TO_DATE: &str = "Already up to date";
+pub(super) fn up_to_date_text() -> SharedString {
+    t!("system-update-card-current")
+}
 
 /// Linux: what the update's card says when the system can install a newer version (beside
 /// its Update button).
 pub(super) fn available_notice(version: &str) -> SharedString {
-    format!("Nimbra {version} is available.").into()
+    t!("system-update-available", version = version)
 }
 
 /// What an update run is doing, for what its error says.
@@ -1024,7 +1043,7 @@ pub(super) enum Job {
 
 /// What the update's card says once the new version is ready (beside its Restart button).
 pub(super) fn update_notice(version: &str) -> SharedString {
-    format!("Nimbra {version} is ready. Restart to update.").into()
+    t!("system-update-card-ready", version = version)
 }
 
 #[cfg(test)]

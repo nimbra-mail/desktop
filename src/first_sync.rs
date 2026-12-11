@@ -110,18 +110,15 @@ impl Nimbra {
     }
 
     /// The loading screen's line while a rate limit has held the first load for a while.
-    pub(super) fn busy_note(&self) -> Option<&'static str> {
+    pub(super) fn busy_note(&self) -> Option<SharedString> {
         let (since, _) = self.busy_since?;
-        (self.status == Status::Loading && since.elapsed() >= BUSY_NOTE_AFTER).then_some(
+        (self.status == Status::Loading && since.elapsed() >= BUSY_NOTE_AFTER).then(|| {
             if self.busy_slow {
-                "The mail server is taking a while to answer: a large mailbox can take some \
-                 minutes the first time. Nimbra keeps trying by itself; nothing is needed \
-                 from you."
+                t!("app-loading-slow")
             } else {
-                "The mail service asked Nimbra to slow down for a moment. It keeps trying by \
-                 itself; nothing is needed from you."
-            },
-        )
+                t!("app-loading-rate-limited")
+            }
+        })
     }
 
     /// An account was just added: its first download gets the sidebar card.

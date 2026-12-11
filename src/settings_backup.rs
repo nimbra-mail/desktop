@@ -18,11 +18,6 @@ const SHORTCUTS: &str = "shortcuts";
 const SWIPES: &str = "swipes";
 const APP_ICON: &str = "app_icon";
 
-/// Shown under the buttons until one is used.
-const BACKUP_DETAIL: &str = "Preferences, signatures, addresses, label colours, shortcuts and \
-                             swipe actions, in one file. Sign-ins and mail stay out. The file \
-                             is not encrypted.";
-
 impl Nimbra {
     /// This Mac's backup file, as bytes.
     fn backup_file(&self) -> anyhow::Result<Vec<u8>> {
@@ -82,28 +77,43 @@ impl SettingsWindow {
         let detail = self
             .backup_note
             .clone()
-            .unwrap_or_else(|| BACKUP_DETAIL.into());
+            .unwrap_or_else(|| t!("settings-backup-detail"));
         let buttons = div()
             .flex()
             .gap(dp(8.))
             .child(
-                button(t, ButtonKind::Secondary, "Export…", None)
-                    .id("backup-export")
-                    .stop(self.stops.get("backup-export", cx), t)
-                    .press_soft()
-                    .on_click(cx.listener(|this, _, _, cx| this.export_settings(cx))),
+                button(
+                    t,
+                    ButtonKind::Secondary,
+                    &t!("settings-backup-export"),
+                    None,
+                )
+                .id("backup-export")
+                .stop(self.stops.get("backup-export", cx), t)
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.export_settings(cx))),
             )
             .child(
-                button(t, ButtonKind::Secondary, "Import…", None)
-                    .id("backup-import")
-                    .stop(self.stops.get("backup-import", cx), t)
-                    .press_soft()
-                    .on_click(cx.listener(|this, _, _, cx| this.pick_import(cx))),
+                button(
+                    t,
+                    ButtonKind::Secondary,
+                    &t!("settings-backup-import"),
+                    None,
+                )
+                .id("backup-import")
+                .stop(self.stops.get("backup-import", cx), t)
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.pick_import(cx))),
             );
         group(
             t,
-            Some("Backup"),
-            vec![stacked_row(t, "Back up settings", &detail, buttons)],
+            Some(&t!("settings-backup")),
+            vec![stacked_row(
+                t,
+                &t!("settings-backup-title"),
+                &detail,
+                buttons,
+            )],
         )
     }
 
@@ -117,7 +127,10 @@ impl SettingsWindow {
         let bytes = match self.owner.read(cx).backup_file() {
             Ok(bytes) => bytes,
             Err(error) => {
-                self.note(format!("The backup could not be made: {error}"), cx);
+                self.note(
+                    t!("settings-backup-not-made", error = error.to_string()),
+                    cx,
+                );
                 return;
             }
         };
@@ -135,8 +148,15 @@ impl SettingsWindow {
                 .spawn(async move { std::fs::write(&path, bytes) })
                 .await;
             this.update(cx, |this, cx| match written {
-                Ok(()) => this.note(format!("Saved as “{name}”. Keep it somewhere safe."), cx),
-                Err(error) => this.note(format!("“{name}” could not be saved: {error}"), cx),
+                Ok(()) => this.note(t!("settings-backup-saved", name = &name), cx),
+                Err(error) => this.note(
+                    t!(
+                        "settings-backup-not-saved",
+                        name = &name,
+                        error = error.to_string()
+                    ),
+                    cx,
+                ),
             })
             .ok();
         })
@@ -149,7 +169,7 @@ impl SettingsWindow {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import".into()),
+            prompt: Some(t!("settings-backup-import-prompt")),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else {
@@ -193,15 +213,18 @@ impl SettingsWindow {
         self.owner
             .update(cx, |n, cx| n.import_backup(&import.backup, cx));
         let note = match import.plan.missing.as_slice() {
-            [] => format!("Imported from “{}”.", import.name),
-            [one] => format!(
-                "Imported from “{}”. Add {one}, then import again to bring back its signatures.",
-                import.name
+            [] => t!("settings-backup-imported", name = &import.name),
+            [one] => t!(
+                "settings-backup-imported-missing",
+                name = &import.name,
+                accounts = one,
+                n = 1
             ),
-            more => format!(
-                "Imported from “{}”. Add {}, then import again to bring back their signatures.",
-                import.name,
-                listed(more)
+            more => t!(
+                "settings-backup-imported-missing",
+                name = &import.name,
+                accounts = listed(more),
+                n = more.len()
             ),
         };
         self.note(note, cx);
@@ -210,28 +233,27 @@ impl SettingsWindow {
     /// "Replace your settings?": what the file brings, Cancel and Replace.
     pub(super) fn import_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let import = self.confirm_import.as_ref()?;
-        let mut detail = format!(
-            "Your preferences, shortcuts and swipe actions become the ones in “{}”",
-            import.name
-        );
-        match import.plan.accounts.as_slice() {
-            [] => detail.push('.'),
-            accounts => detail.push_str(&format!(
-                ", and so do the signatures, addresses and label colours of {}.",
-                listed(accounts)
+        let mut detail = match import.plan.accounts.as_slice() {
+            [] => t!("settings-backup-replace-detail", name = &import.name).to_string(),
+            accounts => t!(
+                "settings-backup-replace-detail-accounts",
+                name = &import.name,
+                accounts = listed(accounts)
+            )
+            .to_string(),
+        };
+        let missing = match import.plan.missing.as_slice() {
+            [] => None,
+            [one] => Some(t!("settings-backup-replace-missing", accounts = one, n = 1)),
+            more => Some(t!(
+                "settings-backup-replace-missing",
+                accounts = listed(more),
+                n = more.len()
             )),
-        }
-        match import.plan.missing.as_slice() {
-            [] => {}
-            [one] => detail.push_str(&format!(
-                " {one} is not on this Mac: add it, then import again to bring back its \
-                 signatures."
-            )),
-            more => detail.push_str(&format!(
-                " {} are not on this Mac: add them, then import again to bring back their \
-                 signatures.",
-                listed(more)
-            )),
+        };
+        if let Some(missing) = missing {
+            detail.push(' ');
+            detail.push_str(&missing);
         }
         let replace = div()
             .id("confirm-import")
@@ -246,7 +268,7 @@ impl SettingsWindow {
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
             .hover(|s| s.opacity(0.9))
-            .child("Replace")
+            .child(t!("settings-backup-replace"))
             .on_click(cx.listener(|this, _, _, cx| this.confirm_import(cx)));
         Some(
             div()
@@ -300,7 +322,7 @@ impl SettingsWindow {
                                 .text_size(dp(15.))
                                 .line_height(dp(20.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child("Replace your settings?"),
+                                .child(t!("settings-backup-replace-title")),
                         )
                         .child(div().text_color(t.text2).child(detail))
                         .child(
@@ -310,7 +332,7 @@ impl SettingsWindow {
                                 .gap(dp(8.))
                                 .pt(dp(10.))
                                 .child(
-                                    button(t, ButtonKind::Secondary, "Cancel", None)
+                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-import")
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
@@ -331,7 +353,9 @@ fn listed(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [rest @ .., last] => {
+            t!("settings-backup-list", rest = rest.join(", "), last = last).to_string()
+        }
     }
 }
 
@@ -344,12 +368,12 @@ fn file_name(path: &std::path::Path) -> String {
 /// The backup in a file, read no further than a backup can be long.
 fn read_backup(path: &std::path::Path) -> Result<Backup, String> {
     use std::io::Read as _;
-    let file =
-        std::fs::File::open(path).map_err(|error| format!("It could not be opened: {error}"))?;
+    let file = std::fs::File::open(path)
+        .map_err(|error| t!("settings-backup-not-opened", error = error.to_string()).to_string())?;
     let mut bytes = Vec::new();
     file.take(backup::MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| format!("It could not be read: {error}"))?;
+        .map_err(|error| t!("settings-backup-not-read", error = error.to_string()).to_string())?;
     Backup::read(&bytes).map_err(|why| why.to_string())
 }
 

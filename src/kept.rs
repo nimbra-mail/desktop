@@ -86,31 +86,23 @@ pub(super) fn window_of(settings: &crate::settings::Settings) -> Window {
 pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
     if progress.done {
         let oldest = progress.oldest_ms?;
-        let date = chrono::DateTime::from_timestamp_millis(oldest)?
-            .with_timezone(&chrono::Local)
-            .format("%B %Y");
-        return Some(format!("Kept through {date}"));
+        let date = crate::when::millis(oldest, crate::when::MONTH_YEAR);
+        if date.is_empty() {
+            return None;
+        }
+        return Some(t!("app-kept-through", date = date).to_string());
     }
     if progress.running && progress.threads > 0 {
-        return Some(format!(
-            "Filling in: {} threads so far",
-            grouped(progress.threads)
-        ));
+        return Some(
+            t!(
+                "app-kept-filling",
+                n = progress.threads,
+                count = crate::i18n::number(progress.threads)
+            )
+            .to_string(),
+        );
     }
     None
-}
-
-/// 4120 as "4,120".
-fn grouped(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
 }
 
 /// One account's next page in every account's mailbox: its id, the token it was asked
@@ -891,14 +883,6 @@ mod tests {
         assert!(is_busy(&anyhow::Error::new(mail::RateLimited)));
         // The words alone are not the server asking to slow down.
         assert!(!is_busy(&anyhow::anyhow!("too many requests")));
-    }
-
-    #[test]
-    fn large_numbers_are_grouped_by_thousands() {
-        assert_eq!(grouped(7), "7");
-        assert_eq!(grouped(999), "999");
-        assert_eq!(grouped(1000), "1,000");
-        assert_eq!(grouped(1_234_567), "1,234,567");
     }
 
     fn row(id: &str, account: &str, timestamp_ms: i64) -> Mail {

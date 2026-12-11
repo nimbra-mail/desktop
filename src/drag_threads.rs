@@ -80,7 +80,7 @@ impl crate::glide::Card for DraggedThreads {
             SharedString::default()
         };
         let title = if count > 1 {
-            format!("{count} conversations").into()
+            t!("count-conversations", n = count)
         } else {
             short(&self.title, fit(room, 7.4).max(4))
         };
@@ -288,7 +288,7 @@ impl Nimbra {
                 .iter()
                 .any(|&i| self.account_of(&self.mails[i]) != account)
         {
-            self.notice = Some("Those conversations belong to another account.".into());
+            self.notice = Some(t!("list-drag-other-account"));
             cx.notify();
             return;
         }
@@ -307,7 +307,7 @@ impl Nimbra {
         match onto.base() {
             View::Inbox => {
                 if inbox_like(here) {
-                    self.notice = Some("Already in the inbox.".into());
+                    self.notice = Some(t!("list-drag-already-in-inbox"));
                     cx.notify();
                 } else {
                     self.move_to_inbox(cx);

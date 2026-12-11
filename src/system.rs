@@ -86,17 +86,17 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
         .map(|exe| !exe.to_string_lossy().contains(".app/Contents/MacOS/"))
         .unwrap_or(true)
     {
-        return Err("Open at login works from Nimbra.app.".into());
+        return Err(t!("system-login-item-needs-app").to_string());
     }
     let Some(class) = Class::get("SMAppService") else {
-        return Err("Open at login needs macOS 13 or later.".into());
+        return Err(t!("system-login-item-needs-macos-13").to_string());
     };
     // SAFETY: main thread; SMAppService exists, checked above; the error out-pointer is
     // a local that AppKit may fill with an autoreleased NSError.
     unsafe {
         let service: *mut Object = msg_send![class, mainAppService];
         if service.is_null() {
-            return Err("Open at login is not available.".into());
+            return Err(t!("system-login-item-unavailable").to_string());
         }
         let mut error: *mut Object = std::ptr::null_mut();
         let ok: BOOL = if on {
@@ -106,9 +106,9 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
         };
         if ok == NO {
             return Err(if on {
-                "macOS did not allow Nimbra to open at login. Check System Settings › General › Login Items.".into()
+                t!("system-login-item-refused-macos").to_string()
             } else {
-                "Could not turn off opening at login.".into()
+                t!("system-login-item-off-failed").to_string()
             });
         }
     }
@@ -133,7 +133,7 @@ pub fn opens_at_login() -> bool {
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn set_open_at_login(_on: bool) -> Result<(), String> {
-    Err("Open at login is only available on macOS for now.".into())
+    Err(t!("system-login-item-macos-only").to_string())
 }
 
 /// Opens a checked link (web or mail) with the desktop's own app for it, through GIO (the

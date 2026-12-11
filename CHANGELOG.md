@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Nimbra speaks your language.** Nimbra is now in German, French, Spanish, Italian, Portuguese (Brazil and Portugal) and Albanian, as well as English. It follows your system's language, or pick one in Settings › General › Language, and every window switches at once. Dates follow it too. Something not translated yet shows in English; [help translate](https://github.com/nimbra-mail/desktop/blob/main/CONTRIBUTING.md#translations).
 - **Forward an email as an attachment.** Pick Forward as attachment in the ⋯ menu above an email, or Message › Forward as Attachment, and the email goes along as a file (.eml), exactly as it arrived: its headers, formatting and attachments untouched, with nothing quoted under what you write. The file is read from your account when you send or save the draft.
 
 ### Fixed

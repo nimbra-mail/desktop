@@ -43,14 +43,14 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 </head>
 <body>
 <div id="wrap">
-  <div id="editor" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="Write your message…"></div>
-  <div id="source" contenteditable="plaintext-only" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="Paste or write the signature's HTML"></div>
-  <button id="sighandle" title="Choose a signature"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">Add signature</span></button>
+  <div id="editor" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
+  <div id="source" contenteditable="plaintext-only" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
+  <button id="sighandle" title="__SIGNATURE_TIP__"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">__SIGNATURE_ADD__</span></button>
   <div id="signature"></div>
-  <button id="more" title="Show the quoted message">•••</button>
+  <button id="more" title="__QUOTE_TIP__">•••</button>
   <div id="quote"></div>
 </div>
-<div id="linkbar"><input id="url" placeholder="Paste or type a link, then press Return" autocomplete="off" spellcheck="false"></div>
+<div id="linkbar"><input id="url" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
 <script nonce="__NONCE__">
 (() => {
   const editor = document.getElementById('editor');

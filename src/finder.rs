@@ -71,14 +71,15 @@ impl Hit {
     }
 }
 
-/// Search tips shown while the search box is empty: what to type, and what it finds.
+/// Search tips shown while the search box is empty: what to type, and the key of the
+/// message saying what it finds.
 pub(super) const SEARCH_TIPS: &[(&str, &str)] = &[
-    ("from:", "From someone"),
-    ("cc:", "Copied to someone"),
-    ("bcc:", "Sent to someone unseen"),
-    ("has:attachment", "With attachments"),
-    ("is:unread", "Unread only"),
-    ("newer_than:7d", "From the last week"),
+    ("from:", "search-tip-from"),
+    ("cc:", "search-tip-cc"),
+    ("bcc:", "search-tip-bcc"),
+    ("has:attachment", "search-tip-attachment"),
+    ("is:unread", "search-tip-unread"),
+    ("newer_than:7d", "search-tip-week"),
 ];
 
 /// Local results shown at most.
@@ -235,11 +236,22 @@ fn total_count(counts: &[Option<mail::SearchCount>]) -> Option<(usize, bool)> {
 fn see_all_label(query: &str, count: Option<(usize, bool)>) -> String {
     let query = short(query, 40);
     match count {
-        Some((1, true)) => format!("See the 1 result for “{query}”"),
-        Some((n, true)) => format!("See all {} results for “{query}”", thousands(n)),
-        Some((n, false)) => format!("See all about {} results for “{query}”", thousands(n)),
-        None => format!("See all results for “{query}”"),
+        Some((1, true)) => t!("search-see-one", query = query),
+        Some((n, true)) => t!(
+            "search-see-count",
+            n = n,
+            count = crate::i18n::number(n as u64),
+            query = query
+        ),
+        Some((n, false)) => t!(
+            "search-see-about",
+            n = n,
+            count = crate::i18n::number(n as u64),
+            query = query
+        ),
+        None => t!("search-see-all", query = query),
     }
+    .to_string()
 }
 
 /// The "See all" row's words (`see_all_row`), if the results end in one: the held ones'
@@ -256,19 +268,6 @@ fn see_all_words(
         Some(held) => held.see_all.clone(),
         None => (more || shown >= FINDER_HITS).then(|| see_all_label(query, count)),
     }
-}
-
-/// A count with thousands separated: 4120 is "4,120".
-pub(super) fn thousands(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (k, ch) in digits.chars().enumerate() {
-        if k > 0 && (digits.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
 }
 
 /// Whether an account said it has more than it answered with: a next page, or a full
@@ -1179,7 +1178,7 @@ impl Nimbra {
                         .flex()
                         .items_end()
                         .pr(dp(6.))
-                        .child(section("RECENT").flex_1())
+                        .child(section(&t!("search-recent")).flex_1())
                         .child(
                             div()
                                 .id("finder-clear-recent")
@@ -1193,7 +1192,7 @@ impl Nimbra {
                                 .text_color(t.text3)
                                 .hover(move |s| s.bg(hover).text_color(t.text))
                                 .press(t)
-                                .child("Clear all")
+                                .child(t!("search-clear-recent"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.settings.recent_searches.clear();
                                     this.finder_sel = 0;
@@ -1227,7 +1226,7 @@ impl Nimbra {
                                 .hover(move |s| s.bg(hover))
                                 .press(t)
                                 .child(icon("x", 13., t.text3))
-                                .tooltip(tip(t.dark, "Remove from recent", ""))
+                                .tooltip(tip(t.dark, t!("search-forget-recent"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.forget_search(&gone, cx);
@@ -1243,7 +1242,7 @@ impl Nimbra {
                         .into_any_element(),
                 );
             }
-            rows.push(section("SEARCH TIPS").into_any_element());
+            rows.push(section(&t!("search-tips")).into_any_element());
             for (k, (tip, what)) in SEARCH_TIPS.iter().enumerate() {
                 let i = recent.len() + k;
                 rows.push(
@@ -1260,7 +1259,7 @@ impl Nimbra {
                                 .flex_1()
                                 .min_w(dp(0.))
                                 .text_color(t.text3)
-                                .child(*what),
+                                .child(crate::i18n::lookup(what, None)),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let text = if tip.ends_with(':') {
@@ -1299,14 +1298,14 @@ impl Nimbra {
                         div()
                             .flex_1()
                             .min_w(dp(0.))
-                            .child(format!("All results for “{}”", short(&query, 50))),
+                            .child(t!("search-all-results", query = short(&query, 50))),
                     )
                     .when(self.finder_sel == 0, |d| d.child(kbd(t, "↵")))
                     .on_click(cx.listener(move |this, _, _, cx| this.search_for(&q, None, cx)))
                     .into_any_element(),
             );
             if !self.finder_people.is_empty() {
-                rows.push(section("PEOPLE").into_any_element());
+                rows.push(section(&t!("search-people")).into_any_element());
             }
             for (k, person) in self.finder_people.iter().enumerate() {
                 let i = k + 1;
@@ -1346,7 +1345,7 @@ impl Nimbra {
                                 }),
                         )
                         .when(self.finder_sel == i, |d| d.child(kbd(t, "↵")))
-                        .tooltip(tip(t.dark, "All mail exchanged with them", ""))
+                        .tooltip(tip(t.dark, t!("search-person-tip"), ""))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.search_for(&person_query(&address), None, cx)
                         }))
@@ -1354,7 +1353,7 @@ impl Nimbra {
                 );
             }
             if !self.finder_hits.is_empty() {
-                rows.push(section("CONVERSATIONS").into_any_element());
+                rows.push(section(&t!("search-conversations")).into_any_element());
             }
             let people = self.finder_people.len();
             let lines = super::list::RowText::of(crate::settings::TextSize::Default);
@@ -1396,7 +1395,7 @@ impl Nimbra {
                                         // come from everywhere).
                                         .children(super::list::mailbox_of(&hit.mail.labels).map(
                                             |(icon_name, name)| {
-                                                super::list::place_chip(t, icon_name, name)
+                                                super::list::place_chip(t, icon_name, &name)
                                             },
                                         ))
                                         .children(
@@ -1512,7 +1511,7 @@ impl Nimbra {
                         .px(dp(12.))
                         .py(dp(14.))
                         .text_color(t.text3)
-                        .child("Nothing here yet. Press Return to search all of Gmail.")
+                        .child(t!("search-nothing-yet"))
                         .into_any_element(),
                 );
             }
@@ -1535,7 +1534,7 @@ impl Nimbra {
                 )
             };
             let all = every_accounts_face(t);
-            let mut chips = vec![chip(0, Scope::All, all, "All accounts".into())];
+            let mut chips = vec![chip(0, Scope::All, all, t!("search-all-accounts"))];
             for (i, account) in self.settings.accounts.iter().enumerate() {
                 chips.push(chip(
                     i + 1,
@@ -1603,7 +1602,7 @@ impl Nimbra {
                                                 ))
                                             },
                                         ))
-                                        .child(meta("Searching Gmail", t.text3)),
+                                        .child(meta(t!("search-searching"), t.text3)),
                                 )
                             })
                             // Something typed: ✕ empties the field, keeping it ready to type.
@@ -1619,7 +1618,7 @@ impl Nimbra {
                                         .rounded(dp(6.))
                                         .cursor_pointer()
                                         .hover(move |s| s.bg(hover))
-                                        .tooltip(tip(t.dark, "Clear", ""))
+                                        .tooltip(tip(t.dark, t!("search-clear"), ""))
                                         .child(icon("x", 15., t.text3))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.finder.update(cx, |input, cx| {
@@ -1651,10 +1650,12 @@ impl Nimbra {
                     )
                     .child(
                         panel_footer(t)
-                            .child(hint(&["↑", "↓"], "Navigate"))
-                            .child(hint(&["↵"], "Open"))
-                            .when(several, |d| d.child(hint(&["tab"], "Account")))
-                            .child(hint(&["esc"], "Close"))
+                            .child(hint(&["↑", "↓"], &t!("search-hint-navigate")))
+                            .child(hint(&["↵"], &t!("search-hint-open")))
+                            .when(several, |d| {
+                                d.child(hint(&["tab"], &t!("search-hint-account")))
+                            })
+                            .child(hint(&["esc"], &t!("search-hint-close")))
                             .child(div().flex_1())
                             .child(panel_brand(t)),
                     ),
@@ -2009,8 +2010,6 @@ mod tests {
             see_all_label("vercel", Some((4120, false))),
             "See all about 4,120 results for “vercel”"
         );
-        assert_eq!(thousands(1_234_567), "1,234,567");
-        assert_eq!(thousands(999), "999");
     }
 
     fn entry(text: &str, timestamp_ms: i64) -> Searchable {

@@ -127,9 +127,9 @@ impl Slid {
 struct Button {
     action: SwipeAction,
     icon: &'static str,
-    label: &'static str,
+    label: SharedString,
     /// Its full name, in its tooltip.
-    name: &'static str,
+    name: SharedString,
     shortcut: &'static str,
     color: Hsla,
 }
@@ -163,51 +163,55 @@ impl Nimbra {
                 SwipeAction::Done if back_to_inbox => Button {
                     action,
                     icon: "inbox",
-                    label: "Inbox",
-                    name: "Move to inbox",
+                    label: t!("actions-swipe-button-inbox"),
+                    name: t!("actions-swipe-button-inbox-tip"),
                     shortcut: "mark-done",
                     color: t.mint,
                 },
                 SwipeAction::Done | SwipeAction::None => Button {
                     action,
                     icon: "done",
-                    label: "Done",
-                    name: "Mark done",
+                    label: t!("actions-swipe-button-done"),
+                    name: t!("actions-swipe-button-done-tip"),
                     shortcut: "mark-done",
                     color: t.mint,
                 },
                 SwipeAction::Snooze => Button {
                     action,
                     icon: "clock",
-                    label: "Snooze",
-                    name: "Snooze",
+                    label: t!("actions-swipe-button-snooze"),
+                    name: t!("actions-swipe-button-snooze-tip"),
                     shortcut: "snooze",
                     color: t.amber,
                 },
                 SwipeAction::Trash if in_trash => Button {
                     action,
                     icon: "trash",
-                    label: "Delete",
-                    name: "Delete forever",
+                    label: t!("actions-swipe-button-delete"),
+                    name: t!("actions-swipe-button-delete-tip"),
                     shortcut: "trash",
                     color: t.rose,
                 },
                 SwipeAction::Trash => Button {
                     action,
                     icon: "trash",
-                    label: "Trash",
-                    name: "Move to trash",
+                    label: t!("actions-swipe-button-trash"),
+                    name: t!("actions-swipe-button-trash-tip"),
                     shortcut: "trash",
                     color: t.rose,
                 },
                 SwipeAction::Read => Button {
                     action,
                     icon: if mail.unread { "mail-open" } else { "mail-dot" },
-                    label: if mail.unread { "Read" } else { "Unread" },
-                    name: if mail.unread {
-                        "Mark as read"
+                    label: if mail.unread {
+                        t!("actions-swipe-button-read")
                     } else {
-                        "Mark as unread"
+                        t!("actions-swipe-button-unread")
+                    },
+                    name: if mail.unread {
+                        t!("actions-swipe-button-read-tip")
+                    } else {
+                        t!("actions-swipe-button-unread-tip")
                     },
                     shortcut: "mark-unread",
                     color: t.sky,
@@ -215,8 +219,16 @@ impl Nimbra {
                 SwipeAction::Star => Button {
                     action,
                     icon: if mail.starred { "star-minus" } else { "star" },
-                    label: if mail.starred { "Unstar" } else { "Star" },
-                    name: if mail.starred { "Remove star" } else { "Star" },
+                    label: if mail.starred {
+                        t!("actions-swipe-button-unstar")
+                    } else {
+                        t!("actions-swipe-button-star")
+                    },
+                    name: if mail.starred {
+                        t!("actions-swipe-button-unstar-tip")
+                    } else {
+                        t!("actions-swipe-button-star-tip")
+                    },
                     shortcut: "toggle-star",
                     color: t.violet,
                 },

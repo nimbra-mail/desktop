@@ -36,18 +36,18 @@ pub(super) enum RowAction {
 
 impl RowAction {
     /// Icon and label for the menu.
-    pub(super) fn label(self) -> (&'static str, &'static str) {
+    pub(super) fn label(self) -> (&'static str, SharedString) {
         match self {
-            RowAction::MarkRead => ("mail-open", "Mark as read"),
-            RowAction::MarkUnread => ("mail-dot", "Mark as unread"),
-            RowAction::Star => ("star", "Star"),
-            RowAction::Unstar => ("star-minus", "Remove star"),
-            RowAction::Done => ("done", "Mark done"),
-            RowAction::MoveToInbox => ("inbox", "Move to inbox"),
-            RowAction::Trash => ("trash", "Move to trash"),
-            RowAction::DeleteForever => ("trash", "Delete permanently"),
-            RowAction::ReportSpam => ("ban", "Report spam"),
-            RowAction::OpenInGmail => ("link", "Open in Gmail"),
+            RowAction::MarkRead => ("mail-open", t!("actions-menu-mark-read")),
+            RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
+            RowAction::Star => ("star", t!("actions-menu-star")),
+            RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
+            RowAction::Done => ("done", t!("actions-menu-mark-done")),
+            RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
+            RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
+            RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
+            RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
+            RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
         }
     }
 }
@@ -656,12 +656,11 @@ impl UpdatePill {
             Pill::FirstSync { service, threads } => {
                 let amount = match threads {
                     0 => String::new(),
-                    1 => "1 conversation".to_string(),
-                    n => format!("{n} conversations"),
+                    n => t!("actions-menu-first-sync-count", n = *n).to_string(),
                 };
                 return self.bar_card(
                     &t,
-                    format!("Loading {service} for the first time…"),
+                    t!("actions-menu-first-sync", service = *service).to_string(),
                     amount,
                     None,
                     window,
@@ -713,13 +712,13 @@ impl UpdatePill {
                                 .text_ellipsis()
                                 .text_size(dp(toast::FONT))
                                 .line_height(dp(toast::LINE))
-                                .child(system_events::UP_TO_DATE),
+                                .child(system_events::up_to_date_text()),
                         )
                         .child(
                             div()
                                 .flex_none()
                                 .text_color(t.text3)
-                                .child(format!("Nimbra {version}")),
+                                .child(t!("actions-menu-version", version = version)),
                         ),
                 )
                 .into_any_element();
@@ -755,7 +754,11 @@ impl UpdatePill {
                             button(
                                 &t,
                                 ButtonKind::Primary,
-                                if ready { "Restart" } else { "Update" },
+                                &if ready {
+                                    t!("actions-menu-restart")
+                                } else {
+                                    t!("actions-menu-update")
+                                },
                                 None,
                             )
                             .id("restart-to-update")
@@ -783,16 +786,21 @@ impl UpdatePill {
         }
         let (label, amount) = match progress.stage {
             Stage::Downloading { done, total } => (
-                format!("Updating to Nimbra {version}…"),
+                t!("actions-menu-updating", version = version).to_string(),
                 match progress.fraction() {
                     Some(f) if total.is_some() => format!("{}%", (f * 100.).floor() as u32),
-                    _ => format!("{:.1} MB", done as f64 / (1024. * 1024.)),
+                    _ => t!(
+                        "actions-menu-downloaded",
+                        size = format!("{:.1}", done as f64 / (1024. * 1024.))
+                    )
+                    .to_string(),
                 },
             ),
-            Stage::Checking => (system_events::CHECKING.to_string(), String::new()),
-            Stage::Verifying | Stage::Ready | Stage::Available | Stage::Current => {
-                (format!("Checking Nimbra {version}…"), String::new())
-            }
+            Stage::Checking => (system_events::checking_text().to_string(), String::new()),
+            Stage::Verifying | Stage::Ready | Stage::Available | Stage::Current => (
+                t!("actions-menu-checking", version = version).to_string(),
+                String::new(),
+            ),
         };
         let fraction =
             (progress.stage != Stage::Checking).then(|| progress.fraction().unwrap_or(0.));
@@ -931,7 +939,7 @@ impl Render for NoticeToast {
                     )
                     .children(self.toast.action.map(|action| {
                         let owner = owner.clone();
-                        button(&t, ButtonKind::Primary, action.label(), None)
+                        button(&t, ButtonKind::Primary, &action.label(), None)
                             .id("notice-action")
                             .justify_center()
                             .flex_none()
@@ -946,7 +954,7 @@ impl Render for NoticeToast {
                             }))
                     }))
                     .child(
-                        button(&t, ButtonKind::Secondary, "Dismiss", None)
+                        button(&t, ButtonKind::Secondary, &t!("actions-menu-dismiss"), None)
                             .id("dismiss-notice")
                             .justify_center()
                             .w(dp(toast::DISMISS.0))
@@ -1021,15 +1029,22 @@ impl Render for UndoToast {
                             // Kept in place but hidden once Undo can't stop it, so the words don't move.
                             .child({
                                 let can_undo = self.can_undo;
-                                button(&t, ButtonKind::Ghost, "Undo", Some("⌘Z"))
-                                    .id("undo")
-                                    .press_soft()
-                                    .when(!can_undo, |b| b.invisible())
-                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                button(
+                                    &t,
+                                    ButtonKind::Ghost,
+                                    &t!("actions-menu-undo"),
+                                    Some(&t!("actions-menu-undo-key")),
+                                )
+                                .id("undo")
+                                .press_soft()
+                                .when(!can_undo, |b| b.invisible())
+                                .on_click(cx.listener(
+                                    move |_, _, _, cx| {
                                         if can_undo {
                                             owner.update(cx, |owner, cx| owner.undo(cx)).ok();
                                         }
-                                    }))
+                                    },
+                                ))
                             }),
                     )
                     // The countdown's bar: a track, and the time gone by filling it.
@@ -1241,7 +1256,7 @@ impl MenuPopup {
                     .child(check(*on)),
                 FromRow::Edit => line
                     .child(icon("settings", 16., t.text2))
-                    .child(address("Edit addresses…"))
+                    .child(address(&t!("actions-menu-edit-addresses")))
                     .child(check(false)),
             };
             children.push(line.into_any_element());
@@ -1440,7 +1455,7 @@ impl MenuPopup {
                             .px(dp(10.))
                             .py(dp(7.))
                             .text_color(t.text3)
-                            .child("No matches"),
+                            .child(t!("actions-menu-no-matches")),
                     )
                 })
                 .children(labels),
@@ -1532,20 +1547,20 @@ impl Nimbra {
         let mut nowhere = false;
         let items: Vec<(&'static str, SharedString, Hsla)> = match menu {
             Menu::Labels if self.is_demo() => {
-                vec![("tag", "Labels need a connected account.".into(), t.text3)]
+                vec![("tag", t!("actions-menu-labels-need-account"), t.text3)]
             }
             Menu::Labels if targets_account.is_none() => {
-                vec![(
-                    "tag",
-                    "Pick conversations from one account.".into(),
-                    t.text3,
-                )]
+                vec![("tag", t!("actions-menu-one-account"), t.text3)]
             }
             Menu::Labels => account_labels
                 .iter()
                 .enumerate()
                 .map(|(index, label)| label_item("tag", index, &label.name))
-                .chain(std::iter::once(("tag", "Create new…".into(), t.text2)))
+                .chain(std::iter::once((
+                    "tag",
+                    t!("actions-menu-create-new"),
+                    t.text2,
+                )))
                 .collect(),
             Menu::MoveTo => {
                 let targets = self.move_choices(&account_labels);
@@ -1553,8 +1568,8 @@ impl Nimbra {
                     .iter()
                     .enumerate()
                     .map(|(index, target)| match target {
-                        MoveTarget::Inbox => ("inbox", "Inbox".into(), t.text2),
-                        MoveTarget::Spam => ("ban", "Spam".into(), t.text2),
+                        MoveTarget::Inbox => ("inbox", t!("actions-menu-inbox"), t.text2),
+                        MoveTarget::Spam => ("ban", t!("actions-menu-spam"), t.text2),
                         MoveTarget::Label(_) => {
                             label_item("folder", index, &account_labels[index].name)
                         }
@@ -1563,18 +1578,18 @@ impl Nimbra {
                 self.move_targets = targets;
                 // Into a label made for it (after `move_targets`).
                 if targets_account.is_some() && !self.is_demo() {
-                    items.push(("folder", "Create new…".into(), t.text2));
+                    items.push(("folder", t!("actions-menu-create-new"), t.text2));
                 }
                 nowhere = items.is_empty();
                 if nowhere {
-                    vec![("folder", "Nowhere to move this to yet.".into(), t.text3)]
+                    vec![("folder", t!("actions-menu-nowhere"), t.text3)]
                 } else {
                     items
                 }
             }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
-            Menu::Copy => vec![("copy", "Copy".into(), t.text2)],
+            Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
                 let current = self
@@ -1597,7 +1612,7 @@ impl Nimbra {
                                 .signature(id)
                                 .map(|s| s.name.clone())
                                 .unwrap_or_default();
-                            let name = short(signature_name(&name), 40);
+                            let name = short(&signature_name(&name), 40);
                             if current.as_deref() == Some(id.as_str()) {
                                 ("done", name, t.text)
                             } else {
@@ -1605,32 +1620,34 @@ impl Nimbra {
                             }
                         }
                         SignatureChoice::None if current.is_none() => {
-                            ("done", "No signature".into(), t.text)
+                            ("done", t!("actions-menu-no-signature"), t.text)
                         }
-                        SignatureChoice::None => ("x", "No signature".into(), t.text2),
-                        SignatureChoice::Edit => ("list", "Edit signatures…".into(), t.text2),
+                        SignatureChoice::None => ("x", t!("actions-menu-no-signature"), t.text2),
+                        SignatureChoice::Edit => {
+                            ("list", t!("actions-menu-edit-signatures"), t.text2)
+                        }
                     })
                     .collect();
                 self.signature_choices = choices;
                 items
             }
             Menu::Label(_) if self.shows_folders() => vec![
-                ("folder", "Edit…".into(), t.text2),
-                ("folder", "New folder inside…".into(), t.text2),
-                ("trash", "Delete folder…".into(), t.rose),
+                ("folder", t!("actions-menu-edit"), t.text2),
+                ("folder", t!("actions-menu-new-folder-inside"), t.text2),
+                ("trash", t!("actions-menu-delete-folder"), t.rose),
             ],
             Menu::Label(_) => vec![
-                ("tag", "Edit…".into(), t.text2),
-                ("tag", "New label inside…".into(), t.text2),
-                ("trash", "Delete label…".into(), t.rose),
+                ("tag", t!("actions-menu-edit"), t.text2),
+                ("tag", t!("actions-menu-new-label-inside"), t.text2),
+                ("trash", t!("actions-menu-delete-label"), t.rose),
             ],
             Menu::EveryLabel(_) if self.shows_folders() => vec![
-                ("folder", "Edit…".into(), t.text2),
-                ("trash", "Delete folder…".into(), t.rose),
+                ("folder", t!("actions-menu-edit"), t.text2),
+                ("trash", t!("actions-menu-delete-folder"), t.rose),
             ],
             Menu::EveryLabel(_) => vec![
-                ("tag", "Edit…".into(), t.text2),
-                ("trash", "Delete label…".into(), t.rose),
+                ("tag", t!("actions-menu-edit"), t.text2),
+                ("trash", t!("actions-menu-delete-label"), t.rose),
             ],
             Menu::Mailbox(view) => {
                 let section = if matches!(
@@ -1645,20 +1662,23 @@ impl Nimbra {
                 let mut items = Vec::new();
                 if view != View::Inbox {
                     if self.sidebar_now().is_hidden(view) {
-                        items.push(("eye", "Show in sidebar".into(), t.text2));
+                        items.push(("eye", t!("actions-menu-show-in-sidebar"), t.text2));
                     } else {
-                        items.push(("eye", "Hide from sidebar".into(), t.text2));
+                        items.push(("eye", t!("actions-menu-hide-from-sidebar"), t.text2));
                     }
                 }
                 items.push((
                     "reload",
-                    format!("Reset {} order", section_name(section)).into(),
+                    t!("actions-menu-reset-order", section = section),
                     t.text2,
                 ));
                 // Last, as deleting a label is: away from what is harmless.
                 if let Some(bin) = mail::Bin::of_view(view).filter(|_| !self.is_demo()) {
-                    let name = super::threads::bin_name(bin).to_lowercase();
-                    items.push(("trash", format!("Empty {name}…").into(), t.rose));
+                    let bin = match bin {
+                        mail::Bin::Spam => "spam",
+                        mail::Bin::Trash => "trash",
+                    };
+                    items.push(("trash", t!("actions-menu-empty-bin", bin = bin), t.rose));
                 }
                 items
             }
@@ -1718,7 +1738,7 @@ impl Nimbra {
                     .iter()
                     .map(|action| {
                         let (name, label) = action.label();
-                        (name, label.into(), t.text2)
+                        (name, label, t.text2)
                     })
                     .collect();
                 self.row_actions = actions;
@@ -1807,7 +1827,12 @@ impl Nimbra {
                         };
                         text_width(address, 13., crate::theme::SANS, cx) + name
                     }
-                    FromRow::Edit => text_width("Edit addresses…", 13., crate::theme::SANS, cx),
+                    FromRow::Edit => text_width(
+                        &t!("actions-menu-edit-addresses"),
+                        13.,
+                        crate::theme::SANS,
+                        cx,
+                    ),
                 })
                 .fold(0., f32::max);
             MENU_WIDTH.max((longest + FROM_ROW_CHROME).ceil())
@@ -1900,8 +1925,14 @@ impl Nimbra {
                 crate::popup::close_on_outside_click(window, cx, MENU_MARGIN, MenuPopup::dismiss);
                 let picker = picking.map(|(tree, rest)| {
                     let t = Theme::of(dark);
-                    let search =
-                        cx.new(|cx| crate::input::TextInput::new(cx, "Search", t.faint, t.violet));
+                    let search = cx.new(|cx| {
+                        crate::input::TextInput::new(
+                            cx,
+                            &t!("actions-menu-search"),
+                            t.faint,
+                            t.violet,
+                        )
+                    });
                     window.focus(&search.focus_handle(cx), cx);
                     let _typing = cx.subscribe(&search, |this: &mut MenuPopup, _, event, cx| {
                         if matches!(event, InputEvent::Changed) {
@@ -1990,7 +2021,7 @@ impl Nimbra {
             let unread = self.targets().iter().all(|i| self.mails[*i].unread);
             let mut items = vec![read_item(unread)];
             if !demo && self.mailbox.base() != View::Spam {
-                items.push((MoreAction::Spam, "ban", "Report spam".into()));
+                items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
             return items;
         }
@@ -2001,11 +2032,11 @@ impl Nimbra {
         // switch between the email's own design and the reader.
         if html && !draft {
             let label = if self.original {
-                "Switch to reader view"
+                t!("actions-menu-reader-view")
             } else {
-                "Switch to original"
+                t!("actions-menu-original")
             };
-            items.push((MoreAction::ToggleOriginal, "eye", label.into()));
+            items.push((MoreAction::ToggleOriginal, "eye", label));
         }
         // As the thread is now: read on opening, or still unread (Settings › Mark as read).
         items.push(read_item(
@@ -2016,7 +2047,7 @@ impl Nimbra {
             items.push((
                 MoreAction::ForwardAsAttachment,
                 "forward",
-                "Forward as attachment".into(),
+                t!("actions-menu-forward-attachment"),
             ));
         }
         // A conversation prints whole or only the message being read; a lone message just
@@ -2026,26 +2057,34 @@ impl Nimbra {
             .get(self.selected)
             .is_some_and(|m| !m.earlier.is_empty());
         if conversation {
-            items.push((MoreAction::Print, "printer", "Print conversation…".into()));
+            items.push((
+                MoreAction::Print,
+                "printer",
+                t!("actions-menu-print-conversation"),
+            ));
             items.push((
                 MoreAction::PrintMessage,
                 "printer",
-                "Print this message…".into(),
+                t!("actions-menu-print-message"),
             ));
         } else {
-            items.push((MoreAction::Print, "printer", "Print…".into()));
+            items.push((MoreAction::Print, "printer", t!("actions-menu-print")));
         }
         if !demo {
             if self.gmail_at(self.selected) {
-                items.push((MoreAction::OpenInGmail, "link", "Open in Gmail".into()));
+                items.push((
+                    MoreAction::OpenInGmail,
+                    "link",
+                    t!("actions-menu-open-in-gmail"),
+                ));
             }
-            items.push((MoreAction::Spam, "ban", "Report spam".into()));
+            items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             let block = if self.sender_blocked(self.selected) {
-                "Unblock sender"
+                t!("actions-menu-unblock-sender")
             } else {
-                "Block sender"
+                t!("actions-menu-block-sender")
             };
-            items.push((MoreAction::Block, "user-round-x", block.into()));
+            items.push((MoreAction::Block, "user-round-x", block));
         }
         items
     }
@@ -2570,7 +2609,7 @@ impl Nimbra {
         let said = self.update_sending_toast(
             |toast| {
                 toast.can_undo = false;
-                toast.sent = Some("Sent".into());
+                toast.sent = Some(t!("actions-menu-sent"));
             },
             cx,
         );
@@ -2647,9 +2686,9 @@ impl Nimbra {
                 .when(self.labels.is_empty(), |d| {
                     d.child(div().px(dp(10.)).py(dp(7.)).text_color(t.text3).child(
                         if self.is_demo() {
-                            "Labels need a connected account."
+                            t!("actions-menu-labels-need-account")
                         } else {
-                            "You have no labels yet."
+                            t!("actions-menu-no-labels")
                         },
                     ))
                 })
@@ -2688,27 +2727,26 @@ impl Nimbra {
 /// The ⋯ menu's read item: Mark as read for unread mail, else Mark as unread.
 fn read_item(unread: bool) -> (MoreAction, &'static str, SharedString) {
     if unread {
-        (MoreAction::ToggleRead, "mail-open", "Mark as read".into())
+        (
+            MoreAction::ToggleRead,
+            "mail-open",
+            t!("actions-menu-mark-read"),
+        )
     } else {
-        (MoreAction::ToggleRead, "mail-dot", "Mark as unread".into())
+        (
+            MoreAction::ToggleRead,
+            "mail-dot",
+            t!("actions-menu-mark-unread"),
+        )
     }
 }
 
 /// A signature's name as shown: one without a name still has something to click.
-pub(super) fn signature_name(name: &str) -> &str {
+pub(super) fn signature_name(name: &str) -> SharedString {
     if name.trim().is_empty() {
-        "Untitled"
+        t!("actions-menu-untitled-signature")
     } else {
-        name
-    }
-}
-
-/// How a sidebar section is called in its menu.
-fn section_name(section: &str) -> &'static str {
-    match section {
-        "split" => "Split Inbox",
-        "labels" => "Labels",
-        _ => "Mailbox",
+        SharedString::from(name.to_string())
     }
 }
 

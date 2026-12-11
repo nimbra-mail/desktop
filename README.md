@@ -125,6 +125,23 @@ Nimbra counts two things, anonymously: how many computers open it each day, and 
 - [Privacy and security](docs/privacy.md), with the telemetry in full
 - [Developing Nimbra](docs/development.md) and [testing](docs/testing.md)
 
+## Languages
+
+Nimbra speaks these languages; a message not translated yet shows in English. Help translate in [`locales/`](locales/): [Translations](CONTRIBUTING.md#translations) says how.
+
+<!-- i18n:start -->
+| Language | Translated | Coverage |
+| --- | --- | --- |
+| English (`en-US`) | 1762 of 1762 | 100% |
+| Deutsch (`de`) | 1762 of 1762 | 100% |
+| Français (`fr`) | 1762 of 1762 | 100% |
+| Español (`es`) | 1762 of 1762 | 100% |
+| Italiano (`it`) | 1762 of 1762 | 100% |
+| Português (Brasil) (`pt-BR`) | 1762 of 1762 | 100% |
+| Português (Portugal) (`pt-PT`) | 1762 of 1762 | 100% |
+| Shqip (`sq`) | 1762 of 1762 | 100% |
+<!-- i18n:end -->
+
 ## Contributing
 
 Bug fixes are welcome; for anything bigger, start a discussion first. [CONTRIBUTING.md](CONTRIBUTING.md) has how to

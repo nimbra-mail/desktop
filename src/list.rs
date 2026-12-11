@@ -163,12 +163,17 @@ impl Nimbra {
         let all = targets.len() >= self.visible().len();
         let starred = targets.iter().all(|i| self.mails[*i].starred);
         let count = if all {
-            format!("All {} selected", targets.len())
+            t!("list-all-selected", n = targets.len())
         } else {
-            format!("{} selected", targets.len())
+            t!("list-selected", n = targets.len())
         };
         let word = |label: &str| 9. + text_width(label, 13.5, crate::theme::SANS, cx) * 1.05 + 9.;
-        let extra = word(&count) + if all { 0. } else { word("Select all") };
+        let extra = word(&count)
+            + if all {
+                0.
+            } else {
+                word(&t!("list-select-all"))
+            };
         let narrow = width < super::reading::worded_bulk(extra, cx);
         let words = |label: String, color: Hsla| {
             div()
@@ -190,7 +195,7 @@ impl Nimbra {
                 icon_button(t, "x")
                     .id("clear-picked")
                     .press(t)
-                    .tooltip(tip(t.dark, "Clear selection", "esc"))
+                    .tooltip(tip(t.dark, t!("list-clear-selection"), "esc"))
                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                         this.set_hint(*hovered, "Clear selection", "esc", cx)
                     }))
@@ -201,17 +206,17 @@ impl Nimbra {
             )
             .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
             .map(|d| self.first_actions(d, t, narrow, cx))
-            .child(words(count, t.text3))
+            .child(words(count.to_string(), t.text3))
             .when(!all, |d| {
                 d.child(
-                    words("Select all".into(), t.violet)
+                    words(t!("list-select-all").to_string(), t.violet)
                         .id("select-all")
                         .ml(dp(-9.))
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
                         .tooltip(tip(
                             t.dark,
-                            "Select all",
+                            t!("list-select-all"),
                             crate::shortcuts::label("select-all"),
                         ))
                         .on_click(cx.listener(|this, _, _, cx| this.select_all(cx))),
@@ -253,13 +258,11 @@ impl Nimbra {
         let more = self.more().is_some() && !capped;
         self.selecting_all = more.then_some((view, self.picked.len()));
         if capped {
-            self.notice = Some(
-                format!(
-                    "Selected the first {} conversations.",
-                    super::finder::thousands(SELECT_ALL_MOST)
-                )
-                .into(),
-            );
+            self.notice = Some(t!(
+                "list-selected-first",
+                n = SELECT_ALL_MOST,
+                count = crate::i18n::number(SELECT_ALL_MOST as u64)
+            ));
         }
         cx.notify();
         more
@@ -269,8 +272,8 @@ impl Nimbra {
     /// be done to all of them.
     pub(super) fn bulk_pane(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.targets().len();
-        let action = |id: &'static str, name: &'static str, label: &'static str| {
-            button(t, ButtonKind::Secondary, label, None)
+        let action = |id: &'static str, name: &'static str, label: SharedString| {
+            button(t, ButtonKind::Secondary, &label, None)
                 .id(id)
                 .press_soft()
                 .child(icon(name, 14., t.text2))
@@ -351,11 +354,7 @@ impl Nimbra {
                             .map(|(k, i)| card(k, *i)),
                     ),
             )
-            .child(serif(
-                &format!("{count} conversations, selected"),
-                44.,
-                t.text,
-            ))
+            .child(serif(&t!("list-bulk-selected", n = count), 44., t.text))
             // Two rows, what it is and where it goes, so a wrap never strands one button.
             .child(
                 div()
@@ -381,9 +380,9 @@ impl Nimbra {
                                             "bulk-done",
                                             "done",
                                             if inbox_like {
-                                                "Mark done"
+                                                t!("list-mark-done")
                                             } else {
-                                                "Move to inbox"
+                                                t!("list-move-to-inbox")
                                             },
                                         )
                                         .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
@@ -391,11 +390,11 @@ impl Nimbra {
                                 },
                             )
                             .child(
-                                action("bulk-read", "mail", "Read or unread")
+                                action("bulk-read", "mail", t!("list-read-or-unread"))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_unread(cx))),
                             )
                             .child(
-                                action("bulk-star", "star", "Star")
+                                action("bulk-star", "star", t!("list-star"))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
                             ),
                     )
@@ -403,7 +402,7 @@ impl Nimbra {
                         row_of_actions()
                             .when(!self.targets_in_folders(), |d| {
                                 d.child(
-                                    action("bulk-label", "tag", "Label")
+                                    action("bulk-label", "tag", t!("list-label"))
                                         .relative()
                                         .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
                                         .on_click(cx.listener(|this, _, window, cx| {
@@ -412,7 +411,7 @@ impl Nimbra {
                                 )
                             })
                             .child(
-                                action("bulk-move", "folder-input", "Move to")
+                                action("bulk-move", "folder-input", t!("list-move-to"))
                                     .relative()
                                     .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -420,31 +419,38 @@ impl Nimbra {
                                     })),
                             )
                             .when(inbox_like && !self.is_demo(), |d| {
-                                d.child(action("bulk-snooze", "clock", "Snooze").on_click(
+                                d.child(action("bulk-snooze", "clock", t!("list-snooze")).on_click(
                                     cx.listener(|this, event: &gpui::ClickEvent, window, cx| {
                                         this.open_snooze(Some(event.position()), window, cx)
                                     }),
                                 ))
                             })
                             .when(self.mailbox.base() != View::Spam && !self.is_demo(), |d| {
-                                d.child(action("bulk-spam", "ban", "Spam").on_click(cx.listener(
-                                    |this, _, _, cx| this.remove_selected(mail::Change::Spam, cx),
-                                )))
+                                d.child(action("bulk-spam", "ban", t!("list-spam")).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.remove_selected(mail::Change::Spam, cx)
+                                    }),
+                                ))
                             })
                             .child(
-                                action("bulk-trash", "trash", "Trash")
+                                action("bulk-trash", "trash", t!("list-trash"))
                                     .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
                             ),
                     ),
             )
             .child(
-                button(t, ButtonKind::Ghost, "Clear selection", Some("esc"))
-                    .id("bulk-clear")
-                    .press_soft()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.picked.clear();
-                        cx.notify();
-                    })),
+                button(
+                    t,
+                    ButtonKind::Ghost,
+                    &t!("list-clear-selection"),
+                    Some("esc"),
+                )
+                .id("bulk-clear")
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.picked.clear();
+                    cx.notify();
+                })),
             )
     }
 
@@ -497,7 +503,7 @@ impl Nimbra {
 
     /// The strip at the top of the list while pulling, refreshing or settling.
     fn pull_indicator(&self, t: &Theme) -> Option<AnyElement> {
-        let strip = |height: f32, label: &'static str, spin: bool, turn: f32| {
+        let strip = |height: f32, label: SharedString, spin: bool, turn: f32| {
             let arrow = icon("reload", 15., t.violet);
             div()
                 .flex()
@@ -532,9 +538,9 @@ impl Nimbra {
                 strip(
                     shown,
                     if ready {
-                        "Release to refresh"
+                        t!("list-release-to-refresh")
                     } else {
-                        "Pull to refresh"
+                        t!("list-pull-to-refresh")
                     },
                     false,
                     (shown / PULL_TRIGGER).min(1.) * 0.75,
@@ -545,11 +551,11 @@ impl Nimbra {
         }
         let (from, to, start) = self.pull_anim?;
         let label = if self.pull_hold {
-            "Checking for mail…"
+            t!("list-checking-for-mail")
         } else if self.pull_done {
-            "Done"
+            t!("list-pull-done")
         } else {
-            ""
+            SharedString::default()
         };
         Some(
             strip(settle(from, to, start), label, self.pull_hold, 0.75)
@@ -742,7 +748,15 @@ impl Nimbra {
                         d.invisible().group_hover("row", |s| s.visible())
                     }),
             )
-            .tooltip(tip(t.dark, if picked { "Deselect" } else { "Select" }, ""))
+            .tooltip(tip(
+                t.dark,
+                if picked {
+                    t!("list-deselect")
+                } else {
+                    t!("list-select")
+                },
+                "",
+            ))
             // On press, kept from the row: it neither opens, nor stays lit as held.
             .on_mouse_down(
                 MouseButton::Left,
@@ -797,7 +811,9 @@ impl Nimbra {
         let tag_chars = tag
             .as_ref()
             .map_or(0, |(label, _)| label.chars().count() + 6)
-            + place.map_or(0, |(_, name)| name.chars().count() + 6);
+            + place
+                .as_ref()
+                .map_or(0, |(_, name)| name.chars().count() + 6);
         // The time, the count, the star and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.
@@ -897,7 +913,7 @@ impl Nimbra {
             .when(saving, |d| {
                 d.cursor_default()
                     .opacity(crate::theme::DISABLED)
-                    .tooltip(crate::ui::tip(t.dark, "Saving to Drafts", ""))
+                    .tooltip(crate::ui::tip(t.dark, t!("list-saving-to-drafts"), ""))
             })
             .when(selected || picked, |d| d.bg(t.selected))
             // Drawn over the row rather than as its border, which would take up space and
@@ -1014,7 +1030,7 @@ impl Nimbra {
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             .children(place.map(|(icon_name, name)| {
-                                place_chip(t, icon_name, name).relative().top(dp(-0.5))
+                                place_chip(t, icon_name, &name).relative().top(dp(-0.5))
                             }))
                             .children(tag.map(|(label, tint)| {
                                 pill(t, &label, tint).relative().top(dp(-0.5))
@@ -1049,7 +1065,7 @@ impl Nimbra {
                                             .id(("draft-scheduled", i))
                                             .tooltip(tip(
                                                 t.dark,
-                                                "Scheduled to send",
+                                                t!("list-scheduled-to-send"),
                                                 "",
                                             ))
                                         },
@@ -1110,9 +1126,9 @@ impl Nimbra {
                                                                 | View::Snoozed
                                                                 | View::Reminders
                                                         ) {
-                                                            "Move to inbox"
+                                                            t!("list-move-to-inbox")
                                                         } else {
-                                                            "Mark done"
+                                                            t!("list-mark-done")
                                                         },
                                                         crate::shortcuts::label("mark-done"),
                                                     ))
@@ -1127,7 +1143,7 @@ impl Nimbra {
                                         })
                                         .child(
                                             quick("quick-snooze", "clock")
-                                                .tooltip(tip(t.dark, "Snooze", crate::shortcuts::label("snooze")))
+                                                .tooltip(tip(t.dark, t!("list-snooze"), crate::shortcuts::label("snooze")))
                                                 .on_click(cx.listener(
                                                     move |this, event: &gpui::ClickEvent, window, cx| {
                                                         cx.stop_propagation();
@@ -1146,7 +1162,7 @@ impl Nimbra {
                                             quick("quick-remind", "bell")
                                                 .tooltip(tip(
                                                     t.dark,
-                                                    "Remind me if no reply in 3 days",
+                                                    t!("list-remind-if-no-reply"),
                                                     "",
                                                 ))
                                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1177,9 +1193,10 @@ impl Nimbra {
         // nothing shifts when it does).
         let unread_text = unread.to_string();
         let word = |label: &str| text_width(label, 13.5, crate::theme::SANS, cx);
+        let (all_text, unread_word) = (t!("list-filter-all"), t!("list-filter-unread"));
         let widths = [
-            9. + 16. + 6. + word("All") + 9.,
-            9. + 16. + 6. + word("Unread") + 6. + 7. * unread_text.len() as f32 + 9.,
+            9. + 16. + 6. + word(&all_text) + 9.,
+            9. + 16. + 6. + word(&unread_word) + 6. + 7. * unread_text.len() as f32 + 9.,
         ];
         // The filters and the 2pt between them.
         let mut switch_w = widths[0] + widths[1] + 2.;
@@ -1318,7 +1335,7 @@ impl Nimbra {
                             .gap(dp(2.))
                             .child(pill)
                             .child(
-                                segment("inbox", "All", None, !self.unread_only, widths[0])
+                                segment("inbox", &all_text, None, !self.unread_only, widths[0])
                                     .id("filter-all")
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -1328,7 +1345,7 @@ impl Nimbra {
                             .child(
                                 segment(
                                     "mail-dot",
-                                    "Unread",
+                                    &unread_word,
                                     Some((&unread_text, t.faint)),
                                     self.unread_only,
                                     widths[1],
@@ -1342,7 +1359,7 @@ impl Nimbra {
                             .when(self.is_demo(), |d| {
                                 d.child(segment(
                                     "reply",
-                                    "Needs reply",
+                                    &t!("list-filter-needs-reply"),
                                     Some(("2", t.rose)),
                                     false,
                                     140.,
@@ -1356,13 +1373,13 @@ impl Nimbra {
                     // as the rest of the bar's edges.
                     .child({
                         let worded = fit.compose != ComposeLook::Icon;
-                        super::reading::action_button(t, "draft", "Compose", worded)
+                        super::reading::action_button(t, "draft", &t!("list-compose"), worded)
                             .id("compose")
                             .mr(dp(if worded { -9. } else { -7. }))
                             .press(t)
                             .tooltip(tip(
                                 t.dark,
-                                "New message",
+                                t!("list-new-message"),
                                 crate::shortcuts::label("compose"),
                             ))
                             .on_click(
@@ -1693,31 +1710,28 @@ impl Nimbra {
         };
         let (title, line) = if filtered {
             (
-                format!("Nothing unread in {}", self.inbox_name()),
-                "What you have read is still here.".to_string(),
+                t!("list-empty-unread-title", mailbox = self.inbox_name()),
+                t!("list-empty-unread-line"),
             )
         } else if search {
             (
-                "No results".to_string(),
-                format!("Nothing matches “{}”.", short(&self.query, 60)),
+                t!("list-empty-search-title"),
+                t!("list-empty-search-line", query = short(&self.query, 60)),
             )
         } else if unlisted {
             (
-                "Not all here yet".to_string(),
-                "The rest could not be checked. Reload to try again.".to_string(),
+                t!("list-empty-unlisted-title"),
+                t!("list-empty-unlisted-line"),
             )
         } else {
             (
-                format!("Nothing in {}", self.inbox_name()),
+                t!("list-empty-title", mailbox = self.inbox_name()),
                 match self.mailbox.base() {
-                    View::Snoozed => "Press H on a thread to put it away until later.",
-                    View::Scheduled => "Messages you Send later wait here until they go.",
-                    View::Reminders => {
-                        "Press H and pick “Remind me if no reply” to be told when nobody answers."
-                    }
-                    _ => "Threads will show up here.",
-                }
-                .to_string(),
+                    View::Snoozed => t!("list-empty-snoozed-line"),
+                    View::Scheduled => t!("list-empty-scheduled-line"),
+                    View::Reminders => t!("list-empty-reminders-line"),
+                    _ => t!("list-empty-line"),
+                },
             )
         };
         div()
@@ -1741,7 +1755,7 @@ impl Nimbra {
             // The filter's own switch is in the list's header, which is not drawn here.
             .when(filtered, |d| {
                 d.child(
-                    button(t, ButtonKind::Secondary, "Show all", None)
+                    button(t, ButtonKind::Secondary, &t!("list-show-all"), None)
                         .id("show-all")
                         .press_soft()
                         .on_click(cx.listener(|this, _, _, cx| this.set_unread_only(false, cx))),
@@ -1847,7 +1861,9 @@ impl Nimbra {
             });
         // The sample inbox keeps the day its mail is from.
         let today = if self.is_demo() {
-            "THURSDAY, NOVEMBER 20".to_string()
+            chrono::NaiveDate::from_ymd_opt(2025, 11, 20)
+                .map(|day| crate::when::day(day, crate::when::FULL_DAY).to_uppercase())
+                .unwrap_or_default()
         } else {
             crate::when::local(chrono::Local::now(), crate::when::FULL_DAY).to_uppercase()
         };
@@ -1866,18 +1882,21 @@ impl Nimbra {
                 .flex()
                 .items_center()
                 .gap(dp(6.))
-                .child(meta("Press", c(0xffffff, 0.5)))
+                .child(meta(t!("list-undo-press"), c(0xffffff, 0.5)))
                 .child({
                     // ⌘Z undoes too, whatever Undo's own key is.
                     let key = crate::shortcuts::label("undo");
-                    kbd(&Theme::dark(), if key.is_empty() { "⌘Z" } else { &key })
+                    let fallback = t!("list-undo-key");
+                    kbd(
+                        &Theme::dark(),
+                        if key.is_empty() { &fallback } else { &key },
+                    )
                 })
-                .child(meta("to undo", c(0xffffff, 0.5)))
+                .child(meta(t!("list-undo-after"), c(0xffffff, 0.5)))
         } else {
             // The day's line, centred; a quote has its author set apart below it.
-            let (line, author) = crate::inspiration::split(crate::inspiration::line_for(
-                chrono::Local::now().date_naive(),
-            ));
+            let today = crate::inspiration::line_for(chrono::Local::now().date_naive());
+            let (line, author) = crate::inspiration::split(&today);
             div()
                 .w_full()
                 .px(dp(32.))
@@ -1894,7 +1913,7 @@ impl Nimbra {
                         .text_size(dp(28.))
                         .line_height(dp(34.))
                         .text_color(soft)
-                        .child(line),
+                        .child(line.to_string()),
                 )
                 .children(author.map(|author| overline(author.to_uppercase(), c(0xffffff, 0.55))))
         };
@@ -1927,7 +1946,10 @@ impl Nimbra {
                         .h(relative(HORIZON))
                         .child(settle(overline(today, c(0xffffff, 0.55)), arrival.date()))
                         .child(div().h(dp(18.)).flex_none())
-                        .child(settle(serif("Inbox zero.", 120., ink), arrival.headline()))
+                        .child(settle(
+                            serif(&t!("list-inbox-zero"), 120., ink),
+                            arrival.headline(),
+                        ))
                         .child(div().h(dp(14.)).flex_none())
                         // As a real account shows it: the date and the headline; the day's
                         // thought is below the horizon.
@@ -2010,7 +2032,7 @@ impl Nimbra {
                     .text_size(dp(13.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(c(0xffffff, 0.9))
-                    .child("Compose"),
+                    .child(t!("list-compose")),
             )
             .when(!key.is_empty(), |d| d.child(kbd(&Theme::dark(), &key)))
             .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
@@ -2138,25 +2160,25 @@ pub(super) fn row_tag(
 /// labels every account gives a thread (an IMAP account's folders are given Gmail's): where
 /// it really is first (Scheduled to send from here, Trash, Spam), then Inbox, Drafts, Sent,
 /// and otherwise Done. A thread with no labels at all is not guessed at.
-pub(super) fn mailbox_of(labels: &[String]) -> Option<(&'static str, &'static str)> {
+pub(super) fn mailbox_of(labels: &[String]) -> Option<(&'static str, SharedString)> {
     if labels.is_empty() {
         return None;
     }
     let has = |label: &str| labels.iter().any(|l| l == label);
     Some(if has(SCHEDULED_LABEL) {
-        ("clock-arrow-up", "Scheduled")
+        ("clock-arrow-up", t!("list-mailbox-scheduled"))
     } else if has("TRASH") {
-        ("trash", "Trash")
+        ("trash", t!("list-mailbox-trash"))
     } else if has("SPAM") {
-        ("ban", "Spam")
+        ("ban", t!("list-mailbox-spam"))
     } else if has("INBOX") {
-        ("inbox", "Inbox")
+        ("inbox", t!("list-mailbox-inbox"))
     } else if has("DRAFT") {
-        ("draft", "Drafts")
+        ("draft", t!("list-mailbox-drafts"))
     } else if has("SENT") {
-        ("send", "Sent")
+        ("send", t!("list-mailbox-sent"))
     } else {
-        ("done", "Done")
+        ("done", t!("list-mailbox-done"))
     })
 }
 
@@ -2388,10 +2410,10 @@ impl Section {
         }
     }
 
-    fn title(self) -> &'static str {
+    fn title(self) -> SharedString {
         match self {
-            Section::Starred => "STARRED",
-            Section::Rest => "EVERYTHING ELSE",
+            Section::Starred => t!("list-section-starred"),
+            Section::Rest => t!("list-section-rest"),
         }
     }
 }
@@ -2589,18 +2611,24 @@ mod tests {
     fn a_search_result_says_which_mailbox_it_is_in() {
         let of = |labels: &[&str]| {
             mailbox_of(&labels.iter().map(|l| l.to_string()).collect::<Vec<_>>())
-                .map(|(_, name)| name)
+                .map(|(_, name)| name.to_string())
         };
-        assert_eq!(of(&["INBOX", "SENT", "CATEGORY_PERSONAL"]), Some("Inbox"));
-        assert_eq!(of(&["SENT"]), Some("Sent"));
-        assert_eq!(of(&["DRAFT"]), Some("Drafts"));
-        assert_eq!(of(&["TRASH", "INBOX"]), Some("Trash"));
-        assert_eq!(of(&["SPAM"]), Some("Spam"));
+        assert_eq!(
+            of(&["INBOX", "SENT", "CATEGORY_PERSONAL"]).as_deref(),
+            Some("Inbox")
+        );
+        assert_eq!(of(&["SENT"]).as_deref(), Some("Sent"));
+        assert_eq!(of(&["DRAFT"]).as_deref(), Some("Drafts"));
+        assert_eq!(of(&["TRASH", "INBOX"]).as_deref(), Some("Trash"));
+        assert_eq!(of(&["SPAM"]).as_deref(), Some("Spam"));
         // Waiting in this app to be sent (the quick search finds those too).
-        assert_eq!(of(&[SCHEDULED_LABEL]), Some("Scheduled"));
+        assert_eq!(of(&[SCHEDULED_LABEL]).as_deref(), Some("Scheduled"));
         // Archived: none of the mailboxes, only a label or a category.
-        assert_eq!(of(&["Label_7", "CATEGORY_UPDATES"]), Some("Done"));
-        assert_eq!(of(&[]), None);
+        assert_eq!(
+            of(&["Label_7", "CATEGORY_UPDATES"]).as_deref(),
+            Some("Done")
+        );
+        assert_eq!(of(&[]).as_deref(), None);
     }
     use super::*;
     use chrono::{FixedOffset, TimeZone, Utc};

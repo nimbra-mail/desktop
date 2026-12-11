@@ -1,0 +1,43 @@
+# Settings › General › Backup
+
+settings-backup = Copia de seguridad
+settings-backup-title = Copia de seguridad de los ajustes
+# Shown under the buttons until one is used.
+settings-backup-detail = Preferencias, firmas, direcciones, colores de etiquetas, atajos y acciones de deslizamiento, en un solo archivo. Los inicios de sesión y el correo quedan fuera. El archivo no está cifrado.
+settings-backup-export = Exportar…
+settings-backup-import = Importar…
+# The button of the system's Open dialog.
+settings-backup-import-prompt = Importar
+# { $error } is the system's reason, in English.
+settings-backup-not-made = No se pudo hacer la copia de seguridad: { $error }
+# { $name } is the file's name.
+settings-backup-saved = Guardado como «{ $name }». Guárdalo en un lugar seguro.
+settings-backup-not-saved = No se pudo guardar «{ $name }»: { $error }
+# Why a file picked to import could not be used. { $error } is the system's reason.
+settings-backup-not-opened = No se pudo abrir: { $error }
+settings-backup-not-read = No se pudo leer: { $error }
+# After importing. { $name } is the file's name.
+settings-backup-imported = Importado desde «{ $name }».
+# { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
+settings-backup-imported-missing =
+    { $n ->
+        [one] Importado desde «{ $name }». Añade { $accounts } y vuelve a importar para recuperar sus firmas.
+       *[other] Importado desde «{ $name }». Añade { $accounts } y vuelve a importar para recuperar sus firmas.
+    }
+# Addresses as a sentence lists them: { $rest } is all but the last, joined by ", ".
+settings-backup-list = { $rest } y { $last }
+
+## The dialog before importing
+
+settings-backup-replace-title = ¿Reemplazar tus ajustes?
+settings-backup-replace = Reemplazar
+# { $name } is the file's name.
+settings-backup-replace-detail = Tus preferencias, atajos y acciones de deslizamiento pasan a ser los de «{ $name }».
+# { $accounts } lists the addresses ("a, b and c").
+settings-backup-replace-detail-accounts = Tus preferencias, atajos y acciones de deslizamiento pasan a ser los de «{ $name }», y también las firmas, direcciones y colores de etiquetas de { $accounts }.
+# Follows the sentence above. { $accounts } lists the addresses; { $n } is how many.
+settings-backup-replace-missing =
+    { $n ->
+        [one] { $accounts } no está en este { -device }: añádela y vuelve a importar para recuperar sus firmas.
+       *[other] { $accounts } no están en este { -device }: añádelas y vuelve a importar para recuperar sus firmas.
+    }

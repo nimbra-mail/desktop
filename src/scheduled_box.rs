@@ -81,29 +81,44 @@ pub fn count(waiting: usize) -> Option<String> {
 /// The row's time spot: "Sends Mon 9:00 AM" within the week, "Sends Dec 12" after it, with
 /// the weekday-and-time and the day as `when` writes them.
 pub fn sends_label(at_ms: i64, now_ms: i64, soon: &str, later: &str) -> String {
+    t!(
+        "scheduling-sends",
+        when = soon_or_later(at_ms, now_ms, soon, later)
+    )
+    .to_string()
+}
+
+/// `soon` within the week, `later` after it.
+fn soon_or_later<'a>(at_ms: i64, now_ms: i64, soon: &'a str, later: &'a str) -> &'a str {
     const WEEK_MS: i64 = 6 * 24 * 60 * 60 * 1000;
     if at_ms - now_ms < WEEK_MS {
-        format!("Sends {soon}")
+        soon
     } else {
-        format!("Sends {later}")
+        later
     }
 }
 
 /// The time spot for `at_ms`, from now, in the Mac's own formats.
 pub fn sends(at_ms: i64) -> String {
-    format!("Sends {}", when(at_ms))
+    use crate::when::{DAY_MONTH, WEEKDAY_TIME, millis};
+    sends_label(
+        at_ms,
+        chrono::Utc::now().timestamp_millis(),
+        &millis(at_ms, WEEKDAY_TIME),
+        &millis(at_ms, DAY_MONTH),
+    )
 }
 
 /// When it sends, as short as the time spot says it: "Mon 9:00 AM", or "Dec 12".
 pub fn when(at_ms: i64) -> String {
     use crate::when::{DAY_MONTH, WEEKDAY_TIME, millis};
-    let label = sends_label(
+    soon_or_later(
         at_ms,
         chrono::Utc::now().timestamp_millis(),
         &millis(at_ms, WEEKDAY_TIME),
         &millis(at_ms, DAY_MONTH),
-    );
-    label.trim_start_matches("Sends ").to_string()
+    )
+    .to_string()
 }
 
 /// The sender line of a scheduled row, as Sent shows it: who it goes to.
@@ -115,9 +130,9 @@ pub fn to_line(to: &str, cc: &str) -> String {
         .filter(|one| !one.is_empty())
         .collect();
     if names.is_empty() {
-        "To: (no recipients)".to_string()
+        t!("scheduling-to-nobody").to_string()
     } else {
-        format!("To: {}", names.join(", "))
+        t!("scheduling-to", names = names.join(", ")).to_string()
     }
 }
 

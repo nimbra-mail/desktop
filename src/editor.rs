@@ -158,13 +158,45 @@ fn parse(body: &str) -> Option<EditorEvent> {
     })
 }
 
-/// The editor page with a fresh nonce and the bundled fonts.
+/// `text` safe inside the page's HTML, as an element's text or an attribute's value.
+fn html_escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// The editor page with a fresh nonce, the bundled fonts and its words in the language
+/// shown.
 fn page(nonce: &str) -> String {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     static REGULAR: &[u8] = include_bytes!("../assets/fonts/Geist-Regular.ttf");
     static BOLD: &[u8] = include_bytes!("../assets/fonts/Geist-SemiBold.ttf");
-    include_str!("editor.html")
+    // Filled in last, so nothing in a translation is taken for one of the page's own marks.
+    let words = [
+        ("__BODY_PLACEHOLDER__", t!("compose-body-placeholder")),
+        (
+            "__SOURCE_PLACEHOLDER__",
+            t!("compose-editor-source-placeholder"),
+        ),
+        ("__SIGNATURE_TIP__", t!("compose-editor-signature-tip")),
+        ("__SIGNATURE_ADD__", t!("compose-editor-signature-add")),
+        ("__QUOTE_TIP__", t!("compose-editor-quote-tip")),
+        (
+            "__LINK_PLACEHOLDER__",
+            t!("compose-editor-link-placeholder"),
+        ),
+    ];
+    let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
         .replace("__REGULAR__", &STANDARD.encode(REGULAR))
         .replace("__BOLD__", &STANDARD.encode(BOLD))
@@ -175,7 +207,10 @@ fn page(nonce: &str) -> String {
             } else {
                 "false"
             },
-        )
+        );
+    words.iter().fold(page, |page, (mark, text)| {
+        page.replace(mark, &html_escaped(text))
+    })
 }
 
 // The HTML part sent and a draft's signature: the engine's (both apps send the same).
@@ -499,6 +534,12 @@ mod tests {
         assert!(page.contains("default-src 'none'") && page.contains("img-src data:;"));
         assert_eq!(page.matches("<script").count(), 1);
         assert!(!page.contains("__"));
+        assert!(page.contains("data-placeholder=\"Write your message…\""));
+        assert!(page.contains("signature&#39;s HTML"));
+        assert_eq!(
+            html_escaped(r#"<a href="x">'&'</a>"#),
+            "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;"
+        );
         // Home and End scroll only on a Mac; elsewhere they move the cursor.
         assert!(page.contains(&format!("const MAC = {};", cfg!(target_os = "macos"))));
     }

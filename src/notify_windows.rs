@@ -200,9 +200,11 @@ fn toast_xml(id: &str, title: &str, body: &str, actions: bool, picture: Option<&
     xml.push_str("</binding></visual>");
     if actions {
         xml.push_str(&format!(
-            "<actions><action content=\"Archive\" activationType=\"protocol\" arguments=\"{}\"/>\
-             <action content=\"Mark as Read\" activationType=\"protocol\" arguments=\"{}\"/></actions>",
+            "<actions><action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/>\
+             <action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/></actions>",
+            escape(&t!("system-notification-archive")),
             link(ARCHIVE),
+            escape(&t!("system-notification-mark-read")),
             link(MARK_READ),
         ));
     }

@@ -1,0 +1,141 @@
+# Accounts: signing in and out, adding and removing them, and their pictures.
+
+accounts-no-microsoft = This account signs in with Microsoft, which is not set up on this { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
+accounts-google-not-set-up = Adding a Gmail account needs the Google sign-in set up first.
+accounts-sign-in-other = Sign in to the other account in your browser.
+# { $error } is what went wrong, as the engine or server said it.
+accounts-not-added = No account was added: { $error }
+accounts-already-there = That account is already in Nimbra.
+accounts-picture-not-yet = Nimbra can’t keep a picture for this account yet. Try again in a moment.
+# The button of the file picker for an account’s picture.
+accounts-choose = Choose
+accounts-continues-in-browser = Nimbra continues in its main window and your browser.
+accounts-allow-profile = Allow your profile in your browser, then come back.
+accounts-photo-not-added = The photo was not added: { $error }
+accounts-allow-deletion = Allow permanent deletion in your browser, then come back.
+accounts-nothing-deleted = Nothing was deleted: { $error }
+accounts-cleared = Cleared the mail kept on this { -device }. It is downloaded again as needed.
+accounts-still-sending = A message from this account is still being sent. Sign out again in a moment.
+# { $email } is the account’s address.
+accounts-removed = Removed { $email }. Its mail was removed from this { -device }.
+accounts-signed-out-other = Signed out of that account. Its mail was removed from this { -device }.
+accounts-signed-out = Signed out. The mail kept on this { -device } was removed.
+accounts-picture-not-opened = Nimbra could not open that file. Choose another picture.
+accounts-picture-not-read = Nimbra could not read that file. Choose another picture.
+
+## Adding an account, or signing in to one again: the cards and the form.
+
+accounts-private = Private by default.
+accounts-add-inbox = Add an inbox
+accounts-add-another-inbox = Add another inbox
+accounts-another-address = Another address
+accounts-close = Close
+# Settings › Accounts, the page the form is on: the back link and the page’s title.
+accounts-accounts = Accounts
+accounts-add-account = Add account
+accounts-card-google = Gmail and Google Workspace. Sign in on Google’s page.
+accounts-card-google-app-password = Gmail, with an app password from your Google Account.
+accounts-card-microsoft = Outlook.com, Hotmail and Microsoft 365. Sign in on Microsoft’s page.
+accounts-card-other = Fastmail, iCloud, Zoho or your own domain. Nimbra finds the servers.
+accounts-fastmail-title = Fastmail signs in with an API token
+accounts-fastmail-body = Make one in Fastmail’s settings with access to Mail, and to Email submission so Nimbra can send. Your password stays with Fastmail.
+accounts-jmap-title = This server has JMAP
+accounts-jmap-body = Sign in with your password. Where your provider makes app passwords or API keys, one of those works too.
+accounts-make-api-token = Make an API token
+accounts-google-review-title = Google is still reviewing Nimbra
+accounts-google-review-body = Until then, add Gmail with an app password. It takes a minute and needs 2-Step Verification on.
+accounts-make-app-password = Make an app password
+accounts-make-app-specific-password = Make an app-specific password
+accounts-step-by-step = Step by step
+# Under the form: another way to sign in to the same address.
+accounts-rather-imap = Rather use IMAP?
+accounts-use-password-instead = Use a password instead
+accounts-use-imap-instead = Use IMAP instead
+accounts-takes-tokens = This server also takes API tokens.
+accounts-use-token-instead = Use an API token instead
+accounts-has-jmap = This server also has JMAP.
+accounts-use-jmap-instead = Use JMAP instead
+
+## The form’s fields and buttons.
+
+accounts-email = Email
+accounts-password = Password
+accounts-app-password = App password
+accounts-api-token = API token
+accounts-user-name = User name
+accounts-incoming = Incoming (IMAP)
+accounts-outgoing = Outgoing (SMTP)
+accounts-port = Port
+accounts-security = Security
+accounts-password-hint = Password or app password
+accounts-username-hint = Usually your address
+# The Gmail form’s app password field.
+accounts-app-password-hint = 16 letters from Google
+accounts-token-hint = Paste the token here
+accounts-secret-hint = Password, app password or API key
+accounts-back = Back
+accounts-help = Help
+accounts-checking = Checking…
+accounts-add = Add
+
+## What the form says under its fields.
+
+accounts-finish-microsoft = Finish signing in with Microsoft in your browser…
+accounts-checking-token = Finding the server and checking the token…
+accounts-checking-jmap-password = Finding the server and checking the password…
+accounts-checking-password = Finding the servers and checking the password…
+accounts-kept-token = Kept in { $os ->
+        [macos] your Mac’s keychain
+        [windows] Windows Credential Manager
+       *[linux] your login keyring
+    }. Revoke it at Fastmail any time.
+accounts-kept-jmap = Kept in { $os ->
+        [macos] your keychain
+        [windows] Windows Credential Manager
+       *[linux] your login keyring
+    }. Two-step sign-in needs an app password or API key.
+accounts-kept-password = Kept in { $os ->
+        [macos] your Mac’s keychain
+        [windows] Windows Credential Manager
+       *[linux] your login keyring
+    }. Two-step sign-in needs an app password.
+
+## What went wrong while adding an account.
+
+accounts-servers-not-found = Nimbra could not find this account’s servers. Check them above.
+accounts-whole-address = Type your whole email address.
+accounts-paste-token = Paste the API token.
+accounts-type-password = Type the account’s password.
+# { $provider } is a provider’s name, such as Yahoo.
+accounts-oauth-missing = { $provider } accounts need { $provider }’s own sign-in, which Nimbra does not have yet.
+accounts-microsoft-off = Signing in with Microsoft is off in this preview copy.
+accounts-microsoft-unreachable = Microsoft’s mail server could not be reached. Check the connection and try again.
+accounts-no-jmap = Nimbra could not find a JMAP server for this address. Check the address, or add it under Another address with a password.
+accounts-google-app-password-only = Type an app password from your Google Account. Nimbra can’t use Google sign-in for new accounts yet.
+accounts-server-unreachable = The server could not be reached. Check the connection and try again.
+accounts-icloud-custom-domain = iCloud signs in an address on your own domain with your iCloud address, not this one. Type it as the User name below (it ends in @icloud.com, @me.com or @mac.com) and use an app-specific password from account.apple.com.
+accounts-use-app-password-google = Use an app password from your Google Account, not your Google password.
+accounts-use-app-password-yahoo = Yahoo takes only an app password here, not your Yahoo password. Make one in Yahoo’s Account security settings and paste it in.
+accounts-use-app-password-aol = AOL takes only an app password here, not your AOL password. Make one in AOL’s Account security settings and paste it in.
+accounts-use-app-password-apple = iCloud takes only an app-specific password here, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security, and paste it in.
+# Put after accounts-server-refused’s first sentence. { $said } is the server’s own words.
+accounts-server-said = {" "}It said: “{ $said }”.
+# { $which } is "incoming" (IMAP) or "outgoing" (SMTP); { $reason } is accounts-server-said, or nothing.
+accounts-server-refused = { $which ->
+        [incoming] The incoming (IMAP) server did not take that password.{ $reason } Check that IMAP is on for the account, and with two-step sign-in, use an app password.
+       *[outgoing] The outgoing (SMTP) server did not take that password.{ $reason } Check that IMAP is on for the account, and with two-step sign-in, use an app password.
+    }
+accounts-server-not-reached = { $which ->
+        [incoming] The incoming (IMAP) server could not be reached. Check its name and port.
+       *[outgoing] The outgoing (SMTP) server could not be reached. Check its name and port.
+    }
+# { $error } is what went wrong, as the engine or server said it.
+accounts-server-error = { $which ->
+        [incoming] The incoming (IMAP) server: { $error }
+       *[outgoing] The outgoing (SMTP) server: { $error }
+    }
+accounts-port-number = { $which ->
+        [incoming] The incoming port is a number, such as 993 or 465.
+       *[outgoing] The outgoing port is a number, such as 993 or 465.
+    }
+accounts-already-with-google = That address is already in Nimbra, with Google.

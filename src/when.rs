@@ -1,11 +1,13 @@
-//! Dates and times as the Mac is set to show them: its time zone, its 12- or 24-hour clock
-//! and its language and region (System Settings › General › Language & Region, Date &
-//! Time). Each pattern is a template, such as "jmm" (hour and minute, in the hour cycle the
-//! Mac uses); macOS orders and spells it for the user's region. Elsewhere a fixed fallback.
+//! Dates and times in the language Nimbra speaks (`i18n`), as the Mac is set to show them:
+//! its time zone, its 12- or 24-hour clock and its region (System Settings › General ›
+//! Language & Region, Date & Time). Each pattern is a template, such as "jmm" (hour and
+//! minute, in the hour cycle the Mac uses); macOS orders and spells it for the language and
+//! region. Elsewhere a format from `locales/<id>/dates.ftl`, so each language orders it.
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime, TimeZone, Weekday};
 
-/// What to show of a time: a template for macOS and the format used without it.
+/// What to show of a time: a template for macOS, and the message in `dates.ftl` with the
+/// format used without it.
 #[derive(Clone, Copy)]
 pub struct Pattern {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -17,62 +19,62 @@ pub struct Pattern {
 /// "9:41 PM" or "21:41".
 pub const TIME: Pattern = Pattern {
     template: "jmm",
-    fallback: "%H:%M",
+    fallback: "date-format-time",
 };
 /// "9 PM" or "21".
 pub const HOUR: Pattern = Pattern {
     template: "j",
-    fallback: "%H",
+    fallback: "date-format-hour",
 };
 /// "Friday".
 pub const FULL_WEEKDAY: Pattern = Pattern {
     template: "EEEE",
-    fallback: "%A",
+    fallback: "date-format-full-weekday",
 };
 /// "Nov 21".
 pub const DAY_MONTH: Pattern = Pattern {
     template: "MMMd",
-    fallback: "%b %-d",
+    fallback: "date-format-day-month",
 };
 /// "Nov 21, 2025".
 pub const DAY_MONTH_YEAR: Pattern = Pattern {
     template: "yMMMd",
-    fallback: "%b %-d, %Y",
+    fallback: "date-format-day-month-year",
 };
 /// "Friday, Nov 21".
 pub const FULL_WEEKDAY_DAY_MONTH: Pattern = Pattern {
     template: "EEEEMMMd",
-    fallback: "%A, %b %-d",
+    fallback: "date-format-full-weekday-day-month",
 };
 /// "November".
 pub const MONTH: Pattern = Pattern {
     template: "MMMM",
-    fallback: "%B",
+    fallback: "date-format-month",
 };
 /// "Fri 9:41 PM".
 pub const WEEKDAY_TIME: Pattern = Pattern {
     template: "EEEjmm",
-    fallback: "%a, %H:%M",
+    fallback: "date-format-weekday-time",
 };
 /// "Fri, Nov 21, 9:41 PM".
 pub const WEEKDAY_DAY_TIME: Pattern = Pattern {
     template: "EEEMMMdjmm",
-    fallback: "%a, %b %-d, %H:%M",
+    fallback: "date-format-weekday-day-time",
 };
 /// "Friday, November 21".
 pub const FULL_DAY: Pattern = Pattern {
     template: "EEEEMMMMd",
-    fallback: "%A, %B %-d",
+    fallback: "date-format-full-day",
 };
 /// "November 2026".
 pub const MONTH_YEAR: Pattern = Pattern {
     template: "MMMMy",
-    fallback: "%B %Y",
+    fallback: "date-format-month-year",
 };
 /// "Fri, Nov 21, 2026 at 9:41 PM".
 pub const LONG: Pattern = Pattern {
     template: "EEEMMMdyjmm",
-    fallback: "%a, %b %-d, %Y, %H:%M",
+    fallback: "date-format-long",
 };
 
 /// A moment, in the Mac's time zone.
@@ -83,7 +85,24 @@ pub fn local(when: DateTime<Local>, pattern: Pattern) -> String {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        when.format(pattern.fallback).to_string()
+        let format = crate::i18n::lookup(pattern.fallback, None);
+        when.format_localized(&format, chrono_locale()).to_string()
+    }
+}
+
+/// chrono's names of months and days in the language shown.
+#[cfg(not(target_os = "macos"))]
+fn chrono_locale() -> chrono::Locale {
+    use crate::i18n::Language;
+    match crate::i18n::language() {
+        Language::English => chrono::Locale::en_US,
+        Language::German => chrono::Locale::de_DE,
+        Language::French => chrono::Locale::fr_FR,
+        Language::Spanish => chrono::Locale::es_ES,
+        Language::PortugueseBrazil => chrono::Locale::pt_BR,
+        Language::PortuguesePortugal => chrono::Locale::pt_PT,
+        Language::Albanian => chrono::Locale::sq_AL,
+        Language::Italian => chrono::Locale::it_IT,
     }
 }
 
@@ -146,8 +165,8 @@ impl Ahead {
 /// only when it is not this one.
 pub fn soon(when: DateTime<Local>, now: DateTime<Local>) -> String {
     match Ahead::of(when, now) {
-        Ahead::Today => format!("today at {}", local(when, TIME)),
-        Ahead::Tomorrow => format!("tomorrow at {}", local(when, TIME)),
+        Ahead::Today => t!("date-today-at", time = local(when, TIME)).to_string(),
+        Ahead::Tomorrow => t!("date-tomorrow-at", time = local(when, TIME)).to_string(),
         Ahead::ThisWeek => local(when, WEEKDAY_TIME),
         Ahead::ThisYear => local(when, WEEKDAY_DAY_TIME),
         Ahead::OtherYear => local(when, LONG),
@@ -212,10 +231,10 @@ impl Age {
     /// The group's heading: "TODAY", "LAST WEEK", "OCTOBER", "2025".
     pub fn heading(self) -> String {
         match self {
-            Self::Today => "TODAY".into(),
-            Self::Yesterday => "YESTERDAY".into(),
-            Self::ThisWeek => "THIS WEEK".into(),
-            Self::LastWeek => "LAST WEEK".into(),
+            Self::Today => t!("date-today").to_uppercase(),
+            Self::Yesterday => t!("date-yesterday").to_uppercase(),
+            Self::ThisWeek => t!("date-this-week").to_uppercase(),
+            Self::LastWeek => t!("date-last-week").to_uppercase(),
             Self::Month(month) => NaiveDate::from_ymd_opt(2000, month, 1)
                 .map(|first| day(first, MONTH).to_uppercase())
                 .unwrap_or_default(),
@@ -228,7 +247,7 @@ impl Age {
     pub fn label(self, when: DateTime<Local>) -> String {
         match self {
             Self::Today => local(when, TIME),
-            Self::Yesterday => "Yesterday".into(),
+            Self::Yesterday => t!("date-yesterday").to_string(),
             Self::ThisWeek => local(when, FULL_WEEKDAY),
             Self::LastWeek => local(when, FULL_WEEKDAY_DAY_MONTH),
             Self::Month(_) => local(when, DAY_MONTH),
@@ -266,12 +285,14 @@ mod mac {
     use objc::{class, msg_send, sel, sel_impl};
 
     /// How long a formatter is kept: one made again picks up a changed setting (the clock,
-    /// the language) without a relaunch.
+    /// the region) without a relaunch.
     const KEPT: Duration = Duration::from_secs(60);
 
     struct Kept {
         formatter: *mut Object,
         made: Instant,
+        /// The language it spells in: Nimbra's, made again when that changes.
+        language: crate::i18n::Language,
     }
 
     impl Drop for Kept {
@@ -291,12 +312,13 @@ mod mac {
     pub fn format(timestamp_ms: i64, template: &'static str) -> String {
         FORMATTERS.with(|formatters| {
             let mut formatters = formatters.borrow_mut();
+            let language = crate::i18n::language();
             if formatters
                 .get(template)
-                .is_none_or(|kept| kept.made.elapsed() > KEPT)
+                .is_none_or(|kept| kept.made.elapsed() > KEPT || kept.language != language)
             {
                 // SAFETY: Foundation's NSDateFormatter, made and used on this thread only.
-                let Some(formatter) = (unsafe { make(template) }) else {
+                let Some(formatter) = (unsafe { make(template, language) }) else {
                     return String::new();
                 };
                 formatters.insert(
@@ -304,6 +326,7 @@ mod mac {
                     Kept {
                         formatter,
                         made: Instant::now(),
+                        language,
                     },
                 );
             }
@@ -330,9 +353,9 @@ mod mac {
         chrono::Weekday::try_from(((first + 5) % 7) as u8).unwrap_or(chrono::Weekday::Mon)
     }
 
-    /// A formatter for `template` in the user's language, region, clock and time zone,
-    /// which follow the system as it changes.
-    unsafe fn make(template: &str) -> Option<*mut Object> {
+    /// A formatter for `template` in Nimbra's language with the Mac's region (German on a
+    /// Mac set to Austria: "de_AT"), clock and time zone.
+    unsafe fn make(template: &str, language: crate::i18n::Language) -> Option<*mut Object> {
         unsafe {
             let pool: *mut Object = msg_send![class!(NSAutoreleasePool), new];
             let formatter: *mut Object = msg_send![class!(NSDateFormatter), new];
@@ -340,7 +363,21 @@ mod mac {
                 let _: () = msg_send![pool, drain];
                 return None;
             }
-            let locale: *mut Object = msg_send![class!(NSLocale), autoupdatingCurrentLocale];
+            let current: *mut Object = msg_send![class!(NSLocale), autoupdatingCurrentLocale];
+            let region: *mut Object = msg_send![current, countryCode];
+            let region = if region.is_null() {
+                String::new()
+            } else {
+                let utf8: *const std::ffi::c_char = msg_send![region, UTF8String];
+                if utf8.is_null() {
+                    String::new()
+                } else {
+                    CStr::from_ptr(utf8).to_string_lossy().into_owned()
+                }
+            };
+            let id = CString::new(locale_id(language.id(), &region)).unwrap_or_default();
+            let id: *mut Object = msg_send![class!(NSString), stringWithUTF8String: id.as_ptr()];
+            let locale: *mut Object = msg_send![class!(NSLocale), localeWithLocaleIdentifier: id];
             let _: () = msg_send![formatter, setLocale: locale];
             let zone: *mut Object = msg_send![class!(NSTimeZone), localTimeZone];
             let _: () = msg_send![formatter, setTimeZone: zone];
@@ -350,6 +387,22 @@ mod mac {
             let _: () = msg_send![formatter, setLocalizedDateFormatFromTemplate: template];
             let _: () = msg_send![pool, drain];
             Some(formatter)
+        }
+    }
+
+    /// The locale for a language ("de", "pt-BR") in the Mac's region ("AT"): a language
+    /// that names its own region keeps it.
+    pub(super) fn locale_id(language: &str, region: &str) -> String {
+        match language.split_once('-') {
+            Some((language, own)) if language != "en" => format!("{language}_{own}"),
+            _ => {
+                let base = language.split('-').next().unwrap_or(language);
+                if region.is_empty() {
+                    base.to_string()
+                } else {
+                    format!("{base}_{region}")
+                }
+            }
         }
     }
 

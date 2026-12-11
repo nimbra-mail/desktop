@@ -2,6 +2,9 @@
 // A release build on Windows is a window app: no console opens with it.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+// First: `t!` is declared there, for every module after it.
+#[macro_use]
+mod i18n;
 mod about;
 mod app;
 mod app_icon;
@@ -70,7 +73,6 @@ mod webkeys;
 mod webview;
 mod when;
 mod window_frame;
-mod wording;
 
 // The engine, as it was before it moved to its own crate: `crate::mail` and the like.
 use nimbra_core::{
@@ -325,7 +327,7 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
 
 /// The fixed keys a shortcut cannot take, each with what it does (the editor's own keys
 /// are not the app's, and are left out).
-pub fn fixed_keys() -> Vec<(String, &'static str)> {
+pub fn fixed_keys() -> Vec<(String, SharedString)> {
     fixed_bindings()
         .iter()
         .filter(|binding| !binding.action().as_any().is::<gpui::NoAction>())
@@ -342,34 +344,34 @@ pub fn fixed_keys() -> Vec<(String, &'static str)> {
 }
 
 /// What a fixed key does, as the conflict prompt says it.
-fn fixed_name(action: &str) -> &'static str {
+fn fixed_name(action: &str) -> SharedString {
     match action.rsplit("::").next().unwrap_or(action) {
-        "SendMail" => "Send",
-        "SaveDraft" => "Save draft",
-        "ToggleFullCompose" => "Open in its own window",
-        "Undo" => "Undo",
-        "Copy" => "Copy",
-        "Dismiss" => "Close or go back",
-        "Confirm" => "Full view",
-        "ZoomIn" => "Zoom in",
-        "ZoomOut" => "Zoom out",
-        "ActualSize" => "Actual size",
-        "TextBigger" => "Bigger text",
-        "TextSmaller" => "Smaller text",
-        "TextDefault" => "Default text size",
-        "Quit" => "Quit",
-        "HideApp" => "Hide Nimbra",
-        "HideOthers" => "Hide others",
-        "Minimize" => "Minimise",
-        "OpenSettings" => "Settings",
-        "ReportProblem" => "Report a problem",
-        "Diagnostics" => "Diagnostics",
-        "Print" => "Print conversation",
-        "PrintMessage" => "Print this message",
-        "OpenSidebarRow" => "Open the sidebar row",
-        "GoNumber" => "Switch account",
-        "HideWindow" => "Close window",
-        _ => "another shortcut",
+        "SendMail" => t!("shortcuts-fixed-send-mail"),
+        "SaveDraft" => t!("shortcuts-fixed-save-draft"),
+        "ToggleFullCompose" => t!("shortcuts-fixed-toggle-full-compose"),
+        "Undo" => t!("shortcuts-fixed-undo"),
+        "Copy" => t!("shortcuts-fixed-copy"),
+        "Dismiss" => t!("shortcuts-fixed-dismiss"),
+        "Confirm" => t!("shortcuts-fixed-confirm"),
+        "ZoomIn" => t!("shortcuts-fixed-zoom-in"),
+        "ZoomOut" => t!("shortcuts-fixed-zoom-out"),
+        "ActualSize" => t!("shortcuts-fixed-actual-size"),
+        "TextBigger" => t!("shortcuts-fixed-text-bigger"),
+        "TextSmaller" => t!("shortcuts-fixed-text-smaller"),
+        "TextDefault" => t!("shortcuts-fixed-text-default"),
+        "Quit" => t!("shortcuts-fixed-quit"),
+        "HideApp" => t!("shortcuts-fixed-hide-app"),
+        "HideOthers" => t!("shortcuts-fixed-hide-others"),
+        "Minimize" => t!("shortcuts-fixed-minimize"),
+        "OpenSettings" => t!("shortcuts-fixed-open-settings"),
+        "ReportProblem" => t!("shortcuts-fixed-report-problem"),
+        "Diagnostics" => t!("shortcuts-fixed-diagnostics"),
+        "Print" => t!("shortcuts-fixed-print"),
+        "PrintMessage" => t!("shortcuts-fixed-print-message"),
+        "OpenSidebarRow" => t!("shortcuts-fixed-open-sidebar-row"),
+        "GoNumber" => t!("shortcuts-fixed-go-number"),
+        "HideWindow" => t!("shortcuts-fixed-hide-window"),
+        _ => t!("shortcuts-fixed-other"),
     }
 }
 
@@ -378,7 +380,7 @@ fn fixed_name(action: &str) -> &'static str {
 /// key (only letters, say, which would fire while typing) goes through its `twin`, which
 /// has no key, and the title names the key instead.
 fn shortcut_item(
-    title: &str,
+    title: SharedString,
     id: &str,
     action: impl gpui::Action,
     twin: impl gpui::Action,
@@ -389,19 +391,19 @@ fn shortcut_item(
             .any(|key| shortcuts::context_for(shortcut, key).is_none())
     });
     if anywhere {
-        gpui::MenuItem::action(title.to_string(), action)
+        gpui::MenuItem::action(title, action)
     } else {
         gpui::MenuItem::action(with_key(title, id), twin)
     }
 }
 
 /// "Reply  (R)": a title with the action's key, for an item without a key equivalent.
-fn with_key(title: &str, id: &str) -> String {
+fn with_key(title: SharedString, id: &str) -> SharedString {
     let key = shortcuts::label(id);
     if key.is_empty() {
-        title.to_string()
+        title
     } else {
-        format!("{title}  ({key})")
+        format!("{title}  ({key})").into()
     }
 }
 
@@ -414,82 +416,94 @@ fn app_menus() -> Vec<gpui::Menu> {
         Menu {
             disabled: false,
             name: "Nimbra".into(),
+            windows_menu: false,
             items: vec![
-                MenuItem::action("About Nimbra", AboutNimbra),
-                MenuItem::action("Check for Updates…", CheckForUpdates),
+                MenuItem::action(t!("menu-app-about-nimbra"), AboutNimbra),
+                MenuItem::action(t!("menu-app-check-for-updates"), CheckForUpdates),
                 MenuItem::separator(),
-                MenuItem::action("Settings…", OpenSettings),
+                MenuItem::action(t!("menu-app-settings"), OpenSettings),
                 MenuItem::separator(),
-                MenuItem::action("Hide Nimbra", HideApp),
-                MenuItem::action("Hide Others", HideOthers),
-                MenuItem::action("Show All", ShowAll),
+                MenuItem::action(t!("menu-app-hide-nimbra"), HideApp),
+                MenuItem::action(t!("menu-app-hide-others"), HideOthers),
+                MenuItem::action(t!("menu-app-show-all"), ShowAll),
                 MenuItem::separator(),
-                MenuItem::action("Quit Nimbra", Quit),
+                MenuItem::action(t!("menu-app-quit-nimbra"), Quit),
             ],
         },
         Menu {
             disabled: false,
-            name: "File".into(),
+            name: t!("menu-file"),
+            windows_menu: false,
             items: vec![
-                shortcut_item("New Message", "compose", Compose, MenuCompose),
-                shortcut_item("Check for Mail", "reload", Reload, MenuReload),
+                shortcut_item(t!("menu-file-new-message"), "compose", Compose, MenuCompose),
+                shortcut_item(t!("menu-file-check-for-mail"), "reload", Reload, MenuReload),
                 MenuItem::separator(),
-                MenuItem::action("Print Conversation…", Print),
-                MenuItem::action("Print This Message…", PrintMessage),
+                MenuItem::action(t!("menu-file-print-conversation"), Print),
+                MenuItem::action(t!("menu-file-print-this-message"), PrintMessage),
                 MenuItem::separator(),
-                MenuItem::action("Close Window", HideWindow),
+                MenuItem::action(t!("menu-file-close-window"), HideWindow),
             ],
         },
         // The Edit menu gives ⌘X, ⌘C, ⌘V and ⌘A to whichever view has the keyboard,
         // including the message editor (a web view only gets them through the menu).
         Menu {
             disabled: false,
-            name: "Edit".into(),
+            name: t!("menu-edit"),
+            windows_menu: false,
             items: vec![
-                MenuItem::os_action("Cut", input::Cut, OsAction::Cut),
-                MenuItem::os_action("Copy", input::Copy, OsAction::Copy),
-                MenuItem::os_action("Paste", input::Paste, OsAction::Paste),
-                MenuItem::os_action("Select All", input::SelectAll, OsAction::SelectAll),
+                MenuItem::os_action(t!("menu-edit-cut"), input::Cut, OsAction::Cut),
+                MenuItem::os_action(t!("menu-edit-copy"), input::Copy, OsAction::Copy),
+                MenuItem::os_action(t!("menu-edit-paste"), input::Paste, OsAction::Paste),
+                MenuItem::os_action(
+                    t!("menu-edit-select-all"),
+                    input::SelectAll,
+                    OsAction::SelectAll,
+                ),
                 MenuItem::separator(),
-                MenuItem::action("Find Mail", MenuSearch),
+                MenuItem::action(t!("menu-edit-find-mail"), MenuSearch),
                 MenuItem::action(
-                    with_key("Command Palette…", "command-palette"),
+                    with_key(t!("menu-edit-command-palette"), "command-palette"),
                     MenuCommandPalette,
                 ),
             ],
         },
         Menu {
             disabled: false,
-            name: "View".into(),
+            name: t!("menu-view"),
+            windows_menu: false,
             items: vec![
-                MenuItem::action("Show or Hide Sidebar", MenuToggleSidebar),
+                MenuItem::action(t!("menu-view-show-or-hide-sidebar"), MenuToggleSidebar),
                 shortcut_item(
-                    "Show or Hide List",
+                    t!("menu-view-show-or-hide-list"),
                     "toggle-list",
                     ToggleList,
                     MenuToggleList,
                 ),
-                MenuItem::action("Original Formatting or Reader", MenuToggleOriginal),
+                MenuItem::action(
+                    t!("menu-view-original-formatting-or-reader"),
+                    MenuToggleOriginal,
+                ),
                 MenuItem::separator(),
-                MenuItem::action("Default Text Size", TextDefault),
-                MenuItem::action("Bigger Text", TextBigger),
-                MenuItem::action("Smaller Text", TextSmaller),
+                MenuItem::action(t!("menu-view-default-text-size"), TextDefault),
+                MenuItem::action(t!("menu-view-bigger-text"), TextBigger),
+                MenuItem::action(t!("menu-view-smaller-text"), TextSmaller),
                 MenuItem::separator(),
-                MenuItem::action("Actual Size", ActualSize),
-                MenuItem::action("Zoom In", ZoomIn),
-                MenuItem::action("Zoom Out", ZoomOut),
+                MenuItem::action(t!("menu-view-actual-size"), ActualSize),
+                MenuItem::action(t!("menu-view-zoom-in"), ZoomIn),
+                MenuItem::action(t!("menu-view-zoom-out"), ZoomOut),
                 MenuItem::separator(),
                 // Checked by `set_menu_check`, which finds it by these titles.
                 MenuItem::submenu(Menu {
                     disabled: false,
-                    name: "Appearance".into(),
+                    name: t!("menu-appearance"),
+                    windows_menu: false,
                     items: vec![
-                        MenuItem::action("System", UseSystemAppearance),
-                        MenuItem::action("Light", UseLightAppearance),
-                        MenuItem::action("Dark", UseDarkAppearance),
+                        MenuItem::action(t!("menu-appearance-system"), UseSystemAppearance),
+                        MenuItem::action(t!("menu-appearance-light"), UseLightAppearance),
+                        MenuItem::action(t!("menu-appearance-dark"), UseDarkAppearance),
                         MenuItem::separator(),
                         shortcut_item(
-                            "Switch Light and Dark",
+                            t!("menu-appearance-switch-light-and-dark"),
                             "toggle-theme",
                             ToggleTheme,
                             MenuToggleTheme,
@@ -500,50 +514,69 @@ fn app_menus() -> Vec<gpui::Menu> {
         },
         Menu {
             disabled: false,
-            name: "Message".into(),
+            name: t!("menu-message"),
+            windows_menu: false,
             items: vec![
-                MenuItem::action(with_key("Reply", "reply"), MenuReply),
-                MenuItem::action(with_key("Reply All", "reply-all"), MenuReplyAll),
-                MenuItem::action(with_key("Forward", "forward-message"), MenuForwardMessage),
-                MenuItem::action("Forward as Attachment", MenuForwardAsAttachment),
-                MenuItem::separator(),
-                MenuItem::action(with_key("Mark Done", "mark-done"), MenuMarkDone),
+                MenuItem::action(with_key(t!("menu-message-reply"), "reply"), MenuReply),
                 MenuItem::action(
-                    with_key("Mark Read or Unread", "mark-unread"),
+                    with_key(t!("menu-message-reply-all"), "reply-all"),
+                    MenuReplyAll,
+                ),
+                MenuItem::action(
+                    with_key(t!("menu-message-forward"), "forward-message"),
+                    MenuForwardMessage,
+                ),
+                MenuItem::action(
+                    t!("menu-message-forward-as-attachment"),
+                    MenuForwardAsAttachment,
+                ),
+                MenuItem::separator(),
+                MenuItem::action(
+                    with_key(t!("menu-message-mark-done"), "mark-done"),
+                    MenuMarkDone,
+                ),
+                MenuItem::action(
+                    with_key(t!("menu-message-mark-read-or-unread"), "mark-unread"),
                     MenuMarkUnread,
                 ),
-                MenuItem::action(with_key("Star", "toggle-star"), MenuStar),
-                MenuItem::action(with_key("Snooze…", "snooze"), MenuSnooze),
-                MenuItem::action(with_key("Move To…", "move-to"), MenuMoveTo),
-                MenuItem::action("Move to Trash", MenuTrash),
+                MenuItem::action(with_key(t!("menu-message-star"), "toggle-star"), MenuStar),
+                MenuItem::action(with_key(t!("menu-message-snooze"), "snooze"), MenuSnooze),
+                MenuItem::action(with_key(t!("menu-message-move-to"), "move-to"), MenuMoveTo),
+                MenuItem::action(t!("menu-message-move-to-trash"), MenuTrash),
                 MenuItem::separator(),
-                MenuItem::action(with_key("Undo", "undo"), MenuUndo),
+                MenuItem::action(with_key(t!("menu-message-undo"), "undo"), MenuUndo),
             ],
         },
         Menu {
             disabled: false,
-            name: "Window".into(),
+            name: t!("menu-window"),
+            windows_menu: true,
             items: vec![
-                MenuItem::action("Minimize", Minimize),
-                MenuItem::action("Close Window", HideWindow),
+                MenuItem::action(t!("menu-window-minimize"), Minimize),
+                MenuItem::action(t!("menu-window-close-window"), HideWindow),
             ],
         },
         Menu {
             disabled: false,
-            name: "Help".into(),
+            name: t!("menu-help"),
+            windows_menu: false,
             items: vec![
-                MenuItem::action("Report a Problem…", ReportProblem),
-                MenuItem::action(with_key("Keyboard Shortcuts", "shortcuts"), MenuShortcuts),
-                MenuItem::action("Release Notes", ReleaseNotes),
+                MenuItem::action(t!("menu-help-report-a-problem"), ReportProblem),
+                MenuItem::action(
+                    with_key(t!("menu-help-keyboard-shortcuts"), "shortcuts"),
+                    MenuShortcuts,
+                ),
+                MenuItem::action(t!("menu-help-release-notes"), ReleaseNotes),
                 MenuItem::separator(),
-                MenuItem::action("Diagnostics…", Diagnostics),
+                MenuItem::action(t!("menu-help-diagnostics"), Diagnostics),
             ],
         },
     ]
 }
 
 /// Binds every key again, with the shortcuts in effect (`shortcuts::current`), and sets the
-/// menu bar to show them. At launch, and whenever a shortcut changes.
+/// menu bar to show them, and the Dock menu, in the language shown. At launch, and whenever
+/// a shortcut or the language changes.
 pub fn apply_shortcuts(cx: &mut App) {
     cx.clear_key_bindings();
     input::bind_keys(cx);
@@ -553,6 +586,21 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.bind_keys(shortcuts::bindings(&shortcuts::current()));
     cx.bind_keys(fixed_bindings());
     cx.set_menus(app_menus());
+    cx.set_dock_menu(dock_menu());
+}
+
+/// The Dock icon's menu.
+fn dock_menu() -> Vec<gpui::MenuItem> {
+    use gpui::MenuItem;
+    vec![
+        MenuItem::action(t!("menu-dock-new-message"), Compose),
+        MenuItem::separator(),
+        MenuItem::action(t!("menu-dock-inbox"), DockInbox),
+        MenuItem::action(t!("menu-dock-starred"), DockStarred),
+        MenuItem::action(t!("menu-dock-snoozed"), DockSnoozed),
+        MenuItem::action(t!("menu-dock-drafts"), DockDrafts),
+        MenuItem::action(t!("menu-dock-sent"), DockSent),
+    ]
 }
 
 fn main() {
@@ -637,23 +685,14 @@ fn main() {
                 });
             }
         });
+        // The language, before any menu or window says anything.
+        let settings = crate::settings::load();
+        crate::i18n::set(crate::i18n::resolve(settings.language.as_deref()));
         // The keys and the menu bar, with the shortcuts changed on this Mac.
         shortcuts::set_current(shortcuts::load());
         apply_shortcuts(cx);
 
-        use gpui::MenuItem;
-        cx.set_dock_menu(vec![
-            MenuItem::action("New Message", Compose),
-            MenuItem::separator(),
-            MenuItem::action("Inbox", DockInbox),
-            MenuItem::action("Starred", DockStarred),
-            MenuItem::action("Snoozed", DockSnoozed),
-            MenuItem::action("Drafts", DockDrafts),
-            MenuItem::action("Sent", DockSent),
-        ]);
-
         // The interface zoom and colours, before anything is sized or drawn.
-        let settings = crate::settings::load();
         crate::ui::set_zoom(settings.zoom());
         crate::theme::set_colors(settings.theme_colors);
         const MIN_SIZE: (f32, f32) = (1120., 720.);

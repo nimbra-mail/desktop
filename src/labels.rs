@@ -420,11 +420,11 @@ impl Nimbra {
                     }
                     this.merge_every_labels();
                     let deleted = if this.has_folders(&account) {
-                        "Folder deleted."
+                        t!("labels-folder-deleted")
                     } else {
-                        "Label deleted."
+                        t!("labels-label-deleted")
                     };
-                    this.notice = Some(deleted.into());
+                    this.notice = Some(deleted);
                     this.persist(cx);
                     cx.notify();
                 }
@@ -486,9 +486,9 @@ impl Nimbra {
                     .map(|a| a.email.clone())
                     .unwrap_or_else(|| account.clone());
                 let detail = if self.folders_hold_mail(account) {
-                    "A folder: the mail in it is deleted too."
+                    t!("labels-delete-folder-detail")
                 } else {
-                    "The mail it was on stays."
+                    t!("labels-delete-label-detail")
                 };
                 div()
                     .id(("label-account", i))
@@ -841,17 +841,17 @@ impl Nimbra {
         self.label_color = None;
         self.label_picking = false;
         if self.connection.is_none() {
-            self.notice = Some("Labels need a connected account.".into());
+            self.notice = Some(t!("labels-need-connection"));
             cx.notify();
             return;
         }
         let t = self.theme();
         let name = if self.sheet_folders() {
-            "Folder name"
+            t!("labels-folder-name")
         } else {
-            "Label name"
+            t!("labels-label-name")
         };
-        let input = cx.new(|cx| TextInput::new(cx, name, t.faint, t.violet));
+        let input = cx.new(|cx| TextInput::new(cx, &name, t.faint, t.violet));
         let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Enter) {
                 this.create_label(cx);
@@ -932,7 +932,7 @@ impl Nimbra {
                 Some(account) => account,
                 None => {
                     self.close_new_label(cx);
-                    self.notice = Some(ONE_ACCOUNT.into());
+                    self.notice = Some(one_account());
                     cx.notify();
                     return;
                 }
@@ -993,7 +993,7 @@ impl Nimbra {
                             this.label_new(id, cx);
                         }
                     } else {
-                        this.notice = Some(format!("Created “{}”.", short(&name, 30)).into());
+                        this.notice = Some(t!("labels-created", name = short(&name, 30)));
                     }
                     cx.notify();
                 }
@@ -1068,11 +1068,11 @@ impl Nimbra {
                     )])
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(serif(
-                        match (self.label_sheet.edits(), folders) {
-                            (true, true) => "Edit folder",
-                            (true, false) => "Edit label",
-                            (false, true) => "New folder",
-                            (false, false) => "New label",
+                        &match (self.label_sheet.edits(), folders) {
+                            (true, true) => t!("labels-edit-folder"),
+                            (true, false) => t!("labels-edit-label"),
+                            (false, true) => t!("labels-new-folder"),
+                            (false, false) => t!("labels-new-label"),
                         },
                         28.,
                         t.text,
@@ -1095,15 +1095,19 @@ impl Nimbra {
                     .child(self.color_choice(t, cx))
                     .child(meta(
                         match self.label_sheet {
-                            LabelSheet::EditEvery(_) => "Renamed in every account that has it, on their mail servers too. The labels inside it move with it.",
-                            LabelSheet::New { .. } if everywhere => "Made in every account that does not have it yet: on their mail servers, and in Gmail.",
-                            LabelSheet::Edit(_) if folders => "Renamed and moved on your mail server too. The folders inside it move with it.",
-                            LabelSheet::Edit(_) if self.own_servers() => "Renamed and moved on your mail server too. The labels inside it move with it.",
-                            _ if self.kind_of(sheet_account) == Some(AccountKind::Jmap) => "Labels are kept on your mail server: it is made there too.",
-                            _ if folders => "It is made on your mail server too.",
-                            LabelSheet::Edit(_) => "Changed in Gmail too. The labels inside it move with it.",
-                            LabelSheet::New { apply: true } => "It is added to this conversation and to Gmail’s label list.",
-                            LabelSheet::New { apply: false } => "It is added to Gmail’s label list.",
+                            LabelSheet::EditEvery(_) => t!("labels-sheet-rename-every"),
+                            LabelSheet::New { .. } if everywhere => t!("labels-sheet-new-every"),
+                            LabelSheet::Edit(_) if folders => t!("labels-sheet-rename-folder"),
+                            LabelSheet::Edit(_) if self.own_servers() => {
+                                t!("labels-sheet-rename-server")
+                            }
+                            _ if self.kind_of(sheet_account) == Some(AccountKind::Jmap) => {
+                                t!("labels-sheet-new-jmap")
+                            }
+                            _ if folders => t!("labels-sheet-new-server"),
+                            LabelSheet::Edit(_) => t!("labels-sheet-rename-gmail"),
+                            LabelSheet::New { apply: true } => t!("labels-sheet-new-gmail-apply"),
+                            LabelSheet::New { apply: false } => t!("labels-sheet-new-gmail"),
                         },
                         t.text3,
                     ))
@@ -1113,22 +1117,30 @@ impl Nimbra {
                             .justify_end()
                             .gap(dp(8.))
                             .child(
-                                button(t, ButtonKind::Ghost, "Cancel", None)
-                                    .id("label-cancel").press_soft()
+                                button(t, ButtonKind::Ghost, &t!("labels-cancel"), None)
+                                    .id("label-cancel")
+                                    .press_soft()
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.close_new_label(cx)),
                                     ),
                             )
                             .child(crate::ui::glow(
-
                                 button(
                                     t,
                                     ButtonKind::Primary,
-                                    if self.label_sheet.edits() { "Save" } else { "Create" },
+                                    &if self.label_sheet.edits() {
+                                        t!("labels-save")
+                                    } else {
+                                        t!("labels-create")
+                                    },
                                     Some("↵"),
                                 )
-                                    .id("label-create").press_soft()
-                                    .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))), "label-create", true)),
+                                .id("label-create")
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))),
+                                "label-create",
+                                true,
+                            )),
                     ),
             )
     }
@@ -1162,7 +1174,7 @@ impl Nimbra {
             0,
             LabelAccounts::Every,
             every_accounts_face(t),
-            "All accounts".into(),
+            t!("labels-all-accounts"),
         )];
         for (n, account) in self.settings.accounts.iter().enumerate() {
             pills.push(pill(
@@ -1176,7 +1188,7 @@ impl Nimbra {
             .flex()
             .flex_col()
             .gap(dp(6.))
-            .child(meta("Account", t.text3))
+            .child(meta(t!("labels-account"), t.text3))
             .child(self.account_pill_row(
                 t,
                 "label-accounts",
@@ -1205,7 +1217,7 @@ impl Nimbra {
             .filter_map(|a| Some((a.id.clone(), a.email.clone(), self.client_for(Some(&a.id))?)))
             .collect();
         if asked.is_empty() {
-            self.notice = Some(format!("Every account has “{}” already.", short(&name, 30)).into());
+            self.notice = Some(t!("labels-every-account-has", name = short(&name, 30)));
             cx.notify();
             return;
         }
@@ -1246,10 +1258,20 @@ impl Nimbra {
                 }
                 let name = short(&name, 30);
                 this.notice = Some(match (made, refused.is_empty()) {
-                    (_, true) => format!("Created “{name}” in every account.").into(),
-                    (0, false) => format!("“{name}” was not created. {}", refused.join(" ")).into(),
+                    (_, true) => t!("labels-created-everywhere", name = &name),
+                    (0, false) => {
+                        t!(
+                            "labels-not-created",
+                            name = &name,
+                            refused = refused.join(" ")
+                        )
+                    }
                     (_, false) => {
-                        format!("Created “{name}”, but not in {}", refused.join(" ")).into()
+                        t!(
+                            "labels-created-not-everywhere",
+                            name = &name,
+                            refused = refused.join(" ")
+                        )
                     }
                 });
                 if color.is_some() && !colored.is_empty() {
@@ -1299,7 +1321,7 @@ impl Nimbra {
             .flex()
             .flex_col()
             .gap(dp(8.))
-            .child(meta("Color", t.text3))
+            .child(meta(t!("labels-color"), t.text3))
             .child(div().flex().items_center().gap(dp(6.)).children(row))
             .when_some(self.color_kept_here(), |d, note| {
                 d.child(meta(note, t.text3))
@@ -1308,7 +1330,7 @@ impl Nimbra {
 
     /// Where the sheet's colour is kept, when not (only) on the mail server: Gmail keeps
     /// its labels' colours, other servers none.
-    fn color_kept_here(&self) -> Option<&'static str> {
+    fn color_kept_here(&self) -> Option<SharedString> {
         let keeps = |account: &str| {
             self.client_for(Some(account))
                 .is_some_and(|client| client.keeps_label_colors())
@@ -1332,8 +1354,8 @@ impl Nimbra {
         };
         match accounts.iter().filter(|a| keeps(a)).count() {
             n if n == accounts.len() => None,
-            0 => Some("Its color is kept on this computer."),
-            _ => Some("Gmail keeps its color; the other accounts keep it on this computer."),
+            0 => Some(t!("labels-color-kept-here")),
+            _ => Some(t!("labels-color-kept-partly")),
         }
     }
 
@@ -1366,9 +1388,9 @@ impl Nimbra {
             &self.labels
         };
         let (none, glyph) = if self.sheet_folders() {
-            ("No parent folder", "folder")
+            (t!("labels-no-parent-folder"), "folder")
         } else {
-            ("No parent label", "tag")
+            (t!("labels-no-parent-label"), "tag")
         };
         let picked = self.label_parent.clone();
         let picking = self.label_picking;
@@ -1445,7 +1467,7 @@ impl Nimbra {
             .flex()
             .flex_col()
             .gap(dp(6.))
-            .child(meta("Nest under", t.text3))
+            .child(meta(t!("labels-nest-under"), t.text3))
             .child(field)
             .when(picking, |d| {
                 d.child(
@@ -1474,7 +1496,7 @@ impl Nimbra {
             MoveTarget::Label(label_id) => {
                 // Labels are each account's own: without this it would be archived unlabelled.
                 let Some(account) = self.targets_account() else {
-                    self.notice = Some(ONE_ACCOUNT.into());
+                    self.notice = Some(one_account());
                     cx.notify();
                     return;
                 };
@@ -1506,7 +1528,7 @@ impl Nimbra {
             .iter()
             .any(|&index| self.label_to_leave(index).is_some());
         if leaving && self.offline {
-            self.notice = Some(LEAVING_LABEL_OFFLINE.into());
+            self.notice = Some(t!("labels-leaving-offline"));
             cx.notify();
             return;
         }
@@ -1608,7 +1630,7 @@ impl Nimbra {
                     }
                 }
                 if error.is::<mail::Offline>() {
-                    this.notice = Some(LEAVING_LABEL_OFFLINE.into());
+                    this.notice = Some(t!("labels-leaving-offline"));
                     cx.notify();
                 } else {
                     this.fail(error, cx);
@@ -1709,7 +1731,7 @@ impl Nimbra {
             cx.notify();
         };
         if self.picked.len() >= 2 {
-            return refuse(self, "Block one sender at a time.", cx);
+            return refuse(self, &t!("labels-block-one-sender"), cx);
         }
         let Some(mail) = self
             .mails
@@ -1720,7 +1742,7 @@ impl Nimbra {
         };
         let address = mail.header.from.address.trim().to_lowercase();
         if !mail::is_address(&address) {
-            return refuse(self, "Open the conversation to block its sender.", cx);
+            return refuse(self, &t!("labels-block-open-first"), cx);
         }
         let name = short(mail.header.from.label(), 40);
         // Each account keeps its own blocked senders and Blocked label: the thread's.
@@ -1732,13 +1754,13 @@ impl Nimbra {
         if let Some(label) = label.clone().filter(|_| self.sender_blocked(index)) {
             // Off the list, and the thread out of Blocked into the inbox, in one go.
             if self.offline {
-                return refuse(self, "Unblocking needs a connection.", cx);
+                return refuse(self, &t!("labels-unblock-offline"), cx);
             }
             self.take_out_row(index, mail::Change::Unarchive);
             self.leave_label(index, label, cx);
-            self.offer_undo(MOVED_UNBLOCKED, cx);
+            self.offer_undo(moved_unblocked(), cx);
             self.open_selected(cx);
-            self.notice = Some(format!("Unblocked {name}").into());
+            self.notice = Some(t!("labels-unblocked", name = name));
             cx.notify();
             return;
         }
@@ -1803,9 +1825,9 @@ impl Nimbra {
         if leaves {
             self.moved.insert(thread, label);
             self.remove_selected(mail::Change::Archive, cx);
-            self.offer_undo(format!("Blocked {name}"), cx);
+            self.offer_undo(t!("labels-blocked", name = name), cx);
         } else {
-            self.notice = Some(format!("Blocked {name}").into());
+            self.notice = Some(t!("labels-blocked", name = name));
         }
     }
 
@@ -1860,7 +1882,7 @@ impl Nimbra {
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     if let Some(name) = labelled {
-                        this.notice = Some(format!("Labelled “{}”.", short(&name, 30)).into());
+                        this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
                         cx.notify();
                     }
                 }
@@ -1960,11 +1982,10 @@ impl Nimbra {
     }
 }
 
-/// Moving a thread out of a label takes the label off it, which waits for no connection.
-const LEAVING_LABEL_OFFLINE: &str = "Moving to the inbox from here needs a connection.";
-
 /// The Undo pill after a move out of Blocked, which unblocks the sender too.
-pub(super) const MOVED_UNBLOCKED: &str = "Moved to inbox. Sender unblocked.";
+pub(super) fn moved_unblocked() -> SharedString {
+    t!("labels-moved-unblocked")
+}
 
 /// Who a thread is blocked by (`blocking::blocks`): the sender of its latest message that
 /// is not the user's own, bare and lowercase.
@@ -2017,8 +2038,9 @@ pub(super) fn leave_label_now(
 }
 
 /// Labels are each account's own, so one goes on one account's threads at a time.
-pub(super) const ONE_ACCOUNT: &str =
-    "A label belongs to one account: pick conversations from one account to label them.";
+pub(super) fn one_account() -> SharedString {
+    t!("labels-one-account")
+}
 
 use nimbra_core::listing::{label_order, same_labels};
 

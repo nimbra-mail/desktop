@@ -135,7 +135,7 @@ impl Nimbra {
         &self,
         t: &Theme,
         key: &'static str,
-        label: &'static str,
+        label: SharedString,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let open = self.section_open(key);
@@ -587,7 +587,7 @@ impl Nimbra {
                     .when(!self.sidebar_open, |d| d.bg(t.selected))
                     .tooltip(tip(
                         t.dark,
-                        "Show or hide sidebar",
+                        t!("sidebar-toggle"),
                         crate::shortcuts::label("toggle-sidebar"),
                     ))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
@@ -597,14 +597,22 @@ impl Nimbra {
                 control("back", self.can_go_back())
                     .id("go-back")
                     .press(t)
-                    .tooltip(tip(t.dark, "Back", crate::shortcuts::label("back")))
+                    .tooltip(tip(
+                        t.dark,
+                        t!("sidebar-back"),
+                        crate::shortcuts::label("back"),
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
             )
             .child(
                 control("next", self.can_go_forward())
                     .id("go-forward")
                     .press(t)
-                    .tooltip(tip(t.dark, "Forward", crate::shortcuts::label("forward")))
+                    .tooltip(tip(
+                        t.dark,
+                        t!("sidebar-forward"),
+                        crate::shortcuts::label("forward"),
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
             )
     }
@@ -632,7 +640,7 @@ impl Nimbra {
                         if self.offline {
                             self.offline_label().into()
                         } else {
-                            SharedString::from("Check for mail")
+                            t!("sidebar-check-mail")
                         },
                         crate::shortcuts::label("reload"),
                     ))
@@ -694,8 +702,8 @@ impl Nimbra {
     /// "Offline", and how much is waiting to go out.
     pub(super) fn offline_label(&self) -> String {
         match self.outbox.changes.len() + self.waiting_mail().count() {
-            0 => "Offline".to_string(),
-            waiting => format!("Offline · {waiting} waiting"),
+            0 => t!("sidebar-offline").to_string(),
+            waiting => t!("sidebar-offline-waiting", n = waiting).to_string(),
         }
     }
 
@@ -718,7 +726,7 @@ impl Nimbra {
             .tooltip(tip(
                 t.dark,
                 if words {
-                    SharedString::from("Changes are kept and sent when the connection is back")
+                    t!("sidebar-offline-detail")
                 } else {
                     self.offline_label().into()
                 },
@@ -762,7 +770,7 @@ impl Nimbra {
             .map(|(_, total)| *total)
             .filter(|n| *n > 0)
             .map(|n| n.to_string());
-        let split_toggle = self.section_toggle(t, "split", "SPLIT INBOX", cx);
+        let split_toggle = self.section_toggle(t, "split", t!("sidebar-section-split"), cx);
         // An IMAP account: its inbox heads MAILBOX, and its labels are folders. Under All
         // inboxes, only when every account is.
         let folders = !demo && self.sidebar_now().folders;
@@ -781,7 +789,8 @@ impl Nimbra {
             .iter()
             .map(|a| unread_of(&a.id))
             .sum();
-        let accounts_toggle = many.then(|| self.section_toggle(t, "accounts", "ACCOUNTS", cx));
+        let accounts_toggle =
+            many.then(|| self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), cx));
         let account_rows: Vec<AnyElement> = if many {
             self.settings
                 .accounts
@@ -941,12 +950,16 @@ impl Nimbra {
         } else {
             Vec::new()
         };
-        let mailbox_toggle = self.section_toggle(t, "mailbox", "MAILBOX", cx);
+        let mailbox_toggle = self.section_toggle(t, "mailbox", t!("sidebar-section-mailbox"), cx);
         let say_folder = self.shows_folders();
         let labels_toggle = self.section_toggle(
             t,
             "labels",
-            if say_folder { "FOLDERS" } else { "LABELS" },
+            if say_folder {
+                t!("sidebar-section-folders")
+            } else {
+                t!("sidebar-section-labels")
+            },
             cx,
         );
         let bar = self.sidebar_now();
@@ -1085,9 +1098,9 @@ impl Nimbra {
                     t,
                     "eye",
                     &if showing {
-                        "Hide them again".to_string()
+                        t!("sidebar-hide-again").to_string()
                     } else {
-                        format!("{count} hidden")
+                        t!("sidebar-hidden", n = count).to_string()
                     },
                     None,
                     false,
@@ -1166,7 +1179,7 @@ impl Nimbra {
                                 t.text
                             })
                             .child(if self.query.is_empty() {
-                                SharedString::from("Search mail")
+                                t!("sidebar-search")
                             } else {
                                 short(&self.query, 24)
                             }),
@@ -1189,7 +1202,7 @@ impl Nimbra {
                             .rounded(dp(5.))
                             .cursor_pointer()
                             .hover(move |s| s.bg(hover))
-                            .tooltip(tip(t.dark, "Clear search", "Esc"))
+                            .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
                             .child(icon("x", 13., t.text3))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1204,7 +1217,7 @@ impl Nimbra {
                     nav(
                         t,
                         "inbox",
-                        "All inboxes",
+                        &t!("sidebar-all-inboxes"),
                         Some(all_unread).filter(|n| *n > 0).map(|n| n.to_string()),
                         self.mailbox.is_every(),
                         None,
@@ -1242,30 +1255,56 @@ impl Nimbra {
             .when(!folders && !self.every_mode(), |d| d.child(split_toggle))
             .children(split_rows)
             .when(demo, |d| {
-                d.children(self.fold_row(
-                    "split",
-                    false,
-                    910,
-                    nav(t, "users", "Team", fake("4"), false, None).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "split",
-                    false,
-                    911,
-                    nav(t, "calendar", "Calendar", fake("2"), false, None).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "split",
-                    false,
-                    912,
-                    nav(t, "news", "Newsletters", fake("31"), false, None).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "split",
-                    false,
-                    913,
-                    nav(t, "zap", "Other", fake("23"), false, None).into_any_element(),
-                ))
+                d.children(
+                    self.fold_row(
+                        "split",
+                        false,
+                        910,
+                        nav(t, "users", &t!("sidebar-demo-team"), fake("4"), false, None)
+                            .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "split",
+                        false,
+                        911,
+                        nav(
+                            t,
+                            "calendar",
+                            &t!("sidebar-demo-calendar"),
+                            fake("2"),
+                            false,
+                            None,
+                        )
+                        .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "split",
+                        false,
+                        912,
+                        nav(
+                            t,
+                            "news",
+                            &t!("sidebar-demo-newsletters"),
+                            fake("31"),
+                            false,
+                            None,
+                        )
+                        .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "split",
+                        false,
+                        913,
+                        nav(t, "zap", &t!("sidebar-demo-other"), fake("23"), false, None)
+                            .into_any_element(),
+                    ),
+                )
             })
             .children(split_hidden)
             .child(mailbox_toggle)
@@ -1294,9 +1333,9 @@ impl Nimbra {
                                 .tooltip(tip(
                                     t.dark,
                                     if say_folder {
-                                        "New folder"
+                                        t!("sidebar-new-folder")
                                     } else {
-                                        "New label"
+                                        t!("sidebar-new-label")
                                     },
                                     "",
                                 ))
@@ -1308,30 +1347,70 @@ impl Nimbra {
                     }),
             )
             .when(demo, |d| {
-                d.children(self.fold_row(
-                    "labels",
-                    false,
-                    920,
-                    nav(t, "tag", "Product", None, false, Some(t.tints[0])).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "labels",
-                    false,
-                    921,
-                    nav(t, "tag", "Design", None, false, Some(t.tints[1])).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "labels",
-                    false,
-                    922,
-                    nav(t, "tag", "Finance", None, false, Some(t.tints[2])).into_any_element(),
-                ))
-                .children(self.fold_row(
-                    "labels",
-                    false,
-                    923,
-                    nav(t, "tag", "Travel", None, false, Some(t.tints[3])).into_any_element(),
-                ))
+                d.children(
+                    self.fold_row(
+                        "labels",
+                        false,
+                        920,
+                        nav(
+                            t,
+                            "tag",
+                            &t!("sidebar-demo-product"),
+                            None,
+                            false,
+                            Some(t.tints[0]),
+                        )
+                        .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "labels",
+                        false,
+                        921,
+                        nav(
+                            t,
+                            "tag",
+                            &t!("sidebar-demo-design"),
+                            None,
+                            false,
+                            Some(t.tints[1]),
+                        )
+                        .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "labels",
+                        false,
+                        922,
+                        nav(
+                            t,
+                            "tag",
+                            &t!("sidebar-demo-finance"),
+                            None,
+                            false,
+                            Some(t.tints[2]),
+                        )
+                        .into_any_element(),
+                    ),
+                )
+                .children(
+                    self.fold_row(
+                        "labels",
+                        false,
+                        923,
+                        nav(
+                            t,
+                            "tag",
+                            &t!("sidebar-demo-travel"),
+                            None,
+                            false,
+                            Some(t.tints[3]),
+                        )
+                        .into_any_element(),
+                    ),
+                )
             })
             .when(!demo, |d| {
                 // In the order dragged (each account its own). Under All inboxes, every
@@ -1415,10 +1494,10 @@ impl Nimbra {
                             .tooltip(tip(
                                 t.dark,
                                 match (label.folded, say_folder) {
-                                    (true, true) => "Show folders inside",
-                                    (true, false) => "Show labels inside",
-                                    (false, true) => "Hide folders inside",
-                                    (false, false) => "Hide labels inside",
+                                    (true, true) => t!("sidebar-show-folders-inside"),
+                                    (true, false) => t!("sidebar-show-labels-inside"),
+                                    (false, true) => t!("sidebar-hide-folders-inside"),
+                                    (false, false) => t!("sidebar-hide-labels-inside"),
                                 },
                                 "",
                             ))
@@ -1540,11 +1619,15 @@ impl Nimbra {
             .or_else(|| self.update_available.clone())
             .map(|version| {
                 let hover = t.selected;
-                let action = if ready { "Restart" } else { "Update" };
-                let message = if ready {
-                    format!("Nimbra {version} is ready")
+                let action = if ready {
+                    t!("sidebar-update-restart")
                 } else {
-                    format!("Nimbra {version} is available")
+                    t!("sidebar-update-install")
+                };
+                let message = if ready {
+                    t!("sidebar-update-ready", version = &version).to_string()
+                } else {
+                    t!("sidebar-update-available", version = &version).to_string()
                 };
                 // The sidebar less the footer's and the card's padding and border, the dot,
                 // the gaps and the action.
@@ -1554,7 +1637,7 @@ impl Nimbra {
                     - 2. * 10.
                     - 7.
                     - 2. * 8.
-                    - text_width_in(action, 12.5, crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+                    - text_width_in(&action, 12.5, crate::theme::SANS, FontWeight::SEMIBOLD, cx)
                     - 1.;
                 div()
                     .id("update-ready")
@@ -1573,9 +1656,9 @@ impl Nimbra {
                     .tooltip(tip(
                         t.dark,
                         if ready {
-                            "Restart Nimbra to update"
+                            t!("sidebar-update-restart-detail")
                         } else {
-                            "Install the update"
+                            t!("sidebar-update-install-detail")
                         },
                         "",
                     ))
@@ -1608,7 +1691,7 @@ impl Nimbra {
             // The sidebar less the footer's and the card's padding and border, the dot, the
             // gaps and the X.
             let room = self.side_w() - 2. * 12. - 2. - 10. - 9. - 7. - 2. * 8. - 22. - 1.;
-            let changelog = fit_by("Read the changelog", room, |s| {
+            let changelog = fit_by(&t!("sidebar-read-changelog"), room, |s| {
                 text_width_in(s, 12.5, crate::theme::SANS, FontWeight::SEMIBOLD, cx)
             });
             div()
@@ -1627,7 +1710,7 @@ impl Nimbra {
                 .border_color(t.border)
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
-                .tooltip(tip(t.dark, "Open the release notes", ""))
+                .tooltip(tip(t.dark, t!("sidebar-open-release-notes"), ""))
                 .on_click(cx.listener(|this, _, _, cx| this.read_release_notes(cx)))
                 .child(div().flex_none().size(dp(7.)).rounded_full().bg(t.violet))
                 .child(
@@ -1635,7 +1718,12 @@ impl Nimbra {
                         .flex_1()
                         .min_w(dp(0.))
                         .child(one_line(meta(
-                            fit_at(&format!("Nimbra {version} just updated"), room, 12., cx),
+                            fit_at(
+                                &t!("sidebar-just-updated", version = &version),
+                                room,
+                                12.,
+                                cx,
+                            ),
                             t.text2,
                         )))
                         .child(one_line(
@@ -1658,7 +1746,7 @@ impl Nimbra {
                         .hover(move |s| s.bg(close_hover))
                         .press(t)
                         .child(icon("x", 13., t.text3))
-                        .tooltip(tip(t.dark, "Dismiss", ""))
+                        .tooltip(tip(t.dark, t!("sidebar-dismiss"), ""))
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.dismiss_release_notes(cx);
@@ -1715,7 +1803,11 @@ impl Nimbra {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
                 .press(t)
-                .tooltip(tip(t.dark, "Settings", "⌘,"))
+                .tooltip(tip(
+                    t.dark,
+                    t!("sidebar-settings"),
+                    crate::shortcuts::label("settings"),
+                ))
                 .on_click(cx.listener(|this, _, _, cx| this.open_shown_account_settings(cx)))
                 // The footer's height for a docked reply's footer to meet it in one line
                 // (`compose_view`): this row's, the footer's padding (8 a side) and the 1 pt
@@ -1777,14 +1869,14 @@ impl Nimbra {
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .whitespace_nowrap()
                                         .overflow_hidden()
-                                        .child("Settings"),
+                                        .child(t!("sidebar-settings")),
                                 )
                                 // One line: an address too long for the sidebar ends in "…",
                                 // measured as the update row's text is.
                                 .child(one_line(meta(
                                     fit_at(
                                         &match (demo, self.settings.accounts.len()) {
-                                            (true, _) => "Work · 3 accounts".to_string(),
+                                            (true, _) => t!("sidebar-demo-accounts").to_string(),
                                             // The one account's address: nothing else here shows it.
                                             (false, 0 | 1) if !shown_email.is_empty() => {
                                                 shown_email.clone()
@@ -1793,7 +1885,7 @@ impl Nimbra {
                                             // Several: the shown account's address, or
                                             // under All inboxes how many there are.
                                             (false, n) if every || shown_email.is_empty() => {
-                                                format!("{n} accounts")
+                                                t!("sidebar-accounts", n = n).to_string()
                                             }
                                             (false, _) => shown_email.clone(),
                                         },
@@ -2156,11 +2248,20 @@ pub(super) fn nav_in(
         .child(
             div()
                 .flex_1()
+                .min_w(dp(0.))
                 .flex()
                 .items_center()
                 .gap(dp(4.))
                 .text_color(if selected { t.text } else { t.text2 })
-                .child(label.to_string())
+                // A long name (some languages' "All inboxes") ends in … within the row.
+                .child(
+                    div()
+                        .min_w(dp(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(label.to_string()),
+                )
                 .children(after),
         )
         // The open one's icon and count in the accent, on its tint (the Figma kit's NavItem).

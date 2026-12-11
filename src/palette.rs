@@ -37,7 +37,7 @@ pub(super) enum PaletteRun {
 #[derive(Clone, Debug)]
 pub(super) struct PaletteRow {
     /// The heading of the group it starts (only the first row of a group has one).
-    pub head: Option<&'static str>,
+    pub head: Option<SharedString>,
     pub icon: &'static str,
     pub label: String,
     /// How much of the label is the path to it, drawn dimmed ("Clients/" of
@@ -149,9 +149,9 @@ fn ranked(rows: Vec<PaletteRow>, query: &str) -> Vec<PaletteRow> {
 }
 
 /// Puts `head` on the first of `rows`, and none on the others.
-fn headed(mut rows: Vec<PaletteRow>, head: &'static str) -> Vec<PaletteRow> {
+fn headed(mut rows: Vec<PaletteRow>, head: SharedString) -> Vec<PaletteRow> {
     for (index, row) in rows.iter_mut().enumerate() {
-        row.head = (index == 0).then_some(head);
+        row.head = (index == 0).then(|| head.clone());
     }
     rows
 }
@@ -217,11 +217,8 @@ impl Nimbra {
         self.palette_mode = mode;
         // How many are moving, now that the footer is the search panel's.
         let placeholder = match (mode, self.targets().len()) {
-            (PaletteMode::Commands, _) => {
-                "Type a command, a mailbox or words to search".to_string()
-            }
-            (PaletteMode::Move, 0 | 1) => "Folder or label".to_string(),
-            (PaletteMode::Move, n) => format!("Folder or label for {n} conversations"),
+            (PaletteMode::Commands, _) => t!("palette-placeholder"),
+            (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
         };
         self.palette_input.update(cx, |input, cx| {
             input.set(String::new(), 0, cx);
@@ -291,10 +288,10 @@ impl Nimbra {
             .filter(|(id, _, _)| !(folders && *id == "label"))
             .filter_map(|&(id, icon, conversation)| {
                 let (name, run) = match id {
-                    "move-to" => ("Move to…", PaletteRun::MoveMode),
-                    "label" => ("Label…", PaletteRun::Labels),
-                    "snooze" => ("Snooze…", PaletteRun::Command(id)),
-                    _ => (crate::shortcuts::find(id)?.name, PaletteRun::Command(id)),
+                    "move-to" => (t!("palette-move-to"), PaletteRun::MoveMode),
+                    "label" => (t!("palette-label"), PaletteRun::Labels),
+                    "snooze" => (t!("palette-snooze"), PaletteRun::Command(id)),
+                    _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = if id == "label" {
                     SharedString::default()
@@ -308,10 +305,16 @@ impl Nimbra {
         let mut go = Vec::new();
         for sidebar_row in self.sidebar_now().rows() {
             let (icon, label, hint) = match &sidebar_row {
-                SidebarRow::AllInboxes => ("inbox", "All inboxes".to_string(), String::new()),
-                SidebarRow::Account(id) => {
-                    ("users", self.account_address(id), "Account".to_string())
-                }
+                SidebarRow::AllInboxes => (
+                    "inbox",
+                    t!("palette-all-inboxes").to_string(),
+                    String::new(),
+                ),
+                SidebarRow::Account(id) => (
+                    "users",
+                    self.account_address(id),
+                    t!("palette-account").to_string(),
+                ),
                 SidebarRow::Mailbox(view) => {
                     let title = self.title(*view).to_string();
                     let hint = match view.base() {
@@ -344,21 +347,21 @@ impl Nimbra {
         let words = query.trim();
         let mut rows = Vec::new();
         if words.is_empty() {
-            rows.extend(headed(strip(this), "This conversation"));
-            rows.extend(headed(strip(app), "Commands"));
-            rows.extend(headed(go, "Go to"));
+            rows.extend(headed(strip(this), t!("palette-head-conversation")));
+            rows.extend(headed(strip(app), t!("palette-head-commands")));
+            rows.extend(headed(go, t!("palette-head-go-to")));
         } else {
             let mut commands: Vec<PaletteRow> = strip(this);
             commands.extend(strip(app));
-            rows.extend(headed(ranked(commands, words), "Commands"));
-            rows.extend(headed(ranked(go, words), "Go to"));
+            rows.extend(headed(ranked(commands, words), t!("palette-head-commands")));
+            rows.extend(headed(ranked(go, words), t!("palette-head-go-to")));
             let search = row(
                 "search",
-                format!("Search mail for “{words}”"),
+                t!("palette-search-mail", words = words).to_string(),
                 SharedString::default(),
                 PaletteRun::Search(words.to_string()),
             );
-            rows.extend(headed(vec![search], "Mail"));
+            rows.extend(headed(vec![search], t!("palette-head-mail")));
         }
         rows
     }
@@ -377,8 +380,8 @@ impl Nimbra {
             .unwrap_or_default();
         let place = |target: MoveTarget| -> Option<PaletteRow> {
             let (icon, label) = match &target {
-                MoveTarget::Inbox => ("inbox", "Inbox".to_string()),
-                MoveTarget::Spam => ("ban", "Spam".to_string()),
+                MoveTarget::Inbox => ("inbox", t!("palette-inbox").to_string()),
+                MoveTarget::Spam => ("ban", t!("palette-spam").to_string()),
                 MoveTarget::Label(id) => {
                     let label = labels.iter().find(|l| &l.id == id)?;
                     ("folder", label.name.clone())
@@ -423,12 +426,12 @@ impl Nimbra {
                     row
                 })
                 .collect();
-            rows.extend(headed(recent, "Recent"));
+            rows.extend(headed(recent, t!("palette-head-recent")));
             let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             let head = if address.is_empty() {
-                "Move to"
+                t!("palette-head-move-to")
             } else {
-                "Everywhere"
+                t!("palette-head-everywhere")
             };
             let mut all = headed(all, head);
             if let Some(first) = all.first_mut()
@@ -439,7 +442,7 @@ impl Nimbra {
             rows.extend(all);
         } else {
             let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
-            rows.extend(headed(ranked(all, words), "Move to"));
+            rows.extend(headed(ranked(all, words), t!("palette-head-move-to")));
         }
         if let Some(account) = account.filter(|_| !self.is_demo()) {
             let folders = self.has_folders(&account);
@@ -447,9 +450,9 @@ impl Nimbra {
                 head: None,
                 icon: if folders { "folder" } else { "tag" },
                 label: if folders {
-                    "New folder…".into()
+                    t!("palette-new-folder").to_string()
                 } else {
-                    "New label…".into()
+                    t!("palette-new-label").to_string()
                 },
                 path: 0,
                 lit: Vec::new(),
@@ -547,7 +550,7 @@ impl Nimbra {
                     .collect();
                 let highlights = split_path(row.path, lit, path_color);
                 let label = StyledText::new(row.label.clone()).with_highlights(highlights);
-                let head = row.head.map(|h| {
+                let head = row.head.as_ref().map(|h| {
                     div()
                         .pl(dp(12.))
                         // The first heading sits on the list's own space; the others keep
@@ -606,10 +609,10 @@ impl Nimbra {
         let hint = |keys: &[&str], label: &str| super::finder::panel_hint(t, keys, label);
         let moving = self.palette_mode == PaletteMode::Move;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
-            Some(PaletteRun::Move(_)) => "Move",
-            Some(PaletteRun::Go(_)) => "Open",
-            Some(PaletteRun::Search(_)) => "Search",
-            _ => "Run",
+            Some(PaletteRun::Move(_)) => t!("palette-enter-move"),
+            Some(PaletteRun::Go(_)) => t!("palette-enter-open"),
+            Some(PaletteRun::Search(_)) => t!("palette-enter-search"),
+            _ => t!("palette-enter-run"),
         };
 
         div()
@@ -656,7 +659,7 @@ impl Nimbra {
                                         })
                                         .text_color(t.violet)
                                         .font_weight(FontWeight::MEDIUM)
-                                        .child("Move to"),
+                                        .child(t!("palette-move-to-badge")),
                                 )
                             })
                             .child(
@@ -679,9 +682,9 @@ impl Nimbra {
                             .when(empty, |d| {
                                 d.child(div().px(dp(10.)).py(dp(12.)).text_color(t.text3).child(
                                     if moving && self.palette_input.read(cx).text().is_empty() {
-                                        "Nowhere to move this to yet."
+                                        t!("palette-nowhere")
                                     } else {
-                                        "No matches"
+                                        t!("palette-no-matches")
                                     },
                                 ))
                             })
@@ -689,10 +692,12 @@ impl Nimbra {
                     )
                     .child(
                         super::finder::panel_footer(t)
-                            .child(hint(&["↑", "↓"], "Navigate"))
-                            .child(hint(&["↵"], enter))
-                            .when(moving, |d| d.child(hint(&["⌫"], "Commands")))
-                            .child(hint(&["esc"], "Close"))
+                            .child(hint(&["↑", "↓"], &t!("palette-hint-navigate")))
+                            .child(hint(&["↵"], &enter))
+                            .when(moving, |d| {
+                                d.child(hint(&["⌫"], &t!("palette-hint-commands")))
+                            })
+                            .child(hint(&["esc"], &t!("palette-hint-close")))
                             .child(div().flex_1())
                             .child(super::finder::panel_brand(t)),
                     ),

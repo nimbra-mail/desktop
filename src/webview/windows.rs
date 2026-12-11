@@ -102,8 +102,12 @@ fn serve(served: &Served, path: &str) -> Response<Cow<'static, [u8]>> {
 }
 
 /// What the view shows when an email cannot be loaded at all.
-const TOO_LARGE: &str =
-    "<p style=\"margin:16px 0;opacity:.6\">This message is too large to show here.</p>";
+fn too_large() -> String {
+    format!(
+        "<p style=\"margin:16px 0;opacity:.6\">{}</p>",
+        crate::print::esc(&t!("reading-too-large"))
+    )
+}
 
 /// Nimbra's script in every page, before the mail: up and down scrolling goes to the app
 /// (the email is as tall as its page, so it has nothing to scroll), sideways scrolling stays
@@ -318,7 +322,7 @@ impl HtmlView {
                 log::warn!("an email of {} bytes could not be shown", html.len());
                 self.view
                     .load_html(&document_with(
-                        TOO_LARGE,
+                        &too_large(),
                         false,
                         &head(&self.mark, self.darkened.get()),
                     ))

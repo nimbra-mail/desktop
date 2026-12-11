@@ -95,7 +95,14 @@ impl ShortcutsSheet {
         let widths: Vec<f32> = SHORTCUT_TABS
             .iter()
             .map(|(name, _)| {
-                (text_width(name, 13., crate::theme::SANS, cx) + 2. * TAB_PAD + 2.).ceil()
+                (text_width(
+                    &crate::i18n::lookup(name, None),
+                    13.,
+                    crate::theme::SANS,
+                    cx,
+                ) + 2. * TAB_PAD
+                    + 2.)
+                    .ceil()
             })
             .collect();
         let spot = |tab: usize| {
@@ -154,7 +161,7 @@ impl ShortcutsSheet {
                     .cursor_pointer()
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if i == self.tab { t.text } else { t.text3 })
-                    .child(name.to_string())
+                    .child(crate::i18n::lookup(name, None))
                     .on_click(cx.listener(move |this, _, _, cx| this.show_tab(i, cx)))
             }))
     }
@@ -164,10 +171,10 @@ impl ShortcutsSheet {
     fn table(&self, t: &Theme) -> gpui::AnyElement {
         let rows = SHORTCUT_TABS[self.tab].1;
         let (to_h, from_h) = (table_height(self.tab), table_height(self.from_tab));
-        let cell_head = |label: &str| {
+        let cell_head = |label: SharedString| {
             div()
                 .flex_1()
-                .child(mono(label.to_string(), t.text3).text_size(dp(10.5)))
+                .child(mono(label, t.text3).text_size(dp(10.5)))
         };
         let table = div()
             .flex()
@@ -187,8 +194,8 @@ impl ShortcutsSheet {
                     // GPUI clips to a rectangle, not the table's rounded corners: the band
                     // rounds its own, inside the border (12 less its 1).
                     .rounded_t(dp(11.))
-                    .child(cell_head("KEY"))
-                    .child(cell_head("ACTION")),
+                    .child(cell_head(t!("shortcuts-sheet-key")))
+                    .child(cell_head(t!("shortcuts-sheet-action"))),
             )
             .children(rows.iter().map(|(caps, action)| {
                 div()
@@ -204,7 +211,12 @@ impl ShortcutsSheet {
                             Piece::Word(word) => meta(word, t.text3),
                         }),
                     ))
-                    .child(div().flex_1().text_color(t.text2).child(action.to_string()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(t.text2)
+                            .child(crate::i18n::lookup(action, None)),
+                    )
             }));
         if self.switching() {
             table
@@ -248,7 +260,7 @@ impl Render for ShortcutsSheet {
                     .flex()
                     .flex_col()
                     .gap(dp(6.))
-                    .child(serif("One key for everything.", 34., t.text))
+                    .child(serif(&t!("shortcuts-sheet-title"), 34., t.text))
                     .child(
                         div()
                             .flex()
@@ -259,11 +271,11 @@ impl Render for ShortcutsSheet {
                             .map(|d| {
                                 let key = crate::shortcuts::label("shortcuts");
                                 if key.is_empty() {
-                                    d.child("Open this window from Help › Keyboard Shortcuts.")
+                                    d.child(t!("shortcuts-sheet-open-from-help"))
                                 } else {
-                                    d.child("Press")
+                                    d.child(t!("shortcuts-sheet-press-before"))
                                         .child(kbd(&t, &key))
-                                        .child("anytime to open this window.")
+                                        .child(t!("shortcuts-sheet-press-after"))
                                 }
                             }),
                     ),
@@ -299,7 +311,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     is_resizable: false,
                     ..crate::ui::app_window(
-                        "Keyboard Shortcuts",
+                        t!("shortcuts-sheet-window"),
                         gpui::WindowBounds::Windowed(bounds),
                         display_id,
                         16.,

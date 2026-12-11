@@ -312,39 +312,57 @@ pub fn show_while_active() {
             return;
         };
         // SAFETY: main thread; the delegate is created once and deliberately never freed,
-        // because the notification center only keeps a weak reference to it. The actions,
-        // category and set are autoreleased and retained by the center.
+        // because the notification center only keeps a weak reference to it.
         unsafe {
             let delegate: *mut Object = msg_send![class, new];
             let center = center();
             let _: () = msg_send![center, setDelegate: delegate];
-            // No options: the action runs without bringing Nimbra forward.
-            let action = |id: &str, title: &str| -> *mut Object {
-                msg_send![class!(UNNotificationAction),
-                    actionWithIdentifier: ns_string(id) title: ns_string(title) options: 0usize]
-            };
-            let actions = [
-                action(ARCHIVE, "Archive"),
-                action(MARK_READ, "Mark as Read"),
-            ];
-            if actions.iter().any(|a| a.is_null()) {
-                return;
-            }
-            let actions: *mut Object = msg_send![class!(NSArray),
-                arrayWithObjects: actions.as_ptr() count: actions.len()];
-            let intents: *mut Object = msg_send![class!(NSArray), array];
-            let category: *mut Object = msg_send![class!(UNNotificationCategory),
-                categoryWithIdentifier: ns_string(CATEGORY)
-                               actions: actions
-                     intentIdentifiers: intents
-                               options: 0usize];
-            if category.is_null() {
-                return;
-            }
-            let categories: *mut Object = msg_send![class!(NSSet), setWithObject: category];
-            let _: () = msg_send![center, setNotificationCategories: categories];
         }
+        set_buttons();
     });
+}
+
+/// Gives a mail notification its Archive and Mark as Read buttons, in the language shown;
+/// again after the language changes, so the next notification's buttons follow it.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+pub fn set_buttons() {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+
+    if !available() {
+        return;
+    }
+    // SAFETY: main thread. The actions, category and set are autoreleased and retained by
+    // the center, which replaces the categories it had.
+    unsafe {
+        let center = center();
+        // No options: the action runs without bringing Nimbra forward.
+        let action = |id: &str, title: &str| -> *mut Object {
+            msg_send![class!(UNNotificationAction),
+                actionWithIdentifier: ns_string(id) title: ns_string(title) options: 0usize]
+        };
+        let actions = [
+            action(ARCHIVE, &t!("system-notification-archive")),
+            action(MARK_READ, &t!("system-notification-mark-read")),
+        ];
+        if actions.iter().any(|a| a.is_null()) {
+            return;
+        }
+        let actions: *mut Object = msg_send![class!(NSArray),
+            arrayWithObjects: actions.as_ptr() count: actions.len()];
+        let intents: *mut Object = msg_send![class!(NSArray), array];
+        let category: *mut Object = msg_send![class!(UNNotificationCategory),
+            categoryWithIdentifier: ns_string(CATEGORY)
+                           actions: actions
+                 intentIdentifiers: intents
+                           options: 0usize];
+        if category.is_null() {
+            return;
+        }
+        let categories: *mut Object = msg_send![class!(NSSet), setWithObject: category];
+        let _: () = msg_send![center, setNotificationCategories: categories];
+    }
 }
 
 /// Asks the user, once, for permission to show notifications. macOS remembers the answer.

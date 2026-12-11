@@ -93,6 +93,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Nimbra</string>
   <key>CFBundleDisplayName</key><string>Nimbra</string>
+  <!-- The languages Nimbra speaks (locales/), so macOS's own panels (open, save, the
+       permission prompts) are in the user's language when it is one of them. -->
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array><string>en</string><string>de</string><string>fr</string><string>es</string><string>it</string><string>pt-BR</string><string>pt-PT</string><string>sq</string></array>
   <key>CFBundleIdentifier</key><string>com.riangle.nimbra</string>
   <key>CFBundleExecutable</key><string>nimbra</string>
   <key>CFBundlePackageType</key><string>APPL</string>

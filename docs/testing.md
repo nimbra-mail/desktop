@@ -5,7 +5,8 @@ cargo test
 ```
 
 runs every unit test. They use sample data and `example.com` addresses, and never touch the network or a real
-mailbox.
+mailbox. `i18n::tests` checks every language against English (`locales/`): the same messages and `{ $variables }`,
+each drawn without an error on macOS, Windows and Linux, and every `t!` key in the code present in English.
 
 ## Live tests
 

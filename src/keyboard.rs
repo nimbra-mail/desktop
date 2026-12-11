@@ -453,6 +453,8 @@ pub fn extend(open: usize, end: usize, delta: isize, len: usize) -> (usize, Vec<
 pub enum Cap {
     Key(&'static str),
     Word(&'static str),
+    /// A word between caps that is translated: its message's key.
+    Text(&'static str),
     /// The action's keys, by its id.
     Action(&'static str),
     /// The Go to shortcuts (G, then a letter), together.
@@ -505,10 +507,11 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
         match cap {
             Cap::Key(key) => out.push(Piece::Key(key.to_string())),
             Cap::Word(word) => out.push(Piece::Word(word.to_string())),
+            Cap::Text(key) => out.push(Piece::Word(crate::i18n::lookup(key, None).to_string())),
             Cap::Action(id) => {
                 let shown = compact(&keys(id));
                 if shown.is_empty() {
-                    out.push(Piece::Word("no key".into()));
+                    out.push(Piece::Word(t!("keyboard-no-key").to_string()));
                 }
                 out.extend(shown.into_iter().map(Piece::Key));
             }
@@ -530,10 +533,12 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
                 match shared {
                     Some(lead) if firsts.len() == GO_TO.len() => {
                         out.push(Piece::Key(glyph(lead)));
-                        out.push(Piece::Word("then".into()));
+                        out.push(Piece::Word(t!("keyboard-then").to_string()));
                         out.extend(steps.iter().map(|s| Piece::Key(glyph(s[1]))));
                     }
-                    _ if firsts.is_empty() => out.push(Piece::Word("no key".into())),
+                    _ if firsts.is_empty() => {
+                        out.push(Piece::Word(t!("keyboard-no-key").to_string()))
+                    }
                     _ => out.extend(firsts.iter().map(|key| Piece::Key(glyph(key)))),
                 }
             }
@@ -543,104 +548,93 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
 }
 
 /// Triage's last row: the thread's menu, which is the mouse's, not a key.
-const RIGHT_CLICK: Cap = w("Right-click");
+const RIGHT_CLICK: Cap = Cap::Text("keyboard-right-click");
 
-/// The shortcuts sheet (?), one tab each.
+/// The shortcuts sheet (?), one tab each. Tab names and what the rows do are message keys,
+/// drawn with `i18n::lookup`.
 pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
     (
-        "Move",
+        "keyboard-tab-move",
         &[
-            (&[a("next"), w("/"), a("prev")], "Next / previous thread"),
-            (&[a("focus-sidebar")], "Move to the sidebar"),
-            (&[a("first"), w("/"), a("last")], "First / last thread"),
-            (&[a("pick-thread")], "Pick the open thread"),
-            (&[a("pick-up"), w("/"), a("pick-down")], "Pick more threads"),
-            (&[a("open-in-window")], "Open in its own window"),
-            (&[a("page-down"), w("/"), a("page-up")], "Page down / up"),
-            (&[Cap::GoTo], "Go to a mailbox"),
-            (&[k("⌘1"), w("…"), k("⌘9")], "Switch account"),
-            (&[a("back"), w("/"), a("forward")], "Back / forward"),
+            (&[a("next"), w("/"), a("prev")], "keyboard-next-thread"),
+            (&[a("focus-sidebar")], "keyboard-sidebar"),
+            (&[a("first"), w("/"), a("last")], "keyboard-first-thread"),
+            (&[a("pick-thread")], "keyboard-pick-thread"),
+            (
+                &[a("pick-up"), w("/"), a("pick-down")],
+                "keyboard-pick-more",
+            ),
+            (&[a("open-in-window")], "keyboard-open-window"),
+            (&[a("page-down"), w("/"), a("page-up")], "keyboard-page"),
+            (&[Cap::GoTo], "keyboard-go-to"),
+            (&[k("⌘1"), w("…"), k("⌘9")], "keyboard-switch-account"),
+            (&[a("back"), w("/"), a("forward")], "keyboard-back-forward"),
         ],
     ),
     (
-        "Triage",
+        "keyboard-tab-triage",
         &[
-            (&[a("mark-done")], "Mark done"),
-            (&[a("snooze")], "Snooze"),
-            (&[a("move-to")], "Move to a folder or label"),
+            (&[a("mark-done")], "keyboard-mark-done"),
+            (&[a("snooze")], "keyboard-snooze"),
+            (&[a("move-to")], "keyboard-move-to"),
             (
                 &[a("toggle-star"), w("/"), a("mark-unread")],
-                "Star / mark unread",
+                "keyboard-star",
             ),
-            (&[a("trash")], "Move to trash"),
-            (&[a("undo")], "Undo"),
-            (&[a("select-all")], "Select all"),
+            (&[a("trash")], "keyboard-trash"),
+            (&[a("undo")], "keyboard-undo"),
+            (&[a("select-all")], "keyboard-select-all"),
             (
                 &[a("focus-search"), w("/"), a("command-palette")],
-                "Search / command palette",
+                "keyboard-search",
             ),
-            (&[a("toggle-original")], "Original formatting or reader"),
-            (&[RIGHT_CLICK], "More actions"),
+            (&[a("toggle-original")], "keyboard-original"),
+            (&[RIGHT_CLICK], "keyboard-more-actions"),
         ],
     ),
     (
-        "Write",
+        "keyboard-tab-write",
         &[
-            (&[a("compose")], "New message"),
-            (&[a("reply"), w("/"), a("reply-all")], "Reply / reply all"),
-            (&[a("forward-message")], "Forward"),
-            (&[a("undo")], "Undo send"),
-            (&[a("send-scheduled-now")], "Send a scheduled message now"),
+            (&[a("compose")], "keyboard-new-message"),
+            (&[a("reply"), w("/"), a("reply-all")], "keyboard-reply"),
+            (&[a("forward-message")], "keyboard-forward"),
+            (&[a("undo")], "keyboard-undo-send"),
+            (&[a("send-scheduled-now")], "keyboard-send-scheduled"),
         ],
     ),
     (
-        "Compose",
+        "keyboard-tab-compose",
         &[
-            (&[a("send")], "Send"),
-            (&[a("send-later")], "Send later"),
-            (&[a("save-draft")], "Save draft"),
-            (&[a("attach-files")], "Attach files"),
-            (&[k("⇥"), w("/"), k("⇧⇥")], "Next / previous field"),
-            (&[a("full-compose")], "Full-page composer"),
-            (
-                &[a("bold"), a("italic"), a("underline")],
-                "Bold, italic, underline",
-            ),
-            (&[a("link")], "Add a link"),
-            (&[a("paste-plain")], "Paste without formatting"),
+            (&[a("send")], "keyboard-send"),
+            (&[a("send-later")], "keyboard-send-later"),
+            (&[a("save-draft")], "keyboard-save-draft"),
+            (&[a("attach-files")], "keyboard-attach"),
+            (&[k("⇥"), w("/"), k("⇧⇥")], "keyboard-next-field"),
+            (&[a("full-compose")], "keyboard-full-compose"),
+            (&[a("bold"), a("italic"), a("underline")], "keyboard-format"),
+            (&[a("link")], "keyboard-link"),
+            (&[a("paste-plain")], "keyboard-paste-plain"),
         ],
     ),
     (
-        "Window",
+        "keyboard-tab-window",
         &[
-            (&[a("toggle-sidebar")], "Show or hide the sidebar"),
-            (&[a("toggle-list")], "Show or hide the message list"),
-            (&[a("reload")], "Check for mail"),
-            (&[a("toggle-theme")], "Light or dark"),
-            (
-                &[a("print"), w("/"), a("print-message")],
-                "Print the conversation / message",
-            ),
+            (&[a("toggle-sidebar")], "keyboard-toggle-sidebar"),
+            (&[a("toggle-list")], "keyboard-toggle-list"),
+            (&[a("reload")], "keyboard-reload"),
+            (&[a("toggle-theme")], "keyboard-theme"),
+            (&[a("print"), w("/"), a("print-message")], "keyboard-print"),
             (
                 &[k("⌘+"), w("/"), k("⌘−"), w("/"), k("⌘0")],
-                "Emails' text size (add ⌥ to zoom everything)",
+                "keyboard-zoom",
             ),
-            (
-                &[a("full-view"), w("/"), k("esc")],
-                "Read in full view / back to the list",
-            ),
+            (&[a("full-view"), w("/"), k("esc")], "keyboard-full-view"),
             (
                 &[a("settings"), w("/"), a("shortcuts")],
-                "Settings / these shortcuts",
+                "keyboard-settings",
             ),
-            (
-                &[a("close-window"), w("/"), k("⌘Q")],
-                "Close the window / quit",
-            ),
-            (
-                &[a("minimise"), w("/"), a("hide-app")],
-                "Minimise / hide Nimbra",
-            ),
+            (&[a("close-window"), w("/"), k("⌘Q")], "keyboard-close"),
+            (&[a("minimise"), w("/"), a("hide-app")], "keyboard-minimise"),
         ],
     ),
 ];
@@ -1024,7 +1018,16 @@ mod tests {
     #[test]
     fn every_tab_has_rows_and_each_row_a_key() {
         let names: Vec<&str> = SHORTCUT_TABS.iter().map(|(name, _)| *name).collect();
-        assert_eq!(names, ["Move", "Triage", "Write", "Compose", "Window"]);
+        assert_eq!(
+            names,
+            [
+                "keyboard-tab-move",
+                "keyboard-tab-triage",
+                "keyboard-tab-write",
+                "keyboard-tab-compose",
+                "keyboard-tab-window"
+            ]
+        );
         for (name, rows) in SHORTCUT_TABS {
             assert!(!rows.is_empty(), "{name}");
             // The window is as tall as the tallest tab: ten rows at most.

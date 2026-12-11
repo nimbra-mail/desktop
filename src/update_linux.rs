@@ -99,7 +99,7 @@ pub fn install(version: &str, reporter: &Reporter) -> Result<()> {
 
 fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
     if bundle().is_none() {
-        bail!("only the .deb’s Nimbra can install updates");
+        bail!("{}", t!("system-update-error-not-deb"));
     }
     let progress = |done: u32| {
         report(
@@ -114,7 +114,7 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
         )
     };
     progress(0);
-    let bus = Connection::system().context("reaching the system")?;
+    let bus = Connection::system().with_context(|| t!("system-update-error-reaching-system"))?;
     // The package lists, so the new version is known.
     run(&bus, "RefreshCache", &(false,), |_, _| {}, |_| {})?;
     // The update for Nimbra: the version asked for, from the package source.
@@ -131,7 +131,10 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
         |_| {},
     )?;
     let Some(id) = found else {
-        bail!("Nimbra {version} isn’t in the package source yet. Try again in a few minutes");
+        bail!(
+            "{}",
+            t!("system-update-error-not-in-source", version = version)
+        );
     };
     run(
         &bus,
@@ -141,7 +144,10 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
         progress,
     )?;
     if installed_version().as_deref() != Some(version) {
-        bail!("the system did not install Nimbra {version}");
+        bail!(
+            "{}",
+            t!("system-update-error-not-installed", version = version)
+        );
     }
     report(
         reporter,
@@ -173,26 +179,32 @@ where
     B: serde::Serialize + zbus::zvariant::DynamicType,
 {
     let packagekit = Proxy::new(bus, PACKAGEKIT, "/org/freedesktop/PackageKit", PACKAGEKIT)
-        .context("reaching PackageKit")?;
+        .with_context(|| t!("system-update-error-reaching-packagekit"))?;
     let path: OwnedObjectPath = packagekit.call("CreateTransaction", &()).map_err(|error| {
-        anyhow!("PackageKit isn’t available ({error}). Update Nimbra from Software Updater")
+        anyhow!(
+            "{}",
+            t!(
+                "system-update-error-no-packagekit",
+                error = error.to_string()
+            )
+        )
     })?;
     let transaction = Proxy::new(bus, PACKAGEKIT, path.into_inner(), TRANSACTION)
-        .context("reaching PackageKit")?;
+        .with_context(|| t!("system-update-error-reaching-packagekit"))?;
     let mut hints = vec!["interactive=true".to_string()];
     if let Ok(locale) = std::env::var("LANG") {
         hints.push(format!("locale={locale}"));
     }
     transaction
         .call::<_, _, ()>("SetHints", &(hints,))
-        .context("asking PackageKit")?;
+        .with_context(|| t!("system-update-error-asking-packagekit"))?;
     // Listened to before the call, so no signal is missed.
     let signals = transaction
         .receive_all_signals()
-        .context("listening to PackageKit")?;
+        .with_context(|| t!("system-update-error-listening-packagekit"))?;
     transaction
         .call::<_, _, ()>(method, body)
-        .with_context(|| format!("asking PackageKit to {method}"))?;
+        .with_context(|| t!("system-update-error-asking-packagekit-to", method = method))?;
     let mut error: Option<String> = None;
     for message in signals {
         let header = message.header();
@@ -221,20 +233,20 @@ where
                 let (exit, _) = message
                     .body()
                     .deserialize::<(u32, u32)>()
-                    .context("reading PackageKit")?;
+                    .with_context(|| t!("system-update-error-reading-packagekit"))?;
                 if exit == EXIT_SUCCESS {
                     return Ok(());
                 }
-                return Err(anyhow!(
-                    error.unwrap_or_else(|| "the system did not finish the update".into())
-                ));
+                return Err(anyhow!(error.unwrap_or_else(|| {
+                    t!("system-update-error-unfinished").to_string()
+                })));
             }
             "Destroy" => break,
             _ => {}
         }
     }
     Err(anyhow!(error.unwrap_or_else(|| {
-        "PackageKit stopped before the update was done".into()
+        t!("system-update-error-packagekit-stopped").to_string()
     })))
 }
 

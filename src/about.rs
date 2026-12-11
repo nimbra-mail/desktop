@@ -9,17 +9,14 @@ const LICENSE: &str = "https://github.com/nimbra-mail/desktop/blob/main/LICENSE"
 const CHANGELOG: &str = "https://github.com/nimbra-mail/desktop/blob/main/CHANGELOG.md";
 
 /// The paragraph under the version, and the links after it (label, address).
-fn credits() -> (String, Vec<(&'static str, &'static str)>) {
-    let text = "© 2026 Luan Gjokaj. Nimbra is free software under the MIT License, with \
-                ABSOLUTELY NO WARRANTY. Its source is at the link below. It's built on GPUI and \
-                other open-source libraries, each under its own license."
-        .to_string();
+fn credits() -> (String, Vec<(gpui::SharedString, &'static str)>) {
+    let text = t!("system-about-credits").to_string();
     (
         text,
         vec![
-            ("Source code", SOURCE),
-            ("License", LICENSE),
-            ("Changelog", CHANGELOG),
+            (t!("system-about-source-code"), SOURCE),
+            (t!("system-about-license"), LICENSE),
+            (t!("system-about-changelog"), CHANGELOG),
         ],
     )
 }

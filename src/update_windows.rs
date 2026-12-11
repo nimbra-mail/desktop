@@ -90,7 +90,7 @@ pub(super) fn fetch_and_unpack(
     reporter: &Reporter,
 ) -> Result<()> {
     if manifest.signature.is_empty() {
-        bail!("the update is not signed by Nimbra");
+        bail!("{}", t!("system-update-error-not-signed"));
     }
     let bytes = download(agent, manifest, reporter)?;
     if !signed_by_nimbra(
@@ -99,11 +99,13 @@ pub(super) fn fetch_and_unpack(
         &manifest.sha256,
         &manifest.signature,
     ) {
-        bail!("the update is not signed by Nimbra");
+        bail!("{}", t!("system-update-error-not-signed"));
     }
-    std::fs::write(work.join(INSTALLER), &bytes).context("saving the update")?;
+    std::fs::write(work.join(INSTALLER), &bytes)
+        .with_context(|| t!("system-update-error-saving"))?;
     // Last, so a half-saved update is never taken for a ready one.
-    std::fs::write(work.join(VERSION), &manifest.version).context("saving the update")?;
+    std::fs::write(work.join(VERSION), &manifest.version)
+        .with_context(|| t!("system-update-error-saving"))?;
     Ok(())
 }
 

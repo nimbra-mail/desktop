@@ -277,9 +277,10 @@ pub enum NoticeAction {
 }
 
 impl NoticeAction {
-    pub fn label(self) -> &'static str {
+    /// The button's word.
+    pub fn label(self) -> SharedString {
         match self {
-            NoticeAction::ViewScheduled => "View",
+            NoticeAction::ViewScheduled => t!("app-notice-view"),
         }
     }
 }
@@ -337,11 +338,73 @@ enum PhotoAnswer {
 const UNDO_DELAY: Duration = Duration::from_secs(6);
 /// The longest quitting waits for what is on its way to Gmail. That is on disk as well.
 const QUIT_WAIT: Duration = Duration::from_secs(30);
-const KEYCHAIN_REFUSED: &str = "Nimbra could not read your sign-in from the Keychain. Nothing was deleted and you are still signed in. Try again, and allow access if macOS asks.";
 const KEYCHAIN_WAIT: Duration = Duration::from_secs(8);
-const KEYCHAIN_WAITING: &str = "macOS may be asking for your password or for permission, perhaps behind another window. Nimbra carries on as soon as it has an answer.";
-const QUIT_WOULD_LOSE: &str = "Nimbra can’t keep your unsent mail: it can’t read its Keychain key. Quit again to quit and lose it.";
-const STORE_UNAVAILABLE: &str = "Nimbra could not open what it keeps on this Mac. Nothing was deleted. Allow Keychain access and reopen Nimbra.";
+
+// The same, in the language shown. The consts above stay for callers elsewhere until they
+// move to these.
+pub(crate) fn keychain_refused() -> SharedString {
+    t!("app-keychain-refused")
+}
+
+pub(crate) fn keychain_waiting() -> SharedString {
+    t!("app-keychain-waiting")
+}
+
+pub(crate) fn store_unavailable() -> SharedString {
+    t!("app-store-unavailable")
+}
+
+/// What an engine error says to people: the engine's own errors in the language shown, the
+/// rest (what a server said, anything else) as they are. Only an error whose own message
+/// is the one shown is put in other words, so what a server said on top of it stays.
+pub(crate) fn error_text(error: &anyhow::Error) -> String {
+    use nimbra_core::{gmail, microsoft, quota, settings, smtp};
+    fn own<T: std::fmt::Display + std::fmt::Debug + Send + Sync + 'static>(
+        error: &anyhow::Error,
+    ) -> Option<&T> {
+        error
+            .downcast_ref::<T>()
+            .filter(|own| own.to_string() == error.to_string())
+    }
+    let text = if own::<mail::MayHaveArrived>(error).is_some() {
+        t!("errors-may-have-arrived")
+    } else if let Some(needs) = own::<mail::NeedsAppPassword>(error) {
+        let provider = match needs.0 {
+            mail::AppPasswordProvider::Apple => "apple",
+            _ => "other",
+        };
+        t!(
+            "errors-needs-app-password",
+            provider = provider,
+            name = needs.0.name()
+        )
+    } else if own::<mail::Offline>(error).is_some() {
+        t!("errors-offline")
+    } else if own::<mail::SignedOut>(error).is_some() {
+        t!("errors-signed-out")
+    } else if own::<mail::RateLimited>(error).is_some() {
+        t!("errors-rate-limited")
+    } else if own::<mail::DraftGone>(error).is_some() {
+        t!("errors-draft-gone")
+    } else if own::<smtp::AuthFailed>(error).is_some() {
+        t!("errors-auth-failed")
+    } else if own::<gmail::NeedsFullAccess>(error).is_some() {
+        t!("errors-needs-full-access")
+    } else if own::<microsoft::NeedsConsent>(error).is_some() {
+        t!("errors-needs-consent")
+    } else if let Some(refused) = own::<settings::AliasRefused>(error) {
+        match refused {
+            settings::AliasRefused::NotAnAddress => t!("errors-alias-not-an-address"),
+            settings::AliasRefused::OwnAddress => t!("errors-alias-own-address"),
+            settings::AliasRefused::AlreadyThere => t!("errors-alias-already-there"),
+        }
+    } else if own::<quota::Held>(error).is_some() {
+        t!("errors-held")
+    } else {
+        return error.to_string();
+    };
+    text.to_string()
+}
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
 
@@ -1248,8 +1311,14 @@ impl Nimbra {
             Arc::new(pictures::Kept::default())
         };
         let zero = screen == "zero";
-        let search = cx
-            .new(|cx| TextInput::new(cx, "Search mail", Theme::dark().text3, Theme::dark().violet));
+        let search = cx.new(|cx| {
+            TextInput::new(
+                cx,
+                &t!("app-search-placeholder"),
+                Theme::dark().text3,
+                Theme::dark().violet,
+            )
+        });
         let search_events = cx.subscribe(&search, |this, _, event: &InputEvent, cx| match event {
             InputEvent::Enter => this.run_search(cx),
             // Down or Tab hands the keyboard back to the list.
@@ -1262,7 +1331,7 @@ impl Nimbra {
         let finder = cx.new(|cx| {
             TextInput::new(
                 cx,
-                "Search mail, people and subjects",
+                &t!("app-finder-placeholder"),
                 Theme::dark().text3,
                 Theme::dark().violet,
             )
@@ -1279,7 +1348,7 @@ impl Nimbra {
         let palette_input = cx.new(|cx| {
             TextInput::new(
                 cx,
-                "Type a command, a mailbox or words to search",
+                &t!("app-palette-placeholder"),
                 Theme::dark().text3,
                 Theme::dark().violet,
             )
@@ -1977,7 +2046,7 @@ impl Nimbra {
         // mail has no account, so the sheet opens without one).
         if screen == "edit-label" {
             let t = this.theme();
-            let input = cx.new(|cx| TextInput::new(cx, "Label name", t.faint, t.violet));
+            let input = cx.new(|cx| TextInput::new(cx, &t!("app-label-name"), t.faint, t.violet));
             input.update(cx, |input, cx| input.set("Travel".into(), usize::MAX, cx));
             this.label_sheet = LabelSheet::Edit("Label_4".into());
             this.label_color = Some("#4a86e8".into());
@@ -2130,39 +2199,39 @@ impl Nimbra {
 
     fn title(&self, view: View) -> SharedString {
         match view {
-            View::ALL_INBOXES => "All inboxes".into(),
+            View::ALL_INBOXES => t!("app-view-all-inboxes"),
             // Every account's: named as each account's is, a label by its shared name.
             View::Every(_) => match view.base() {
                 View::Label(index) => self
                     .every_labels
                     .get(index)
                     .map(|label| SharedString::from(label.name.clone()))
-                    .unwrap_or_else(|| "Label".into()),
+                    .unwrap_or_else(|| t!("app-view-label")),
                 base => self.title(base),
             },
-            View::Inbox if self.is_demo() => "Important".into(),
-            View::Inbox => "Inbox".into(),
-            View::Primary => "Primary".into(),
-            View::Updates => "Updates".into(),
-            View::Promotions => "Promotions".into(),
-            View::Social => "Social".into(),
-            View::Starred => "Starred".into(),
-            View::Snoozed => "Snoozed".into(),
-            View::Reminders => "Reminders".into(),
-            View::Scheduled => "Scheduled".into(),
-            View::Drafts => "Drafts".into(),
-            View::Sent => "Sent".into(),
-            View::Done => "Done".into(),
-            View::AllMail => "All Mail".into(),
-            View::Important => "Important".into(),
-            View::Spam => "Spam".into(),
-            View::Trash => "Trash".into(),
-            View::Search => "Search".into(),
+            View::Inbox if self.is_demo() => t!("app-view-important"),
+            View::Inbox => t!("app-view-inbox"),
+            View::Primary => t!("app-view-primary"),
+            View::Updates => t!("app-view-updates"),
+            View::Promotions => t!("app-view-promotions"),
+            View::Social => t!("app-view-social"),
+            View::Starred => t!("app-view-starred"),
+            View::Snoozed => t!("app-view-snoozed"),
+            View::Reminders => t!("app-view-reminders"),
+            View::Scheduled => t!("app-view-scheduled"),
+            View::Drafts => t!("app-view-drafts"),
+            View::Sent => t!("app-view-sent"),
+            View::Done => t!("app-view-done"),
+            View::AllMail => t!("app-view-all-mail"),
+            View::Important => t!("app-view-important"),
+            View::Spam => t!("app-view-spam"),
+            View::Trash => t!("app-view-trash"),
+            View::Search => t!("app-view-search"),
             View::Label(index) => self
                 .labels
                 .get(index)
                 .map(|label| SharedString::from(label.name.clone()))
-                .unwrap_or_else(|| "Label".into()),
+                .unwrap_or_else(|| t!("app-view-label")),
         }
     }
 
@@ -2199,73 +2268,55 @@ impl Nimbra {
 
     /// The yes-or-no sheet for permanent actions.
     fn confirm_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let (title, body, yes): (String, String, &str) = match &self.confirm {
+        let (title, body, yes): (SharedString, SharedString, SharedString) = match &self.confirm {
             Some(Ask::DeleteForever(ids)) => (
-                if ids.len() == 1 {
-                    "Delete forever?".into()
-                } else {
-                    format!("Delete {} forever?", ids.len())
-                },
-                "They are deleted from the server for good. This can’t be undone.".into(),
-                "Delete forever",
+                t!("app-delete-forever-title", n = ids.len()),
+                t!("app-delete-forever-body"),
+                t!("app-delete-forever"),
             ),
             Some(Ask::GrantFullAccess(_)) => (
-                "One more permission".into(),
-                "Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do."
-                    .into(),
-                "Continue in browser",
+                t!("app-full-access-title"),
+                t!("app-full-access-body"),
+                t!("app-full-access-continue"),
             ),
             Some(Ask::EmptyBin(bin, accounts)) => {
-                let name = bin_name(*bin);
+                let bin = match bin {
+                    mail::Bin::Spam => "spam",
+                    mail::Bin::Trash => "trash",
+                };
                 (
-                    format!("Empty {name}?"),
-                    if accounts.len() == 1 {
-                        format!(
-                            "Everything in {name} is deleted from the server for good. This can’t be undone."
-                        )
-                    } else {
-                        format!(
-                            "Everything in {name} is deleted from the server for good, in all {} accounts. This can’t be undone.",
-                            accounts.len()
-                        )
-                    },
-                    match bin {
-                        mail::Bin::Spam => "Empty Spam",
-                        mail::Bin::Trash => "Empty Trash",
-                    },
+                    t!("app-empty-bin-title", bin = bin),
+                    t!("app-empty-bin-body", bin = bin, n = accounts.len()),
+                    t!("app-empty-bin", bin = bin),
                 )
             }
             Some(Ask::DeleteLabel(_, name)) => (
-                format!("Delete “{}”?", short(name, 30)),
+                t!("app-delete-label-title", name = short(name, 30)),
                 if self.folders_hold_mail(&self.account_id) {
-                    "It is a folder on this account's server: it is deleted with the mail in it."
-                        .into()
+                    t!("app-delete-folder-body")
                 } else {
-                    "The label is removed from Gmail. The mail it was on stays where it is.".into()
+                    t!("app-delete-label-body")
                 },
                 if self.shows_folders() {
-                    "Delete folder"
+                    t!("app-delete-folder")
                 } else {
-                    "Delete label"
+                    t!("app-delete-label")
                 },
             ),
             Some(Ask::DeleteEveryLabel(name, accounts)) => (
-                format!("Delete “{}”?", short(name, 30)),
-                if accounts.len() == 1 {
-                    "It is removed from this account:".into()
-                } else {
-                    format!(
-                        "{} accounts have it. Pick the ones to remove it from:",
-                        accounts.len()
-                    )
-                },
+                t!("app-delete-label-title", name = short(name, 30)),
+                t!("app-delete-every-label-body", n = accounts.len()),
                 if self.shows_folders() {
-                    "Delete folder"
+                    t!("app-delete-folder")
                 } else {
-                    "Delete label"
+                    t!("app-delete-label")
                 },
             ),
-            None => (String::new(), String::new(), ""),
+            None => (
+                SharedString::default(),
+                SharedString::default(),
+                SharedString::default(),
+            ),
         };
         // As wide as its message on one line (with its padding and border), from 440 up to
         // 560; a longer message wraps rather than stretching the sheet across the window.
@@ -2326,7 +2377,7 @@ impl Nimbra {
                             .gap(dp(8.))
                             .pt(dp(6.))
                             .child(
-                                button(t, ButtonKind::Ghost, "Cancel", Some("esc"))
+                                button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
                                     .id("confirm-cancel")
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -2335,7 +2386,7 @@ impl Nimbra {
                                     })),
                             )
                             .child(
-                                button(t, ButtonKind::Secondary, yes, None)
+                                button(t, ButtonKind::Secondary, &yes, None)
                                     .id("confirm-yes")
                                     .press_soft()
                                     .text_color(t.rose)
@@ -2565,7 +2616,7 @@ impl Nimbra {
     }
 
     fn list_changed(&mut self, cx: &mut Context<Self>) {
-        self.notice = Some("The list changed meanwhile, so nothing was done.".into());
+        self.notice = Some(t!("app-list-changed"));
         cx.notify();
     }
 
@@ -2698,7 +2749,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
                     ..crate::ui::app_window(
-                        "Settings",
+                        t!("app-settings-window"),
                         gpui::WindowBounds::Windowed(bounds),
                         display_id,
                         16.,
@@ -2748,7 +2799,7 @@ impl Nimbra {
             // What lay under it (a server that hung up, a timeout): "offline" alone hides it.
             eprintln!("nimbra: {error:#}");
             if self.mails.is_empty() && !matches!(self.status, Status::Ready) {
-                self.status = Status::Failed(error.to_string().into());
+                self.status = Status::Failed(error_text(&error).into());
             }
             self.went_offline(cx);
             cx.notify();
@@ -2764,10 +2815,11 @@ impl Nimbra {
                 .accounts
                 .iter()
                 .find(|a| a.id == out.account)
-                .map_or("another account".to_string(), |a| a.email.clone());
-            self.notice = Some(
-                format!("The sign-in for {whose} expired. Switch to it to connect again.").into(),
-            );
+                .map(|a| a.email.clone());
+            self.notice = Some(match whose {
+                Some(whose) => t!("app-other-sign-in-expired", whose = whose),
+                None => t!("app-another-sign-in-expired"),
+            });
             cx.notify();
             return;
         }
@@ -2807,18 +2859,15 @@ impl Nimbra {
             self.palette = false;
             self.status = Status::SignedOut;
             self.notice = Some(if self.is_microsoft(&self.account_id) {
-                "Your Microsoft sign-in expired. Sign in again to continue.".into()
+                t!("app-microsoft-expired")
             } else if self.jmap_password(&self.account_id) {
-                "The server stopped taking this account’s password. Sign in again to continue."
-                    .into()
+                t!("app-password-refused")
             } else if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) {
-                "The server stopped taking this account’s API token. Sign in again to continue."
-                    .into()
+                t!("app-token-refused")
             } else if self.servers_of(&self.account_id).is_some() {
-                "The server stopped taking this account’s password. Sign in again to continue."
-                    .into()
+                t!("app-password-refused")
             } else {
-                "Your Google sign-in expired. Connect again to continue.".into()
+                t!("app-google-expired")
             });
         // A rate limit, or a server slow to answer, before anything loaded: keep loading,
         // and try again by itself.
@@ -2826,10 +2875,10 @@ impl Nimbra {
             return;
         // An error is no reason to hide a mailbox known to be empty.
         } else if self.mails.is_empty() && self.status != Status::Ready {
-            self.status = Status::Failed(error.to_string().into());
+            self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
         } else if !kept::is_busy(&error) {
-            self.notice = Some(error.to_string().into());
+            self.notice = Some(error_text(&error).into());
         }
         cx.notify();
     }
@@ -3267,97 +3316,75 @@ impl Nimbra {
         // No account yet, while Google's sign-in is closed to new accounts: Gmail comes in
         // with an app password (`add_account::GOOGLE_SIGN_IN_FOR_NEW`).
         let first_gmail = !add_account::GOOGLE_SIGN_IN_FOR_NEW && self.settings.accounts.is_empty();
-        let (title, message, action): (&str, SharedString, Option<&str>) = match &self.status {
-            Status::SignedOut if microsoft => (
-                "Sign in again",
-                "Microsoft ended this account’s sign-in. Nimbra opens Microsoft in your \
-                 browser to sign in again."
-                    .into(),
-                Some("Sign in"),
-            ),
-            Status::SigningIn if microsoft => (
-                "Waiting for Microsoft",
-                "Finish signing in in your browser, then come back here.".into(),
-                None,
-            ),
-            Status::SignedOut if gmail_password => (
-                "Sign in again",
-                "Google stopped taking this account’s app password. Sign in again with a new \
-                 one."
-                    .into(),
-                Some("Sign in"),
-            ),
-            Status::SignedOut if jmap_password => (
-                "Sign in again",
-                "The server stopped taking this account’s password. Sign in again, or use an \
-                 app password or API key if the server makes them."
-                    .into(),
-                Some("Sign in"),
-            ),
-            Status::SignedOut if jmap => (
-                "Sign in again",
-                "The server stopped taking this account’s API token. Sign in again with a new \
-                 one."
-                    .into(),
-                Some("Sign in"),
-            ),
-            Status::SignedOut if own_servers => (
-                "Sign in again",
-                "The mail server stopped taking this account’s password. Sign in again, or \
-                 use an app password if the account has two-step sign-in."
-                    .into(),
-                Some("Sign in"),
-            ),
-            Status::SignedOut if first_gmail => (
-                "Connect your inbox",
-                "Add Gmail with an app password from your Google Account, or any other \
-                 address. Your mail stays on this Mac, encrypted."
-                    .into(),
-                Some("Add Gmail"),
-            ),
-            Status::SignedOut => (
-                "Connect your inbox",
-                "Nimbra opens Google in your browser to sign in. It can read and archive \
-                 your mail, and send what you write. Deleting mail forever asks Google for \
-                 your permission first."
-                    .into(),
-                Some("Connect Gmail"),
-            ),
-            Status::SigningIn => (
-                "Waiting for Google",
-                "Finish signing in in your browser, then come back here.".into(),
-                None,
-            ),
-            Status::Failed(reason) => ("Something went wrong", reason.clone(), Some("Try again")),
-            _ if self.waiting_for_keychain() => (
-                if cfg!(target_os = "macos") {
-                    "Waiting for the Keychain"
-                } else if cfg!(target_os = "linux") {
-                    "Waiting for the keyring"
-                } else {
-                    "Waiting for Credential Manager"
-                },
-                crate::wording::local(KEYCHAIN_WAITING).into(),
-                None,
-            ),
-            _ => (
-                "Fetching your inbox",
-                self.busy_note()
-                    .unwrap_or("This takes a few seconds.")
-                    .into(),
-                None,
-            ),
-        };
+        let (title, message, action): (SharedString, SharedString, Option<SharedString>) =
+            match &self.status {
+                Status::SignedOut if microsoft => (
+                    t!("app-status-sign-in-again"),
+                    t!("app-status-microsoft-ended"),
+                    Some(t!("app-status-sign-in")),
+                ),
+                Status::SigningIn if microsoft => (
+                    t!("app-status-waiting-microsoft"),
+                    t!("app-status-finish-in-browser"),
+                    None,
+                ),
+                Status::SignedOut if gmail_password => (
+                    t!("app-status-sign-in-again"),
+                    t!("app-status-google-app-password"),
+                    Some(t!("app-status-sign-in")),
+                ),
+                Status::SignedOut if jmap_password => (
+                    t!("app-status-sign-in-again"),
+                    t!("app-status-jmap-password"),
+                    Some(t!("app-status-sign-in")),
+                ),
+                Status::SignedOut if jmap => (
+                    t!("app-status-sign-in-again"),
+                    t!("app-status-jmap-token"),
+                    Some(t!("app-status-sign-in")),
+                ),
+                Status::SignedOut if own_servers => (
+                    t!("app-status-sign-in-again"),
+                    t!("app-status-own-servers"),
+                    Some(t!("app-status-sign-in")),
+                ),
+                Status::SignedOut if first_gmail => (
+                    t!("app-status-connect"),
+                    t!("app-status-first-gmail"),
+                    Some(t!("app-status-add-gmail")),
+                ),
+                Status::SignedOut => (
+                    t!("app-status-connect"),
+                    t!("app-status-google"),
+                    Some(t!("app-status-connect-gmail")),
+                ),
+                Status::SigningIn => (
+                    t!("app-status-waiting-google"),
+                    t!("app-status-finish-in-browser"),
+                    None,
+                ),
+                Status::Failed(reason) => (
+                    t!("app-status-failed"),
+                    reason.clone(),
+                    Some(t!("app-status-try-again")),
+                ),
+                _ if self.waiting_for_keychain() => {
+                    (t!("app-status-waiting-secrets"), keychain_waiting(), None)
+                }
+                _ => (
+                    t!("app-status-fetching"),
+                    self.busy_note()
+                        .unwrap_or_else(|| t!("app-status-few-seconds")),
+                    None,
+                ),
+            };
         // The first thing a new user sees (signed out, no account yet): the icon, and the
         // screen coming in one part after another.
         let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
         // On it, the providers' cards (Add account's), in place of a button that opens them.
         let cards = welcome.then(|| self.welcome_choices(t, cx)).flatten();
         let message = if cards.is_some() {
-            crate::wording::local(
-                "Nimbra signs in with your provider. Your mail stays on this Mac, encrypted.",
-            )
-            .into()
+            t!("app-welcome-private")
         } else {
             message
         };
@@ -3384,7 +3411,7 @@ impl Nimbra {
                 .flex()
                 .gap(dp(8.))
                 .child(crate::ui::glow(
-                    button(t, ButtonKind::Primary, label, None)
+                    button(t, ButtonKind::Primary, &label, None)
                         .id("status-action")
                         .press_soft()
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -3402,12 +3429,17 @@ impl Nimbra {
                 // Signed out of Gmail (or never in): any other address works too.
                 .when(self.status == Status::SignedOut && !own_servers, |d| {
                     d.child(
-                        button(t, ButtonKind::Secondary, "Use another address", None)
-                            .id("status-other")
-                            .press_soft()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_account_sheet_for_address(cx)
-                            })),
+                        button(
+                            t,
+                            ButtonKind::Secondary,
+                            &t!("app-status-other-address"),
+                            None,
+                        )
+                        .id("status-other")
+                        .press_soft()
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.open_account_sheet_for_address(cx)),
+                        ),
                     )
                 })
                 .into_any_element()
@@ -3418,7 +3450,7 @@ impl Nimbra {
         let (dim, bright, accent) = (t.text3, t.text, t.violet);
         type OnClick = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
         let quiet_link =
-            |id: &'static str, lead: &'static str, label: &'static str, on_click: OnClick| {
+            |id: &'static str, lead: SharedString, label: SharedString, on_click: OnClick| {
                 div()
                     .pt(dp(4.))
                     .flex()
@@ -3442,14 +3474,14 @@ impl Nimbra {
             (first_gmail && self.config.is_some() && cards.is_none()).then(|| match self.status {
                 Status::SignedOut => quiet_link(
                     "status-google",
-                    "Signed in with Google before?",
-                    "Use Google sign-in",
+                    t!("app-google-before"),
+                    t!("app-use-google-sign-in"),
                     Box::new(cx.listener(|this, _, _, cx| this.sign_in(cx))),
                 ),
                 Status::SigningIn => quiet_link(
                     "status-app-password",
-                    "Stuck on Google’s page?",
-                    "Use an app password",
+                    t!("app-google-stuck"),
+                    t!("app-use-app-password"),
                     Box::new(cx.listener(|this, _, _, cx| {
                         this.status = Status::SignedOut;
                         this.open_account_sheet_for_gmail(cx);
@@ -3468,7 +3500,7 @@ impl Nimbra {
             .gap(dp(14.))
             .bg(t.surface)
             .children(icon)
-            .child(enter(1, serif(title, 56., t.text).into_any_element()))
+            .child(enter(1, serif(&title, 56., t.text).into_any_element()))
             .child(enter(
                 2,
                 div()

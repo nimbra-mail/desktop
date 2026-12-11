@@ -12,19 +12,18 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
-/// An icon to choose: its key (kept in `app-icon.json`), its name and its picture for the
-/// Dock (none for the default, the bundle's own), which Settings shows too.
+/// An icon to choose: its key (kept in `app-icon.json`, and naming its message
+/// `settings-app-icon-<key>`, its name in Settings) and its picture for the Dock (none for
+/// the default, the bundle's own), which Settings shows too.
 pub struct Choice {
     pub key: &'static str,
-    pub name: &'static str,
     png: Option<&'static [u8]>,
 }
 
 macro_rules! alternate {
-    ($key:literal, $name:literal) => {
+    ($key:literal) => {
         Choice {
             key: $key,
-            name: $name,
             png: Some(include_bytes!(concat!(
                 "../assets/app-icons/",
                 $key,
@@ -38,20 +37,19 @@ macro_rules! alternate {
 pub const CHOICES: [Choice; 12] = [
     Choice {
         key: DEFAULT,
-        name: "Nimbra",
         png: None,
     },
-    alternate!("daybreak", "Daybreak"),
-    alternate!("borealis", "Borealis"),
-    alternate!("ember", "Ember"),
-    alternate!("tide", "Tide"),
-    alternate!("graphite", "Graphite"),
-    alternate!("paper", "Paper"),
-    alternate!("full-moon", "Full Moon"),
-    alternate!("synthwave", "Synthwave"),
-    alternate!("sakura", "Sakura"),
-    alternate!("spectrum", "Spectrum"),
-    alternate!("luxe", "Luxe"),
+    alternate!("daybreak"),
+    alternate!("borealis"),
+    alternate!("ember"),
+    alternate!("tide"),
+    alternate!("graphite"),
+    alternate!("paper"),
+    alternate!("full-moon"),
+    alternate!("synthwave"),
+    alternate!("sakura"),
+    alternate!("spectrum"),
+    alternate!("luxe"),
 ];
 
 pub const DEFAULT: &str = "nimbra";
@@ -295,6 +293,14 @@ mod tests {
     }
 
     #[test]
+    fn every_icon_has_a_name_in_english() {
+        for choice in &CHOICES {
+            let key = format!("settings-app-icon-{}", choice.key);
+            assert_ne!(crate::i18n::lookup(&key, None).as_ref(), key);
+        }
+    }
+
+    #[test]
     fn thumbnails_are_made_at_the_pixels_they_are_drawn_at() {
         for source in CHOICES
             .iter()
@@ -312,6 +318,6 @@ mod tests {
     #[test]
     fn an_unknown_key_is_no_choice() {
         assert!(find("no-such-icon").is_none());
-        assert_eq!(find("full-moon").map(|c| c.name), Some("Full Moon"));
+        assert_eq!(find("full-moon").map(|c| c.key), Some("full-moon"));
     }
 }

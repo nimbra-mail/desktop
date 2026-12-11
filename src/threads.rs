@@ -86,7 +86,7 @@ impl Nimbra {
             }
             self.load_selected(cx);
         }
-        self.notice = Some(format!("Emptying {name}…").into());
+        self.notice = Some(t!("actions-emptying", name = &name));
         cx.notify();
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
@@ -108,31 +108,26 @@ impl Nimbra {
                 // What the server has now (or, after a failure, what is still there).
                 this.refresh(cx);
                 match result {
-                    Ok(0) => this.notice = Some(format!("{name} was already empty.").into()),
+                    Ok(0) => this.notice = Some(t!("actions-empty-already", name = &name)),
                     Ok(deleted) => {
-                        this.notice = Some(
-                            format!(
-                                "Deleted {deleted} message{} from {name} permanently.",
-                                if deleted == 1 { "" } else { "s" }
-                            )
-                            .into(),
-                        );
+                        this.notice = Some(t!("actions-emptied", n = deleted, name = &name));
                     }
                     Err((_, account, error)) => {
                         if !error.is::<gmail::NeedsFullAccess>() {
-                            this.fail(error.context(format!("{name} was not emptied")), cx);
+                            this.fail(
+                                error.context(t!("actions-empty-failed", name = &name).to_string()),
+                                cx,
+                            );
                         } else if account == this.account_id {
                             this.notice = None;
                             this.confirm = Some(Ask::GrantFullAccess(Granted::Empty(bin)));
                         } else {
                             let email = this.email_of(&account).unwrap_or_default();
-                            this.notice = Some(
-                                format!(
-                                    "To empty {name} in {email}, open that account and empty \
-                                     it there once."
-                                )
-                                .into(),
-                            );
+                            this.notice = Some(t!(
+                                "actions-empty-other-account",
+                                name = &name,
+                                email = &email
+                            ));
                         }
                     }
                 }
@@ -225,13 +220,7 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(deleted) => {
-                        this.notice = Some(
-                            format!(
-                                "Deleted {deleted} conversation{} permanently.",
-                                if deleted == 1 { "" } else { "s" }
-                            )
-                            .into(),
-                        );
+                        this.notice = Some(t!("actions-deleted-forever", n = deleted));
                         for (id, account) in &ids {
                             this.forget_kept(account, id, cx);
                         }
@@ -251,13 +240,7 @@ impl Nimbra {
                             this.confirm = Some(Ask::GrantFullAccess(Granted::Delete(shown)));
                         } else {
                             let email = this.email_of(&account).unwrap_or_default();
-                            this.notice = Some(
-                                format!(
-                                    "To delete permanently from {email}, open that account and \
-                                     delete there once."
-                                )
-                                .into(),
-                            );
+                            this.notice = Some(t!("actions-delete-other-account", email = &email));
                         }
                     }
                 }
@@ -390,19 +373,24 @@ impl Nimbra {
         self.selected = self.visible().first().copied().unwrap_or(0);
         self.after_removed(cx);
         // With how many, as one Undo brings them all back.
+        let n = targets.len();
         let did = match change {
-            mail::Change::Trash if self.mailbox.base() == View::Drafts => "discarded",
-            mail::Change::Trash => "moved to trash",
-            mail::Change::Unarchive | mail::Change::NotSpam => "moved to inbox",
-            mail::Change::Spam => "reported as spam",
-            mail::Change::Untrash => "restored",
-            _ => "marked done",
+            mail::Change::Trash if self.mailbox.base() == View::Drafts => {
+                t!("actions-removed-many-discarded", n = n)
+            }
+            mail::Change::Trash => t!("actions-removed-many-trash", n = n),
+            mail::Change::Unarchive | mail::Change::NotSpam => {
+                t!("actions-removed-many-inbox", n = n)
+            }
+            mail::Change::Spam => t!("actions-removed-many-spam", n = n),
+            mail::Change::Untrash => t!("actions-removed-many-restored", n = n),
+            _ => t!("actions-removed-many-done", n = n),
         };
         self.offer_undo(
             if unblocks {
-                super::labels::MOVED_UNBLOCKED.to_string()
+                super::labels::moved_unblocked().to_string()
             } else {
-                format!("{} {did}", targets.len())
+                did.to_string()
             },
             cx,
         );
@@ -419,13 +407,15 @@ impl Nimbra {
             .into_iter()
             .map(|(kind, when)| {
                 let (icon, name) = match kind {
-                    MenuTime::LaterToday => ("clock", "Later today"),
-                    MenuTime::InThreeHours => ("clock", "In three hours"),
-                    MenuTime::TomorrowMorning => ("clock", "Tomorrow morning"),
-                    MenuTime::ThisWeekend => ("calendar", "This weekend"),
-                    MenuTime::NextWeek => ("calendar", "Next week"),
-                    MenuTime::NoReplyInThreeDays => ("bell", "Remind me if no reply in 3 days"),
-                    MenuTime::NoReplyInAWeek => ("bell", "Remind me if no reply in a week"),
+                    MenuTime::LaterToday => ("clock", t!("actions-snooze-later-today")),
+                    MenuTime::InThreeHours => ("clock", t!("actions-snooze-in-three-hours")),
+                    MenuTime::TomorrowMorning => ("clock", t!("actions-snooze-tomorrow-morning")),
+                    MenuTime::ThisWeekend => ("calendar", t!("actions-snooze-this-weekend")),
+                    MenuTime::NextWeek => ("calendar", t!("actions-snooze-next-week")),
+                    MenuTime::NoReplyInThreeDays => {
+                        ("bell", t!("actions-snooze-no-reply-three-days"))
+                    }
+                    MenuTime::NoReplyInAWeek => ("bell", t!("actions-snooze-no-reply-week")),
                 };
                 SnoozeChoice {
                     icon,
@@ -444,7 +434,7 @@ impl Nimbra {
     pub(super) fn snooze(&mut self, choice: SnoozeChoice, cx: &mut Context<Self>) {
         if self.connection.is_some() && self.store.is_none() {
             // It would leave the Inbox with nothing to bring it back.
-            self.notice = Some(crate::wording::local(STORE_UNAVAILABLE).into());
+            self.notice = Some(crate::app::store_unavailable());
             cx.notify();
             return;
         }
@@ -476,9 +466,9 @@ impl Nimbra {
         }
         self.watch_schedule(cx);
         let said = if choice.no_reply {
-            format!("I’ll bring it back on {} if nobody replies", choice.hint)
+            t!("actions-snoozed-reminder", when = &choice.hint).to_string()
         } else {
-            format!("Snoozed until {}", choice.hint)
+            t!("actions-snoozed-until", when = &choice.hint).to_string()
         };
         if inbox_like(self.mailbox) {
             self.remove_selected(mail::Change::Archive, cx);
@@ -529,7 +519,7 @@ impl Nimbra {
                 return;
             }
         }
-        self.notice = Some(format!("{said}.").into());
+        self.notice = Some(t!("actions-snoozed-notice", said = &said));
         cx.notify();
     }
 
@@ -864,9 +854,9 @@ impl Nimbra {
                         Ok(back) => {
                             if *back {
                                 let title = if item.no_reply {
-                                    "No reply yet"
+                                    t!("actions-woke-no-reply")
                                 } else {
-                                    "Back from snooze"
+                                    t!("actions-woke-back")
                                 };
                                 // In its inbox at once, before the notification shows.
                                 this.woke(&whose, &item, cx);
@@ -874,14 +864,16 @@ impl Nimbra {
                                     // Its own account's, as Archive and Open act on it there.
                                     crate::notify::show(
                                         &format!("acct:{whose}:{}", item.thread_id),
-                                        title,
+                                        &title,
                                         &item.mail.subject,
                                         this.settings.notify_sound,
                                     );
                                 }
-                                this.notice = Some(
-                                    format!("{title}: {}", short(&item.mail.subject, 50)).into(),
-                                );
+                                this.notice = Some(t!(
+                                    "actions-woke-notice",
+                                    title = &title,
+                                    subject = short(&item.mail.subject, 50)
+                                ));
                                 if inbox_like(this.mailbox)
                                     || matches!(
                                         this.mailbox.base(),
@@ -931,7 +923,7 @@ impl Nimbra {
             return false;
         };
         let Some(client) = self.client_for(Some(account)) else {
-            self.notice = Some("This account is not connected right now.".into());
+            self.notice = Some(t!("actions-account-offline"));
             cx.notify();
             return false;
         };
@@ -957,7 +949,7 @@ impl Nimbra {
     ) -> Option<usize> {
         let row = self.row_of(key, account).filter(|i| !self.done[*i]);
         if row.is_none() {
-            self.notice = Some("This conversation is no longer in the open mailbox.".into());
+            self.notice = Some(t!("actions-not-in-mailbox"));
             cx.notify();
         }
         row
@@ -1246,11 +1238,9 @@ impl Nimbra {
             any = true;
         }
         self.notice = Some(if any {
-            "Marked done.".into()
-        } else if rows.len() > 1 {
-            "These conversations are done already.".into()
+            t!("actions-marked-done")
         } else {
-            "This conversation is done already.".into()
+            t!("actions-done-already", n = rows.len().max(1))
         });
         cx.notify();
         any
@@ -1382,13 +1372,13 @@ impl Nimbra {
         self.sync(index, change, true, cx);
         self.offer_undo(
             match change {
-                _ if unblocks => super::labels::MOVED_UNBLOCKED,
-                mail::Change::Trash if drafts => "Draft discarded",
-                mail::Change::Trash => "Moved to trash",
-                mail::Change::Unarchive | mail::Change::NotSpam => "Moved to inbox",
-                mail::Change::Spam => "Reported as spam",
-                mail::Change::Untrash => "Restored",
-                _ => "Marked done",
+                _ if unblocks => super::labels::moved_unblocked(),
+                mail::Change::Trash if drafts => t!("actions-removed-discarded"),
+                mail::Change::Trash => t!("actions-removed-trash"),
+                mail::Change::Unarchive | mail::Change::NotSpam => t!("actions-removed-inbox"),
+                mail::Change::Spam => t!("actions-removed-spam"),
+                mail::Change::Untrash => t!("actions-removed-restored"),
+                _ => t!("actions-removed-done"),
             },
             cx,
         );
@@ -1658,9 +1648,15 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
     };
     let when = when.with_timezone(&chrono::Local);
     let soon = when - chrono::Local::now() < chrono::Duration::days(6);
-    when.format(if soon { "%a %H:%M" } else { "%-d %b" })
-        .to_string()
-        .into()
+    crate::when::local(
+        when,
+        if soon {
+            crate::when::WEEKDAY_TIME
+        } else {
+            crate::when::DAY_MONTH
+        },
+    )
+    .into()
 }
 
 /// A snoozed thread's chip: a clock (a bell for a reminder) and when it comes back, in amber.
@@ -1705,9 +1701,15 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
     };
     let when = when.with_timezone(&chrono::Local);
     let today = when.date_naive() == chrono::Local::now().date_naive();
-    when.format(if today { "%-I:%M %p" } else { "%b %-d" })
-        .to_string()
-        .into()
+    crate::when::local(
+        when,
+        if today {
+            crate::when::TIME
+        } else {
+            crate::when::DAY_MONTH
+        },
+    )
+    .into()
 }
 
 // `wake` moved to the core, with the snoozes the iOS app keeps.
@@ -1772,10 +1774,10 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
 }
 
 /// Trash or Spam, as the sidebar names it.
-pub(super) fn bin_name(bin: mail::Bin) -> &'static str {
+pub(super) fn bin_name(bin: mail::Bin) -> SharedString {
     match bin {
-        mail::Bin::Spam => "Spam",
-        mail::Bin::Trash => "Trash",
+        mail::Bin::Spam => t!("actions-bin-spam"),
+        mail::Bin::Trash => t!("actions-bin-trash"),
     }
 }
 

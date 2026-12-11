@@ -11,7 +11,9 @@ use crate::settings::AccountRef;
 use nimbra_core::accounts::stored_credential;
 
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
-const NO_MICROSOFT: &str = "This account signs in with Microsoft, which is not set up on this Mac (NIMBRA_MICROSOFT_CLIENT_ID).";
+fn no_microsoft() -> SharedString {
+    t!("accounts-no-microsoft")
+}
 
 impl Nimbra {
     /// Opens Google's consent page in the browser and waits for it in the background. For
@@ -57,7 +59,7 @@ impl Nimbra {
                         // nothing to say when Google's page times out.
                         Err(_) if this.status != Status::SigningIn => {}
                         Err(error) => {
-                            this.status = Status::Failed(error.to_string().into());
+                            this.status = Status::Failed(error_text(&error).into());
                             cx.notify();
                         }
                     })
@@ -65,7 +67,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.status = Status::Failed(error.to_string().into()),
+            Err(error) => self.status = Status::Failed(error_text(&error).into()),
         }
         cx.notify();
     }
@@ -75,7 +77,7 @@ impl Nimbra {
     /// comes back.
     fn sign_in_to_microsoft_again(&mut self, cx: &mut Context<Self>) {
         let Some(config) = self.microsoft.clone() else {
-            self.status = Status::Failed(NO_MICROSOFT.into());
+            self.status = Status::Failed(no_microsoft());
             cx.notify();
             return;
         };
@@ -112,7 +114,7 @@ impl Nimbra {
                                 false,
                                 cx,
                             ),
-                            Err(error) => Err(error.to_string().into()),
+                            Err(error) => Err(error_text(&error).into()),
                         };
                         if let Err(error) = kept {
                             this.status = Status::SignedOut;
@@ -124,7 +126,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.status = Status::Failed(error.to_string().into()),
+            Err(error) => self.status = Status::Failed(error_text(&error).into()),
         }
         cx.notify();
     }
@@ -203,8 +205,7 @@ impl Nimbra {
     /// shown stays as it is until that sign-in finishes.
     pub(super) fn add_google_account(&mut self, cx: &mut Context<Self>) {
         let Some(config) = self.config.clone() else {
-            self.notice =
-                Some("Adding a Gmail account needs the Google sign-in set up first.".into());
+            self.notice = Some(t!("accounts-google-not-set-up"));
             cx.notify();
             return;
         };
@@ -214,7 +215,7 @@ impl Nimbra {
         match gmail::SignIn::start(&config, false, None) {
             Ok((pending, url)) => {
                 cx.open_url(&url);
-                self.notice = Some("Sign in to the other account in your browser.".into());
+                self.notice = Some(t!("accounts-sign-in-other"));
                 cx.spawn(async move |this, cx| {
                     let id = account.clone();
                     let result = cx
@@ -229,7 +230,8 @@ impl Nimbra {
                             this.open_store(cx);
                         }
                         Err(error) => {
-                            this.notice = Some(format!("No account was added: {error}").into());
+                            this.notice =
+                                Some(t!("accounts-not-added", error = error_text(&error)));
                             cx.notify();
                         }
                     })
@@ -237,7 +239,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error.to_string().into()),
+            Err(error) => self.notice = Some(error_text(&error).into()),
         }
         cx.notify();
     }
@@ -270,7 +272,7 @@ impl Nimbra {
                 return;
             };
             let Ok(microsoft) = self.credential_setup(&id) else {
-                self.status = Status::Failed(NO_MICROSOFT.into());
+                self.status = Status::Failed(no_microsoft());
                 cx.notify();
                 return;
             };
@@ -334,7 +336,7 @@ impl Nimbra {
             // from another.
             Err(error) => {
                 eprintln!("nimbra: {error:#}");
-                self.status = Status::Failed(crate::wording::local(KEYCHAIN_REFUSED).into());
+                self.status = Status::Failed(keychain_refused());
             }
         }
         cx.notify();
@@ -786,7 +788,7 @@ impl Nimbra {
             // The same Google account twice: drop the new sign-in, show the existing one.
             let duplicate = id.clone();
             std::thread::spawn(move || nimbra_core::accounts::forget_secrets_and_mail(&duplicate));
-            self.notice = Some("That account is already in Nimbra.".into());
+            self.notice = Some(t!("accounts-already-there"));
             self.switch_account(other, cx);
             return;
         }
@@ -957,10 +959,7 @@ impl Nimbra {
     /// sent anywhere. What went wrong is said plainly.
     pub(super) fn choose_account_picture(&mut self, account: String, cx: &mut Context<Self>) {
         let Some(store) = self.store_of(&account) else {
-            self.picture_error = Some((
-                account,
-                "Nimbra can’t keep a picture for this account yet. Try again in a moment.".into(),
-            ));
+            self.picture_error = Some((account, t!("accounts-picture-not-yet")));
             cx.notify();
             return;
         };
@@ -968,7 +967,7 @@ impl Nimbra {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(t!("accounts-choose")),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else {
@@ -997,7 +996,7 @@ impl Nimbra {
                         this.photo_answers.insert(account, PhotoAnswer::Theirs);
                         this.picture_error = None;
                     }
-                    Err(error) => this.picture_error = Some((account, error.to_string().into())),
+                    Err(error) => this.picture_error = Some((account, error_text(&error).into())),
                 }
                 cx.notify();
             })
@@ -1018,10 +1017,7 @@ impl Nimbra {
         }
         self.photo_answers.remove(&account);
         self.photos_asked.remove(&account);
-        self.account_hint = Some((
-            account,
-            "Nimbra continues in its main window and your browser.".into(),
-        ));
+        self.account_hint = Some((account, t!("accounts-continues-in-browser")));
         crate::show_main_window(cx);
         self.sign_in_to_microsoft_again(cx);
     }
@@ -1090,7 +1086,7 @@ impl Nimbra {
         match gmail::SignIn::start(&config, false, expected.as_deref()) {
             Ok((pending, url)) => {
                 cx.open_url(&url);
-                self.notice = Some("Allow your profile in your browser, then come back.".into());
+                self.notice = Some(t!("accounts-allow-profile"));
                 cx.spawn(async move |this, cx| {
                     let result = cx
                         .background_executor()
@@ -1105,7 +1101,8 @@ impl Nimbra {
                             this.check_photo_again(cx);
                         }
                         Err(error) => {
-                            this.notice = Some(format!("The photo was not added: {error}").into());
+                            this.notice =
+                                Some(t!("accounts-photo-not-added", error = error_text(&error)));
                             cx.notify();
                         }
                     })
@@ -1113,7 +1110,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error.to_string().into()),
+            Err(error) => self.notice = Some(error_text(&error).into()),
         }
         cx.notify();
     }
@@ -1268,8 +1265,7 @@ impl Nimbra {
         match gmail::SignIn::start(&config, true, expected.as_deref()) {
             Ok((pending, url)) => {
                 cx.open_url(&url);
-                self.notice =
-                    Some("Allow permanent deletion in your browser, then come back.".into());
+                self.notice = Some(t!("accounts-allow-deletion"));
                 cx.spawn(async move |this, cx| {
                     let result = cx
                         .background_executor()
@@ -1289,7 +1285,8 @@ impl Nimbra {
                             }
                         }
                         Err(error) => {
-                            this.notice = Some(format!("Nothing was deleted: {error}").into());
+                            this.notice =
+                                Some(t!("accounts-nothing-deleted", error = error_text(&error)));
                             cx.notify();
                         }
                     })
@@ -1297,7 +1294,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error.to_string().into()),
+            Err(error) => self.notice = Some(error_text(&error).into()),
         }
         cx.notify();
     }
@@ -1348,8 +1345,7 @@ impl Nimbra {
         self.clear_pictures(cx);
         // What Nimbra kept from Apple Contacts goes too, and the switch goes off.
         self.reset_apple_contacts(cx);
-        self.notice =
-            Some("Cleared the mail kept on this Mac. It is downloaded again as needed.".into());
+        self.notice = Some(t!("accounts-cleared"));
         self.fetch_inbox(cx);
         cx.notify();
     }
@@ -1377,10 +1373,7 @@ impl Nimbra {
             job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
         });
         if on_its_way {
-            self.notice = Some(
-                "A message from this account is still being sent. Sign out again in a moment."
-                    .into(),
-            );
+            self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
         }
@@ -1415,7 +1408,7 @@ impl Nimbra {
                 self.refresh(cx);
             }
         }
-        self.notice = Some(format!("Removed {email}. Its mail was removed from this Mac.").into());
+        self.notice = Some(t!("accounts-removed", email = &email));
         cx.notify();
     }
 
@@ -1430,10 +1423,7 @@ impl Nimbra {
             job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
         });
         if on_its_way {
-            self.notice = Some(
-                "A message from this account is still being sent. Sign out again in a moment."
-                    .into(),
-            );
+            self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
         }
@@ -1457,8 +1447,7 @@ impl Nimbra {
         // Another account is signed in: show that one.
         if let Some(next) = self.settings.accounts.first().map(|a| a.id.clone()) {
             self.switch_account(next, cx);
-            self.notice =
-                Some("Signed out of that account. Its mail was removed from this Mac.".into());
+            self.notice = Some(t!("accounts-signed-out-other"));
             return;
         }
         self.settings.active = String::new();
@@ -1492,7 +1481,7 @@ impl Nimbra {
         self.palette = false;
         self.account = "".into();
         self.status = Status::SignedOut;
-        self.notice = Some("Signed out. The mail kept on this Mac was removed.".into());
+        self.notice = Some(t!("accounts-signed-out"));
         cx.notify();
     }
 
@@ -1529,11 +1518,11 @@ pub(super) fn stored_connection(
 fn read_picture(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
     use std::io::Read as _;
     let file = std::fs::File::open(path)
-        .map_err(|_| anyhow::anyhow!("Nimbra could not open that file. Choose another picture."))?;
+        .map_err(|_| anyhow::anyhow!(t!("accounts-picture-not-opened").to_string()))?;
     let mut bytes = Vec::new();
     file.take(nimbra_core::accounts::MAX_CHOSEN_PHOTO as u64 + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| anyhow::anyhow!("Nimbra could not read that file. Choose another picture."))?;
+        .map_err(|_| anyhow::anyhow!(t!("accounts-picture-not-read").to_string()))?;
     Ok(bytes)
 }
 

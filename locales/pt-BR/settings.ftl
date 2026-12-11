@@ -1,0 +1,444 @@
+# Settings › General
+
+settings-language = Idioma
+settings-language-detail = Menus, ajustes e avisos. Sistema usa o idioma definido no seu { -device }.
+settings-language-system = Sistema
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = Geral
+settings-tab-accounts = Contas
+settings-tab-appearance = Aparência
+settings-tab-reading = Leitura
+settings-tab-composing = Escrita
+settings-tab-notifications = Notificações
+settings-tab-privacy = Privacidade e Segurança
+settings-tab-shortcuts = Atalhos
+settings-tab-about = Sobre
+settings-tab-diagnostics = Diagnóstico
+
+settings-cancel = Cancelar
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = Sem título
+settings-address-name-placeholder = João Silva
+settings-alias-name-placeholder = Nome
+settings-shortcuts-search = Buscar atalhos
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = Um relatório de como o Nimbra está funcionando, para ajudar com um problema como uma conta que não termina de carregar. Ele é feito neste computador e não vai a lugar nenhum até você enviá-lo ou copiá-lo. Endereços, senhas e logins ficam ocultos, e nenhum dos seus e-mails está nele.
+settings-diagnostics-making = Gerando o relatório…
+settings-diagnostics-email = Enviar ao suporte
+# { $address } is support's email address.
+settings-diagnostics-emailed = Uma mensagem para { $address } está aberta na janela principal, com o relatório anexado. Conte o que aconteceu e envie.
+settings-diagnostics-copy = Copiar
+settings-diagnostics-copied = Copiado. Cole em uma mensagem para { $address } ou em um relato no GitHub.
+settings-diagnostics-log = Mostrar arquivo de log
+settings-diagnostics-refresh = Atualizar
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = Remetentes bloqueados
+settings-blocked-what = Os e-mails deles vão direto para o marcador Bloqueados, marcados como lidos, e nunca notificam.
+settings-blocked-how = Para bloquear alguém, abra a mensagem da pessoa e escolha Bloquear remetente no menu ⋯.
+settings-blocked-none = Ninguém está bloqueado
+settings-blocked-unblock = Desbloquear
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = Nenhum
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] O macOS não definiu o Nimbra como app de e-mail padrão. Tente de novo daqui a pouco.
+        [windows] O Windows não definiu o Nimbra como app de e-mail padrão. Tente de novo daqui a pouco.
+       *[linux] Seu sistema não definiu o Nimbra como app de e-mail padrão. Tente de novo daqui a pouco.
+    }
+
+# The dialog before removing an account.
+settings-sign-out = Sair
+# { $email } is the account's address.
+settings-sign-out-title = Sair de { $email }?
+settings-sign-out-detail = O Nimbra sai da conta e exclui os e-mails dela deste { -device }. Os e-mails no servidor e suas outras contas continuam como estão.
+
+# Settings › General
+
+settings-login = Abrir o Nimbra ao iniciar sessão
+settings-check-every = Verificar novos e-mails
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n } s
+settings-minutes = { $n } min
+settings-save-to = Salvar anexos em
+settings-save-downloads = Downloads
+# The choice that picks a folder (before one is picked).
+settings-save-other = Outra…
+settings-save-ask = Perguntar sempre
+# The button of the system's folder picker.
+settings-save-choose = Escolher
+# { $folder } is the folder's name.
+settings-save-ask-detail = Pergunta a cada arquivo, começando em { $folder }.
+settings-auto-update = Atualizar automaticamente
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] Verifica no nimbra.me se há uma nova versão a cada poucas horas, baixa em segundo plano e pede para você reiniciar. A verificação não envia nada além da solicitação.
+        [windows] Verifica nas versões do Nimbra no GitHub se há uma nova versão a cada poucas horas, baixa em segundo plano e pede para você reiniciar. A verificação não envia nada além da solicitação.
+       *[linux] Verifica no nimbra.me se há uma nova versão a cada poucas horas e a oferece. Seu sistema a instala pela fonte de pacotes do Nimbra, depois você reinicia. A verificação não envia nada além da solicitação.
+    }
+settings-mail-app = App de e-mail padrão
+settings-mail-app-make-default = Tornar padrão
+
+# Settings › Accounts
+
+settings-account-add = Adicionar conta
+settings-no-account = Nenhuma conta ainda
+settings-drag-to-reorder = Arraste para reordenar
+# Tooltips of an account's photo.
+settings-account-choose-picture = Escolher uma imagem
+settings-account-remove-picture = Remover imagem
+settings-account-sign-in-again = Entrar de novo
+settings-account-sign-in-again-tip = Entrar com uma nova senha ou chave de API
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = Novo token
+settings-account-new-token-tip = Entrar com um novo token de API
+settings-account-photo-sign-in-tip = Para mostrar sua foto da Microsoft
+settings-account-photo-microsoft = Mostrar sua foto da Microsoft
+settings-account-photo-microsoft-detail = Clique em Entrar de novo acima para que a Microsoft a compartilhe. Até lá, você pode escolher uma imagem sua.
+settings-account-photo-google = Mostrar sua foto do Google
+settings-account-photo-google-detail = Permita seu perfil básico uma vez no navegador, com esta mesma conta.
+settings-account-photo-allow = Permitir
+settings-account-photo-letter = Uma letra em vez da sua foto?
+settings-account-photo-letter-detail = O Google dá esta imagem a todos os apps. A sua precisa da People API ativada no projeto do Google Cloud do Nimbra.
+settings-account-photo-check-again = Verificar de novo
+settings-account-photo-none = O Google não tem foto para esta conta
+settings-account-photo-none-detail = Se você definiu uma, o administrador do seu Workspace pode estar bloqueando-a para apps.
+
+# Settings › Appearance
+
+settings-theme = Tema
+settings-theme-system = Sistema
+settings-theme-light = Claro
+settings-theme-dark = Escuro
+settings-colors = Cores
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = Tamanho da interface
+settings-interface-size-detail = Tudo nas janelas do Nimbra ({ -alt }{ -mod }+ e { -alt }{ -mod }−)
+settings-text-size = Tamanho do texto dos e-mails
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = O texto dos seus e-mails: { $size } ({ -mod }+ e { -mod }−)
+settings-app-icon = Ícone do app
+settings-inbox-type = Tipo de Caixa de Entrada
+settings-inbox-default = Padrão
+settings-inbox-starred-first = Com estrela primeiro
+settings-reading-pane = Painel de leitura
+settings-pane-right = À direita da lista
+settings-pane-no-split = Sem divisão
+settings-density = Densidade
+settings-density-default = Padrão
+settings-density-comfortable = Confortável
+settings-density-compact = Compacta
+settings-subject-own-line = Assunto em linha própria
+settings-subject-own-line-detail = Na lista de mensagens, o início do e-mail fica abaixo do assunto.
+settings-newest-first = Mensagem mais recente primeiro
+settings-newest-first-detail = As conversas abrem com a mensagem mais recente no topo.
+settings-pictures = Fotos de perfil
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = Pequeno
+settings-text-size-default = Padrão
+settings-text-size-medium = Médio
+settings-text-size-large = Grande
+settings-text-size-extra-large = Extragrande
+settings-text-size-huge = Enorme
+settings-text-size-largest = Máximo
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = Tamanho de texto: { $size }
+settings-text-size-back-to-default = Voltar ao padrão
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = Alvorada
+settings-app-icon-borealis = Boreal
+settings-app-icon-ember = Brasa
+settings-app-icon-tide = Maré
+settings-app-icon-graphite = Grafite
+settings-app-icon-paper = Papel
+settings-app-icon-full-moon = Lua cheia
+settings-app-icon-synthwave = Synthwave
+settings-app-icon-sakura = Sakura
+settings-app-icon-spectrum = Espectro
+settings-app-icon-luxe = Luxo
+settings-app-icon-detail = Aparece { $os ->
+        [macos] no { -dock }
+        [windows] na { -dock }
+       *[linux] no { -dock }
+    }, mesmo com o Nimbra fechado.
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = Contatos
+settings-apple-contacts = Contatos da Apple
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = Tentar de novo
+settings-contacts-allow = Permitir acesso
+settings-contacts-open-settings = Abrir Ajustes do Sistema
+settings-encrypted-dns = DNS criptografado
+settings-encrypted-dns-detail = As buscas de imagens vão para 1.1.1.1 via HTTPS.
+
+# Settings › Reading
+
+settings-mark-read = Marcar como lida
+settings-mark-read-opened = Ao abrir
+settings-mark-read-after =
+    { $n ->
+        [one] Após { $n } segundo
+       *[other] Após { $n } segundos
+    }
+settings-mark-read-manually = Manualmente
+settings-original = Mostrar formatação original
+settings-original-detail = Pressione V para alternar em uma mensagem.
+settings-images = Carregar imagens remotas
+settings-images-detail = Imagens podem avisar aos remetentes que você abriu o e-mail deles.
+settings-dark-emails = Escurecer e-mails no tema escuro
+settings-dark-emails-detail = As imagens mantêm suas cores.
+
+# Settings › Composing
+
+settings-undo-send = Desfazer envio
+settings-undo-send-off = Desativado
+settings-quote = Incluir o original nas respostas
+settings-done-after-answer = Concluir ao responder ou encaminhar
+settings-done-after-answer-detail = Depois do envio, a conversa sai da Caixa de Entrada, como com Concluir.
+settings-send-from = Enviar novas mensagens de
+settings-send-from-detail = Usado em Todas as caixas e em links de outros apps. Em uma única conta, é usado o endereço dela.
+
+# Settings › Composing › Addresses
+
+settings-addresses = Endereços
+settings-addresses-no-account = Adicione uma conta para enviar dos outros endereços dela.
+settings-addresses-account = Conta
+settings-addresses-account-gmail = Os endereços dos quais esta conta pode enviar, como o Gmail os lista.
+settings-addresses-account-jmap = Os endereços dos quais esta conta pode enviar, como o servidor os lista, e os que você adicionar.
+settings-addresses-account-other = Outros endereços dos quais esta conta envia. Uma resposta sai do endereço para o qual a mensagem foi enviada.
+settings-addresses-name = Seu nome
+settings-addresses-name-detail = Os e-mails deste endereço saem com ele, como em “João Silva <joao@silva.com>”. Deixe em branco para enviar só o endereço.
+# { $address } is where replies go.
+settings-addresses-reply-to = Respostas vão para { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = Do Gmail
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = Via { $server }
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = De { $server }
+settings-addresses-gmail-default = As novas mensagens começam com ele, como no Gmail.
+settings-addresses-remove = Remover endereço
+settings-addresses-unaligned = O Gmail envia por servidores próprios, então alguns destinatários podem tratar como spam. No Gmail, envie pelo servidor SMTP do próprio endereço, ou adicione o Gmail ao SPF e DKIM do domínio.
+settings-addresses-add-gmail = Adicionar um endereço
+settings-addresses-add-gmail-detail = O Gmail verifica antes se ele é seu. O Nimbra o detecta quando estiver pronto.
+settings-addresses-open-gmail = Abrir ajustes do Gmail
+settings-addresses-add = Adicionar
+# Under the card of addresses.
+settings-addresses-caption-gmail = Estes vêm de Enviar e-mail como, no Gmail, e ficam sincronizados com ele. O Gmail só envia de um endereço depois que ele é confirmado lá.
+settings-addresses-caption-jmap = Primeiro, adicione o endereço como identidade nos ajustes do seu provedor. O Nimbra o detecta quando estiver pronto, e só envia de um endereço digitado quando uma identidade o cobre.
+settings-addresses-caption-other = Primeiro, configure o endereço no seu provedor de e-mail. O Nimbra envia por ele pelo servidor desta conta, e um servidor que não o conheça pode recusar a mensagem ou enviá-la do seu próprio endereço.
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = Isso não é um endereço de e-mail.
+settings-addresses-own-address = Esse é o próprio endereço da conta.
+settings-addresses-already-there = Esse endereço já está na lista.
+
+# Settings › Composing › Signatures
+
+settings-signatures = Assinaturas
+settings-signatures-by-address = Assinaturas por endereço
+settings-signature-gmail-own = O Gmail tem uma assinatura para este endereço. Use-a como padrão da conta.
+settings-signature-use-gmail = Usar a do Gmail
+settings-signature-use-gmail-tip = Adiciona a assinatura que o Gmail tem para este endereço
+settings-signature-account-default = Padrão da conta
+settings-signature-none = Sem assinatura
+settings-signatures-no-account = Adicione uma conta para criar assinaturas.
+settings-signatures-account = Cada conta tem suas assinaturas, além das compartilhadas com todas.
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = Uma conta pode ter { $n } assinaturas.
+settings-signature-new = Nova assinatura
+# Beside the default signature, and its badge.
+settings-signature-default = Padrão
+settings-signature-make-default = Tornar padrão
+settings-signature-none-detail-empty = As mensagens desta conta não têm assinatura. Crie uma com Nova assinatura.
+settings-signature-none-detail = As mensagens desta conta começam sem assinatura. Escolha uma na janela de escrita quando quiser.
+settings-signature-shared = Usar em todas as contas
+settings-signature-shared-detail = A mesma assinatura em todas as suas contas. Uma alteração aqui aparece em todas.
+# Over the signature's name field (shown in capitals).
+settings-signature-name = Nome
+settings-signature-delete = Excluir assinatura
+# The editor's three forms.
+settings-signature-text = Texto
+settings-signature-html = HTML
+settings-signature-preview = Prévia
+settings-signature-text-hint = Formatada como uma mensagem: { -mod }B, { -mod }I, { -mod }U e { -mod }K para links.
+settings-signature-html-hint = Scripts, formulários e links inseguros são removidos ao salvar.
+settings-signature-preview-hint = As imagens ficam guardadas neste { -device }.
+settings-signature-refresh-images = Atualizar imagens
+settings-signature-html-only = Esta assinatura tem HTML que o editor de texto não consegue manter. Edite em HTML.
+settings-signature-edit-html = Editar em HTML
+settings-signature-empty = Esta assinatura está vazia.
+settings-signature-placeholder = Escreva sua assinatura…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = Excluir “{ $name }”?
+settings-signature-delete-shared = Ela é compartilhada, então todas as contas a perdem. Mensagens já enviadas e rascunhos a mantêm como está.
+settings-signature-delete-detail = Novas mensagens não poderão mais usá-la. Mensagens já enviadas e rascunhos a mantêm como está.
+settings-signature-delete-confirm = Excluir
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = Teclas como
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+        [one] { $n } alterado em relação ao { $preset }
+       *[other] { $n } alterados em relação ao { $preset }
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = Redefinir todos os atalhos?
+settings-shortcuts-reset-confirm = Redefinir
+settings-shortcuts-reset-own =
+    { $n ->
+        [one] O atalho que você alterou volta às teclas originais.
+       *[other] Os { $n } atalhos que você alterou voltam às teclas originais.
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+        [one] O atalho que você alterou volta às teclas do { $preset }.
+       *[other] Os { $n } atalhos que você alterou voltam às teclas do { $preset }.
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = Usar os atalhos do { $preset }?
+settings-shortcuts-preset-confirm = Usar os do { $preset }
+settings-shortcuts-preset-detail =
+    { $n ->
+        [one] O atalho que você alterou também recebe as teclas do { $preset }.
+       *[other] Os { $n } atalhos que você alterou também recebem as teclas do { $preset }.
+    }
+
+# Settings › Notifications
+
+settings-notify = Notificar novos e-mails
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = Desativadas para o Nimbra em { -notification-settings }.
+settings-notify-about = Notificar sobre
+settings-notify-inbox = Caixa de Entrada
+settings-notify-all-folders = Todas as pastas
+settings-notify-all-folders-detail = Também suas pastas e marcadores. Nunca Spam, Lixeira ou Enviados.
+settings-sound = Tocar um som
+settings-sound-hear = Ouvir
+settings-notification-pictures = Mostrar fotos dos remetentes
+settings-badge = Indicador no ícone do app
+settings-badge-counts = Contagem do indicador
+
+# Settings › Privacy & Security
+
+settings-mail-here = E-mails neste { -device }
+settings-keep-mail = Manter e-mails neste { -device } por
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+        [one] { $n } mês
+       *[other] { $n } meses
+    }
+settings-keep-years =
+    { $n ->
+        [one] { $n } ano
+       *[other] { $n } anos
+    }
+settings-keep-everything = Tudo
+settings-clear = Limpar e-mails guardados neste { -device }
+settings-clear-detail = Seus e-mails continuam no servidor e são baixados de novo quando necessário.
+settings-clear-detail-contacts = Seus e-mails continuam no servidor e são baixados de novo quando necessário. O que o Nimbra guarda dos Contatos da Apple também é excluído, e os Contatos da Apple são desativados.
+settings-clear-button = Limpar
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = Clique de novo para limpar
+settings-usage-counts = Contagem de uso anônima
+settings-usage-counts-detail = Cada abertura envia uma contagem com as versões do app e do { -os }: sem ID, sem endereço, nada sobre seus e-mails. Assim sabemos quantas pessoas usam o Nimbra.
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = Criptografado no disco
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] Os e-mails neste { -device } são protegidos com uma chave guardada só nas suas Chaves.
+        [windows] Os e-mails neste { -device } são protegidos com uma chave guardada só no Gerenciador de Credenciais do Windows.
+       *[linux] Os e-mails neste { -device } são protegidos com uma chave guardada só no seu chaveiro de login.
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] Logins nas Chaves
+        [windows] Logins no Gerenciador de Credenciais
+       *[linux] Logins no chaveiro
+    }
+settings-fact-sign-ins-detail = Senhas e logins nunca são gravados em um arquivo.
+settings-fact-scopes = Só o necessário
+settings-fact-scopes-detail = O Nimbra pede para ler, organizar e enviar. Excluir para sempre pede uma vez.
+settings-fact-safe = E-mails exibidos com segurança
+settings-fact-safe-detail = Scripts nunca rodam e links abrem no seu navegador. Imagens remotas, que podem avisar aos remetentes que você abriu o e-mail deles, ficam a seu critério em Ajustes › Leitura.
+settings-shortcuts-how = Clique em um atalho para alterá-lo. Esc cancela.
+settings-shortcuts-search-clear = Limpar
+settings-shortcuts-no-match = Nenhum atalho encontrado
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = Nada se chama “{ $query }”. Tente outra palavra.
+settings-shortcuts-reset-all = Redefinir todos os atalhos
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = Digite um atalho
+settings-shortcuts-no-key = Sem tecla
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = Redefinir
+settings-shortcuts-replace = Substituir
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one } e { $two }
+settings-shortcuts-more = { $one }, { $two } e mais { $n }
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = As teclas dele ({ $key }) agora são usadas por { $names }. Recuperá-las?
+settings-shortcuts-replace-question = { $key } é usado por { $names }. Substituir?
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] Use uma tecla com ⌘ ou ⌃ aqui, para que ela nunca digite na sua mensagem.
+       *[other] Use uma tecla com Ctrl aqui, para que ela nunca digite na sua mensagem.
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } é { $name }, que não pode ser alterado.
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = Versão { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = Versão { $version } · { $status }
+settings-about-restart = Reiniciar para atualizar
+settings-about-update-now = Atualizar agora
+settings-about-updating = Atualizando…
+settings-about-check = Verificar atualizações
+settings-about-checking = Verificando…
+settings-about-website = Visitar o site
+settings-about-privacy = Privacidade
+settings-about-terms = Termos
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = A foto no cartão da pessoa nos seus contatos. Lida neste { -device } e nunca enviada a lugar nenhum.
+settings-source-business = Logos de empresas
+settings-source-business-detail = O logo da própria empresa, só em e-mails comprovadamente vindos dela.
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = A imagem que as pessoas definem no Gravatar. O Gravatar recebe um hash do endereço delas, que pode ser associado a ele, e o seu endereço IP.
+settings-source-website = Ícones de sites
+settings-source-website-detail = O ícone do site da empresa do remetente. Esse site vê o seu endereço IP.
+settings-source-google = Ícones do Google
+settings-source-google-detail = O mesmo ícone, como o Google o guarda, para sites que bloqueiam apps. O Google vê o domínio do remetente e o seu endereço IP.
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = Imagem
+settings-signature-image-alt = Imagem: { $alt }

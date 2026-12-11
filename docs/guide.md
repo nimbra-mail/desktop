@@ -2,6 +2,8 @@
 
 How Nimbra reads, files, snoozes and sends your mail. Every action also has a key: see [Keyboard shortcuts](keys.md).
 
+Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal) and Albanian. It follows your system's language when it is one of them; **Settings › General › Language** picks another, and every window switches at once. Dates follow the language too, in your region's order.
+
 - [Checking for mail](#checking-for-mail)
 - [Reading](#reading)
 - [Organising](#organising)

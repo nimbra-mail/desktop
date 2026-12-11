@@ -47,7 +47,7 @@ impl SaveTo {
     pub fn name(&self) -> String {
         self.folder
             .as_deref()
-            .map_or_else(|| "Downloads".to_string(), folder_name)
+            .map_or_else(|| t!("app-downloads").to_string(), folder_name)
     }
 }
 
