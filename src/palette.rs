@@ -569,7 +569,7 @@ impl Nimbra {
                         // a gap from the row above.
                         .pt(dp(if i == 0 { 4. } else { 10. }))
                         .pb(dp(4.))
-                        .child(overline(h.to_uppercase(), t.text3))
+                        .child(overline(crate::i18n::upper(h), t.text3))
                 });
                 let line = div()
                     .id(("palette-row", i))

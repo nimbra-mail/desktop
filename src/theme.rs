@@ -369,8 +369,8 @@ pub const MONO: &str = "Geist Mono";
 pub const SERIF: &str = "Instrument Serif";
 
 /// The serif of big titles in the language shown. Instrument Serif has only the Latin
-/// alphabet: Cyrillic and the Chinese, Japanese and Korean scripts get a serif of each
-/// system that has them (on a system without it, GPUI falls back to its own).
+/// alphabet (with Hungarian's ő ű and Romanian's ș ț): Cyrillic, Greek and the Chinese,
+/// Japanese and Korean scripts get a serif of each system that has them (on a system without it, GPUI falls back to its own).
 pub fn serif() -> &'static str {
     use crate::i18n::Language;
     let mac = cfg!(target_os = "macos");
@@ -379,6 +379,9 @@ pub fn serif() -> &'static str {
         Language::Russian | Language::Ukrainian if mac => "PT Serif",
         Language::Russian | Language::Ukrainian if windows => "Georgia",
         Language::Russian | Language::Ukrainian => "Noto Serif",
+        // Neither Instrument Serif nor PT Serif has Greek; Georgia has, with its italic.
+        Language::Greek if mac || windows => "Georgia",
+        Language::Greek => "Noto Serif",
         Language::Japanese if mac => "Hiragino Mincho ProN",
         Language::Japanese if windows => "Yu Mincho",
         Language::Japanese => "Noto Serif CJK JP",

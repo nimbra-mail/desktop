@@ -242,6 +242,8 @@ fn a_system_locale_finds_the_closest_language() {
     assert_eq!(closest("zh_TW.UTF-8"), Some(Language::ChineseTraditional));
     assert_eq!(closest("zh-SG"), Some(Language::ChineseSimplified));
     assert_eq!(closest("zh"), Some(Language::ChineseSimplified));
+    assert_eq!(closest("el-GR"), Some(Language::Greek));
+    assert_eq!(closest("hu_HU"), Some(Language::Hungarian));
     assert_eq!(closest("ar-EG"), None);
     assert_eq!(closest("C"), None);
     assert_eq!(resolve(Some("fr")), Language::French);
@@ -266,6 +268,17 @@ fn a_count_is_grouped_as_each_language_writes_it() {
     assert_eq!(grouped(Language::Dutch, 4120), "4.120");
     assert_eq!(grouped(Language::Russian, 4120), "4\u{a0}120");
     assert_eq!(grouped(Language::Japanese, 4120), "4,120");
+    assert_eq!(grouped(Language::Finnish, 4120), "4\u{a0}120");
+    assert_eq!(grouped(Language::Romanian, 4120), "4.120");
+}
+
+#[test]
+fn capitals_drop_greek_accents_and_keep_the_rest() {
+    assert_eq!(upper("Σήμερα"), "ΣΗΜΕΡΑ");
+    assert_eq!(upper("Αυτή την εβδομάδα"), "ΑΥΤΗ ΤΗΝ ΕΒΔΟΜΑΔΑ");
+    assert_eq!(upper("διϊστάμενος ΐ ΰ"), "ΔΙΪΣΤΑΜΕΝΟΣ Ϊ Ϋ");
+    assert_eq!(upper("Aujourd’hui à Málaga"), "AUJOURD’HUI À MÁLAGA");
+    assert_eq!(upper("Сегодня"), "СЕГОДНЯ");
 }
 
 #[test]

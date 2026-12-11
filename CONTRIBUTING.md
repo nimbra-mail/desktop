@@ -114,7 +114,7 @@ Found a security problem? Don't open an issue: see [SECURITY.md](SECURITY.md).
 
 ## Translations
 
-Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal), Albanian, Dutch, Danish, Swedish, Norwegian, Polish, Czech, Turkish, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional). Each language is a
+Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal), Albanian, Dutch, Danish, Swedish, Norwegian, Finnish, Polish, Czech, Hungarian, Romanian, Greek, Turkish, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional). Each language is a
 folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) file per part of the app; English
 (`en-US`) has every message, and a message a language lacks is shown in English.
 
@@ -142,6 +142,10 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 | 한국어 (`ko`) | 1763 of 1763 | 100% |
 | 简体中文 (`zh-Hans`) | 1763 of 1763 | 100% |
 | 繁體中文 (`zh-Hant`) | 1763 of 1763 | 100% |
+| Suomi (`fi`) | 1763 of 1763 | 100% |
+| Magyar (`hu`) | 1763 of 1763 | 100% |
+| Română (`ro`) | 1763 of 1763 | 100% |
+| Ελληνικά (`el`) | 1763 of 1763 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

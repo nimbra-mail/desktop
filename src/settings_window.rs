@@ -1340,7 +1340,7 @@ fn group_divided(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyEl
         .children(title.map(|title| {
             div()
                 .pl(dp(4.))
-                .child(overline(title.to_uppercase(), t.text3))
+                .child(overline(crate::i18n::upper(title), t.text3))
         }))
         .child(
             div()
@@ -4463,7 +4463,7 @@ impl SettingsWindow {
             .px(dp(16.))
             .py(dp(12.))
             .child(div().pl(dp(4.)).child(overline(
-                t!("settings-signature-name").to_uppercase(),
+                crate::i18n::upper(&t!("settings-signature-name")),
                 t.text3,
             )))
             .child(

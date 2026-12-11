@@ -1885,10 +1885,13 @@ impl Nimbra {
         // The sample inbox keeps the day its mail is from.
         let today = if self.is_demo() {
             chrono::NaiveDate::from_ymd_opt(2025, 11, 20)
-                .map(|day| crate::when::day(day, crate::when::FULL_DAY).to_uppercase())
+                .map(|day| crate::i18n::upper(&crate::when::day(day, crate::when::FULL_DAY)))
                 .unwrap_or_default()
         } else {
-            crate::when::local(chrono::Local::now(), crate::when::FULL_DAY).to_uppercase()
+            crate::i18n::upper(&crate::when::local(
+                chrono::Local::now(),
+                crate::when::FULL_DAY,
+            ))
         };
         let layer = |index: usize, angle: f32, color: u32, alpha: f32, end: f32| {
             let shown = arrival.glow(index);
@@ -1938,7 +1941,9 @@ impl Nimbra {
                         .text_color(soft)
                         .child(line.to_string()),
                 )
-                .children(author.map(|author| overline(author.to_uppercase(), c(0xffffff, 0.55))))
+                .children(
+                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.55))),
+                )
         };
 
         div().flex_1().min_w(dp(0.)).h_full().bg(t.surface).child(

@@ -1,0 +1,53 @@
+# The search panel (⌘K): sections, rows and footer.
+
+# Section headings, drawn in capitals.
+search-recent = LEGUTÓBBIAK
+search-tips = KERESÉSI TIPPEK
+search-people = SZEMÉLYEK
+search-conversations = BESZÉLGETÉSEK
+
+# Empties the list of recent searches.
+search-clear-recent = Összes törlése
+search-forget-recent = Eltávolítás a legutóbbiak közül
+
+# What each search tip finds. The operator before it (from:, has:attachment) is typed
+# as is and stays in English.
+search-tip-from = Valakitől
+search-tip-cc = Másolatban valakinek
+search-tip-bcc = Titkos másolatban valakinek
+search-tip-attachment = Melléklettel
+search-tip-unread = Csak olvasatlan
+search-tip-week = Az elmúlt hétről
+
+# The first row once something is typed. { $query } is what was typed.
+search-all-results = Összes találat: „{ $query }”
+# Tooltip on a person found.
+search-person-tip = Minden levél, amelyet vele váltott
+
+# The last row, when there are more results than the panel shows. { $query } is what was
+# typed; { $count } is how many results, already written with thousands separators.
+search-see-one = Az 1 találat megtekintése: „{ $query }”
+search-see-count =
+    { $n ->
+        [one] Mind a(z) { $count } találat megtekintése: „{ $query }”
+       *[other] Mind a(z) { $count } találat megtekintése: „{ $query }”
+    }
+# When an account could only estimate how many results there are.
+search-see-about =
+    { $n ->
+        [one] Mind a kb. { $count } találat megtekintése: „{ $query }”
+       *[other] Mind a kb. { $count } találat megtekintése: „{ $query }”
+    }
+search-see-all = Összes találat megtekintése: „{ $query }”
+
+search-nothing-yet = Még nincs itt semmi. Nyomja meg az Entert a teljes Gmailben való kereséshez.
+# The accounts searched: all of them, or one (an address).
+search-all-accounts = Összes fiók
+search-searching = Keresés a Gmailben
+search-clear = Törlés
+
+# The footer's key hints: what the keys shown beside them do.
+search-hint-navigate = Navigálás
+search-hint-open = Megnyitás
+search-hint-account = Fiók
+search-hint-close = Bezárás

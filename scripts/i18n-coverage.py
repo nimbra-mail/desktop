@@ -42,6 +42,10 @@ NAMES = {
     "ko": "한국어",
     "zh-Hans": "简体中文",
     "zh-Hant": "繁體中文",
+    "fi": "Suomi",
+    "hu": "Magyar",
+    "ro": "Română",
+    "el": "Ελληνικά",
 }
 MESSAGE = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*)\s*=", re.M)
 

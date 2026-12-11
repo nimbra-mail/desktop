@@ -1,0 +1,89 @@
+# The composer: writing a new message, a reply or a draft.
+
+# The composer's window title, and the pill before its buttons.
+compose-new-message = Uusi viesti
+compose-reply = Vastaa
+compose-pill-draft = Luonnos
+
+# Fields
+compose-from = Lähettäjä
+compose-from-tip = Lähetä toisesta osoitteesta
+compose-to = Vastaanottaja
+compose-cc = Kopio
+compose-bcc = Piilokopio
+compose-subject = Aihe
+compose-body-placeholder = Kirjoita viestisi…
+# The button that shows the Cc and Bcc fields.
+compose-cc-bcc = Kopiot
+compose-add-cc-bcc = Lisää kopio ja piilokopio
+compose-hide-cc-bcc = Piilota kopio ja piilokopio
+compose-moving-attachments = Siirretään liitteitä…
+
+# The formatting toolbar (tooltips).
+compose-format-bold = Lihavointi
+compose-format-italic = Kursivointi
+compose-format-underline = Alleviivaus
+compose-format-link = Linkki
+compose-format-bullets = Luettelomerkit
+compose-format-numbers = Numeroitu luettelo
+compose-format-quote = Lainaus
+compose-format-clear = Poista muotoilu
+
+# The card's buttons (tooltips).
+# A reply under its conversation: out from under it, or back under it.
+compose-pop-out = Irrota
+compose-dock = Keskustelun alle
+compose-open-window = Avaa omaan ikkunaan
+compose-close = Sulje
+compose-back-into-window = Takaisin ikkunaan
+
+# Attachments
+compose-attach = Liitä
+compose-attach-files = Liitä tiedostoja
+compose-preview-file = Esikatsele
+compose-remove-file = Poista
+compose-files-fold = Näytä yksi rivi
+compose-files-unfold = Näytä kaikki liitteet
+compose-no-folders = Kansioita ei voi liittää. Pakkaa ne ensin zip-tiedostoksi.
+compose-too-large = Liitteiden enimmäiskoko on yhteensä 25 Mt.
+
+# The bottom row: what is happening, and its buttons.
+compose-status-sending = Lähetetään…
+compose-status-saving = Tallennetaan…
+compose-status-saved = Tallennettu luonnoksiin
+compose-status-sample = Esittelytila: mitään ei lähetetä.
+compose-status-drop = Pudota tiedostot tähän liittääksesi ne.
+compose-discard-draft = Hylkää luonnos
+compose-send-later = Lähetä myöhemmin
+compose-send-later-tip = Lähetetään, kun Nimbra on käynnissä tässä { -device }
+compose-send = Lähetä
+
+# Asked when a composer with something written is closed.
+compose-save-title = Tallennetaanko luonnos?
+compose-save-detail = Säilytä se luonnoksissa ja viimeistele myöhemmin, tai hylkää kirjoittamasi.
+compose-discard = Hylkää
+compose-cancel = Peruuta
+compose-save-draft = Tallenna luonnos
+
+# Notices and errors
+compose-draft-discarded = Luonnos hylätty
+compose-desk-busy = Viimeistele ensin viesti tuossa ikkunassa ja palauta sitten tämä.
+compose-not-connected = Tiliä ei ole vielä yhdistetty. Yritä hetken päästä uudelleen.
+compose-sample-mode-drafts = Esittelytila: luonnoksia ei tallenneta.
+# { $error } is the server's or the system's own explanation, in English.
+compose-not-saved = Luonnosta ei tallennettu: { $error }
+compose-not-deleted = Luonnosta ei poistettu: { $error }
+compose-from-not-changed = Lähettäjää ei vaihdettu: liitteitä ei voitu lukea ({ $error }).
+# { $subject } is the message's subject, shortened; { $error } what went wrong with it.
+compose-needs-attention = ”{ $subject }” vaatii huomiota: { $error }
+compose-still-saving = Luonnosta tallennetaan vielä. Yritä hetken päästä uudelleen.
+compose-draft-deleted-elsewhere = Tämä luonnos poistettiin toisella laitteella. Jatka kirjoittamista, niin se tallennetaan uutena luonnoksena.
+compose-draft-gone-on-send = Ei lähetetty: tämä luonnos lähetettiin tai poistettiin toisella laitteella. Lähetä uudelleen, niin se lähetetään uutena viestinä.
+compose-sent-elsewhere = Tämä viesti lähetettiin jo toisella laitteella. Jatka kirjoittamista, niin muutoksesi tallennetaan uutena luonnoksena.
+
+# The editor (a web page inside the composer).
+compose-editor-source-placeholder = Liitä tai kirjoita allekirjoituksen HTML
+compose-editor-signature-tip = Valitse allekirjoitus
+compose-editor-signature-add = Lisää allekirjoitus
+compose-editor-quote-tip = Näytä lainattu viesti
+compose-editor-link-placeholder = Liitä tai kirjoita linkki ja paina rivinvaihtoa

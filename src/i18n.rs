@@ -63,10 +63,14 @@ pub enum Language {
     Korean,
     ChineseSimplified,
     ChineseTraditional,
+    Finnish,
+    Hungarian,
+    Romanian,
+    Greek,
 }
 
 impl Language {
-    pub const ALL: [Language; 21] = [
+    pub const ALL: [Language; 25] = [
         Language::English,
         Language::German,
         Language::French,
@@ -88,6 +92,10 @@ impl Language {
         Language::Korean,
         Language::ChineseSimplified,
         Language::ChineseTraditional,
+        Language::Finnish,
+        Language::Hungarian,
+        Language::Romanian,
+        Language::Greek,
     ];
 
     /// Its folder under `locales/`, and what `Settings::language` keeps.
@@ -114,6 +122,10 @@ impl Language {
             Language::Korean => "ko",
             Language::ChineseSimplified => "zh-Hans",
             Language::ChineseTraditional => "zh-Hant",
+            Language::Finnish => "fi",
+            Language::Hungarian => "hu",
+            Language::Romanian => "ro",
+            Language::Greek => "el",
         }
     }
 
@@ -141,6 +153,10 @@ impl Language {
             Language::Korean => "한국어",
             Language::ChineseSimplified => "简体中文",
             Language::ChineseTraditional => "繁體中文",
+            Language::Finnish => "Suomi",
+            Language::Hungarian => "Magyar",
+            Language::Romanian => "Română",
+            Language::Greek => "Ελληνικά",
         }
     }
 
@@ -168,6 +184,10 @@ impl Language {
             Language::Korean => langid!("ko"),
             Language::ChineseSimplified => langid!("zh-Hans"),
             Language::ChineseTraditional => langid!("zh-Hant"),
+            Language::Finnish => langid!("fi"),
+            Language::Hungarian => langid!("hu"),
+            Language::Romanian => langid!("ro"),
+            Language::Greek => langid!("el"),
         }
     }
 
@@ -213,6 +233,10 @@ fn closest(locale: &str) -> Option<Language> {
         "uk" => Some(Language::Ukrainian),
         "ja" => Some(Language::Japanese),
         "ko" => Some(Language::Korean),
+        "fi" => Some(Language::Finnish),
+        "hu" => Some(Language::Hungarian),
+        "ro" => Some(Language::Romanian),
+        "el" => Some(Language::Greek),
         // By its script when the locale names one ("zh-Hant-TW"), else by where: Taiwan,
         // Hong Kong and Macau write Traditional, everywhere else Simplified.
         "zh" => Some(
@@ -248,6 +272,34 @@ pub fn set(language: Language) {
     ACTIVE.store(language as usize, Ordering::Relaxed);
 }
 
+/// `text` in capitals, for the headings drawn in them: as `to_uppercase`, except that Greek
+/// drops its accents in capitals ("Σήμερα" is "ΣΗΜΕΡΑ", never "ΣΉΜΕΡΑ"), as Greek
+/// typography and every Greek interface do.
+pub fn upper(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.to_uppercase().chars() {
+        match c {
+            'Ά' => out.push('Α'),
+            'Έ' => out.push('Ε'),
+            'Ή' => out.push('Η'),
+            'Ί' => out.push('Ι'),
+            'Ό' => out.push('Ο'),
+            'Ύ' => out.push('Υ'),
+            'Ώ' => out.push('Ω'),
+            // The acute that `to_uppercase` leaves on ΐ and ΰ (as Ϊ́, Ϋ́), after a Greek
+            // letter only: a Latin letter keeps its accent.
+            '\u{301}'
+                if out
+                    .chars()
+                    .last()
+                    .is_some_and(|last| matches!(last, '\u{308}' | 'Ͱ'..='Ͽ')) => {}
+            c => out.push(c),
+        }
+    }
+    // What is left of ΐ and ΰ, as the single letters Ϊ and Ϋ.
+    out.replace("Ι\u{308}", "Ϊ").replace("Υ\u{308}", "Ϋ")
+}
+
 /// A count with its thousands grouped the way the language shown writes them: 4120 is
 /// "4,120" in English, "4.120" in German, "4 120" in French. Spanish, European
 /// Portuguese and Polish leave a four-digit number whole, as their style guides (and CLDR)
@@ -277,6 +329,10 @@ fn number_in(language: Language, n: u64) -> String {
         Language::Korean => (",", 4),
         Language::ChineseSimplified => (",", 4),
         Language::ChineseTraditional => (",", 4),
+        Language::Finnish => ("\u{a0}", 4),
+        Language::Hungarian => ("\u{a0}", 4),
+        Language::Romanian => (".", 4),
+        Language::Greek => (".", 4),
     };
     let digits = n.to_string();
     if digits.len() < from {
