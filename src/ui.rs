@@ -27,6 +27,71 @@ pub fn set_zoom(zoom: f32) {
     ZOOM.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The main window's smallest size, in design points: narrow enough for half of a
+/// 1920-wide screen (tiling, split view), with the sidebar and the list at their widths and
+/// the reading pane taking what is left. In screen points it grows with the zoom, so a large
+/// interface size is offered only where it fits (`sizes_that_fit`).
+pub const MIN_WINDOW: (f32, f32) = (900., 720.);
+
+/// Whether the main window at its smallest fits `room` (screen points) at `percent`.
+fn fits(percent: u16, room: gpui::Size<Pixels>) -> bool {
+    let zoom = f32::from(percent) / 100.;
+    MIN_WINDOW.0 * zoom <= f32::from(room.width) && MIN_WINDOW.1 * zoom <= f32::from(room.height)
+}
+
+/// The interface sizes on offer (percent) on a screen with `room`: 100% and smaller always,
+/// a larger one only where the main window at its smallest fits; all of them when the
+/// screen is not known.
+pub fn sizes_that_fit(room: Option<gpui::Size<Pixels>>) -> Vec<u16> {
+    crate::settings::ZOOM_STEPS
+        .into_iter()
+        .filter(|&step| step <= 100 || room.is_none_or(|room| fits(step, room)))
+        .collect()
+}
+
+/// The zoom to draw at: the size picked (`wanted`), or the largest that fits below it on a
+/// screen with `room`. What was picked stays saved, for a larger screen.
+pub fn zoom_that_fits(wanted: f32, room: Option<gpui::Size<Pixels>>) -> f32 {
+    let wanted = (wanted * 100.).round() as u16;
+    let step = sizes_that_fit(room)
+        .into_iter()
+        .filter(|&step| step <= wanted)
+        .max()
+        .unwrap_or(wanted);
+    f32::from(step) / 100.
+}
+
+thread_local! {
+    /// The display the main window was last drawn on (`note_main_display`).
+    static MAIN_DISPLAY: std::cell::Cell<Option<gpui::DisplayId>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Notes the display the main window is on (as it draws and moves), so the room for the
+/// interface sizes is known without asking the window, which may be busy.
+pub fn note_main_display(display: Option<gpui::DisplayId>) {
+    MAIN_DISPLAY.with(|d| d.set(display));
+}
+
+/// The room on the screen the main window is on (or, before it first draws, the one it
+/// reopens on), in screen points.
+pub fn main_screen_room(cx: &gpui::App) -> Option<gpui::Size<Pixels>> {
+    let display = MAIN_DISPLAY.with(|d| d.get()).or_else(|| {
+        let saved = crate::window_frame::load()?;
+        cx.displays()
+            .into_iter()
+            .find(|d| d.uuid().is_ok_and(|id| id.to_string() == saved.display))
+            .map(|d| d.id())
+    });
+    crate::popup::usable_size(display, cx)
+}
+
+/// Draws at the size picked, or the largest that fits the main window's screen below it.
+pub fn set_zoom_to_fit(wanted: f32, cx: &gpui::App) {
+    let room = main_screen_room(cx);
+    set_zoom(zoom_that_fits(wanted, room));
+}
+
 /// A size in design points: `n` points at 100%, scaled with the interface zoom.
 pub fn dp(n: f32) -> Rems {
     rems(n / 16.)
@@ -851,5 +916,49 @@ mod loading_line_tests {
         line.update(true);
         assert!(line.until.is_none());
         assert_eq!(line.shown, Some(start));
+    }
+}
+
+#[cfg(test)]
+mod zoom_tests {
+    use super::*;
+
+    fn screen(width: f32, height: f32) -> Option<gpui::Size<Pixels>> {
+        Some(gpui::size(px(width), px(height)))
+    }
+
+    #[test]
+    fn larger_sizes_are_offered_only_where_the_window_fits() {
+        // A 13-inch MacBook Air, clear of the menu bar and the Dock.
+        assert_eq!(sizes_that_fit(screen(1470., 890.)), [90, 100, 110]);
+        assert_eq!(sizes_that_fit(screen(1470., 920.)), [90, 100, 110, 125]);
+        // A 1440p screen, and a 4K one at 1.5.
+        assert_eq!(
+            sizes_that_fit(screen(2560., 1360.)),
+            [90, 100, 110, 125, 150, 175]
+        );
+        assert_eq!(
+            sizes_that_fit(screen(2560., 1200.)),
+            [90, 100, 110, 125, 150]
+        );
+        // 100% and smaller stay, even where nothing fits.
+        assert_eq!(sizes_that_fit(screen(800., 600.)), [90, 100]);
+        // Not known: all of them.
+        assert_eq!(
+            sizes_that_fit(None).len(),
+            crate::settings::ZOOM_STEPS.len()
+        );
+    }
+
+    #[test]
+    fn a_size_that_does_not_fit_draws_at_the_largest_below_it() {
+        let small = screen(1470., 890.);
+        assert_eq!(zoom_that_fits(1.75, small), 1.1);
+        assert_eq!(zoom_that_fits(1.75, screen(2560., 1200.)), 1.5);
+        assert_eq!(zoom_that_fits(1.75, screen(2560., 1360.)), 1.75);
+        // What fits, or is smaller, is drawn as picked.
+        assert_eq!(zoom_that_fits(1.1, small), 1.1);
+        assert_eq!(zoom_that_fits(0.9, small), 0.9);
+        assert_eq!(zoom_that_fits(1., screen(800., 600.)), 1.);
     }
 }

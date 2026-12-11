@@ -514,6 +514,30 @@ pub fn over_main_window(
     (Some(display), Bounds::new(point(px(x), px(y)), size))
 }
 
+/// The room a window has on `display` (the primary one if None), in screen points: clear of
+/// the menu bar and the Dock where the system says where they are, otherwise the whole
+/// display less room for a panel or taskbar.
+pub fn usable_size(
+    display: Option<gpui::DisplayId>,
+    cx: &gpui::App,
+) -> Option<gpui::Size<gpui::Pixels>> {
+    const PANEL: f32 = 48.;
+    let display = display
+        .and_then(|id| cx.find_display(id))
+        .or_else(|| cx.primary_display())?;
+    if let Some((_, _, w, h)) = u32::try_from(u64::from(display.id()))
+        .ok()
+        .and_then(platform::visible_area)
+    {
+        return Some(gpui::size(gpui::px(w as f32), gpui::px(h as f32)));
+    }
+    let whole = display.visible_bounds().size;
+    Some(gpui::size(
+        whole.width,
+        (whole.height - gpui::px(PANEL)).max(gpui::px(0.)),
+    ))
+}
+
 /// The display `window` is on. A pop-up placed by a window's bounds opens on that display:
 /// GPUI places a new window relative to the display it is given (the primary one if none),
 /// as it gives a window's bounds relative to its own.
