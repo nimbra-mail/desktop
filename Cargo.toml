@@ -102,6 +102,8 @@ libsqlite3-sys = { version = "0.40", optional = true }
 # versions wry uses; and D-Bus for notifications, the unread badge and the desktop's settings.
 [target.'cfg(target_os = "linux")'.dependencies]
 cairo-rs = { version = "0.22", features = ["png"] }
+# Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 gdkx11 = "0.19"
 gtk = "0.19"
 libc = "0.2"

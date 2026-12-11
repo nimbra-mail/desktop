@@ -12,24 +12,23 @@
 //! its installer, which must match its SHA-256 and carry Nimbra's own Ed25519 signature
 //! for that version, then runs quietly once Nimbra quits.
 //!
-//! On Linux (`update_linux.rs`) the system installs updates from Nimbra's APT repository:
-//! the check only finds the newer version, and once it is asked to, PackageKit installs it.
+//! On Linux (`update_linux.rs`) the system installs the .deb's and the .rpm's updates from
+//! Nimbra's repositories: the check only finds the newer version, and once it is asked to,
+//! PackageKit installs it. The tarball's Nimbra updates itself, as on Windows: its feed and
+//! download are the Linux release's tarball for this machine, which must match its SHA-256
+//! and carry Nimbra's Ed25519 signature for that version and machine.
 //!
 //! A build without `NIMBRA_UPDATE_FEED` (any build that isn't a release) never updates.
 //! Settings › General › Update automatically turns the checks off.
 
-#[cfg(not(target_os = "linux"))]
 use std::io::Read;
-use std::path::Path;
-#[cfg(not(target_os = "linux"))]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-#[cfg(not(target_os = "linux"))]
 use sha2::{Digest, Sha256};
 
 /// Where release builds read the newest version from (set by `scripts/bundle-macos.sh`, and
@@ -44,8 +43,7 @@ const LEGACY_DOWNLOADS: &str = "https://github.com/luangjokaj/nimbra/releases/do
 /// The signature an update must carry: Apple's Developer ID chain, this team's leaf.
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU] = \"62TSR9B3L6\"";
-/// A disk image bigger than this is not Nimbra.
-#[cfg(not(target_os = "linux"))]
+/// A download (disk image, installer or tarball) bigger than this is not Nimbra.
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
 
 /// Where each version's release notes are: a page of its own, named by the version.
@@ -78,8 +76,9 @@ pub struct Manifest {
     pub url: String,
     pub sha256: String,
     pub notes: String,
-    /// Windows: Nimbra's Ed25519 signature of the version and checksum (base64). The Mac's
-    /// feed has none; its download is checked by its Developer ID signature.
+    /// Windows and the Linux tarball: Nimbra's Ed25519 signature of the version and
+    /// checksum (base64). The Mac's feed has none; its download is checked by its Developer
+    /// ID signature.
     #[serde(default)]
     pub signature: String,
 }
@@ -159,8 +158,8 @@ pub fn bundle() -> Option<PathBuf> {
     (app.extension().is_some_and(|e| e == "app")).then_some(app)
 }
 
-/// Where a downloaded update waits: `~/Library/Caches/Nimbra/update`.
-#[cfg(not(target_os = "linux"))]
+/// Where a downloaded update waits: `~/Library/Caches/Nimbra/update` (on Linux,
+/// `~/.cache/nimbra/update`).
 fn work_dir() -> Option<PathBuf> {
     crate::folders::cache().map(|dir| dir.join("update"))
 }
@@ -227,11 +226,19 @@ pub fn check(reporter: &Reporter) -> Result<Found> {
 }
 
 fn check_reporting(reporter: &Reporter) -> Result<Found> {
-    let feed = std::env::var("NIMBRA_UPDATE_FEED")
-        .ok()
-        .or(FEED.map(str::to_string))
-        .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;
+    let asked = std::env::var("NIMBRA_UPDATE_FEED").ok();
+    let built_in = FEED;
+    if asked.is_none() && built_in.is_none() {
+        bail!("{}", t!("system-update-error-not-here"));
+    }
     let install = bundle().ok_or_else(|| anyhow!("{}", t!("system-update-error-not-bundle")))?;
+    // Asked for (to try a feed), or the build's own: on Linux the tarball reads its own.
+    let built_in = built_in.map(str::to_string);
+    #[cfg(target_os = "linux")]
+    let built_in = built_in.map(|feed| linux::feed(&feed, &install));
+    let feed = asked
+        .or(built_in)
+        .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
@@ -252,15 +259,33 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
     get_ready(&agent, manifest, &install, reporter)
 }
 
-/// Linux: the system installs it, once asked to.
+/// Linux: the system installs the .deb's and the .rpm's, once asked to; the tarball's
+/// Nimbra gets it ready itself.
 #[cfg(target_os = "linux")]
-fn get_ready(_: &ureq::Agent, manifest: Manifest, _: &Path, _: &Reporter) -> Result<Found> {
-    Ok(Found::Available(manifest.version))
+fn get_ready(
+    agent: &ureq::Agent,
+    manifest: Manifest,
+    install: &Path,
+    reporter: &Reporter,
+) -> Result<Found> {
+    if linux::by_the_system(install) {
+        return Ok(Found::Available(manifest.version));
+    }
+    download_ready(agent, manifest, install, reporter)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn get_ready(
+    agent: &ureq::Agent,
+    manifest: Manifest,
+    install: &Path,
+    reporter: &Reporter,
+) -> Result<Found> {
+    download_ready(agent, manifest, install, reporter)
 }
 
 /// Downloads the newer version and checks it, ready for a restart.
-#[cfg(not(target_os = "linux"))]
-fn get_ready(
+fn download_ready(
     agent: &ureq::Agent,
     manifest: Manifest,
     install: &Path,
@@ -289,7 +314,6 @@ fn get_ready(
     result.map(|()| Found::Ready(manifest.version))
 }
 
-#[cfg(not(target_os = "linux"))]
 fn writable(folder: &Path) -> bool {
     let probe = folder.join(".nimbra-update-probe");
     let ok = std::fs::write(&probe, b"").is_ok();
@@ -297,10 +321,9 @@ fn writable(folder: &Path) -> bool {
     ok
 }
 
-/// The update's file (the disk image, or the Windows installer), no bigger than Nimbra can
-/// be, and only if it matches the manifest's checksum. Says how far it has got meanwhile,
-/// and `Verifying` once it is all there.
-#[cfg(not(target_os = "linux"))]
+/// The update's file (the disk image, the Windows installer or the Linux tarball), no bigger
+/// than Nimbra can be, and only if it matches the manifest's checksum. Says how far it has
+/// got meanwhile, and `Verifying` once it is all there.
 fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Result<Vec<u8>> {
     let progress = |stage| {
         report(
@@ -505,7 +528,36 @@ pub use windows::{bundle, install_on_quit, staged};
 #[path = "update_linux.rs"]
 mod linux;
 #[cfg(target_os = "linux")]
+use linux::fetch_and_unpack;
+#[cfg(target_os = "linux")]
 pub use linux::{bundle, install, install_on_quit, staged};
+
+/// The public half of Nimbra's update key (Ed25519), for Windows and the Linux tarball. Its
+/// private half signs each release in `.github/workflows/windows.yml` and `linux.yml` (the
+/// `NIMBRA_WINDOWS_UPDATE_KEY` secret); each system signs a text of its own (`nimbra-windows-
+/// update`, `nimbra-linux-update`), so one's signature never passes for the other's.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+const UPDATE_KEY: [u8; 32] = [
+    0x41, 0xec, 0x2d, 0x10, 0x25, 0x77, 0x68, 0x93, 0xdd, 0x33, 0x60, 0xa5, 0xf0, 0xe9, 0x1f, 0x64,
+    0x53, 0x3b, 0x6e, 0xfd, 0xfb, 0x67, 0x91, 0x5b, 0x15, 0xe4, 0x48, 0xf7, 0x62, 0xf0, 0x9e, 0xa4,
+];
+
+/// Whether `signature` (base64) is `key`'s Ed25519 signature of `message`.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn signed_with(key: &[u8; 32], message: &str, signature: &str) -> bool {
+    use base64::Engine as _;
+    use ed25519_dalek::{Signature, VerifyingKey};
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(signature.trim()) else {
+        return false;
+    };
+    let Ok(signature) = Signature::from_slice(&bytes) else {
+        return false;
+    };
+    let Ok(key) = VerifyingKey::from_bytes(key) else {
+        return false;
+    };
+    key.verify_strict(message.as_bytes(), &signature).is_ok()
+}
 
 /// Only Linux's system installs an update when asked: elsewhere `check` gets it ready.
 #[cfg(not(target_os = "linux"))]
