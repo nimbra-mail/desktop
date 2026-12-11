@@ -10,7 +10,8 @@ name: Linux
 # serves from the newest release: the APT repository's index (scripts/apt-index.sh,
 # nimbra.me/apt), the DNF repository's (scripts/rpm-repo.sh, nimbra.me/rpm) and the pacman
 # repository (scripts/arch-repo.sh, nimbra.me/arch). The .deb and the .rpm add their source,
-# so the system's updates bring new versions; on Arch, people add it once.
+# so the system's updates bring new versions; on Arch, people add it once. Last, the
+# tarball's signed update feeds (latest-linux-<machine>.json): the tarball updates itself.
 # See docs/platforms.md.
 on:
   push:
@@ -240,3 +241,38 @@ jobs:
             desktop/scripts/arch-repo.sh packages arch
           gh release upload "$TAG" arch/nimbra-bin-* -R "$GITHUB_REPOSITORY" --clobber
           gh release upload "$TAG" arch/arch-* -R "$GITHUB_REPOSITORY" --clobber
+      # Last of all: the tarball's update feed for each machine (latest-linux-<machine>.json),
+      # so a tarball's Nimbra only sees a version once all of it is up. Signed with the
+      # Windows update key, over a text of Linux's own (signed_text in src/update_linux.rs).
+      - name: Sign and attach the tarball's update feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          KEY: ${{ secrets.NIMBRA_WINDOWS_UPDATE_KEY }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          base=https://github.com/nimbra-mail/desktop/releases
+          umask 077
+          key="$RUNNER_TEMP/update-key.pem"
+          printf '%s\n' "$KEY" > "$key"
+          for machine in x86_64 aarch64; do
+            name="nimbra-$version-linux-$machine.tar.gz"
+            sha="$(sha256sum "packages/$name" | cut -d' ' -f1)"
+            printf 'nimbra-linux-update\nmachine=%s\nversion=%s\nsha256=%s\n' \
+              "$machine" "$version" "$sha" > signed.txt
+            openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
+            jq -n \
+              --arg version "$version" \
+              --arg url "$base/download/$TAG/$name" \
+              --arg sha256 "$sha" \
+              --arg notes "$base/tag/$TAG" \
+              --arg signature "$(base64 -w0 signature.bin)" \
+              '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
+              > "latest-linux-$machine.json"
+            cat "latest-linux-$machine.json"
+          done
+          rm -f "$key"
+          umask 022
+          gh release upload "$TAG" latest-linux-x86_64.json latest-linux-aarch64.json \
+            -R "$GITHUB_REPOSITORY" --clobber

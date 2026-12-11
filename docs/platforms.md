@@ -213,7 +213,8 @@ library the binary links resolves.
 
 - `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
   the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
-  and `uninstall.sh`. The installed desktop file runs the binary by its full path.
+  and `uninstall.sh`. The installed desktop file runs the binary by its full path. It
+  updates itself (see below).
 - `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
   `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
   xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
@@ -236,7 +237,8 @@ version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package na
 `openssl-3`, as Arch's `openssl` is OpenSSL 4. The same file goes to the AUR as
 `nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts. The
 same package, built by `scripts/arch-repo.sh`, is in Nimbra's pacman repository
-(`https://nimbra.me/arch/$arch`, x86_64 only), which people add once (the downloads page
+(`https://nimbra.me/arch/$arch`, x86_64 and aarch64 for Arch Linux ARM: the package only
+copies files, so the official x86_64 container makes both), which people add once (the downloads page
 shows how); someone who installed with the PKGBUILD moves to it with `pacman -Syu`.
 
 `NIMBRA_BINARY=<path>` packs a binary already built and skips the build. Like the Mac and
@@ -258,7 +260,9 @@ What the packages install comes from `linux/`:
   `scripts/linux-icons.sh` from the app icon (`assets/AppIcon.icon`, through Icon Composer
   on a Mac). The PNGs are committed; run the script again when the icon changes.
 
-Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there. The tarball has no updates.
+Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
+
+The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks only `bin/nimbra` into `~/.cache/nimbra/update`, and once Nimbra quits the new binary is copied beside the old one and renamed over it, then opened if the person asked for a restart.
 
 On a release tag, the `publish` job in `.github/workflows/linux.yml` attaches both packages
 for both architectures to the GitHub Release and adds them to its `SHA256SUMS.txt`, after

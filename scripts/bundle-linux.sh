@@ -2,15 +2,16 @@
 # Builds Nimbra for Linux and packs it three ways, in dist/:
 #
 #   nimbra-<version>-linux-<arch>.tar.gz   the binary, desktop file, metainfo and icons, with
-#                                          install.sh (into ~/.local, no root) and uninstall.sh
+#                                          install.sh (into ~/.local, no root) and uninstall.sh;
+#                                          it updates itself (src/update_linux.rs)
 #   nimbra_<version>_<debarch>.deb         the same, installed into /usr (Ubuntu 24.04)
 #   nimbra-<version>-1.<arch>.rpm          the same, installed into /usr (Fedora, openSUSE)
 #
 # A release build carries the Google and Microsoft sign-in clients and the usage counts'
 # key, as the Mac one does (scripts/bundle-macos.sh): from the environment (CI passes the
-# repository secrets), or with NIMBRA_RELEASE=1 from ~/.config/nimbra/oauth.env. There is no
-# in-app updater on Linux: the .deb and the .rpm add Nimbra's package source, and the system
-# updates it.
+# repository secrets), or with NIMBRA_RELEASE=1 from ~/.config/nimbra/oauth.env. The .deb and
+# the .rpm add Nimbra's package source, and the system updates them; the tarball's Nimbra
+# updates itself.
 #
 # NIMBRA_BINARY=<path> packs that binary and skips the build. CARGO_TARGET_DIR is honoured.
 # Needs dpkg-deb for the .deb and rpmbuild for the .rpm (each is skipped without its tool).
@@ -91,7 +92,8 @@ install -m644 LICENSE "$tree/LICENSE"
 
 cat >"$tree/install.sh" <<'EOF'
 #!/usr/bin/env bash
-# Installs Nimbra for this user only, into ~/.local (or PREFIX), with no root.
+# Installs Nimbra for this user only, into ~/.local (or PREFIX), with no root. It updates
+# itself there.
 # Nimbra needs WebKitGTK 4.1 and GTK 3, which most desktops have; on Ubuntu or Debian:
 #   sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libxkbcommon-x11-0 libvulkan1
 set -euo pipefail

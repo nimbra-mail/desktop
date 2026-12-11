@@ -84,9 +84,10 @@ New mail arrives at once where the server supports it (IMAP IDLE, JMAP push), an
 - **Windows** (10 and 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 and arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
 - **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` on openSUSE)
-- **Arch, Manjaro, EndeavourOS** (x86_64): add Nimbra's repository once, as [nimbra.me/downloads](https://nimbra.me/downloads) shows, then `sudo pacman -Syu nimbra-bin`. On Arch Linux ARM, download the release's `PKGBUILD`, then `makepkg -si`.
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** add Nimbra's repository once, as [nimbra.me/downloads](https://nimbra.me/downloads) shows, then `sudo pacman -Syu nimbra-bin`. Or download the release's `PKGBUILD`, then `makepkg -si`.
+- **Any other distribution:** the release's tarball, then `./install.sh` (into `~/.local`, no root).
 
-Nimbra updates itself on the Mac and Windows, and with the system's updates on Linux: the .deb and the .rpm add Nimbra's repository (apt, dnf, zypper), and on Arch `pacman -Syu` brings new versions. Every Linux package and repository is signed with the key `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. It is in alpha: expect rough edges. [Connecting your mail](docs/accounts.md) covers Gmail, Microsoft, IMAP and JMAP, [CHANGELOG.md](CHANGELOG.md) has what's new, and [Developing Nimbra](docs/development.md) has how to build it yourself.
+Nimbra updates itself on the Mac and Windows, and with the system's updates on Linux: the .deb and the .rpm add Nimbra's repository (apt, dnf, zypper), on Arch `pacman -Syu` brings new versions, and the tarball's Nimbra updates itself. Every Linux package and repository is signed with the key `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. It is in alpha: expect rough edges. [Connecting your mail](docs/accounts.md) covers Gmail, Microsoft, IMAP and JMAP, [CHANGELOG.md](CHANGELOG.md) has what's new, and [Developing Nimbra](docs/development.md) has how to build it yourself.
 
 ## Keys
 

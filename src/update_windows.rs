@@ -18,17 +18,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine as _;
-use ed25519_dalek::{Signature, VerifyingKey};
 
 use super::{Manifest, Reporter, download, newer, work_dir};
 
-/// The public half of Nimbra's Windows update key (Ed25519). Its private half signs each
-/// release in `.github/workflows/windows.yml` (the `NIMBRA_WINDOWS_UPDATE_KEY` secret).
-const KEY: [u8; 32] = [
-    0x41, 0xec, 0x2d, 0x10, 0x25, 0x77, 0x68, 0x93, 0xdd, 0x33, 0x60, 0xa5, 0xf0, 0xe9, 0x1f, 0x64,
-    0x53, 0x3b, 0x6e, 0xfd, 0xfb, 0x67, 0x91, 0x5b, 0x15, 0xe4, 0x48, 0xf7, 0x62, 0xf0, 0x9e, 0xa4,
-];
+/// Nimbra's update key (in `update.rs`, shared with the Linux tarball).
+use super::UPDATE_KEY as KEY;
 
 /// The checked installer, and the file with its version, in the update folder.
 const INSTALLER: &str = "Nimbra-Setup.exe";
@@ -48,17 +42,7 @@ fn signed_text(version: &str, sha256: &str) -> String {
 
 /// Whether `signature` (base64) is Nimbra's for this version and checksum.
 fn signed_by_nimbra(key: &[u8; 32], version: &str, sha256: &str, signature: &str) -> bool {
-    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(signature.trim()) else {
-        return false;
-    };
-    let Ok(signature) = Signature::from_slice(&bytes) else {
-        return false;
-    };
-    let Ok(key) = VerifyingKey::from_bytes(key) else {
-        return false;
-    };
-    key.verify_strict(signed_text(version, sha256).as_bytes(), &signature)
-        .is_ok()
+    super::signed_with(key, &signed_text(version, sha256), signature)
 }
 
 /// The installed nimbra.exe this process runs from: only a copy the installer put there
@@ -150,6 +134,7 @@ fn run_installer(installer: &Path, relaunch: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
     use ed25519_dalek::{Signer as _, SigningKey};
 
     const SHA: &str = "d0d8030a50fa031a48be09b83a7d431be96e9d6581c54e85a04cc4da604fc81a";
