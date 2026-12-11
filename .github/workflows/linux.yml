@@ -2,7 +2,10 @@ name: Linux
 
 # A Linux build of the app, on Ubuntu 24.04 for x86_64 and arm64: built, tested, and packed
 # by scripts/bundle-linux.sh into a .deb, an .rpm and a tarball (with install.sh, for
-# ~/.local), uploaded as nimbra-linux-<arch>. `check-rpm` installs the .rpm on Fedora.
+# ~/.local), uploaded as nimbra-linux-<arch>. The `appimage` job builds it again on Ubuntu
+# 22.04 (for glibc 2.35) and packs it by scripts/appimage.sh into an AppImage (WebKitGTK
+# inside), uploaded as nimbra-linux-appimage-<arch>. `check-rpm` installs the .rpm on
+# Fedora, `check-appimage` runs the AppImage on distributions without WebKitGTK.
 #
 # On a release tag (vX.Y.Z), the `publish` job signs the .rpm packages, attaches the packages
 # for both architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches
@@ -11,7 +14,8 @@ name: Linux
 # nimbra.me/apt), the DNF repository's (scripts/rpm-repo.sh, nimbra.me/rpm) and the pacman
 # repository (scripts/arch-repo.sh, nimbra.me/arch). The .deb and the .rpm add their source,
 # so the system's updates bring new versions; on Arch, people add it once. Last, the
-# tarball's signed update feeds (latest-linux-<machine>.json): the tarball updates itself.
+# tarball's and the AppImage's signed update feeds (latest-linux-<machine>.json,
+# latest-appimage-<machine>.json): both update themselves.
 # See docs/platforms.md.
 on:
   push:
@@ -116,6 +120,70 @@ jobs:
             desktop/dist/nimbra-*.rpm
           if-no-files-found: error
 
+  # The AppImage is built on Ubuntu 22.04, not 24.04: it then needs glibc 2.35, not 2.39,
+  # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too. Ubuntu
+  # still updates 22.04's WebKitGTK, which goes inside with GTK.
+  appimage:
+    name: Build the AppImage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      # The build's dependencies as in `build`, git and curl for the GPUI patch and the
+      # toolchain, and what scripts/appimage.sh uses.
+      - name: Install the build dependencies
+        working-directory: /
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git file binutils \
+            build-essential pkg-config cmake clang perl libssl-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
+            libfontconfig-dev libfreetype-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libdbus-1-dev libzstd-dev \
+            patchelf dpkg-dev librsvg2-common glib-networking
+      - uses: actions/checkout@v5
+        with:
+          path: desktop
+      - name: Make the patched GPUI
+        run: scripts/gpui-patch.sh sync
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          key: appimage-${{ matrix.arch }}
+      # Formatted, linted and tested in `build`; built here as there.
+      - name: Build
+        run: cargo build --release
+        env:
+          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
+          NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
+          NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
+          NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
+          NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
+      # The binary from the step above, with WebKitGTK and GTK from this Ubuntu inside.
+      - name: Pack the AppImage
+        run: scripts/appimage.sh
+        env:
+          NIMBRA_BINARY: target/release/nimbra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nimbra-linux-appimage-${{ matrix.arch }}
+          path: desktop/dist/nimbra-*.AppImage
+          if-no-files-found: error
+
   check-rpm:
     name: Install the .rpm on Fedora (${{ matrix.arch }})
     needs: build
@@ -143,9 +211,44 @@ jobs:
           if ldd /usr/bin/nimbra | grep 'not found'; then exit 1; fi
           dnf remove -y nimbra
 
+  # The AppImage carries WebKitGTK and GTK: on distributions without them, with only a
+  # desktop's graphics libraries, every library resolves and Nimbra starts.
+  check-appimage:
+    name: Run the AppImage on ${{ matrix.image }} (${{ matrix.arch }})
+    needs: appimage
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64, distro: fedora, image: "fedora:latest" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:trixie" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:bookworm" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: opensuse, image: "opensuse/tumbleweed" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: arch, image: "archlinux:latest" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: fedora, image: "fedora:latest" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:trixie" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:bookworm" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: opensuse, image: "opensuse/tumbleweed" }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/check-appimage.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: nimbra-linux-appimage-${{ matrix.arch }}
+          path: packages
+      - name: Run it
+        run: |
+          set -euo pipefail
+          chmod +x packages/nimbra-*.AppImage
+          bash scripts/check-appimage.sh ${{ matrix.distro }} packages/nimbra-*.AppImage
+
   publish:
     name: Publish the Linux release
-    needs: [build, check-rpm]
+    needs: [build, appimage, check-rpm, check-appimage]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -192,6 +295,8 @@ jobs:
             "nimbra_${version}_arm64.deb"
             "nimbra-${version}-1.x86_64.rpm"
             "nimbra-${version}-1.aarch64.rpm"
+            "nimbra-$version-linux-x86_64.AppImage"
+            "nimbra-$version-linux-aarch64.AppImage"
           )
           for file in "${files[@]}"; do
             test -f "packages/$file" || { echo "No $file"; ls packages; exit 1; }
@@ -241,10 +346,12 @@ jobs:
             desktop/scripts/arch-repo.sh packages arch
           gh release upload "$TAG" arch/nimbra-bin-* -R "$GITHUB_REPOSITORY" --clobber
           gh release upload "$TAG" arch/arch-* -R "$GITHUB_REPOSITORY" --clobber
-      # Last of all: the tarball's update feed for each machine (latest-linux-<machine>.json),
-      # so a tarball's Nimbra only sees a version once all of it is up. Signed with the
-      # Windows update key, over a text of Linux's own (signed_text in src/update_linux.rs).
-      - name: Sign and attach the tarball's update feeds
+      # Last of all: the tarball's and the AppImage's update feeds for each machine
+      # (latest-linux-<machine>.json, latest-appimage-<machine>.json), so they only see a
+      # version once all of it is up. Signed with the Windows update key, over texts of
+      # their own (signed_text and appimage_signed_text in src/update_linux.rs): one can't
+      # pass for the other, nor for Windows'.
+      - name: Sign and attach the tarball's and the AppImage's update feeds
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -256,23 +363,31 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/update-key.pem"
           printf '%s\n' "$KEY" > "$key"
-          for machine in x86_64 aarch64; do
-            name="nimbra-$version-linux-$machine.tar.gz"
-            sha="$(sha256sum "packages/$name" | cut -d' ' -f1)"
-            printf 'nimbra-linux-update\nmachine=%s\nversion=%s\nsha256=%s\n' \
-              "$machine" "$version" "$sha" > signed.txt
-            openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
-            jq -n \
-              --arg version "$version" \
-              --arg url "$base/download/$TAG/$name" \
-              --arg sha256 "$sha" \
-              --arg notes "$base/tag/$TAG" \
-              --arg signature "$(base64 -w0 signature.bin)" \
-              '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
-              > "latest-linux-$machine.json"
-            cat "latest-linux-$machine.json"
-          done
+          # feed <file> <suffix> <kind line>: signs the version and checksum of each machine's
+          # nimbra-<version>-linux-<machine><suffix> into <file>-<machine>.json.
+          feed() {
+            local file=$1 suffix=$2 kind=$3 machine name sha
+            for machine in x86_64 aarch64; do
+              name="nimbra-$version-linux-$machine$suffix"
+              sha="$(sha256sum "packages/$name" | cut -d' ' -f1)"
+              printf 'nimbra-linux-update\n%bmachine=%s\nversion=%s\nsha256=%s\n' \
+                "$kind" "$machine" "$version" "$sha" > signed.txt
+              openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
+              jq -n \
+                --arg version "$version" \
+                --arg url "$base/download/$TAG/$name" \
+                --arg sha256 "$sha" \
+                --arg notes "$base/tag/$TAG" \
+                --arg signature "$(base64 -w0 signature.bin)" \
+                '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
+                > "$file-$machine.json"
+              cat "$file-$machine.json"
+            done
+          }
+          feed latest-linux .tar.gz ''
+          feed latest-appimage .AppImage 'kind=appimage\n'
           rm -f "$key"
           umask 022
           gh release upload "$TAG" latest-linux-x86_64.json latest-linux-aarch64.json \
+            latest-appimage-x86_64.json latest-appimage-aarch64.json \
             -R "$GITHUB_REPOSITORY" --clobber

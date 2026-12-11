@@ -15,6 +15,11 @@
 //! tarball that fails either check is never kept. A checked one is unpacked into
 //! ~/.cache/nimbra/update, and once Nimbra quits its binary takes the old one's place.
 //!
+//! The AppImage updates itself the same way, from `latest-appimage-<machine>.json`: the new
+//! AppImage, checked as the tarball is (its signed text names it an AppImage, so neither can
+//! pass for the other), waits in the update folder and takes the old file's place, under its
+//! name, once Nimbra quits.
+//!
 //! Other copies (Arch's package, which pacman updates, a Flatpak, a build of one's own) are
 //! left to their own way (`bundle`).
 
@@ -46,6 +51,7 @@ const EXIT_SUCCESS: u32 = 1;
 const TARBALL_FEEDS: &str = "https://github.com/nimbra-mail/desktop/releases/latest/download/";
 /// In the update folder: the checked binary, and the file with its version.
 const BINARY: &str = "nimbra";
+const APPIMAGE: &str = "nimbra.AppImage";
 const VERSION: &str = "version";
 
 /// How this Nimbra was installed, which says how it updates.
@@ -55,10 +61,39 @@ enum Install {
     Package,
     /// The tarball's, in a folder this person can write to: Nimbra replaces it itself.
     Tarball,
+    /// An AppImage in a folder this person can write to: Nimbra replaces the file itself.
+    AppImage,
+}
+
+impl Install {
+    /// The file the update folder keeps the checked update as.
+    fn staged_name(self) -> &'static str {
+        match self {
+            Install::AppImage => APPIMAGE,
+            _ => BINARY,
+        }
+    }
+}
+
+/// The AppImage this process runs from, if it does: its runtime names the file in
+/// `APPIMAGE` and the folder it mounted it at in `APPDIR`, which this binary is inside.
+fn appimage() -> Option<PathBuf> {
+    let file = PathBuf::from(std::env::var_os("APPIMAGE")?);
+    let mounted = PathBuf::from(std::env::var_os("APPDIR")?);
+    let exe = std::env::current_exe().ok()?;
+    (file.is_absolute() && exe.starts_with(&mounted))
+        .then(|| file.canonicalize().ok())
+        .flatten()
 }
 
 /// How the Nimbra at `exe` was installed, if it updates at all.
 fn install_of(exe: &Path) -> Option<Install> {
+    if appimage().is_some_and(|file| file == exe) {
+        return exe
+            .parent()
+            .is_some_and(can_write)
+            .then_some(Install::AppImage);
+    }
     if exe == Path::new(INSTALLED) {
         return installed_version().is_some().then_some(Install::Package);
     }
@@ -81,8 +116,12 @@ fn can_write(folder: &Path) -> bool {
     unsafe { libc::access(path.as_ptr(), libc::W_OK) == 0 }
 }
 
-/// The installed Nimbra this process runs from: the .deb's, the .rpm's or the tarball's.
+/// The installed Nimbra this process runs from: the .deb's, the .rpm's, the tarball's, or
+/// the AppImage file.
 pub fn bundle() -> Option<PathBuf> {
+    if let Some(file) = appimage() {
+        return install_of(&file).map(|_| file);
+    }
     let exe = running_from(&std::env::current_exe().ok()?);
     let exe = exe.canonicalize().ok()?;
     install_of(&exe).map(|_| exe)
@@ -103,6 +142,10 @@ pub(super) fn feed(build: &str, install: &Path) -> String {
             "{TARBALL_FEEDS}latest-linux-{}.json",
             std::env::consts::ARCH
         ),
+        Some(Install::AppImage) => format!(
+            "{TARBALL_FEEDS}latest-appimage-{}.json",
+            std::env::consts::ARCH
+        ),
         _ => build.to_string(),
     }
 }
@@ -116,14 +159,25 @@ fn signed_text(machine: &str, version: &str, sha256: &str) -> String {
     )
 }
 
-/// Downloads the tarball for this machine into `work`, and keeps its binary only if the
-/// tarball is the one Nimbra released for this version and machine.
+/// What the release signs for the AppImage: as for the tarball, and that it is an AppImage.
+fn appimage_signed_text(machine: &str, version: &str, sha256: &str) -> String {
+    format!(
+        "nimbra-linux-update\nkind=appimage\nmachine={machine}\nversion={version}\nsha256={}\n",
+        sha256.to_ascii_lowercase()
+    )
+}
+
+/// Downloads this install's update into `work`: the tarball's binary, or the AppImage,
+/// each kept only if it is the one Nimbra released for this version and machine.
 pub(super) fn fetch_and_unpack(
     agent: &ureq::Agent,
     manifest: &Manifest,
     work: &Path,
     reporter: &Reporter,
 ) -> Result<()> {
+    if bundle().and_then(|file| install_of(&file)) == Some(Install::AppImage) {
+        return fetch_appimage(agent, manifest, work, reporter);
+    }
     let machine = std::env::consts::ARCH;
     let version = &manifest.version;
     let top = format!("nimbra-{version}-linux-{machine}");
@@ -164,13 +218,45 @@ pub(super) fn fetch_and_unpack(
     Ok(())
 }
 
-/// The tarball's update waiting in the update folder, if one is and it is newer than this
-/// one. One that is not (it has been put in place) is cleared away.
-fn staged_binary() -> Option<String> {
+/// Downloads the AppImage for this machine into `work`, and keeps it only if it is the one
+/// Nimbra released for this version and machine.
+fn fetch_appimage(
+    agent: &ureq::Agent,
+    manifest: &Manifest,
+    work: &Path,
+    reporter: &Reporter,
+) -> Result<()> {
+    let machine = std::env::consts::ARCH;
+    let version = &manifest.version;
+    if !manifest.url.ends_with(&format!(
+        "/v{version}/nimbra-{version}-linux-{machine}.AppImage"
+    )) {
+        bail!("{}", t!("system-update-error-not-ours"));
+    }
+    let text = appimage_signed_text(machine, version, &manifest.sha256);
+    if !signed_with(&UPDATE_KEY, &text, &manifest.signature) {
+        bail!("{}", t!("system-update-error-not-signed"));
+    }
+    // Checked against the size and checksum the signature covers.
+    let bytes = download(agent, manifest, reporter)?;
+    let file = work.join(APPIMAGE);
+    std::fs::write(&file, &bytes).with_context(|| t!("system-update-error-saving"))?;
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
+        .with_context(|| t!("system-update-error-saving"))?;
+    // Last, so a half-saved update is never taken for a ready one.
+    std::fs::write(work.join(VERSION), version)
+        .with_context(|| t!("system-update-error-saving"))?;
+    Ok(())
+}
+
+/// The tarball's or the AppImage's update waiting in the update folder, if one is and it is
+/// newer than this one. One that is not (it has been put in place) is cleared away.
+fn staged_binary(install: Install) -> Option<String> {
     let work = work_dir()?;
     let version = std::fs::read_to_string(work.join(VERSION)).ok()?;
     let version = version.trim();
-    if newer(version, env!("CARGO_PKG_VERSION")) && work.join(BINARY).is_file() {
+    if newer(version, env!("CARGO_PKG_VERSION")) && work.join(install.staged_name()).is_file() {
         return Some(version.to_string());
     }
     let _ = std::fs::remove_dir_all(&work);
@@ -193,7 +279,7 @@ pub fn staged() -> Option<String> {
             let version = installed_version()?;
             newer(&version, env!("CARGO_PKG_VERSION")).then_some(version)
         }
-        Install::Tarball => staged_binary(),
+        install => staged_binary(install),
     }
 }
 
@@ -226,8 +312,8 @@ pub fn install_on_quit(relaunch: bool) {
     let Some(exe) = bundle() else {
         return;
     };
-    if install_of(&exe) == Some(Install::Tarball) {
-        replace_on_quit(&exe, relaunch);
+    if let Some(install @ (Install::Tarball | Install::AppImage)) = install_of(&exe) {
+        replace_on_quit(&exe, install, relaunch);
         return;
     }
     if !relaunch || staged().is_none() {
@@ -260,14 +346,14 @@ pub fn install(version: &str, reporter: &Reporter) -> Result<()> {
     result
 }
 
-/// Once this process has quit, puts the waiting binary in the place of the one at `exe`
-/// (a copy beside it, renamed over it, so it is never half there), and opens it if
-/// `relaunch`. Does nothing when no update is waiting.
-fn replace_on_quit(exe: &Path, relaunch: bool) {
-    if staged_binary().is_none() {
+/// Once this process has quit, puts the waiting binary (or AppImage) in the place of the
+/// file at `exe` (a copy beside it, renamed over it, so it is never half there), and opens
+/// it if `relaunch`. Does nothing when no update is waiting.
+fn replace_on_quit(exe: &Path, install: Install, relaunch: bool) {
+    if staged_binary(install).is_none() {
         return;
     }
-    let Some(new) = work_dir().map(|work| work.join(BINARY)) else {
+    let Some(new) = work_dir().map(|work| work.join(install.staged_name())) else {
         return;
     };
     // Paths go in as arguments, never into the script's text.
@@ -512,6 +598,28 @@ mod tests {
         let windows = base64::engine::general_purpose::STANDARD
             .encode(ours.sign(windows.as_bytes()).to_bytes());
         assert!(!check("x86_64", "0.1.60", &windows));
+    }
+
+    #[test]
+    fn a_tarball_signature_is_not_an_appimage_one() {
+        use base64::Engine as _;
+        use ed25519_dalek::{Signer as _, SigningKey};
+        const SHA: &str = "d0d8030a50fa031a48be09b83a7d431be96e9d6581c54e85a04cc4da604fc81a";
+        let ours = SigningKey::from_bytes(&[7; 32]);
+        let public = ours.verifying_key().to_bytes();
+        let sign = |text: String| {
+            base64::engine::general_purpose::STANDARD.encode(ours.sign(text.as_bytes()).to_bytes())
+        };
+        let appimage = appimage_signed_text("x86_64", "0.1.60", SHA);
+        let tarball = signed_text("x86_64", "0.1.60", SHA);
+        assert!(signed_with(&public, &appimage, &sign(appimage.clone())));
+        assert!(!signed_with(&public, &appimage, &sign(tarball.clone())));
+        assert!(!signed_with(&public, &tarball, &sign(appimage.clone())));
+        assert!(!signed_with(
+            &public,
+            &appimage_signed_text("aarch64", "0.1.60", SHA),
+            &sign(appimage)
+        ));
     }
 
     #[test]

@@ -137,10 +137,27 @@ pub fn set_open_at_login(_on: bool) -> Result<(), String> {
 }
 
 /// Opens a checked link (web or mail) with the desktop's own app for it, through GIO (the
-/// document portal inside Flatpak). Never through a shell.
+/// document portal inside Flatpak). Never through a shell. From the AppImage, through the
+/// system's xdg-open with the system's environment instead: the GIO inside would start the
+/// browser with the AppImage's GTK, and needs a helper the AppImage doesn't carry.
 #[cfg(target_os = "linux")]
 pub fn open_link(link: &str) {
     use gtk::gio;
+    if std::env::var_os("NIMBRA_APPIMAGE_ENV").is_some() {
+        let mut command = std::process::Command::new("xdg-open");
+        command
+            .arg(link)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        gpui::restore_host_environment(&mut command);
+        match command.spawn() {
+            // Waited for off this thread, so it leaves no zombie behind.
+            Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
+            Err(error) => eprintln!("nimbra: could not open a link ({error})"),
+        }
+        return;
+    }
     if let Err(error) = gio::AppInfo::launch_default_for_uri(link, None::<&gio::AppLaunchContext>) {
         eprintln!("nimbra: could not open a link ({error})");
     }

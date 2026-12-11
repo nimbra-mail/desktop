@@ -224,9 +224,13 @@ pub fn reveal() {
         .arg(format!("/select,{}", path.display()))
         .spawn();
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let opened = std::process::Command::new("xdg-open")
-        .arg(path.parent().unwrap_or(&path))
-        .spawn();
+    let opened = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(path.parent().unwrap_or(&path));
+        // Not the AppImage's own GTK for the file manager.
+        gpui::restore_host_environment(&mut command);
+        command.spawn()
+    };
     if let Err(error) = opened {
         eprintln!("nimbra: the debug log could not be shown ({error})");
     }
