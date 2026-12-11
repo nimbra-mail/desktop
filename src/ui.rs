@@ -671,9 +671,9 @@ impl LoadingLine {
     }
 }
 
-/// A soft box in `tone` with an alert icon, the message and `after` at its end: the
-/// error callout's look, still, for a warning that stays (an alias's mail that may be
-/// treated as spam, in amber).
+/// A soft box in `tone` with an alert icon, the message and `after` under it on the right
+/// (a button): the error callout's look, still, for a warning that stays (an alias's mail
+/// that may be treated as spam, in amber).
 pub fn callout(
     t: &crate::theme::Theme,
     tone: gpui::Hsla,
@@ -695,23 +695,49 @@ pub fn callout(
             div()
                 .flex_1()
                 .min_w(dp(0.))
-                .text_size(dp(12.5))
-                .line_height(dp(18.))
-                .text_color(t.text)
-                .child(message.into()),
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .child(
+                    div()
+                        .text_size(dp(12.5))
+                        .line_height(dp(18.))
+                        .text_color(t.text)
+                        .child(message.into()),
+                )
+                .children(after.map(|after| div().flex().justify_end().child(after))),
         )
-        .children(after)
 }
 
 /// What went wrong, in a soft rose box with an alert icon (the Add account sheet, Settings ›
 /// Privacy & Security › Contacts). It opens over a moment (its height and opacity) so what
-/// holds it grows smoothly instead of jumping. `after`, if any, sits at its end (a link).
+/// holds it grows smoothly instead of jumping. `after`, if any, sits under the message on
+/// the right (a button).
 pub fn error_callout(
     t: &crate::theme::Theme,
     error: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    let callout = callout(t, t.rose, error.clone(), after);
+    opening_callout(t, t.rose, error, after)
+}
+
+/// The error callout in amber: nothing failed, there is a choice to make first (a
+/// certificate to use or trust, with its button under the message).
+pub fn warning_callout(
+    t: &crate::theme::Theme,
+    warning: &SharedString,
+    after: Option<gpui::AnyElement>,
+) -> gpui::AnyElement {
+    opening_callout(t, t.amber, warning, after)
+}
+
+fn opening_callout(
+    t: &crate::theme::Theme,
+    tone: gpui::Hsla,
+    error: &SharedString,
+    after: Option<gpui::AnyElement>,
+) -> gpui::AnyElement {
+    let callout = callout(t, tone, error.clone(), after);
     if crate::system::reduces_motion() {
         return callout.into_any_element();
     }
@@ -729,8 +755,15 @@ pub fn error_callout(
             ("error-callout", key),
             gpui::Animation::new(std::time::Duration::from_millis(280))
                 .with_easing(gpui::ease_out_quint()),
-            // Taller than any message, so the box is never cut once open.
-            |d, delta| d.max_h(dp(160. * delta)).opacity(delta),
+            // Grows to 240 while it opens, then has no cap at all, so a long message (a
+            // certificate's fingerprint, a button under it) is never cut once open.
+            |d, delta| {
+                if delta < 1. {
+                    d.max_h(dp(240. * delta)).opacity(delta)
+                } else {
+                    d
+                }
+            },
         )
         .into_any_element()
 }

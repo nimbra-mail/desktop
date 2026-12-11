@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] 발신 포트는 993 또는 465와 같은 숫자입니다.
     }
 accounts-already-with-google = 이 주소는 이미 Google 계정으로 Nimbra에 있습니다.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] 수신(IMAP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
+       *[outgoing] 발신(SMTP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] 이 컴퓨터의 수신(IMAP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
+       *[outgoing] 이 컴퓨터의 발신(SMTP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = { $name } 사용
+# The button under accounts-certificate-local.
+accounts-certificate-trust = 이 인증서 신뢰

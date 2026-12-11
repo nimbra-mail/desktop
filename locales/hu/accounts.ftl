@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] A kimenő port egy szám, például 993 vagy 465.
     }
 accounts-already-with-google = Ez a cím már szerepel a Nimbrában, Google-lal.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] A bejövő (IMAP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
+       *[outgoing] A kimenő (SMTP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] A számítógépen futó bejövő (IMAP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
+       *[outgoing] A számítógépen futó kimenő (SMTP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = { $name } használata
+# The button under accounts-certificate-local.
+accounts-certificate-trust = A tanúsítvány elfogadása
