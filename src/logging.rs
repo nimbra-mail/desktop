@@ -1,7 +1,8 @@
-//! GPUI's own log (a window that cannot draw, a missing GPU feature), printed to stderr when
-//! Nimbra is started with `NIMBRA_LOG` set: `NIMBRA_LOG=1` for warnings and errors,
-//! `NIMBRA_LOG=debug` for everything. Off by default. Never mail content: GPUI logs about
-//! windows, input and drawing only.
+//! GPUI's own log (a window that cannot draw, a lost GPU, a missing GPU feature), printed to
+//! stderr: its warnings and errors always, so a window that stops drawing says why in the
+//! file below. Never mail content: GPUI logs about windows, input and drawing only, and only
+//! its crates (`gpui*`) are printed by default. `NIMBRA_LOG=1` prints every crate's warnings
+//! and errors, `NIMBRA_LOG=debug` everything.
 //!
 //! What Nimbra prints also goes to a file of its own, `nimbra.log` (`keep_in_file`), each
 //! line after the time it was printed: a release build started from the Finder, the Start
@@ -16,11 +17,15 @@ use std::path::PathBuf;
 /// How large the log grows before it starts again (the one before kept beside it).
 const KEEP: u64 = 2 * 1024 * 1024;
 
-struct Stderr;
+/// Every crate's lines (`NIMBRA_LOG` set), or GPUI's alone.
+struct Stderr {
+    every_crate: bool,
+}
 
 impl log::Log for Stderr {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.level() <= log::max_level()
+            && (self.every_crate || metadata.target().starts_with("gpui"))
     }
 
     fn log(&self, record: &log::Record) {
@@ -37,18 +42,22 @@ impl log::Log for Stderr {
     fn flush(&self) {}
 }
 
-/// Starts printing the log when asked to (see the module). First thing in `main`.
+/// Starts printing the log (see the module). First thing in `main`.
 pub fn install() {
-    let Some(asked) = std::env::var_os("NIMBRA_LOG") else {
-        return;
+    static GPUI: Stderr = Stderr { every_crate: false };
+    static EVERY: Stderr = Stderr { every_crate: true };
+    let (logger, level) = match std::env::var_os("NIMBRA_LOG") {
+        None => (&GPUI, log::LevelFilter::Warn),
+        Some(asked) => (
+            &EVERY,
+            match asked.to_str() {
+                Some("debug") => log::LevelFilter::Debug,
+                Some("info") => log::LevelFilter::Info,
+                _ => log::LevelFilter::Warn,
+            },
+        ),
     };
-    let level = match asked.to_str() {
-        Some("debug") => log::LevelFilter::Debug,
-        Some("info") => log::LevelFilter::Info,
-        _ => log::LevelFilter::Warn,
-    };
-    static LOGGER: Stderr = Stderr;
-    if log::set_logger(&LOGGER).is_ok() {
+    if log::set_logger(logger).is_ok() {
         log::set_max_level(level);
     }
 }

@@ -35,6 +35,10 @@ menus are translated.
 gpui_platform_linux (X11): a pop-up opened to take the keyboard gets it once it is on screen
 (the window manager leaves pop-ups alone); focus that goes to a child window (an embedded web
 view) leaves the window active, and a click on the window takes the keyboard back.
+A window whose GPU was lost and could not be recovered tries again after 1 s, then twice as
+long each time up to 30 s, instead of on every frame: each try blocks the main thread
+(`recover` waits 350 ms for the driver), so a window that kept failing took no input and
+never drew again.
 
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
 while frames come one after another and two once the window is at rest, when it also trims
@@ -452,6 +456,63 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
          };
  
          state.windows.insert(x_window, window_ref);
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
+index f86d6094cd213bc77a9b78c1454277b3b5632d88..99e40633c8e7933660bfb25f3f917454c74460b9 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
+@@ -284,6 +284,10 @@ pub struct X11WindowState {
+     visibility: WindowVisibility,
+     hovered: bool,
+     force_render_after_recovery: bool,
++    /// After a recovery from a lost GPU failed: when to try again, and how long the wait
++    /// after that one is. Each try blocks this thread for a while (`recover` waits for the
++    /// driver), so trying on every frame leaves no time for input or anything else.
++    recovery_retry: Option<(std::time::Instant, std::time::Duration)>,
+     fullscreen: bool,
+     client_side_decorations_supported: bool,
+     decorations: WindowDecorations,
+@@ -848,6 +852,7 @@ impl X11WindowState {
+                 visibility: WindowVisibility::Hidden,
+                 hovered: false,
+                 force_render_after_recovery: false,
++                recovery_retry: None,
+                 fullscreen: false,
+                 maximized_vertical: false,
+                 maximized_horizontal: false,
+@@ -1786,6 +1791,11 @@ impl PlatformWindow for X11Window {
+         };
+ 
+         if renderer.device_lost() {
++            let now = std::time::Instant::now();
++            if inner.recovery_retry.is_some_and(|(at, _)| now < at) {
++                inner.force_render_after_recovery = true;
++                return;
++            }
+             let raw_window = RawWindow {
+                 connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
+                     &*self.0.xcb,
+@@ -1795,9 +1805,19 @@ impl PlatformWindow for X11Window {
+                 visual_id: inner.visual_id,
+             };
+             match renderer.recover(&raw_window) {
+-                Ok(()) => {}
++                Ok(()) => {
++                    log::warn!("GPU recovered");
++                    inner.recovery_retry = None;
++                }
+                 Err(err) => {
+-                    log::warn!("GPU recovery failed, will retry on next frame: {err}");
++                    // 1 s, then twice as long each time, up to 30 s.
++                    let wait = inner
++                        .recovery_retry
++                        .map_or(std::time::Duration::from_secs(1), |(_, wait)| {
++                            (wait * 2).min(std::time::Duration::from_secs(30))
++                        });
++                    log::warn!("GPU recovery failed, will retry in {wait:?}: {err}");
++                    inner.recovery_retry = Some((std::time::Instant::now() + wait, wait));
+                 }
+             }
+ 
 diff --git a/third_party/gpui/gpui_platform_macos/src/platform.rs b/third_party/gpui/gpui_platform_macos/src/platform.rs
 index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c6197a3a11b3 100644
 --- a/third_party/gpui/gpui_platform_macos/src/platform.rs
