@@ -5,6 +5,8 @@
 ### New
 - **Seventeen more languages.** Nimbra is now also in Dutch, Danish, Swedish, Norwegian, Finnish, Polish, Czech, Hungarian, Romanian, Greek, Turkish, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional), twenty-four languages in all. It follows your system's language when it is one of them, or pick one in Settings › General › Language. Dates and numbers follow the language you pick, and big titles use a serif that has its letters in Greek, Russian, Ukrainian, Japanese, Korean and Chinese. Translations by native speakers are welcome: see Translations in CONTRIBUTING.md.
 
+- **Delete from a notification.** A new mail's notification can now have a Delete button, which moves the message to Trash. Pick which buttons notifications show (Archive, Mark as Read, Delete) in Settings › Notifications; they keep Archive and Mark as Read until you change them. Thanks, [ju-li](https://github.com/ju-li).
+
 ### Fixed
 - **The line under a reply you're writing stays on one line.** Where the composer was narrow or the words longer, as in some languages, "Drop files here to attach them." and the other notes beside the paperclip wrapped onto a second line. They now stay on one line and end in "…" when there is no room.
 - **A link's address no longer covers a reply under its conversation.** Pointing at a link in the email above a reply showed its address over the reply's buttons. It now shows just above the reply.

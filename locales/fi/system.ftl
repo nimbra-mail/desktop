@@ -60,8 +60,10 @@ system-mailto-busy = Viimeistele tai sulje kirjoittamasi viesti ja avaa linkki s
 system-notification-open = Avaa
 system-notification-archive = Arkistoi
 system-notification-mark-read = Merkitse luetuksi
+system-notification-trash = Poista
 system-notification-mark-read-failed = Viestiä ei voitu merkitä luetuksi.
 system-notification-archive-failed = Viestiä ei voitu arkistoida.
+system-notification-trash-failed = Viestiä ei voitu poistaa.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

@@ -4,7 +4,7 @@
 //!   the same id as the Mac app's bundle). An installed app has none of its own, so Nimbra
 //!   names itself in the registry (this user's, `HKCU`) at start: its name and icon.
 //! - **What a toast shows.** The sender and subject, the sender's picture in a circle where
-//!   the app's icon would be, and Archive and Mark as Read, like the Mac's.
+//!   the app's icon would be, and the buttons picked in Settings, like the Mac's.
 //! - **Clicks.** A toast and its buttons open a `nimbra:` link. Windows starts Nimbra with it.
 //!   A second Nimbra hands it to the one running through a message-only window
 //!   (`forward`), and the running one acts on it (`integration::Event::Notification`). The
@@ -36,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{ALERTS, ARCHIVE, MARK_READ, Sender, about, action_of};
+use super::{ALERTS, Sender, about, action_of, buttons};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -180,7 +180,7 @@ fn accepts_notifications() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS)
 }
 
-/// The toast: sender and subject, the sender's picture, and on a thread's its two actions,
+/// The toast: sender and subject, the sender's picture, and on a thread's its buttons,
 /// each a `nimbra:` link (see the module). Silent: the chime is played by `show_from`.
 fn toast_xml(id: &str, title: &str, body: &str, actions: bool, picture: Option<&str>) -> String {
     let link = |action: &str| escape(&link(action, id));
@@ -198,15 +198,17 @@ fn toast_xml(id: &str, title: &str, body: &str, actions: bool, picture: Option<&
         ));
     }
     xml.push_str("</binding></visual>");
-    if actions {
-        xml.push_str(&format!(
-            "<actions><action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/>\
-             <action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/></actions>",
-            escape(&t!("system-notification-archive")),
-            link(ARCHIVE),
-            escape(&t!("system-notification-mark-read")),
-            link(MARK_READ),
-        ));
+    let buttons = if actions { buttons() } else { Vec::new() };
+    if !buttons.is_empty() {
+        xml.push_str("<actions>");
+        for (action, label) in buttons {
+            xml.push_str(&format!(
+                "<action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/>",
+                escape(&label),
+                link(action),
+            ));
+        }
+        xml.push_str("</actions>");
     }
     xml.push_str("<audio silent=\"true\"/></toast>");
     xml

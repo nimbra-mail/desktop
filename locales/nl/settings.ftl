@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Ook je eigen mappen en labels. Nooit Spam, 
 settings-sound = Speel een geluid af
 settings-sound-hear = Beluister
 settings-notification-pictures = Toon foto’s van afzenders
+settings-notification-buttons = Knoppen in meldingen
 settings-badge = Badge op appsymbool
 settings-badge-counts = Aantal in badge
 

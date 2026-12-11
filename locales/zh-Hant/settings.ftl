@@ -338,6 +338,7 @@ settings-notify-all-folders-detail = 也包括你自己的資料夾和標籤。�
 settings-sound = 播放聲音
 settings-sound-hear = 試聽
 settings-notification-pictures = 顯示寄件人圖片
+settings-notification-buttons = 通知按鈕
 settings-badge = 在 App 圖像上顯示標記
 settings-badge-counts = 標記計數
 

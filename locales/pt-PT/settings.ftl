@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Também as pastas e etiquetas próprias. Nu
 settings-sound = Reproduzir um som
 settings-sound-hear = Ouvir
 settings-notification-pictures = Mostrar imagens dos remetentes
+settings-notification-buttons = Botões das notificações
 settings-badge = Indicador no ícone da app
 settings-badge-counts = Contagem do indicador
 

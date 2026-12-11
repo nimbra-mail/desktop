@@ -344,6 +344,7 @@ settings-notify-all-folders-detail = Anche le tue cartelle ed etichette. Mai Spa
 settings-sound = Riproduci un suono
 settings-sound-hear = Ascolta
 settings-notification-pictures = Mostra le immagini dei mittenti
+settings-notification-buttons = Pulsanti delle notifiche
 settings-badge = Badge sull’icona dell’app
 settings-badge-counts = Conteggio del badge
 

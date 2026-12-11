@@ -352,6 +352,7 @@ settings-notify-all-folders-detail = Także twoje własne foldery i etykiety. Ni
 settings-sound = Odtwarzaj dźwięk
 settings-sound-hear = Posłuchaj
 settings-notification-pictures = Pokazuj zdjęcia nadawców
+settings-notification-buttons = Przyciski powiadomień
 settings-badge = Plakietka na ikonie aplikacji
 settings-badge-counts = Liczby na plakietce
 

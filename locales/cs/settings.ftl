@@ -364,6 +364,7 @@ settings-notify-all-folders-detail = I tvé vlastní složky a štítky. Nikdy s
 settings-sound = Přehrát zvuk
 settings-sound-hear = Poslechnout
 settings-notification-pictures = Zobrazovat obrázky odesílatelů
+settings-notification-buttons = Tlačítka oznámení
 settings-badge = Odznak na ikoně aplikace
 settings-badge-counts = Počty v odznaku
 

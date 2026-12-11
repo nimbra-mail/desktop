@@ -60,8 +60,10 @@ system-mailto-busy = Dokonči nebo zavři rozepsanou zprávu a pak odkaz otevři
 system-notification-open = Otevřít
 system-notification-archive = Archivovat
 system-notification-mark-read = Označit jako přečtené
+system-notification-trash = Smazat
 system-notification-mark-read-failed = Zprávu nešlo označit jako přečtenou.
 system-notification-archive-failed = Zprávu nešlo archivovat.
+system-notification-trash-failed = Zprávu nešlo smazat.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

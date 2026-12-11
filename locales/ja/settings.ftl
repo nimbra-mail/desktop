@@ -332,6 +332,7 @@ settings-notify-all-folders-detail = 自分で作成したフォルダとラベ�
 settings-sound = サウンドを再生
 settings-sound-hear = 再生
 settings-notification-pictures = 送信者の画像を表示
+settings-notification-buttons = 通知のボタン
 settings-badge = アプリアイコンにバッジを表示
 settings-badge-counts = バッジの数
 

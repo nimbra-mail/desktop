@@ -60,8 +60,10 @@ system-mailto-busy = 작성 중인 메시지를 완료하거나 닫은 다음 �
 system-notification-open = 열기
 system-notification-archive = 보관
 system-notification-mark-read = 읽음으로 표시
+system-notification-trash = 삭제
 system-notification-mark-read-failed = 메시지를 읽음으로 표시할 수 없습니다.
 system-notification-archive-failed = 메시지를 보관할 수 없습니다.
+system-notification-trash-failed = 메시지를 삭제할 수 없습니다.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

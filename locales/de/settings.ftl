@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Auch deine eigenen Ordner und Labels. Nie S
 settings-sound = Ton abspielen
 settings-sound-hear = Anhören
 settings-notification-pictures = Bilder der Absender zeigen
+settings-notification-buttons = Tasten in Mitteilungen
 settings-badge = Kennzeichen am App-Symbol
 settings-badge-counts = Zähler im Kennzeichen
 

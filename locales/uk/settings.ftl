@@ -351,6 +351,7 @@ settings-notify-all-folders-detail = Також ваші власні папки
 settings-sound = Відтворювати звук
 settings-sound-hear = Прослухати
 settings-notification-pictures = Показувати зображення відправників
+settings-notification-buttons = Кнопки сповіщень
 settings-badge = Значок на іконці програми
 settings-badge-counts = Що рахує значок
 

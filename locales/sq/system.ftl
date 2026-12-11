@@ -60,8 +60,10 @@ system-mailto-busy = Përfundoni ose mbyllni mesazhin që po shkruani, pastaj ha
 system-notification-open = Hap
 system-notification-archive = Arkivo
 system-notification-mark-read = Shëno si të lexuar
+system-notification-trash = Fshi
 system-notification-mark-read-failed = Mesazhi nuk u shënua dot si i lexuar.
 system-notification-archive-failed = Mesazhi nuk u arkivua dot.
+system-notification-trash-failed = Mesazhi nuk u fshi dot.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

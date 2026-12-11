@@ -46,6 +46,7 @@ pub enum NoteAction {
     Open,
     Archive,
     MarkRead,
+    Trash,
 }
 
 struct Channel {

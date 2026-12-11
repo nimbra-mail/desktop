@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Även dina egna mappar och etiketter. Aldri
 settings-sound = Spela upp ett ljud
 settings-sound-hear = Lyssna
 settings-notification-pictures = Visa avsändarbilder
+settings-notification-buttons = Knappar i notiser
 settings-badge = Märke på appsymbolen
 settings-badge-counts = Antal i märket
 

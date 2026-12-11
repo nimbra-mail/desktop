@@ -419,11 +419,9 @@ fn apply_setting(setting: (&str, &str), value: &Value<'_>) -> bool {
 
 pub mod notifications {
     //! The Desktop Notifications specification: a thread's notification has Open (a click),
-    //! Archive and Mark as Read, and the same thread's is replaced, never stacked.
+    //! the buttons picked in Settings, and the same thread's is replaced, never stacked.
 
     use super::*;
-
-    use crate::notify::{ARCHIVE, MARK_READ};
 
     const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
     const PATH: &str = "/org/freedesktop/Notifications";
@@ -512,7 +510,7 @@ pub mod notifications {
 
     /// Shows a notification `id` (see `notify`), replacing the one shown before under the
     /// same id. `picture` is a file with the sender's picture; `actions`, whether it has
-    /// Archive and Mark as Read.
+    /// the buttons (`notify::buttons`).
     pub fn show(
         id: &str,
         title: &str,
@@ -524,8 +522,14 @@ pub mod notifications {
         let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
         // The buttons, in the language shown now.
         let open = t!("system-notification-open").to_string();
-        let archive = t!("system-notification-archive").to_string();
-        let mark_read = t!("system-notification-mark-read").to_string();
+        let buttons: Vec<(&str, String)> = if actions {
+            crate::notify::buttons()
+                .into_iter()
+                .map(|(id, label)| (id, label.to_string()))
+                .collect()
+        } else {
+            Vec::new()
+        };
         send(move |bus| {
             let replaces = shown()
                 .lock()
@@ -537,8 +541,8 @@ pub mod notifications {
             let markup = capabilities(bus).iter().any(|c| c == "body-markup");
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
-            if actions {
-                list.extend([ARCHIVE, archive.as_str(), MARK_READ, mark_read.as_str()]);
+            for (id, label) in &buttons {
+                list.extend([*id, label.as_str()]);
             }
             let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
             hints.insert("desktop-entry", Value::from(APP_ID));

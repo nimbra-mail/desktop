@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Kendi klasörleriniz ve etiketleriniz de. S
 settings-sound = Ses çal
 settings-sound-hear = Dinle
 settings-notification-pictures = Gönderen resimlerini göster
+settings-notification-buttons = Bildirim düğmeleri
 settings-badge = Uygulama simgesinde sayı göster
 settings-badge-counts = Sayılan klasörler
 

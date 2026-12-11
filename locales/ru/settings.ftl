@@ -348,6 +348,7 @@ settings-notify-all-folders-detail = Включая ваши папки и яр�
 settings-sound = Воспроизводить звук
 settings-sound-hear = Прослушать
 settings-notification-pictures = Показывать фото отправителей
+settings-notification-buttons = Кнопки уведомлений
 settings-badge = Наклейка на значке приложения
 settings-badge-counts = Число на наклейке
 

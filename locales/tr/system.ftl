@@ -60,8 +60,10 @@ system-mailto-busy = Yazdığınız iletiyi bitirin veya kapatın, sonra bağlan
 system-notification-open = Aç
 system-notification-archive = Arşivle
 system-notification-mark-read = Okundu Olarak İşaretle
+system-notification-trash = Sil
 system-notification-mark-read-failed = İleti okundu olarak işaretlenemedi.
 system-notification-archive-failed = İleti arşivlenemedi.
+system-notification-trash-failed = İleti silinemedi.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

@@ -332,6 +332,7 @@ settings-notify-all-folders-detail = 직접 만든 폴더와 라벨도 포함합
 settings-sound = 사운드 재생
 settings-sound-hear = 들어 보기
 settings-notification-pictures = 발신자 사진 보기
+settings-notification-buttons = 알림 버튼
 settings-badge = 앱 아이콘에 배지 표시
 settings-badge-counts = 배지 개수
 

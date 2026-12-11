@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Også dine egne mapper og etiketter. Aldrig
 settings-sound = Afspil en lyd
 settings-sound-hear = Lyt
 settings-notification-pictures = Vis afsenderbilleder
+settings-notification-buttons = Knapper i notifikationer
 settings-badge = Kendetegn på appsymbol
 settings-badge-counts = Tæl i kendetegn
 

@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Και τους δικούς σας φακ�
 settings-sound = Αναπαραγωγή ήχου
 settings-sound-hear = Ακρόαση
 settings-notification-pictures = Εμφάνιση εικόνων αποστολέων
+settings-notification-buttons = Κουμπιά γνωστοποιήσεων
 settings-badge = Σήμα στο εικονίδιο εφαρμογής
 settings-badge-counts = Πλήθος στο σήμα
 

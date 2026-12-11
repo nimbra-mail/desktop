@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Myös omat kansiosi ja tunnisteesi. Ei kosk
 settings-sound = Toista ääni
 settings-sound-hear = Kuuntele
 settings-notification-pictures = Näytä lähettäjien kuvat
+settings-notification-buttons = Ilmoitusten painikkeet
 settings-badge = Merkki sovelluksen kuvakkeessa
 settings-badge-counts = Merkin lukumäärä
 

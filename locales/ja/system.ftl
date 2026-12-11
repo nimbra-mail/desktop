@@ -60,8 +60,10 @@ system-mailto-busy = 作成中のメッセージを完了するか閉じてか�
 system-notification-open = 開く
 system-notification-archive = アーカイブ
 system-notification-mark-read = 既読にする
+system-notification-trash = 削除
 system-notification-mark-read-failed = メッセージを既読にできませんでした。
 system-notification-archive-failed = メッセージをアーカイブできませんでした。
+system-notification-trash-failed = メッセージを削除できませんでした。
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

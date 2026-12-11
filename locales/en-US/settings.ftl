@@ -337,6 +337,8 @@ settings-notify-all-folders-detail = Your own folders and labels too. Never Spam
 settings-sound = Play a sound
 settings-sound-hear = Hear it
 settings-notification-pictures = Show sender pictures
+# The group of switches for the buttons on a new mail's notification.
+settings-notification-buttons = Notification buttons
 settings-badge = Badge app icon
 settings-badge-counts = Badge counts
 

@@ -342,6 +342,7 @@ settings-notify-all-folders-detail = Inclusiv dosarele și etichetele proprii. N
 settings-sound = Redă un sunet
 settings-sound-hear = Ascultă
 settings-notification-pictures = Afișează pozele expeditorilor
+settings-notification-buttons = Butoanele notificărilor
 settings-badge = Insignă pe pictograma aplicației
 settings-badge-counts = Numărul din insignă
 

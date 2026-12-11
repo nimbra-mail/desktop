@@ -60,8 +60,10 @@ system-mailto-busy = 请完成或关闭你正在撰写的邮件，然后再次�
 system-notification-open = 打开
 system-notification-archive = 归档
 system-notification-mark-read = 标记为已读
+system-notification-trash = 删除
 system-notification-mark-read-failed = 无法将邮件标记为已读。
 system-notification-archive-failed = 无法归档邮件。
+system-notification-trash-failed = 无法删除邮件。
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

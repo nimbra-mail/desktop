@@ -60,8 +60,10 @@ system-mailto-busy = Fejezze be vagy zárja be az éppen írt üzenetet, majd ny
 system-notification-open = Megnyitás
 system-notification-archive = Archiválás
 system-notification-mark-read = Olvasottnak jelölés
+system-notification-trash = Törlés
 system-notification-mark-read-failed = Nem sikerült olvasottnak jelölni az üzenetet.
 system-notification-archive-failed = Nem sikerült archiválni az üzenetet.
+system-notification-trash-failed = Nem sikerült törölni az üzenetet.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

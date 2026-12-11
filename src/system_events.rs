@@ -637,6 +637,7 @@ impl Nimbra {
             }
             NoteAction::Archive => mail::Change::Archive,
             NoteAction::MarkRead => mail::Change::MarkRead,
+            NoteAction::Trash => mail::Change::Trash,
         };
         if thread == "more" {
             return;
@@ -687,6 +688,7 @@ impl Nimbra {
             } else {
                 self.notice = Some(match action {
                     NoteAction::MarkRead => t!("system-notification-mark-read-failed"),
+                    NoteAction::Trash => t!("system-notification-trash-failed"),
                     _ => t!("system-notification-archive-failed"),
                 });
                 cx.notify();

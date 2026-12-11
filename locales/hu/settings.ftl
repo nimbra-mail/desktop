@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = A saját mappái és címkéi is. A Spam, a
 settings-sound = Hang lejátszása
 settings-sound-hear = Meghallgatás
 settings-notification-pictures = Feladók képeinek mutatása
+settings-notification-buttons = Értesítések gombjai
 settings-badge = Jelvény az alkalmazásikonon
 settings-badge-counts = A jelvény számlálója
 

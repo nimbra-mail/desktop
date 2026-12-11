@@ -340,6 +340,7 @@ settings-notify-all-folders-detail = Edhe dosjet dhe etiketat tuaja. Asnjëherë
 settings-sound = Luaj një tingull
 settings-sound-hear = Dëgjoje
 settings-notification-pictures = Shfaq fotot e dërguesve
+settings-notification-buttons = Butonat e njoftimeve
 settings-badge = Numëruesi në ikonën e aplikacionit
 settings-badge-counts = Çfarë numërohet
 

@@ -10,7 +10,9 @@ use super::settings_keys::{
 };
 use super::*;
 use crate::list_look::{Density, ListLook};
-use crate::settings::{BadgeCount, MarkRead, NotifyAbout, TextSize, ThemeChoice};
+use crate::settings::{
+    BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
+};
 use crate::theme::Colors;
 
 #[path = "swipe_settings.rs"]
@@ -5373,6 +5375,7 @@ impl SettingsWindow {
             n.settings.badge_count,
             n.settings.notify_about,
         );
+        let shown = n.settings.notification_actions.clone();
         // Said only when macOS is the reason nothing shows (read again on activation).
         let blocked = t!("settings-notifications-blocked");
         let notify_row = self.toggle(
@@ -5563,18 +5566,52 @@ impl SettingsWindow {
                 )),
             )
         };
-        vec![group(
-            t,
-            None,
-            vec![
-                notify_row,
-                about_row,
-                sound_row,
-                pictures_row,
-                badge_row,
-                counts_row,
-            ],
-        )]
+        // The buttons on a new mail's notification, each on or off. Like the sound, they
+        // belong to a notification: inert while there are none.
+        let buttons = NotificationAction::ALL
+            .into_iter()
+            .map(|action| {
+                let (id, label) = match action {
+                    NotificationAction::Archive => {
+                        ("note-archive", t!("system-notification-archive"))
+                    }
+                    NotificationAction::MarkRead => {
+                        ("note-mark-read", t!("system-notification-mark-read"))
+                    }
+                    NotificationAction::Trash => ("note-trash", t!("system-notification-trash")),
+                };
+                let picked = shown.contains(&action);
+                if on {
+                    self.toggle(t, id, &label, "", picked, cx, move |n| {
+                        n.settings.set_notification_action(action, !picked);
+                        crate::notify::set_actions(&n.settings.notification_actions);
+                        crate::notify::set_buttons();
+                    })
+                } else {
+                    row(
+                        t,
+                        &label,
+                        "",
+                        switch(t, picked).opacity(0.45).cursor_default(),
+                    )
+                }
+            })
+            .collect();
+        vec![
+            group(
+                t,
+                None,
+                vec![
+                    notify_row,
+                    about_row,
+                    sound_row,
+                    pictures_row,
+                    badge_row,
+                    counts_row,
+                ],
+            ),
+            group(t, Some(&t!("settings-notification-buttons")), buttons),
+        ]
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

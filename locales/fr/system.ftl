@@ -60,8 +60,10 @@ system-mailto-busy = Terminez ou fermez le message en cours de rédaction, puis 
 system-notification-open = Ouvrir
 system-notification-archive = Archiver
 system-notification-mark-read = Marquer comme lu
+system-notification-trash = Supprimer
 system-notification-mark-read-failed = Impossible de marquer le message comme lu.
 system-notification-archive-failed = Impossible d’archiver le message.
+system-notification-trash-failed = Impossible de supprimer le message.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

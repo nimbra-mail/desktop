@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = También tus propias carpetas y etiquetas. 
 settings-sound = Reproducir un sonido
 settings-sound-hear = Escuchar
 settings-notification-pictures = Mostrar fotos de los remitentes
+settings-notification-buttons = Botones de las notificaciones
 settings-badge = Globo en el icono de la app
 settings-badge-counts = Contar en el globo
 

@@ -60,8 +60,10 @@ system-mailto-busy = Завершіть або закрийте лист, яки
 system-notification-open = Відкрити
 system-notification-archive = Архівувати
 system-notification-mark-read = Позначити прочитаним
+system-notification-trash = Видалити
 system-notification-mark-read-failed = Не вдалося позначити лист прочитаним.
 system-notification-archive-failed = Не вдалося архівувати лист.
+system-notification-trash-failed = Не вдалося видалити лист.
 
 # Quitting when the unsent mail cannot be saved, because the key it is locked with cannot be read.
 system-quit-would-lose =

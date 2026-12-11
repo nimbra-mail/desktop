@@ -341,6 +341,7 @@ settings-notify-all-folders-detail = Também suas pastas e marcadores. Nunca Spa
 settings-sound = Tocar um som
 settings-sound-hear = Ouvir
 settings-notification-pictures = Mostrar fotos dos remetentes
+settings-notification-buttons = Botões das notificações
 settings-badge = Indicador no ícone do app
 settings-badge-counts = Contagem do indicador
 

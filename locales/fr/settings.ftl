@@ -337,6 +337,7 @@ settings-notify-all-folders-detail = Vos propres dossiers et libellés aussi. Ja
 settings-sound = Émettre un son
 settings-sound-hear = Écouter
 settings-notification-pictures = Afficher la photo des expéditeurs
+settings-notification-buttons = Boutons des notifications
 settings-badge = Pastille sur l’icône
 settings-badge-counts = Nombre dans la pastille
 

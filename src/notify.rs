@@ -17,6 +17,8 @@
 )]
 
 use crate::integration::NoteAction;
+use gpui::SharedString;
+use nimbra_core::settings::NotificationAction;
 
 #[cfg(target_os = "windows")]
 #[path = "notify_windows.rs"]
@@ -73,13 +75,52 @@ fn ids_of(account: &str, thread: &str) -> [String; 2] {
 const CATEGORY: &str = "thread";
 pub(crate) const ARCHIVE: &str = "archive";
 pub(crate) const MARK_READ: &str = "read";
+pub(crate) const TRASH: &str = "trash";
 
 pub(crate) fn action_of(identifier: &str) -> NoteAction {
     match identifier {
         ARCHIVE => NoteAction::Archive,
         MARK_READ => NoteAction::MarkRead,
+        TRASH => NoteAction::Trash,
         _ => NoteAction::Open,
     }
+}
+
+/// The buttons mail notifications show (Settings › Notifications), a bit for each of
+/// `NotificationAction::ALL`: Archive and Mark as Read until the settings are read.
+static BUTTONS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0b011);
+
+/// Mail notifications show `actions` from now on. A Mac's are registered again with
+/// `set_buttons`, which this leaves to its caller (at launch, before the center is set up).
+pub fn set_actions(actions: &[NotificationAction]) {
+    BUTTONS.store(bits_of(actions), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn bits_of(actions: &[NotificationAction]) -> u8 {
+    NotificationAction::ALL
+        .iter()
+        .enumerate()
+        .filter(|(_, action)| actions.contains(action))
+        .fold(0u8, |bits, (i, _)| bits | 1 << i)
+}
+
+/// The buttons a mail notification shows now, in order: each one's identifier and its
+/// label in the language shown.
+pub(crate) fn buttons() -> Vec<(&'static str, SharedString)> {
+    buttons_in(BUTTONS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn buttons_in(bits: u8) -> Vec<(&'static str, SharedString)> {
+    NotificationAction::ALL
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| bits & 1 << i != 0)
+        .map(|(_, action)| match action {
+            NotificationAction::Archive => (ARCHIVE, t!("system-notification-archive")),
+            NotificationAction::MarkRead => (MARK_READ, t!("system-notification-mark-read")),
+            NotificationAction::Trash => (TRASH, t!("system-notification-trash")),
+        })
+        .collect()
 }
 
 /// Whether notifications can work in this process.
@@ -322,8 +363,8 @@ pub fn show_while_active() {
     });
 }
 
-/// Gives a mail notification its Archive and Mark as Read buttons, in the language shown;
-/// again after the language changes, so the next notification's buttons follow it.
+/// Gives a mail notification its buttons (`buttons`), in the language shown; again after
+/// the language or the buttons change, so the next notification's follow them.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 pub fn set_buttons() {
@@ -342,10 +383,10 @@ pub fn set_buttons() {
             msg_send![class!(UNNotificationAction),
                 actionWithIdentifier: ns_string(id) title: ns_string(title) options: 0usize]
         };
-        let actions = [
-            action(ARCHIVE, &t!("system-notification-archive")),
-            action(MARK_READ, &t!("system-notification-mark-read")),
-        ];
+        let actions: Vec<*mut Object> = buttons()
+            .iter()
+            .map(|(id, label)| action(id, label))
+            .collect();
         if actions.iter().any(|a| a.is_null()) {
             return;
         }
@@ -756,7 +797,8 @@ pub fn request_permission() {}
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn show_while_active() {}
 
-/// Windows and Linux build a notification's buttons with it, in the language shown.
+/// Windows and Linux build a notification's buttons with it (`buttons`), in the language
+/// shown.
 #[cfg(not(target_os = "macos"))]
 pub fn set_buttons() {}
 
@@ -902,6 +944,7 @@ mod tests {
     fn only_our_actions_act() {
         assert_eq!(action_of("archive"), NoteAction::Archive);
         assert_eq!(action_of("read"), NoteAction::MarkRead);
+        assert_eq!(action_of("trash"), NoteAction::Trash);
         assert_eq!(
             action_of("com.apple.UNNotificationDefaultActionIdentifier"),
             NoteAction::Open
@@ -910,5 +953,24 @@ mod tests {
             action_of("com.apple.UNNotificationDismissActionIdentifier"),
             NoteAction::Open
         );
+    }
+
+    #[test]
+    fn notifications_show_the_buttons_picked_in_order() {
+        use NotificationAction::*;
+        let ids = |actions: &[NotificationAction]| -> Vec<&str> {
+            buttons_in(bits_of(actions))
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect()
+        };
+        assert_eq!(ids(&[Archive, MarkRead]), [ARCHIVE, MARK_READ]);
+        assert_eq!(ids(&[Trash, Archive]), [ARCHIVE, TRASH]);
+        assert_eq!(bits_of(&[Archive, MarkRead]), 0b011);
+        assert!(ids(&[]).is_empty());
+        // Each button comes back as the action it names.
+        for (id, _) in buttons_in(bits_of(&NotificationAction::ALL)) {
+            assert_ne!(action_of(id), NoteAction::Open);
+        }
     }
 }

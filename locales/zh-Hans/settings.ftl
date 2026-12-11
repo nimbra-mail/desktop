@@ -336,6 +336,7 @@ settings-notify-all-folders-detail = 也包括你自己的文件夹和标签。�
 settings-sound = 播放声音
 settings-sound-hear = 试听
 settings-notification-pictures = 显示发件人头像
+settings-notification-buttons = 通知按钮
 settings-badge = App 图标标记
 settings-badge-counts = 标记计数
 
