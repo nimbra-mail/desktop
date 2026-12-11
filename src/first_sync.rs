@@ -212,6 +212,11 @@ impl Nimbra {
     /// with the mail on this Mac holding none of it (it would have shown at once), unless
     /// the account is new and its mail is still coming down for the first time.
     pub(super) fn zero_while_loading(&self) -> bool {
+        // Only an inbox with nothing listed: mail that is there but read, hidden by Unread,
+        // is "Nothing unread", not Inbox zero, while it is checked too.
+        if !self.all_cleared() {
+            return false;
+        }
         match self.status {
             Status::Ready => self.zero_waiting(),
             Status::Loading if self.waiting_for_keychain() => false,

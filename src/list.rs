@@ -61,7 +61,7 @@ impl Nimbra {
     }
 
     /// Every thread that is listed was cleared, rather than some being filtered away.
-    fn all_cleared(&self) -> bool {
+    pub(super) fn all_cleared(&self) -> bool {
         self.done.iter().all(|done| *done)
     }
 
