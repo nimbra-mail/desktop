@@ -71,7 +71,11 @@ pristine_into() {
 patched_into() {
   pristine_into "$1"
   git init -q "$1"
-  git -C "$1" apply --allow-empty --whitespace=nowarn "$patch"
+  # An empty patch applies nothing. (Not `--allow-empty`: git 2.34, Ubuntu 22.04's, where
+  # the AppImage is built, doesn't know it.)
+  if [ -s "$patch" ]; then
+    git -C "$1" apply --whitespace=nowarn "$patch"
+  fi
 }
 
 sync_tree() {
