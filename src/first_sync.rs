@@ -166,12 +166,14 @@ impl Nimbra {
         if account != self.account_id {
             return None;
         }
+        // Any other account (IMAP, JMAP, Gmail over IMAP) has no name to show: its card
+        // reads "Loading your mail…", a message of its own so each language can phrase it.
         let service = if self.is_microsoft(account) {
-            "Outlook"
+            Some("Outlook")
         } else if self.not_gmail(account) {
-            "your mail"
+            None
         } else {
-            "Gmail"
+            Some("Gmail")
         };
         let threads = self
             .fills

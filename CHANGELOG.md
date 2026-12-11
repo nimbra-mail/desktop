@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **The card for a new account's first load is all in your language.** For an account that is not Gmail or Outlook, Gmail added with an app password included, it read "your mail" in English inside the translated words. It now reads "Loading your mail for the first time…" in each language. Thanks, [temp](https://github.com/temp), for the report.
 - **No more Inbox zero flash on Unread.** Moving between mailboxes with Unread on showed "Inbox zero." for a moment while the mailbox was checked, though it had mail, all of it read. It now shows "Nothing unread" from the start.
 
 ## [0.1.53] - 2026-12-11

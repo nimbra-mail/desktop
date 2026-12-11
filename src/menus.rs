@@ -559,9 +559,10 @@ impl UpdatePlace {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Pill {
     Update(crate::update::Progress),
-    /// The service's name ("Gmail"), and the conversations kept so far.
+    /// The service's name ("Gmail"), if it has one to show, and the conversations kept
+    /// so far.
     FirstSync {
-        service: &'static str,
+        service: Option<&'static str>,
         threads: u64,
     },
 }
@@ -673,13 +674,11 @@ impl UpdatePill {
                     0 => String::new(),
                     n => t!("actions-menu-first-sync-count", n = *n).to_string(),
                 };
-                return self.bar_card(
-                    &t,
-                    t!("actions-menu-first-sync", service = *service).to_string(),
-                    amount,
-                    None,
-                    window,
-                );
+                let title = match service {
+                    Some(service) => t!("actions-menu-first-sync", service = *service),
+                    None => t!("actions-menu-first-sync-mail"),
+                };
+                return self.bar_card(&t, title.to_string(), amount, None, window);
             }
         };
         let version = &progress.version;
