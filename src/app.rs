@@ -2453,9 +2453,13 @@ impl Nimbra {
             }
         };
         let side_now = part(self.sidebar_open, self.sidebar_toggled, self.side_w());
-        let list_now = part(self.list_open, self.list_toggled, self.list_width);
+        let list_now = part(self.list_open, self.list_toggled, self.list_shown());
         let end = if self.sidebar_open { self.side_w() } else { 0. }
-            + if self.list_open { self.list_width } else { 0. };
+            + if self.list_open {
+                self.list_shown()
+            } else {
+                0.
+            };
         (side_now + list_now, end)
     }
 

@@ -703,7 +703,9 @@ fn main() {
         // The interface zoom and colours, before anything is sized or drawn.
         crate::ui::set_zoom(settings.zoom());
         crate::theme::set_colors(settings.theme_colors);
-        const MIN_SIZE: (f32, f32) = (1120., 720.);
+        // Narrow enough for half of a 1920-wide screen (tiling, split view): the sidebar and
+        // the list keep their widths, and the reading pane takes what is left.
+        const MIN_SIZE: (f32, f32) = (900., 720.);
         // Back where it was, on the same display, if that is still connected.
         let saved = window_frame::load().and_then(|saved| {
             let display = cx
