@@ -439,3 +439,20 @@ settings-source-google-detail = Ugyanaz az ikon, ahogy a Google tárolja, az alk
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Kép
 settings-signature-image-alt = Kép: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Fiók szerkesztése
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Név
+settings-account-nickname-detail = A címe helyett ez látszik az oldalsávon. Soha nem kerül elküldésre.
+settings-account-color = Szín
+settings-account-color-detail = Ezzel a színnel jelöli a kijelölést az oldalsávon, amíg ez a fiók látható.
+# The group title above signing in again.
+settings-account-sign-in = Bejelentkezés
+settings-account-change-servers = Szerverek módosítása
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Bejövő { $incoming }, kimenő { $outgoing }. Módosítsa őket vagy a jelszót: a Nimbra mentés előtt ellenőrzi őket.
+settings-account-token-detail = Fastmail API-tokennel jelentkezik be. Hozzon létre újat, ha a régi már nem működik.
+settings-account-password-detail = A jelszavával vagy API-kulccsal jelentkezik be.
+settings-account-sign-in-microsoft = Microsofttal jelentkezik be, a böngészőben.
+settings-account-sign-in-google = Google-lel jelentkezik be, a böngészőben.

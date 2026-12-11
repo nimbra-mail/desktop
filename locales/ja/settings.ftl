@@ -432,3 +432,20 @@ settings-source-google-detail = Googleが保存しているものと同じアイ
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = 画像
 settings-signature-image-alt = 画像：{ $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = アカウントを編集
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = 名前
+settings-account-nickname-detail = サイドバーでアドレスの代わりに表示されます。送信されることはありません。
+settings-account-color = カラー
+settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。
+# The group title above signing in again.
+settings-account-sign-in = サインイン
+settings-account-change-servers = サーバを変更
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = 受信 { $incoming }、送信 { $outgoing }。サーバやパスワードを変更すると、Nimbra が確認してから保存します。
+settings-account-token-detail = Fastmail の API トークンでサインインします。古いものが使えなくなったら新しく作成してください。
+settings-account-password-detail = パスワードまたは API キーでサインインします。
+settings-account-sign-in-microsoft = ブラウザで Microsoft にサインインします。
+settings-account-sign-in-google = ブラウザで Google にサインインします。

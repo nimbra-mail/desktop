@@ -439,3 +439,20 @@ settings-source-google-detail = Uygulamaları geri çeviren web siteleri için, 
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Resim
 settings-signature-image-alt = Resim: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Hesabı düzenle
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Ad
+settings-account-nickname-detail = Kenar çubuğunda adres yerine görünür. Asla gönderilmez.
+settings-account-color = Renk
+settings-account-color-detail = Bu hesap gösterilirken kenar çubuğundaki seçimi renklendirir.
+# The group title above signing in again.
+settings-account-sign-in = Oturum açma
+settings-account-change-servers = Sunucuları değiştir
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Gelen { $incoming }, giden { $outgoing }. Bunları veya parolayı değiştirin: Nimbra kaydetmeden önce denetler.
+settings-account-token-detail = Fastmail'den bir API belirteciyle oturum açar. Eskisi çalışmayı bıraktıysa yenisini oluşturun.
+settings-account-password-detail = Parolası veya bir API anahtarıyla oturum açar.
+settings-account-sign-in-microsoft = Tarayıcınızda Microsoft ile oturum açar.
+settings-account-sign-in-google = Tarayıcınızda Google ile oturum açar.

@@ -172,6 +172,11 @@ pub(super) struct SettingsWindow {
     /// with (`AccountRef::name`), and which account it holds.
     own_name: Entity<TextInput>,
     own_name_for: Option<String>,
+    /// Accounts › an account's page (its pencil): the account, by id.
+    editing_account: Option<String>,
+    /// The account page's Name field (`AccountRef::nickname`), and whose it holds.
+    nickname: Entity<TextInput>,
+    nickname_for: Option<String>,
     /// The HTML source as typed, for the signature it belongs to: what is kept is that,
     /// cleaned, and the source view is not loaded again with the cleaned copy while typing.
     sig_source: Option<(String, String)>,
@@ -327,6 +332,7 @@ impl SettingsWindow {
         };
         let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
+        let nickname = field(cx, SharedString::default);
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let sidebar_focus = cx.focus_handle().tab_stop(true);
@@ -376,6 +382,11 @@ impl SettingsWindow {
                 this.own_name_changed(cx);
             }
         }));
+        subscriptions.push(cx.subscribe(&nickname, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Changed) {
+                this.nickname_changed(cx);
+            }
+        }));
         SettingsWindow {
             text_slider: Default::default(),
             owner,
@@ -395,6 +406,9 @@ impl SettingsWindow {
             sig_name_for: None,
             own_name,
             own_name_for: None,
+            editing_account: None,
+            nickname,
+            nickname_for: None,
             sig_source: None,
             confirm_delete: None,
             sig_editor: None,
@@ -495,6 +509,7 @@ impl SettingsWindow {
         if tab != self.tab {
             self.end_record(cx);
             self.sig_chips_measured = false;
+            self.editing_account = None;
         }
         self.tab = tab;
         if tab == Tab::Diagnostics {
@@ -1130,7 +1145,12 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
-            Tab::Accounts => self.owner.read(cx).account_settings_title(),
+            Tab::Accounts => self.owner.read(cx).account_settings_title().or_else(|| {
+                let id = self.editing_account.as_ref()?;
+                let n = self.owner.read(cx);
+                let account = n.settings.accounts.iter().find(|a| &a.id == id)?;
+                Some((tab.label(), account.shown_name().to_string().into()))
+            }),
             _ => None,
         };
         let dialog = self
@@ -2099,7 +2119,10 @@ impl SettingsWindow {
             .account_sheet
             .as_ref()
             .is_some_and(|sheet| sheet.in_settings);
-        let on_page = self.blocked_page || adding;
+        // From the form opened on an account's page, back to that page; from the page, back
+        // to the list.
+        let editing = !adding && self.editing_account.take().is_some();
+        let on_page = self.blocked_page || adding || editing;
         self.blocked_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
@@ -2118,6 +2141,21 @@ impl SettingsWindow {
             return self
                 .owner
                 .update(cx, |n, cx| n.account_settings_page(t, cx));
+        }
+        // An account's page, while it is still here.
+        if let Some(id) = self.editing_account.clone() {
+            let account = self
+                .owner
+                .read(cx)
+                .settings
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .cloned();
+            match account {
+                Some(account) => return self.account_page(t, account, cx),
+                None => self.editing_account = None,
+            }
         }
         let n = self.owner.read(cx);
         let accounts = n.settings.accounts.clone();
@@ -2387,8 +2425,16 @@ impl SettingsWindow {
                     .flex_wrap()
                     .items_center()
                     .gap(dp(2.))
-                    // The provider in words, then what can be done with it.
-                    .child(div().mr(dp(6.)).child(meta(provider, t.text3)))
+                    // The provider in words (after the address, when a nickname is the
+                    // title), then what can be done with it.
+                    .child(div().mr(dp(6.)).child(meta(
+                        if account.nickname.is_empty() {
+                            provider.clone()
+                        } else {
+                            format!("{} · {}", account.email, provider)
+                        },
+                        t.text3,
+                    )))
                     .when(photo_refused, |d| {
                         d.child(
                             quiet(t!("settings-account-sign-in-again"))
@@ -2439,7 +2485,7 @@ impl SettingsWindow {
                                 .min_w(dp(0.))
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(account.email.clone()),
+                                .child(account.shown_name().to_string()),
                         ),
                     )
                     .child(details)
@@ -2450,11 +2496,32 @@ impl SettingsWindow {
                         d.child(div().text_size(dp(12.5)).text_color(t.text3).child(hint))
                     });
                 let rose = t.rose;
+                let hover = t.hover;
+                let edit_for = account.id.clone();
                 let ends = div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(dp(4.))
+                    // Its page: name, colour, and signing in again.
+                    .child(
+                        div()
+                            .id(("edit-account", i))
+                            .stop(self.stops.get(("edit-account", i), cx), t)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(dp(30.))
+                            .rounded(dp(8.))
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(hover))
+                            .tooltip(tip(t.dark, t!("settings-account-edit"), ""))
+                            .child(icon("draft", 15., t.text3))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.editing_account = Some(edit_for.clone());
+                                cx.notify();
+                            })),
+                    )
                     // Sign out asks first, in a dialog.
                     .child(
                         div()
@@ -3729,6 +3796,150 @@ impl SettingsWindow {
                 entry.set_name(&name);
             }
         });
+    }
+
+    /// Keeps what is typed as the account's nickname (`AccountRef::set_nickname`).
+    fn nickname_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.nickname_for.clone() else {
+            return;
+        };
+        let nickname = self.nickname.read(cx).text();
+        let unchanged = self.owner.read(cx).settings.accounts.iter().any(|a| {
+            let mut kept = a.clone();
+            kept.set_nickname(&nickname);
+            a.id == account && kept.nickname == a.nickname
+        });
+        if unchanged {
+            return;
+        }
+        self.set(cx, move |n| {
+            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
+                entry.set_nickname(&nickname);
+            }
+        });
+    }
+
+    /// The Name field holds the account's nickname, its address as the placeholder.
+    fn sync_nickname(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if self.nickname_for.as_deref() == Some(account.id.as_str()) {
+            return;
+        }
+        // Set before the text, so the change it makes is kept for this account.
+        self.nickname_for = Some(account.id.clone());
+        let (nickname, email) = (account.nickname.clone(), account.email.clone());
+        self.nickname.update(cx, |input, cx| {
+            input.set_placeholder(&email, cx);
+            input.set(nickname, usize::MAX, cx);
+        });
+    }
+
+    /// Accounts › an account (its pencil): what it is called in the sidebar, its colour,
+    /// and signing in again (or, for its own servers, changing them).
+    fn account_page(
+        &mut self,
+        t: &Theme,
+        account: crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        self.sync_nickname(&account, cx);
+        let focus = self.nickname.read(cx).focus_handle(cx);
+        let name_row = row(
+            t,
+            &t!("settings-account-nickname"),
+            &t!("settings-account-nickname-detail"),
+            div()
+                .relative()
+                .flex()
+                .items_center()
+                .w(dp(220.))
+                .h(dp(34.))
+                .px(dp(12.))
+                .rounded(dp(9.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(div().w_full().child(self.nickname.clone()))
+                .child(self.stops.reveal_for(&focus)),
+        );
+        let swatches = {
+            let id = account.id.clone();
+            crate::ui::color_swatches(t, "account-color", account.color.as_deref(), |color| {
+                let id = id.clone();
+                Box::new(cx.listener(move |this, _, _, cx| {
+                    let id = id.clone();
+                    this.set(cx, move |n| {
+                        if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == id) {
+                            entry.set_color(color);
+                        }
+                    });
+                }))
+            })
+        };
+        let color_row = stacked_row(
+            t,
+            &t!("settings-account-color"),
+            &t!("settings-account-color-detail"),
+            swatches,
+        );
+        // Signing in again: the provider's sign-in, its servers and password, or a token.
+        let (provider, provider_name) = provider_of(&account);
+        let microsoft = provider == Provider::Microsoft && account.oauth.is_some();
+        let (label, detail) = match (&account.jmap, &account.servers) {
+            (Some(server), _) if server.is_fastmail() => (
+                t!("settings-account-new-token"),
+                t!("settings-account-token-detail"),
+            ),
+            (Some(_), _) => (
+                t!("settings-account-sign-in-again"),
+                t!("settings-account-password-detail"),
+            ),
+            (None, Some(servers)) if !microsoft => (
+                t!("settings-account-change-servers"),
+                t!(
+                    "settings-account-servers-detail",
+                    incoming = servers.imap.host.as_str(),
+                    outgoing = servers.smtp.host.as_str()
+                ),
+            ),
+            (None, Some(_)) => (
+                t!("settings-account-sign-in-again"),
+                t!("settings-account-sign-in-microsoft"),
+            ),
+            (None, None) => (
+                t!("settings-account-sign-in-again"),
+                t!("settings-account-sign-in-google"),
+            ),
+        };
+        // "Continues in your browser", once it does.
+        let hint = self
+            .owner
+            .read(cx)
+            .account_hint
+            .as_ref()
+            .filter(|(id, _)| *id == account.id)
+            .map(|(_, hint)| hint.clone());
+        let detail = match hint {
+            Some(hint) => format!("{detail} {hint}"),
+            None => detail.to_string(),
+        };
+        let id = account.id.clone();
+        let sign_in_row = row(
+            t,
+            &format!("{} · {}", account.email, provider_name),
+            &detail,
+            button(t, ButtonKind::Secondary, &label, None)
+                .id("account-sign-in-again")
+                .stop(self.stops.get("account-sign-in-again", cx), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let id = id.clone();
+                    this.owner.update(cx, |n, cx| n.sign_in_again(id, cx));
+                    cx.notify();
+                })),
+        );
+        vec![
+            group(t, None, vec![name_row, color_row]),
+            group(t, Some(&t!("settings-account-sign-in")), vec![sign_in_row]),
+        ]
     }
 
     /// The name field holds the shown account's name.
@@ -7228,6 +7439,8 @@ mod provider_tests {
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
+            nickname: String::new(),
+            color: None,
             id: "a".into(),
             email: "a@example.com".into(),
             name: String::new(),

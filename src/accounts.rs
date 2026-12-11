@@ -797,6 +797,8 @@ impl Nimbra {
             Some(entry) => entry.email = email.to_string(),
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
+                    nickname: String::new(),
+                    color: None,
                     id: id.clone(),
                     email: email.to_string(),
                     name: String::new(),
@@ -1020,6 +1022,27 @@ impl Nimbra {
         self.account_hint = Some((account, t!("accounts-continues-in-browser")));
         crate::show_main_window(cx);
         self.sign_in_to_microsoft_again(cx);
+    }
+
+    /// Settings › Accounts › an account › Sign in again: Google's or Microsoft's sign-in
+    /// (in the browser, from the main window, which comes forward, with that account shown);
+    /// for an account with its own servers or a JMAP one, the form for its servers and
+    /// password or its token, here in Settings.
+    pub(super) fn sign_in_again(&mut self, account: String, cx: &mut Context<Self>) {
+        if matches!(
+            self.kind_of(&account),
+            Some(AccountKind::Imap | AccountKind::Jmap)
+        ) && !self.is_microsoft(&account)
+        {
+            self.open_token_form_in_settings(account, cx);
+            return;
+        }
+        if account != self.account_id {
+            self.switch_account(account.clone(), cx);
+        }
+        self.account_hint = Some((account, t!("accounts-continues-in-browser")));
+        crate::show_main_window(cx);
+        self.sign_in(cx);
     }
 
     /// Settings › Accounts, the × on a chosen picture: forgets the picture the user chose,

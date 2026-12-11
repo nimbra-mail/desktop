@@ -439,3 +439,20 @@ settings-source-google-detail = El mismo icono tal como lo guarda Google, para s
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Imagen
 settings-signature-image-alt = Imagen: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Editar cuenta
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Nombre
+settings-account-nickname-detail = Se muestra en la barra lateral en lugar de la dirección. Nunca se envía.
+settings-account-color = Color
+settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta.
+# The group title above signing in again.
+settings-account-sign-in = Inicio de sesión
+settings-account-change-servers = Cambiar servidores
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Entrante { $incoming }, saliente { $outgoing }. Cámbialos o cambia la contraseña: Nimbra los comprueba antes de guardarlos.
+settings-account-token-detail = Inicia sesión con un token de API de Fastmail. Crea uno nuevo si el anterior dejó de funcionar.
+settings-account-password-detail = Inicia sesión con su contraseña o una clave de API.
+settings-account-sign-in-microsoft = Inicia sesión con Microsoft, en tu navegador.
+settings-account-sign-in-google = Inicia sesión con Google, en tu navegador.

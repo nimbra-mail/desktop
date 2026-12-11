@@ -446,3 +446,20 @@ settings-source-google-detail = Aceeași pictogramă, așa cum o păstrează Goo
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Imagine
 settings-signature-image-alt = Imagine: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Editați contul
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Nume
+settings-account-nickname-detail = Apare în bara laterală în locul adresei. Nu este trimis niciodată.
+settings-account-color = Culoare
+settings-account-color-detail = Colorează selecția din bara laterală cât timp este afișat acest cont.
+# The group title above signing in again.
+settings-account-sign-in = Conectare
+settings-account-change-servers = Schimbați serverele
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Primire { $incoming }, trimitere { $outgoing }. Schimbați-le sau parola: Nimbra le verifică înainte de a le păstra.
+settings-account-token-detail = Se conectează cu un token API de la Fastmail. Creați unul nou dacă cel vechi nu mai funcționează.
+settings-account-password-detail = Se conectează cu parola sa sau cu o cheie API.
+settings-account-sign-in-microsoft = Se conectează cu Microsoft, în browser.
+settings-account-sign-in-google = Se conectează cu Google, în browser.

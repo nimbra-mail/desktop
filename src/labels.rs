@@ -1289,40 +1289,19 @@ impl Nimbra {
     /// `label_colors::PALETTE`, the one picked ringed. Under it, where the colour is kept
     /// when not on the mail server.
     fn color_choice(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let picked = self.label_color.clone();
-        let swatch = |n: usize, color: Option<&'static str>| {
-            let selected = picked.as_deref() == color;
-            let dot = div().size(dp(20.)).rounded_full();
-            let dot = match color {
-                // As it is, also in Mono: it is the colour Gmail shows.
-                Some(color) => dot.when_some(crate::theme::hex_color(color), |d, c| d.bg(c)),
-                None => dot.border_1().border_dashed().border_color(t.text3),
-            };
-            div()
-                .id(("label-color", n))
-                .size(dp(26.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .cursor_pointer()
-                .when(selected, |d| d.border_1().border_color(t.text))
-                .child(dot)
-                .on_click(cx.listener(move |this, _, _, cx| {
+        let swatches =
+            crate::ui::color_swatches(t, "label-color", self.label_color.as_deref(), |color| {
+                Box::new(cx.listener(move |this, _, _, cx| {
                     this.label_color = color.map(str::to_string);
                     cx.notify();
                 }))
-        };
-        let mut row = vec![swatch(0, None)];
-        for (n, (_, color)) in nimbra_core::label_colors::PALETTE.iter().enumerate() {
-            row.push(swatch(n + 1, Some(color)));
-        }
+            });
         div()
             .flex()
             .flex_col()
             .gap(dp(8.))
             .child(meta(t!("labels-color"), t.text3))
-            .child(div().flex().items_center().gap(dp(6.)).children(row))
+            .child(swatches)
             .when_some(self.color_kept_here(), |d, note| {
                 d.child(meta(note, t.text3))
             })

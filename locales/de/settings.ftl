@@ -439,3 +439,20 @@ settings-source-google-detail = Dasselbe Symbol, wie Google es speichert, für W
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = Bild
 settings-signature-image-alt = Bild: { $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = Konto bearbeiten
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = Name
+settings-account-nickname-detail = Wird in der Seitenleiste statt der Adresse angezeigt. Wird nie gesendet.
+settings-account-color = Farbe
+settings-account-color-detail = Färbt die Auswahl in der Seitenleiste, solange dieses Konto angezeigt wird.
+# The group title above signing in again.
+settings-account-sign-in = Anmeldung
+settings-account-change-servers = Server ändern
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = Eingang { $incoming }, Ausgang { $outgoing }. Ändere sie oder das Passwort: Nimbra prüft sie, bevor es sie übernimmt.
+settings-account-token-detail = Meldet sich mit einem API-Token von Fastmail an. Erstelle ein neues, wenn das alte nicht mehr funktioniert.
+settings-account-password-detail = Meldet sich mit seinem Passwort oder einem API-Schlüssel an.
+settings-account-sign-in-microsoft = Meldet sich bei Microsoft an, in deinem Browser.
+settings-account-sign-in-google = Meldet sich bei Google an, in deinem Browser.

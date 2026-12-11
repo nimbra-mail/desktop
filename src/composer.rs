@@ -5564,6 +5564,8 @@ mod tests {
 
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
+            nickname: String::new(),
+            color: None,
             id: email.into(),
             email: email.into(),
             name: String::new(),

@@ -438,3 +438,20 @@ settings-source-google-detail = Google 保存的同一個圖像，用於拒絕�
 # A picture in a signature's preview not downloaded yet; { $alt } is its description.
 settings-signature-image = 圖片
 settings-signature-image-alt = 圖片：{ $alt }
+
+# Settings › Accounts › an account's page (its pencil button).
+settings-account-edit = 編輯帳號
+# What the user calls the account, shown in the sidebar instead of its address.
+settings-account-nickname = 名稱
+settings-account-nickname-detail = 在側邊欄中取代地址顯示。不會被寄出。
+settings-account-color = 顏色
+settings-account-color-detail = 顯示此帳號時，以此顏色標示側邊欄中的選取項目。
+# The group title above signing in again.
+settings-account-sign-in = 登入
+settings-account-change-servers = 變更伺服器
+# { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
+settings-account-servers-detail = 收件 { $incoming }，寄件 { $outgoing }。變更伺服器或密碼後，Nimbra 會先檢查再儲存。
+settings-account-token-detail = 使用 Fastmail 的 API 權杖登入。舊權杖失效時請新增一個。
+settings-account-password-detail = 使用密碼或 API 金鑰登入。
+settings-account-sign-in-microsoft = 在瀏覽器中使用 Microsoft 登入。
+settings-account-sign-in-google = 在瀏覽器中使用 Google 登入。

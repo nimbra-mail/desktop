@@ -230,6 +230,23 @@ pub fn colors() -> Colors {
 }
 
 impl Theme {
+    /// The theme with an account's colour (`AccountRef::color`, `#rrggbb`) for its accent:
+    /// what is selected is tinted with it as lightly as with the theme's own. As it is
+    /// with no colour, or one that is not `#rrggbb`.
+    pub fn with_account_color(self, color: Option<&str>) -> Self {
+        match color.and_then(hex_color) {
+            Some(color) => Self {
+                violet: color,
+                selected: Hsla {
+                    a: self.selected.a,
+                    ..color
+                },
+                ..self
+            },
+            None => self,
+        }
+    }
+
     /// The dark theme, or the light one, in the colours chosen.
     pub fn of(dark: bool) -> Self {
         Self::of_colors(colors(), dark)
