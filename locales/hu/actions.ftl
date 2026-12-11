@@ -13,6 +13,8 @@ actions-menu-open-in-gmail = Megnyitás a Gmailben
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Első betöltés: { $service }…
+# The same, for an account with no service name to show (IMAP, JMAP).
+actions-menu-first-sync-mail = A levelek első betöltése…
 # Beside it: how many conversations were kept so far.
 actions-menu-first-sync-count =
     { $n ->

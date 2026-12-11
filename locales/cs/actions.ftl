@@ -13,6 +13,8 @@ actions-menu-open-in-gmail = Otevřít v Gmailu
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = První načítání služby { $service }…
+# The same, for an account with no service name to show (IMAP, JMAP).
+actions-menu-first-sync-mail = První načítání pošty…
 # Beside it: how many conversations were kept so far.
 actions-menu-first-sync-count =
     { $n ->

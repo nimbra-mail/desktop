@@ -13,6 +13,8 @@ actions-menu-open-in-gmail = In Gmail öffnen
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = { $service } wird zum ersten Mal geladen …
+# The same, for an account with no service name to show (IMAP, JMAP).
+actions-menu-first-sync-mail = Deine E-Mails werden zum ersten Mal geladen …
 # Beside it: how many conversations were kept so far.
 actions-menu-first-sync-count =
     { $n ->
