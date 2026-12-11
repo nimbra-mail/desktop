@@ -25,6 +25,22 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.riangle.nimbra.desktop</launchable>
+  <!-- Window screenshots on Fedora (GNOME), on the sample data (NIMBRA_DEMO=1), served by
+       the website from public/flathub. Flathub copies them at build time. -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>A conversation, with the split inbox and the thread list</caption>
+      <image type="source" width="1480" height="957">https://nimbra.me/flathub/nimbra-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The same in light mode</caption>
+      <image type="source" width="1480" height="957">https://nimbra.me/flathub/nimbra-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Inbox zero</caption>
+      <image type="source" width="1480" height="957">https://nimbra.me/flathub/nimbra-zero.png</image>
+    </screenshot>
+  </screenshots>
   <icon type="stock">com.riangle.nimbra</icon>
   <url type="homepage">https://nimbra.me</url>
   <url type="bugtracker">https://github.com/nimbra-mail/desktop/issues</url>

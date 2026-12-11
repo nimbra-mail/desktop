@@ -284,3 +284,8 @@ Microsoft sign-in clients from `~/.config/nimbra/oauth.env`. They are public in 
 on purpose: an installed app cannot keep a secret (both providers treat desktop clients as
 public, and PKCE protects the sign-in), and every release binary already carries them. The
 usage key stays out, and a Flathub build has no update feed: Flathub updates it.
+
+The metainfo's screenshots are served by the website (`public/flathub/` in nimbra-mail/website,
+at `https://nimbra.me/flathub/`), so they must be deployed before Flathub builds. They are
+window captures on Fedora (GNOME) of the sample data: `NIMBRA_DEMO=1` with `NIMBRA_OPEN=0`
+(dark and light) and `NIMBRA_SCREEN=zero`. Retake them when the window changes much.
