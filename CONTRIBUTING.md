@@ -161,7 +161,11 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 - **What is missing?** `scripts/i18n-coverage.py de` lists the messages a language lacks and the ones English no
   longer has; `scripts/i18n-coverage.py` writes the table above.
 - **A new language** needs its folder (with the three `platform/` files), a line in `Language` in
-  [`src/i18n.rs`](src/i18n.rs), and its id in `CFBundleLocalizations` in `scripts/bundle-macos.sh`.
+  [`src/i18n.rs`](src/i18n.rs), and its id in `CFBundleLocalizations` in `scripts/bundle-macos.sh`, plus a
+  translated README in [`docs/readme/`](docs/readme/) listed in that folder's `README.md`.
+- **The README** is translated in [`docs/readme/`](docs/readme/), one `README.<id>.md` per language. English is
+  the original: a change to `README.md` can land without them, and a translation that falls behind is fixed in a
+  later pull request.
 
 `cargo test` checks every language against English: no message English lacks, the same `{ $variables }` in each,
 every message drawn without an error on every system, and every key the code draws present in English.
