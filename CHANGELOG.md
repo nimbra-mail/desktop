@@ -11,6 +11,8 @@
 - **The line above a reply's buttons stays whole while you resize it.** Dragging the top of a reply under its conversation could hide the line between what you write and the Send buttons.
 - **Big titles on an empty pane stay centred.** A title too long for one line, as in some languages ("Nothing unread in All Inboxes"), wrapped flush left and ran to the pane's edges. It now wraps centred, with room on either side.
 - **"Inbox zero." always fits on one line.** Where its words ran wider than the window, the big title wrapped flush left. It now shrinks to fit, centred.
+- **The search boxes follow a change of language.** Their hints stayed in the language Nimbra opened in until it restarted.
+- **The language list fits in Settings.** A long list of choices now scrolls, opening on the one picked.
 
 ## [0.1.52] - 2026-12-11
 

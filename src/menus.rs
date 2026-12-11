@@ -447,8 +447,13 @@ pub(super) fn account_row(
         .hover(move |s| s.bg(hover))
 }
 
-/// The card a list of accounts sits on, inside its pop-up window's margin.
-pub(super) fn account_list(t: &Theme, rows: impl IntoIterator<Item = Stateful<Div>>) -> Div {
+/// The card a list of accounts sits on, inside its pop-up window's margin. A list taller
+/// than its window scrolls, by `scroll`.
+pub(super) fn account_list(
+    t: &Theme,
+    scroll: &gpui::ScrollHandle,
+    rows: impl IntoIterator<Item = Stateful<Div>>,
+) -> Div {
     div()
         .size_full()
         .p(dp(MENU_MARGIN))
@@ -467,7 +472,17 @@ pub(super) fn account_list(t: &Theme, rows: impl IntoIterator<Item = Stateful<Di
                 .border_1()
                 .border_color(t.border_strong)
                 .shadow(vec![popup_shadow(t)])
-                .children(rows),
+                .overflow_hidden()
+                .child(
+                    div()
+                        .id("list-rows")
+                        .size_full()
+                        .flex()
+                        .flex_col()
+                        .overflow_y_scroll()
+                        .track_scroll(scroll)
+                        .children(rows),
+                ),
         )
 }
 

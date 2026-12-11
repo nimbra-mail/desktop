@@ -316,23 +316,24 @@ impl SettingsWindow {
             .flatten()
             .map(|s| SigPick::Signature(s.id));
         // Settings' own fields are stops in its Tab order like its other controls.
-        let field = |cx: &mut Context<Self>, hint: &str| {
+        let field = |cx: &mut Context<Self>, hint: fn() -> SharedString| {
             cx.new(|cx| {
-                let mut input = TextInput::new(cx, hint, t.faint, t.violet);
+                let mut input = TextInput::translated(cx, hint, t.faint, t.violet);
                 input.tab_moves_focus();
                 input
             })
         };
-        let sig_name = field(cx, &t!("settings-signature-name-placeholder"));
-        let own_name = field(cx, &t!("settings-address-name-placeholder"));
-        let alias_address = field(cx, "name@domain");
-        let alias_name = field(cx, &t!("settings-alias-name-placeholder"));
+        let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
+        let own_name = field(cx, || t!("settings-address-name-placeholder"));
+        let alias_address = field(cx, || "name@domain".into());
+        let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let sidebar_focus = cx.focus_handle().tab_stop(true);
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
         let dialog_focus = cx.focus_handle();
         let sc_search = cx.new(|cx| {
-            let mut input = TextInput::new(cx, &t!("settings-shortcuts-search"), t.faint, t.violet);
+            let mut input =
+                TextInput::translated(cx, || t!("settings-shortcuts-search"), t.faint, t.violet);
             input.tab_moves_focus();
             // The screenshot of a search: NIMBRA_SEARCH typed, or "reply".
             if screen == "settings-shortcuts-search" {
@@ -5013,9 +5014,11 @@ impl SettingsWindow {
                 .iter()
                 .map(|(label, _)| label_width(cx, label, 13.).ceil())
                 .fold(0., f32::max);
+            // At most MAX_OPTION_ROWS tall; the rest scrolls.
             (
                 width.max(longest + OPTION_ROW_CHROME),
-                options.len() as f32 * OPTION_ROW + super::menus::ACCOUNT_LIST_CHROME,
+                (options.len() as f32).min(MAX_OPTION_ROWS) * OPTION_ROW
+                    + super::menus::ACCOUNT_LIST_CHROME,
             )
         };
         let margin = super::menus::MENU_MARGIN;
@@ -5042,6 +5045,9 @@ impl SettingsWindow {
                     .position(|a| a.on)
                     .or_else(|| options.iter().position(|(_, on)| *on))
                     .unwrap_or(0);
+                // It opens with the item picked in view.
+                let scroll = gpui::ScrollHandle::new();
+                scroll.scroll_to_item(at);
                 AccountPicker {
                     owner,
                     pick,
@@ -5051,6 +5057,7 @@ impl SettingsWindow {
                     focus: cx.focus_handle(),
                     focused: false,
                     at,
+                    scroll,
                 }
             })
         });
@@ -6859,6 +6866,9 @@ type ChoiceAnchor = std::rc::Rc<std::cell::Cell<ChoiceAnchorPlace>>;
 /// 8 a side, the check, 14, and the gap before it, 10, inside the list's own 4 and 1).
 const OPTION_ROW: f32 = 32.;
 const OPTION_ROW_CHROME: f32 = 2. * 8. + 10. + 14. + 2. * (4. + 1.);
+/// The most rows a choice's list shows at once (the languages are more): the half row
+/// shows it scrolls.
+const MAX_OPTION_ROWS: f32 = 11.5;
 
 /// What a list under a Settings field picks.
 #[derive(Clone)]
@@ -6881,6 +6891,8 @@ pub(super) struct AccountPicker {
     focus: FocusHandle,
     focused: bool,
     at: usize,
+    /// The list's scroll, when it is taller than its window.
+    scroll: gpui::ScrollHandle,
 }
 
 impl AccountPicker {
@@ -6904,6 +6916,7 @@ impl AccountPicker {
         crate::ui::set_keyboard_focus(true);
         let last = self.len().saturating_sub(1) as isize;
         self.at = (self.at as isize + by).clamp(0, last) as usize;
+        self.scroll.scroll_to_item(self.at);
         cx.notify();
     }
 
@@ -6991,7 +7004,7 @@ impl Render for AccountPicker {
                 })
                 .collect()
         };
-        super::menus::account_list(&t, rows)
+        super::menus::account_list(&t, &self.scroll, rows)
             .key_context("SettingsList")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.step(-1, cx)))

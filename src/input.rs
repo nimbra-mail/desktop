@@ -126,6 +126,9 @@ pub struct TextInput {
     focus_handle: FocusHandle,
     content: SharedString,
     placeholder: SharedString,
+    /// The placeholder in the language shown, for a field that outlives a change of
+    /// language (`translated`): looked up as it draws, in place of `placeholder`.
+    hint: Option<fn() -> SharedString>,
     /// Colours for the placeholder, the cursor and the selection.
     pub muted: Hsla,
     pub accent: Hsla,
@@ -169,6 +172,7 @@ impl TextInput {
             focus_handle: cx.focus_handle(),
             content: "".into(),
             placeholder: placeholder.to_string().into(),
+            hint: None,
             muted,
             accent,
             selected_range: 0..0,
@@ -279,8 +283,22 @@ impl TextInput {
         self.content.to_string()
     }
 
+    /// A field whose placeholder is `hint` (a `t!` message) in whichever language is
+    /// shown when it draws, so it follows Settings › Language while it stays open.
+    pub fn translated(
+        cx: &mut Context<Self>,
+        hint: fn() -> SharedString,
+        muted: Hsla,
+        accent: Hsla,
+    ) -> Self {
+        let mut input = Self::new(cx, &hint(), muted, accent);
+        input.hint = Some(hint);
+        input
+    }
+
     /// The grey hint shown while the field is empty.
     pub fn set_placeholder(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.hint = None;
         if self.placeholder.as_ref() != text {
             self.placeholder = text.to_string().into();
             cx.notify();
@@ -792,7 +810,12 @@ impl Element for TextElement {
 
         let content_empty = content.is_empty();
         let (display_text, text_color) = if content.is_empty() {
-            (input.placeholder.clone(), input.muted)
+            (
+                input
+                    .hint
+                    .map_or_else(|| input.placeholder.clone(), |hint| hint()),
+                input.muted,
+            )
         } else {
             (content, style.color)
         };

@@ -1317,9 +1317,9 @@ impl Nimbra {
         };
         let zero = screen == "zero";
         let search = cx.new(|cx| {
-            TextInput::new(
+            TextInput::translated(
                 cx,
-                &t!("app-search-placeholder"),
+                || t!("app-search-placeholder"),
                 Theme::dark().text3,
                 Theme::dark().violet,
             )
@@ -1334,9 +1334,9 @@ impl Nimbra {
             _ => {}
         });
         let finder = cx.new(|cx| {
-            TextInput::new(
+            TextInput::translated(
                 cx,
-                &t!("app-finder-placeholder"),
+                || t!("app-finder-placeholder"),
                 Theme::dark().text3,
                 Theme::dark().violet,
             )
@@ -1351,9 +1351,9 @@ impl Nimbra {
             _ => {}
         });
         let palette_input = cx.new(|cx| {
-            TextInput::new(
+            TextInput::translated(
                 cx,
-                &t!("app-palette-placeholder"),
+                || t!("app-palette-placeholder"),
                 Theme::dark().text3,
                 Theme::dark().violet,
             )
