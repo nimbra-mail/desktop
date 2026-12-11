@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Tähti
 shortcuts-action-snooze = Torkuta
 shortcuts-action-move-to = Siirrä
 shortcuts-action-trash = Siirrä roskakoriin
+shortcuts-action-report-spam = Ilmoita roskapostiksi
 shortcuts-action-undo = Kumoa
 shortcuts-action-pick-thread = Valitse avoin keskustelu
 shortcuts-action-pick-down = Valitse myös seuraava

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Ster
 shortcuts-action-snooze = Stel uit
 shortcuts-action-move-to = Verplaats naar
 shortcuts-action-trash = Verplaats naar prullenmand
+shortcuts-action-report-spam = Meld als spam
 shortcuts-action-undo = Herstel
 shortcuts-action-pick-thread = Kies het open gesprek
 shortcuts-action-pick-down = Kies ook het volgende

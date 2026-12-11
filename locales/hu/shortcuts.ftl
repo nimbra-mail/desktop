@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Csillagozás
 shortcuts-action-snooze = Halasztás
 shortcuts-action-move-to = Áthelyezés
 shortcuts-action-trash = Áthelyezés a Kukába
+shortcuts-action-report-spam = Spam bejelentése
 shortcuts-action-undo = Visszavonás
 shortcuts-action-pick-thread = A megnyitott beszélgetés kijelölése
 shortcuts-action-pick-down = A következő kijelölése is

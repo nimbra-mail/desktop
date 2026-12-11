@@ -53,6 +53,7 @@ menu-message-star = 加星标
 menu-message-snooze = 延后…
 menu-message-move-to = 移到…
 menu-message-move-to-trash = 移到废纸篓
+menu-message-report-spam = 报告垃圾邮件
 menu-message-undo = 撤销
 
 # The system's Window menu: macOS adds its list of windows to it.

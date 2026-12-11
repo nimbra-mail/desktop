@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = 별표
 shortcuts-action-snooze = 다시 알림
 shortcuts-action-move-to = 이동
 shortcuts-action-trash = 휴지통으로 이동
+shortcuts-action-report-spam = 스팸 신고
 shortcuts-action-undo = 실행 취소
 shortcuts-action-pick-thread = 열린 대화 선택
 shortcuts-action-pick-down = 아래 대화도 선택

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Gwiazdka
 shortcuts-action-snooze = Odłóż
 shortcuts-action-move-to = Przenieś do
 shortcuts-action-trash = Przenieś do kosza
+shortcuts-action-report-spam = Zgłoś spam
 shortcuts-action-undo = Cofnij
 shortcuts-action-pick-thread = Zaznacz otwarty wątek
 shortcuts-action-pick-down = Zaznacz też następny

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Star
 shortcuts-action-snooze = Snooze
 shortcuts-action-move-to = Move to
 shortcuts-action-trash = Move to trash
+shortcuts-action-report-spam = Report spam
 shortcuts-action-undo = Undo
 shortcuts-action-pick-thread = Pick the open conversation
 shortcuts-action-pick-down = Pick the next one too

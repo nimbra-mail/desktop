@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = 加上星號
 shortcuts-action-snooze = 延後
 shortcuts-action-move-to = 移到
 shortcuts-action-trash = 移到垃圾桶
+shortcuts-action-report-spam = 回報垃圾郵件
 shortcuts-action-undo = 還原
 shortcuts-action-pick-thread = 選取打開的對話
 shortcuts-action-pick-down = 一併選取下一個

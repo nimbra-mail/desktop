@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Stea
 shortcuts-action-snooze = Amână
 shortcuts-action-move-to = Mută în
 shortcuts-action-trash = Mută la coș
+shortcuts-action-report-spam = Raportează ca spam
 shortcuts-action-undo = Anulează
 shortcuts-action-pick-thread = Alege conversația deschisă
 shortcuts-action-pick-down = Alege și pe cea de dedesubt

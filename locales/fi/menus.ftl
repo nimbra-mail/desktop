@@ -53,6 +53,7 @@ menu-message-star = Lisää tähti
 menu-message-snooze = Torkuta…
 menu-message-move-to = Siirrä…
 menu-message-move-to-trash = Siirrä roskakoriin
+menu-message-report-spam = Ilmoita roskapostiksi
 menu-message-undo = Kumoa
 
 # The system's Window menu: macOS adds its list of windows to it.

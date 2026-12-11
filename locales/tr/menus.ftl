@@ -53,6 +53,7 @@ menu-message-star = Yıldızla
 menu-message-snooze = Ertele…
 menu-message-move-to = Taşı…
 menu-message-move-to-trash = Çöp Kutusuna Taşı
+menu-message-report-spam = Spam bildir
 menu-message-undo = Geri Al
 
 # The system's Window menu: macOS adds its list of windows to it.
