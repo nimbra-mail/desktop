@@ -43,6 +43,9 @@ pub(super) const SETTLE_SECONDS: f32 = 0.7;
 /// How narrow and how wide the list can be dragged.
 pub(super) const LIST_MIN: f32 = 300.;
 pub(super) const LIST_MAX: f32 = 720.;
+/// The least the reading pane keeps beside the list in a narrow window: room for its
+/// toolbar's icons once they drop their words.
+pub(super) const READER_MIN: f32 = 420.;
 
 /// The most Select all picks: more than that is loaded and acted on one by one, which
 /// takes too long to be what was meant.
@@ -589,7 +592,7 @@ impl Nimbra {
         if self.list_fills() {
             return Some(self.list(t, window, cx).into_any_element());
         }
-        let width = self.list_width;
+        let width = self.list_shown();
         // The list keeps its width while the slot around it grows or shrinks, so its rows
         // slide instead of re-wrapping on every frame.
         let slot = div()
@@ -650,6 +653,17 @@ impl Nimbra {
         self.look.no_split && self.list_open
     }
 
+    /// The list's width beside the reading pane: as dragged, but a narrow window takes it
+    /// back (down to `LIST_MIN`) so the pane keeps `READER_MIN`. The dragged width is kept,
+    /// and comes back when the window is wider again.
+    pub(super) fn list_shown(&self) -> f32 {
+        let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
+        let side = if self.sidebar_open { self.side_w() } else { 0. };
+        self.list_width
+            .min(window - side - READER_MIN)
+            .max(LIST_MIN)
+    }
+
     /// The list's width: as dragged beside the reading pane, else what the sidebar leaves.
     pub(super) fn list_w(&self) -> f32 {
         if self.list_fills() {
@@ -657,7 +671,7 @@ impl Nimbra {
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
         } else {
-            self.list_width
+            self.list_shown()
         }
     }
 
@@ -1307,7 +1321,7 @@ impl Nimbra {
                                     cx.notify();
                                 } else {
                                     this.list_grab =
-                                        Some((from_screen(event.position.x), this.list_width));
+                                        Some((from_screen(event.position.x), this.list_shown()));
                                 }
                             }),
                         ),
