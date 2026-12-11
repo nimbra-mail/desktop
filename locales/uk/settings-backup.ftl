@@ -3,7 +3,7 @@
 settings-backup = Резервна копія
 settings-backup-title = Резервна копія параметрів
 # Shown under the buttons until one is used.
-settings-backup-detail = Параметри, підписи, адреси, кольори міток, скорочення й дії жестів в одному файлі. Дані входу й пошта не потрапляють у нього. Файл не зашифровано.
+settings-backup-detail = Параметри, облікові записи, підписи, адреси, кольори міток, скорочення й дії жестів в одному файлі. Паролі, дані входу й пошта не потрапляють у нього. Файл не зашифровано.
 settings-backup-export = Експортувати…
 settings-backup-import = Імпортувати…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Не вдалося відкрити файл: { $e
 settings-backup-not-read = Не вдалося прочитати файл: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Імпортовано з «{ $name }».
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Увійдіть у { $accounts } на бічній панелі.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -45,3 +48,6 @@ settings-backup-replace-missing =
         [1] { $accounts } немає на цьому { -device }: додайте його, а потім імпортуйте ще раз, щоб відновити його підписи.
        *[other] { $accounts } немає на цьому { -device }: додайте їх, а потім імпортуйте ще раз, щоб відновити їхні підписи.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Також буде додано { $accounts }, без входу: увійдіть, коли імпорт завершиться.

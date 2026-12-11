@@ -3,7 +3,7 @@
 settings-backup = Sikkerhedskopi
 settings-backup-title = Sikkerhedskopiér indstillinger
 # Shown under the buttons until one is used.
-settings-backup-detail = Præferencer, signaturer, adresser, etiketfarver, genveje og strygehandlinger i én fil. Logins og mail er ikke med. Filen er ikke krypteret.
+settings-backup-detail = Præferencer, konti, signaturer, adresser, etiketfarver, genveje og strygehandlinger i én fil. Adgangskoder, logins og mail er ikke med. Filen er ikke krypteret.
 settings-backup-export = Eksportér…
 settings-backup-import = Importér…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Den kunne ikke åbnes: { $error }
 settings-backup-not-read = Den kunne ikke læses: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Importeret fra “{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Log ind på { $accounts } fra sidebjælken.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -44,3 +47,6 @@ settings-backup-replace-missing =
         [one] { $accounts } er ikke på denne { -device }: tilføj kontoen, og importér igen for at få dens signaturer tilbage.
        *[other] { $accounts } er ikke på denne { -device }: tilføj dem, og importér igen for at få deres signaturer tilbage.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Den tilføjer også { $accounts }, logget ud: log ind, når den er færdig.
