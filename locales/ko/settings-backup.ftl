@@ -3,7 +3,7 @@
 settings-backup = 백업
 settings-backup-title = 설정 백업
 # Shown under the buttons until one is used.
-settings-backup-detail = 환경설정, 서명, 주소, 라벨 색상, 단축키 및 쓸어넘기기 동작을 하나의 파일에 담습니다. 로그인 정보와 메일은 포함되지 않습니다. 파일은 암호화되지 않습니다.
+settings-backup-detail = 환경설정, 계정, 서명, 주소, 라벨 색상, 단축키 및 쓸어넘기기 동작을 하나의 파일에 담습니다. 암호, 로그인 정보와 메일은 포함되지 않습니다. 파일은 암호화되지 않습니다.
 settings-backup-export = 내보내기…
 settings-backup-import = 가져오기…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = 파일을 열 수 없습니다: { $error }
 settings-backup-not-read = 파일을 읽을 수 없습니다: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = “{ $name }”에서 가져왔습니다.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = 사이드바에서 { $accounts } 계정에 로그인하십시오.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -42,3 +45,6 @@ settings-backup-replace-missing =
     { $n ->
        *[other] { $accounts } 계정이 이 { -device }에 없습니다. 서명을 복원하려면 계정을 추가한 다음 다시 가져오십시오.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = { $accounts } 계정도 로그아웃된 상태로 추가됩니다. 완료되면 로그인하십시오.

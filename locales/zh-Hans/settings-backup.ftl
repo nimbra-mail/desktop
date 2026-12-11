@@ -3,7 +3,7 @@
 settings-backup = 备份
 settings-backup-title = 备份设置
 # Shown under the buttons until one is used.
-settings-backup-detail = 偏好设置、签名、地址、标签颜色、快捷键和轻扫操作，都在一个文件中。不包含登录信息和邮件。该文件未加密。
+settings-backup-detail = 偏好设置、账户、签名、地址、标签颜色、快捷键和轻扫操作，都在一个文件中。不包含密码、登录信息和邮件。该文件未加密。
 settings-backup-export = 导出…
 settings-backup-import = 导入…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = 无法打开该文件：{ $error }
 settings-backup-not-read = 无法读取该文件：{ $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = 已从“{ $name }”导入。
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = 请在侧边栏中登录 { $accounts }。
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -42,3 +45,6 @@ settings-backup-replace-missing =
     { $n ->
        *[other] { $accounts } 不在这台{ -device }上：请添加，然后再次导入以恢复其签名。
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = 它还会添加 { $accounts }（未登录）：导入完成后请登录。

@@ -3,7 +3,7 @@
 settings-backup = Záloha
 settings-backup-title = Zálohovat nastavení
 # Shown under the buttons until one is used.
-settings-backup-detail = Předvolby, podpisy, adresy, barvy štítků, zkratky a akce přejetí v jednom souboru. Přihlášení a pošta se nezálohují. Soubor není šifrovaný.
+settings-backup-detail = Předvolby, účty, podpisy, adresy, barvy štítků, zkratky a akce přejetí v jednom souboru. Hesla, přihlášení a pošta se nezálohují. Soubor není šifrovaný.
 settings-backup-export = Exportovat…
 settings-backup-import = Importovat…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Nešlo ho otevřít: { $error }
 settings-backup-not-read = Nešlo ho přečíst: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Importováno z „{ $name }“.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Přihlas se k { $accounts } z postranního panelu.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -65,3 +68,6 @@ settings-backup-replace-missing =
            *[linux] tomto počítači
         }: přidej je a importuj znovu, aby se vrátily jejich podpisy.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Přidá také { $accounts }, bez přihlášení: po importu se přihlas.

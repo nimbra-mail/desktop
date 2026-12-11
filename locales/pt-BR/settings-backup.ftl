@@ -3,7 +3,7 @@
 settings-backup = Backup
 settings-backup-title = Fazer backup dos ajustes
 # Shown under the buttons until one is used.
-settings-backup-detail = Preferências, assinaturas, endereços, cores dos marcadores, atalhos e ações de deslizar, em um só arquivo. Logins e e-mails ficam de fora. O arquivo não é criptografado.
+settings-backup-detail = Preferências, contas, assinaturas, endereços, cores dos marcadores, atalhos e ações de deslizar, em um só arquivo. Senhas, logins e e-mails ficam de fora. O arquivo não é criptografado.
 settings-backup-export = Exportar…
 settings-backup-import = Importar…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Não foi possível abri-lo: { $error }
 settings-backup-not-read = Não foi possível lê-lo: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Importado de “{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Entre em { $accounts } pela barra lateral.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -44,3 +47,6 @@ settings-backup-replace-missing =
         [one] { $accounts } não está neste { -device }: adicione a conta e importe de novo para recuperar suas assinaturas.
        *[other] { $accounts } não estão neste { -device }: adicione as contas e importe de novo para recuperar as assinaturas delas.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Também adiciona { $accounts }, sem login: entre quando terminar.

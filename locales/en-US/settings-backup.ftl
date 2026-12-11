@@ -3,7 +3,7 @@
 settings-backup = Backup
 settings-backup-title = Back up settings
 # Shown under the buttons until one is used.
-settings-backup-detail = Preferences, signatures, addresses, label colours, shortcuts and swipe actions, in one file. Sign-ins and mail stay out. The file is not encrypted.
+settings-backup-detail = Preferences, accounts, signatures, addresses, label colours, shortcuts and swipe actions, in one file. Passwords, sign-ins and mail stay out. The file is not encrypted.
 settings-backup-export = Export…
 settings-backup-import = Import…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = It could not be opened: { $error }
 settings-backup-not-read = It could not be read: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Imported from “{ $name }”.
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Sign in to { $accounts } from the sidebar.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -45,3 +48,6 @@ settings-backup-replace-missing =
         [one] { $accounts } is not on this { -device }: add it, then import again to bring back its signatures.
        *[other] { $accounts } are not on this { -device }: add them, then import again to bring back their signatures.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = It also adds { $accounts }, signed out: sign in once it is done.

@@ -3,7 +3,7 @@
 settings-backup = Αντίγραφο ασφαλείας
 settings-backup-title = Αντίγραφο ασφαλείας ρυθμίσεων
 # Shown under the buttons until one is used.
-settings-backup-detail = Προτιμήσεις, υπογραφές, διευθύνσεις, χρώματα ετικετών, συντομεύσεις και ενέργειες σάρωσης, σε ένα αρχείο. Οι συνδέσεις και τα μηνύματα δεν περιλαμβάνονται. Το αρχείο δεν είναι κρυπτογραφημένο.
+settings-backup-detail = Προτιμήσεις, λογαριασμοί, υπογραφές, διευθύνσεις, χρώματα ετικετών, συντομεύσεις και ενέργειες σάρωσης, σε ένα αρχείο. Οι κωδικοί, οι συνδέσεις και τα μηνύματα δεν περιλαμβάνονται. Το αρχείο δεν είναι κρυπτογραφημένο.
 settings-backup-export = Εξαγωγή…
 settings-backup-import = Εισαγωγή…
 # The button of the system's Open dialog.
@@ -18,6 +18,9 @@ settings-backup-not-opened = Δεν ήταν δυνατό το άνοιγμά τ
 settings-backup-not-read = Δεν ήταν δυνατή η ανάγνωσή του: { $error }
 # After importing. { $name } is the file's name.
 settings-backup-imported = Εισήχθη από το «{ $name }».
+# Follows the sentence after importing. { $accounts } lists the accounts the file added,
+# signed out ("a, b and c").
+settings-backup-imported-added = Συνδεθείτε στα { $accounts } από την πλαϊνή στήλη.
 # { $accounts } lists the addresses not on this computer ("a, b and c"); { $n } is how many.
 settings-backup-imported-missing =
     { $n ->
@@ -45,3 +48,6 @@ settings-backup-replace-missing =
         [one] Το { $accounts } δεν υπάρχει σε αυτόν τον { -device }: προσθέστε το και κάντε ξανά εισαγωγή για να επανέλθουν οι υπογραφές του.
        *[other] Τα { $accounts } δεν υπάρχουν σε αυτόν τον { -device }: προσθέστε τα και κάντε ξανά εισαγωγή για να επανέλθουν οι υπογραφές τους.
     }
+# Follows the sentences above. { $accounts } lists the accounts the file adds to this
+# device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
+settings-backup-replace-added = Προσθέτει επίσης τα { $accounts }, αποσυνδεδεμένα: συνδεθείτε μόλις ολοκληρωθεί.
