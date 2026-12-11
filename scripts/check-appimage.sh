@@ -59,8 +59,10 @@ if [ -n "$missing" ]; then
 fi
 echo "Every library resolves on $distro"
 
-# Started on a virtual display: Nimbra, and WebKitGTK's processes from inside.
-export HOME="$work/home" DISPLAY=:99
+# Started on a virtual display: Nimbra, and WebKitGTK's processes from inside. On the sample
+# mail (NIMBRA_DEMO), whose open message is a web view: with no account, a release build
+# opens on Welcome, which has none.
+export HOME="$work/home" DISPLAY=:99 NIMBRA_DEMO=1
 mkdir -p "$HOME"
 Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
 sleep 2
