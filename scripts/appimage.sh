@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Packs Nimbra as an AppImage, dist/nimbra-<version>-linux-<arch>.AppImage: one file that
 # runs on most desktops, WebKitGTK, GTK, GLib and libsoup inside it, so the system needs none
-# of them. From the system it takes glibc (2.39 or newer: Ubuntu 24.04, Fedora 40, Debian
-# 13), the graphics drivers (Mesa or NVIDIA's GL, EGL and Vulkan), X11 and Wayland's client
+# of them. From the system it takes glibc (the build system's: 2.35 or newer when built on
+# Ubuntu 22.04, as CI does, so Ubuntu 22.04, Debian 12, Fedora 36), the graphics drivers (Mesa or NVIDIA's GL, EGL and Vulkan), X11 and Wayland's client
 # libraries, fontconfig and FreeType, and GnuTLS with p11-kit, so TLS uses the system's
 # trusted certificates where each distribution keeps them.
 #
@@ -13,7 +13,7 @@
 #
 # The AppImage updates itself (src/update_linux.rs) from latest-appimage-<machine>.json.
 #
-# Run on Ubuntu 24.04 after the build (the CI job), with the build's dependencies and
+# Run on Ubuntu 22.04 after the build (CI's `appimage` job), with the build's dependencies and
 # patchelf, dpkg-dev, librsvg2-common and glib-networking. NIMBRA_BINARY=<path> packs that
 # binary (default target/release/nimbra). The tools (linuxdeploy and its GTK plugin,
 # appimagetool and the AppImage runtime) are fetched at the versions below and checked
