@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How much of Nimbra each language speaks (locales/<id>/*.ftl, against English's).
 
-    scripts/i18n-coverage.py          # write the table in README.md (between the
+    scripts/i18n-coverage.py          # write the table in CONTRIBUTING.md (between the
                                       # i18n markers)
     scripts/i18n-coverage.py de sq    # list what each language lacks, and what it still
                                       # has that English no longer does
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "locales"
-README = ROOT / "README.md"
+DOC = ROOT / "CONTRIBUTING.md"
 ENGLISH = "en-US"
 START, END = "<!-- i18n:start -->", "<!-- i18n:end -->"
 # Each language in itself, as Settings › General › Language lists it (src/i18n.rs).
@@ -59,12 +59,12 @@ def table():
 
 
 def write_readme():
-    text = README.read_text(encoding="utf-8")
+    text = DOC.read_text(encoding="utf-8")
     if START not in text or END not in text:
-        sys.exit(f"README.md has no {START} … {END} markers")
+        sys.exit(f"CONTRIBUTING.md has no {START} … {END} markers")
     head, rest = text.split(START, 1)
     _, tail = rest.split(END, 1)
-    README.write_text(f"{head}{START}\n{table()}\n{END}{tail}", encoding="utf-8")
+    DOC.write_text(f"{head}{START}\n{table()}\n{END}{tail}", encoding="utf-8")
     print(table())
 
 

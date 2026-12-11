@@ -118,6 +118,19 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) file per part of the app; English
 (`en-US`) has every message, and a message a language lacks is shown in English.
 
+<!-- i18n:start -->
+| Language | Translated | Coverage |
+| --- | --- | --- |
+| English (`en-US`) | 1762 of 1762 | 100% |
+| Deutsch (`de`) | 1762 of 1762 | 100% |
+| Français (`fr`) | 1762 of 1762 | 100% |
+| Español (`es`) | 1762 of 1762 | 100% |
+| Italiano (`it`) | 1762 of 1762 | 100% |
+| Português (Brasil) (`pt-BR`) | 1762 of 1762 | 100% |
+| Português (Portugal) (`pt-PT`) | 1762 of 1762 | 100% |
+| Shqip (`sq`) | 1762 of 1762 | 100% |
+<!-- i18n:end -->
+
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
   key named after its part of the app (`settings-…`, `list-…`), and a comment when its meaning or what `{ $x }` is
   would not be clear to a translator. Counts use Fluent's plural selectors, never `if n == 1`.
@@ -129,7 +142,7 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
   translation is a fine first draft; a native speaker's read is what makes it ready. Keep Nimbra's tone: calm, plain,
   short. No em dashes.
 - **What is missing?** `scripts/i18n-coverage.py de` lists the messages a language lacks and the ones English no
-  longer has; `scripts/i18n-coverage.py` writes the table in the README.
+  longer has; `scripts/i18n-coverage.py` writes the table above.
 - **A new language** needs its folder (with the three `platform/` files), a line in `Language` in
   [`src/i18n.rs`](src/i18n.rs), and its id in `CFBundleLocalizations` in `scripts/bundle-macos.sh`.
 

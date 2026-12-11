@@ -4,12 +4,31 @@ How Nimbra reads, files, snoozes and sends your mail. Every action also has a ke
 
 Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal) and Albanian. It follows your system's language when it is one of them; **Settings › General › Language** picks another, and every window switches at once. Dates follow the language too, in your region's order.
 
+- [Features](#features)
 - [Checking for mail](#checking-for-mail)
 - [Reading](#reading)
 - [Organising](#organising)
 - [Snooze and reminders](#snooze-and-reminders)
 - [Blocking senders](#blocking-senders)
 - [Writing and sending](#writing-and-sending)
+
+## Features
+
+- **Fast by nature.** Native Rust, drawn on the GPU, no Electron. Mailboxes open from an encrypted local store and refresh in the background, so the app opens straight into your mail.
+- **One key for everything.** `E` done, `H` snooze, `V` move, `R` reply, `S` star, `/` search, `Z` undo, and `⌘K` finds any action by typing it. Hints show the key only while it would do something, `?` lists them all, and any of them can be changed in Settings › Shortcuts.
+- **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its unread count, plus Starred, Important, Snoozed, Reminders, Drafts, Sent, Done, All Mail, Spam, Trash and your labels. Microsoft, IMAP and JMAP accounts keep one inbox.
+- **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works on every account.
+- **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
+- **Every account in one place.** Several Gmail, Microsoft, IMAP and JMAP accounts, All inboxes merged newest first, one search across every account (or just the ones you pick), and replies that go out from the right address. Nimbra opens again on the account and mailbox you left.
+- **Conversations that read well.** Every message folds to one line, the latest included, and can show newest first. Emails you have read, and the ones next to the open conversation, open at once. People show their profile picture instead of initials, from Apple Contacts, brand logos (BIMI) and, once you turn them on, Gravatar, company sites or Google's copy of their icons, in the order you choose.
+- **Find people fast.** As you type a name in search, People offers the people you write with (and your Apple Contacts, when on); picking one, or typing `with:` and an address, finds all mail with them.
+- **Apple Contacts, if you want it** (on the Mac). Off by default; turned on in Settings › Privacy & Security, it suggests your contacts as you write and shows their photos. Read on this Mac and never sent anywhere.
+- **Your mail, kept on your computer.** Choose how far back (1 year by default, up to everything) and older mail fills in quietly in the background, so it opens and searches offline.
+- **Writing that gets out of the way.** A formatted editor, address suggestions, attachments by drag and drop, drafts that save themselves, undo send and send later.
+- **Works offline.** Archive, star, read and send while offline; Nimbra sends it all once it can.
+- **At home on your computer.** On the Mac, Windows and Linux alike, Nimbra can be the default mail app for email links, notifications can be archived or marked read where they appear, and the unread count shows on its icon (the Dock, the taskbar, or the dock on GNOME and KDE). On the Mac and Linux, mail is checked the moment the computer wakes or the network returns, and on the Mac the Dock icon has a menu too.
+- **Light and dark,** with emails darkened to match in dark mode, and on the Mac a sidebar of glass over your desktop picture and an app icon with every macOS appearance (light, dark, clear and tinted).
+- **Made to fit you.** Seven sizes for your emails' text (the Aa button over each message, or ⌘+ and ⌘-, Ctrl on Windows and Linux), an interface zoom, a list row with the subject on its own line or beside the sender, and a list as wide as you drag it.
 
 ## Checking for mail
 
