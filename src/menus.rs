@@ -2349,7 +2349,11 @@ impl Nimbra {
         let over = self
             .desk_at
             .and_then(|key| self.window_frames.get(&key).copied());
-        let Some(frame) = over.or_else(|| self.frame.map(|f| self.popup_frame(f))) else {
+        // On the display of the window it is placed by: a message window may be on another
+        // screen than the main one.
+        let Some((frame, display)) =
+            over.or_else(|| self.frame.map(|f| (self.popup_frame(f), self.display)))
+        else {
             return;
         };
         let lift = if over.is_some() {
@@ -2375,7 +2379,7 @@ impl Nimbra {
                     to_screen(size.1 + 2. * MENU_MARGIN),
                 ),
             ),
-            self.display,
+            display,
             false,
             false,
             |window, cx| {

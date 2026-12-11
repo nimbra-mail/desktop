@@ -1043,8 +1043,10 @@ pub struct Nimbra {
     undo_gen: usize,
     /// The main window's frame, kept from the last draw, to place pop-ups without a window.
     frame: Option<gpui::Bounds<gpui::Pixels>>,
-    /// Each message window's frame, as last drawn, for the notices of what is done there.
-    window_frames: HashMap<gpui::AnyWindowHandle, gpui::Bounds<gpui::Pixels>>,
+    /// Each message window's frame and display, kept as it is drawn and moved, for the
+    /// notices of what is done there.
+    window_frames:
+        HashMap<gpui::AnyWindowHandle, (gpui::Bounds<gpui::Pixels>, Option<gpui::DisplayId>)>,
     /// The toolbar menu's own window, while it is open.
     menu_window: Option<gpui::WindowHandle<MenuPopup>>,
     /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
@@ -1156,6 +1158,9 @@ pub struct Nimbra {
     apple_watch: Option<crate::system_contacts::ChangeWatch>,
     /// Coming to the front checks Apple Contacts' access (set up with the first frame).
     _activation: Option<gpui::Subscription>,
+    /// Keeps `frame` and `display` current as the window moves (set up with the first
+    /// frame): a move alone draws nothing, and the notices are placed by them.
+    _placement: Option<gpui::Subscription>,
     /// The accounts with a picture the user chose (Settings › Accounts, the × on a chosen
     /// picture removes it).
     chosen_photos: HashSet<String>,
@@ -1713,6 +1718,7 @@ impl Nimbra {
             },
             apple_watch: None,
             _activation: None,
+            _placement: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
             account_hint: None,
@@ -3609,6 +3615,16 @@ impl Nimbra {
         // they open on as they are placed by its frame.
         crate::popup::note_main(window);
         self.display = crate::popup::display_of(window, cx);
+        // A window that only moves is not drawn again (GPUI, `Window::bounds_changed`), so
+        // its frame and display are kept here too: the Undo pill opens at once, before the
+        // next frame, and placed by the old ones it showed off its window after a move to
+        // another screen.
+        if self._placement.is_none() {
+            self._placement = Some(cx.observe_window_bounds(window, |this, window, cx| {
+                this.frame = Some(window.bounds());
+                this.display = crate::popup::display_of(window, cx);
+            }));
+        }
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         if self._activation.is_none() {

@@ -38,6 +38,9 @@ pub(super) struct MessageWindow {
     /// Where this window's Snooze button's menu drops from (its bottom-left), as last drawn.
     snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
     _observe: gpui::Subscription,
+    /// Keeps this window's frame in `Nimbra::window_frames` as it moves (set up with the
+    /// first frame): a move alone draws nothing.
+    _placement: Option<gpui::Subscription>,
 }
 
 /// The longest a message window waits, unseen, for its emails before it shows anyway.
@@ -89,6 +92,7 @@ impl MessageWindow {
             asked: false,
             snooze_anchor: Default::default(),
             _observe: observe,
+            _placement: None,
         }
     }
 
@@ -352,10 +356,20 @@ impl Render for MessageWindow {
         // Messages that have finished folding here are folded, and the last frame's fold
         // lead is gone, as in the main window (`sync_html_view`).
         let (handle, frame) = (window.window_handle(), window.bounds());
+        let display = crate::popup::display_of(window, cx);
         self.owner.update(cx, |n, _| {
             n.settle_folds();
-            n.window_frames.insert(handle, frame);
+            n.window_frames.insert(handle, (frame, display));
         });
+        if self._placement.is_none() {
+            self._placement = Some(cx.observe_window_bounds(window, |this, window, cx| {
+                let (handle, frame) = (window.window_handle(), window.bounds());
+                let display = crate::popup::display_of(window, cx);
+                this.owner.update(cx, |n, _| {
+                    n.window_frames.insert(handle, (frame, display));
+                });
+            }));
+        }
         self.fold_lead.set(None);
         let m = self.mail(cx);
         let (dark, darkened, images, text_scale, moving, folders) = {

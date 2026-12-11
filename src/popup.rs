@@ -351,17 +351,41 @@ mod platform {
                 if !inside {
                     continue;
                 }
-                let description: *mut Object = msg_send![screen, deviceDescription];
-                let key: *mut Object = msg_send![class!(NSString),
-                    stringWithUTF8String: c"NSScreenNumber".as_ptr()];
-                let number: *mut Object = msg_send![description, objectForKey: key];
-                if number.is_null() {
-                    return None;
-                }
-                let number: u32 = msg_send![number, unsignedIntValue];
-                return Some(number);
+                return screen_number(screen);
             }
             None
+        }
+    }
+
+    /// The display number (CGDirectDisplayID) of the screen AppKit has `window` on now: the
+    /// one its bounds (`Window::bounds`) are measured from.
+    pub fn screen_number_of(window: &gpui::Window) -> Option<u32> {
+        let ns_window = ns_window(window)?;
+        // SAFETY: main thread, a live NSWindow and its screen.
+        unsafe {
+            let screen: *mut Object = msg_send![ns_window, screen];
+            if screen.is_null() {
+                return None;
+            }
+            screen_number(screen)
+        }
+    }
+
+    /// An NSScreen's display number (CGDirectDisplayID).
+    ///
+    /// # Safety
+    /// Main thread only, with a live NSScreen.
+    unsafe fn screen_number(screen: *mut Object) -> Option<u32> {
+        unsafe {
+            let description: *mut Object = msg_send![screen, deviceDescription];
+            let key: *mut Object = msg_send![class!(NSString),
+                stringWithUTF8String: c"NSScreenNumber".as_ptr()];
+            let number: *mut Object = msg_send![description, objectForKey: key];
+            if number.is_null() {
+                return None;
+            }
+            let number: u32 = msg_send![number, unsignedIntValue];
+            Some(number)
         }
     }
 
@@ -403,6 +427,9 @@ mod platform {
 #[cfg(not(target_os = "macos"))]
 mod platform {
     pub fn note_main(_window: &gpui::Window) {}
+    pub fn screen_number_of(_window: &gpui::Window) -> Option<u32> {
+        None
+    }
     pub fn stay_on_its_desktop(_window: &gpui::Window) {}
     pub fn attach_to_front(_window: &gpui::Window) {}
     pub fn enter(_window: &gpui::Window, _attach: bool) {}
@@ -490,8 +517,19 @@ pub fn over_main_window(
 /// The display `window` is on. A pop-up placed by a window's bounds opens on that display:
 /// GPUI places a new window relative to the display it is given (the primary one if none),
 /// as it gives a window's bounds relative to its own.
+///
+/// Asked of AppKit where it can be, as the bounds are: GPUI learns that a window moved to
+/// another screen only a moment later, and bounds from the new screen read with the old
+/// one's display place a pop-up off where it belongs.
 pub fn display_of(window: &gpui::Window, cx: &gpui::App) -> Option<gpui::DisplayId> {
-    window.display(cx).map(|display| display.id())
+    platform::screen_number_of(window)
+        .and_then(|number| {
+            cx.displays()
+                .into_iter()
+                .map(|display| display.id())
+                .find(|id| u64::from(*id) == u64::from(number))
+        })
+        .or_else(|| window.display(cx).map(|display| display.id()))
 }
 
 /// The display a point on the screen is on, given as AppKit gives it (from the bottom of
