@@ -1,4 +1,11 @@
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/icon-dark.png" />
+    <img src="../../.github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
+  </picture>
+
+  <h1>Nimbra</h1>
+
   <p>
     <a href="../../README.md">English</a> ·
     <a href="README.es.md">Español</a> ·
@@ -11,13 +18,6 @@
     <strong>한국어</strong> ·
     <a href="README.md">더 보기</a>
   </p>
-
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/icon-dark.png" />
-    <img src="../../.github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
-  </picture>
-
-  <h1>Nimbra</h1>
 
   <p><strong>눈부시게 빠른 메일. 군더더기 없이.</strong></p>
 

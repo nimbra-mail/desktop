@@ -1,4 +1,11 @@
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-dark.png" />
+    <img src=".github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
+  </picture>
+
+  <h1>Nimbra</h1>
+
   <p>
     <strong>English</strong> ·
     <a href="docs/readme/README.es.md">Español</a> ·
@@ -10,13 +17,6 @@
     <a href="docs/readme/README.zh-Hans.md">简体中文</a> ·
     <a href="docs/readme/README.md">More</a>
   </p>
-
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-dark.png" />
-    <img src=".github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
-  </picture>
-
-  <h1>Nimbra</h1>
 
   <p><strong>Blazing fast mail. No bloat.</strong></p>
 

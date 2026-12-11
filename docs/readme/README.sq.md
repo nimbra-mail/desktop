@@ -1,4 +1,11 @@
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/icon-dark.png" />
+    <img src="../../.github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
+  </picture>
+
+  <h1>Nimbra</h1>
+
   <p>
     <a href="../../README.md">English</a> ·
     <a href="README.es.md">Español</a> ·
@@ -11,13 +18,6 @@
     <strong>Shqip</strong> ·
     <a href="README.md">Më shumë</a>
   </p>
-
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/icon-dark.png" />
-    <img src="../../.github/assets/icon-light.png" alt="Nimbra" width="128" height="128" />
-  </picture>
-
-  <h1>Nimbra</h1>
 
   <p><strong>Postë tejet e shpejtë. Asgjë e tepërt.</strong></p>
 
