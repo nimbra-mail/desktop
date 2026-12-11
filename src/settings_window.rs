@@ -6617,18 +6617,9 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
     }
 }
 
+/// How wide `text` is drawn in the controls' medium sans at `size` (`app::text_width_in`).
 fn label_width(cx: &App, text: &str, size: f32) -> f32 {
-    let system = cx.text_system();
-    let mut font = gpui::font(crate::theme::SANS);
-    font.weight = FontWeight::MEDIUM;
-    let font_id = system.resolve_font(&font);
-    text.chars()
-        .map(|c| {
-            system
-                .advance(font_id, px(size), c)
-                .map_or(size * 0.55, |a| f32::from(a.width))
-        })
-        .sum()
+    crate::app::text_width_in(text, size, crate::theme::SANS, FontWeight::MEDIUM, cx)
 }
 
 /// Running as Nimbra.app, which is what macOS registers handlers and defaults for; on

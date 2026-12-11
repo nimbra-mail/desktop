@@ -1,0 +1,440 @@
+# Settings › General
+
+settings-language = Språk
+settings-language-detail = Menyer, inställningar och meddelanden. System använder språket som är inställt på din { -device }.
+settings-language-system = System
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = Allmänt
+settings-tab-accounts = Konton
+settings-tab-appearance = Utseende
+settings-tab-reading = Läsning
+settings-tab-composing = Skriva
+settings-tab-notifications = Notiser
+settings-tab-privacy = Integritet och säkerhet
+settings-tab-shortcuts = Kortkommandon
+settings-tab-about = Om
+settings-tab-diagnostics = Diagnostik
+
+settings-cancel = Avbryt
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = Namnlös
+settings-address-name-placeholder = Anna Andersson
+settings-alias-name-placeholder = Namn
+settings-shortcuts-search = Sök kortkommandon
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = En rapport om hur Nimbra mår, som hjälp vid ett problem, till exempel ett konto som aldrig blir färdigt med att läsas in. Den skapas på den här datorn och går ingenstans förrän du skickar eller kopierar den. Adresser, lösenord och inloggningar är dolda, och ingen av din e-post finns i den.
+settings-diagnostics-making = Skapar rapporten…
+settings-diagnostics-email = Mejla supporten
+# { $address } is support's email address.
+settings-diagnostics-emailed = Ett meddelande till { $address } är öppet i huvudfönstret, med rapporten bifogad. Beskriv vad som hände och skicka det.
+settings-diagnostics-copy = Kopiera
+settings-diagnostics-copied = Kopierat. Klistra in det i ett meddelande till { $address } eller i en rapport på GitHub.
+settings-diagnostics-log = Visa loggfil
+settings-diagnostics-refresh = Uppdatera
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = Blockerade avsändare
+settings-blocked-what = Deras e-post hamnar direkt under etiketten Blockerat, markerad som läst, och ger aldrig någon notis.
+settings-blocked-how = För att blockera någon, öppna personens meddelande och välj Blockera avsändare i menyn ⋯.
+settings-blocked-none = Ingen är blockerad
+settings-blocked-unblock = Avblockera
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = Inga
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] macOS gjorde inte Nimbra till standardapp för e-post. Försök igen om en stund.
+        [windows] Windows gjorde inte Nimbra till standardapp för e-post. Försök igen om en stund.
+       *[linux] Systemet gjorde inte Nimbra till standardapp för e-post. Försök igen om en stund.
+    }
+
+# The dialog before removing an account.
+settings-sign-out = Logga ut
+# { $email } is the account's address.
+settings-sign-out-title = Logga ut från { $email }?
+settings-sign-out-detail = Nimbra loggar ut från kontot och raderar dess e-post från din { -device }. E-posten på servern och dina andra konton påverkas inte.
+
+# Settings › General
+
+settings-login = Öppna Nimbra vid inloggning
+settings-check-every = Hämta ny e-post
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n } s
+settings-minutes = { $n } min
+settings-save-to = Spara bilagor i
+settings-save-downloads = Hämtade filer
+# The choice that picks a folder (before one is picked).
+settings-save-other = Annan…
+settings-save-ask = Fråga varje gång
+# The button of the system's folder picker.
+settings-save-choose = Välj
+# { $folder } is the folder's name.
+settings-save-ask-detail = Frågar för varje fil, med start i { $folder }.
+settings-auto-update = Uppdatera automatiskt
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] Söker efter en ny version på nimbra.me med några timmars mellanrum, hämtar den i bakgrunden och ber dig starta om. Sökningen skickar inget annat än själva förfrågan.
+        [windows] Söker efter en ny version bland Nimbras utgåvor på GitHub med några timmars mellanrum, hämtar den i bakgrunden och ber dig starta om. Sökningen skickar inget annat än själva förfrågan.
+       *[linux] Söker efter en ny version på nimbra.me med några timmars mellanrum och erbjuder den. Systemet installerar den från Nimbras paketkälla, sedan startar du om. Sökningen skickar inget annat än själva förfrågan.
+    }
+settings-mail-app = Standardapp för e-post
+settings-mail-app-make-default = Gör till standard
+
+# Settings › Accounts
+
+settings-account-add = Lägg till konto
+settings-no-account = Inget konto än
+settings-drag-to-reorder = Dra för att ändra ordning
+# Tooltips of an account's photo.
+settings-account-choose-picture = Välj en bild
+settings-account-remove-picture = Ta bort bild
+settings-account-sign-in-again = Logga in igen
+settings-account-sign-in-again-tip = Logga in med ett nytt lösenord eller en ny API-nyckel
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = Ny token
+settings-account-new-token-tip = Logga in med en ny API-token
+settings-account-photo-sign-in-tip = För att visa din Microsoft-bild
+settings-account-photo-microsoft = Visa din Microsoft-bild
+settings-account-photo-microsoft-detail = Klicka på Logga in igen ovan så att Microsoft delar den. Tills dess kan du välja en egen bild.
+settings-account-photo-google = Visa din Google-bild
+settings-account-photo-google-detail = Tillåt din grundläggande profil en gång i webbläsaren, med samma konto.
+settings-account-photo-allow = Tillåt
+settings-account-photo-letter = En bokstav i stället för din bild?
+settings-account-photo-letter-detail = Google ger alla appar den här bilden. Din egen kräver att People API är på i Nimbras Google Cloud-projekt.
+settings-account-photo-check-again = Kontrollera igen
+settings-account-photo-none = Google har ingen bild för det här kontot
+settings-account-photo-none-detail = Om du har angett en kan din Workspace-administratör hålla den borta från appar.
+
+# Settings › Appearance
+
+settings-theme = Tema
+settings-theme-system = System
+settings-theme-light = Ljust
+settings-theme-dark = Mörkt
+settings-colors = Färger
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = Gränssnittets storlek
+settings-interface-size-detail = Allt i Nimbras fönster ({ -alt }{ -mod }+ och { -alt }{ -mod }−)
+settings-text-size = Textstorlek i e-post
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = Texten i dina mejl: { $size } ({ -mod }+ och { -mod }−)
+settings-app-icon = Appsymbol
+settings-inbox-type = Inkorgstyp
+settings-inbox-default = Standard
+settings-inbox-starred-first = Stjärnmärkt först
+settings-reading-pane = Läsruta
+settings-pane-right = Till höger om listan
+settings-pane-no-split = Ingen delning
+settings-density = Täthet
+settings-density-default = Standard
+settings-density-comfortable = Luftig
+settings-density-compact = Kompakt
+settings-subject-own-line = Ämnet på egen rad
+settings-subject-own-line-detail = I meddelandelistan hamnar början av mejlet under ämnet.
+settings-newest-first = Senaste meddelandet först
+settings-newest-first-detail = Konversationer öppnas med det senaste meddelandet överst.
+settings-pictures = Profilbilder
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = Liten
+settings-text-size-default = Standard
+settings-text-size-medium = Mellan
+settings-text-size-large = Stor
+settings-text-size-extra-large = Extra stor
+settings-text-size-huge = Mycket stor
+settings-text-size-largest = Störst
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = Textstorlek: { $size }
+settings-text-size-back-to-default = Tillbaka till standard
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = Gryning
+settings-app-icon-borealis = Norrsken
+settings-app-icon-ember = Glöd
+settings-app-icon-tide = Tidvatten
+settings-app-icon-graphite = Grafit
+settings-app-icon-paper = Papper
+settings-app-icon-full-moon = Fullmåne
+settings-app-icon-synthwave = Synthwave
+settings-app-icon-sakura = Sakura
+settings-app-icon-spectrum = Spektrum
+settings-app-icon-luxe = Lyx
+settings-app-icon-detail = Visas i { -dock }, även när Nimbra är stängt.
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = Kontakter
+settings-apple-contacts = Apple Kontakter
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = Försök igen
+settings-contacts-allow = Tillåt åtkomst
+settings-contacts-open-settings = Öppna Systeminställningar
+settings-encrypted-dns = Krypterad DNS
+settings-encrypted-dns-detail = Bildsökningar går till 1.1.1.1 via HTTPS.
+
+# Settings › Reading
+
+settings-mark-read = Markera som läst
+settings-mark-read-opened = När det öppnas
+settings-mark-read-after =
+    { $n ->
+        [one] Efter { $n } sekund
+       *[other] Efter { $n } sekunder
+    }
+settings-mark-read-manually = Manuellt
+settings-original = Visa originalformat
+settings-original-detail = Tryck på V för att växla för ett meddelande.
+settings-images = Läs in fjärrbilder
+settings-images-detail = Bilder kan avslöja för avsändare att du har öppnat deras e-post.
+settings-dark-emails = Gör mejl mörka i mörkt tema
+settings-dark-emails-detail = Bilder behåller sina färger.
+
+# Settings › Composing
+
+settings-undo-send = Ångra skicka
+settings-undo-send-off = Av
+settings-quote = Ta med originalet i svar
+settings-done-after-answer = Markera som klar efter svar eller vidarebefordran
+settings-done-after-answer-detail = När det har skickats lämnar konversationen inkorgen, som med Klar.
+settings-send-from = Skicka nya meddelanden från
+settings-send-from-detail = Används i Alla inkorgar och för länkar från andra appar. I ett enskilt konto används dess egen adress.
+
+# Settings › Composing › Addresses
+
+settings-addresses = Adresser
+settings-addresses-no-account = Lägg till ett konto för att skicka från dess andra adresser.
+settings-addresses-account = Konto
+settings-addresses-account-gmail = Adresserna som kontot kan skicka från, som Gmail listar dem.
+settings-addresses-account-jmap = Adresserna som kontot kan skicka från, som servern listar dem, och de du lägger till.
+settings-addresses-account-other = Andra adresser som kontot skickar från. Ett svar skickas från den adress som meddelandet skickades till.
+settings-addresses-name = Ditt namn
+settings-addresses-name-detail = E-post från den här adressen skickas med namnet, som i ”Anna Andersson <anna@andersson.se>”. Lämna tomt för att bara skicka adressen.
+# { $address } is where replies go.
+settings-addresses-reply-to = Svar går till { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = Från Gmail
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = Via { $server }
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = Från { $server }
+settings-addresses-gmail-default = Nya meddelanden utgår från den, som i Gmail.
+settings-addresses-remove = Ta bort adress
+settings-addresses-unaligned = Gmail skickar från sina egna servrar, så vissa mottagare kan behandla det som skräppost. I Gmail kan du skicka via adressens egen SMTP-server, eller lägga till Gmail i domänens SPF och DKIM.
+settings-addresses-add-gmail = Lägg till en adress
+settings-addresses-add-gmail-detail = Gmail kontrollerar först att den är din. Nimbra hämtar den när den är klar.
+settings-addresses-open-gmail = Öppna Gmail-inställningar
+settings-addresses-add = Lägg till
+# Under the card of addresses.
+settings-addresses-caption-gmail = De här kommer från Skicka e-post som i Gmail och hålls i takt med det. Gmail skickar från en adress först när den har bekräftats där.
+settings-addresses-caption-jmap = Lägg först till en adress som identitet i leverantörens inställningar. Nimbra hämtar den när den är klar, och skickar från en inskriven adress bara när en identitet täcker den.
+settings-addresses-caption-other = Konfigurera först adressen hos din e-postleverantör. Nimbra skickar från den via kontots server, och en server som inte känner till den kan neka meddelandet eller skicka det från din egen adress.
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = Det är ingen e-postadress.
+settings-addresses-own-address = Det är kontots egen adress.
+settings-addresses-already-there = Den adressen finns redan.
+
+# Settings › Composing › Signatures
+
+settings-signatures = Signaturer
+settings-signatures-by-address = Signaturer per adress
+settings-signature-gmail-own = Gmail har en signatur för den här adressen. Använd den som kontots standard.
+settings-signature-use-gmail = Använd Gmails
+settings-signature-use-gmail-tip = Lägger till signaturen som Gmail har för den här adressen
+settings-signature-account-default = Kontots standard
+settings-signature-none = Ingen signatur
+settings-signatures-no-account = Lägg till ett konto för att ge det signaturer.
+settings-signatures-account = Varje konto har sina signaturer, plus de som delas med alla.
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = Ett konto kan ha { $n } signaturer.
+settings-signature-new = Ny signatur
+# Beside the default signature, and its badge.
+settings-signature-default = Standard
+settings-signature-make-default = Gör till standard
+settings-signature-none-detail-empty = Meddelanden från det här kontot har ingen signatur. Skapa en med Ny signatur.
+settings-signature-none-detail = Meddelanden från det här kontot börjar utan signatur. Välj en i redigeraren när du vill.
+settings-signature-shared = Använd i alla konton
+settings-signature-shared-detail = Samma signatur i alla dina konton. En ändring här syns i alla.
+# Over the signature's name field (shown in capitals).
+settings-signature-name = Namn
+settings-signature-delete = Radera signatur
+# The editor's three forms.
+settings-signature-text = Text
+settings-signature-html = HTML
+settings-signature-preview = Förhandsvisning
+settings-signature-text-hint = Formateras som ett meddelande: { -mod }B, { -mod }I, { -mod }U och { -mod }K för länkar.
+settings-signature-html-hint = Skript, formulär och osäkra länkar tas bort när den sparas.
+settings-signature-preview-hint = Bilder sparas på din { -device }.
+settings-signature-refresh-images = Uppdatera bilder
+settings-signature-html-only = Signaturen har HTML som textredigeraren inte kan behålla. Redigera den i HTML.
+settings-signature-edit-html = Redigera i HTML
+settings-signature-empty = Signaturen är tom.
+settings-signature-placeholder = Skriv din signatur…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = Radera ”{ $name }”?
+settings-signature-delete-shared = Den är delad, så alla konton förlorar den. Redan skickade meddelanden och utkast behåller den som den är.
+settings-signature-delete-detail = Nya meddelanden kan inte längre använda den. Redan skickade meddelanden och utkast behåller den som den är.
+settings-signature-delete-confirm = Radera
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = Tangenter som
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+        [one] Ett ändrat från { $preset }
+       *[other] { $n } ändrade från { $preset }
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = Återställa alla kortkommandon?
+settings-shortcuts-reset-confirm = Återställ
+settings-shortcuts-reset-own =
+    { $n ->
+        [one] Det kortkommando du ändrade får tillbaka sina egna tangenter.
+       *[other] De { $n } kortkommandon du ändrade får tillbaka sina egna tangenter.
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+        [one] Det kortkommando du ändrade får tillbaka tangenterna från { $preset }.
+       *[other] De { $n } kortkommandon du ändrade får tillbaka tangenterna från { $preset }.
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = Använda kortkommandon från { $preset }?
+settings-shortcuts-preset-confirm = Använd { $preset }
+settings-shortcuts-preset-detail =
+    { $n ->
+        [one] Det kortkommando du ändrade får också tangenterna från { $preset }.
+       *[other] De { $n } kortkommandon du ändrade får också tangenterna från { $preset }.
+    }
+
+# Settings › Notifications
+
+settings-notify = Meddela mig om ny e-post
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = Avstängt för Nimbra i { -notification-settings }.
+settings-notify-about = Meddela om
+settings-notify-inbox = Inkorg
+settings-notify-all-folders = Alla mappar
+settings-notify-all-folders-detail = Även dina egna mappar och etiketter. Aldrig Skräppost, Papperskorg eller Skickat.
+settings-sound = Spela upp ett ljud
+settings-sound-hear = Lyssna
+settings-notification-pictures = Visa avsändarbilder
+settings-badge = Märke på appsymbolen
+settings-badge-counts = Antal i märket
+
+# Settings › Privacy & Security
+
+settings-mail-here = E-post på din { -device }
+settings-keep-mail = Spara e-post på din { -device } i
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+        [one] { $n } månad
+       *[other] { $n } månader
+    }
+settings-keep-years =
+    { $n ->
+        [one] { $n } år
+       *[other] { $n } år
+    }
+settings-keep-everything = Allt
+settings-clear = Rensa e-post som sparats på din { -device }
+settings-clear-detail = Din e-post finns kvar på servern och hämtas igen vid behov.
+settings-clear-detail-contacts = Din e-post finns kvar på servern och hämtas igen vid behov. Det Nimbra sparar från Apple Kontakter raderas också, och Apple Kontakter stängs av.
+settings-clear-button = Rensa
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = Klicka igen för att rensa
+settings-usage-counts = Anonym användningsstatistik
+settings-usage-counts-detail = Varje start skickar en räkning med versionerna av appen och { -os }: inget ID, ingen adress, inget om din e-post. Den berättar för oss hur många som använder Nimbra.
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = Krypterad på disken
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] E-posten på din { -device } är låst med en nyckel som bara finns i din nyckelring.
+        [windows] E-posten på din { -device } är låst med en nyckel som bara finns i Autentiseringshanteraren i Windows.
+       *[linux] E-posten på din { -device } är låst med en nyckel som bara finns i din inloggningsnyckelring.
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] Inloggningar i nyckelringen
+        [windows] Inloggningar i Autentiseringshanteraren
+       *[linux] Inloggningar i nyckelringen
+    }
+settings-fact-sign-ins-detail = Lösenord och inloggningar skrivs aldrig till en fil.
+settings-fact-scopes = Bara det som behövs
+settings-fact-scopes-detail = Nimbra ber om att få läsa, organisera och skicka. För att radera för alltid frågar appen en gång.
+settings-fact-safe = E-post visas säkert
+settings-fact-safe-detail = Skript körs aldrig och länkar öppnas i webbläsaren. Fjärrbilder, som kan avslöja för avsändare att du har öppnat deras e-post, väljer du själv i Inställningar › Läsning.
+settings-shortcuts-how = Klicka på ett kortkommando för att ändra det. Esc avbryter.
+settings-shortcuts-search-clear = Rensa
+settings-shortcuts-no-match = Inga matchande kortkommandon
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = Inget heter ”{ $query }”. Prova ett annat ord.
+settings-shortcuts-reset-all = Återställ alla kortkommandon
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = Skriv ett kortkommando
+settings-shortcuts-no-key = Ingen tangent
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = Återställ
+settings-shortcuts-replace = Ersätt
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one } och { $two }
+settings-shortcuts-more = { $one }, { $two } och { $n } till
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = Tangenterna ({ $key }) används nu av { $names }. Ta tillbaka dem?
+settings-shortcuts-replace-question = { $key } används av { $names }. Ersätta?
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] Använd en tangent med ⌘ eller ⌃ här, så att den aldrig skriver i ditt meddelande.
+       *[other] Använd en tangent med Ctrl här, så att den aldrig skriver i ditt meddelande.
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } är { $name }, och kan inte ändras.
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = Version { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = Version { $version } · { $status }
+settings-about-restart = Starta om för att uppdatera
+settings-about-update-now = Uppdatera nu
+settings-about-updating = Uppdaterar…
+settings-about-check = Sök efter uppdateringar
+settings-about-checking = Söker…
+settings-about-website = Besök webbplatsen
+settings-about-privacy = Integritet
+settings-about-terms = Villkor
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = Bilden på en persons kort i dina kontakter. Läses på din { -device } och skickas aldrig någonstans.
+settings-source-business = Företagslogotyper
+settings-source-business-detail = Ett företags egen logotyp, bara på e-post som bevisligen kommer därifrån.
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = Bilden som personer har angett på Gravatar. Gravatar får en hash av deras adress, som kan matchas mot den, och din IP-adress.
+settings-source-website = Webbplatsikoner
+settings-source-website-detail = Ikonen för avsändarens företagswebbplats. Webbplatsen ser din IP-adress.
+settings-source-google = Google-ikoner
+settings-source-google-detail = Samma ikon, så som Google sparar den, för webbplatser som stänger ute appar. Google ser avsändarens domän och din IP-adress.
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = Bild
+settings-signature-image-alt = Bild: { $alt }

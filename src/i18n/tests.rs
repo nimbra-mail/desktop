@@ -234,7 +234,15 @@ fn a_system_locale_finds_the_closest_language() {
     assert_eq!(closest("en-GB"), Some(Language::English));
     assert_eq!(closest("sq-AL"), Some(Language::Albanian));
     assert_eq!(closest("it_CH"), Some(Language::Italian));
-    assert_eq!(closest("ja-JP"), None);
+    assert_eq!(closest("ja-JP"), Some(Language::Japanese));
+    assert_eq!(closest("nb-NO"), Some(Language::Norwegian));
+    assert_eq!(closest("nn_NO"), Some(Language::Norwegian));
+    assert_eq!(closest("zh-Hans-CN"), Some(Language::ChineseSimplified));
+    assert_eq!(closest("zh-Hant-HK"), Some(Language::ChineseTraditional));
+    assert_eq!(closest("zh_TW.UTF-8"), Some(Language::ChineseTraditional));
+    assert_eq!(closest("zh-SG"), Some(Language::ChineseSimplified));
+    assert_eq!(closest("zh"), Some(Language::ChineseSimplified));
+    assert_eq!(closest("ar-EG"), None);
     assert_eq!(closest("C"), None);
     assert_eq!(resolve(Some("fr")), Language::French);
 }
@@ -253,6 +261,11 @@ fn a_count_is_grouped_as_each_language_writes_it() {
     assert_eq!(grouped(Language::Spanish, 4120), "4120");
     assert_eq!(grouped(Language::Spanish, 41_200), "41.200");
     assert_eq!(grouped(Language::PortuguesePortugal, 41_200), "41\u{a0}200");
+    assert_eq!(grouped(Language::Polish, 4120), "4120");
+    assert_eq!(grouped(Language::Polish, 41_200), "41\u{a0}200");
+    assert_eq!(grouped(Language::Dutch, 4120), "4.120");
+    assert_eq!(grouped(Language::Russian, 4120), "4\u{a0}120");
+    assert_eq!(grouped(Language::Japanese, 4120), "4,120");
 }
 
 #[test]

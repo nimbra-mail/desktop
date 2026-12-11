@@ -97,7 +97,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
        permission prompts) are in the user's language when it is one of them. -->
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key>
-  <array><string>en</string><string>de</string><string>fr</string><string>es</string><string>it</string><string>pt-BR</string><string>pt-PT</string><string>sq</string></array>
+  <array><string>en</string><string>de</string><string>fr</string><string>es</string><string>it</string><string>pt-BR</string><string>pt-PT</string><string>sq</string><string>nl</string><string>da</string><string>sv</string><string>nb</string><string>pl</string><string>cs</string><string>tr</string><string>ru</string><string>uk</string><string>ja</string><string>ko</string><string>zh-Hans</string><string>zh-Hant</string></array>
   <key>CFBundleIdentifier</key><string>com.riangle.nimbra</string>
   <key>CFBundleExecutable</key><string>nimbra</string>
   <key>CFBundlePackageType</key><string>APPL</string>

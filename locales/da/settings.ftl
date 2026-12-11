@@ -1,0 +1,440 @@
+# Settings › General
+
+settings-language = Sprog
+settings-language-detail = Menuer, indstillinger og meddelelser. System bruger det sprog, der er valgt på din { -device }.
+settings-language-system = System
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = Generelt
+settings-tab-accounts = Konti
+settings-tab-appearance = Udseende
+settings-tab-reading = Læsning
+settings-tab-composing = Skrivning
+settings-tab-notifications = Notifikationer
+settings-tab-privacy = Anonymitet og sikkerhed
+settings-tab-shortcuts = Genveje
+settings-tab-about = Om
+settings-tab-diagnostics = Diagnosticering
+
+settings-cancel = Annuller
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = Uden navn
+settings-address-name-placeholder = Jens Hansen
+settings-alias-name-placeholder = Navn
+settings-shortcuts-search = Søg i genveje
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = En rapport om, hvordan Nimbra har det, som kan hjælpe med et problem, f.eks. en konto, der ikke bliver færdig med at indlæse. Den laves på denne computer og sendes ingen steder hen, før du sender eller kopierer den. Adresser, adgangskoder og logins er skjult, og ingen af dine mails er med.
+settings-diagnostics-making = Laver rapporten…
+settings-diagnostics-email = Send e-mail til support
+# { $address } is support's email address.
+settings-diagnostics-emailed = En besked til { $address } er åben i hovedvinduet med rapporten vedhæftet. Skriv, hvad der skete, og send den.
+settings-diagnostics-copy = Kopiér
+settings-diagnostics-copied = Kopieret. Indsæt den i en besked til { $address } eller i en rapport på GitHub.
+settings-diagnostics-log = Vis logfil
+settings-diagnostics-refresh = Opdater
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = Blokerede afsendere
+settings-blocked-what = Deres mail går direkte til etiketten Blokeret, markeres som læst og giver aldrig notifikationer.
+settings-blocked-how = For at blokere nogen skal du åbne deres besked og vælge Bloker afsender i menuen ⋯.
+settings-blocked-none = Ingen er blokeret
+settings-blocked-unblock = Fjern blokering
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = Ingen
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] macOS gjorde ikke Nimbra til standardmailprogram. Prøv igen om et øjeblik.
+        [windows] Windows gjorde ikke Nimbra til standardmailprogram. Prøv igen om et øjeblik.
+       *[linux] Dit system gjorde ikke Nimbra til standardmailprogram. Prøv igen om et øjeblik.
+    }
+
+# The dialog before removing an account.
+settings-sign-out = Log ud
+# { $email } is the account's address.
+settings-sign-out-title = Log ud af { $email }?
+settings-sign-out-detail = Nimbra logger ud af kontoen og sletter dens mail fra denne { -device }. Dens mail på serveren og dine andre konti forbliver, som de er.
+
+# Settings › General
+
+settings-login = Åbn Nimbra ved login
+settings-check-every = Tjek for ny mail
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n } sek.
+settings-minutes = { $n } min.
+settings-save-to = Gem bilag i
+settings-save-downloads = Overførsler
+# The choice that picks a folder (before one is picked).
+settings-save-other = Andet…
+settings-save-ask = Spørg hver gang
+# The button of the system's folder picker.
+settings-save-choose = Vælg
+# { $folder } is the folder's name.
+settings-save-ask-detail = Spørger for hver fil og starter i { $folder }.
+settings-auto-update = Opdater automatisk
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] Tjekker nimbra.me for en ny version med få timers mellemrum, henter den i baggrunden og beder dig genstarte. Tjekket sender ikke andet end selve forespørgslen.
+        [windows] Tjekker Nimbras udgivelser på GitHub for en ny version med få timers mellemrum, henter den i baggrunden og beder dig genstarte. Tjekket sender ikke andet end selve forespørgslen.
+       *[linux] Tjekker nimbra.me for en ny version med få timers mellemrum og tilbyder den. Dit system installerer den fra Nimbras pakkekilde, og derefter genstarter du. Tjekket sender ikke andet end selve forespørgslen.
+    }
+settings-mail-app = Standardmailprogram
+settings-mail-app-make-default = Gør til standard
+
+# Settings › Accounts
+
+settings-account-add = Tilføj konto
+settings-no-account = Ingen konto endnu
+settings-drag-to-reorder = Træk for at ændre rækkefølge
+# Tooltips of an account's photo.
+settings-account-choose-picture = Vælg et billede
+settings-account-remove-picture = Fjern billede
+settings-account-sign-in-again = Log ind igen
+settings-account-sign-in-again-tip = Log ind med en ny adgangskode eller API-nøgle
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = Nyt token
+settings-account-new-token-tip = Log ind med et nyt API-token
+settings-account-photo-sign-in-tip = For at vise dit Microsoft-billede
+settings-account-photo-microsoft = Vis dit Microsoft-billede
+settings-account-photo-microsoft-detail = Klik på Log ind igen ovenfor, så Microsoft deler det. Indtil da kan du vælge dit eget billede.
+settings-account-photo-google = Vis dit Google-billede
+settings-account-photo-google-detail = Giv adgang til din basisprofil én gang i din browser med den samme konto.
+settings-account-photo-allow = Tillad
+settings-account-photo-letter = Et bogstav i stedet for dit billede?
+settings-account-photo-letter-detail = Google giver alle apps dette billede. Dit eget kræver, at People API er slået til i Nimbras Google Cloud-projekt.
+settings-account-photo-check-again = Tjek igen
+settings-account-photo-none = Google har intet billede til denne konto
+settings-account-photo-none-detail = Hvis du har valgt et, holder din Workspace-administrator det måske væk fra apps.
+
+# Settings › Appearance
+
+settings-theme = Tema
+settings-theme-system = System
+settings-theme-light = Lyst
+settings-theme-dark = Mørkt
+settings-colors = Farver
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = Størrelse på brugerflade
+settings-interface-size-detail = Alt i Nimbras vinduer ({ -alt }{ -mod }+ og { -alt }{ -mod }−)
+settings-text-size = Tekststørrelse i mail
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = Teksten i dine mails: { $size } ({ -mod }+ og { -mod }−)
+settings-app-icon = Appsymbol
+settings-inbox-type = Indbakketype
+settings-inbox-default = Standard
+settings-inbox-starred-first = Stjernemarkerede først
+settings-reading-pane = Læserude
+settings-pane-right = Til højre for listen
+settings-pane-no-split = Ingen opdeling
+settings-density = Tæthed
+settings-density-default = Standard
+settings-density-comfortable = Luftig
+settings-density-compact = Kompakt
+settings-subject-own-line = Emne på sin egen linje
+settings-subject-own-line-detail = I beskedlisten står starten af mailen under emnet.
+settings-newest-first = Nyeste besked først
+settings-newest-first-detail = Samtaler åbner med den seneste besked øverst.
+settings-pictures = Profilbilleder
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = Lille
+settings-text-size-default = Standard
+settings-text-size-medium = Mellem
+settings-text-size-large = Stor
+settings-text-size-extra-large = Ekstra stor
+settings-text-size-huge = Kæmpe
+settings-text-size-largest = Størst
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = Tekststørrelse: { $size }
+settings-text-size-back-to-default = Tilbage til standard
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = Daggry
+settings-app-icon-borealis = Borealis
+settings-app-icon-ember = Glød
+settings-app-icon-tide = Tidevand
+settings-app-icon-graphite = Grafit
+settings-app-icon-paper = Papir
+settings-app-icon-full-moon = Fuldmåne
+settings-app-icon-synthwave = Synthwave
+settings-app-icon-sakura = Sakura
+settings-app-icon-spectrum = Spektrum
+settings-app-icon-luxe = Luxe
+settings-app-icon-detail = Vises i { -dock }, også når Nimbra er lukket.
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = Kontakter
+settings-apple-contacts = Apple Kontakter
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = Prøv igen
+settings-contacts-allow = Giv adgang
+settings-contacts-open-settings = Åbn Systemindstillinger
+settings-encrypted-dns = Krypteret DNS
+settings-encrypted-dns-detail = Opslag af billeder går til 1.1.1.1 via HTTPS.
+
+# Settings › Reading
+
+settings-mark-read = Marker som læst
+settings-mark-read-opened = Når den åbnes
+settings-mark-read-after =
+    { $n ->
+        [one] Efter { $n } sekund
+       *[other] Efter { $n } sekunder
+    }
+settings-mark-read-manually = Manuelt
+settings-original = Vis original formatering
+settings-original-detail = Tryk på V for at skifte for én besked.
+settings-images = Indlæs eksterne billeder
+settings-images-detail = Billeder kan fortælle afsendere, at du har åbnet deres mail.
+settings-dark-emails = Gør mails mørke i mørkt tema
+settings-dark-emails-detail = Billeder beholder deres farver.
+
+# Settings › Composing
+
+settings-undo-send = Fortryd afsendelse
+settings-undo-send-off = Fra
+settings-quote = Medtag originalen i svar
+settings-done-after-answer = Marker som færdig efter svar eller videresendelse
+settings-done-after-answer-detail = Når den er sendt, forlader samtalen indbakken, som med Færdig.
+settings-send-from = Send nye beskeder fra
+settings-send-from-detail = Bruges i Alle indbakker og til links fra andre apps. På en enkelt konto bruges dens egen adresse.
+
+# Settings › Composing › Addresses
+
+settings-addresses = Adresser
+settings-addresses-no-account = Tilføj en konto for at sende fra dens andre adresser.
+settings-addresses-account = Konto
+settings-addresses-account-gmail = De adresser, denne konto kan sende fra, som Gmail viser dem.
+settings-addresses-account-jmap = De adresser, denne konto kan sende fra, som serveren viser dem, og dem, du tilføjer.
+settings-addresses-account-other = Andre adresser, denne konto sender fra. Et svar sendes fra den adresse, beskeden blev sendt til.
+settings-addresses-name = Dit navn
+settings-addresses-name-detail = Mail fra denne adresse sendes med navnet, som i “Jens Hansen <jens@hansen.dk>”. Lad feltet være tomt for kun at sende adressen.
+# { $address } is where replies go.
+settings-addresses-reply-to = Svar går til { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = Fra Gmail
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = Via { $server }
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = Fra { $server }
+settings-addresses-gmail-default = Nye beskeder starter fra den, som i Gmail.
+settings-addresses-remove = Fjern adresse
+settings-addresses-unaligned = Gmail sender den fra sine egne servere, så nogle modtagere behandler den måske som spam. Send den i Gmail via dens egen SMTP-server, eller føj Gmail til domænets SPF og DKIM.
+settings-addresses-add-gmail = Tilføj en adresse
+settings-addresses-add-gmail-detail = Gmail tjekker først, at den er din. Nimbra henter den, når den er klar.
+settings-addresses-open-gmail = Åbn Gmail-indstillinger
+settings-addresses-add = Tilføj
+# Under the card of addresses.
+settings-addresses-caption-gmail = De kommer fra Send mail som i Gmail og holdes i takt med den. Gmail sender kun fra en adresse, når den er bekræftet der.
+settings-addresses-caption-jmap = Tilføj først adressen som en identitet i din udbyders indstillinger. Nimbra henter den, når den er klar, og sender kun fra en indtastet adresse, når en identitet dækker den.
+settings-addresses-caption-other = Sæt først adressen op hos din mailudbyder. Nimbra sender fra den via denne kontos server, og en server, der ikke kender den, afviser måske beskeden eller sender den fra din egen adresse.
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = Det er ikke en e-mailadresse.
+settings-addresses-own-address = Det er kontoens egen adresse.
+settings-addresses-already-there = Den adresse er der allerede.
+
+# Settings › Composing › Signatures
+
+settings-signatures = Signaturer
+settings-signatures-by-address = Signaturer efter adresse
+settings-signature-gmail-own = Gmail har en signatur til denne adresse. Brug den som kontoens standard.
+settings-signature-use-gmail = Brug Gmails
+settings-signature-use-gmail-tip = Tilføjer den signatur, Gmail har til denne adresse
+settings-signature-account-default = Kontoens standard
+settings-signature-none = Ingen signatur
+settings-signatures-no-account = Tilføj en konto for at give den signaturer.
+settings-signatures-account = Hver konto har sine signaturer og dem, der deles med alle.
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = En konto kan have { $n } signaturer.
+settings-signature-new = Ny signatur
+# Beside the default signature, and its badge.
+settings-signature-default = Standard
+settings-signature-make-default = Gør til standard
+settings-signature-none-detail-empty = Beskeder fra denne konto har ingen signatur. Lav en med Ny signatur.
+settings-signature-none-detail = Beskeder fra denne konto starter uden signatur. Vælg en i beskedvinduet, når du vil have en.
+settings-signature-shared = Brug i alle konti
+settings-signature-shared-detail = Den samme signatur i alle dine konti. En ændring her vises i dem alle.
+# Over the signature's name field (shown in capitals).
+settings-signature-name = Navn
+settings-signature-delete = Slet signatur
+# The editor's three forms.
+settings-signature-text = Tekst
+settings-signature-html = HTML
+settings-signature-preview = Eksempel
+settings-signature-text-hint = Formateres som en besked: { -mod }B, { -mod }I, { -mod }U og { -mod }K til links.
+settings-signature-html-hint = Scripts, formularer og usikre links fjernes, når den gemmes.
+settings-signature-preview-hint = Billeder gemmes på denne { -device }.
+settings-signature-refresh-images = Opdater billeder
+settings-signature-html-only = Denne signatur har HTML, som teksteditoren ikke kan bevare. Rediger den i HTML.
+settings-signature-edit-html = Rediger i HTML
+settings-signature-empty = Denne signatur er tom.
+settings-signature-placeholder = Skriv din signatur…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = Slet “{ $name }”?
+settings-signature-delete-shared = Den er delt, så alle konti mister den. Beskeder, der allerede er sendt, og kladder beholder den, som den er.
+settings-signature-delete-detail = Nye beskeder kan ikke længere bruge den. Beskeder, der allerede er sendt, og kladder beholder den, som den er.
+settings-signature-delete-confirm = Slet
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = Taster som
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+        [one] Én ændret i forhold til { $preset }
+       *[other] { $n } ændret i forhold til { $preset }
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = Nulstil alle genveje?
+settings-shortcuts-reset-confirm = Nulstil
+settings-shortcuts-reset-own =
+    { $n ->
+        [one] Den ene genvej, du har ændret, får sine egne taster igen.
+       *[other] De { $n } genveje, du har ændret, får deres egne taster igen.
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+        [one] Den ene genvej, du har ændret, får tasterne fra { $preset } igen.
+       *[other] De { $n } genveje, du har ændret, får tasterne fra { $preset } igen.
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = Brug genvejene fra { $preset }?
+settings-shortcuts-preset-confirm = Brug { $preset }
+settings-shortcuts-preset-detail =
+    { $n ->
+        [one] Den ene genvej, du har ændret, får også tasterne fra { $preset }.
+       *[other] De { $n } genveje, du har ændret, får også tasterne fra { $preset }.
+    }
+
+# Settings › Notifications
+
+settings-notify = Giv mig besked om ny mail
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = Slået fra for Nimbra i { -notification-settings }.
+settings-notify-about = Giv besked om
+settings-notify-inbox = Indbakke
+settings-notify-all-folders = Alle mapper
+settings-notify-all-folders-detail = Også dine egne mapper og etiketter. Aldrig Spam, Papirkurv eller Sendt.
+settings-sound = Afspil en lyd
+settings-sound-hear = Lyt
+settings-notification-pictures = Vis afsenderbilleder
+settings-badge = Kendetegn på appsymbol
+settings-badge-counts = Tæl i kendetegn
+
+# Settings › Privacy & Security
+
+settings-mail-here = Mail på denne { -device }
+settings-keep-mail = Gem mail på denne { -device } i
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+        [one] { $n } måned
+       *[other] { $n } måneder
+    }
+settings-keep-years =
+    { $n ->
+        [one] { $n } år
+       *[other] { $n } år
+    }
+settings-keep-everything = Alt
+settings-clear = Ryd mail gemt på denne { -device }
+settings-clear-detail = Din mail bliver på serveren og hentes igen efter behov.
+settings-clear-detail-contacts = Din mail bliver på serveren og hentes igen efter behov. Det, Nimbra gemmer fra Apple Kontakter, slettes også, og Apple Kontakter slås fra.
+settings-clear-button = Ryd
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = Klik igen for at rydde
+settings-usage-counts = Anonym brugstælling
+settings-usage-counts-detail = Hver start sender én optælling med versionen af appen og { -os }: intet id, ingen adresse, intet om din mail. Den fortæller os, hvor mange der bruger Nimbra.
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = Krypteret på disken
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] Mail på denne { -device } er låst med en nøgle, der kun opbevares i din nøglering.
+        [windows] Mail på denne { -device } er låst med en nøgle, der kun opbevares i Windows Legitimationsstyring.
+       *[linux] Mail på denne { -device } er låst med en nøgle, der kun opbevares i din login-nøglering.
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] Logins i nøgleringen
+        [windows] Logins i Legitimationsstyring
+       *[linux] Logins i nøgleringen
+    }
+settings-fact-sign-ins-detail = Adgangskoder og logins skrives aldrig til en fil.
+settings-fact-scopes = Kun det nødvendige
+settings-fact-scopes-detail = Nimbra beder om at læse, organisere og sende. Permanent sletning spørger én gang.
+settings-fact-safe = Mail vises sikkert
+settings-fact-safe-detail = Scripts kører aldrig, og links åbner i din browser. Eksterne billeder, som kan fortælle afsendere, at du har åbnet deres mail, bestemmer du selv over i Indstillinger › Læsning.
+settings-shortcuts-how = Klik på en genvej for at ændre den. Esc annullerer.
+settings-shortcuts-search-clear = Ryd
+settings-shortcuts-no-match = Ingen matchende genveje
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = Intet hedder “{ $query }”. Prøv et andet ord.
+settings-shortcuts-reset-all = Nulstil alle genveje
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = Indtast en genvej
+settings-shortcuts-no-key = Ingen tast
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = Nulstil
+settings-shortcuts-replace = Erstat
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one } og { $two }
+settings-shortcuts-more = { $one }, { $two } og { $n } mere
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = Tasterne ({ $key }) bruges nu af { $names }. Vil du tage dem tilbage?
+settings-shortcuts-replace-question = { $key } bruges af { $names }. Vil du erstatte den?
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] Brug en tast med ⌘ eller ⌃ her, så den aldrig skriver i din besked.
+       *[other] Brug en tast med Ctrl her, så den aldrig skriver i din besked.
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } er { $name } og kan ikke ændres.
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = Version { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = Version { $version } · { $status }
+settings-about-restart = Genstart for at opdatere
+settings-about-update-now = Opdater nu
+settings-about-updating = Opdaterer…
+settings-about-check = Søg efter opdateringer
+settings-about-checking = Søger…
+settings-about-website = Besøg webstedet
+settings-about-privacy = Anonymitet
+settings-about-terms = Vilkår
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = Billedet på en persons kort i dine kontakter. Læses på denne { -device } og sendes aldrig nogen steder hen.
+settings-source-business = Virksomhedslogoer
+settings-source-business-detail = En virksomheds eget logo, kun på mail, der beviseligt kommer fra den.
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = Det billede, folk har valgt på Gravatar. Gravatar får en hash af deres adresse, som kan matches med den, og din IP-adresse.
+settings-source-website = Webstedsikoner
+settings-source-website-detail = Ikonet fra afsenderens firmawebsted. Det websted ser din IP-adresse.
+settings-source-google = Google-ikoner
+settings-source-google-detail = Det samme ikon, som Google gemmer det, til websteder, der afviser apps. Google ser afsenderens domæne og din IP-adresse.
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = Billede
+settings-signature-image-alt = Billede: { $alt }

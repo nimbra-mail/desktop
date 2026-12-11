@@ -26,6 +26,9 @@ settings-backup-imported-missing =
     }
 # Addresses as a sentence lists them: { $rest } is all but the last, joined by ", ".
 settings-backup-list = { $rest } y { $last }
+# What joins all but the last in that list ("a, b and c"): a comma and a space in English,
+# "、" in Japanese and Chinese. Quoted, to keep its space.
+settings-backup-list-separator = {", "}
 
 ## The dialog before importing
 

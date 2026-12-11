@@ -354,7 +354,8 @@ fn listed(items: &[String]) -> String {
         [] => String::new(),
         [one] => one.clone(),
         [rest @ .., last] => {
-            t!("settings-backup-list", rest = rest.join(", "), last = last).to_string()
+            let rest = rest.join(t!("settings-backup-list-separator").as_ref());
+            t!("settings-backup-list", rest = rest, last = last).to_string()
         }
     }
 }

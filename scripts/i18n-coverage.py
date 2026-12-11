@@ -29,6 +29,19 @@ NAMES = {
     "pt-BR": "Português (Brasil)",
     "pt-PT": "Português (Portugal)",
     "sq": "Shqip",
+    "nl": "Nederlands",
+    "da": "Dansk",
+    "sv": "Svenska",
+    "nb": "Norsk bokmål",
+    "pl": "Polski",
+    "cs": "Čeština",
+    "tr": "Türkçe",
+    "ru": "Русский",
+    "uk": "Українська",
+    "ja": "日本語",
+    "ko": "한국어",
+    "zh-Hans": "简体中文",
+    "zh-Hant": "繁體中文",
 }
 MESSAGE = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*)\s*=", re.M)
 

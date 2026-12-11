@@ -21,7 +21,7 @@ use crate::rich::{self, Block, Kind};
 use crate::scheduled::{self, Outcome, Scheduled};
 use crate::sending::{Job, QueuedMail, Stage};
 use crate::settings::AliasSource;
-use crate::theme::{SERIF, Theme, Tone, c, fade, gradient};
+use crate::theme::{Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
     ATTACHMENT_PILL_WIDTH, ButtonKind, Press, attachment_pill, avatar, button, dp, from_screen,
@@ -3121,20 +3121,8 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
     if width <= 0. || !text.contains(' ') {
         return text.to_string();
     }
-    let system = cx.text_system();
-    let font_id = system.resolve_font(&gpui::Font {
-        weight: SUBJECT_WEIGHT,
-        ..gpui::font(crate::theme::SANS)
-    });
-    let measure = |s: &str| -> f32 {
-        s.chars()
-            .map(|c| {
-                system
-                    .advance(font_id, px(size), c)
-                    .map_or(size * 0.45, |a| f32::from(a.width))
-            })
-            .sum()
-    };
+    let measure =
+        |s: &str| -> f32 { text_width_in(s, size, crate::theme::SANS, SUBJECT_WEIGHT, cx) };
     let words: Vec<&str> = text.split(' ').collect();
     let widths: Vec<f32> = words.iter().map(|w| measure(w)).collect();
     let space = measure(" ");
@@ -3205,18 +3193,20 @@ fn subject_line(size: f32) -> f32 {
 pub(crate) const EMPTY_SIDE: f32 = 48.;
 
 fn serif(text: &str, size: f32, color: Hsla) -> Div {
-    // The tail of the title (after the last comma, or the last word) is set in italic.
+    // The tail of the title (after the last comma, or the last word) is set in italic,
+    // where the script has an italic.
     let start = text
         .rfind(", ")
         .map(|i| i + 2)
         .or(text.rfind(' ').map(|i| i + 1))
+        .filter(|_| crate::theme::serif_italic())
         .unwrap_or(text.len());
     let italic = HighlightStyle {
         font_style: Some(FontStyle::Italic),
         ..Default::default()
     };
     div()
-        .font_family(SERIF)
+        .font_family(crate::theme::serif())
         .text_size(dp(size))
         .line_height(dp((size * 1.14).round()))
         .text_color(color)
@@ -3278,19 +3268,43 @@ fn text_width(text: &str, size: f32, family: &'static str, cx: &App) -> f32 {
 }
 
 /// As `text_width`, in `weight` (an open mailbox's name is drawn in medium).
-fn text_width_in(text: &str, size: f32, family: &'static str, weight: FontWeight, cx: &App) -> f32 {
+///
+/// Each character is laid out as drawing does, in the font that has it: Geist and the
+/// serif have no Japanese, Chinese or Korean (nor the serif Cyrillic), and the system's
+/// font that draws them is wider than the box a missing glyph would measure. Widths are
+/// kept per character, so the cache stays as small as the characters ever shown.
+pub(crate) fn text_width_in(
+    text: &str,
+    size: f32,
+    family: &'static str,
+    weight: FontWeight,
+    cx: &App,
+) -> f32 {
+    // A character, its family, weight and size (as bits): its width.
+    type Widths = HashMap<(char, &'static str, u32, u32), f32>;
+    thread_local! {
+        static WIDTHS: std::cell::RefCell<Widths> = Default::default();
+    }
     let system = cx.text_system();
-    let font = system.resolve_font(&gpui::Font {
-        weight,
-        ..gpui::font(family)
-    });
-    text.chars()
-        .map(|c| {
-            system
-                .advance(font, px(size), c)
-                .map_or(size * 0.6, |a| f32::from(a.width))
-        })
-        .sum()
+    let mut font = None;
+    WIDTHS.with(|widths| {
+        let mut widths = widths.borrow_mut();
+        text.chars()
+            .map(|c| {
+                *widths
+                    .entry((c, family, weight.0.to_bits(), size.to_bits()))
+                    .or_insert_with(|| {
+                        let font = *font.get_or_insert_with(|| {
+                            system.resolve_font(&gpui::Font {
+                                weight,
+                                ..gpui::font(family)
+                            })
+                        });
+                        f32::from(system.layout_width(font, px(size), c))
+                    })
+            })
+            .sum()
+    })
 }
 /// The mailboxes that are an inbox, one account's or every account's: Done archives there,
 /// Snooze and Move to take the thread out.

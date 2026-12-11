@@ -1,0 +1,492 @@
+# Settings › General
+
+settings-language = Jazyk
+settings-language-detail = Nabídky, nastavení a oznámení. Systém použije jazyk nastavený { $os ->
+        [macos] na tvém Macu
+        [windows] na tvém PC
+       *[linux] na tvém počítači
+    }.
+settings-language-system = Systém
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = Obecné
+settings-tab-accounts = Účty
+settings-tab-appearance = Vzhled
+settings-tab-reading = Čtení
+settings-tab-composing = Psaní
+settings-tab-notifications = Oznámení
+settings-tab-privacy = Soukromí a zabezpečení
+settings-tab-shortcuts = Zkratky
+settings-tab-about = O aplikaci
+settings-tab-diagnostics = Diagnostika
+
+settings-cancel = Zrušit
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = Bez názvu
+settings-address-name-placeholder = Jan Novák
+settings-alias-name-placeholder = Jméno
+settings-shortcuts-search = Hledat zkratky
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = Zpráva o tom, jak se Nimbře daří, která pomůže s problémem, jako je účet, který se nedokončí načítat. Vytvoří se na tomto počítači a nikam neodejde, dokud ji neodešleš nebo nezkopíruješ. Adresy, hesla a přihlášení jsou skryté a není v ní žádná tvá pošta.
+settings-diagnostics-making = Vytváření zprávy…
+settings-diagnostics-email = Poslat e-mailem podpoře
+# { $address } is support's email address.
+settings-diagnostics-emailed = V hlavním okně je otevřená zpráva pro { $address } s přiloženou diagnostikou. Doplň, co se stalo, a odešli ji.
+settings-diagnostics-copy = Kopírovat
+settings-diagnostics-copied = Zkopírováno. Vlož to do zprávy pro { $address } nebo do hlášení na GitHubu.
+settings-diagnostics-log = Zobrazit soubor protokolu
+settings-diagnostics-refresh = Obnovit
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = Blokovaní odesílatelé
+settings-blocked-what = Jejich pošta jde rovnou pod štítek Blokované, označená jako přečtená, a nikdy neupozorní.
+settings-blocked-how = Chceš-li někoho zablokovat, otevři jeho zprávu a v nabídce ⋯ vyber Blokovat odesílatele.
+settings-blocked-none = Nikdo není blokovaný
+settings-blocked-unblock = Odblokovat
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = Žádní
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] macOS nenastavil Nimbru jako výchozí poštovní aplikaci. Zkus to za chvíli znovu.
+        [windows] Windows nenastavil Nimbru jako výchozí poštovní aplikaci. Zkus to za chvíli znovu.
+       *[linux] Tvůj systém nenastavil Nimbru jako výchozí poštovní aplikaci. Zkus to za chvíli znovu.
+    }
+
+# The dialog before removing an account.
+settings-sign-out = Odhlásit se
+# { $email } is the account's address.
+settings-sign-out-title = Odhlásit se z účtu { $email }?
+settings-sign-out-detail = Nimbra se z něj odhlásí a smaže jeho poštu z { $os ->
+        [macos] tohoto Macu
+        [windows] tohoto PC
+       *[linux] tohoto počítače
+    }. Jeho pošta na serveru a tvé ostatní účty zůstanou, jak jsou.
+
+# Settings › General
+
+settings-login = Otevírat Nimbru při přihlášení
+settings-check-every = Kontrolovat novou poštu
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n } s
+settings-minutes = { $n } min
+settings-save-to = Ukládat přílohy do
+settings-save-downloads = Stažené soubory
+# The choice that picks a folder (before one is picked).
+settings-save-other = Jiné…
+settings-save-ask = Pokaždé se zeptat
+# The button of the system's folder picker.
+settings-save-choose = Vybrat
+# { $folder } is the folder's name.
+settings-save-ask-detail = Zeptá se u každého souboru, počínaje složkou { $folder }.
+settings-auto-update = Aktualizovat automaticky
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] Každých pár hodin hledá novou verzi na nimbra.me, stáhne ji na pozadí a požádá tě o restart. Kontrola neposílá nic kromě samotného dotazu.
+        [windows] Každých pár hodin hledá novou verzi ve vydáních Nimbry na GitHubu, stáhne ji na pozadí a požádá tě o restart. Kontrola neposílá nic kromě samotného dotazu.
+       *[linux] Každých pár hodin hledá novou verzi na nimbra.me a nabídne ji. Tvůj systém ji nainstaluje ze zdroje balíčků Nimbry a pak restartuješ. Kontrola neposílá nic kromě samotného dotazu.
+    }
+settings-mail-app = Výchozí poštovní aplikace
+settings-mail-app-make-default = Nastavit jako výchozí
+
+# Settings › Accounts
+
+settings-account-add = Přidat účet
+settings-no-account = Zatím žádný účet
+settings-drag-to-reorder = Přetažením změníš pořadí
+# Tooltips of an account's photo.
+settings-account-choose-picture = Vybrat obrázek
+settings-account-remove-picture = Odstranit obrázek
+settings-account-sign-in-again = Přihlásit se znovu
+settings-account-sign-in-again-tip = Přihlásit se novým heslem nebo klíčem API
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = Nový token
+settings-account-new-token-tip = Přihlásit se novým tokenem API
+settings-account-photo-sign-in-tip = Pro zobrazení tvé fotky z Microsoftu
+settings-account-photo-microsoft = Zobrazit tvou fotku z Microsoftu
+settings-account-photo-microsoft-detail = Klikni výše na Přihlásit se znovu, aby ji Microsoft sdílel. Do té doby si můžeš vybrat vlastní obrázek.
+settings-account-photo-google = Zobrazit tvou fotku z Googlu
+settings-account-photo-google-detail = Jednou povol v prohlížeči základní profil, se stejným účtem.
+settings-account-photo-allow = Povolit
+settings-account-photo-letter = Písmeno místo tvé fotky?
+settings-account-photo-letter-detail = Google dává tento obrázek každé aplikaci. Tvá vlastní fotka vyžaduje zapnuté People API v projektu Google Cloud Nimbry.
+settings-account-photo-check-again = Zkontrolovat znovu
+settings-account-photo-none = Google pro tento účet nemá žádnou fotku
+settings-account-photo-none-detail = Pokud fotku máš nastavenou, možná ji správce tvého Workspace aplikacím skrývá.
+
+# Settings › Appearance
+
+settings-theme = Motiv
+settings-theme-system = Systém
+settings-theme-light = Světlý
+settings-theme-dark = Tmavý
+settings-colors = Barvy
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = Velikost rozhraní
+settings-interface-size-detail = Vše v oknech Nimbry ({ -alt }{ -mod }+ a { -alt }{ -mod }−)
+settings-text-size = Velikost textu pošty
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = Text tvých e-mailů: { $size } ({ -mod }+ a { -mod }−)
+settings-app-icon = Ikona aplikace
+settings-inbox-type = Typ doručené pošty
+settings-inbox-default = Výchozí
+settings-inbox-starred-first = Nejdřív s hvězdičkou
+settings-reading-pane = Panel čtení
+settings-pane-right = Vpravo od seznamu
+settings-pane-no-split = Bez rozdělení
+settings-density = Hustota
+settings-density-default = Výchozí
+settings-density-comfortable = Volná
+settings-density-compact = Kompaktní
+settings-subject-own-line = Předmět na samostatném řádku
+settings-subject-own-line-detail = V seznamu zpráv se začátek e-mailu zobrazí pod předmětem.
+settings-newest-first = Nejnovější zpráva nahoře
+settings-newest-first-detail = Konverzace se otevírají s nejnovější zprávou nahoře.
+settings-pictures = Profilové obrázky
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = Malá
+settings-text-size-default = Výchozí
+settings-text-size-medium = Střední
+settings-text-size-large = Velká
+settings-text-size-extra-large = Extra velká
+settings-text-size-huge = Obrovská
+settings-text-size-largest = Největší
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = Velikost textu: { $size }
+settings-text-size-back-to-default = Zpět na výchozí
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = Úsvit
+settings-app-icon-borealis = Polární záře
+settings-app-icon-ember = Žhavé uhlíky
+settings-app-icon-tide = Příliv
+settings-app-icon-graphite = Grafit
+settings-app-icon-paper = Papír
+settings-app-icon-full-moon = Úplněk
+settings-app-icon-synthwave = Synthwave
+settings-app-icon-sakura = Sakura
+settings-app-icon-spectrum = Spektrum
+settings-app-icon-luxe = Luxe
+settings-app-icon-detail = Zobrazuje se { -dock }, i když je Nimbra zavřená.
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = Kontakty
+settings-apple-contacts = Kontakty Apple
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = Zkusit znovu
+settings-contacts-allow = Povolit přístup
+settings-contacts-open-settings = Otevřít Nastavení systému
+settings-encrypted-dns = Šifrované DNS
+settings-encrypted-dns-detail = Dotazy na obrázky jdou na 1.1.1.1 přes HTTPS.
+
+# Settings › Reading
+
+settings-mark-read = Označit jako přečtené
+settings-mark-read-opened = Po otevření
+settings-mark-read-after =
+    { $n ->
+        [one] Po { $n } sekundě
+        [few] Po { $n } sekundách
+        [many] Po { $n } sekundy
+       *[other] Po { $n } sekundách
+    }
+settings-mark-read-manually = Ručně
+settings-original = Zobrazit původní formátování
+settings-original-detail = Klávesou V přepneš jednu zprávu.
+settings-images = Načítat vzdálené obrázky
+settings-images-detail = Obrázky mohou odesílatelům prozradit, že byla jejich pošta otevřena.
+settings-dark-emails = Ztmavit e-maily v tmavém motivu
+settings-dark-emails-detail = Obrázky si zachovají barvy.
+
+# Settings › Composing
+
+settings-undo-send = Vrátit odeslání
+settings-undo-send-off = Vypnuto
+settings-quote = Vkládat původní zprávu do odpovědí
+settings-done-after-answer = Po odpovědi nebo přeposlání označit jako hotové
+settings-done-after-answer-detail = Po odeslání konverzace opustí doručenou poštu, stejně jako s Hotovo.
+settings-send-from = Odesílat nové zprávy z
+settings-send-from-detail = Použije se ve Všech doručených a pro odkazy z jiných aplikací. U jednotlivého účtu se použije jeho vlastní adresa.
+
+# Settings › Composing › Addresses
+
+settings-addresses = Adresy
+settings-addresses-no-account = Přidej účet a odesílej z jeho dalších adres.
+settings-addresses-account = Účet
+settings-addresses-account-gmail = Adresy, ze kterých tento účet může odesílat, jak je uvádí Gmail.
+settings-addresses-account-jmap = Adresy, ze kterých tento účet může odesílat, jak je uvádí jeho server, a všechny, které přidáš.
+settings-addresses-account-other = Další adresy, ze kterých tento účet odesílá. Odpověď odchází z té, na kterou byla původní zpráva poslána.
+settings-addresses-name = Tvé jméno
+settings-addresses-name-detail = Pošta z této adresy odchází s ním, například „Jan Novák <jan@novak.cz>“. Nech prázdné, chceš-li posílat jen adresu.
+# { $address } is where replies go.
+settings-addresses-reply-to = Odpovědi jdou na { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = Z Gmailu
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = Přes { $server }
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = Zdroj: { $server }
+settings-addresses-gmail-default = Nové zprávy začínají s ní, stejně jako v Gmailu.
+settings-addresses-remove = Odstranit adresu
+settings-addresses-unaligned = Gmail ji odesílá ze svých serverů, takže ji někteří příjemci mohou považovat za spam. V Gmailu ji odesílej přes vlastní server SMTP, nebo přidej Gmail do záznamů SPF a DKIM její domény.
+settings-addresses-add-gmail = Přidat adresu
+settings-addresses-add-gmail-detail = Gmail nejdřív ověří, že je tvoje. Nimbra si ji převezme, až bude připravená.
+settings-addresses-open-gmail = Otevřít nastavení Gmailu
+settings-addresses-add = Přidat
+# Under the card of addresses.
+settings-addresses-caption-gmail = Tyto adresy pocházejí z nastavení Odesílat poštu jako v Gmailu a zůstávají s ním v souladu. Gmail z adresy odesílá, až když je tam potvrzená.
+settings-addresses-caption-jmap = Nejdřív přidej adresu jako identitu v nastavení svého poskytovatele. Nimbra si ji převezme, až bude připravená, a z ručně zadané adresy odesílá, jen pokud ji nějaká identita pokrývá.
+settings-addresses-caption-other = Nejdřív adresu nastav u svého poskytovatele pošty. Nimbra z ní odesílá přes server tohoto účtu a server, který ji nezná, může zprávu odmítnout nebo ji odeslat z tvé vlastní adresy.
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = To není e-mailová adresa.
+settings-addresses-own-address = To je vlastní adresa účtu.
+settings-addresses-already-there = Tato adresa už tu je.
+
+# Settings › Composing › Signatures
+
+settings-signatures = Podpisy
+settings-signatures-by-address = Podpisy podle adresy
+settings-signature-gmail-own = Gmail má pro tuto adresu podpis. Použij ho jako výchozí pro účet.
+settings-signature-use-gmail = Použít z Gmailu
+settings-signature-use-gmail-tip = Přidá podpis, který má Gmail pro tuto adresu
+settings-signature-account-default = Výchozí pro účet
+settings-signature-none = Bez podpisu
+settings-signatures-no-account = Přidej účet a dej mu podpisy.
+settings-signatures-account = Každý účet má své podpisy a k tomu podpisy sdílené všemi.
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = { $n ->
+        [one] Účet může mít { $n } podpis.
+        [few] Účet může mít { $n } podpisy.
+        [many] Účet může mít { $n } podpisu.
+       *[other] Účet může mít { $n } podpisů.
+    }
+settings-signature-new = Nový podpis
+# Beside the default signature, and its badge.
+settings-signature-default = Výchozí
+settings-signature-make-default = Nastavit jako výchozí
+settings-signature-none-detail-empty = Zprávy z tohoto účtu nemají podpis. Vytvoř ho tlačítkem Nový podpis.
+settings-signature-none-detail = Zprávy z tohoto účtu začínají bez podpisu. Kdykoli si ho vyber v okně psaní.
+settings-signature-shared = Použít ve všech účtech
+settings-signature-shared-detail = Stejný podpis ve všech tvých účtech. Změna tady se projeví ve všech.
+# Over the signature's name field (shown in capitals).
+settings-signature-name = Název
+settings-signature-delete = Smazat podpis
+# The editor's three forms.
+settings-signature-text = Text
+settings-signature-html = HTML
+settings-signature-preview = Náhled
+settings-signature-text-hint = Formátování jako ve zprávě: { -mod }B, { -mod }I, { -mod }U a { -mod }K pro odkazy.
+settings-signature-html-hint = Skripty, formuláře a nebezpečné odkazy se při uložení odstraní.
+settings-signature-preview-hint = Obrázky se ukládají na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    }.
+settings-signature-refresh-images = Obnovit obrázky
+settings-signature-html-only = Tento podpis obsahuje HTML, které textový editor nedokáže zachovat. Uprav ho v HTML.
+settings-signature-edit-html = Upravit v HTML
+settings-signature-empty = Tento podpis je prázdný.
+settings-signature-placeholder = Napiš svůj podpis…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = Smazat „{ $name }“?
+settings-signature-delete-shared = Je sdílený, takže o něj přijdou všechny účty. Už odeslané zprávy a koncepty si ho ponechají, jak je.
+settings-signature-delete-detail = Nové zprávy ho už nemohou použít. Už odeslané zprávy a koncepty si ho ponechají, jak je.
+settings-signature-delete-confirm = Smazat
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = Klávesy podle
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+        [one] Jedna změněná oproti předvolbě { $preset }
+        [few] { $n } změněné oproti předvolbě { $preset }
+        [many] { $n } změněné oproti předvolbě { $preset }
+       *[other] { $n } změněných oproti předvolbě { $preset }
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = Obnovit všechny zkratky?
+settings-shortcuts-reset-confirm = Obnovit
+settings-shortcuts-reset-own =
+    { $n ->
+        [one] Jediná změněná zkratka se vrátí ke svým původním klávesám.
+        [few] { $n } změněné zkratky se vrátí ke svým původním klávesám.
+        [many] { $n } změněné zkratky se vrátí ke svým původním klávesám.
+       *[other] { $n } změněných zkratek se vrátí ke svým původním klávesám.
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+        [one] Jediná změněná zkratka se vrátí ke klávesám předvolby { $preset }.
+        [few] { $n } změněné zkratky se vrátí ke klávesám předvolby { $preset }.
+        [many] { $n } změněné zkratky se vrátí ke klávesám předvolby { $preset }.
+       *[other] { $n } změněných zkratek se vrátí ke klávesám předvolby { $preset }.
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = Použít zkratky předvolby { $preset }?
+settings-shortcuts-preset-confirm = Použít { $preset }
+settings-shortcuts-preset-detail =
+    { $n ->
+        [one] I jediná změněná zkratka převezme klávesy předvolby { $preset }.
+        [few] I { $n } změněné zkratky převezmou klávesy předvolby { $preset }.
+        [many] I { $n } změněné zkratky převezme klávesy předvolby { $preset }.
+       *[other] I { $n } změněných zkratek převezme klávesy předvolby { $preset }.
+    }
+
+# Settings › Notifications
+
+settings-notify = Upozorňovat na novou poštu
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = Pro Nimbru vypnuto v: { -notification-settings }.
+settings-notify-about = Upozorňovat na
+settings-notify-inbox = Doručená pošta
+settings-notify-all-folders = Všechny složky
+settings-notify-all-folders-detail = I tvé vlastní složky a štítky. Nikdy spam, koš ani odeslané.
+settings-sound = Přehrát zvuk
+settings-sound-hear = Poslechnout
+settings-notification-pictures = Zobrazovat obrázky odesílatelů
+settings-badge = Odznak na ikoně aplikace
+settings-badge-counts = Počty v odznaku
+
+# Settings › Privacy & Security
+
+settings-mail-here = Pošta { $os ->
+        [macos] na tomto Macu
+        [windows] na tomto PC
+       *[linux] na tomto počítači
+    }
+settings-keep-mail = Uchovávat poštu { $os ->
+        [macos] na tomto Macu
+        [windows] na tomto PC
+       *[linux] na tomto počítači
+    }
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+        [one] { $n } měsíc
+        [few] { $n } měsíce
+        [many] { $n } měsíce
+       *[other] { $n } měsíců
+    }
+settings-keep-years =
+    { $n ->
+        [one] { $n } rok
+        [few] { $n } roky
+        [many] { $n } roku
+       *[other] { $n } let
+    }
+settings-keep-everything = Vše
+settings-clear = Vymazat poštu uloženou { $os ->
+        [macos] na tomto Macu
+        [windows] na tomto PC
+       *[linux] na tomto počítači
+    }
+settings-clear-detail = Tvá pošta zůstane na serveru a podle potřeby se stáhne znovu.
+settings-clear-detail-contacts = Tvá pošta zůstane na serveru a podle potřeby se stáhne znovu. Smaže se i to, co si Nimbra uložila z Kontaktů Apple, a Kontakty Apple se vypnou.
+settings-clear-button = Vymazat
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = Klikni znovu pro vymazání
+settings-usage-counts = Anonymní počty použití
+settings-usage-counts-detail = Každé spuštění odešle jeden záznam s verzí aplikace a systému { -os }: žádné ID, žádnou adresu, nic o tvé poště. Díky tomu víme, kolik lidí Nimbru používá.
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = Šifrováno na disku
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] Pošta na tomto Macu je zamčená klíčem, který je uložený jen v tvé Klíčence.
+        [windows] Pošta na tomto PC je zamčená klíčem, který je uložený jen ve Správci pověření Windows.
+       *[linux] Pošta na tomto počítači je zamčená klíčem, který je uložený jen v tvé přihlašovací klíčence.
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] Přihlášení v Klíčence
+        [windows] Přihlášení ve Správci pověření
+       *[linux] Přihlášení v klíčence
+    }
+settings-fact-sign-ins-detail = Hesla a přihlášení se nikdy nezapisují do souboru.
+settings-fact-scopes = Jen to, co potřebuje
+settings-fact-scopes-detail = Nimbra žádá o čtení, organizaci a odesílání. O trvalé mazání požádá jednou.
+settings-fact-safe = Pošta se zobrazuje bezpečně
+settings-fact-safe-detail = Skripty se nikdy nespouštějí a odkazy se otevírají v prohlížeči. O vzdálených obrázcích, které mohou odesílatelům prozradit, že byla jejich pošta otevřena, rozhoduješ v Nastavení › Čtení.
+settings-shortcuts-how = Klikni na zkratku a změň ji. Esc ruší.
+settings-shortcuts-search-clear = Vymazat
+settings-shortcuts-no-match = Žádné odpovídající zkratky
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = Nic se nejmenuje „{ $query }“. Zkus jiné slovo.
+settings-shortcuts-reset-all = Obnovit všechny zkratky
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = Zadej zkratku
+settings-shortcuts-no-key = Bez klávesy
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = Obnovit
+settings-shortcuts-replace = Nahradit
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one } a { $two }
+settings-shortcuts-more = { $n ->
+        [one] { $one }, { $two } a { $n } další
+        [few] { $one }, { $two } a { $n } další
+        [many] { $one }, { $two } a { $n } další
+       *[other] { $one }, { $two } a { $n } dalších
+    }
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = Její klávesy ({ $key }) teď používá: { $names }. Vzít je zpět?
+settings-shortcuts-replace-question = { $key } používá: { $names }. Nahradit?
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] Použij tu klávesu s ⌘ nebo ⌃, aby se nikdy nepsala do zprávy.
+       *[other] Použij tu klávesu s Ctrl, aby se nikdy nepsala do zprávy.
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } je { $name } a nelze ji změnit.
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = Verze { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = Verze { $version } · { $status }
+settings-about-restart = Restartovat a aktualizovat
+settings-about-update-now = Aktualizovat hned
+settings-about-updating = Aktualizace…
+settings-about-check = Vyhledat aktualizace
+settings-about-checking = Ověřování…
+settings-about-website = Navštívit web
+settings-about-privacy = Soukromí
+settings-about-terms = Podmínky
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = Fotka na kartě osoby v tvých kontaktech. Čte se { $os ->
+        [macos] na tomto Macu
+        [windows] na tomto PC
+       *[linux] na tomto počítači
+    } a nikam se neposílá.
+settings-source-business = Firemní loga
+settings-source-business-detail = Vlastní logo firmy, jen u pošty, která od ní prokazatelně pochází.
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = Obrázek, který si lidé nastavili na Gravataru. Gravatar dostane hash jejich adresy, který s ní lze spárovat, a tvou IP adresu.
+settings-source-website = Ikony webů
+settings-source-website-detail = Ikona webu firmy odesílatele. Tento web uvidí tvou IP adresu.
+settings-source-google = Ikony Google
+settings-source-google-detail = Stejná ikona, jakou si ukládá Google, pro weby, které aplikace odmítají. Google uvidí doménu odesílatele a tvou IP adresu.
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = Obrázek
+settings-signature-image-alt = Obrázek: { $alt }

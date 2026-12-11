@@ -1,0 +1,89 @@
+# The composer: writing a new message, a reply or a draft.
+
+# The composer's window title, and the pill before its buttons.
+compose-new-message = Nieuw bericht
+compose-reply = Antwoord
+compose-pill-draft = Concept
+
+# Fields
+compose-from = Van
+compose-from-tip = Verstuur vanaf een ander adres
+compose-to = Aan
+compose-cc = Cc
+compose-bcc = Bcc
+compose-subject = Onderwerp
+compose-body-placeholder = Schrijf je bericht…
+# The button that shows the Cc and Bcc fields.
+compose-cc-bcc = Cc Bcc
+compose-add-cc-bcc = Voeg Cc en Bcc toe
+compose-hide-cc-bcc = Verberg Cc en Bcc
+compose-moving-attachments = Bijlagen worden verplaatst…
+
+# The formatting toolbar (tooltips).
+compose-format-bold = Vet
+compose-format-italic = Cursief
+compose-format-underline = Onderstreept
+compose-format-link = Link
+compose-format-bullets = Lijst met opsommingstekens
+compose-format-numbers = Genummerde lijst
+compose-format-quote = Citaat
+compose-format-clear = Wis opmaak
+
+# The card's buttons (tooltips).
+# A reply under its conversation: out from under it, or back under it.
+compose-pop-out = Maak los
+compose-dock = Onder het gesprek
+compose-open-window = Open in eigen venster
+compose-close = Sluit
+compose-back-into-window = Terug in het venster
+
+# Attachments
+compose-attach = Voeg toe
+compose-attach-files = Voeg bestanden toe
+compose-preview-file = Voorvertoning
+compose-remove-file = Verwijder
+compose-files-fold = Toon één regel
+compose-files-unfold = Toon alle bijlagen
+compose-no-folders = Mappen kunnen niet worden bijgevoegd. Comprimeer ze eerst.
+compose-too-large = Bijlagen mogen samen 25 MB zijn.
+
+# The bottom row: what is happening, and its buttons.
+compose-status-sending = Versturen…
+compose-status-saving = Bewaren…
+compose-status-saved = Bewaard in Concepten
+compose-status-sample = Voorbeeldmodus: er wordt niets verstuurd.
+compose-status-drop = Sleep bestanden hierheen om ze bij te voegen.
+compose-discard-draft = Gooi concept weg
+compose-send-later = Verstuur later
+compose-send-later-tip = Verstuurd vanaf deze { -device } zolang Nimbra draait
+compose-send = Verstuur
+
+# Asked when a composer with something written is closed.
+compose-save-title = Dit concept bewaren?
+compose-save-detail = Bewaar het in Concepten om later af te maken, of gooi weg wat je schreef.
+compose-discard = Gooi weg
+compose-cancel = Annuleer
+compose-save-draft = Bewaar concept
+
+# Notices and errors
+compose-draft-discarded = Concept weggegooid
+compose-desk-busy = Maak eerst het bericht in dat venster af en zet dit dan terug.
+compose-not-connected = Dat account is nog niet verbonden. Probeer het zo opnieuw.
+compose-sample-mode-drafts = Voorbeeldmodus: concepten worden niet bewaard.
+# { $error } is the server's or the system's own explanation, in English.
+compose-not-saved = Het concept is niet bewaard: { $error }
+compose-not-deleted = Het concept is niet verwijderd: { $error }
+compose-from-not-changed = Van is niet gewijzigd: de bijlagen konden niet worden gelezen ({ $error }).
+# { $subject } is the message's subject, shortened; { $error } what went wrong with it.
+compose-needs-attention = “{ $subject }” vraagt aandacht: { $error }
+compose-still-saving = Dat concept wordt nog bewaard. Probeer het zo opnieuw.
+compose-draft-deleted-elsewhere = Dit concept is op een ander apparaat verwijderd. Schrijf verder om het als nieuw concept te bewaren.
+compose-draft-gone-on-send = Niet verstuurd: dit concept is op een ander apparaat verstuurd of verwijderd. Verstuur opnieuw om het als nieuw bericht te versturen.
+compose-sent-elsewhere = Dit bericht is al vanaf een ander apparaat verstuurd. Schrijf verder om je wijzigingen als nieuw concept te bewaren.
+
+# The editor (a web page inside the composer).
+compose-editor-source-placeholder = Plak of schrijf de HTML van de handtekening
+compose-editor-signature-tip = Kies een handtekening
+compose-editor-signature-add = Voeg handtekening toe
+compose-editor-quote-tip = Toon het geciteerde bericht
+compose-editor-link-placeholder = Plak of typ een link en druk op Return

@@ -1,0 +1,433 @@
+# Settings › General
+
+settings-language = 언어
+settings-language-detail = 메뉴, 설정 및 알림에 사용됩니다. 시스템을 선택하면 { -device }에 설정된 언어를 사용합니다.
+settings-language-system = 시스템
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = 일반
+settings-tab-accounts = 계정
+settings-tab-appearance = 화면 모드
+settings-tab-reading = 읽기
+settings-tab-composing = 작성
+settings-tab-notifications = 알림
+settings-tab-privacy = 개인정보 보호 및 보안
+settings-tab-shortcuts = 단축키
+settings-tab-about = 정보
+settings-tab-diagnostics = 진단
+
+settings-cancel = 취소
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = 제목 없음
+settings-address-name-placeholder = 홍길동
+settings-alias-name-placeholder = 이름
+settings-shortcuts-search = 단축키 검색
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = Nimbra의 작동 상태에 대한 보고서로, 계정 불러오기가 끝나지 않는 등의 문제 해결에 도움이 됩니다. 이 컴퓨터에서 만들어지며, 직접 보내거나 복사하기 전에는 어디에도 전송되지 않습니다. 주소, 암호 및 로그인 정보는 가려지며 메일 내용은 포함되지 않습니다.
+settings-diagnostics-making = 보고서를 만드는 중…
+settings-diagnostics-email = 지원팀에 이메일 보내기
+# { $address } is support's email address.
+settings-diagnostics-emailed = 보고서가 첨부된 { $address } 수신 메시지가 기본 윈도우에 열려 있습니다. 어떤 일이 있었는지 적은 다음 보내십시오.
+settings-diagnostics-copy = 복사
+settings-diagnostics-copied = 복사했습니다. { $address }에 보내는 메시지나 GitHub 보고서에 붙여넣으십시오.
+settings-diagnostics-log = 로그 파일 보기
+settings-diagnostics-refresh = 새로 고침
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = 차단된 발신자
+settings-blocked-what = 이들의 메일은 읽음으로 표시되어 바로 차단됨 라벨로 이동하며, 알림이 표시되지 않습니다.
+settings-blocked-how = 차단하려면 해당 사람의 메시지를 열고 ⋯ 메뉴에서 발신자 차단을 선택하십시오.
+settings-blocked-none = 차단된 사람 없음
+settings-blocked-unblock = 차단 해제
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = 없음
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] macOS에서 Nimbra를 기본 메일 앱으로 설정하지 않았습니다. 잠시 후 다시 시도하십시오.
+        [windows] Windows에서 Nimbra를 기본 메일 앱으로 설정하지 않았습니다. 잠시 후 다시 시도하십시오.
+       *[linux] 시스템에서 Nimbra를 기본 메일 앱으로 설정하지 않았습니다. 잠시 후 다시 시도하십시오.
+    }
+
+# The dialog before removing an account.
+settings-sign-out = 로그아웃
+# { $email } is the account's address.
+settings-sign-out-title = { $email }에서 로그아웃하겠습니까?
+settings-sign-out-detail = Nimbra가 이 계정에서 로그아웃하고 이 { -device }에서 해당 메일을 삭제합니다. 서버에 있는 메일과 다른 계정은 그대로 유지됩니다.
+
+# Settings › General
+
+settings-login = 로그인 시 Nimbra 열기
+settings-check-every = 새로운 메일 확인
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n }초
+settings-minutes = { $n }분
+settings-save-to = 첨부 파일 저장 위치
+settings-save-downloads = 다운로드
+# The choice that picks a folder (before one is picked).
+settings-save-other = 기타…
+settings-save-ask = 매번 묻기
+# The button of the system's folder picker.
+settings-save-choose = 선택
+# { $folder } is the folder's name.
+settings-save-ask-detail = 파일마다 묻고, { $folder }에서 시작합니다.
+settings-auto-update = 자동으로 업데이트
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] 몇 시간마다 nimbra.me에서 새 버전을 확인하고, 백그라운드에서 다운로드한 다음 재시작을 요청합니다. 확인할 때는 요청 외에 아무것도 보내지 않습니다.
+        [windows] 몇 시간마다 GitHub의 Nimbra 릴리스에서 새 버전을 확인하고, 백그라운드에서 다운로드한 다음 재시작을 요청합니다. 확인할 때는 요청 외에 아무것도 보내지 않습니다.
+       *[linux] 몇 시간마다 nimbra.me에서 새 버전을 확인하고 알려 드립니다. 시스템이 Nimbra 패키지 소스에서 설치하면 재시작하십시오. 확인할 때는 요청 외에 아무것도 보내지 않습니다.
+    }
+settings-mail-app = 기본 메일 앱
+settings-mail-app-make-default = 기본으로 설정
+
+# Settings › Accounts
+
+settings-account-add = 계정 추가
+settings-no-account = 아직 계정 없음
+settings-drag-to-reorder = 드래그하여 순서 변경
+# Tooltips of an account's photo.
+settings-account-choose-picture = 사진 선택
+settings-account-remove-picture = 사진 제거
+settings-account-sign-in-again = 다시 로그인
+settings-account-sign-in-again-tip = 새 암호 또는 API 키로 로그인
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = 새 토큰
+settings-account-new-token-tip = 새 API 토큰으로 로그인
+settings-account-photo-sign-in-tip = Microsoft 사진을 표시하려면
+settings-account-photo-microsoft = Microsoft 사진 표시
+settings-account-photo-microsoft-detail = Microsoft에서 사진을 공유하도록 위의 다시 로그인을 클릭하십시오. 그전까지는 직접 사진을 선택할 수 있습니다.
+settings-account-photo-google = Google 사진 표시
+settings-account-photo-google-detail = 브라우저에서 이 계정으로 기본 프로필 접근을 한 번 허용하십시오.
+settings-account-photo-allow = 허용
+settings-account-photo-letter = 사진 대신 글자가 표시됩니까?
+settings-account-photo-letter-detail = Google은 모든 앱에 이 사진을 제공합니다. 직접 설정한 사진을 표시하려면 Nimbra의 Google Cloud 프로젝트에서 People API가 켜져 있어야 합니다.
+settings-account-photo-check-again = 다시 확인
+settings-account-photo-none = Google에 이 계정의 사진이 없습니다
+settings-account-photo-none-detail = 사진을 설정했다면 Workspace 관리자가 앱에 제공하지 않도록 막았을 수 있습니다.
+
+# Settings › Appearance
+
+settings-theme = 테마
+settings-theme-system = 시스템
+settings-theme-light = 라이트
+settings-theme-dark = 다크
+settings-colors = 색상
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = 인터페이스 크기
+settings-interface-size-detail = Nimbra 윈도우의 모든 요소({ -alt }{ -mod }+ 및 { -alt }{ -mod }−)
+settings-text-size = 메일 텍스트 크기
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = 이메일의 텍스트: { $size }({ -mod }+ 및 { -mod }−)
+settings-app-icon = 앱 아이콘
+settings-inbox-type = 받은 편지함 유형
+settings-inbox-default = 기본
+settings-inbox-starred-first = 별표 표시 우선
+settings-reading-pane = 읽기 패널
+settings-pane-right = 목록 오른쪽
+settings-pane-no-split = 분할 안 함
+settings-density = 밀도
+settings-density-default = 기본
+settings-density-comfortable = 여유 있게
+settings-density-compact = 조밀하게
+settings-subject-own-line = 제목을 별도의 줄에 표시
+settings-subject-own-line-detail = 메시지 목록에서 이메일의 앞부분이 제목 아래에 표시됩니다.
+settings-newest-first = 최신 메시지 먼저
+settings-newest-first-detail = 대화를 열면 최신 메시지가 맨 위에 표시됩니다.
+settings-pictures = 프로필 사진
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = 작게
+settings-text-size-default = 기본
+settings-text-size-medium = 중간
+settings-text-size-large = 크게
+settings-text-size-extra-large = 아주 크게
+settings-text-size-huge = 매우 크게
+settings-text-size-largest = 가장 크게
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = 텍스트 크기: { $size }
+settings-text-size-back-to-default = 기본으로 되돌리기
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = 새벽
+settings-app-icon-borealis = 오로라
+settings-app-icon-ember = 잉걸불
+settings-app-icon-tide = 물결
+settings-app-icon-graphite = 그래파이트
+settings-app-icon-paper = 종이
+settings-app-icon-full-moon = 보름달
+settings-app-icon-synthwave = 신스웨이브
+settings-app-icon-sakura = 벚꽃
+settings-app-icon-spectrum = 스펙트럼
+settings-app-icon-luxe = 럭스
+settings-app-icon-detail = Nimbra가 닫혀 있을 때도 { -dock }에 표시됩니다.
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = 연락처
+settings-apple-contacts = Apple 연락처
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = 다시 시도
+settings-contacts-allow = 접근 허용
+settings-contacts-open-settings = 시스템 설정 열기
+settings-encrypted-dns = 암호화된 DNS
+settings-encrypted-dns-detail = 사진 조회는 HTTPS를 통해 1.1.1.1로 전송됩니다.
+
+# Settings › Reading
+
+settings-mark-read = 읽음으로 표시
+settings-mark-read-opened = 열었을 때
+settings-mark-read-after =
+    { $n ->
+       *[other] { $n }초 후
+    }
+settings-mark-read-manually = 수동으로
+settings-original = 원본 서식 보기
+settings-original-detail = 메시지 하나만 전환하려면 V를 누르십시오.
+settings-images = 원격 이미지 불러오기
+settings-images-detail = 이미지를 통해 발신자가 메일을 열었는지 알 수 있습니다.
+settings-dark-emails = 다크 테마에서 이메일 어둡게 표시
+settings-dark-emails-detail = 사진은 원래 색상을 유지합니다.
+
+# Settings › Composing
+
+settings-undo-send = 보내기 취소
+settings-undo-send-off = 끔
+settings-quote = 답장에 원본 포함
+settings-done-after-answer = 답장 또는 전달 후 완료로 표시
+settings-done-after-answer-detail = 메시지가 전송되면 완료와 마찬가지로 대화가 받은 편지함에서 사라집니다.
+settings-send-from = 새로운 메시지 보내는 주소
+settings-send-from-detail = 모든 받은 편지함과 다른 앱의 링크에서 사용됩니다. 단일 계정에서는 해당 계정의 주소가 사용됩니다.
+
+# Settings › Composing › Addresses
+
+settings-addresses = 주소
+settings-addresses-no-account = 다른 주소로 보내려면 계정을 추가하십시오.
+settings-addresses-account = 계정
+settings-addresses-account-gmail = Gmail에 표시된, 이 계정에서 보낼 수 있는 주소입니다.
+settings-addresses-account-jmap = 서버에 표시된, 이 계정에서 보낼 수 있는 주소와 직접 추가한 주소입니다.
+settings-addresses-account-other = 이 계정에서 사용하는 다른 발신 주소입니다. 답장은 원래 메시지를 받은 주소에서 보내집니다.
+settings-addresses-name = 이름
+settings-addresses-name-detail = 이 주소에서 보내는 메일에 “홍길동 <gildong@example.com>”처럼 함께 표시됩니다. 주소만 보내려면 비워 두십시오.
+# { $address } is where replies go.
+settings-addresses-reply-to = 답장 받을 주소: { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = Gmail에서 가져옴
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = { $server } 경유
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = { $server }에서 가져옴
+settings-addresses-gmail-default = Gmail과 마찬가지로 새로운 메시지는 이 주소에서 시작합니다.
+settings-addresses-remove = 주소 제거
+settings-addresses-unaligned = Gmail이 자체 서버에서 이 주소로 보내므로 일부 수신자가 스팸으로 처리할 수 있습니다. Gmail에서 해당 주소의 SMTP 서버를 통해 보내도록 설정하거나, 해당 도메인의 SPF 및 DKIM에 Gmail을 추가하십시오.
+settings-addresses-add-gmail = 주소 추가
+settings-addresses-add-gmail-detail = Gmail이 먼저 본인 주소인지 확인합니다. 준비되면 Nimbra가 가져옵니다.
+settings-addresses-open-gmail = Gmail 설정 열기
+settings-addresses-add = 추가
+# Under the card of addresses.
+settings-addresses-caption-gmail = Gmail의 ‘다른 주소에서 메일 보내기’에서 가져오며 항상 동기화됩니다. Gmail은 확인이 완료된 주소에서만 메일을 보냅니다.
+settings-addresses-caption-jmap = 먼저 제공업체 설정에서 주소를 ID로 추가하십시오. 준비되면 Nimbra가 가져오며, 직접 입력한 주소는 해당하는 ID가 있을 때만 보낼 수 있습니다.
+settings-addresses-caption-other = 먼저 메일 제공업체에서 주소를 설정하십시오. Nimbra는 이 계정의 서버를 통해 보내며, 서버가 이 주소를 모르면 메시지를 거부하거나 계정 주소로 보낼 수 있습니다.
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = 이메일 주소가 아닙니다.
+settings-addresses-own-address = 이 계정의 주소입니다.
+settings-addresses-already-there = 이미 추가된 주소입니다.
+
+# Settings › Composing › Signatures
+
+settings-signatures = 서명
+settings-signatures-by-address = 주소별 서명
+settings-signature-gmail-own = Gmail에 이 주소의 서명이 있습니다. 계정의 기본 서명으로 사용하십시오.
+settings-signature-use-gmail = Gmail 서명 사용
+settings-signature-use-gmail-tip = Gmail에 있는 이 주소의 서명을 추가합니다
+settings-signature-account-default = 계정 기본값
+settings-signature-none = 서명 없음
+settings-signatures-no-account = 서명을 추가하려면 계정을 추가하십시오.
+settings-signatures-account = 계정마다 고유한 서명이 있으며, 모든 계정에서 공유하는 서명도 사용할 수 있습니다.
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = 계정당 서명은 { $n }개까지 만들 수 있습니다.
+settings-signature-new = 새로운 서명
+# Beside the default signature, and its badge.
+settings-signature-default = 기본
+settings-signature-make-default = 기본으로 설정
+settings-signature-none-detail-empty = 이 계정의 메시지에는 서명이 없습니다. 새로운 서명으로 만드십시오.
+settings-signature-none-detail = 이 계정의 메시지는 서명 없이 시작됩니다. 필요할 때 작성기에서 선택하십시오.
+settings-signature-shared = 모든 계정에서 사용
+settings-signature-shared-detail = 모든 계정에서 같은 서명을 사용합니다. 여기에서 변경하면 모든 계정에 반영됩니다.
+# Over the signature's name field (shown in capitals).
+settings-signature-name = 이름
+settings-signature-delete = 서명 삭제
+# The editor's three forms.
+settings-signature-text = 텍스트
+settings-signature-html = HTML
+settings-signature-preview = 미리보기
+settings-signature-text-hint = 메시지처럼 서식 지정: { -mod }B, { -mod }I, { -mod }U, 링크는 { -mod }K.
+settings-signature-html-hint = 저장할 때 스크립트, 양식 및 안전하지 않은 링크는 제거됩니다.
+settings-signature-preview-hint = 이미지는 이 { -device }에 보관됩니다.
+settings-signature-refresh-images = 이미지 새로 고침
+settings-signature-html-only = 이 서명에는 텍스트 편집기에서 유지할 수 없는 HTML이 있습니다. HTML에서 편집하십시오.
+settings-signature-edit-html = HTML에서 편집
+settings-signature-empty = 이 서명은 비어 있습니다.
+settings-signature-placeholder = 서명 작성…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = “{ $name }”을(를) 삭제하겠습니까?
+settings-signature-delete-shared = 공유된 서명이므로 모든 계정에서 삭제됩니다. 이미 보낸 메시지와 임시 저장 메일에는 그대로 남습니다.
+settings-signature-delete-detail = 새로운 메시지에서 더 이상 사용할 수 없습니다. 이미 보낸 메시지와 임시 저장 메일에는 그대로 남습니다.
+settings-signature-delete-confirm = 삭제
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = 키 구성
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+       *[other] { $preset } 기준에서 { $n }개 변경됨
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = 모든 단축키를 재설정하겠습니까?
+settings-shortcuts-reset-confirm = 재설정
+settings-shortcuts-reset-own =
+    { $n ->
+       *[other] 변경한 단축키 { $n }개가 원래 키로 돌아갑니다.
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+       *[other] 변경한 단축키 { $n }개가 { $preset } 키로 돌아갑니다.
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = { $preset } 단축키를 사용하겠습니까?
+settings-shortcuts-preset-confirm = { $preset } 키 사용
+settings-shortcuts-preset-detail =
+    { $n ->
+       *[other] 변경한 단축키 { $n }개도 { $preset } 키로 바뀝니다.
+    }
+
+# Settings › Notifications
+
+settings-notify = 새로운 메일 알림
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대해 꺼져 있습니다.
+settings-notify-about = 알림 대상
+settings-notify-inbox = 받은 편지함
+settings-notify-all-folders = 모든 폴더
+settings-notify-all-folders-detail = 직접 만든 폴더와 라벨도 포함합니다. 스팸, 휴지통, 보낸 편지함은 제외됩니다.
+settings-sound = 사운드 재생
+settings-sound-hear = 들어 보기
+settings-notification-pictures = 발신자 사진 보기
+settings-badge = 앱 아이콘에 배지 표시
+settings-badge-counts = 배지 개수
+
+# Settings › Privacy & Security
+
+settings-mail-here = 이 { -device }의 메일
+settings-keep-mail = 이 { -device }에 메일 보관 기간
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+       *[other] { $n }개월
+    }
+settings-keep-years =
+    { $n ->
+       *[other] { $n }년
+    }
+settings-keep-everything = 전체
+settings-clear = 이 { -device }에 보관된 메일 지우기
+settings-clear-detail = 메일은 서버에 남아 있으며 필요할 때 다시 다운로드됩니다.
+settings-clear-detail-contacts = 메일은 서버에 남아 있으며 필요할 때 다시 다운로드됩니다. Nimbra가 Apple 연락처에서 보관한 정보도 삭제되며, Apple 연락처 사용이 꺼집니다.
+settings-clear-button = 지우기
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = 지우려면 다시 클릭
+settings-usage-counts = 익명 사용 횟수
+settings-usage-counts-detail = 실행할 때마다 앱 및 { -os } 버전과 함께 횟수 하나만 보냅니다. ID, 주소, 메일에 관한 정보는 보내지 않습니다. Nimbra 사용자 수를 파악하는 데 사용됩니다.
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = 디스크에 암호화되어 저장
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] 이 { -device }의 메일은 키체인에만 보관되는 키로 잠겨 있습니다.
+        [windows] 이 { -device }의 메일은 Windows 자격 증명 관리자에만 보관되는 키로 잠겨 있습니다.
+       *[linux] 이 { -device }의 메일은 로그인 키링에만 보관되는 키로 잠겨 있습니다.
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] 로그인 정보는 키체인에
+        [windows] 로그인 정보는 자격 증명 관리자에
+       *[linux] 로그인 정보는 키링에
+    }
+settings-fact-sign-ins-detail = 암호와 로그인 정보는 파일에 기록되지 않습니다.
+settings-fact-scopes = 필요한 권한만
+settings-fact-scopes-detail = Nimbra는 읽기, 정리, 보내기 권한만 요청합니다. 영구 삭제 권한은 한 번 따로 요청합니다.
+settings-fact-safe = 메일을 안전하게 표시
+settings-fact-safe-detail = 스크립트는 실행되지 않으며 링크는 브라우저에서 열립니다. 발신자에게 메일 열람 여부를 알릴 수 있는 원격 이미지는 설정 › 읽기에서 선택할 수 있습니다.
+settings-shortcuts-how = 변경하려면 단축키를 클릭하십시오. Esc를 누르면 취소됩니다.
+settings-shortcuts-search-clear = 지우기
+settings-shortcuts-no-match = 일치하는 단축키 없음
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = “{ $query }”(이)라는 항목이 없습니다. 다른 단어로 시도하십시오.
+settings-shortcuts-reset-all = 모든 단축키 재설정
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = 단축키 입력
+settings-shortcuts-no-key = 키 없음
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = 재설정
+settings-shortcuts-replace = 대치
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one } 및 { $two }
+settings-shortcuts-more = { $one }, { $two } 외 { $n }개
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = 이 키({ $key })는 현재 { $names }에 사용되고 있습니다. 다시 가져오겠습니까?
+settings-shortcuts-replace-question = { $key } 키는 { $names }에 사용되고 있습니다. 대치하겠습니까?
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] 메시지에 입력되지 않도록 ⌘ 또는 ⌃와 함께 누르는 키를 사용하십시오.
+       *[other] 메시지에 입력되지 않도록 Ctrl과 함께 누르는 키를 사용하십시오.
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } 키는 ‘{ $name }’ 동작에 고정되어 있어 변경할 수 없습니다.
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = 버전 { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = 버전 { $version } · { $status }
+settings-about-restart = 업데이트하려면 재시작
+settings-about-update-now = 지금 업데이트
+settings-about-updating = 업데이트 중…
+settings-about-check = 업데이트 확인
+settings-about-checking = 확인 중…
+settings-about-website = 웹 사이트 방문
+settings-about-privacy = 개인정보 처리방침
+settings-about-terms = 이용 약관
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = 연락처에 있는 사람 카드의 사진입니다. 이 { -device }에서 읽으며 어디에도 보내지 않습니다.
+settings-source-business = 기업 로고
+settings-source-business-detail = 해당 기업에서 보낸 것으로 확인된 메일에만 표시되는 기업 고유 로고입니다.
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = 사람들이 Gravatar에 설정한 사진입니다. Gravatar는 주소로 대조할 수 있는 해시와 사용자의 IP 주소를 받습니다.
+settings-source-website = 웹 사이트 아이콘
+settings-source-website-detail = 발신자 회사 웹 사이트의 아이콘입니다. 해당 웹 사이트에 사용자의 IP 주소가 노출됩니다.
+settings-source-google = Google 아이콘
+settings-source-google-detail = 앱의 접근을 막는 웹 사이트를 위해 Google이 보관한 같은 아이콘을 사용합니다. Google에 발신자의 도메인과 사용자의 IP 주소가 노출됩니다.
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = 이미지
+settings-signature-image-alt = 이미지: { $alt }

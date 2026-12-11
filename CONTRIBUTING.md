@@ -114,21 +114,34 @@ Found a security problem? Don't open an issue: see [SECURITY.md](SECURITY.md).
 
 ## Translations
 
-Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal) and Albanian. Each language is a
+Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and Portugal), Albanian, Dutch, Danish, Swedish, Norwegian, Polish, Czech, Turkish, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional). Each language is a
 folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) file per part of the app; English
 (`en-US`) has every message, and a message a language lacks is shown in English.
 
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1762 of 1762 | 100% |
-| Deutsch (`de`) | 1762 of 1762 | 100% |
-| Français (`fr`) | 1762 of 1762 | 100% |
-| Español (`es`) | 1762 of 1762 | 100% |
-| Italiano (`it`) | 1762 of 1762 | 100% |
-| Português (Brasil) (`pt-BR`) | 1762 of 1762 | 100% |
-| Português (Portugal) (`pt-PT`) | 1762 of 1762 | 100% |
-| Shqip (`sq`) | 1762 of 1762 | 100% |
+| English (`en-US`) | 1763 of 1763 | 100% |
+| Deutsch (`de`) | 1763 of 1763 | 100% |
+| Français (`fr`) | 1763 of 1763 | 100% |
+| Español (`es`) | 1763 of 1763 | 100% |
+| Italiano (`it`) | 1763 of 1763 | 100% |
+| Português (Brasil) (`pt-BR`) | 1763 of 1763 | 100% |
+| Português (Portugal) (`pt-PT`) | 1763 of 1763 | 100% |
+| Shqip (`sq`) | 1763 of 1763 | 100% |
+| Nederlands (`nl`) | 1763 of 1763 | 100% |
+| Dansk (`da`) | 1763 of 1763 | 100% |
+| Svenska (`sv`) | 1763 of 1763 | 100% |
+| Norsk bokmål (`nb`) | 1763 of 1763 | 100% |
+| Polski (`pl`) | 1763 of 1763 | 100% |
+| Čeština (`cs`) | 1763 of 1763 | 100% |
+| Türkçe (`tr`) | 1763 of 1763 | 100% |
+| Русский (`ru`) | 1763 of 1763 | 100% |
+| Українська (`uk`) | 1763 of 1763 | 100% |
+| 日本語 (`ja`) | 1763 of 1763 | 100% |
+| 한국어 (`ko`) | 1763 of 1763 | 100% |
+| 简体中文 (`zh-Hans`) | 1763 of 1763 | 100% |
+| 繁體中文 (`zh-Hant`) | 1763 of 1763 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

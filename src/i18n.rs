@@ -50,10 +50,23 @@ pub enum Language {
     PortugueseBrazil,
     PortuguesePortugal,
     Albanian,
+    Dutch,
+    Danish,
+    Swedish,
+    Norwegian,
+    Polish,
+    Czech,
+    Turkish,
+    Russian,
+    Ukrainian,
+    Japanese,
+    Korean,
+    ChineseSimplified,
+    ChineseTraditional,
 }
 
 impl Language {
-    pub const ALL: [Language; 8] = [
+    pub const ALL: [Language; 21] = [
         Language::English,
         Language::German,
         Language::French,
@@ -62,6 +75,19 @@ impl Language {
         Language::PortugueseBrazil,
         Language::PortuguesePortugal,
         Language::Albanian,
+        Language::Dutch,
+        Language::Danish,
+        Language::Swedish,
+        Language::Norwegian,
+        Language::Polish,
+        Language::Czech,
+        Language::Turkish,
+        Language::Russian,
+        Language::Ukrainian,
+        Language::Japanese,
+        Language::Korean,
+        Language::ChineseSimplified,
+        Language::ChineseTraditional,
     ];
 
     /// Its folder under `locales/`, and what `Settings::language` keeps.
@@ -75,6 +101,19 @@ impl Language {
             Language::PortuguesePortugal => "pt-PT",
             Language::Albanian => "sq",
             Language::Italian => "it",
+            Language::Dutch => "nl",
+            Language::Danish => "da",
+            Language::Swedish => "sv",
+            Language::Norwegian => "nb",
+            Language::Polish => "pl",
+            Language::Czech => "cs",
+            Language::Turkish => "tr",
+            Language::Russian => "ru",
+            Language::Ukrainian => "uk",
+            Language::Japanese => "ja",
+            Language::Korean => "ko",
+            Language::ChineseSimplified => "zh-Hans",
+            Language::ChineseTraditional => "zh-Hant",
         }
     }
 
@@ -89,6 +128,19 @@ impl Language {
             Language::PortuguesePortugal => "Português (Portugal)",
             Language::Albanian => "Shqip",
             Language::Italian => "Italiano",
+            Language::Dutch => "Nederlands",
+            Language::Danish => "Dansk",
+            Language::Swedish => "Svenska",
+            Language::Norwegian => "Norsk bokmål",
+            Language::Polish => "Polski",
+            Language::Czech => "Čeština",
+            Language::Turkish => "Türkçe",
+            Language::Russian => "Русский",
+            Language::Ukrainian => "Українська",
+            Language::Japanese => "日本語",
+            Language::Korean => "한국어",
+            Language::ChineseSimplified => "简体中文",
+            Language::ChineseTraditional => "繁體中文",
         }
     }
 
@@ -103,6 +155,19 @@ impl Language {
             Language::PortuguesePortugal => langid!("pt-PT"),
             Language::Albanian => langid!("sq"),
             Language::Italian => langid!("it"),
+            Language::Dutch => langid!("nl"),
+            Language::Danish => langid!("da"),
+            Language::Swedish => langid!("sv"),
+            Language::Norwegian => langid!("nb"),
+            Language::Polish => langid!("pl"),
+            Language::Czech => langid!("cs"),
+            Language::Turkish => langid!("tr"),
+            Language::Russian => langid!("ru"),
+            Language::Ukrainian => langid!("uk"),
+            Language::Japanese => langid!("ja"),
+            Language::Korean => langid!("ko"),
+            Language::ChineseSimplified => langid!("zh-Hans"),
+            Language::ChineseTraditional => langid!("zh-Hant"),
         }
     }
 
@@ -136,6 +201,30 @@ fn closest(locale: &str) -> Option<Language> {
         "pt" => Some(Language::PortugueseBrazil),
         "sq" => Some(Language::Albanian),
         "it" => Some(Language::Italian),
+        "nl" => Some(Language::Dutch),
+        "da" => Some(Language::Danish),
+        "sv" => Some(Language::Swedish),
+        // Bokmål, and Nynorsk and a bare "no", whose readers read Bokmål.
+        "nb" | "nn" | "no" => Some(Language::Norwegian),
+        "pl" => Some(Language::Polish),
+        "cs" => Some(Language::Czech),
+        "tr" => Some(Language::Turkish),
+        "ru" => Some(Language::Russian),
+        "uk" => Some(Language::Ukrainian),
+        "ja" => Some(Language::Japanese),
+        "ko" => Some(Language::Korean),
+        // By its script when the locale names one ("zh-Hant-TW"), else by where: Taiwan,
+        // Hong Kong and Macau write Traditional, everywhere else Simplified.
+        "zh" => Some(
+            match parsed.script.map(|script| script.as_str().to_string()) {
+                Some(script) if script == "Hant" => Language::ChineseTraditional,
+                Some(script) if script == "Hans" => Language::ChineseSimplified,
+                _ if matches!(region.as_deref(), Some("TW" | "HK" | "MO")) => {
+                    Language::ChineseTraditional
+                }
+                _ => Language::ChineseSimplified,
+            },
+        ),
         _ => None,
     }
 }
@@ -160,8 +249,9 @@ pub fn set(language: Language) {
 }
 
 /// A count with its thousands grouped the way the language shown writes them: 4120 is
-/// "4,120" in English, "4.120" in German, "4 120" in French. Spanish and European
-/// Portuguese leave a four-digit number whole, as their style guides (and CLDR) do.
+/// "4,120" in English, "4.120" in German, "4 120" in French. Spanish, European
+/// Portuguese and Polish leave a four-digit number whole, as their style guides (and CLDR)
+/// do.
 pub fn number(n: u64) -> String {
     number_in(language(), n)
 }
@@ -174,6 +264,19 @@ fn number_in(language: Language, n: u64) -> String {
         Language::PortuguesePortugal => ("\u{a0}", 5),
         Language::French => ("\u{202f}", 4),
         Language::Albanian => ("\u{a0}", 4),
+        Language::Dutch => (".", 4),
+        Language::Danish => (".", 4),
+        Language::Swedish => ("\u{a0}", 4),
+        Language::Norwegian => ("\u{a0}", 4),
+        Language::Polish => ("\u{a0}", 5),
+        Language::Czech => ("\u{a0}", 4),
+        Language::Turkish => (".", 4),
+        Language::Russian => ("\u{a0}", 4),
+        Language::Ukrainian => ("\u{a0}", 4),
+        Language::Japanese => (",", 4),
+        Language::Korean => (",", 4),
+        Language::ChineseSimplified => (",", 4),
+        Language::ChineseTraditional => (",", 4),
     };
     let digits = n.to_string();
     if digits.len() < from {

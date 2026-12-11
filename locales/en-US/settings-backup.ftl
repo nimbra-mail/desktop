@@ -24,8 +24,12 @@ settings-backup-imported-missing =
         [one] Imported from “{ $name }”. Add { $accounts }, then import again to bring back its signatures.
        *[other] Imported from “{ $name }”. Add { $accounts }, then import again to bring back their signatures.
     }
-# Addresses as a sentence lists them: { $rest } is all but the last, joined by ", ".
+# Addresses as a sentence lists them: { $rest } is all but the last, joined by the
+# separator below.
 settings-backup-list = { $rest } and { $last }
+# What joins all but the last in that list ("a, b and c"): a comma and a space in English,
+# "、" in Japanese and Chinese. Quoted, to keep its space.
+settings-backup-list-separator = {", "}
 
 ## The dialog before importing
 

@@ -1,0 +1,437 @@
+# Settings › General
+
+settings-language = 语言
+settings-language-detail = 菜单、设置和通知。“跟随系统”使用你的{ -device }上设定的语言。
+settings-language-system = 跟随系统
+
+# The sections, in the sidebar and as each page's title.
+settings-tab-general = 通用
+settings-tab-accounts = 账户
+settings-tab-appearance = 外观
+settings-tab-reading = 阅读
+settings-tab-composing = 撰写
+settings-tab-notifications = 通知
+settings-tab-privacy = 隐私与安全性
+settings-tab-shortcuts = 快捷键
+settings-tab-about = 关于
+settings-tab-diagnostics = 诊断
+
+settings-cancel = 取消
+
+# Placeholders of Settings' fields: a new signature's name, the name mail goes out with
+# (a sample person's name), an added address's name, and the shortcuts' search.
+settings-signature-name-placeholder = 未命名
+settings-address-name-placeholder = 张三
+settings-alias-name-placeholder = 名称
+settings-shortcuts-search = 搜索快捷键
+
+# Settings › Diagnostics
+
+settings-diagnostics-detail = 一份关于 Nimbra 运行状况的报告，可帮助解决诸如账户无法完成载入之类的问题。报告在这台电脑上生成，在你发送或拷贝之前不会传到任何地方。地址、密码和登录信息均已隐藏，也不包含你的任何邮件。
+settings-diagnostics-making = 正在生成报告…
+settings-diagnostics-email = 发送邮件给支持团队
+# { $address } is support's email address.
+settings-diagnostics-emailed = 主窗口中已打开一封发给 { $address } 的邮件，并附有报告。请补充所发生的情况，然后发送。
+settings-diagnostics-copy = 拷贝
+settings-diagnostics-copied = 已拷贝。请将其粘贴到发给 { $address } 的邮件或 GitHub 上的报告中。
+settings-diagnostics-log = 显示日志文件
+settings-diagnostics-refresh = 刷新
+
+# Settings › Privacy & Security › Blocked senders
+
+settings-blocked = 已阻止的发件人
+settings-blocked-what = 他们的邮件会直接进入“已阻止”标签，标记为已读，且不会发出通知。
+settings-blocked-how = 要阻止某人，请打开其邮件，然后在 ⋯ 菜单中选择“阻止发件人”。
+settings-blocked-none = 没有阻止任何人
+settings-blocked-unblock = 取消阻止
+# Beside "Blocked senders" when no one is blocked (else the number).
+settings-blocked-count-none = 无
+
+# A notice when the system refused to make Nimbra the default mail app.
+settings-mail-app-not-made =
+    { $os ->
+        [macos] macOS 未将 Nimbra 设为默认邮件应用。请稍后再试。
+        [windows] Windows 未将 Nimbra 设为默认邮件应用。请稍后再试。
+       *[linux] 你的系统未将 Nimbra 设为默认邮件应用。请稍后再试。
+    }
+
+# The dialog before removing an account.
+settings-sign-out = 退出登录
+# { $email } is the account's address.
+settings-sign-out-title = 要退出 { $email } 吗？
+settings-sign-out-detail = Nimbra 会退出该账户，并从这台{ -device }上删除其邮件。服务器上的邮件以及你的其他账户将保持不变。
+
+# Settings › General
+
+settings-login = 登录时打开 Nimbra
+settings-check-every = 检查新邮件
+# The choices of how often to check: "10 s", "1 min".
+settings-seconds = { $n } 秒
+settings-minutes = { $n } 分钟
+settings-save-to = 附件存储位置
+settings-save-downloads = 下载
+# The choice that picks a folder (before one is picked).
+settings-save-other = 其他…
+settings-save-ask = 每次询问
+# The button of the system's folder picker.
+settings-save-choose = 选取
+# { $folder } is the folder's name.
+settings-save-ask-detail = 每个文件都会询问，默认从“{ $folder }”开始。
+settings-auto-update = 自动更新
+# What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
+# Windows' on Nimbra's GitHub releases, Linux's package source).
+settings-auto-update-detail =
+    { $os ->
+        [macos] 每隔几小时在 nimbra.me 检查新版本，在后台下载，然后请你重新启动。检查时只发送请求本身。
+        [windows] 每隔几小时在 GitHub 上的 Nimbra 发布页面检查新版本，在后台下载，然后请你重新启动。检查时只发送请求本身。
+       *[linux] 每隔几小时在 nimbra.me 检查新版本并提示你。你的系统会从 Nimbra 的软件包源安装，然后你重新启动即可。检查时只发送请求本身。
+    }
+settings-mail-app = 默认邮件应用
+settings-mail-app-make-default = 设为默认
+
+# Settings › Accounts
+
+settings-account-add = 添加账户
+settings-no-account = 尚无账户
+settings-drag-to-reorder = 拖移以重新排序
+# Tooltips of an account's photo.
+settings-account-choose-picture = 选取图片
+settings-account-remove-picture = 移除图片
+settings-account-sign-in-again = 重新登录
+settings-account-sign-in-again-tip = 使用新密码或 API 密钥登录
+# A Fastmail account's button, for a new API token.
+settings-account-new-token = 新令牌
+settings-account-new-token-tip = 使用新的 API 令牌登录
+settings-account-photo-sign-in-tip = 以显示你的 Microsoft 照片
+settings-account-photo-microsoft = 显示你的 Microsoft 照片
+settings-account-photo-microsoft-detail = 点按上方的“重新登录”，让 Microsoft 共享照片。在此之前，你可以选取自己的图片。
+settings-account-photo-google = 显示你的 Google 照片
+settings-account-photo-google-detail = 在浏览器中使用同一账户，允许访问你的基本个人资料一次。
+settings-account-photo-allow = 允许
+settings-account-photo-letter = 显示的是字母而不是你的照片？
+settings-account-photo-letter-detail = Google 会向每个应用提供此图片。要显示你自己的照片，需要在 Nimbra 的 Google Cloud 项目中启用 People API。
+settings-account-photo-check-again = 再次检查
+settings-account-photo-none = Google 没有此账户的照片
+settings-account-photo-none-detail = 如果你设置过照片，可能是你的 Workspace 管理员不允许应用获取它。
+
+# Settings › Appearance
+
+settings-theme = 主题
+settings-theme-system = 跟随系统
+settings-theme-light = 浅色
+settings-theme-dark = 深色
+settings-colors = 配色
+# The sets of colours' names.
+settings-colors-nimbra = Nimbra
+settings-colors-mono = Mono
+settings-colors-one = One
+settings-colors-nord = Nord
+settings-colors-jetbrains = JetBrains
+settings-colors-meridian = Meridian
+settings-interface-size = 界面大小
+settings-interface-size-detail = Nimbra 窗口中的所有内容（{ -alt }{ -mod }+ 和 { -alt }{ -mod }−）
+settings-text-size = 邮件文字大小
+# { $size } is the size's name, in lowercase ("default").
+settings-text-size-detail = 邮件的文字：{ $size }（{ -mod }+ 和 { -mod }−）
+settings-app-icon = App 图标
+settings-inbox-type = 收件箱类型
+settings-inbox-default = 默认
+settings-inbox-starred-first = 星标优先
+settings-reading-pane = 阅读窗格
+settings-pane-right = 列表右侧
+settings-pane-no-split = 不分栏
+settings-density = 密度
+settings-density-default = 默认
+settings-density-comfortable = 宽松
+settings-density-compact = 紧凑
+settings-subject-own-line = 主题单独一行
+settings-subject-own-line-detail = 在邮件列表中，邮件开头显示在主题下方。
+settings-newest-first = 最新邮件在前
+settings-newest-first-detail = 打开对话时，最新的邮件显示在顶部。
+settings-pictures = 头像
+
+# The mail text size's names, in Settings and over each message.
+settings-text-size-small = 小
+settings-text-size-default = 默认
+settings-text-size-medium = 中
+settings-text-size-large = 大
+settings-text-size-extra-large = 特大
+settings-text-size-huge = 超大
+settings-text-size-largest = 最大
+# The popover's line and a notice: { $size } is the size's name ("Large text size").
+settings-text-size-named = 文字大小：{ $size }
+settings-text-size-back-to-default = 恢复默认
+
+# The app icons' names (Settings › Appearance › App Icon).
+settings-app-icon-nimbra = Nimbra
+settings-app-icon-daybreak = 破晓
+settings-app-icon-borealis = 极光
+settings-app-icon-ember = 余烬
+settings-app-icon-tide = 潮汐
+settings-app-icon-graphite = 石墨
+settings-app-icon-paper = 纸张
+settings-app-icon-full-moon = 满月
+settings-app-icon-synthwave = 合成波
+settings-app-icon-sakura = 樱花
+settings-app-icon-spectrum = 光谱
+settings-app-icon-luxe = 奢华
+settings-app-icon-detail = 显示在{ -dock }中，Nimbra 关闭时也会显示。
+
+# Settings › Privacy & Security › Contacts and Profile Pictures
+
+settings-contacts = 通讯录
+settings-apple-contacts = Apple 通讯录
+# The buttons under what went wrong with Apple Contacts.
+settings-contacts-try-again = 重试
+settings-contacts-allow = 允许访问
+settings-contacts-open-settings = 打开系统设置
+settings-encrypted-dns = 加密 DNS
+settings-encrypted-dns-detail = 头像查询通过 HTTPS 发送到 1.1.1.1。
+
+# Settings › Reading
+
+settings-mark-read = 标记为已读
+settings-mark-read-opened = 打开时
+settings-mark-read-after =
+    { $n ->
+       *[other] { $n } 秒后
+    }
+settings-mark-read-manually = 手动
+settings-original = 显示原始格式
+settings-original-detail = 按 V 可切换单封邮件。
+settings-images = 载入远程图片
+settings-images-detail = 图片可能会让发件人知道你已打开他们的邮件。
+settings-dark-emails = 在深色主题中调暗邮件
+settings-dark-emails-detail = 图片保留原有颜色。
+
+# Settings › Composing
+
+settings-undo-send = 撤销发送
+settings-undo-send-off = 关闭
+settings-quote = 在回复中包含原始邮件
+settings-done-after-answer = 回复或转发后标记为完成
+settings-done-after-answer-detail = 邮件发送后，该对话会离开收件箱，与“完成”相同。
+settings-send-from = 新邮件的发件地址
+settings-send-from-detail = 用于“所有收件箱”和来自其他应用的链接。在单个账户中，使用该账户自己的地址。
+
+# Settings › Composing › Addresses
+
+settings-addresses = 地址
+settings-addresses-no-account = 添加账户后即可从其其他地址发送邮件。
+settings-addresses-account = 账户
+settings-addresses-account-gmail = 此账户可以用来发送邮件的地址，按 Gmail 中的列表显示。
+settings-addresses-account-jmap = 此账户可以用来发送邮件的地址，按其服务器中的列表显示，以及你添加的地址。
+settings-addresses-account-other = 此账户用来发送邮件的其他地址。回复会从原邮件的收件地址发出。
+settings-addresses-name = 你的名字
+settings-addresses-name-detail = 从此地址发出的邮件会带上它，例如“John Smith <john@smith.com>”。留空则只发送地址。
+# { $address } is where replies go.
+settings-addresses-reply-to = 回复将发送至 { $address }
+# A pill beside an address that Gmail lists.
+settings-addresses-from-gmail = 来自 Gmail
+# A pill: { $server } is the SMTP server Gmail sends the address's mail through.
+settings-addresses-via = 通过 { $server }
+# A pill: { $server } is the provider's name ("Fastmail").
+settings-addresses-from-server = 来自 { $server }
+settings-addresses-gmail-default = 新邮件默认从此地址发出，与 Gmail 相同。
+settings-addresses-remove = 移除地址
+settings-addresses-unaligned = Gmail 通过自己的服务器发送此地址的邮件，因此部分收件人可能会将其视为垃圾邮件。请在 Gmail 中通过该地址自己的 SMTP 服务器发送，或将 Gmail 添加到其域名的 SPF 和 DKIM 中。
+settings-addresses-add-gmail = 添加地址
+settings-addresses-add-gmail-detail = Gmail 会先确认该地址属于你。准备就绪后，Nimbra 会自动获取。
+settings-addresses-open-gmail = 打开 Gmail 设置
+settings-addresses-add = 添加
+# Under the card of addresses.
+settings-addresses-caption-gmail = 这些地址来自 Gmail 中的“用这个地址发送邮件”，并与其保持同步。只有在 Gmail 中确认后，Gmail 才会从该地址发送邮件。
+settings-addresses-caption-jmap = 请先在服务商的设置中将地址添加为身份。准备就绪后，Nimbra 会自动获取；对于手动输入的地址，只有在某个身份涵盖它时才会从其发送。
+settings-addresses-caption-other = 请先在你的邮件服务商处设置该地址。Nimbra 会通过此账户的服务器从该地址发送邮件；不认识该地址的服务器可能会拒绝邮件，或改用你自己的地址发送。
+# Why an address typed in could not be added.
+settings-addresses-not-an-address = 这不是一个电子邮件地址。
+settings-addresses-own-address = 这是账户本身的地址。
+settings-addresses-already-there = 该地址已存在。
+
+# Settings › Composing › Signatures
+
+settings-signatures = 签名
+settings-signatures-by-address = 按地址设置签名
+settings-signature-gmail-own = Gmail 中有此地址的签名。可将其用作账户的默认签名。
+settings-signature-use-gmail = 使用 Gmail 的签名
+settings-signature-use-gmail-tip = 添加 Gmail 中此地址的签名
+settings-signature-account-default = 账户默认
+settings-signature-none = 无签名
+settings-signatures-no-account = 添加账户后即可为其设置签名。
+settings-signatures-account = 每个账户都有自己的签名，以及所有账户共享的签名。
+# A notice: { $n } is how many signatures an account can have.
+settings-signature-limit = 每个账户最多可有 { $n } 个签名。
+settings-signature-new = 新建签名
+# Beside the default signature, and its badge.
+settings-signature-default = 默认
+settings-signature-make-default = 设为默认
+settings-signature-none-detail-empty = 此账户的邮件没有签名。请通过“新建签名”创建一个。
+settings-signature-none-detail = 此账户的邮件开始时不带签名。需要时可在撰写窗口中选择一个。
+settings-signature-shared = 在所有账户中使用
+settings-signature-shared-detail = 所有账户使用同一签名。在此处所做的更改会显示在每个账户中。
+# Over the signature's name field (shown in capitals).
+settings-signature-name = 名称
+settings-signature-delete = 删除签名
+# The editor's three forms.
+settings-signature-text = 文本
+settings-signature-html = HTML
+settings-signature-preview = 预览
+settings-signature-text-hint = 格式与邮件相同：{ -mod }B、{ -mod }I、{ -mod }U，{ -mod }K 添加链接。
+settings-signature-html-hint = 存储时会移除脚本、表单和不安全的链接。
+settings-signature-preview-hint = 图片保存在这台{ -device }上。
+settings-signature-refresh-images = 刷新图片
+settings-signature-html-only = 此签名包含文本编辑器无法保留的 HTML。请以 HTML 编辑。
+settings-signature-edit-html = 以 HTML 编辑
+settings-signature-empty = 此签名为空。
+settings-signature-placeholder = 撰写你的签名…
+
+# The dialog before deleting a signature. { $name } is its name.
+settings-signature-delete-title = 要删除“{ $name }”吗？
+settings-signature-delete-shared = 此签名为共享签名，因此所有账户都会失去它。已发送的邮件和草稿中的签名保持不变。
+settings-signature-delete-detail = 新邮件将无法再使用它。已发送的邮件和草稿中的签名保持不变。
+settings-signature-delete-confirm = 删除
+
+# Settings › Shortcuts
+# { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
+# Mail or Outlook.
+
+settings-shortcuts-keys-like = 按键方案
+# Under "Keys like": how many shortcuts were changed from the preset's.
+settings-shortcuts-changed-from =
+    { $n ->
+        [1] 有一项与 { $preset } 的不同
+       *[other] 有 { $n } 项与 { $preset } 的不同
+    }
+# The dialog before putting every shortcut back.
+settings-shortcuts-reset-title = 要重置所有快捷键吗？
+settings-shortcuts-reset-confirm = 重置
+settings-shortcuts-reset-own =
+    { $n ->
+        [1] 你更改的那个快捷键将恢复为其原本的按键。
+       *[other] 你更改的 { $n } 个快捷键将恢复为其原本的按键。
+    }
+settings-shortcuts-reset-to =
+    { $n ->
+        [1] 你更改的那个快捷键将恢复为 { $preset } 的按键。
+       *[other] 你更改的 { $n } 个快捷键将恢复为 { $preset } 的按键。
+    }
+# The dialog before taking another preset's keys over keys changed by hand.
+settings-shortcuts-preset-title = 要使用 { $preset } 的快捷键吗？
+settings-shortcuts-preset-confirm = 使用 { $preset } 的
+settings-shortcuts-preset-detail =
+    { $n ->
+        [1] 你更改的那个快捷键也将改用 { $preset } 的按键。
+       *[other] 你更改的 { $n } 个快捷键也将改用 { $preset } 的按键。
+    }
+
+# Settings › Notifications
+
+settings-notify = 收到新邮件时通知我
+# Under a switch the system's settings keep from working.
+settings-notifications-blocked = 已在{ -notification-settings }中为 Nimbra 关闭。
+settings-notify-about = 通知范围
+settings-notify-inbox = 收件箱
+settings-notify-all-folders = 所有文件夹
+settings-notify-all-folders-detail = 也包括你自己的文件夹和标签。但从不包括垃圾邮件、废纸篓或已发送。
+settings-sound = 播放声音
+settings-sound-hear = 试听
+settings-notification-pictures = 显示发件人头像
+settings-badge = App 图标标记
+settings-badge-counts = 标记计数
+
+# Settings › Privacy & Security
+
+settings-mail-here = 这台{ -device }上的邮件
+settings-keep-mail = 在这台{ -device }上保留邮件的时长
+# How far back mail is kept.
+settings-keep-months =
+    { $n ->
+       *[other] { $n } 个月
+    }
+settings-keep-years =
+    { $n ->
+       *[other] { $n } 年
+    }
+settings-keep-everything = 全部
+settings-clear = 清除这台{ -device }上保存的邮件
+settings-clear-detail = 你的邮件仍保留在服务器上，需要时会重新下载。
+settings-clear-detail-contacts = 你的邮件仍保留在服务器上，需要时会重新下载。Nimbra 从 Apple 通讯录中保存的内容也会被删除，并且会关闭 Apple 通讯录。
+settings-clear-button = 清除
+# The Clear button once clicked, asking for a second click.
+settings-clear-armed = 再次点按以清除
+settings-usage-counts = 匿名使用计数
+settings-usage-counts-detail = 每次启动时发送一次计数，附带 App 和 { -os } 的版本：不含 ID、不含地址、不含任何有关你邮件的信息。这能让我们知道有多少人在使用 Nimbra。
+# What Nimbra does to keep mail private, under the settings.
+settings-fact-encrypted = 磁盘加密
+settings-fact-encrypted-detail =
+    { $os ->
+        [macos] 这台{ -device }上的邮件由一个仅保存在你的钥匙串中的密钥加密。
+        [windows] 这台{ -device }上的邮件由一个仅保存在 Windows 凭据管理器中的密钥加密。
+       *[linux] 这台{ -device }上的邮件由一个仅保存在你的登录密钥环中的密钥加密。
+    }
+settings-fact-sign-ins =
+    { $os ->
+        [macos] 登录信息保存在钥匙串中
+        [windows] 登录信息保存在凭据管理器中
+       *[linux] 登录信息保存在密钥环中
+    }
+settings-fact-sign-ins-detail = 密码和登录信息从不写入文件。
+settings-fact-scopes = 只取所需
+settings-fact-scopes-detail = Nimbra 只请求读取、整理和发送权限。永久删除时会单独请求一次。
+settings-fact-safe = 安全显示邮件
+settings-fact-safe-detail = 脚本从不运行，链接在你的浏览器中打开。远程图片可能会让发件人知道你已打开邮件，是否载入由你在“设置 › 阅读”中决定。
+settings-shortcuts-how = 点按快捷键以更改。按 Esc 取消。
+settings-shortcuts-search-clear = 清除
+settings-shortcuts-no-match = 没有匹配的快捷键
+# { $query } is what was typed in the search.
+settings-shortcuts-no-match-detail = 没有名为“{ $query }”的快捷键。请换个词试试。
+settings-shortcuts-reset-all = 重置所有快捷键
+# In a shortcut's field while its new key is typed.
+settings-shortcuts-type = 输入快捷键
+settings-shortcuts-no-key = 无按键
+# The tooltip of a shortcut's reset button (its own keys follow).
+settings-shortcuts-reset-one = 重置
+settings-shortcuts-replace = 替换
+# The actions that have a key typed: { $one } and { $two } are their names.
+settings-shortcuts-two = { $one }和{ $two }
+settings-shortcuts-more = { $one }、{ $two }和另外 { $n } 项
+# { $key } is the keys, { $names } the actions that have them.
+settings-shortcuts-take-back = 其按键（{ $key }）现在由“{ $names }”使用。要收回吗？
+settings-shortcuts-replace-question = { $key } 已由“{ $names }”使用。要替换吗？
+# A key typed for an action that needs a modifier.
+settings-shortcuts-needs-chord =
+    { $os ->
+        [macos] 此处请使用带 ⌘ 或 ⌃ 的按键，以免输入到你的邮件中。
+       *[other] 此处请使用带 Ctrl 的按键，以免输入到你的邮件中。
+    }
+# { $key } is the key typed, { $name } what it does already.
+settings-shortcuts-fixed = { $key } 用于“{ $name }”，无法更改。
+
+# Settings › About
+
+# { $version } is Nimbra's version ("1.2.0").
+settings-about-version = 版本 { $version }
+# { $status } is what the last check for a new version found.
+settings-about-version-status = 版本 { $version } · { $status }
+settings-about-restart = 重新启动以更新
+settings-about-update-now = 立即更新
+settings-about-updating = 正在更新…
+settings-about-check = 检查更新
+settings-about-checking = 正在检查…
+settings-about-website = 访问网站
+settings-about-privacy = 隐私
+settings-about-terms = 条款
+
+# Settings › Appearance › Profile Pictures: where sender pictures come from.
+settings-source-apple-detail = 你通讯录中联系人名片上的照片。在这台{ -device }上读取，从不发送到任何地方。
+settings-source-business = 企业标志
+settings-source-business-detail = 公司自己的标志，仅显示在经证实来自该公司的邮件上。
+settings-source-gravatar = Gravatar
+settings-source-gravatar-detail = 用户在 Gravatar 上设置的图片。Gravatar 会获得其地址的哈希值（可据此匹配到该地址）以及你的 IP 地址。
+settings-source-website = 网站图标
+settings-source-website-detail = 发件人公司网站的图标。该网站会看到你的 IP 地址。
+settings-source-google = Google 图标
+settings-source-google-detail = 与 Google 保存的图标相同，用于拒绝应用访问的网站。Google 会看到发件人的域名和你的 IP 地址。
+# A picture in a signature's preview not downloaded yet; { $alt } is its description.
+settings-signature-image = 图片
+settings-signature-image-alt = 图片：{ $alt }

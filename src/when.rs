@@ -103,6 +103,19 @@ fn chrono_locale() -> chrono::Locale {
         Language::PortuguesePortugal => chrono::Locale::pt_PT,
         Language::Albanian => chrono::Locale::sq_AL,
         Language::Italian => chrono::Locale::it_IT,
+        Language::Dutch => chrono::Locale::nl_NL,
+        Language::Danish => chrono::Locale::da_DK,
+        Language::Swedish => chrono::Locale::sv_SE,
+        Language::Norwegian => chrono::Locale::nb_NO,
+        Language::Polish => chrono::Locale::pl_PL,
+        Language::Czech => chrono::Locale::cs_CZ,
+        Language::Turkish => chrono::Locale::tr_TR,
+        Language::Russian => chrono::Locale::ru_RU,
+        Language::Ukrainian => chrono::Locale::uk_UA,
+        Language::Japanese => chrono::Locale::ja_JP,
+        Language::Korean => chrono::Locale::ko_KR,
+        Language::ChineseSimplified => chrono::Locale::zh_CN,
+        Language::ChineseTraditional => chrono::Locale::zh_TW,
     }
 }
 
