@@ -53,6 +53,7 @@ menu-message-star = Stjernemerk
 menu-message-snooze = Slumre…
 menu-message-move-to = Flytt til…
 menu-message-move-to-trash = Flytt til papirkurven
+menu-message-report-spam = Rapporter som søppelpost
 menu-message-undo = Angre
 
 # The system's Window menu: macOS adds its list of windows to it.

@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Stjernemarker
 shortcuts-action-snooze = Udsæt
 shortcuts-action-move-to = Flyt til
 shortcuts-action-trash = Flyt til papirkurv
+shortcuts-action-report-spam = Rapportér spam
 shortcuts-action-undo = Fortryd
 shortcuts-action-pick-thread = Vælg den åbne samtale
 shortcuts-action-pick-down = Vælg også den næste

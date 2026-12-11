@@ -1319,6 +1319,40 @@ impl Nimbra {
         self.remove_selected(mail::Change::Trash, cx);
     }
 
+    /// What Report spam (`!`) does in the open mailbox: Spam, or Not spam in Spam itself.
+    /// Nothing in Trash, in Scheduled (drafts), or in the demo, which has no server.
+    pub(super) fn spam_change(&self) -> Option<mail::Change> {
+        if self.is_demo() || self.in_scheduled() {
+            return None;
+        }
+        match self.mailbox.base() {
+            View::Spam => Some(mail::Change::NotSpam),
+            View::Trash | View::Drafts => None,
+            _ => Some(mail::Change::Spam),
+        }
+    }
+
+    /// Reports the open (or picked) threads as spam, or, in Spam, moves them back to the
+    /// inbox.
+    pub(super) fn report_spam(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.spam_change() {
+            self.remove_selected(change, cx);
+        }
+    }
+
+    /// What Report spam does to one thread by its own labels (a message window's, whose
+    /// thread may not be in the mailbox the list shows): Not spam for one in Spam.
+    pub(super) fn spam_change_of(&self, mail: &Mail) -> Option<mail::Change> {
+        let has = |label: &str| mail.labels.iter().any(|l| l == label);
+        if self.is_demo() || has("TRASH") || has("DRAFT") {
+            None
+        } else if has("SPAM") {
+            Some(mail::Change::NotSpam)
+        } else {
+            Some(mail::Change::Spam)
+        }
+    }
+
     /// Takes the open thread out of the list and applies `change` to it in Gmail.
     pub(super) fn remove_selected(&mut self, change: mail::Change, cx: &mut Context<Self>) {
         if self.in_scheduled() {

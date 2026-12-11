@@ -93,11 +93,12 @@ use app::{
     AboutNimbra, ActualSize, CheckForUpdates, Compose, Diagnostics, Dismiss, DockDrafts, DockInbox,
     DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow,
     MenuCommandPalette, MenuCompose, MenuForwardAsAttachment, MenuForwardMessage, MenuMarkDone,
-    MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuSearch, MenuShortcuts,
-    MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme,
-    MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit,
-    ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList,
-    ToggleTheme, UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuReportSpam, MenuSearch,
+    MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar,
+    MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print,
+    PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault,
+    TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance, UseLightAppearance,
+    UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -543,6 +544,10 @@ fn app_menus() -> Vec<gpui::Menu> {
                 MenuItem::action(with_key(t!("menu-message-snooze"), "snooze"), MenuSnooze),
                 MenuItem::action(with_key(t!("menu-message-move-to"), "move-to"), MenuMoveTo),
                 MenuItem::action(t!("menu-message-move-to-trash"), MenuTrash),
+                MenuItem::action(
+                    with_key(t!("menu-message-report-spam"), "report-spam"),
+                    MenuReportSpam,
+                ),
                 MenuItem::separator(),
                 MenuItem::action(with_key(t!("menu-message-undo"), "undo"), MenuUndo),
             ],

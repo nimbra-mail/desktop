@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = Speciale
 shortcuts-action-snooze = Posticipa
 shortcuts-action-move-to = Sposta in
 shortcuts-action-trash = Sposta nel Cestino
+shortcuts-action-report-spam = Segnala come spam
 shortcuts-action-undo = Annulla
 shortcuts-action-pick-thread = Seleziona la conversazione aperta
 shortcuts-action-pick-down = Seleziona anche la successiva

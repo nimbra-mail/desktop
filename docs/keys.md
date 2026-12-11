@@ -37,7 +37,8 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `S` | Star or unstar |
 | `U` | Mark the open thread as unread, or read again |
 | `⌫`, `⌦` or `⌘⌫` | Move to trash |
-| `Z` or `⌘Z` | Undo the last archive, move or trash (an Undo pill also appears for a few seconds) |
+| `!` | Report spam: moves the thread to Spam (Junk on Outlook and most mail servers) and opens the next one. In Spam, `!` moves it back to the inbox |
+| `Z` or `⌘Z` | Undo the last archive, move, trash or spam report (an Undo pill also appears for a few seconds) |
 | `⌘A` | Pick every thread in the list |
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |

@@ -53,6 +53,7 @@ menu-message-star = Vendos yll
 menu-message-snooze = Shtyj…
 menu-message-move-to = Zhvendos te…
 menu-message-move-to-trash = Zhvendos në kosh
+menu-message-report-spam = Raporto si spam
 menu-message-undo = Zhbëj
 
 # The system's Window menu: macOS adds its list of windows to it.

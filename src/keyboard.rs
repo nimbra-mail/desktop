@@ -581,7 +581,10 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 &[a("toggle-star"), w("/"), a("mark-unread")],
                 "keyboard-star",
             ),
-            (&[a("trash")], "keyboard-trash"),
+            (
+                &[a("trash"), w("/"), a("report-spam")],
+                "keyboard-trash-spam",
+            ),
             (&[a("undo")], "keyboard-undo"),
             (&[a("select-all")], "keyboard-select-all"),
             (

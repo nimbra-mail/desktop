@@ -53,6 +53,7 @@ menu-message-star = Označit hvězdičkou
 menu-message-snooze = Odložit…
 menu-message-move-to = Přesunout do…
 menu-message-move-to-trash = Přesunout do koše
+menu-message-report-spam = Nahlásit spam
 menu-message-undo = Zpět
 
 # The system's Window menu: macOS adds its list of windows to it.

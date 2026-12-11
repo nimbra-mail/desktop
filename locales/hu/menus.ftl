@@ -53,6 +53,7 @@ menu-message-star = Csillagozás
 menu-message-snooze = Halasztás…
 menu-message-move-to = Áthelyezés…
 menu-message-move-to-trash = Áthelyezés a Kukába
+menu-message-report-spam = Spam bejelentése
 menu-message-undo = Visszavonás
 
 # The system's Window menu: macOS adds its list of windows to it.

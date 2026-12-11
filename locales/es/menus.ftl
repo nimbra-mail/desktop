@@ -53,6 +53,7 @@ menu-message-star = Destacar
 menu-message-snooze = Posponer…
 menu-message-move-to = Mover a…
 menu-message-move-to-trash = Mover a la papelera
+menu-message-report-spam = Marcar como spam
 menu-message-undo = Deshacer
 
 # The system's Window menu: macOS adds its list of windows to it.

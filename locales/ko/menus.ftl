@@ -53,6 +53,7 @@ menu-message-star = 별표 표시
 menu-message-snooze = 다시 알림…
 menu-message-move-to = 이동…
 menu-message-move-to-trash = 휴지통으로 이동
+menu-message-report-spam = 스팸 신고
 menu-message-undo = 실행 취소
 
 # The system's Window menu: macOS adds its list of windows to it.

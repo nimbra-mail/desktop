@@ -31,6 +31,7 @@ shortcuts-action-toggle-star = スター
 shortcuts-action-snooze = スヌーズ
 shortcuts-action-move-to = 移動
 shortcuts-action-trash = ゴミ箱に入れる
+shortcuts-action-report-spam = 迷惑メールとして報告
 shortcuts-action-undo = 取り消す
 shortcuts-action-pick-thread = 開いている会話を選択
 shortcuts-action-pick-down = 下の会話も選択

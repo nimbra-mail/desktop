@@ -53,6 +53,7 @@ menu-message-star = Stea
 menu-message-snooze = Amână…
 menu-message-move-to = Mută în…
 menu-message-move-to-trash = Mută la coș
+menu-message-report-spam = Raportează ca spam
 menu-message-undo = Anulează
 
 # The system's Window menu: macOS adds its list of windows to it.
