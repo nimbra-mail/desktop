@@ -7149,11 +7149,7 @@ mod provider_tests {
     use crate::servers::{Security, Server, Servers};
 
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
-        let server = |host: &str| Server {
-            host: host.into(),
-            port: 993,
-            security: Security::Tls,
-        };
+        let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             id: "a".into(),
             email: "a@example.com".into(),

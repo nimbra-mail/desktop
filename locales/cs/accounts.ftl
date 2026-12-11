@@ -159,3 +159,17 @@ accounts-port-number = { $which ->
        *[outgoing] Odchozí port je číslo, například 993 nebo 465.
     }
 accounts-already-with-google = Tato adresa už v Nimbře je, s přihlášením přes Google.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] Certifikát příchozího serveru (IMAP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
+       *[outgoing] Certifikát odchozího serveru (SMTP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] Příchozí server (IMAP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
+       *[outgoing] Odchozí server (SMTP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = Použít { $name }
+# The button under accounts-certificate-local.
+accounts-certificate-trust = Důvěřovat tomuto certifikátu

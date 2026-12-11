@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] 送信ポートは993や465などの数字です。
     }
 accounts-already-with-google = そのアドレスはすでにGoogle経由でNimbraにあります。
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] 受信（IMAP）サーバーの証明書は別の名前 { $name } 用です。Nimbra はその名前を使い、証明書をいつもどおり確認します。
+       *[outgoing] 送信（SMTP）サーバーの証明書は別の名前 { $name } 用です。Nimbra はその名前を使い、証明書をいつもどおり確認します。
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] このコンピュータ上の受信（IMAP）サーバー（{ $host }）は、Proton Mail Bridge のように独自の証明書を使っています。そのようなプログラムを設定した場合にのみ信頼してください。SHA-256: { $fingerprint }
+       *[outgoing] このコンピュータ上の送信（SMTP）サーバー（{ $host }）は、Proton Mail Bridge のように独自の証明書を使っています。そのようなプログラムを設定した場合にのみ信頼してください。SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = { $name } を使う
+# The button under accounts-certificate-local.
+accounts-certificate-trust = この証明書を信頼

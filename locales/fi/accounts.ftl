@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] Lähtevän postin portti on numero, kuten 993 tai 465.
     }
 accounts-already-with-google = Osoite on jo Nimbrassa Google-kirjautumisella.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] Saapuvan postin (IMAP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
+       *[outgoing] Lähtevän postin (SMTP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] Tämän tietokoneen saapuvan postin (IMAP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
+       *[outgoing] Tämän tietokoneen lähtevän postin (SMTP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = Käytä nimeä { $name }
+# The button under accounts-certificate-local.
+accounts-certificate-trust = Luota tähän varmenteeseen

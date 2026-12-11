@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] Den utgående porten er et tall, for eksempel 993 eller 465.
     }
 accounts-already-with-google = Den adressen er allerede i Nimbra, med Google.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] Sertifikatet til den innkommende tjeneren (IMAP) gjelder et annet navn: { $name }. Nimbra kan bruke det navnet og sjekker sertifikatet som vanlig.
+       *[outgoing] Sertifikatet til den utgående tjeneren (SMTP) gjelder et annet navn: { $name }. Nimbra kan bruke det navnet og sjekker sertifikatet som vanlig.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] Den innkommende tjeneren (IMAP) på denne datamaskinen ({ $host }) har sitt eget sertifikat, slik Proton Mail Bridge har. Stol bare på det hvis du har satt opp et slikt program. SHA-256: { $fingerprint }
+       *[outgoing] Den utgående tjeneren (SMTP) på denne datamaskinen ({ $host }) har sitt eget sertifikat, slik Proton Mail Bridge har. Stol bare på det hvis du har satt opp et slikt program. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = Bruk { $name }
+# The button under accounts-certificate-local.
+accounts-certificate-trust = Stol på dette sertifikatet

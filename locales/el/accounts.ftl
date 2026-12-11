@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] Η θύρα εξερχομένων είναι αριθμός, όπως 993 ή 465.
     }
 accounts-already-with-google = Αυτή η διεύθυνση υπάρχει ήδη στο Nimbra, μέσω Google.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] Το πιστοποιητικό του διακομιστή εισερχομένων (IMAP) είναι για άλλο όνομα: { $name }. Το Nimbra μπορεί να χρησιμοποιήσει αυτό το όνομα και ελέγχει το πιστοποιητικό όπως πάντα.
+       *[outgoing] Το πιστοποιητικό του διακομιστή εξερχομένων (SMTP) είναι για άλλο όνομα: { $name }. Το Nimbra μπορεί να χρησιμοποιήσει αυτό το όνομα και ελέγχει το πιστοποιητικό όπως πάντα.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] Ο διακομιστής εισερχομένων (IMAP) σε αυτόν τον υπολογιστή ({ $host }) έχει δικό του πιστοποιητικό, όπως το Proton Mail Bridge. Εμπιστευτείτε το μόνο αν έχετε ρυθμίσει ένα τέτοιο πρόγραμμα. SHA-256: { $fingerprint }
+       *[outgoing] Ο διακομιστής εξερχομένων (SMTP) σε αυτόν τον υπολογιστή ({ $host }) έχει δικό του πιστοποιητικό, όπως το Proton Mail Bridge. Εμπιστευτείτε το μόνο αν έχετε ρυθμίσει ένα τέτοιο πρόγραμμα. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = Χρήση του { $name }
+# The button under accounts-certificate-local.
+accounts-certificate-trust = Εμπιστοσύνη σε αυτό το πιστοποιητικό

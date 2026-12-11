@@ -139,3 +139,17 @@ accounts-port-number = { $which ->
        *[outgoing] Giden bağlantı noktası 993 veya 465 gibi bir sayıdır.
     }
 accounts-already-with-google = Bu adres zaten Nimbra’da, Google ile.
+# The certificate a server showed is for another name: { $name } is a name it is for, that works. { $which } is "incoming" (IMAP) or "outgoing" (SMTP).
+accounts-certificate-other-name = { $which ->
+        [incoming] Gelen (IMAP) sunucusunun sertifikası başka bir ad için: { $name }. Nimbra bu adı kullanabilir ve sertifikayı her zamanki gibi denetler.
+       *[outgoing] Giden (SMTP) sunucusunun sertifikası başka bir ad için: { $name }. Nimbra bu adı kullanabilir ve sertifikayı her zamanki gibi denetler.
+    }
+# A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
+accounts-certificate-local = { $which ->
+        [incoming] Bu bilgisayardaki gelen (IMAP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge'de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
+       *[outgoing] Bu bilgisayardaki giden (SMTP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge'de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
+    }
+# The button under accounts-certificate-other-name.
+accounts-certificate-use-host = { $name } adını kullan
+# The button under accounts-certificate-local.
+accounts-certificate-trust = Bu sertifikaya güven
