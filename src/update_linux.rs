@@ -1,12 +1,14 @@
-//! Updates on Linux. The .deb adds Nimbra's signed APT repository (nimbra.me/apt), so the
-//! system installs new versions; Nimbra only asks it to. The check reads the same feed as the
+//! Updates on Linux. The .deb adds Nimbra's signed APT repository (nimbra.me/apt), and the
+//! .rpm its DNF repository (nimbra.me/rpm), so the system installs new versions; Nimbra only
+//! asks it to. The check reads the same feed as the
 //! Mac's for the newest version, and when there is one the window offers it. Asked to,
 //! PackageKit (what GNOME Software and KDE Discover use) refreshes the package lists and
 //! installs that version from the repository, only if its signature is trusted; the desktop
 //! asks for the administrator's password itself. The new Nimbra is then in /usr/bin, and a
 //! restart opens it. A version Software Updater installed meanwhile is offered the same way.
 //!
-//! Only the .deb's Nimbra updates (`bundle`): the tarball and other builds have no source.
+//! Only the .deb's and the .rpm's Nimbra update (`bundle`): the tarball, Arch's package
+//! (pacman updates it) and other builds are left to their own way.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -17,7 +19,7 @@ use zbus::zvariant::OwnedObjectPath;
 
 use super::{Progress, Reporter, Stage, newer, report};
 
-/// Where the .deb installs Nimbra.
+/// Where the .deb and the .rpm install Nimbra.
 const INSTALLED: &str = "/usr/bin/nimbra";
 
 /// PackageKit's names, flags and codes (pk-enum.h).
@@ -30,7 +32,7 @@ const ONLY_TRUSTED: u64 = 1 << 1;
 /// PK_EXIT_ENUM_SUCCESS.
 const EXIT_SUCCESS: u32 = 1;
 
-/// The installed Nimbra this process runs from: the .deb's only.
+/// The installed Nimbra this process runs from: the .deb's or the .rpm's only.
 pub fn bundle() -> Option<PathBuf> {
     let exe = running_from(&std::env::current_exe().ok()?);
     let exe = exe.canonicalize().ok()?;
@@ -52,10 +54,21 @@ pub fn staged() -> Option<String> {
     newer(&version, env!("CARGO_PKG_VERSION")).then_some(version)
 }
 
-/// The installed package's version, from dpkg.
+/// The installed package's version, from dpkg, or from rpm where there is no dpkg (Fedora,
+/// openSUSE). The .rpm's version is the release's alone (its release number is apart), as
+/// PackageKit names it.
 fn installed_version() -> Option<String> {
-    let output = Command::new("dpkg-query")
-        .args(["--show", "--showformat=${Version}", "nimbra"])
+    query(
+        "dpkg-query",
+        &["--show", "--showformat=${Version}", "nimbra"],
+    )
+    .or_else(|| query("rpm", &["--query", "--queryformat=%{VERSION}", "nimbra"]))
+}
+
+/// What `program` prints, trimmed, when it succeeds and prints something.
+fn query(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(program)
+        .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -159,10 +172,17 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
     Ok(())
 }
 
-/// Whether a PackageKit package id ("name;version;arch;data") is Nimbra at `version`.
+/// Whether a PackageKit package id ("name;version;arch;data") is Nimbra at `version`. An
+/// .rpm's id carries its release number too ("0.1.28-1").
 fn update_matches(id: &str, version: &str) -> bool {
     let mut parts = id.split(';');
-    parts.next() == Some("nimbra") && parts.next() == Some(version)
+    parts.next() == Some("nimbra")
+        && parts.next().is_some_and(|v| {
+            v == version
+                || v.strip_prefix(version)
+                    .and_then(|rest| rest.strip_prefix('-'))
+                    .is_some_and(|release| !release.is_empty())
+        })
 }
 
 /// Runs one PackageKit transaction to its end: `method` with `body`, each package it names
@@ -274,5 +294,13 @@ mod tests {
         assert!(!update_matches("nimbra;0.1.27;arm64;", "0.1.28"));
         assert!(!update_matches("nimbra-tools;0.1.28;arm64;", "0.1.28"));
         assert!(!update_matches("other;nimbra;0.1.28", "0.1.28"));
+    }
+
+    #[test]
+    fn an_rpm_update_names_its_release_too() {
+        assert!(update_matches("nimbra;0.1.28-1;x86_64;nimbra", "0.1.28"));
+        assert!(!update_matches("nimbra;0.1.28-;x86_64;nimbra", "0.1.28"));
+        assert!(!update_matches("nimbra;0.1.2-1;x86_64;nimbra", "0.1.28"));
+        assert!(!update_matches("nimbra;0.1.281-1;x86_64;nimbra", "0.1.28"));
     }
 }

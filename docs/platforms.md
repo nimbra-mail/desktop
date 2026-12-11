@@ -222,14 +222,22 @@ library the binary links resolves.
   openSUSE Tumbleweed, made with `rpmbuild` (apt's `rpm` package on the Ubuntu runner).
   rpmbuild reads its dependencies from the binary, as library names
   (`libwebkit2gtk-4.1.so.0()(64bit)`), which both distributions resolve to their own
-  packages; Vulkan and fontconfig, opened at run time, are named in the spec. It adds no
-  package source, so like the tarball it updates by hand.
+  packages; Vulkan and fontconfig, opened at run time, are named in the spec. It installs
+  Nimbra's DNF repository (`/etc/yum.repos.d/nimbra.repo`, and on openSUSE the same in
+  `/etc/zypp/repos.d`, written by its `%post` and removed with it) and the key
+  (`/usr/share/nimbra/nimbra.asc`, a copy of `linux/nimbra-archive-key.asc`), so dnf,
+  zypper and GNOME Software bring new versions. dnf imports the key from the repository's
+  `gpgkey=` the first time it updates from it; rpm can't import one while it installs a
+  package.
 
 On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
 `scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
 version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package names;
 `openssl-3`, as Arch's `openssl` is OpenSSL 4. The same file goes to the AUR as
-`nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts.
+`nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts. The
+same package, built by `scripts/arch-repo.sh`, is in Nimbra's pacman repository
+(`https://nimbra.me/arch/$arch`, x86_64 only), which people add once (the downloads page
+shows how); someone who installed with the PKGBUILD moves to it with `pacman -Syu`.
 
 `NIMBRA_BINARY=<path>` packs a binary already built and skips the build. Like the Mac and
 Windows releases, a release build carries the Google and Microsoft sign-in clients and the
@@ -250,7 +258,7 @@ What the packages install comes from `linux/`:
   `scripts/linux-icons.sh` from the app icon (`assets/AppIcon.icon`, through Icon Composer
   on a Mac). The PNGs are committed; run the script again when the icon changes.
 
-Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), so the system's updates bring new versions. In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version Software Updater installed meanwhile is offered as a restart too. The Linux workflow signs the index at each release (`scripts/apt-index.sh`, key in the `NIMBRA_APT_SIGNING_KEY` secret) and attaches it to the GitHub Release; the website serves it from the newest release and redirects package downloads there. The tarball has no updates.
+Linux has no in-app updater: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there. The tarball has no updates.
 
 On a release tag, the `publish` job in `.github/workflows/linux.yml` attaches both packages
 for both architectures to the GitHub Release and adds them to its `SHA256SUMS.txt`, after

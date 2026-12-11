@@ -4,11 +4,13 @@ name: Linux
 # by scripts/bundle-linux.sh into a .deb, an .rpm and a tarball (with install.sh, for
 # ~/.local), uploaded as nimbra-linux-<arch>. `check-rpm` installs the .rpm on Fedora.
 #
-# On a release tag (vX.Y.Z), the `publish` job also attaches the packages for both
-# architectures to that GitHub Release, adds them to its SHA256SUMS.txt, attaches Arch's
-# PKGBUILD (scripts/pkgbuild.sh) and the signed index of the APT repository
-# (scripts/apt-index.sh), which nimbra.me/apt serves from the newest release: the .deb adds
-# that source, so the system's updates bring new versions.
+# On a release tag (vX.Y.Z), the `publish` job signs the .rpm packages, attaches the packages
+# for both architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches
+# Arch's PKGBUILD (scripts/pkgbuild.sh) and three signed package sources, which the website
+# serves from the newest release: the APT repository's index (scripts/apt-index.sh,
+# nimbra.me/apt), the DNF repository's (scripts/rpm-repo.sh, nimbra.me/rpm) and the pacman
+# repository (scripts/arch-repo.sh, nimbra.me/arch). The .deb and the .rpm add their source,
+# so the system's updates bring new versions; on Arch, people add it once.
 # See docs/platforms.md.
 on:
   push:
@@ -160,6 +162,15 @@ jobs:
           pattern: nimbra-linux-*
           merge-multiple: true
           path: packages
+      # Signed before they are uploaded (and their checksums taken), so dnf and zypper check
+      # them; the DNF repository's index is uploaded last, below.
+      - name: Sign the .rpm packages and build the DNF repository index
+        env:
+          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/w" -w /w -e NIMBRA_APT_SIGNING_KEY fedora:latest bash -c \
+            'dnf install -y -q rpm-sign createrepo_c gnupg2 >/dev/null && desktop/scripts/rpm-repo.sh packages rpm'
       # scripts/release makes the release after pushing the tag: wait for it (up to 30 min).
       - name: Attach to the release
         env:
@@ -210,3 +221,22 @@ jobs:
           sudo apt-get install -y --no-install-recommends apt-utils
           desktop/scripts/apt-index.sh packages apt
           gh release upload "$TAG" apt/apt-* -R "$GITHUB_REPOSITORY" --clobber
+      # Likewise: the .rpm packages are uploaded, so the index that names them goes up.
+      - name: Attach the DNF repository index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" rpm/rpm-* -R "$GITHUB_REPOSITORY" --clobber
+      # The pacman repository: the package (built from the x86_64 tarball as the PKGBUILD
+      # makes it) and its signature, then the database that names them.
+      - name: Build, sign and attach the pacman repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/w" -w /w -e NIMBRA_APT_SIGNING_KEY archlinux:latest \
+            desktop/scripts/arch-repo.sh packages arch
+          gh release upload "$TAG" arch/nimbra-bin-* -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" arch/arch-* -R "$GITHUB_REPOSITORY" --clobber

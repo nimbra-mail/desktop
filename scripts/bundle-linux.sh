@@ -9,7 +9,8 @@
 # A release build carries the Google and Microsoft sign-in clients and the usage counts'
 # key, as the Mac one does (scripts/bundle-macos.sh): from the environment (CI passes the
 # repository secrets), or with NIMBRA_RELEASE=1 from ~/.config/nimbra/oauth.env. There is no
-# in-app updater on Linux: updates come with the package.
+# in-app updater on Linux: the .deb and the .rpm add Nimbra's package source, and the system
+# updates it.
 #
 # NIMBRA_BINARY=<path> packs that binary and skips the build. CARGO_TARGET_DIR is honoured.
 # Needs dpkg-deb for the .deb and rpmbuild for the .rpm (each is skipped without its tool).
@@ -48,7 +49,7 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
   done
   echo "Including the Google and Microsoft sign-in clients"
   # Release builds look for new versions in the website's manifest; the system installs
-  # them from the APT repository (src/update_linux.rs). Others never.
+  # them from the APT or DNF repository (src/update_linux.rs). Others never.
   export NIMBRA_UPDATE_FEED="${NIMBRA_UPDATE_FEED:-https://nimbra.me/releases/latest.json}"
 fi
 
@@ -192,8 +193,12 @@ dpkg-deb --build --root-owner-group -Zxz "$root" "$deb" >/dev/null
 echo "$deb"
 }
 
-# The .rpm: the same files in /usr, with no package source yet, so it updates by hand like
-# the tarball (src/update_linux.rs offers updates only to the .deb's Nimbra). rpmbuild reads
+# The .rpm: the same files in /usr, and Nimbra's package source (nimbra.me/rpm, served from
+# the GitHub releases by the website, its packages signed with the APT repository's key), so
+# dnf, zypper and GNOME Software bring new versions. dnf takes the key from the source's
+# gpgkey= the first time it updates from it: rpm cannot import a key while installing a
+# package (its database is locked). openSUSE reads its sources from /etc/zypp/repos.d, so
+# the package writes that one when zypper is there and leaves Fedora's alone. rpmbuild reads
 # the libraries the binary links from the binary itself (libwebkit2gtk-4.1.so.0()(64bit) and
 # so on), so the one package installs on Fedora and openSUSE alike, whatever each names its
 # packages. Vulkan and fontconfig are opened at run time, so they are named here.
@@ -201,7 +206,18 @@ pack_rpm() {
 local top="$scratch/rpmbuild" tree="$scratch/rpm"
 lay_out "$tree/usr"
 install -Dm644 LICENSE "$tree/usr/share/licenses/nimbra/LICENSE"
-mkdir -p "$top"
+install -Dm644 linux/nimbra-archive-key.asc "$tree/usr/share/nimbra/nimbra.asc"
+mkdir -p "$tree/etc/yum.repos.d" "$top"
+cat >"$tree/etc/yum.repos.d/nimbra.repo" <<'EOF'
+[nimbra]
+name=Nimbra
+baseurl=https://nimbra.me/rpm/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///usr/share/nimbra/nimbra.asc
+EOF
+chmod 644 "$tree/etc/yum.repos.d/nimbra.repo"
 cat >"$top/nimbra.spec" <<EOF
 Name: nimbra
 Version: $VERSION
@@ -225,8 +241,23 @@ Microsoft and any IMAP account, split inbox, snooze and reminders.
 %install
 cp -a "$tree/." "%{buildroot}/"
 
+# openSUSE: the same source for zypper, unless one is there already (left as the person
+# left it). Taken away with the package.
+%post
+if [ -d /etc/zypp/repos.d ] && [ ! -e /etc/zypp/repos.d/nimbra.repo ]; then
+  sed 's/^enabled=1\$/enabled=1\ntype=rpm-md\nautorefresh=1/' /etc/yum.repos.d/nimbra.repo \
+    >/etc/zypp/repos.d/nimbra.repo || :
+fi
+
+%postun
+if [ "\$1" = 0 ]; then
+  rm -f /etc/zypp/repos.d/nimbra.repo
+fi
+
 %files
 %license /usr/share/licenses/nimbra/LICENSE
+%config(noreplace) /etc/yum.repos.d/nimbra.repo
+/usr/share/nimbra/nimbra.asc
 /usr/bin/nimbra
 /usr/share/applications/$APP_ID.desktop
 /usr/share/metainfo/$APP_ID.metainfo.xml

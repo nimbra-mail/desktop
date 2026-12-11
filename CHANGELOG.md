@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### New
-- **Nimbra for Fedora, openSUSE and Arch.** Each release now has an .rpm for Fedora 40 or later and openSUSE Tumbleweed (`sudo dnf install ./nimbra-*.rpm`, or `zypper install` on openSUSE), and a PKGBUILD for Arch, Manjaro and EndeavourOS (`makepkg -si`). Both are for x86_64 and ARM. They don't update by themselves yet: install the next version the same way.
+- **Nimbra for Fedora, openSUSE and Arch.** Each release now has an .rpm for Fedora 40 or later and openSUSE Tumbleweed (`sudo dnf install ./nimbra-*.rpm`, or `zypper install` on openSUSE), and a PKGBUILD for Arch, Manjaro and EndeavourOS (`makepkg -si`). Both are for x86_64 and ARM. The .rpm adds Nimbra's repository, so updates arrive with the system's (dnf, zypper, GNOME Software). On Arch, add Nimbra's repository once, as the downloads page shows, and `pacman -Syu` brings new versions.
 
 ### Fixed
 - **No more Inbox zero flash on Unread.** Moving between mailboxes with Unread on showed "Inbox zero." for a moment while the mailbox was checked, though it had mail, all of it read. It now shows "Nothing unread" from the start.
