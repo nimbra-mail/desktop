@@ -201,6 +201,10 @@ sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
 Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
 Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
 
+The interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
+Under XWayland with neither, it is 1, as for GTK and Qt apps: XWayland gives each monitor's
+physical size, not the scale the desktop was set to (`patches/gpui.patch`).
+
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
 (`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
