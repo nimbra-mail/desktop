@@ -19,13 +19,14 @@ use gpui::{
 };
 
 use crate::app::{
-    AttachFiles, Back, Compose, Confirm, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
-    GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
-    Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, OpenInWindow, OpenSettings, OpenSnooze,
-    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, Print, PrintMessage, Reload, Reply,
-    ReplyAll, ReportSpam, SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar,
-    ToggleStar, ToggleTheme, Trash, Undo,
+    AttachFiles, Back, Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First,
+    FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled,
+    GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize,
+    MoveTo, Next, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
+    PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
+    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash,
+    Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -174,6 +175,10 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<ReportSpam>,
         ),
+        // No keys out of the box: Settings can give them some.
+        s("find-from", Reading, &[], M, boxed::<FindFromSender>),
+        s("find-with", Reading, &[], M, boxed::<FindWithSender>),
+        s("find-subject", Reading, &[], M, boxed::<FindSameSubject>),
         s(
             "undo",
             Organising,

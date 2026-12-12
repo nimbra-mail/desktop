@@ -32,6 +32,8 @@ pub(super) enum RowAction {
     DeleteForever,
     ReportSpam,
     OpenInGmail,
+    /// Searches for mail related to the thread (`finder::Related`).
+    Find(super::finder::Related),
 }
 
 impl RowAction {
@@ -48,7 +50,17 @@ impl RowAction {
             RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
+            RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
         }
+    }
+}
+
+/// The icon of a Find Related item, in the menu and the command palette.
+pub(super) fn related_icon(related: super::finder::Related) -> &'static str {
+    match related {
+        super::finder::Related::From => "search",
+        super::finder::Related::With => "users",
+        super::finder::Related::Subject => "file-text",
     }
 }
 
@@ -1748,10 +1760,45 @@ impl Nimbra {
                 if !many && !self.is_demo() && self.gmail_at(index) {
                     actions.push(RowAction::OpenInGmail);
                 }
+                // Outlook's Find Related, for one thread: what it would search is said.
+                let person = (!many)
+                    .then(|| {
+                        let mail = &self.mails[index];
+                        let own = self.own_addresses(self.account_of(mail));
+                        super::finder::related_person(&mail.row, &own).map(str::to_string)
+                    })
+                    .flatten();
+                if person.is_some() {
+                    actions.push(RowAction::Find(super::finder::Related::From));
+                    actions.push(RowAction::Find(super::finder::Related::With));
+                }
+                if !many
+                    && self
+                        .related_query_at(index, super::finder::Related::Subject)
+                        .is_some()
+                {
+                    actions.push(RowAction::Find(super::finder::Related::Subject));
+                }
                 let items = actions
                     .iter()
                     .map(|action| {
-                        let (name, label) = action.label();
+                        let (name, label) = match (action, &person) {
+                            (RowAction::Find(super::finder::Related::From), Some(address)) => (
+                                related_icon(super::finder::Related::From),
+                                t!(
+                                    "actions-menu-find-from",
+                                    address = super::finder::shown_address(address)
+                                ),
+                            ),
+                            (RowAction::Find(super::finder::Related::With), Some(address)) => (
+                                related_icon(super::finder::Related::With),
+                                t!(
+                                    "actions-menu-find-with",
+                                    address = super::finder::shown_address(address)
+                                ),
+                            ),
+                            _ => action.label(),
+                        };
                         (name, label, t.text2)
                     })
                     .collect();
@@ -2290,7 +2337,8 @@ impl Nimbra {
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
-            RowAction::OpenInGmail => {}
+            // Offered for one thread only.
+            RowAction::OpenInGmail | RowAction::Find(_) => {}
         }
     }
 
@@ -2331,6 +2379,7 @@ impl Nimbra {
                 }
             }
             RowAction::OpenInGmail => self.open_in_gmail_at(row, cx),
+            RowAction::Find(related) => self.find_related(row, related, cx),
         }
         cx.notify();
     }

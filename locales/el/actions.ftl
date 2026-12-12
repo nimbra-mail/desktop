@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Μετακίνηση στον Κάδο
 actions-menu-delete-forever = Οριστική διαγραφή
 actions-menu-report-spam = Αναφορά ως ανεπιθύμητου
 actions-menu-open-in-gmail = Άνοιγμα στο Gmail
+actions-menu-find-from = Μηνύματα από { $address }
+actions-menu-find-with = Όλα τα μηνύματα με { $address }
+actions-menu-find-subject = Μηνύματα με αυτό το θέμα
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Πρώτη φόρτωση του { $service }…

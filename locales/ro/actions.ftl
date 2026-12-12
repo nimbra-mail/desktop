@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Mută la coș
 actions-menu-delete-forever = Șterge definitiv
 actions-menu-report-spam = Raportează ca spam
 actions-menu-open-in-gmail = Deschide în Gmail
+actions-menu-find-from = E-mailuri de la { $address }
+actions-menu-find-with = Toate e-mailurile cu { $address }
+actions-menu-find-subject = E-mailuri cu acest subiect
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Se încarcă { $service } pentru prima dată…

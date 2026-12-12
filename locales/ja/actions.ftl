@@ -10,6 +10,9 @@ actions-menu-move-to-trash = ゴミ箱に入れる
 actions-menu-delete-forever = 完全に削除
 actions-menu-report-spam = 迷惑メールとして報告
 actions-menu-open-in-gmail = Gmailで開く
+actions-menu-find-from = { $address } からのメール
+actions-menu-find-with = { $address } とのすべてのメール
+actions-menu-find-subject = この件名のメール
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = { $service }を初めて読み込んでいます…

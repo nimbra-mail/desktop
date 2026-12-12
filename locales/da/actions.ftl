@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Flyt til papirkurv
 actions-menu-delete-forever = Slet permanent
 actions-menu-report-spam = Rapportér spam
 actions-menu-open-in-gmail = Åbn i Gmail
+actions-menu-find-from = Mail fra { $address }
+actions-menu-find-with = Al mail med { $address }
+actions-menu-find-subject = Mail med dette emne
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Indlæser { $service } for første gang…

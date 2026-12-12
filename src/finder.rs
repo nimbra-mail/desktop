@@ -392,15 +392,26 @@ pub(super) fn sample_found(mail: &Mail, query: &str) -> bool {
     let query = query.to_lowercase();
     let mut with = Vec::new();
     let mut text = Vec::new();
+    let mut subject = Vec::new();
+    let mut from = Vec::new();
     for word in query.split_whitespace() {
-        match with_address(word) {
-            Some(address) => with.push(address),
-            None => text.push(word),
+        if let Some(address) = with_address(word) {
+            with.push(address);
+        } else if let Some(word) = word.strip_prefix("subject:") {
+            subject.push(word.trim_matches('"'));
+        } else if let Some(word) = word.strip_prefix("from:") {
+            from.push(word.trim_matches('"'));
+        } else {
+            text.push(word);
         }
     }
     let text = text.join(" ");
     let exchanged = |address: &str| exchanged_with(mail).any(|a| a.eq_ignore_ascii_case(address));
+    let in_subject = mail.subject.to_lowercase();
+    let sender = format!("{} {}", mail.sender, mail.sender_address).to_lowercase();
     with.iter().all(|address| exchanged(address))
+        && subject.iter().all(|word| in_subject.contains(word))
+        && from.iter().all(|word| sender.contains(word))
         && [&mail.sender, &mail.subject, &mail.snippet]
             .iter()
             .any(|field| field.to_lowercase().contains(&text))
@@ -1087,6 +1098,21 @@ impl Nimbra {
     fn open_hit(&mut self, query: &str, mail: Option<Mail>, cx: &mut Context<Self>) {
         let mail = mail.filter(|_| self.finder_held.is_none());
         self.search_for(query, mail, cx);
+    }
+
+    /// Right-click › Mail from…, All mail with… or Mail with this subject, and their
+    /// commands: searches for what is related to the thread at `row` (`related_query`).
+    pub(super) fn find_related(&mut self, row: usize, related: Related, cx: &mut Context<Self>) {
+        if let Some(query) = self.related_query_at(row, related) {
+            self.search_for(&query, None, cx);
+        }
+    }
+
+    /// The search `related` makes for the thread at `row`, if it has what it needs.
+    pub(super) fn related_query_at(&self, row: usize, related: Related) -> Option<String> {
+        let mail = self.mails.get(row)?;
+        let own = self.own_addresses(self.account_of(mail));
+        related_query(related, &mail.row, &own)
     }
 
     /// Runs a search: the results list, opening `open` in it if given. `open` is shown at
@@ -1838,9 +1864,209 @@ pub(super) fn panel_brand(t: &Theme) -> gpui::Div {
         .child(serif("Nimbra", 18., t.text2))
 }
 
+/// What a thread's related mail is found by (Outlook's Find Related).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Related {
+    /// Mail the other person sent.
+    From,
+    /// Everything exchanged with them, both ways (`with:`).
+    With,
+    /// Mail whose subject has the same words, Re: and Fwd: aside.
+    Subject,
+}
+
+/// The person a thread's related mail is about: whoever sent its newest message, or when
+/// that was the user (`own`, their addresses), the first other person it went to.
+pub(super) fn related_person<'a>(row: &'a listing::Row, own: &[String]) -> Option<&'a str> {
+    let mine = |address: &str| own.iter().any(|o| o.eq_ignore_ascii_case(address));
+    let sender = row.sender_address.trim();
+    if !sender.is_empty() && !mine(sender) {
+        return Some(sender);
+    }
+    row.header
+        .to
+        .iter()
+        .chain(&row.header.cc)
+        .map(|person| person.address.trim())
+        .find(|address| !address.is_empty() && !mine(address))
+}
+
+/// The longest address a Find Related item shows whole, in characters.
+const SHOWN_ADDRESS: usize = 32;
+
+/// `address` as a menu item shows it: whole up to `SHOWN_ADDRESS` characters, else cut
+/// with "…", from the end of the name before "@" so the domain stays (and from the end of
+/// a domain that is too long by itself). The search always takes the whole address.
+pub(super) fn shown_address(address: &str) -> String {
+    let chars = address.chars().count();
+    if chars <= SHOWN_ADDRESS {
+        return address.to_string();
+    }
+    let cut =
+        |text: &str, keep: usize| -> String { text.chars().take(keep).collect::<String>() + "…" };
+    match address.rsplit_once('@') {
+        Some((name, domain)) if domain.chars().count() + 4 < SHOWN_ADDRESS => {
+            // At least a few characters of the name, then "…@" and the domain.
+            let keep = SHOWN_ADDRESS - 2 - domain.chars().count();
+            format!("{}@{domain}", cut(name, keep))
+        }
+        _ => cut(address, SHOWN_ADDRESS - 1),
+    }
+}
+
+/// The search for `related` (see `Related`), or `None` when the thread has no one else or
+/// no subject to go by.
+pub(super) fn related_query(
+    related: Related,
+    row: &listing::Row,
+    own: &[String],
+) -> Option<String> {
+    match related {
+        Related::From => related_person(row, own).map(|address| format!("from:{address}")),
+        Related::With => related_person(row, own).map(|address| format!("with:{address}")),
+        Related::Subject => {
+            // Each word as a `subject:` of its own: every provider takes those (IMAP and
+            // JMAP split a search at its spaces), and a reply's subject with words around
+            // the original's is still found.
+            let words: Vec<String> = topic(&row.subject)
+                .split_whitespace()
+                .map(|word| {
+                    word.chars()
+                        .filter(|c| *c != '"')
+                        .collect::<String>()
+                        .trim_matches(|c: char| !c.is_alphanumeric())
+                        .to_string()
+                })
+                .filter(|word| !word.is_empty())
+                .take(MAX_SUBJECT_WORDS)
+                .collect();
+            (!words.is_empty()).then(|| {
+                words
+                    .iter()
+                    .map(|word| format!("subject:{word}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+        }
+    }
+}
+
+/// The most words of a subject a subject search takes: enough to find the conversation,
+/// short of a search providers refuse.
+const MAX_SUBJECT_WORDS: usize = 8;
+
+/// A subject without the reply and forward marks before it, in the languages mail
+/// commonly has them ("Re:", "Fwd:", "AW:", "SV:", "RE[2]:", repeated).
+pub(super) fn topic(subject: &str) -> &str {
+    const MARKS: &[&str] = &[
+        "re", "fw", "fwd", "aw", "wg", "sv", "vs", "vb", "tr", "rv", "antw", "odp", "res", "enc",
+        "ynt", "ilt", "rif", "doorst",
+    ];
+    let mut rest = subject.trim();
+    loop {
+        let Some((head, tail)) = rest.split_once(':') else {
+            return rest;
+        };
+        // "RE[2]" and "Re(3)" count, as some clients number replies.
+        let mark = head
+            .trim()
+            .trim_end_matches(|c: char| c.is_ascii_digit() || "[]()".contains(c))
+            .to_ascii_lowercase();
+        if !MARKS.contains(&mark.as_str()) {
+            return rest;
+        }
+        rest = tail.trim_start();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn row_from(sender: &str, to: &[&str], subject: &str) -> listing::Row {
+        let mut row = listing::Row {
+            sender_address: sender.to_string(),
+            subject: subject.to_string(),
+            ..Default::default()
+        };
+        row.header.to = to
+            .iter()
+            .map(|address| mail::Person {
+                name: String::new(),
+                address: address.to_string(),
+            })
+            .collect();
+        row
+    }
+
+    #[test]
+    fn related_mail_is_found_by_the_sender() {
+        let row = row_from("ana@example.com", &["me@example.com"], "Lunch");
+        let own = ["me@example.com".to_string()];
+        assert_eq!(
+            related_query(Related::From, &row, &own).as_deref(),
+            Some("from:ana@example.com")
+        );
+        assert_eq!(
+            related_query(Related::With, &row, &own).as_deref(),
+            Some("with:ana@example.com")
+        );
+    }
+
+    #[test]
+    fn a_thread_the_user_wrote_last_is_about_whom_it_went_to() {
+        let row = row_from(
+            "Me@Example.com",
+            &["me@example.com", "bo@example.com"],
+            "Hi",
+        );
+        let own = ["me@example.com".to_string()];
+        assert_eq!(related_person(&row, &own), Some("bo@example.com"));
+        let alone = row_from("me@example.com", &["me@example.com"], "Note to self");
+        assert_eq!(related_query(Related::From, &alone, &own), None);
+    }
+
+    #[test]
+    fn a_long_address_is_cut_in_its_name_and_keeps_its_domain() {
+        assert_eq!(shown_address("ana@example.com"), "ana@example.com");
+        let long = "notifications+very-long-tracking-tag@github.com";
+        let shown = shown_address(long);
+        assert_eq!(shown, "notifications+very-l…@github.com");
+        assert_eq!(shown.chars().count(), SHOWN_ADDRESS);
+        let domain = "a@mail.an-extraordinarily-long-company-domain.example";
+        assert_eq!(shown_address(domain).chars().count(), SHOWN_ADDRESS);
+        assert!(shown_address(domain).ends_with('…'));
+    }
+
+    #[test]
+    fn sample_mail_is_found_by_subject_words() {
+        let mail = crate::data::inbox()
+            .into_iter()
+            .find(|m| m.subject.contains("launch"))
+            .unwrap();
+        let query = related_query(Related::Subject, &mail.row, &[]).unwrap();
+        assert!(sample_found(&mail, &query));
+        assert!(!sample_found(&mail, "subject:nowhere"));
+    }
+
+    #[test]
+    fn a_subject_search_leaves_out_reply_marks_and_takes_each_word() {
+        let row = row_from(
+            "ana@example.com",
+            &[],
+            "RE: Fwd: AW: Q4 launch plan, \"final\"",
+        );
+        assert_eq!(
+            related_query(Related::Subject, &row, &[]).as_deref(),
+            Some("subject:Q4 subject:launch subject:plan subject:final")
+        );
+        assert_eq!(topic("Re[2]: Plan: Q3/Q4"), "Plan: Q3/Q4");
+        assert_eq!(topic("Meeting: Tuesday"), "Meeting: Tuesday");
+        assert_eq!(
+            related_query(Related::Subject, &row_from("", &[], "Re: "), &[]),
+            None
+        );
+    }
 
     #[test]
     fn a_person_picked_is_searched_for_mail_from_to_or_copied_to_them() {

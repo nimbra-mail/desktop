@@ -70,6 +70,9 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("toggle-original", "eye", true),
     ("open-in-window", "detach", true),
     ("print", "printer", true),
+    ("find-from", "search", true),
+    ("find-with", "users", true),
+    ("find-subject", "file-text", true),
     ("compose", "draft", false),
     ("undo", "back", false),
     ("focus-search", "search", false),
@@ -299,6 +302,16 @@ impl Nimbra {
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
             .filter(|(id, _, _)| !(folders && *id == "label"))
+            // Only with someone or a subject to go by.
+            .filter(|(id, _, _)| {
+                let related = match *id {
+                    "find-from" => super::finder::Related::From,
+                    "find-with" => super::finder::Related::With,
+                    "find-subject" => super::finder::Related::Subject,
+                    _ => return true,
+                };
+                self.related_query_at(self.selected, related).is_some()
+            })
             .filter_map(|&(id, icon, conversation)| {
                 let (name, run) = match id {
                     "move-to" => (t!("palette-move-to"), PaletteRun::MoveMode),

@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Çöp kutusuna taşı
 actions-menu-delete-forever = Kalıcı olarak sil
 actions-menu-report-spam = Spam bildir
 actions-menu-open-in-gmail = Gmail’de aç
+actions-menu-find-from = { $address } adresinden gelen postalar
+actions-menu-find-with = { $address } ile tüm postalar
+actions-menu-find-subject = Bu konuya sahip postalar
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = { $service } ilk kez yükleniyor…

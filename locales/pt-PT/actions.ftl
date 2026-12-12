@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Mover para o lixo
 actions-menu-delete-forever = Eliminar definitivamente
 actions-menu-report-spam = Denunciar spam
 actions-menu-open-in-gmail = Abrir no Gmail
+actions-menu-find-from = Emails de { $address }
+actions-menu-find-with = Todos os emails com { $address }
+actions-menu-find-subject = Emails com este assunto
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = A carregar o { $service } pela primeira vez…
