@@ -2185,6 +2185,7 @@ impl Nimbra {
             failed: 0,
             first_error: None,
             listed: false,
+            carried: HashSet::new(),
         };
         cx.spawn(async move |this, cx| {
             let executor = cx.background_executor().clone();
@@ -2224,18 +2225,15 @@ impl Nimbra {
                     async move { (order, id, listing.await) }
                 })
                 .collect();
-            // A search shows what has come after a moment, and puts in the slower accounts'
-            // results as they come; any other mailbox waits for every account.
-            let mut answers = if view.base() == View::Search {
-                crate::checking::answered_within(
-                    &executor,
-                    &mut pending,
-                    crate::checking::SEARCH_GRACE,
-                )
-                .await
+            // What has come after a moment shows, and the slower accounts' rows go in as
+            // they come: one account slow to answer never holds up the others.
+            let grace = if view.base() == View::Search {
+                crate::checking::SEARCH_GRACE
             } else {
-                pending.by_ref().collect().await
+                crate::checking::EVERY_GRACE
             };
+            let mut answers =
+                crate::checking::answered_within(&executor, &mut pending, grace).await;
             loop {
                 // In the accounts' order, whatever order they answered in.
                 answers.sort_by_key(|(order, _, _)| *order);
@@ -2279,9 +2277,14 @@ impl Nimbra {
         if !listing.listed {
             self.every_reached.remove(&view);
         }
+        // The accounts in this answer, and those of them that answered with their rows.
+        let mut answering = HashSet::new();
+        let mut fresh = HashSet::new();
         for (id, result) in results {
             listing.answered += 1;
+            answering.insert(id.clone());
             if result.is_ok() {
+                fresh.insert(id.clone());
                 self.every_reached
                     .entry(view)
                     .or_default()
@@ -2383,11 +2386,36 @@ impl Nimbra {
             };
         }
         if !listing.listed {
+            let mut rows = rows;
+            if !done && view.base() != View::Search {
+                // Some accounts are still to answer: their rows from before stay on screen
+                // until they do, rather than leaving the list for a moment.
+                let waiting: Vec<Mail> = self
+                    .listed()
+                    .into_iter()
+                    .filter(|m| !answering.contains(self.account_of(m)))
+                    .collect();
+                listing.carried = waiting
+                    .iter()
+                    .map(|m| self.account_of(m).to_string())
+                    .collect();
+                crate::listing::insert_by_date(
+                    &mut rows,
+                    waiting,
+                    |m| self.thread_key(m),
+                    |m| m.timestamp_ms,
+                );
+            }
             self.install(rows, cx);
             listing.listed = true;
-        } else if !rows.is_empty() {
-            // Late rows: in at their dates, with what is on screen held where it is.
-            self.insert_late_rows(rows, cx);
+        } else {
+            // A carried account's rows from before give way to what it answered.
+            let replaced: HashSet<String> = listing.carried.intersection(&fresh).cloned().collect();
+            listing.carried.retain(|id| !replaced.contains(id));
+            if !rows.is_empty() || !replaced.is_empty() {
+                // Late rows: in at their dates, with what is on screen held where it is.
+                self.insert_late_rows(rows, &replaced, cx);
+            }
         }
         if done && listing.failed == 0 {
             self.checked.insert(self.record_for(view), listing.seen);
@@ -2412,13 +2440,25 @@ impl Nimbra {
         !done
     }
 
-    /// A slower account's rows, put in at their dates (`fetch_every`); the open thread, the
+    /// A slower account's rows, put in at their dates (`fetch_every`), in place of its rows
+    /// from before when it is one of `replaced`; the open thread, the
     /// picked ones and the undo history follow their threads, and the thread held in place
     /// (`list_anchor`) stays where it is on screen.
-    fn insert_late_rows(&mut self, rows: Vec<Mail>, cx: &mut Context<Self>) {
+    fn insert_late_rows(
+        &mut self,
+        rows: Vec<Mail>,
+        replaced: &HashSet<String>,
+        cx: &mut Context<Self>,
+    ) {
         let anchor = self.list_anchor();
         let mut list = self.listed();
-        crate::listing::insert_by_date(&mut list, rows, |m| self.thread_key(m), |m| m.timestamp_ms);
+        crate::listing::replace_late(
+            &mut list,
+            rows,
+            |m| replaced.contains(self.account_of(m)),
+            |m| self.thread_key(m),
+            |m| m.timestamp_ms,
+        );
         self.install(list, cx);
         if let Some(anchor) = anchor {
             self.hold_anchor(anchor);
@@ -3449,6 +3489,9 @@ struct EveryListing {
     first_error: Option<anyhow::Error>,
     /// Whether some of it is on screen.
     listed: bool,
+    /// The accounts whose rows from before stayed on screen when the first answers went
+    /// in, as they had not answered yet: replaced by what they answer, kept if they fail.
+    carried: HashSet<String>,
 }
 
 /// One account's part of every account's `view` from its kept mail: its change feed
