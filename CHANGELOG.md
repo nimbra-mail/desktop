@@ -6,6 +6,8 @@
 - **Nimbra runs on macOS 12 Monterey.** It used to need macOS 13. On macOS 12, Settings leaves out Open at login, which needs macOS 13.
 
 ### Fixed
+- **Microsoft 365 work accounts sign in on Windows.** After signing in in the browser, Nimbra said "saving the sign-in to the system keychain: … longer than platform limit of 2560 chars": a work account's sign-in is longer than Windows keeps in one place. It is now saved in parts. Thanks, [BE-Zizoo](https://github.com/BE-Zizoo), for the report.
+- **One error at a time when adding an account.** An error in the form also showed on the welcome screen behind it; it now shows only in the form. The text of an error under the welcome screen's choices reads from the left instead of centred.
 - **No line over the top when you reorder accounts.** Dragging the first account down showed the line above the next one at the top of the list, over its rounded corners. The row that moves to the top now has none, in Settings › Accounts and in the profile picture sources.
 
 ## [0.1.55] - 2026-12-12
