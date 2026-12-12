@@ -171,8 +171,11 @@ reading-long-message = Это письмо длинное, поэтому оно
 reading-show-whole-message = Показать письмо целиком
 reading-images-hidden = Внешние изображения скрыты для защиты вашей конфиденциальности.
 reading-load-images = Загрузить изображения
+reading-images-off = Изображения скрыты в режиме чтения.
+reading-show-images = Показать изображения
+reading-images-shown = Изображения показаны в режиме чтения.
+reading-hide-images = Скрыть изображения
 reading-images-always-from = Всегда от { $sender }
-reading-image = Изображение
 # An image that is not shown, with its description.
 reading-image-alt = Изображение: { $alt }
 reading-no-content = Нет содержимого

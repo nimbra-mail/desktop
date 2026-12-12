@@ -193,6 +193,8 @@ actions!(
         AttachFiles,
         SendLaterMenu,
         ToggleOriginal,
+        /// Turns images in the reader off, or on again (`Settings::reader_images`).
+        ToggleReaderImages,
         FocusSearch,
         HideWindow,
         Back,
@@ -1108,6 +1110,10 @@ pub struct Nimbra {
     /// Remote images allowed in the web view for the open thread. On by default; the
     /// strip above the message can block them.
     original_images: bool,
+    /// The conversation whose images the reader shows or hides against Settings
+    /// (`Settings::reader_images`), by its strip's button: by `original_thread`, and
+    /// whether they are shown.
+    reader_images_in: Option<(String, bool)>,
     /// The open thread's emails in their own formatting, one web view per open message.
     mail_views: crate::mail_views::MailViews,
     /// The hidden web view that print jobs are laid out in, always light.
@@ -1693,6 +1699,7 @@ impl Nimbra {
             menu_anchors: Default::default(),
             original: false,
             original_images: true,
+            reader_images_in: None,
             mail_views,
             html_shown: None,
             history_shown: HashSet::new(),
@@ -4071,6 +4078,9 @@ impl Nimbra {
                     this.find_related(this.selected, finder::Related::With, cx)
                 }
             }))
+            .on_action(
+                cx.listener(|this, _: &ToggleReaderImages, _, cx| this.toggle_reader_images(cx)),
+            )
             .on_action(cx.listener(|this, _: &FindSameSubject, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.find_related(this.selected, finder::Related::Subject, cx)

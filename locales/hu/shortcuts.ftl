@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Spam bejelentése
 shortcuts-action-find-from = A feladó leveleinek keresése
 shortcuts-action-find-with = Minden levél keresése a feladóval
 shortcuts-action-find-subject = Azonos tárgyú levelek keresése
+shortcuts-action-reader-images = Képek mutatása vagy elrejtése olvasónézetben
 shortcuts-action-undo = Visszavonás
 shortcuts-action-pick-thread = A megnyitott beszélgetés kijelölése
 shortcuts-action-pick-down = A következő kijelölése is

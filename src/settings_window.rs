@@ -3434,11 +3434,12 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (mark, original, images, dark_emails) = (
+        let (mark, original, images, dark_emails, reader_images) = (
             n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
             n.settings.dark_emails,
+            n.settings.reader_images,
         );
         let mark_label = t!("settings-mark-read");
         let mark_options = [
@@ -3489,6 +3490,18 @@ impl SettingsWindow {
                 |n| {
                     n.settings.load_images = !n.settings.load_images;
                     n.original_images = n.settings.load_images;
+                },
+            ),
+            self.toggle(
+                t,
+                "reader-images",
+                &t!("settings-reader-images"),
+                &t!("settings-reader-images-detail"),
+                reader_images,
+                cx,
+                |n| {
+                    n.settings.reader_images = !n.settings.reader_images;
+                    n.reader_images_in = None;
                 },
             ),
         ];

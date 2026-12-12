@@ -35,6 +35,7 @@ shortcuts-action-report-spam = 报告垃圾邮件
 shortcuts-action-find-from = 查找发件人的邮件
 shortcuts-action-find-with = 查找与发件人的所有邮件
 shortcuts-action-find-subject = 查找相同主题的邮件
+shortcuts-action-reader-images = 在阅读器视图中显示或隐藏图片
 shortcuts-action-undo = 撤销
 shortcuts-action-pick-thread = 选择打开的对话
 shortcuts-action-pick-down = 同时选择下一个

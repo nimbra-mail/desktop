@@ -214,6 +214,8 @@ settings-images-from-what = 即使关闭了图片，只要邮件证明确实来�
 settings-images-from-how = 要添加发件人或域名，请在其邮件中“载入图片”下方选择“始终载入”。
 settings-images-from-none = 暂无
 settings-images-from-remove = 移除
+settings-reader-images = 在阅读器视图中显示图片
+settings-reader-images-detail = 关闭后可专注阅读文字。仍可单独显示某封邮件的图片。
 settings-dark-emails = 在深色主题中调暗邮件
 settings-dark-emails-detail = 图片保留原有颜色。
 

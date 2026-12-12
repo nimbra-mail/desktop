@@ -215,6 +215,8 @@ settings-images-from-what = A távoli képeik akkor is betöltődnek, ha a képe
 settings-images-from-how = Feladó vagy domain hozzáadásához válassza a „Mindig ettől” lehetőséget a „Képek betöltése” alatt valamelyik levelükben.
 settings-images-from-none = Még senki
 settings-images-from-remove = Eltávolítás
+settings-reader-images = Képek mutatása olvasónézetben
+settings-reader-images-detail = Kapcsolja ki a zavartalan olvasáshoz. Egy levél képeit így is megjelenítheti.
 settings-dark-emails = E-mailek sötétítése sötét témában
 settings-dark-emails-detail = A képek megtartják a színeiket.
 

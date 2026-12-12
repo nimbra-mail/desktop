@@ -150,8 +150,11 @@ reading-long-message = このメッセージは長いため、残りは表示さ
 reading-show-whole-message = メッセージ全体を表示
 reading-images-hidden = プライバシー保護のため、リモート画像は非表示になっています。
 reading-load-images = 画像を読み込む
+reading-images-off = リーダー表示では画像が非表示になっています。
+reading-show-images = 画像を表示
+reading-images-shown = リーダー表示で画像を表示しています。
+reading-hide-images = 画像を非表示
 reading-images-always-from = { $sender } は常に読み込む
-reading-image = 画像
 # An image that is not shown, with its description.
 reading-image-alt = 画像：{ $alt }
 reading-no-content = 内容なし

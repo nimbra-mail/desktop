@@ -214,6 +214,8 @@ settings-images-from-what = 画像をオフにしていても、メールが本�
 settings-images-from-how = 送信者やドメインを追加するには、そのメールの「画像を読み込む」の下にある「常に読み込む」を選びます。
 settings-images-from-none = まだいません
 settings-images-from-remove = 削除
+settings-reader-images = リーダー表示で画像を表示
+settings-reader-images-detail = オフにすると文章に集中して読めます。画像はメールごとに表示できます。
 settings-dark-emails = ダークテーマでメールを暗くする
 settings-dark-emails-detail = 写真の色はそのままです。
 

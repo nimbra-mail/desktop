@@ -225,6 +225,8 @@ settings-images-from-what = Jejich vzdálené obrázky se načtou i při vypnut�
 settings-images-from-how = Odesílatele nebo doménu přidáte volbou „Vždy od“ pod „Načíst obrázky“ v některé z jejich zpráv.
 settings-images-from-none = Zatím nikdo
 settings-images-from-remove = Odebrat
+settings-reader-images = Zobrazit obrázky v zobrazení čtečky
+settings-reader-images-detail = Vypni pro nerušené čtení. E-mail s obrázky je i tak může zobrazit.
 settings-dark-emails = Ztmavit e-maily v tmavém motivu
 settings-dark-emails-detail = Obrázky si zachovají barvy.
 

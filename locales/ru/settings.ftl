@@ -217,6 +217,8 @@ settings-images-from-what = Их внешние изображения загр�
 settings-images-from-how = Чтобы добавить отправителя или домен, выберите «Всегда от» под «Загрузить изображения» в одном из их писем.
 settings-images-from-none = Пока никого
 settings-images-from-remove = Удалить
+settings-reader-images = Показывать изображения в режиме чтения
+settings-reader-images-detail = Отключите, чтобы ничто не отвлекало от текста. Изображения письма всё равно можно показать.
 settings-dark-emails = Затемнять письма в тёмной теме
 settings-dark-emails-detail = Картинки сохраняют свои цвета.
 

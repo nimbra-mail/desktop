@@ -400,14 +400,73 @@ pub(super) fn images_hidden(
     always: Option<Always>,
     cx: &App,
 ) -> Div {
-    let says = t!("reading-images-hidden");
+    image_strip(
+        t,
+        id,
+        &t!("reading-images-hidden"),
+        &t!("reading-load-images"),
+        load,
+        always,
+        cx,
+    )
+}
+
+/// The strip over an email in the reader whose images are left out, for plain reading
+/// (`Settings::reader_images` off, or its Hide images), with the button that shows its
+/// conversation's.
+fn images_off(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    show: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
+    image_strip(
+        t,
+        id,
+        &t!("reading-images-off"),
+        &t!("reading-show-images"),
+        show,
+        None,
+        cx,
+    )
+}
+
+/// The strip over an email in the reader whose images are shown, with the button that
+/// hides its conversation's.
+fn images_on(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    hide: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
+    image_strip(
+        t,
+        id,
+        &t!("reading-images-shown"),
+        &t!("reading-hide-images"),
+        hide,
+        None,
+        cx,
+    )
+}
+
+/// A strip over an email's images: `says`, and the button `label` that does `press`.
+fn image_strip(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    says: &str,
+    label: &str,
+    press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    always: Option<Always>,
+    cx: &App,
+) -> Div {
     let id: gpui::ElementId = id.into();
     let key = format!("{id:?}");
     // Cut to fit with "…" by the room it had when last drawn: GPUI's own truncation
     // measures the text before the row has its width, and crops it instead (as the
     // sidebar's account rows find, `fit`).
     let room = STRIP_ROOM.with(|rooms| rooms.borrow().get(&key).copied());
-    let shown = room.map_or_else(|| says.to_string(), |room| fit(&says, room, cx));
+    let shown = room.map_or_else(|| says.to_string(), |room| fit(says, room, cx));
     let strip = div()
         .min_w(dp(0.))
         .flex()
@@ -450,11 +509,11 @@ pub(super) fn images_hidden(
                 ),
         )
         .child(
-            button(t, ButtonKind::Secondary, &t!("reading-load-images"), None)
+            button(t, ButtonKind::Secondary, label, None)
                 .id(id.clone())
                 .flex_none()
                 .press_soft()
-                .on_click(load),
+                .on_click(press),
         );
     let framed = card(t).min_w(dp(0.)).flex().flex_col();
     let Some(always) = always else {
@@ -529,6 +588,13 @@ pub(super) fn first_held(m: &Mail, trusted: impl Fn(&Header) -> bool) -> Option<
         .chain(m.earlier.iter().map(|e| (&e.header, &e.blocks[..])))
         .find(|(header, blocks)| !rich::image_sources(blocks).is_empty() && !trusted(header))
         .map(|(header, _)| header)
+}
+
+/// Whether any of a thread's messages has images (its reader's blocks say).
+pub(super) fn has_images(m: &Mail) -> bool {
+    std::iter::once(&m.body[..])
+        .chain(m.earlier.iter().map(|e| &e.blocks[..]))
+        .any(|blocks| !rich::image_sources(blocks).is_empty())
 }
 
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
@@ -729,7 +795,7 @@ impl Nimbra {
 
     /// The open thread's key among the web views: its account and id, not its row (new
     /// mail would load the emails again, undoing Block images).
-    fn original_thread(&self, mail: &Mail) -> String {
+    pub(super) fn original_thread(&self, mail: &Mail) -> String {
         let (thread, account) = self.thread_key(mail);
         format!("{account}:{thread}")
     }
@@ -916,7 +982,9 @@ impl Nimbra {
                     _ => None,
                 })
                 .peekable();
-            remote.peek().is_some() && remote.all(|src| self.images.contains_key(src))
+            self.reader_images_shown(&self.original_thread(mail))
+                && remote.peek().is_some()
+                && remote.all(|src| self.images.contains_key(src))
         };
         self.print_job += 1;
         let job = self.print_job;
@@ -1313,9 +1381,49 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Images in the reader off, or on again (`Settings::reader_images`), kept. Turning
+    /// them off forgets a conversation shown with them, so it is left plain too.
+    pub(super) fn toggle_reader_images(&mut self, cx: &mut Context<Self>) {
+        self.settings.reader_images = !self.settings.reader_images;
+        self.reader_images_in = None;
+        self.save_settings(cx);
+        cx.notify();
+    }
+
+    /// Shows `thread`'s images in the reader if they are hidden, or hides them: for that
+    /// conversation only. Back to Settings' way, nothing is kept.
+    pub(super) fn flip_reader_images(&mut self, thread: String, cx: &mut Context<Self>) {
+        let show = !self.reader_images_shown(&thread);
+        self.reader_images_in = (show != self.settings.reader_images).then_some((thread, show));
+        cx.notify();
+    }
+
+    /// ⋯ Hide images or Show images: the open conversation's, in the reader.
+    pub(super) fn flip_open_images(&mut self, cx: &mut Context<Self>) {
+        if let Some(mail) = self.mails.get(self.selected) {
+            let thread = self.original_thread(mail);
+            self.flip_reader_images(thread, cx);
+        }
+    }
+
+    /// Whether the reader shows `thread`'s images: as its strip or ⋯ menu last chose, else
+    /// as Settings says.
+    pub(super) fn reader_images_shown(&self, thread: &str) -> bool {
+        match &self.reader_images_in {
+            Some((chosen, shown)) if chosen == thread => *shown,
+            _ => self.settings.reader_images,
+        }
+    }
+
     /// Fetches the remote images of a message after the user asked for them.
     fn load_images(&mut self, sources: Vec<String>, cx: &mut Context<Self>) {
-        for url in sources.into_iter().take(16) {
+        // At most 16 more each time: a message drawn again asks for the next ones.
+        let new: Vec<String> = sources
+            .into_iter()
+            .filter(|url| !self.image_requests.contains(url))
+            .take(16)
+            .collect();
+        for url in new {
             if !self.image_requests.insert(url.clone()) {
                 continue;
             }
@@ -1363,8 +1471,12 @@ impl Nimbra {
     /// One message drawn natively from its blocks. `base` keeps element ids unique when
     /// several messages are on screen.
     /// A message's text, selectable where it is drawn (`selectable`).
-    /// `header` is its message's: a sender whose images always load has them fetched
-    /// without the button (`sender_trusted`).
+    /// `header` is its message's. Remote images load as in the message's own formatting:
+    /// by themselves when Settings loads them (`load_images`) or the sender's always do
+    /// (`sender_trusted`), otherwise with the button. With images left out of the reader
+    /// (`Settings::reader_images` off), none is fetched or drawn, and a strip offers its
+    /// conversation's (`thread`, as `original_thread` names it): asking for them is asking
+    /// for them to load as well.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn message_body(
         &self,
@@ -1374,12 +1486,19 @@ impl Nimbra {
         selectable: &super::selection::Selectable,
         account: &str,
         header: &Header,
+        thread: &str,
         cx: &mut Context<Self>,
     ) -> Div {
         let sources = rich::image_sources(blocks);
-        let mut pending = sources.iter().any(|src| !self.image_requests.contains(src));
+        let shown = self.reader_images_shown(thread);
+        let asked = shown && !self.settings.reader_images;
+        let mut pending = shown && sources.iter().any(|src| !self.image_requests.contains(src));
         let drafts = self.in_drafts();
-        if pending && sender_trusted(&self.settings.images_from, header, drafts) {
+        if pending
+            && (self.settings.load_images
+                || asked
+                || sender_trusted(&self.settings.images_from, header, drafts))
+        {
             // Fetched as the button would, once this frame is drawn (drawing cannot).
             let sources = sources.clone();
             cx.spawn(async move |this, cx| {
@@ -1392,6 +1511,11 @@ impl Nimbra {
         let always = pending
             .then(|| self.always_from(header, drafts, cx))
             .flatten();
+        // A strip only where the images are not as usual: hidden (by Settings or ⋯ Hide
+        // images), or shown against Settings, with the way back. Never with the privacy
+        // strip, which comes first and is the only one.
+        let switch =
+            !sources.is_empty() && !pending && (!shown || shown != self.settings.reader_images);
         div()
             .flex()
             .flex_col()
@@ -1399,6 +1523,17 @@ impl Nimbra {
             .text_size(dp(self.settings.reader_text.metrics().0))
             .line_height(dp(self.settings.reader_text.metrics().1))
             .text_color(t.text2)
+            .when(switch, |d| {
+                let thread = thread.to_string();
+                // The other way for this conversation; back to Settings' way, nothing kept.
+                let flip =
+                    cx.listener(move |this, _, _, cx| this.flip_reader_images(thread.clone(), cx));
+                d.child(if shown {
+                    images_on(t, ("hide-images", base), flip, cx)
+                } else {
+                    images_off(t, ("show-images", base), flip, cx)
+                })
+            })
             .when(pending, |d| {
                 d.child(images_hidden(
                     t,
@@ -1409,10 +1544,9 @@ impl Nimbra {
                 ))
             })
             .children(
-                blocks
-                    .iter()
-                    .enumerate()
-                    .map(|(i, block)| self.block(t, block, base + i, selectable, account, cx)),
+                blocks.iter().enumerate().map(|(i, block)| {
+                    self.block(t, block, base + i, selectable, account, shown, cx)
+                }),
             )
     }
 
@@ -1496,6 +1630,8 @@ impl Nimbra {
         (at == place).then_some(link.as_str())
     }
 
+    /// One block of a message. `images`: whether its images may be drawn (`message_body`).
+    #[allow(clippy::too_many_arguments)]
     fn block(
         &self,
         t: &Theme,
@@ -1503,6 +1639,7 @@ impl Nimbra {
         id: usize,
         selectable: &super::selection::Selectable,
         account: &str,
+        images: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let text = |color: Hsla| {
@@ -1622,10 +1759,13 @@ impl Nimbra {
                 .line_height(dp(20.))
                 .child(text(t.text)),
             Kind::Rule => div().h(dp(1.)).my(dp(6.)).bg(t.border),
-            Kind::Image { src, alt } => match self.images.get(src) {
+            Kind::Image { src, alt } => match self.images.get(src).filter(|_| images) {
                 Some(image) => {
                     div().child(gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.)))
                 }
+                // Not loaded (held back, on its way or failed): nothing, unless it has
+                // words of its own. The strip above says the images are held back.
+                None if alt.trim().is_empty() => div(),
                 // A long description wraps in the column, under itself, beside the icon
                 // (set on its first line).
                 None => div()
@@ -1641,11 +1781,12 @@ impl Nimbra {
                             .mt(dp(1.5))
                             .child(icon("image", 15., t.text3)),
                     )
-                    .child(div().flex_1().min_w(dp(0.)).child(if alt.is_empty() {
-                        t!("reading-image")
-                    } else {
-                        t!("reading-image-alt", alt = alt)
-                    })),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .child(t!("reading-image-alt", alt = alt)),
+                    ),
             },
         };
         // Quoted text gets a bar on the left, one step per nesting level.
@@ -4159,10 +4300,20 @@ impl Nimbra {
                         cx.notify();
                     })
                 });
+                let thread = self.original_thread(m);
                 let mut body = |blocks, base| {
                     let account = self.account_of(m);
-                    self.message_body(t, blocks, base, conv.selectable, account, header, cx)
-                        .pl(dp(40.))
+                    self.message_body(
+                        t,
+                        blocks,
+                        base,
+                        conv.selectable,
+                        account,
+                        header,
+                        &thread,
+                        cx,
+                    )
+                    .pl(dp(40.))
                 };
                 if let (Some(start), Some(show_whole)) = (start, show_whole) {
                     return body(&start, index * BLOCK_IDS).child(clipped_note(

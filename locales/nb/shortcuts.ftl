@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Rapporter som søppelpost
 shortcuts-action-find-from = Finn e-post fra avsenderen
 shortcuts-action-find-with = Finn all e-post med avsenderen
 shortcuts-action-find-subject = Finn e-post med samme emne
+shortcuts-action-reader-images = Vis eller skjul bilder i lesevisning
 shortcuts-action-undo = Angre
 shortcuts-action-pick-thread = Velg den åpne samtalen
 shortcuts-action-pick-down = Velg også den neste

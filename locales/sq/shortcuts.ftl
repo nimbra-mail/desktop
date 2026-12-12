@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Raporto si spam
 shortcuts-action-find-from = Gjej postën nga dërguesi
 shortcuts-action-find-with = Gjej gjithë postën me dërguesin
 shortcuts-action-find-subject = Gjej postën me të njëjtin subjekt
+shortcuts-action-reader-images = Shfaq ose fshih imazhet në pamjen e leximit
 shortcuts-action-undo = Zhbëj
 shortcuts-action-pick-thread = Zgjidh bisedën e hapur
 shortcuts-action-pick-down = Zgjidh edhe tjetrën

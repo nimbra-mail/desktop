@@ -150,8 +150,11 @@ reading-long-message = 此郵件很長，因此未顯示其餘部分。
 reading-show-whole-message = 顯示整封郵件
 reading-images-hidden = 已隱藏遠端圖片以保護你的隱私。
 reading-load-images = 載入圖片
+reading-images-off = 閱讀器檢視中的圖片已隱藏。
+reading-show-images = 顯示圖片
+reading-images-shown = 閱讀器檢視中的圖片已顯示。
+reading-hide-images = 隱藏圖片
 reading-images-always-from = 一律載入 { $sender }
-reading-image = 圖片
 # An image that is not shown, with its description.
 reading-image-alt = 圖片：{ $alt }
 reading-no-content = 沒有內容

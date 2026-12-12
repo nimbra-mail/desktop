@@ -218,6 +218,8 @@ settings-images-from-what = Imazhet e tyre në distancë ngarkohen edhe kur imaz
 settings-images-from-how = Për të shtuar një dërgues ose një domen, zgjidhni “Gjithmonë nga” poshtë “Ngarko imazhet” në një nga email-et e tyre.
 settings-images-from-none = Askush ende
 settings-images-from-remove = Hiqe
+settings-reader-images = Shfaq imazhet në pamjen e leximit
+settings-reader-images-detail = Çaktivizojeni për lexim pa shpërqendrime. Imazhet e një mesazhi mund të shfaqen përsëri.
 settings-dark-emails = Errëso mesazhet në temën e errët
 settings-dark-emails-detail = Fotot i mbajnë ngjyrat e tyre.
 

@@ -215,6 +215,8 @@ settings-images-from-what = Ihre externen Bilder werden auch bei ausgeschalteten
 settings-images-from-how = Um einen Absender oder eine Domain hinzuzufügen, wähle in einer ihrer E-Mails „Immer von“ unter „Bilder laden“.
 settings-images-from-none = Noch niemand
 settings-images-from-remove = Entfernen
+settings-reader-images = Bilder in der Leseansicht zeigen
+settings-reader-images-detail = Schalte das aus, um ungestört zu lesen. Die Bilder einer E-Mail lassen sich trotzdem einblenden.
 settings-dark-emails = E-Mails im dunklen Design abdunkeln
 settings-dark-emails-detail = Bilder behalten ihre Farben.
 

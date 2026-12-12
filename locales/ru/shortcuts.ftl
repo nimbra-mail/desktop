@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Сообщить о спаме
 shortcuts-action-find-from = Найти письма отправителя
 shortcuts-action-find-with = Найти всю переписку с отправителем
 shortcuts-action-find-subject = Найти письма с той же темой
+shortcuts-action-reader-images = Показать или скрыть изображения в режиме чтения
 shortcuts-action-undo = Отменить
 shortcuts-action-pick-thread = Выбрать открытую цепочку
 shortcuts-action-pick-down = Выбрать также следующую

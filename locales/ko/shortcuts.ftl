@@ -35,6 +35,7 @@ shortcuts-action-report-spam = 스팸 신고
 shortcuts-action-find-from = 보낸 사람의 메일 찾기
 shortcuts-action-find-with = 보낸 사람과 주고받은 모든 메일 찾기
 shortcuts-action-find-subject = 같은 제목의 메일 찾기
+shortcuts-action-reader-images = 읽기 도우미에서 이미지 보기 또는 숨기기
 shortcuts-action-undo = 실행 취소
 shortcuts-action-pick-thread = 열린 대화 선택
 shortcuts-action-pick-down = 아래 대화도 선택

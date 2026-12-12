@@ -157,8 +157,11 @@ reading-long-message = Αυτό το μήνυμα είναι μεγάλο, οπ�
 reading-show-whole-message = Εμφάνιση ολόκληρου του μηνύματος
 reading-images-hidden = Οι απομακρυσμένες εικόνες αποκρύπτονται για την προστασία του απορρήτου σας.
 reading-load-images = Φόρτωση εικόνων
+reading-images-off = Οι εικόνες αποκρύπτονται στην προβολή ανάγνωσης.
+reading-show-images = Εμφάνιση εικόνων
+reading-images-shown = Οι εικόνες εμφανίζονται στην προβολή ανάγνωσης.
+reading-hide-images = Απόκρυψη εικόνων
 reading-images-always-from = Πάντα από { $sender }
-reading-image = Εικόνα
 # An image that is not shown, with its description.
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο

@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Denunciar spam
 shortcuts-action-find-from = Encontrar e-mails do remetente
 shortcuts-action-find-with = Encontrar todos os e-mails com o remetente
 shortcuts-action-find-subject = Encontrar e-mails com o mesmo assunto
+shortcuts-action-reader-images = Mostrar ou ocultar imagens no modo leitura
 shortcuts-action-undo = Desfazer
 shortcuts-action-pick-thread = Selecionar a conversa aberta
 shortcuts-action-pick-down = Selecionar também a de baixo

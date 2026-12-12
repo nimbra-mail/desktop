@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Signaler comme spam
 shortcuts-action-find-from = Trouver les courriels de l’expéditeur
 shortcuts-action-find-with = Trouver tous les courriels avec l’expéditeur
 shortcuts-action-find-subject = Trouver les courriels avec le même objet
+shortcuts-action-reader-images = Afficher ou masquer les images en mode lecture
 shortcuts-action-undo = Annuler
 shortcuts-action-pick-thread = Sélectionner la conversation ouverte
 shortcuts-action-pick-down = Sélectionner aussi la suivante

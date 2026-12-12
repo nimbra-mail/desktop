@@ -215,6 +215,8 @@ settings-images-from-what = Resimler kapalı olsa bile, e-posta onlardan geldiğ
 settings-images-from-how = Gönderen veya alan adı eklemek için e-postalarından birinde “Resimleri yükle” altındaki “Her zaman” seçeneğini seçin.
 settings-images-from-none = Henüz kimse yok
 settings-images-from-remove = Kaldır
+settings-reader-images = Okuyucu görünümünde resimleri göster
+settings-reader-images-detail = Sade okuma için kapatın. Bir e-postanın resimlerini yine de gösterebilirsiniz.
 settings-dark-emails = Koyu temada e-postaları koyulaştır
 settings-dark-emails-detail = Resimler renklerini korur.
 
