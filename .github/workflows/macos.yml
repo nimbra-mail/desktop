@@ -158,10 +158,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # The Windows and Linux workflows' publish jobs edit the same SHA256SUMS.txt.
-    concurrency:
-      group: release-checksums-${{ github.ref }}
-      cancel-in-progress: false
+    # Not in the Windows and Linux publish jobs' queue (release-checksums): they start only
+    # once this job has made the release, so on a first run they never meet it, and in a
+    # queue with both of theirs it would be cancelled (GitHub keeps one job waiting).
     steps:
       - uses: actions/checkout@v5
         with:

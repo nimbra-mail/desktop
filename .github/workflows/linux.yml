@@ -251,9 +251,31 @@ jobs:
           chmod +x packages/nimbra-*.AppImage
           bash scripts/check-appimage.sh ${{ matrix.distro }} packages/nimbra-*.AppImage
 
+  release:
+    name: Wait for the macOS release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # The macOS release workflow makes the release once its disk images are notarized, after
+    # the maintainer approves it: wait for it here (up to 4 hours), outside the publish job's
+    # queue. A publish job that waited inside it held the queue, and the Mac's publish, queued
+    # behind it, was cancelled when the other system's joined: GitHub keeps one job waiting.
+    timeout-minutes: 250
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 240); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && exit 0
+            sleep 60
+          done
+          echo "::error::No release for $TAG"
+          exit 1
+
   publish:
     name: Publish the Linux release
-    needs: [build, appimage, check-rpm, check-appimage]
+    needs: [build, appimage, check-rpm, check-appimage, release]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     # The signing keys are secrets of this environment only: v* tags, the maintainer's approval.
@@ -293,18 +315,12 @@ jobs:
             packages/*.deb
             packages/*.rpm
             packages/*.AppImage
-      # The macOS release workflow makes the release once its disk images are notarized, after
-      # the maintainer approves it: wait for it (up to 4 hours).
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          for _ in $(seq 1 240); do
-            gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
-            sleep 60
-          done
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null || { echo "::error::No release for $TAG"; exit 1; }
           version="${TAG#v}"
           # Built from Cargo.toml's version: it must be the tag's.
