@@ -7,6 +7,9 @@
 - **Format and link your signature from the toolbar.** In the message you're writing, the toolbar, ⌘B, ⌘I, ⌘U and ⌘K now work in the signature too, and Settings › Composing has the same toolbar over a signature's text. A link can be changed or taken off by clicking anywhere in it and pressing ⌘K: before, that added a second link instead. The signature under a message and the Preview in Settings now show it as it is sent, in the message's colours, with its links underlined and any empty line it has.
 - **New mail arrives at once on more JMAP servers.** A JMAP account whose server offers push over WebSocket, such as Stalwart, now gets new mail as it comes instead of at the next check. Thanks, [Tsopic](https://github.com/Tsopic).
 
+### Changed
+- **A message in its own window starts at From on Windows and Linux.** The window kept an empty strip at the top, room for the Mac's window buttons, which those systems put in their own title bar. From is now the first line, with the composer's buttons on it, level with From and lined up with Cc Bcc below.
+
 ### Fixed
 - **A sent draft leaves Drafts at once.** On an IMAP account, a draft you sent or discarded stayed in Nimbra's Drafts, and showed in its conversation beside the sent message, for up to five minutes after your server had removed it. It now goes right away. Thanks, [rvb38](https://github.com/rvb38), for the report.
 - **Opening a new message in its own window no longer closes Nimbra on Ubuntu.** With GNOME's event sounds on, as they are by default on Ubuntu, popping a message you were writing out into a window of its own closed Nimbra at once, with nothing in the log. The sounds module GNOME loads into every app asked about a window Nimbra had just closed, and the system ended the app over it. Nimbra now carries on.

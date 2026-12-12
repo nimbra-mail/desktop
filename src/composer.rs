@@ -4380,7 +4380,11 @@ impl Nimbra {
                 )
                 .child(kbd(t, "esc"))
             });
-        let (inline_controls, corner_controls) = if full {
+        // In its own window on the Mac they sit in the top corner, level with the traffic
+        // lights. Windows and Linux draw the window's buttons in their own title bar: there
+        // the composer starts with From, its buttons on that line, as in the floating card.
+        let lights = full && cfg!(target_os = "macos");
+        let (inline_controls, corner_controls) = if lights {
             (None, Some(controls))
         } else {
             (Some(controls), None)
@@ -4443,9 +4447,9 @@ impl Nimbra {
                 div()
                     .flex()
                     .justify_center()
-                    // In its own window the header also clears the traffic lights and is the
-                    // strip you drag or double-click.
-                    .when(full, |d| {
+                    // In its own window on the Mac the header also clears the traffic lights
+                    // and is the strip you drag or double-click (elsewhere the title bar is).
+                    .when(lights, |d| {
                         d.pt(dp(36.)).on_mouse_down(MouseButton::Left, drag_or_zoom)
                     })
                     .when(!full && !docked, |d| {
@@ -4609,9 +4613,14 @@ impl Nimbra {
                                 })
                             })
                             .child(div().flex_1())
-                            // Their icons end where the fields' text does (Cc Bcc): an icon
-                            // button's box reaches 7 past its icon (30 around 16).
-                            .children(inline_controls.map(|c| c.mr(dp(-7.)))),
+                            // They end where the fields' text does (Cc Bcc): an icon button's
+                            // box reaches 7 past its icon (30 around 16). In a window of its own
+                            // the last is the Esc key, which ends at its own edge.
+                            .children(
+                                inline_controls.map(|c| {
+                                    c.mr(dp(if self.compose_detached { 0. } else { -7. }))
+                                }),
+                            ),
                     ),
             )
             .child(field(
