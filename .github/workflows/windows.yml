@@ -8,7 +8,9 @@ name: Windows
 # latest-windows.json, the feed Windows builds update from: the version, the
 # installer's address and SHA-256, and an Ed25519 signature of both made with the
 # NIMBRA_WINDOWS_UPDATE_KEY secret (src/update_windows.rs checks it with the public key).
-# Only that job sees the key; the build, which runs the crates' build scripts, never does.
+# Only that job sees the key, in the `windows-release` environment, which only v* tags can use
+# and which waits for the maintainer's approval; the build, which runs the crates' build
+# scripts, never does. See docs/releasing.md.
 #
 # Signing (Azure Artifact Signing, formerly Trusted Signing) runs in a job of its own, after
 # the build, and only once the repository variable WINDOWS_SIGNING is `on`. Only that job can
@@ -121,6 +123,8 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    # The update key is a secret of this environment only: v* tags, the maintainer's approval.
+    environment: windows-release
     permissions:
       contents: write
       id-token: write

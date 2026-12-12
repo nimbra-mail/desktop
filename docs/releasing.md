@@ -26,23 +26,44 @@ Every file a release ships can be traced to the commit it was built from: see [V
 
 ### On GitHub
 
-The Mac build signs and notarizes in the **`macos-release` environment** (Settings › Environments). It has:
+**Who can release.** A release starts from a `v*` tag, and the ruleset **"Release tags: admins only"** (Settings ›
+Rules › Rulesets) lets only repository admins create, move or delete one; the maintainer is the only admin. Everyone
+else with write access is refused when they push one.
 
-- **Deployment branches and tags:** only tags matching `v*`, and the branch `main` (for a [test run](#try-it-first)).
-  A pull request or any other branch can't reach its secrets.
-- **Required reviewer:** the maintainer. Every run of the signing job waits until you approve it in the run's page
-  (or `gh run view <run>`, then Review deployments).
-- **Secrets**, seen only by the `sign` job:
+**Where the keys are.** Every signing key lives in a protected **environment** (Settings › Environments), never as a
+repository secret, so only the job that signs can read it, and only for a release:
 
-| Secret | What it is |
-| --- | --- |
-| `MACOS_CERTIFICATE_P12` | The Developer ID Application identity (certificate and private key) for team `62TSR9B3L6`, with Apple's intermediate, as a base64 `.p12` |
-| `MACOS_CERTIFICATE_PASSWORD` | That `.p12`'s password |
-| `APPLE_API_KEY_P8` | An App Store Connect API key with the **Developer** role: the text of its `AuthKey_<id>.p8` |
-| `APPLE_API_KEY_ID` | Its key ID |
-| `APPLE_API_ISSUER_ID` | The issuer ID shown above the keys |
+| Environment | Used by | Its secrets |
+| --- | --- | --- |
+| `macos-release` | `macos.yml` › `sign` | the Developer ID and the notary key (below) |
+| `windows-release` | `windows.yml` › `publish` | `NIMBRA_WINDOWS_UPDATE_KEY` |
+| `linux-release` | `linux.yml` › `publish` | `NIMBRA_APT_SIGNING_KEY`, `NIMBRA_WINDOWS_UPDATE_KEY` |
 
-The build itself uses repository secrets, shared with the Windows build: `NIMBRA_GOOGLE_CLIENT_ID`,
+Each has:
+
+- **Deployment branches and tags:** only tags matching `v*` (and, for `macos-release`, the branch `main`, for a
+  [test run](#try-it-first)). A pull request, a branch or a fork can't reach their secrets, even with a changed
+  workflow.
+- **Required reviewer:** the maintainer. Each of those jobs waits until you approve it in its run's page (Review
+  deployments). A release asks three times, once per workflow: macOS first, Windows and Linux when their builds are
+  done.
+
+The secrets:
+
+| Secret | Environment | What it is |
+| --- | --- | --- |
+| `MACOS_CERTIFICATE_P12` | macos-release | The Developer ID Application identity (certificate and private key) for team `62TSR9B3L6`, with Apple's intermediate, as a base64 `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD` | macos-release | That `.p12`'s password |
+| `APPLE_API_KEY_P8` | macos-release | An App Store Connect API key with the **Developer** role: the text of its `AuthKey_<id>.p8` |
+| `APPLE_API_KEY_ID` | macos-release | Its key ID |
+| `APPLE_API_ISSUER_ID` | macos-release | The issuer ID shown above the keys |
+| `NIMBRA_WINDOWS_UPDATE_KEY` | windows-release, linux-release | The Ed25519 private key (PEM) that signs the Windows installer's and the Linux tarball's and AppImage's update feeds; its public half is `UPDATE_KEY` in `src/update.rs` |
+| `NIMBRA_APT_SIGNING_KEY` | linux-release | The OpenPGP private key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`) that signs the .rpm packages and the APT, DNF and pacman repositories; its public half is `linux/nimbra-archive-key.asc` |
+
+The maintainer keeps a copy of the last two off the repo, in `~/.config/nimbra/` (`windows-update-key.pem`,
+`apt-signing-key.asc`, mode 600). GitHub never shows a secret again, so that copy is the only way to put one back.
+
+The builds use repository secrets, which aren't signing keys: `NIMBRA_GOOGLE_CLIENT_ID`,
 `NIMBRA_GOOGLE_CLIENT_SECRET`, `NIMBRA_MICROSOFT_CLIENT_ID` (the [sign-in clients](#sign-in-clients)) and
 `NIMBRA_POSTHOG_KEY` (see Telemetry in [privacy.md](privacy.md)).
 
@@ -83,6 +104,29 @@ the same way, and replace both secrets. Apps signed before keep working: their s
 
 If a key may have leaked, revoke it in the same page and make a new one: nothing else changes.
 
+#### Putting back the Windows and Linux keys
+
+From the copies in `~/.config/nimbra/`, without printing them:
+
+```sh
+gh secret set NIMBRA_WINDOWS_UPDATE_KEY --env windows-release < ~/.config/nimbra/windows-update-key.pem
+gh secret set NIMBRA_WINDOWS_UPDATE_KEY --env linux-release   < ~/.config/nimbra/windows-update-key.pem
+gh secret set NIMBRA_APT_SIGNING_KEY    --env linux-release   < ~/.config/nimbra/apt-signing-key.asc
+```
+
+To check a copy is the key in use: `openssl pkey -in ~/.config/nimbra/windows-update-key.pem -pubout` must end in the
+bytes of `UPDATE_KEY` (`41ec2d10…9ea4`), and the OpenPGP key's fingerprint must be `DFD9…28D5`.
+
+**Replacing them is not like the Apple keys.** Installed apps trust these two by their public halves, so a new one
+reaches people only through an update signed with the old one:
+
+- **The update key:** release a version with the new public key in `UPDATE_KEY`, signed with the old key; switch the
+  secret to the new key only for the release after. If the old key is lost or leaked, Windows PCs and Linux tarballs
+  and AppImages have to install the next version by hand once.
+- **The packages' key:** publish the new public key in `linux/` and on nimbra.me/apt beside the old one, ship a
+  release whose .deb and .rpm add it, then sign with the new one. If the old key leaked, say so on the website and
+  in the release notes, since people's systems trust it until they remove it.
+
 ## What the command does
 
 `./scripts/release <version>` goes through these steps and stops at the first problem. Nothing is committed or pushed
@@ -109,16 +153,19 @@ until the checks pass and the notes are written (the version in `Cargo.toml` is 
      `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
      the changelog section as its notes.
 
-   The Windows and Linux workflows wait for that release (up to four hours), then attest and attach their installers,
-   packages and update feeds, and add theirs to `SHA256SUMS.txt`. The whole Mac build takes about 45 minutes.
+   The Windows and Linux workflows build at the same time; their `publish` jobs then ask for your approval too
+   (windows-release, linux-release: open their runs in the Actions tab), wait for that release (up to four hours),
+   attest and attach their installers, packages and update feeds, and add theirs to `SHA256SUMS.txt`. The whole Mac
+   build takes about 45 minutes.
 6. **Homebrew.** Once the release is out, sets the new version and the DMG's SHA-256 (from the release's
    `SHA256SUMS.txt`) in `Casks/nimbra.rb` of [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap),
    commits `chore: nimbra <version>` and pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new
    version. An alpha or beta is left out. It runs with your own `gh` sign-in; if it fails, the release is still out
    and the script prints the two lines to set by hand.
 
-If you close the terminal while it waits, the release still happens: approve the run on GitHub, and update Homebrew
-by hand afterwards (step 6's two lines).
+If you close the terminal while it waits, the release still happens: approve the runs on GitHub, and update Homebrew
+by hand afterwards (step 6's two lines). A release isn't complete until all three are approved: without Windows's and
+Linux's, the release has only the Mac files.
 
 ### Try it first
 
@@ -276,8 +323,9 @@ stable release.
 
 ## When something goes wrong
 
-- **The workflow waits.** It needs your approval: open the run (the script prints its address) › Review deployments ›
-  macos-release › Approve.
+- **A workflow waits.** It needs your approval: open the run (the script prints the macOS one's address; Windows and
+  Linux are in the Actions tab) › Review deployments › its environment › Approve and deploy.
+- **"Push declined" for a tag.** Only admins can push `v*` tags (the "Release tags: admins only" ruleset).
 - **Apple rejects the app.** The `sign` job's log has Apple's. The usual causes are a binary signed without the
   hardened runtime or a timestamp, or a certificate other than the Developer ID.
 - **Notarization can't sign in** (`401`, "invalid credentials"). The API key was revoked or its secrets don't match:
