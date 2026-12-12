@@ -71,6 +71,29 @@
 
 Six color sets, each in light and dark, and the list laid out your way: beside the reading pane or across the window, at three densities. All in Settings › Appearance. [Try them all on nimbra.me/themes](https://nimbra.me/themes).
 
+### Layouts
+
+<table>
+  <tr>
+    <th>Right of list</th>
+    <th>No split</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="The list beside the reading pane, at the Default density." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="The list across the whole window, one line a row (Comfortable)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ### Colors
 
 <table>
@@ -121,36 +144,6 @@ Six color sets, each in light and dark, and the list laid out your way: beside t
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
         <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra in the Meridian colors: the sidebar, the list and an open newsletter." width="100%" />
-      </picture>
-    </td>
-  </tr>
-</table>
-
-### Layouts
-
-<table>
-  <tr>
-    <th>Right of list</th>
-    <th>No split</th>
-    <th>Compact</th>
-  </tr>
-  <tr>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
-        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="The list beside the reading pane, at the Default density." width="100%" />
-      </picture>
-    </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
-        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="The list across the whole window, one line a row (Comfortable)." width="100%" />
-      </picture>
-    </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-compact-dark.webp" />
-        <img src="https://nimbra.me/readme/themes/layout-compact-light.webp" alt="The list beside the reading pane, with Compact rows." width="100%" />
       </picture>
     </td>
   </tr>
