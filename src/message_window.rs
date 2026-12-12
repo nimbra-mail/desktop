@@ -484,8 +484,15 @@ impl Render for MessageWindow {
             .items_center()
             .gap(dp(2.))
             .h(dp(crate::ui::top_bar()))
-            .pl(dp(84.))
-            .pr(dp(14.))
+            // On a Mac the first icon clears the window's traffic lights. Elsewhere the
+            // window's buttons are in its own title bar: the icons sit as far from both
+            // edges as the main window's reading pane toolbar's (`reading::toolbar`).
+            .pl(dp(if cfg!(target_os = "macos") {
+                84.
+            } else {
+                LIST_RIGHT - 7.
+            }))
+            .pr(dp(LIST_RIGHT - 7.))
             .border_b_1()
             .border_color(t.border)
             .on_mouse_down(MouseButton::Left, |event, window, cx| {
