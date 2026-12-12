@@ -3,9 +3,11 @@
 ## [Unreleased]
 
 ### New
+- **Search Trash and Spam too.** The search panel has a Trash and Spam switch: on, the search and All results look there as well, on every account. It is off again once the search is cleared.
 - **Add a calendar invitation to your calendar.** A calendar attachment (.ics) now has Add to Calendar in place of Quick Look or Show in Folder: it opens in your calendar app (Calendar on the Mac), which offers to add the event. On the Mac, Quick Look couldn't show these and said "XPC error communicating with calaccessd". Thanks, [rvb38](https://github.com/rvb38), for the suggestion.
 
 ### Fixed
+- **Search finds the same mail in the panel and in All results.** The search panel no longer shows mail from Trash and Spam, which All results leaves out, and finds a word where a word starts ("x11" no longer finds "libx11"). All results across accounts shows the matching mail on this Mac at once, while the accounts are asked.
 - **The sidebar's glass stays whole after Mission Control.** Coming back from Mission Control, the top of the sidebar could turn dark with a sharp edge under Starred, until the next visit there: the desktop picture behind the glass was placed where the animation still had the window.
 - **No stray line above tooltips.** A faint line could show a little above a tooltip, over the list: the edge of the see-through window the tooltip is drawn in. Tooltips and menus no longer have one.
 - **Done is your account's own Archive on IMAP.** A folder of yours named "Archive" inside another one (as an account moved from Outlook brings) became Done, so Done filled with mail you never archived, while the server's real archive went unused. Only an Archive at the top of your folders counts now, "Archived" (as Infomaniak names it) is recognised, and a folder your server marks as the archive always wins. Thanks, [rvb38](https://github.com/rvb38), for the report.

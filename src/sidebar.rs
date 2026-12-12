@@ -1209,7 +1209,7 @@ impl Nimbra {
                             .child(if self.query.is_empty() {
                                 t!("sidebar-search")
                             } else {
-                                short(&self.query, 24)
+                                short(&self.typed_query(), 24)
                             }),
                     )
                     // A search is on: ✕ ends it (back to where it started), in place of /.

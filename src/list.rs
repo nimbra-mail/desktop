@@ -1764,7 +1764,10 @@ impl Nimbra {
         } else if search {
             (
                 t!("list-empty-search-title"),
-                t!("list-empty-search-line", query = short(&self.query, 60)),
+                t!(
+                    "list-empty-search-line",
+                    query = short(&self.typed_query(), 60)
+                ),
             )
         } else if unlisted {
             (

@@ -859,6 +859,10 @@ pub struct Nimbra {
     finder_held: Option<finder::Held>,
     /// What the panel's search is for: the text typed, trimmed.
     finder_query: String,
+    /// The search looks in Trash and Spam too (the panel's "Trash and Spam" switch): the
+    /// accounts are asked with `in:anywhere` (`finder::sent_query`). Off again once the
+    /// search is cleared.
+    search_anywhere: bool,
     /// The search has more results than the panel shows: it ends in "See all results".
     finder_more: bool,
     /// How many results the search has, added up from the accounts that said, and whether
@@ -1368,6 +1372,7 @@ impl Nimbra {
             InputEvent::Down | InputEvent::Tab => this.finder_step(1, cx),
             InputEvent::Up => this.finder_step(-1, cx),
             InputEvent::Enter => this.finder_open_selected(cx),
+            InputEvent::AltTab => this.toggle_anywhere(cx),
             _ => {}
         });
         let palette_input = cx.new(|cx| {
@@ -1387,7 +1392,7 @@ impl Nimbra {
                     InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
-                    InputEvent::Blur => {}
+                    InputEvent::Blur | InputEvent::AltTab => {}
                 },
             );
         // As it was left. NIMBRA_SIDEBAR=closed or open overrides that (screenshots).
@@ -1439,6 +1444,7 @@ impl Nimbra {
             finder_coming: finder::Coming::default(),
             finder_held: None,
             finder_query: String::new(),
+            search_anywhere: false,
             finder_more: false,
             finder_count: None,
             finder_scope: None,
@@ -2987,7 +2993,7 @@ impl Nimbra {
     /// The sample data is searched locally, for this.
     fn demo_query(&self) -> String {
         if self.is_demo() && self.mailbox == View::Search {
-            self.query.to_lowercase()
+            self.typed_query().to_lowercase()
         } else {
             String::new()
         }
