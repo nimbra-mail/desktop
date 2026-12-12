@@ -71,6 +71,7 @@ reading-copy-date = Αντιγραφή ημερομηνίας
 
 reading-quick-look = Γρήγορη ματιά
 reading-show-in-folder = Εμφάνιση σε φάκελο
+reading-add-to-calendar = Προσθήκη στο ημερολόγιο
 reading-saved = Αποθηκεύτηκε
 reading-save-ask = Αποθήκευση…
 # { $folder } is a folder's name, such as Downloads.

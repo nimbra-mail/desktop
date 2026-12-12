@@ -71,6 +71,7 @@ reading-copy-date = Copiază data
 
 reading-quick-look = Privire rapidă
 reading-show-in-folder = Afișează în dosar
+reading-add-to-calendar = Adaugă în calendar
 reading-saved = Salvat
 reading-save-ask = Salvează…
 # { $folder } is a folder's name, such as Downloads.

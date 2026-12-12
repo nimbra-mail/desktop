@@ -71,6 +71,7 @@ reading-copy-date = Tarihi kopyala
 
 reading-quick-look = Hızlı Bakış
 reading-show-in-folder = Klasörde Göster
+reading-add-to-calendar = Takvime ekle
 reading-saved = Kaydedildi
 reading-save-ask = Kaydet…
 # { $folder } is a folder's name, such as Downloads.

@@ -71,6 +71,7 @@ reading-copy-date = Kopjo datën
 
 reading-quick-look = Quick Look
 reading-show-in-folder = Shfaq në dosje
+reading-add-to-calendar = Shto në kalendar
 reading-saved = U ruajt
 reading-save-ask = Ruaj…
 # { $folder } is a folder's name, such as Downloads.

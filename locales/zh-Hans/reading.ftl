@@ -71,6 +71,7 @@ reading-copy-date = 拷贝日期
 
 reading-quick-look = 快速查看
 reading-show-in-folder = 在文件夹中显示
+reading-add-to-calendar = 添加到日历
 reading-saved = 已存储
 reading-save-ask = 存储…
 # { $folder } is a folder's name, such as Downloads.

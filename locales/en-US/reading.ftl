@@ -71,6 +71,8 @@ reading-copy-date = Copy date
 
 reading-quick-look = Quick Look
 reading-show-in-folder = Show in Folder
+# The button on a calendar invitation (.ics): opens it in the system's calendar app, which offers to add it.
+reading-add-to-calendar = Add to Calendar
 reading-saved = Saved
 reading-save-ask = Save…
 # { $folder } is a folder's name, such as Downloads.

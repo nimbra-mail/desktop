@@ -71,6 +71,7 @@ reading-copy-date = Kopioi päivämäärä
 
 reading-quick-look = Pikakatselu
 reading-show-in-folder = Näytä kansiossa
+reading-add-to-calendar = Lisää kalenteriin
 reading-saved = Tallennettu
 reading-save-ask = Tallenna…
 # { $folder } is a folder's name, such as Downloads.

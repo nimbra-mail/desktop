@@ -71,6 +71,7 @@ reading-copy-date = 날짜 복사
 
 reading-quick-look = 훑어보기
 reading-show-in-folder = 폴더에서 보기
+reading-add-to-calendar = 캘린더에 추가
 reading-saved = 저장됨
 reading-save-ask = 저장…
 # { $folder } is a folder's name, such as Downloads.

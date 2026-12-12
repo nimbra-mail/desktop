@@ -71,6 +71,7 @@ reading-copy-date = Copier la date
 
 reading-quick-look = Coup d’œil
 reading-show-in-folder = Afficher dans le dossier
+reading-add-to-calendar = Ajouter au calendrier
 reading-saved = Enregistré
 reading-save-ask = Enregistrer…
 # { $folder } is a folder's name, such as Downloads.

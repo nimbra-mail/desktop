@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **Add a calendar invitation to your calendar.** A calendar attachment (.ics) now has Add to Calendar in place of Quick Look or Show in Folder: it opens in your calendar app (Calendar on the Mac), which offers to add the event. On the Mac, Quick Look couldn't show these and said "XPC error communicating with calaccessd". Thanks, [rvb38](https://github.com/rvb38), for the suggestion.
+
 ### Fixed
 - **The sidebar's glass stays whole after Mission Control.** Coming back from Mission Control, the top of the sidebar could turn dark with a sharp edge under Starred, until the next visit there: the desktop picture behind the glass was placed where the animation still had the window.
 - **No stray line above tooltips.** A faint line could show a little above a tooltip, over the list: the edge of the see-through window the tooltip is drawn in. Tooltips and menus no longer have one.

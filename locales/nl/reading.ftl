@@ -71,6 +71,7 @@ reading-copy-date = Kopieer datum
 
 reading-quick-look = Snel bekijken
 reading-show-in-folder = Toon in map
+reading-add-to-calendar = Aan agenda toevoegen
 reading-saved = Bewaard
 reading-save-ask = Bewaar…
 # { $folder } is a folder's name, such as Downloads.

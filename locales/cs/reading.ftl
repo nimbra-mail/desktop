@@ -76,6 +76,7 @@ reading-copy-date = Kopírovat datum
 
 reading-quick-look = Rychlý náhled
 reading-show-in-folder = Zobrazit ve složce
+reading-add-to-calendar = Přidat do kalendáře
 reading-saved = Uloženo
 reading-save-ask = Uložit…
 # { $folder } is a folder's name, such as Downloads.

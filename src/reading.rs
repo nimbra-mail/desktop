@@ -66,6 +66,16 @@ pub(super) enum Fetch {
     /// Saved there (or found where it was saved), then shown in its folder, selected: the
     /// eye's place on Windows and Linux, which have no Quick Look.
     Show,
+    /// A calendar invitation (`is_calendar`), from a private temporary folder, opened with
+    /// the system's app for it (Calendar on the Mac), which offers to add it: on every
+    /// system, in the place of Quick Look or Show in Folder. Quick Look's calendar preview
+    /// failed through qlmanage ("XPC error communicating with calaccessd").
+    Open,
+}
+
+/// Whether an attachment is a calendar invitation or event (`.ics`, `text/calendar`).
+pub(super) fn is_calendar(name: &str, mime: &str) -> bool {
+    file_look(name, mime).0 == "calendar"
 }
 
 /// Where a downloaded attachment is written.
@@ -1236,6 +1246,20 @@ impl Nimbra {
             cx.reveal_path(path);
             return;
         }
+        // The sample mail's invitation, with no account to fetch it from, is made here.
+        if what == Fetch::Open && self.is_demo() {
+            let path = private_folder_in(&previews_root()).and_then(|dir| {
+                save_new(&dir, "invite.ics", crate::data::SAMPLE_INVITE.as_bytes())
+            });
+            match path {
+                Ok(path) => cx.open_with_system(&path),
+                Err(error) => {
+                    self.notice = Some(t!("reading-preview-failed", error = error.to_string()));
+                    cx.notify();
+                }
+            }
+            return;
+        }
         // Through the account of the conversation it is in.
         let Some(client) = self.client_for(account) else {
             self.notice = Some(t!("reading-attachments-need-account"));
@@ -1243,9 +1267,14 @@ impl Nimbra {
             return;
         };
         let from = account.unwrap_or(&self.account_id).to_string();
-        let name = mail::safe_file_name(&att.name);
+        let mut name = mail::safe_file_name(&att.name);
+        // The system picks the app by the extension: an invitation sent without one opens
+        // as one all the same.
+        if what == Fetch::Open && !name.to_ascii_lowercase().ends_with(".ics") {
+            name.push_str(".ics");
+        }
         let place = match what {
-            Fetch::Preview => None,
+            Fetch::Preview | Fetch::Open => None,
             Fetch::Save | Fetch::Show => match downloads_dir() {
                 Ok(downloads) => Some(self.save_to.place(&downloads)),
                 Err(error) => {
@@ -1313,6 +1342,7 @@ impl Nimbra {
                 this.attachment_busy.remove(&key);
                 match result {
                     Ok(path) if what == Fetch::Preview => quick_look(&path),
+                    Ok(path) if what == Fetch::Open => cx.open_with_system(&path),
                     Ok(path) => {
                         // The Mac shows a saved file in Finder, as Mail does; elsewhere the
                         // folder button shows it, and Save only says it is done.
@@ -3908,7 +3938,9 @@ impl Nimbra {
                             .child({
                                 // Quick Look on the Mac; elsewhere the file saved and shown in its
                                 // folder, selected.
-                                let (look, glyph, label) = if cfg!(target_os = "macos") {
+                                let (look, glyph, label) = if is_calendar(&att.name, &att.mime) {
+                                    (Fetch::Open, "calendar", t!("reading-add-to-calendar"))
+                                } else if cfg!(target_os = "macos") {
                                     (Fetch::Preview, "eye", t!("reading-quick-look"))
                                 } else {
                                     (Fetch::Show, "folder", t!("reading-show-in-folder"))
@@ -5483,6 +5515,16 @@ mod tests {
         own.own_copy = true;
         assert!(!sender_trusted(&list, &own, false));
         assert!(!sender_trusted(&list, &from("news@shop.com", Pass), true));
+    }
+
+    #[test]
+    fn a_calendar_invitation_is_known_by_its_name_or_its_type() {
+        assert!(is_calendar("invite.ics", "application/octet-stream"));
+        assert!(is_calendar("Meeting.ICS", ""));
+        assert!(is_calendar("invite", "text/calendar"));
+        assert!(is_calendar("invite", "TEXT/CALENDAR"));
+        assert!(!is_calendar("notes.txt", "text/plain"));
+        assert!(!is_calendar("report.pdf", "application/pdf"));
     }
 
     #[test]

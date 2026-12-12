@@ -71,6 +71,7 @@ reading-copy-date = Copiar data
 
 reading-quick-look = Visualização rápida
 reading-show-in-folder = Mostrar na pasta
+reading-add-to-calendar = Adicionar ao calendário
 reading-saved = Guardado
 reading-save-ask = Guardar…
 # { $folder } is a folder's name, such as Downloads.
