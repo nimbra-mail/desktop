@@ -111,7 +111,8 @@ type Applied = (Px, Option<Px>, Option<Px>);
 type Px = (i32, i32, i32, i32);
 
 pub struct HtmlView {
-    view: WebView,
+    /// Dropped in `drop`, with X errors ignored.
+    view: std::mem::ManuallyDrop<WebView>,
     /// GPUI's window, which the view sits in.
     parent: c_ulong,
     /// GPUI's scale (X11 pixels per point), read when the view is made.
@@ -233,7 +234,7 @@ impl HtmlView {
         let scale = window.scale_factor();
         webkit.set_zoom_level(zoom_for_scales(1., scale, webkit.scale_factor()));
         Some(Self {
-            view,
+            view: std::mem::ManuallyDrop::new(view),
             parent: parent.id(),
             scale,
             loads,
@@ -525,6 +526,12 @@ impl Drop for HtmlView {
         if self.keyboard.get() {
             self.blur();
         }
+        // Its window may have gone first (a message window closed), taking the view's X
+        // window with it: destroying that again must not end the app.
+        // SAFETY: dropped once, here, and never used again.
+        crate::gtk_loop::ignoring_x_errors(|| unsafe {
+            std::mem::ManuallyDrop::drop(&mut self.view)
+        });
     }
 }
 

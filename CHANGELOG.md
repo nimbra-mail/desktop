@@ -6,6 +6,7 @@
 - **Nimbra for Intel Macs.** Each release now has a version for Macs with an Intel processor, on the downloads page beside the Mac download. It updates itself like the main one, and if it finds itself on an Apple silicon Mac it moves to the main version. It is built for Intel Macs and tested by people who use them. Thanks, [MbarkT3STO](https://github.com/MbarkT3STO), for the suggestion.
 
 ### Fixed
+- **Closing a message's own window no longer quits Nimbra on Linux.** A new message opened in a window of its own, closed with the window's close button, took Nimbra and its main window down with it. Only that window closes now. Thanks, [dato0011](https://github.com/dato0011), for the report.
 - **A reply stays in its conversation.** A reply to a message deep in a conversation named only that message as the one it answers, so the conversation's first message dropped off: over IMAP (and in other mail apps that group replies the same way) the reply went into a conversation of its own and never showed in the one it answered. It now carries the whole chain. Thanks, [ju-li](https://github.com/ju-li), for the report.
 
 ## [0.1.54] - 2026-12-11
