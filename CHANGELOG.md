@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Done is your account's own Archive on IMAP.** A folder of yours named "Archive" inside another one (as an account moved from Outlook brings) became Done, so Done filled with mail you never archived, while the server's real archive went unused. Only an Archive at the top of your folders counts now, "Archived" (as Infomaniak names it) is recognised, and a folder your server marks as the archive always wins. Thanks, [rvb38](https://github.com/rvb38), for the report.
 - **Menus open on the monitor Nimbra is on, on Linux.** With several monitors, after maximizing Nimbra on one to the right, right-click menus opened on the leftmost monitor, and Nimbra could reopen there: it took its place inside the window manager's frame for its place on the screen. Thanks, [muzsij](https://github.com/muzsij), for the report and the diagnosis.
 
 ## [0.1.57] - 2026-12-12
