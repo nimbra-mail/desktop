@@ -379,8 +379,30 @@ settings-clear = Clear mail kept on this { -device }
 settings-clear-detail = Your mail stays on the server and downloads again as needed.
 settings-clear-detail-contacts = Your mail stays on the server and downloads again as needed. What Nimbra keeps from Apple Contacts is deleted too, and Apple Contacts is turned off.
 settings-clear-button = Clear
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Clear all
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Click again to clear
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Used on this { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } in 1 account
+       *[other] { $messages } across { $accounts } accounts
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } message
+       *[other] { $count } messages
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = This account · { $size }
+settings-storage-other-accounts = Other accounts · { $size }
+settings-storage-other-apps = Other apps · { $size }
+settings-storage-free = Free · { $free } of { $total }
 settings-usage-counts = Anonymous usage counts
 settings-usage-counts-detail = Each launch sends one count with the app and { -os } versions: no ID, no address, nothing about your mail. It tells us how many people use Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -474,3 +496,12 @@ settings-account-token-detail = Signs in with an API token from Fastmail. Make a
 settings-account-password-detail = Signs in with its password or an API key.
 settings-account-sign-in-microsoft = Signs in with Microsoft, in your browser.
 settings-account-sign-in-google = Signs in with Google, in your browser.
+# The group title above the account's mail on this device.
+settings-account-storage = Storage
+settings-account-storage-here = On this { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, kept since { $date }
+settings-account-storage-nothing = Nothing kept yet
+settings-account-clear = Clear this account’s mail
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Frees about { $size }. Its mail stays on the server and downloads again as needed. The account stays signed in.

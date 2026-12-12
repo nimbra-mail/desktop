@@ -48,6 +48,7 @@ mod scheduled_box;
 mod shortcuts;
 mod signature_images;
 mod sky;
+mod storage;
 mod swipe;
 mod system;
 #[cfg_attr(

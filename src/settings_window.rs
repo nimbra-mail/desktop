@@ -248,6 +248,14 @@ pub(super) struct SettingsWindow {
     /// again whenever this window is brought forward); `None` until read.
     blocked: Option<Vec<(String, String, Vec<String>)>>,
     blocked_reading: bool,
+    /// Accounts and Privacy & Security › storage: each account's mail on this device and
+    /// the drive it is on, measured in the background when a section showing it opens (and
+    /// again whenever this window is brought forward or mail is cleared); `None` until
+    /// measured.
+    usage: Option<std::rc::Rc<crate::storage::Usage>>,
+    usage_reading: bool,
+    /// Counts each time `usage` is forgotten, so a measure begun before is dropped.
+    usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
     /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
@@ -492,6 +500,9 @@ impl SettingsWindow {
             reset_to: crate::shortcuts::Preset::Nimbra,
             blocked: None,
             blocked_reading: false,
+            usage: None,
+            usage_reading: false,
+            usage_asked: 0,
             diagnostics: None,
             diagnostics_note: None,
             backup_note: None,
@@ -517,6 +528,7 @@ impl SettingsWindow {
         }
         self.armed = None;
         self.blocked = None;
+        self.forget_usage();
         self.blocked_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
@@ -710,6 +722,52 @@ impl SettingsWindow {
             .ok();
         })
         .detach();
+    }
+
+    /// Measures each account's mail on this device and the drive it is on, off the main
+    /// thread (`storage::measure`), once; `usage` holds the answer. Blocking (disk), in the
+    /// background.
+    fn read_usage(&mut self, cx: &mut Context<Self>) {
+        if self.usage_reading {
+            return;
+        }
+        self.usage_reading = true;
+        let asked = self.usage_asked;
+        let n = self.owner.read(cx);
+        let accounts: Vec<_> = n
+            .settings
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), n.store_of(&a.id), n.db_of(&a.id)))
+            .collect();
+        cx.spawn(async move |this, cx| {
+            let usage = cx
+                .background_spawn(async move { crate::storage::measure(accounts) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.usage_reading = false;
+                if this.usage_asked == asked {
+                    this.usage = Some(std::rc::Rc::new(usage));
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Drops the measure, and any still running, so the next look measures again.
+    fn forget_usage(&mut self) {
+        self.usage = None;
+        self.usage_asked += 1;
+    }
+
+    /// The measure, starting one when there is none yet (it shows once it is done).
+    fn usage(&mut self, cx: &mut Context<Self>) -> Option<std::rc::Rc<crate::storage::Usage>> {
+        if self.usage.is_none() {
+            self.read_usage(cx);
+        }
+        self.usage.clone()
     }
 
     /// Unblocks `address` in `account`: off its block list, and never learnt again from
@@ -1028,6 +1086,7 @@ impl SettingsWindow {
                     div()
                         .id("remove-dialog")
                         .w(dp(400.))
+                        .max_w(gpui::relative(0.9))
                         .flex()
                         .flex_col()
                         .gap(dp(10.))
@@ -1101,8 +1160,10 @@ impl Render for SettingsWindow {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.read_mail_app(cx);
-                    // Senders may have been blocked or unblocked in the main window.
+                    // Senders may have been blocked or unblocked in the main window, and
+                    // mail kept or cleared there.
                     this.blocked = None;
+                    this.forget_usage();
                     cx.notify();
                 }
             }));
@@ -1419,6 +1480,133 @@ fn row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyEl
         detail,
         control,
     )
+}
+
+/// A storage row: label and explanation with the size on the right, then a bar of the drive
+/// cut into `parts` (a color and its share, from 0 to 1) and a key naming each.
+fn storage_row(
+    t: &Theme,
+    label: &str,
+    detail: &str,
+    size: &str,
+    parts: Vec<(Hsla, f32, String)>,
+) -> AnyElement {
+    // Rounded at its two ends only, as one bar cut in parts (the parts meet square).
+    let shown: Vec<_> = parts
+        .iter()
+        .filter(|(_, share, _)| *share > 0.)
+        .map(|(color, share, _)| (*color, *share))
+        .collect();
+    let last = shown.len().saturating_sub(1);
+    let bar =
+        div()
+            .flex()
+            .w_full()
+            .h(dp(8.))
+            .gap(dp(2.))
+            .children(shown.into_iter().enumerate().map(|(at, (color, share))| {
+                div()
+                    .h_full()
+                    .flex_basis(gpui::relative(share))
+                    .flex_shrink(1.)
+                    .bg(color)
+                    // An end is at least as wide as its curve, or the curve comes out
+                    // smaller (a thin part of mail).
+                    .when(at == 0 || at == last, |d| d.min_w(dp(8.)))
+                    .when(at == 0, |d| d.rounded_l(dp(4.)))
+                    .when(at == last, |d| d.rounded_r(dp(4.)))
+            }));
+    let key = div()
+        .flex()
+        .flex_wrap()
+        .gap_x(dp(14.))
+        .gap_y(dp(6.))
+        .children(parts.into_iter().map(|(color, _, name)| {
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(6.))
+                .child(div().size(dp(8.)).rounded_full().bg(color))
+                .child(meta(name, t.text3))
+        }));
+    div()
+        .flex()
+        .flex_col()
+        .gap(dp(12.))
+        .px(dp(16.))
+        .py(dp(12.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(16.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .flex()
+                        .flex_col()
+                        .gap(dp(2.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(label.to_string()),
+                        )
+                        .when(!detail.is_empty(), |d| {
+                            d.child(meta(detail.to_string(), t.text3))
+                        }),
+                )
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(size.to_string()),
+                ),
+        )
+        .child(bar)
+        .child(key)
+        .into_any_element()
+}
+
+/// The storage bar's parts: `this` mail (every account's on Privacy, one account's on its
+/// page, with `others` the rest), other apps, and free space, each with its key's words.
+fn storage_parts(
+    t: &Theme,
+    this: (u64, String),
+    others: Option<(u64, String)>,
+    drive: crate::storage::Drive,
+) -> Vec<(Hsla, f32, String)> {
+    let shares = crate::storage::Shares::of(this.0, others.as_ref().map_or(0, |o| o.0), drive);
+    let mail = this.0 + others.as_ref().map_or(0, |o| o.0);
+    let other_apps = drive.total.saturating_sub(drive.free).saturating_sub(mail);
+    let mut parts = vec![(t.violet, shares.this, this.1)];
+    if let Some((_, name)) = others {
+        parts.push((t.violet.opacity(0.35), shares.others, name));
+    }
+    parts.push((
+        t.faint,
+        shares.other_apps,
+        t!(
+            "settings-storage-other-apps",
+            size = crate::storage::size(other_apps)
+        )
+        .to_string(),
+    ));
+    parts.push((
+        t.border_strong,
+        shares.free,
+        t!(
+            "settings-storage-free",
+            free = crate::storage::size(drive.free),
+            total = crate::storage::size(drive.total)
+        )
+        .to_string(),
+    ));
+    parts
+}
+
+/// "31,904 messages".
+fn messages(n: u64) -> String {
+    t!("settings-messages", n = n, count = crate::i18n::number(n)).to_string()
 }
 
 /// A row whose control is too wide to sit beside its label: the label and explanation on a
@@ -2158,6 +2346,7 @@ impl SettingsWindow {
                 None => self.editing_account = None,
             }
         }
+        let usage = self.usage(cx);
         let n = self.owner.read(cx);
         let accounts = n.settings.accounts.clone();
         let active = n.account_id.clone();
@@ -2223,13 +2412,30 @@ impl SettingsWindow {
                     .unwrap_or_default();
                 let grip_id = account.id.clone();
                 let (kind, provider) = provider_of(account);
+                // What it keeps on this device, once measured: after the provider, in the row
+                // and in its look while dragged.
+                let kept_here: String = usage
+                    .as_ref()
+                    .and_then(|u| u.of(&account.id))
+                    .map(|mine| {
+                        let size = crate::storage::size(mine.bytes);
+                        match mine.kept {
+                            Some(kept) => format!(" · {} · {size}", messages(kept.messages)),
+                            None => format!(" · {size}"),
+                        }
+                    })
+                    .unwrap_or_default();
+                let provider_line = format!("{provider}{kept_here}");
                 // The row as it shows, for its card while it is dragged (`glide::lifted`):
                 // its photo and badge, address, provider, any note, Sign out and the grip.
                 let look: crate::glide::Look = {
                     let dark = t.dark;
                     let photo = photos.get(&account.id).cloned();
-                    let (email, initials, provider) =
-                        (account.email.clone(), initials.clone(), provider.clone());
+                    let (email, initials, provider) = (
+                        account.email.clone(),
+                        initials.clone(),
+                        provider_line.clone(),
+                    );
                     let (error, hint) = (error.clone(), hint.clone());
                     std::rc::Rc::new(move || {
                         let t = Theme::of(dark);
@@ -2427,12 +2633,13 @@ impl SettingsWindow {
                     .items_center()
                     .gap(dp(2.))
                     // The provider in words (after the address, when a nickname is the
-                    // title), then what can be done with it.
-                    .child(div().mr(dp(6.)).child(meta(
+                    // title), then what can be done with it. Wraps rather than running
+                    // under the row's buttons when the text is large.
+                    .child(div().min_w(dp(0.)).mr(dp(6.)).child(meta(
                         if account.nickname.is_empty() {
-                            provider.clone()
+                            provider_line.clone()
                         } else {
-                            format!("{} · {}", account.email, provider)
+                            format!("{} · {}", account.email, provider_line)
                         },
                         t.text3,
                     )))
@@ -2829,7 +3036,10 @@ impl SettingsWindow {
                         .update(cx, |n, cx| n.set_text_size(size.step(1), cx));
                     cx.notify();
                 }))
-                .w(dp(220.))
+                // As wide as it was, or the card's width when that is less (a large
+                // interface size).
+                .w_full()
+                .max_w(dp(220.))
                 .child(super::text_size::slider(
                     t,
                     "settings-text-size",
@@ -3963,6 +4173,8 @@ impl SettingsWindow {
                 .flex()
                 .items_center()
                 .w(dp(220.))
+                .min_w(dp(0.))
+                .flex_shrink(1.)
                 .h(dp(34.))
                 .px(dp(12.))
                 .rounded(dp(9.))
@@ -4047,10 +4259,114 @@ impl SettingsWindow {
                     cx.notify();
                 })),
         );
-        vec![
+        let mut out = vec![
             group(t, None, vec![name_row, color_row]),
             group(t, Some(&t!("settings-account-sign-in")), vec![sign_in_row]),
-        ]
+        ];
+        out.extend(self.account_storage(t, &account.id, cx));
+        out
+    }
+
+    /// An account's page › Storage: its mail on this device against the drive, and Clear
+    /// for it alone. Nothing until measured.
+    fn account_storage(
+        &mut self,
+        t: &Theme,
+        account: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let usage = self.usage(cx)?;
+        let mine = usage.of(account).copied().unwrap_or_default();
+        let size = crate::storage::size(mine.bytes);
+        let detail = match mine.kept {
+            Some(kept) if kept.threads > 0 => {
+                let date = kept
+                    .oldest_ms
+                    .map(|ms| crate::when::millis(ms, crate::when::MONTH_YEAR))
+                    .unwrap_or_default();
+                if date.is_empty() {
+                    messages(kept.messages)
+                } else {
+                    t!(
+                        "settings-account-storage-detail",
+                        messages = messages(kept.messages),
+                        date = date
+                    )
+                    .to_string()
+                }
+            }
+            Some(_) => t!("settings-account-storage-nothing").to_string(),
+            None => String::new(),
+        };
+        let here = t!("settings-account-storage-here");
+        let used_row = match usage.drive {
+            Some(drive) => {
+                let others = usage.bytes().saturating_sub(mine.bytes);
+                storage_row(
+                    t,
+                    &here,
+                    &detail,
+                    &size,
+                    storage_parts(
+                        t,
+                        (
+                            mine.bytes,
+                            t!("settings-storage-this-account", size = size.as_str()).to_string(),
+                        ),
+                        (usage.accounts.len() > 1).then(|| {
+                            (
+                                others,
+                                t!(
+                                    "settings-storage-other-accounts",
+                                    size = crate::storage::size(others)
+                                )
+                                .to_string(),
+                            )
+                        }),
+                        drive,
+                    ),
+                )
+            }
+            None => row(
+                t,
+                &here,
+                &detail,
+                div().font_weight(FontWeight::MEDIUM).child(size.clone()),
+            ),
+        };
+        let armed = self.is_armed("clear-account");
+        let id = account.to_string();
+        let clear_row = row(
+            t,
+            &t!("settings-account-clear"),
+            &t!("settings-account-clear-detail", size = size.as_str()),
+            button(
+                t,
+                ButtonKind::Secondary,
+                &if armed {
+                    t!("settings-clear-armed")
+                } else {
+                    t!("settings-clear-button")
+                },
+                None,
+            )
+            .id("clear-account")
+            .stop(self.stops.get("clear-account", cx), t)
+            .press_soft()
+            .when(armed, |d| d.text_color(t.rose))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.arm("clear-account", cx) {
+                    let id = id.clone();
+                    this.owner.update(cx, |n, cx| n.clear_account_mail(id, cx));
+                    this.forget_usage();
+                }
+            })),
+        );
+        Some(group(
+            t,
+            Some(&t!("settings-account-storage")),
+            vec![used_row, clear_row],
+        ))
     }
 
     /// The name field holds the shown account's name.
@@ -4129,6 +4445,8 @@ impl SettingsWindow {
                     .flex()
                     .items_center()
                     .w(dp(220.))
+                    .min_w(dp(0.))
+                    .flex_shrink(1.)
                     .h(dp(34.))
                     .px(dp(12.))
                     .rounded(dp(9.))
@@ -5505,6 +5823,7 @@ impl SettingsWindow {
                     div()
                         .id("delete-signature")
                         .w(dp(400.))
+                        .max_w(gpui::relative(0.9))
                         .flex()
                         .flex_col()
                         .gap(dp(10.))
@@ -5638,6 +5957,7 @@ impl SettingsWindow {
                     div()
                         .id("reset-shortcuts-dialog")
                         .w(dp(400.))
+                        .max_w(gpui::relative(0.9))
                         .flex()
                         .flex_col()
                         .gap(dp(10.))
@@ -6080,13 +6400,43 @@ impl SettingsWindow {
         } else {
             Vec::new()
         };
+        // Every account's mail on this device, on the drive it is on (once measured).
+        let accounts = self.owner.read(cx).settings.accounts.len() as u64;
+        let used_row = (accounts > 0)
+            .then(|| self.usage(cx))
+            .flatten()
+            .and_then(|usage| {
+                let drive = usage.drive?;
+                let bytes = usage.bytes();
+                let size = crate::storage::size(bytes);
+                Some(storage_row(
+                    t,
+                    &t!("settings-used"),
+                    &t!(
+                        "settings-used-detail",
+                        accounts = accounts,
+                        messages = messages(usage.messages())
+                    ),
+                    &size,
+                    storage_parts(
+                        t,
+                        (
+                            bytes,
+                            t!("settings-storage-nimbra", size = size.as_str()).to_string(),
+                        ),
+                        None,
+                        drive,
+                    ),
+                ))
+            });
         let mail_here = t!("settings-mail-here");
         let mut out = vec![group(
             t,
             Some(&mail_here),
-            vec![
-                keep_row,
-                row(
+            [keep_row]
+                .into_iter()
+                .chain(used_row)
+                .chain([row(
                     t,
                     &t!("settings-clear"),
                     &clear_detail,
@@ -6096,7 +6446,7 @@ impl SettingsWindow {
                         &if armed {
                             t!("settings-clear-armed")
                         } else {
-                            t!("settings-clear-button")
+                            t!("settings-clear-all-button")
                         },
                         None,
                     )
@@ -6107,10 +6457,11 @@ impl SettingsWindow {
                     .on_click(cx.listener(|this, _, _, cx| {
                         if this.arm("clear", cx) {
                             this.owner.update(cx, |n, cx| n.clear_local_mail(cx));
+                            this.forget_usage();
                         }
                     })),
-                ),
-            ],
+                )])
+                .collect(),
         )];
         out.extend(contacts);
         out.push(self.blocked_row(t, cx));
