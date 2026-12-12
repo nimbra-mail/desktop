@@ -791,6 +791,8 @@ pub fn callout(
     after: Option<gpui::AnyElement>,
 ) -> gpui::Div {
     div()
+        // Read left to right wherever it sits, also in a centered column.
+        .text_left()
         .flex()
         .items_start()
         .gap(dp(10.))
@@ -815,10 +817,23 @@ pub fn callout(
                         // Read from the left, even in a centred place (the welcome screen).
                         .text_left()
                         .text_color(t.text)
-                        .child(message.into()),
+                        .child(sentence(message.into())),
                 )
                 .children(after.map(|after| div().flex().justify_end().child(after))),
         )
+}
+
+/// `text` starting with a capital, as a sentence does: an error's own words start lowercase
+/// ("saving the sign-in to the system keychain: …"). Text that already does, or a script
+/// without capitals, is left as it is.
+pub fn sentence(text: SharedString) -> SharedString {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) if first.is_lowercase() => {
+            first.to_uppercase().chain(chars).collect::<String>().into()
+        }
+        _ => text,
+    }
 }
 
 /// What went wrong, in a soft rose box with an alert icon (the Add account sheet, Settings ›
@@ -1007,5 +1022,22 @@ mod zoom_tests {
         assert_eq!(zoom_that_fits(1.1, small), 1.1);
         assert_eq!(zoom_that_fits(0.9, small), 0.9);
         assert_eq!(zoom_that_fits(1., screen(800., 600.)), 1.);
+    }
+}
+
+#[cfg(test)]
+mod callout_tests {
+    use super::sentence;
+
+    #[test]
+    fn a_callout_message_reads_as_a_sentence() {
+        assert_eq!(
+            sentence("saving the sign-in: Attribute too long".into()).as_ref(),
+            "Saving the sign-in: Attribute too long"
+        );
+        assert_eq!(sentence("Already one".into()).as_ref(), "Already one");
+        assert_eq!(sentence("ébauche".into()).as_ref(), "Ébauche");
+        assert_eq!(sentence("「日本」".into()).as_ref(), "「日本」");
+        assert_eq!(sentence("".into()).as_ref(), "");
     }
 }

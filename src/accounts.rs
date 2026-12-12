@@ -1342,32 +1342,65 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Settings › Privacy: forgets the mail kept on this Mac (Gmail is untouched) and loads
-    /// the open mailbox again.
+    /// Settings › Privacy › Clear all: forgets the mail kept on this Mac for every account
+    /// (the servers are untouched), the senders' pictures and what came from Apple
+    /// Contacts, and loads the open mailbox again.
     pub(super) fn clear_local_mail(&mut self, cx: &mut Context<Self>) {
-        if let Some(store) = &self.store {
-            // The picture the user chose is theirs, not kept mail: written back after the
-            // clear, in the writer's order (as `accounts::clear_kept_mail` does).
+        let accounts: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .map(|a| a.id.clone())
+            .collect();
+        for account in &accounts {
+            self.clear_kept_of(account);
+        }
+        self.clear_pictures(cx);
+        // What Nimbra kept from Apple Contacts goes too, and the switch goes off.
+        self.reset_apple_contacts(cx);
+        self.mail_cleared(cx);
+    }
+
+    /// Settings › Accounts › an account › Clear: forgets the mail kept on this Mac for
+    /// `account` alone. It stays signed in; the other accounts, the senders' pictures and
+    /// Apple Contacts are left as they are.
+    pub(super) fn clear_account_mail(&mut self, account: String, cx: &mut Context<Self>) {
+        self.clear_kept_of(&account);
+        if account == self.account_id {
+            self.mail_cleared(cx);
+        } else {
+            self.notice = Some(t!("accounts-cleared"));
+            cx.notify();
+        }
+    }
+
+    /// Empties `account`'s record store and mail database (each through its writer, so
+    /// what is read after finds them empty, and the database gives its space back) and
+    /// its connection's rows. The picture the user chose is theirs, not kept mail: it is
+    /// written back after the clear, in the writer's order (as
+    /// `accounts::clear_kept_mail` does).
+    fn clear_kept_of(&mut self, account: &str) {
+        if let Some(store) = self.store_of(account) {
             let chosen = store.load::<serde_json::Value>(nimbra_core::accounts::CHOSEN_PHOTO);
             store.clear_soon();
             if let Some(chosen) = chosen {
                 store.save_soon(nimbra_core::accounts::CHOSEN_PHOTO, chosen);
             }
+            // Its database whether or not it is open: through its writer, or its files.
+            nimbra_core::mailstore::clear(&store);
         }
-        // The mail database too, through its writer: what is read after it finds it empty.
-        if let Some(db) = self.db_of(&self.account_id) {
-            db.clear_soon();
+        if let Some(client) = self.client_for(Some(account)) {
+            client.forget_rows();
         }
+    }
+
+    /// After the shown account's kept mail is cleared: what the window holds of it goes,
+    /// and the open mailbox loads again from the server.
+    fn mail_cleared(&mut self, cx: &mut Context<Self>) {
         self.cache.clear();
         self.synced_to.clear();
         self.notify_from = None;
         self.forget_checked();
-        for client in self.connection.iter().chain(self.others.values()) {
-            client.forget_rows();
-        }
-        self.clear_pictures(cx);
-        // What Nimbra kept from Apple Contacts goes too, and the switch goes off.
-        self.reset_apple_contacts(cx);
         self.notice = Some(t!("accounts-cleared"));
         self.fetch_inbox(cx);
         cx.notify();
