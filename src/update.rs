@@ -279,7 +279,10 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let feed = asked
         .or(built_in)
         .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;
+    // The engine's TLS: behind antivirus or a work network that looks inside HTTPS, the
+    // certificate it shows is taken when the system trusts its root, as the engine's are.
     let agent = ureq::AgentBuilder::new()
+        .tls_config(nimbra_core::tls::https_config())
         .timeout_connect(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
         .build();
