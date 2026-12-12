@@ -177,6 +177,12 @@ actions!(
         MarkUnread,
         Trash,
         ReportSpam,
+        /// Searches for mail from the thread's sender (`finder::Related::From`).
+        FindFromSender,
+        /// Searches for all mail with the thread's sender, both ways.
+        FindWithSender,
+        /// Searches for mail with the thread's subject.
+        FindSameSubject,
         Compose,
         Reply,
         ReplyAll,
@@ -4053,6 +4059,21 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ReportSpam, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.report_spam(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &FindFromSender, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.find_related(this.selected, finder::Related::From, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &FindWithSender, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.find_related(this.selected, finder::Related::With, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &FindSameSubject, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.find_related(this.selected, finder::Related::Subject, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {

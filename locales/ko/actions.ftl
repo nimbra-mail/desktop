@@ -10,6 +10,9 @@ actions-menu-move-to-trash = 휴지통으로 이동
 actions-menu-delete-forever = 영구적으로 삭제
 actions-menu-report-spam = 스팸 신고
 actions-menu-open-in-gmail = Gmail에서 열기
+actions-menu-find-from = { $address }에게서 받은 메일
+actions-menu-find-with = { $address }와(과) 주고받은 모든 메일
+actions-menu-find-subject = 이 제목의 메일
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = { $service } 처음 불러오는 중…

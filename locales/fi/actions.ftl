@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Siirrä roskakoriin
 actions-menu-delete-forever = Poista pysyvästi
 actions-menu-report-spam = Ilmoita roskapostiksi
 actions-menu-open-in-gmail = Avaa Gmailissa
+actions-menu-find-from = Viestit lähettäjältä { $address }
+actions-menu-find-with = Kaikki viestit: { $address }
+actions-menu-find-subject = Viestit tällä aiheella
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Ladataan ensimmäistä kertaa: { $service }…

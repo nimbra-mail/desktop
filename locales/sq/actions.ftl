@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Zhvendos në kosh
 actions-menu-delete-forever = Fshi përgjithmonë
 actions-menu-report-spam = Raporto si spam
 actions-menu-open-in-gmail = Hap në Gmail
+actions-menu-find-from = Posta nga { $address }
+actions-menu-find-with = Gjithë posta me { $address }
+actions-menu-find-subject = Posta me këtë subjekt
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Po ngarkohet { $service } për herë të parë…

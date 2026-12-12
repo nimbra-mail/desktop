@@ -10,6 +10,9 @@ actions-menu-move-to-trash = 移到废纸篓
 actions-menu-delete-forever = 永久删除
 actions-menu-report-spam = 报告垃圾邮件
 actions-menu-open-in-gmail = 在 Gmail 中打开
+actions-menu-find-from = 来自 { $address } 的邮件
+actions-menu-find-with = 与 { $address } 的所有邮件
+actions-menu-find-subject = 此主题的邮件
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = 正在首次载入 { $service }…

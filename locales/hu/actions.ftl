@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Áthelyezés a Kukába
 actions-menu-delete-forever = Végleges törlés
 actions-menu-report-spam = Spam bejelentése
 actions-menu-open-in-gmail = Megnyitás a Gmailben
+actions-menu-find-from = Levelek tőle: { $address }
+actions-menu-find-with = Minden levél vele: { $address }
+actions-menu-find-subject = Levelek ezzel a tárggyal
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Első betöltés: { $service }…

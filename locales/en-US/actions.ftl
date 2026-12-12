@@ -10,6 +10,10 @@ actions-menu-move-to-trash = Move to trash
 actions-menu-delete-forever = Delete permanently
 actions-menu-report-spam = Report spam
 actions-menu-open-in-gmail = Open in Gmail
+# Find related mail (right-click a row): { $address } is the other person's address.
+actions-menu-find-from = Mail from { $address }
+actions-menu-find-with = All mail with { $address }
+actions-menu-find-subject = Mail with this subject
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Loading { $service } for the first time…

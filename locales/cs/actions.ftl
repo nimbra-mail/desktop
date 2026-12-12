@@ -10,6 +10,9 @@ actions-menu-move-to-trash = Přesunout do koše
 actions-menu-delete-forever = Trvale smazat
 actions-menu-report-spam = Nahlásit spam
 actions-menu-open-in-gmail = Otevřít v Gmailu
+actions-menu-find-from = Pošta od { $address }
+actions-menu-find-with = Veškerá pošta s { $address }
+actions-menu-find-subject = Pošta s tímto předmětem
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = První načítání služby { $service }…
