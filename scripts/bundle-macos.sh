@@ -38,8 +38,12 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ] && [ -f "$OAUTH_ENV" ]; then
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_ID="$(oauth_value NIMBRA_GOOGLE_CLIENT_ID)"
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET="$(oauth_value NIMBRA_GOOGLE_CLIENT_SECRET)"
   export NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID="$(oauth_value NIMBRA_MICROSOFT_CLIENT_ID)"
+fi
+# The release workflow passes them in the environment instead (from GitHub secrets). A
+# release without them would ship without Gmail and Microsoft sign-in: stop.
+if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
   for name in NIMBRA_BUILTIN_GOOGLE_CLIENT_ID NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID; do
-    [ -n "${!name}" ] || { echo "error: $name is empty: check $OAUTH_ENV" >&2; exit 1; }
+    [ -n "${!name:-}" ] || { echo "error: $name is empty: set it, or put it in $OAUTH_ENV" >&2; exit 1; }
   done
   echo "Including the Google and Microsoft sign-in clients"
 fi
@@ -143,6 +147,12 @@ PLIST
 
 # Sign with a stable identity. macOS ties Keychain permission to the app's signature, so an
 # unsigned build is a "new app" after every rebuild and asks for the Keychain again.
-"$(dirname "$0")/sign-macos.sh" "$APP"
+# NIMBRA_SKIP_SIGN=1 leaves it unsigned: the release workflow builds in one job and signs in
+# another, so the crates' build scripts never run where the signing key is.
+if [ "${NIMBRA_SKIP_SIGN:-}" = 1 ]; then
+  echo "Left $APP unsigned (NIMBRA_SKIP_SIGN)"
+else
+  "$(dirname "$0")/sign-macos.sh" "$APP"
+fi
 
 echo "Built $APP"

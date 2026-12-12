@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-# Releases Nimbra: ./scripts/release <version> [--alpha|--beta] [--dry-run] [--skip-ci] [--skip-intel]
+# Releases Nimbra: ./scripts/release <version> [--alpha|--beta] [--local] [--dry-run] [--skip-ci] [--skip-intel]
 #
 # --alpha or --beta marks it a pre-release on GitHub ("Nimbra 0.1.0 alpha"): labelled as
 # such, and not what the "latest release" links point to. The version itself stays plain
 # (macOS wants numbers only in an app's version).
 #
 # In order, stopping at the first problem:
-#   1. checks: on an up-to-date, clean main, CI green, the version new, gh and the notary ready
+#   1. checks: on an up-to-date, clean main, CI green, the version new, gh ready
 #   2. CHANGELOG.md: uses its section for <version>, or turns its Unreleased section into
 #      one, or drafts one from the commits since
 #      the last release (feat → New, fix/perf → Fixed) for you to review
 #   3. sets the version in Cargo.toml and Cargo.lock, and adds it to the Linux metainfo
-#   4. builds Nimbra.app, signs it for distribution, notarizes and staples it
-#   5. packs Nimbra-<version>.dmg, signs, notarizes and staples that too
-#   5b. the same for Intel Macs: Nimbra-Intel-<version>.dmg and its own update feed,
-#      latest-intel.json (--skip-intel leaves it out of this release)
-#   6. commits "chore(release): <version>", tags v<version>, pushes both
-#   7. publishes the GitHub Release with the DMGs and the changelog section as its notes
-#   8. points the Homebrew cask (nimbra-mail/homebrew-tap) at the new DMG, except for an
+#   4. commits "chore(release): <version>", tags v<version>, pushes both
+#   5. waits for the macOS release workflow (.github/workflows/macos.yml), which builds the
+#      Mac app from the tag on GitHub's Macs, signs, notarizes and staples it and its disk
+#      images, attests where they were built, and publishes the GitHub Release with the
+#      changelog section as its notes; the Windows and Linux workflows add theirs
+#   6. points the Homebrew cask (nimbra-mail/homebrew-tap) at the new DMG, except for an
 #      alpha or beta
-# Nothing is committed or pushed before the notarized DMG exists. --dry-run stops after
-# step 5 and puts Cargo.toml back. docs/releasing.md has the one-time setup.
+#
+# --local builds, signs and notarizes on this Mac instead (scripts/build-macos-release.sh),
+# before anything is committed, and publishes the release from here: the way releases were
+# made before the workflow, kept for when GitHub's Macs can't. Its disk images have no
+# attestation. --skip-intel leaves the Intel Macs' build out of it. --dry-run (implies
+# --local) stops after the build and puts Cargo.toml back. docs/releasing.md has the
+# one-time setup.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,21 +34,23 @@ fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 VERSION=""
 STAGE=""
 DRY_RUN=0
+LOCAL=0
 SKIP_CI=0
 SKIP_INTEL=0
 for arg in "$@"; do
   case "$arg" in
-    --dry-run) DRY_RUN=1 ;;
+    --dry-run) DRY_RUN=1; LOCAL=1 ;;
+    --local) LOCAL=1 ;;
     --skip-ci) SKIP_CI=1 ;;
     --skip-intel) SKIP_INTEL=1 ;;
     --alpha) STAGE=alpha ;;
     --beta) STAGE=beta ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "Unknown option: $arg" ;;
     *) VERSION="$arg" ;;
   esac
 done
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Usage: ./scripts/release <version like 0.2.0> [--alpha|--beta] [--dry-run] [--skip-ci] [--skip-intel]"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Usage: ./scripts/release <version like 0.2.0> [--alpha|--beta] [--local] [--dry-run] [--skip-ci] [--skip-intel]"
 TAG="v$VERSION"
 
 # Release settings (the usage-count key, the notary profile), kept outside the repo.
@@ -78,9 +84,13 @@ sys.exit(0 if ok else 1)
 PY
 
 gh auth status >/dev/null 2>&1 || fail "Sign in to GitHub first: gh auth login"
-[ -n "${NIMBRA_POSTHOG_KEY:-}" ] || fail "NIMBRA_POSTHOG_KEY is not set in $BUILD_ENV (see docs/releasing.md)."
-xcrun notarytool history --keychain-profile "$NIMBRA_NOTARY_PROFILE" >/dev/null 2>&1 \
-  || fail "The notary profile \"$NIMBRA_NOTARY_PROFILE\" doesn't work (see docs/releasing.md)."
+if [ "$LOCAL" = 1 ]; then
+  [ -n "${NIMBRA_POSTHOG_KEY:-}" ] || fail "NIMBRA_POSTHOG_KEY is not set in $BUILD_ENV (see docs/releasing.md)."
+  xcrun notarytool history --keychain-profile "$NIMBRA_NOTARY_PROFILE" >/dev/null 2>&1 \
+    || fail "The notary profile \"$NIMBRA_NOTARY_PROFILE\" doesn't work (see docs/releasing.md)."
+elif [ "$SKIP_INTEL" = 1 ]; then
+  fail "--skip-intel is for --local: the workflow always builds the Intel Macs' version."
+fi
 
 if [ "$SKIP_CI" = 0 ]; then
   CI="$(gh run list --workflow CI --commit "$(git rev-parse HEAD)" --limit 1 --json status,conclusion \
@@ -180,75 +190,25 @@ if f'<release version="{version}"' not in text:
     open(path, "w").write(text.replace("  <releases>\n", "  <releases>\n" + entry, 1))
 PY
 
-# 4. The app.
-say "Building, signing and notarizing Nimbra.app"
-NIMBRA_RELEASE=1 ./scripts/bundle-macos.sh
-APP=target/bundle/Nimbra.app
-grep -qa "$NIMBRA_POSTHOG_KEY" "$APP/Contents/MacOS/nimbra" || fail "The usage-count key isn't in the build."
-./scripts/notarize-macos.sh "$APP"
-
-# 5. The disk image.
-say "Packing, signing and notarizing the disk image"
-DMG="dist/Nimbra-$VERSION.dmg"
-./scripts/dmg-macos.sh "$APP" "$DMG"
-NIMBRA_RELEASE=1 ./scripts/sign-macos.sh "$DMG"
-./scripts/notarize-macos.sh "$DMG"
-spctl --assess --type execute "$APP"
-spctl --assess --type open --context context:primary-signature "$DMG"
-cp "$DMG" dist/Nimbra.dmg
-# An update manifest for the disk image $1: the app still checks the download's signature.
-manifest() {
-  python3 - "$VERSION" "$TAG" "$(basename "$1")" "$(shasum -a 256 "$1" | cut -d' ' -f1)" <<'PY'
-import json, sys
-version, tag, name, sha = sys.argv[1:5]
-# The repo's own address. 0.1.5 and newer download from it; 0.1.4 and older only from the
-# old one (luangjokaj/nimbra), so 0.1.5's manifest kept that address for them to reach
-# 0.1.5, the last release they can update to by themselves.
-base = "https://github.com/nimbra-mail/desktop/releases"
-print(json.dumps({
-    "version": version,
-    "url": f"{base}/download/{tag}/{name}",
-    "sha256": sha,
-    "notes": f"{base}/tag/{tag}",
-}, indent=2))
-PY
-}
-# The one the app reads through nimbra.me/releases/latest.json (the website serves the
-# newest release's copy).
-manifest "$DMG" > dist/latest.json
-echo "Ready: $DMG (notarized, stapled, Gatekeeper accepts it)"
-SUMS=("Nimbra-$VERSION.dmg" Nimbra.dmg)
-ASSETS=("$DMG" dist/Nimbra.dmg dist/latest.json)
-
-# 5b. Intel Macs: a build of their own, not on Homebrew. Their Nimbra reads
-# latest-intel.json straight from the newest release (src/update.rs).
-if [ "$SKIP_INTEL" = 0 ]; then
-  say "Building, signing and notarizing the Intel Mac version"
-  INTEL_APP=target/bundle-x86_64-apple-darwin/Nimbra.app
-  NIMBRA_RELEASE=1 NIMBRA_MAC_TARGET=x86_64-apple-darwin ./scripts/bundle-macos.sh
-  [ "$(lipo -archs "$INTEL_APP/Contents/MacOS/nimbra")" = x86_64 ] || fail "The Intel build isn't for Intel Macs."
-  grep -qa "$NIMBRA_POSTHOG_KEY" "$INTEL_APP/Contents/MacOS/nimbra" || fail "The usage-count key isn't in the Intel build."
-  ./scripts/notarize-macos.sh "$INTEL_APP"
-  INTEL_DMG="dist/Nimbra-Intel-$VERSION.dmg"
-  ./scripts/dmg-macos.sh "$INTEL_APP" "$INTEL_DMG"
-  NIMBRA_RELEASE=1 ./scripts/sign-macos.sh "$INTEL_DMG"
-  ./scripts/notarize-macos.sh "$INTEL_DMG"
-  spctl --assess --type execute "$INTEL_APP"
-  spctl --assess --type open --context context:primary-signature "$INTEL_DMG"
-  manifest "$INTEL_DMG" > dist/latest-intel.json
-  echo "Ready: $INTEL_DMG (notarized, stapled, Gatekeeper accepts it)"
-  SUMS+=("Nimbra-Intel-$VERSION.dmg")
-  ASSETS+=("$INTEL_DMG" dist/latest-intel.json)
+# 4. The Mac build, on this Mac (--local); the workflow makes it otherwise.
+if [ "$LOCAL" = 1 ]; then
+  say "Building, signing and notarizing on this Mac"
+  BUILD_ARGS=()
+  if [ "$SKIP_INTEL" = 1 ]; then BUILD_ARGS+=(--skip-intel); fi
+  ./scripts/build-macos-release.sh ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"}
+  DMG="dist/Nimbra-$VERSION.dmg"
+  ASSETS=("$DMG" dist/Nimbra.dmg dist/latest.json dist/SHA256SUMS.txt)
+  if [ -f dist/latest-intel.json ]; then
+    ASSETS+=("dist/Nimbra-Intel-$VERSION.dmg" dist/latest-intel.json)
+  fi
 fi
-(cd dist && shasum -a 256 "${SUMS[@]}" > SHA256SUMS.txt)
-ASSETS+=(dist/SHA256SUMS.txt)
 
 if [ "$DRY_RUN" = 1 ]; then
   say "Dry run: nothing committed, tagged or published. The DMG is in dist/."
   exit 0
 fi
 
-# 6. Commit, tag, push.
+# 5. Commit, tag, push.
 say "Committing and tagging $TAG"
 RESTORE=0
 git add Cargo.toml Cargo.lock CHANGELOG.md "$METAINFO"
@@ -257,24 +217,42 @@ git add Cargo.toml Cargo.lock CHANGELOG.md "$METAINFO"
 if ! git diff --cached --quiet; then
   git commit --quiet -m "chore(release): $VERSION"
 fi
-git tag -a "$TAG" -m "Nimbra $VERSION"
+# The tag's message says alpha or beta: the workflow marks the release a pre-release by it.
+git tag -a "$TAG" -m "Nimbra $VERSION${STAGE:+ $STAGE}"
 git push --quiet origin main
 git push --quiet origin "$TAG"
 
-# 7. Publish.
-say "Publishing the GitHub Release"
+# 6. Publish: from here with --local, else by the workflow from the tag.
 TITLE="Nimbra $VERSION${STAGE:+ $STAGE}"
-gh release create "$TAG" "${ASSETS[@]}" \
-  --title "$TITLE" --notes-file dist/notes.md --verify-tag ${STAGE:+--prerelease}
+if [ "$LOCAL" = 1 ]; then
+  say "Publishing the GitHub Release"
+  gh release create "$TAG" "${ASSETS[@]}" \
+    --title "$TITLE" --notes-file dist/notes.md --verify-tag ${STAGE:+--prerelease}
+else
+  say "Building on GitHub"
+  RUN=""
+  for _ in $(seq 1 30); do
+    RUN="$(gh run list --workflow macos.yml --branch "$TAG" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+    [ -n "$RUN" ] && break
+    sleep 5
+  done
+  [ -n "$RUN" ] || fail "The macOS release workflow didn't start for $TAG: see https://github.com/nimbra-mail/desktop/actions"
+  echo "$(gh run view "$RUN" --json url -q .url)"
+  echo "It waits for your approval in the macos-release environment, then takes about 45 minutes."
+  gh run watch "$RUN" --exit-status --interval 30 >/dev/null \
+    || fail "The macOS release workflow failed: gh run view $RUN --log-failed"
+fi
 say "Released $TITLE"
 echo "$(gh release view "$TAG" --json url -q .url)"
 
-# 8. Homebrew. The cask in nimbra-mail/homebrew-tap gets this version and the DMG's checksum,
+# 7. Homebrew. The cask in nimbra-mail/homebrew-tap gets this version and the DMG's checksum,
 # so `brew install --cask nimbra-mail/tap/nimbra` installs it. An alpha or beta is left out.
 # The release is out either way: if this fails, it says what to set by hand.
 if [ -z "$STAGE" ]; then
   say "Updating the Homebrew cask"
-  SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+  # The checksum the release lists, whichever Mac built it.
+  SHA="$(gh release download "$TAG" -p SHA256SUMS.txt -O - | awk -v f="Nimbra-$VERSION.dmg" '$2 == f { print $1 }')"
+  [ -n "$SHA" ] || fail "The release's SHA256SUMS.txt has no Nimbra-$VERSION.dmg."
   TAP="$(mktemp -d)"
   CASK="$TAP/Casks/nimbra.rb"
   set_cask() {

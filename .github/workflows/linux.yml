@@ -255,6 +255,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     # The Windows workflow's publish job edits the same SHA256SUMS.txt: one at a time.
     concurrency:
       group: release-checksums-${{ github.ref }}
@@ -277,17 +279,28 @@ jobs:
           set -euo pipefail
           docker run --rm -v "$PWD:/w" -w /w -e NIMBRA_APT_SIGNING_KEY fedora:latest bash -c \
             'dnf install -y -q rpm-sign createrepo_c gnupg2 >/dev/null && desktop/scripts/rpm-repo.sh packages rpm'
-      # scripts/release makes the release after pushing the tag: wait for it (up to 30 min).
+      # Where they were built, for the packages as they are uploaded (the .rpm ones signed):
+      # `gh attestation verify <file> --repo nimbra-mail/desktop`.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            packages/*.tar.gz
+            packages/*.deb
+            packages/*.rpm
+            packages/*.AppImage
+      # The macOS release workflow makes the release once its disk images are notarized, after
+      # the maintainer approves it: wait for it (up to 4 hours).
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 240); do
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
-            sleep 30
+            sleep 60
           done
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null || { echo "::error::No release for $TAG"; exit 1; }
           version="${TAG#v}"
           # Built from Cargo.toml's version: it must be the tag's.
           files=(
