@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.55] - 2026-12-12
 
 ### New
 - **Swipe with the mouse.** Turn on Settings › General › Swipe Actions › Swipe with the mouse, and pressing a conversation in the list and moving sideways swipes it as two fingers on a trackpad do: the same buttons on each side, open half way, and a full swipe runs the outermost one. A plain click still opens the conversation. With it on, conversations are no longer dragged to a folder or label; Move to, its shortcut and the right-click menu still move them. Thanks, [fabiozc](https://github.com/fabiozc), for the idea.
