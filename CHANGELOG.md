@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Done is your account's own Archive on IMAP.** A folder of yours named "Archive" inside another one (as an account moved from Outlook brings) became Done, so Done filled with mail you never archived, while the server's real archive went unused. Only an Archive at the top of your folders counts now, "Archived" (as Infomaniak names it) is recognised, and a folder your server marks as the archive always wins. Thanks, [rvb38](https://github.com/rvb38), for the report.
+
 ## [0.1.57] - 2026-12-12
 
 ### New
