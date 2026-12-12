@@ -140,6 +140,9 @@ pub(super) struct Composer {
     pub(super) saved: bool,
     /// Fills a window of its own instead of floating over the mail.
     pub(super) full: bool,
+    /// The pointer is over a button of the editor's page ("•••", the signature's handle):
+    /// the editor's space shows the pointing hand (`EditorEvent::Pointer`).
+    pub(super) pointing: bool,
     /// A reply's conversation, under which it is written in the main window's reading
     /// pane while that conversation is open (`Nimbra::compose_docked`); `docked`: it is
     /// there, not floating (the pop-out button).
@@ -699,6 +702,7 @@ impl Nimbra {
             answers: None,
             reply_home: None,
             full: false,
+            pointing: false,
             // An answer goes under its conversation; a new message floats.
             dock_on: (kind != ComposeKind::New)
                 .then(|| self.mails.get(self.selected).map(|m| self.thread_key(m)))
@@ -1003,7 +1007,18 @@ impl Nimbra {
                 .as_ref()
                 .map(|(_, html)| crate::signature::for_display(html))
                 .unwrap_or_default();
-            editor.signature(&shown);
+            let saved = composer
+                .signature
+                .as_ref()
+                .and_then(|(id, _)| self.settings.signature(id));
+            let name = saved
+                .map(|s| super::menus::signature_name(&s.name))
+                .unwrap_or_default();
+            let edited = composer
+                .signature
+                .as_ref()
+                .is_some_and(|(_, html)| saved.is_some_and(|s| &s.html != html));
+            editor.signature(&shown, &name, edited);
             // Pictures not downloaded yet: shown once they are.
             let sources = composer
                 .signature
@@ -1030,10 +1045,38 @@ impl Nimbra {
         use crate::editor::EditorEvent;
         match event {
             EditorEvent::Ready => {
+                // A new page has no pointer over its buttons yet.
+                if let Some(composer) = &mut self.compose {
+                    composer.pointing = false;
+                }
                 self.editor_ready = true;
                 self.editor_painted = false;
                 self.editor_shown = None;
                 self.editor_theme = None;
+            }
+            EditorEvent::SignatureEdited { session, html } => {
+                let on_screen = self.compose.as_ref().is_some_and(|c| c.serial == session);
+                let Some(composer) = self.composer_mut(session) else {
+                    return;
+                };
+                let Some((_, kept)) = &mut composer.signature else {
+                    return;
+                };
+                let html = edited_signature(&html, kept);
+                if *kept != html {
+                    *kept = html;
+                    if on_screen {
+                        self.composer_changed(cx);
+                    }
+                }
+            }
+            EditorEvent::Pointer(on) => {
+                if let Some(composer) = &mut self.compose
+                    && composer.pointing != on
+                {
+                    composer.pointing = on;
+                    cx.notify();
+                }
             }
             EditorEvent::Painted => {
                 if !self.editor_painted {
@@ -2349,6 +2392,11 @@ impl Nimbra {
             .account
             .clone()
             .unwrap_or_else(|| self.account_id.clone());
+        // One that matches no saved signature was edited for this message: it counts as an
+        // edit of the address's own signature, so it keeps a name and can be reset.
+        let fallback = self
+            .default_signature_for(&from, composer.from.as_ref())
+            .map(|(id, _)| id);
         composer.signature = signature.map(|html| {
             let html = crate::signature::clean(&html);
             let id = self
@@ -2356,6 +2404,7 @@ impl Nimbra {
                 .signatures_of(&from)
                 .find(|s| s.html == html)
                 .map(|s| s.id.clone())
+                .or(fallback)
                 .unwrap_or_default();
             (id, html)
         });
@@ -3750,6 +3799,10 @@ impl Nimbra {
     fn change_signature_to_from(&mut self, account: &str) {
         let from = self.compose.as_ref().and_then(|c| c.from.clone());
         let signature = self.default_signature_for(account, from.as_ref());
+        // One edited for this message stays: only choosing another signature replaces it.
+        if self.compose_signature_edited() {
+            return;
+        }
         let Some(composer) = &mut self.compose else {
             return;
         };
@@ -3759,6 +3812,19 @@ impl Nimbra {
             composer.edits += 1;
             composer.saved = false;
         }
+    }
+
+    /// The message's signature was edited for it alone: it is no longer the saved one it
+    /// came from.
+    pub(super) fn compose_signature_edited(&self) -> bool {
+        self.compose
+            .as_ref()
+            .and_then(|c| c.signature.as_ref())
+            .is_some_and(|(id, html)| {
+                self.settings
+                    .signature(id)
+                    .is_some_and(|saved| &saved.html != html)
+            })
     }
 
     /// From changes to `id` (to its `alias`, if one was picked), for a composer with
@@ -3854,6 +3920,7 @@ impl Nimbra {
             return div().into_any_element();
         };
         let full = composer.full;
+        let pointing = composer.pointing;
         let docked = self.compose_docked();
         let (width, height) = composer.size;
         let height = if docked {
@@ -4716,6 +4783,7 @@ impl Nimbra {
                         .id("compose-body")
                         .flex_1()
                         .min_h(dp(0.))
+                        .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
                         .child(
@@ -4779,6 +4847,11 @@ impl Nimbra {
                                                 .border_color(t.border)
                                                 .text_color(t.text3)
                                                 .cursor_pointer()
+                                                // As the formatted editor's (`editor.html`).
+                                                .hover(|s| {
+                                                    s.text_color(t.text)
+                                                        .border_color(t.border_strong)
+                                                })
                                                 .child("•••")
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     if let Some(composer) = &mut this.compose {
@@ -5536,9 +5609,48 @@ fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// A signature edited in the editor, as it is kept and sent: each picture the page shows
+/// from its downloaded copy (a `data:` address) is its web address again, as in `kept`, the
+/// signature it was edited from, and the whole is cleaned as any signature is.
+fn edited_signature(shown: &str, kept: &str) -> String {
+    edited_signature_with(shown, kept, nimbra_core::signature_images::data_uri)
+}
+
+/// `edited_signature`, with `copy` giving a picture's downloaded copy by its address.
+fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<String>) -> String {
+    let mut html = shown.to_string();
+    for url in crate::signature::image_sources(kept) {
+        if let Some(data) = copy(&url) {
+            let url = url.replace('&', "&amp;").replace('"', "&quot;");
+            html = html.replace(&data, &url);
+        }
+    }
+    crate::signature::clean(&html)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edited_signature_sends_its_pictures_from_their_addresses() {
+        let kept = r#"<p>Luan</p><p>+382 69 660 777</p><img src="https://riangle.com/logo.png?a=1&amp;b=2" width="80">"#;
+        let copy = |url: &str| {
+            (url == "https://riangle.com/logo.png?a=1&b=2")
+                .then(|| "data:image/png;base64,AAAA".to_string())
+        };
+        // The phone number taken out; the logo as the page showed it, from its copy.
+        let shown = r#"<p>Luan</p><img class="nimbra-picture" src="data:image/png;base64,AAAA" alt="" width="80">"#;
+        let edited = edited_signature_with(shown, kept, copy);
+        assert!(!edited.contains("660 777"));
+        assert!(edited.contains("Luan"));
+        assert!(edited.contains(r#"src="https://riangle.com/logo.png?a=1&amp;b=2""#));
+        assert!(!edited.contains("data:"));
+        // Nothing the page could add survives cleaning.
+        let sneaky =
+            edited_signature_with(r#"<p onclick="x()">Hi</p><script>x()</script>"#, kept, copy);
+        assert!(!sneaky.contains("onclick") && !sneaky.contains("script"));
+    }
 
     #[test]
     fn a_draft_gone_elsewhere_is_saved_again_as_a_new_one() {
