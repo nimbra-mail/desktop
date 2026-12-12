@@ -162,6 +162,8 @@ reading-show-images = Εμφάνιση εικόνων
 reading-images-shown = Οι εικόνες εμφανίζονται στην προβολή ανάγνωσης.
 reading-hide-images = Απόκρυψη εικόνων
 reading-images-always-from = Πάντα από { $sender }
+reading-images-unverified = Το Nimbra δεν μπόρεσε να επαληθεύσει αυτόν τον αποστολέα.
+reading-images-failed = Αυτό το email δεν πέρασε τον έλεγχο του αποστολέα του, οπότε οι εικόνες του δεν φορτώνονται αυτόματα.
 # An image that is not shown, with its description.
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο

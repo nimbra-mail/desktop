@@ -155,6 +155,8 @@ reading-show-images = 이미지 보기
 reading-images-shown = 읽기 도우미에서 이미지를 표시합니다.
 reading-hide-images = 이미지 숨기기
 reading-images-always-from = { $sender } 항상 허용
+reading-images-unverified = Nimbra가 이 보낸 사람을 확인하지 못했습니다.
+reading-images-failed = 이 이메일은 보낸 사람 확인을 통과하지 못해 이미지가 자동으로 불러와지지 않습니다.
 # An image that is not shown, with its description.
 reading-image-alt = 이미지: { $alt }
 reading-no-content = 내용 없음

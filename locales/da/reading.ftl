@@ -162,6 +162,8 @@ reading-show-images = Vis billeder
 reading-images-shown = Billeder vises i læsevisning.
 reading-hide-images = Skjul billeder
 reading-images-always-from = Altid fra { $sender }
+reading-images-unverified = Nimbra kunne ikke bekræfte denne afsender.
+reading-images-failed = Denne e-mail bestod ikke afsenderens kontrol, så dens billeder indlæses ikke automatisk.
 # An image that is not shown, with its description.
 reading-image-alt = Billede: { $alt }
 reading-no-content = Intet indhold

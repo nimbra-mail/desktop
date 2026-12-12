@@ -165,6 +165,8 @@ reading-show-images = Shfaq imazhet
 reading-images-shown = Imazhet shfaqen në pamjen e leximit.
 reading-hide-images = Fshih imazhet
 reading-images-always-from = Gjithmonë nga { $sender }
+reading-images-unverified = Nimbra nuk mundi ta verifikonte këtë dërgues.
+reading-images-failed = Ky email nuk e kaloi kontrollin e dërguesit të tij, ndaj imazhet e tij nuk do të ngarkohen automatikisht.
 # An image that is not shown, with its description.
 reading-image-alt = Imazh: { $alt }
 reading-no-content = Pa përmbajtje

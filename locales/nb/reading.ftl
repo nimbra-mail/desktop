@@ -162,6 +162,8 @@ reading-show-images = Vis bilder
 reading-images-shown = Bilder vises i lesevisning.
 reading-hide-images = Skjul bilder
 reading-images-always-from = Alltid fra { $sender }
+reading-images-unverified = Nimbra kunne ikke bekrefte denne avsenderen.
+reading-images-failed = Denne e-posten besto ikke avsenderens kontroll, så bildene lastes ikke inn automatisk.
 # An image that is not shown, with its description.
 reading-image-alt = Bilde: { $alt }
 reading-no-content = Uten innhold

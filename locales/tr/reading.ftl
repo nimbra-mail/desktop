@@ -162,6 +162,8 @@ reading-show-images = Resimleri göster
 reading-images-shown = Okuyucu görünümünde resimler gösteriliyor.
 reading-hide-images = Resimleri gizle
 reading-images-always-from = Her zaman: { $sender }
+reading-images-unverified = Nimbra bu göndereni doğrulayamadı.
+reading-images-failed = Bu e-posta göndereninin denetiminden geçemedi, bu yüzden görselleri otomatik olarak yüklenmeyecek.
 # An image that is not shown, with its description.
 reading-image-alt = Resim: { $alt }
 reading-no-content = İçerik yok

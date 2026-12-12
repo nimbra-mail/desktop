@@ -176,6 +176,8 @@ reading-show-images = Показати зображення
 reading-images-shown = Зображення показано в режимі читача.
 reading-hide-images = Приховати зображення
 reading-images-always-from = Завжди від { $sender }
+reading-images-unverified = Nimbra не вдалося перевірити цього відправника.
+reading-images-failed = Цей лист не пройшов перевірку відправника, тому його зображення не завантажаться автоматично.
 # An image that is not shown, with its description.
 reading-image-alt = Зображення: { $alt }
 reading-no-content = Немає вмісту

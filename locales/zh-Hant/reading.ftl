@@ -155,6 +155,8 @@ reading-show-images = 顯示圖片
 reading-images-shown = 閱讀器檢視中的圖片已顯示。
 reading-hide-images = 隱藏圖片
 reading-images-always-from = 一律載入 { $sender }
+reading-images-unverified = Nimbra 無法驗證此寄件者。
+reading-images-failed = 此郵件未通過其寄件者的驗證，因此其圖片不會自動載入。
 # An image that is not shown, with its description.
 reading-image-alt = 圖片：{ $alt }
 reading-no-content = 沒有內容

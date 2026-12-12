@@ -181,6 +181,8 @@ reading-show-images = Zobrazit obrázky
 reading-images-shown = Obrázky jsou v zobrazení čtečky zobrazené.
 reading-hide-images = Skrýt obrázky
 reading-images-always-from = Vždy od { $sender }
+reading-images-unverified = Nimbra nemohla ověřit tohoto odesílatele.
+reading-images-failed = Tento e-mail neprošel kontrolou svého odesílatele, takže se jeho obrázky nenačtou automaticky.
 # An image that is not shown, with its description.
 reading-image-alt = Obrázek: { $alt }
 reading-no-content = Žádný obsah

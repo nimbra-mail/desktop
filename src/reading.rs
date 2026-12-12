@@ -345,8 +345,9 @@ fn link_parts(link: &str) -> (String, String, String) {
 
 /// Whether a message's remote images load without asking because its sender is one whose
 /// images always load (Settings › Reading, `Settings::images_from`): only mail that arrived
-/// and passed DMARC for its sender (`remote_images::trusted`), so a forged From never loads
-/// a tracking pixel in the name of someone trusted. The account's own copy (Sent, and
+/// and did not fail DMARC for its sender, a domain only for mail that passed
+/// (`remote_images::trusted`), so a From forged where it can be told never loads a tracking
+/// pixel in the name of someone trusted. The account's own copy (Sent, and
 /// anything in Drafts, `own`) is not mail received: its images follow Load remote images
 /// alone.
 pub(super) fn sender_trusted(images_from: &[String], header: &Header, own: bool) -> bool {
@@ -359,31 +360,82 @@ pub(super) fn sender_trusted(images_from: &[String], header: &Header, own: bool)
 }
 
 /// What the strip over a message with its images held back offers besides loading them
-/// once: always loading those of its sender's address, and of its sender's domain, as the
-/// list keeps them (`remote_images::entry`). The domain only when the list takes it: never
-/// a personal mail provider's (gmail.com), which would let in everyone who writes from it.
-/// Only for mail that passed DMARC: the list never lets in the images of any other, so
-/// offering it there would promise what it does not do.
-pub(super) fn always_offer(header: &Header, own: bool) -> Option<(String, Option<String>)> {
-    if own || header.own_copy || header.authenticity != mail::Authenticity::Pass {
+/// once (`always_offer`).
+pub(super) enum Offer {
+    /// Always loading those of its sender's address, and of its sender's domain, as the list
+    /// keeps them (`remote_images::entry`). The domain only for mail that passed DMARC (the
+    /// list lets a domain in for no other) and when the list takes it: never a personal
+    /// mail provider's (gmail.com), which would let in everyone who writes from it.
+    /// `verified` is false for mail nothing could be told of (`Authenticity::Unknown`): the
+    /// strip says so.
+    Always {
+        address: String,
+        domain: Option<String>,
+        verified: bool,
+    },
+    /// Nothing, as the message failed DMARC for its sender: the list never lets it in, and
+    /// the strip says why.
+    Failed,
+}
+
+/// What the strip offers for `header`'s sender (`Offer`): nothing for the account's own
+/// copy (Sent, and anything in Drafts, `own`), which is not mail received.
+pub(super) fn always_offer(header: &Header, own: bool) -> Option<Offer> {
+    if own || header.own_copy {
         return None;
     }
     let address = &header.from.address;
-    Some((
-        nimbra_core::remote_images::entry(address, false)?,
-        nimbra_core::remote_images::entry(address, true),
-    ))
+    let verified = match header.authenticity {
+        mail::Authenticity::Fail => return Some(Offer::Failed),
+        mail::Authenticity::Pass => true,
+        mail::Authenticity::Unknown => false,
+    };
+    Some(Offer::Always {
+        address: nimbra_core::remote_images::entry(address, false)?,
+        domain: verified
+            .then(|| nimbra_core::remote_images::entry(address, true))
+            .flatten(),
+        verified,
+    })
 }
 
 /// What choosing "Always from …" does, told whether it was the domain.
 pub(super) type ChooseAlways = std::rc::Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
-/// The strip's offer to always load a sender's images (`always_offer`): the address and
-/// the domain (when it can be kept, `always_offer`), and what choosing one does.
+/// The strip's offer to always load a sender's images (`Offer::Always`): the address and
+/// the domain (when it can be kept), whether the message was verified, and what choosing
+/// one does.
 pub(super) struct Always {
     pub address: String,
     pub domain: Option<String>,
+    pub verified: bool,
     pub choose: ChooseAlways,
+}
+
+/// What the strip over held images shows besides Load images: the offer to always load the
+/// sender's, or why there is none (the message failed DMARC).
+pub(super) enum Trust {
+    Always(Always),
+    Failed,
+}
+
+impl Trust {
+    /// The strip's part for `offer`, its buttons doing `choose`.
+    pub(super) fn of(offer: Offer, choose: ChooseAlways) -> Self {
+        match offer {
+            Offer::Always {
+                address,
+                domain,
+                verified,
+            } => Trust::Always(Always {
+                address,
+                domain,
+                verified,
+                choose,
+            }),
+            Offer::Failed => Trust::Failed,
+        }
+    }
 }
 
 /// The widest an "Always from" button is, its address cut to fit.
@@ -391,13 +443,13 @@ const ALWAYS_WIDEST: f32 = 280.;
 
 /// The strip over an email whose remote images are held back (always in the reader view; in
 /// the original view with Settings › Reading › Load remote images off), with the button that
-/// loads them for that email, and with `always`, under a hairline, the two that load its
-/// sender's (or its domain's) from now on.
+/// loads them for that email, and with `trust`, under a hairline, the buttons that load its
+/// sender's (or its domain's) from now on, or why there are none.
 pub(super) fn images_hidden(
     t: &Theme,
     id: impl Into<gpui::ElementId>,
     load: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
-    always: Option<Always>,
+    trust: Option<Trust>,
     cx: &App,
 ) -> Div {
     image_strip(
@@ -406,7 +458,7 @@ pub(super) fn images_hidden(
         &t!("reading-images-hidden"),
         &t!("reading-load-images"),
         load,
-        always,
+        trust,
         cx,
     )
 }
@@ -457,7 +509,7 @@ fn image_strip(
     says: &str,
     label: &str,
     press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
-    always: Option<Always>,
+    trust: Option<Trust>,
     cx: &App,
 ) -> Div {
     let id: gpui::ElementId = id.into();
@@ -516,8 +568,26 @@ fn image_strip(
                 .on_click(press),
         );
     let framed = card(t).min_w(dp(0.)).flex().flex_col();
-    let Some(always) = always else {
-        return framed.child(strip);
+    // A quiet line under a hairline, from the strip's left edge.
+    let note = |says: String| {
+        div()
+            .px(dp(12.))
+            .py(dp(8.))
+            .border_t_1()
+            .border_color(t.border)
+            .text_size(dp(12.5))
+            .line_height(dp(18.))
+            .text_color(t.text3)
+            .child(says)
+    };
+    let always = match trust {
+        None => return framed.child(strip),
+        Some(Trust::Failed) => {
+            return framed
+                .child(strip)
+                .child(note(t!("reading-images-failed").to_string()));
+        }
+        Some(Trust::Always(always)) => always,
     };
     // On a line of their own under a hairline, from the strip's left edge: an address can
     // be long, and the line above has no room to spare.
@@ -541,20 +611,27 @@ fn image_strip(
             .press_soft()
             .on_click(move |_, window, cx| choose(whole, window, cx))
     };
-    framed.child(strip).child(
-        div()
-            .flex()
-            .flex_wrap()
-            .gap(dp(6.))
-            // As far in from the strip's edges as Load images is above.
-            .p(dp(6.))
-            .border_t_1()
-            .border_color(t.border)
-            .text_size(dp(13.))
-            .line_height(dp(18.))
-            .child(choice(false, &always.address))
-            .children(always.domain.as_deref().map(|domain| choice(true, domain))),
-    )
+    framed
+        .child(strip)
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(dp(6.))
+                // As far in from the strip's edges as Load images is above.
+                .p(dp(6.))
+                .border_t_1()
+                .border_color(t.border)
+                .text_size(dp(13.))
+                .line_height(dp(18.))
+                .child(choice(false, &always.address))
+                .children(always.domain.as_deref().map(|domain| choice(true, domain))),
+        )
+        // Mail nothing could be told of: trusted by its address all the same, as most mail
+        // apps do, and said so.
+        .when(!always.verified, |d| {
+            d.child(note(t!("reading-images-unverified").to_string()))
+        })
 }
 
 thread_local! {
@@ -1345,24 +1422,24 @@ impl Nimbra {
         header: &Header,
         own: bool,
         cx: &mut Context<Self>,
-    ) -> Option<Always> {
-        let (address, domain) = always_offer(header, own)?;
+    ) -> Option<Trust> {
+        let offer = always_offer(header, own)?;
         let sender = header.from.address.clone();
         let owner = cx.entity().downgrade();
-        Some(Always {
-            address,
-            domain,
-            choose: std::rc::Rc::new(move |whole, _, cx| {
+        Some(Trust::of(
+            offer,
+            std::rc::Rc::new(move |whole, _, cx| {
                 owner
                     .update(cx, |this, cx| this.always_load_images(&sender, whole, cx))
                     .ok();
             }),
-        })
+        ))
     }
 
     /// "Always from …" by a message's held images: its sender's address (or with
     /// `whole_domain` its domain) joins the senders whose images always load, saved. Its
-    /// images load at once, and those of its mail that passes DMARC from then on.
+    /// images load at once, and from then on those of its mail that doesn't fail DMARC (a
+    /// domain's only of mail that passes).
     pub(super) fn always_load_images(
         &mut self,
         address: &str,
@@ -5393,7 +5470,8 @@ mod tests {
         assert!(sender_trusted(&list, &from("a@mail.work.org", Pass), false));
         // A forged or unchecked From never loads them because of the list.
         assert!(!sender_trusted(&list, &from("news@shop.com", Fail), false));
-        assert!(!sender_trusted(
+        // Mail nothing could be told of counts by its address.
+        assert!(sender_trusted(
             &list,
             &from("news@shop.com", Unknown),
             false
@@ -5408,24 +5486,48 @@ mod tests {
     }
 
     #[test]
-    fn always_is_offered_only_for_mail_that_passed_dmarc() {
+    fn always_is_offered_unless_the_mail_failed_dmarc() {
         use mail::Authenticity::{Fail, Pass, Unknown};
+        let offer = |address: &str, authenticity, own| match always_offer(
+            &from(address, authenticity),
+            own,
+        ) {
+            Some(Offer::Always {
+                address,
+                domain,
+                verified,
+            }) => Some((address, domain, verified)),
+            Some(Offer::Failed) => Some(("failed".into(), None, false)),
+            None => None,
+        };
         assert_eq!(
-            always_offer(&from("News@Mail.Shop.com", Pass), false),
-            Some(("news@mail.shop.com".into(), Some("mail.shop.com".into())))
+            offer("News@Mail.Shop.com", Pass, false),
+            Some((
+                "news@mail.shop.com".into(),
+                Some("mail.shop.com".into()),
+                true
+            ))
         );
         // A personal mail provider's domain is never offered: only the address.
         assert_eq!(
-            always_offer(&from("Someone@Gmail.com", Pass), false),
-            Some(("someone@gmail.com".into(), None))
+            offer("Someone@Gmail.com", Pass, false),
+            Some(("someone@gmail.com".into(), None, true))
         );
-        assert_eq!(always_offer(&from("news@shop.com", Fail), false), None);
-        assert_eq!(always_offer(&from("news@shop.com", Unknown), false), None);
-        assert_eq!(always_offer(&from("news@shop.com", Pass), true), None);
-        assert_eq!(always_offer(&from("not an address", Pass), false), None);
+        // Nothing could be told: the address alone, said to be unverified.
+        assert_eq!(
+            offer("news@shop.com", Unknown, false),
+            Some(("news@shop.com".into(), None, false))
+        );
+        // Failed: no buttons, and the strip says why.
+        assert_eq!(
+            offer("news@shop.com", Fail, false),
+            Some(("failed".into(), None, false))
+        );
+        assert_eq!(offer("news@shop.com", Pass, true), None);
+        assert_eq!(offer("not an address", Pass, false), None);
         let mut own = from("me@shop.com", Pass);
         own.own_copy = true;
-        assert_eq!(always_offer(&own, false), None);
+        assert!(always_offer(&own, false).is_none());
     }
 
     #[test]

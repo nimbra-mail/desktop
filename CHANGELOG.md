@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### New
+- **New mail arrives at once on more JMAP servers.** A JMAP account whose server offers push over WebSocket, such as Stalwart, now gets new mail as it comes instead of at the next check. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ### Fixed
+- **Always load images from senders on any mail account.** "Always from…" over held images only showed for mail Nimbra could verify, so on an IMAP account at a provider it doesn't recognise it never showed. It now shows there too and trusts the sender's address, with a quiet line saying the sender couldn't be verified; the whole-domain choice still needs verified mail. An email that failed its sender's check still gets no "Always" buttons, and the strip now says why. Thanks, [Kageetai](https://github.com/Kageetai), for the report.
 - **A narrow tiled window stays readable on Linux.** Tiling window managers can make the window narrower than Nimbra's smallest size, and the reading pane was squeezed until its text wrapped a letter at a time. Below that size the sidebar now slides away (it still comes in at the left edge), and narrower still the list shows with no split. Thanks, [reazndev](https://github.com/reazndev).
 - **Nimbra's size on an external monitor under XWayland.** On Wayland desktops such as Hyprland with no Xft.dpi set, Nimbra took its size from the first monitor, so a high-resolution laptop panel drew it 2.5 times too large on an external screen. It now draws at 1x there, as GTK and Qt apps do; Xft.dpi (192 is 2x) or GPUI_X11_SCALE_FACTOR still sets it. Thanks, [reazndev](https://github.com/reazndev).
 - **A crash on Linux says why in the diagnostics log.** When Nimbra closed because of a fault in a system library (GTK, WebKit, a graphics driver or an X11 error), the log ended without a word, so a report could not say what happened. It now ends with a line naming the crash, after the last messages from before it.

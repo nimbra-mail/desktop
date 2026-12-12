@@ -162,6 +162,8 @@ reading-show-images = Näytä kuvat
 reading-images-shown = Kuvat näytetään lukunäkymässä.
 reading-hide-images = Piilota kuvat
 reading-images-always-from = Aina lähettäjältä { $sender }
+reading-images-unverified = Nimbra ei voinut vahvistaa tätä lähettäjää.
+reading-images-failed = Tämä sähköposti ei läpäissyt lähettäjänsä tarkistusta, joten sen kuvia ei ladata automaattisesti.
 # An image that is not shown, with its description.
 reading-image-alt = Kuva: { $alt }
 reading-no-content = Ei sisältöä

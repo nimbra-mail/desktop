@@ -162,6 +162,8 @@ reading-show-images = Mostrar imágenes
 reading-images-shown = Las imágenes se muestran en la vista de lectura.
 reading-hide-images = Ocultar imágenes
 reading-images-always-from = Siempre de { $sender }
+reading-images-unverified = Nimbra no pudo verificar este remitente.
+reading-images-failed = Este correo no superó la comprobación de su remitente, así que sus imágenes no se cargarán automáticamente.
 # An image that is not shown, with its description.
 reading-image-alt = Imagen: { $alt }
 reading-no-content = Sin contenido
