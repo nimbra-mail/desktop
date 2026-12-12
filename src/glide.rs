@@ -301,6 +301,36 @@ pub fn key_of(name: &str) -> u64 {
     hasher.finish()
 }
 
+/// Whether the row `key` of `list`, at `at` in its order, draws the line above it, which
+/// the first row doesn't. While a row of the list is dragged the rows slide (`slot`), and
+/// the one at the top isn't always the first: a row that slides up into the first place
+/// drops its line, so it never shows over the group's rounded top, and the one that slides
+/// down from there takes one.
+pub fn lined(list: &'static str, key: u64, at: usize) -> bool {
+    LISTS.with(|lists| {
+        let lists = lists.borrow();
+        let Some(l) = lists.get(list).filter(|l| l.live) else {
+            return at > 0;
+        };
+        // Where each row is going: the dragged one to the gap, the others by their slide.
+        let place = |k: u64| {
+            let (row, shift) = if k == l.from {
+                (l.rows.get(&l.to), 0.)
+            } else {
+                (l.rows.get(&k), l.shift(k))
+            };
+            row.map(|b| f32::from(b.top()) + shift)
+        };
+        let Some(mine) = place(key) else {
+            return at > 0;
+        };
+        l.rows
+            .keys()
+            .filter_map(|&k| place(k))
+            .any(|p| p < mine - 0.5)
+    })
+}
+
 /// Where the row `key` of `list` is (its place, which doesn't slide), and whether the
 /// pointer is over it: the gap opens there.
 fn track(list: &'static str, key: u64, bounds: Bounds<Pixels>, pointer: Point<Pixels>) {

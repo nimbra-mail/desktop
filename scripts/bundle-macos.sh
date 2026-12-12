@@ -76,7 +76,7 @@ mkdir -p "$APP/Contents/Resources/AppIcons"
 cp assets/app-icons/*.png "$APP/Contents/Resources/AppIcons/"
 PLUGIN="$APP/Contents/PlugIns/NimbraDockTile.docktileplugin"
 mkdir -p "$PLUGIN/Contents/MacOS"
-xcrun clang -fobjc-arc -fmodules -bundle -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 \
+xcrun clang -fobjc-arc -fmodules -bundle -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 \
   -framework AppKit -O2 -Wall -Werror \
   -o "$PLUGIN/Contents/MacOS/NimbraDockTile" macos/DockTile/NimbraDockTile.m
 cat > "$PLUGIN/Contents/Info.plist" <<PLIST
@@ -91,7 +91,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>NSPrincipalClass</key><string>NimbraDockTile</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
 </dict>
 </plist>
 PLIST
@@ -102,7 +102,7 @@ xcrun actool assets/AppIcon.icon \
   --app-icon AppIcon \
   --platform macosx \
   --target-device mac \
-  --minimum-deployment-target 13.0 \
+  --minimum-deployment-target 12.0 \
   --output-partial-info-plist "$(dirname "$APP")/icon-info.plist" \
   --output-format human-readable-text --errors --warnings >/dev/null
 
@@ -125,7 +125,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSDockTilePlugIn</key><string>NimbraDockTile.docktileplugin</string>

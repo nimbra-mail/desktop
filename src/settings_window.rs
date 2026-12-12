@@ -1399,11 +1399,12 @@ fn group_divided(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyEl
         .into_any_element()
 }
 
-/// The row at `at` of a `group_divided`, with the line above it (none above the first).
-fn divided(t: &Theme, at: usize, row: impl IntoElement) -> gpui::Div {
+/// A row of a `group_divided`, with the line above it when `lined` (none above the first:
+/// `glide::lined` for a row that can be dragged).
+fn divided(t: &Theme, lined: bool, row: impl IntoElement) -> gpui::Div {
     div()
         .w_full()
-        .when(at > 0, |d| d.border_t_1().border_color(t.border))
+        .when(lined, |d| d.border_t_1().border_color(t.border))
         .child(row)
 }
 
@@ -1857,10 +1858,10 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login is the Mac's and Linux's for now. Updating is everywhere; on
-        // Linux only the .deb's Nimbra has a package source to update from.
+        // Opening at login is the Mac's (macOS 13 and later) and Linux's for now. Updating
+        // is everywhere; on Linux only the .deb's Nimbra has a package source to update from.
         let mut rows = vec![every_row, save_row];
-        if cfg!(any(target_os = "macos", target_os = "linux")) {
+        if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
         }
         if !cfg!(target_os = "linux") || crate::update::enabled() {
@@ -2594,7 +2595,7 @@ impl SettingsWindow {
                 crate::glide::slot::<DraggedAccount>(
                     "settings-accounts",
                     key,
-                    divided(t, i, content),
+                    divided(t, crate::glide::lined("settings-accounts", key, i), content),
                 )
                 .on_drag(dragged, move |dragged, grab, window, cx| {
                     crate::glide::start_in(
@@ -2693,7 +2694,7 @@ impl SettingsWindow {
                 if several && at < count {
                     row
                 } else {
-                    divided(t, at, row).into_any_element()
+                    divided(t, at > 0, row).into_any_element()
                 }
             })
             .collect();
@@ -3411,7 +3412,11 @@ impl SettingsWindow {
                 crate::glide::slot::<DraggedSource>(
                     "picture-sources",
                     key,
-                    divided(t, at, row(t, &label, &detail, control)),
+                    divided(
+                        t,
+                        crate::glide::lined("picture-sources", key, at),
+                        row(t, &label, &detail, control),
+                    ),
                 )
                 .w_full()
                 .on_drag(dragged, move |dragged, grab, window, cx| {

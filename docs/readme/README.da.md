@@ -27,7 +27,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13 eller nyere" />
+    <img src="https://img.shields.io/badge/macOS-12%2B-black?style=flat&logo=apple" alt="macOS 12 eller nyere" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10 og 11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 eller nyere" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -85,7 +85,7 @@ Ny mail kommer med det samme, hvor serveren understøtter det (IMAP IDLE, JMAP p
 
 ## Installation
 
-- **Mac** (macOS 13+): [`Nimbra.dmg`](https://nimbra.me/download) eller `brew install --cask nimbra-mail/tap/nimbra`
+- **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) eller `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 og 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows advarer måske om en ukendt udgiver: vælg **Flere oplysninger** og derefter **Kør alligevel**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 og arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
 

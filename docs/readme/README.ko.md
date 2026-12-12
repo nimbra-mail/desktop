@@ -27,7 +27,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13 이상" />
+    <img src="https://img.shields.io/badge/macOS-12%2B-black?style=flat&logo=apple" alt="macOS 12 이상" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10 및 11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 이상" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -85,7 +85,7 @@
 
 ## 설치
 
-- **Mac**(macOS 13 이상): [`Nimbra.dmg`](https://nimbra.me/download) 또는 `brew install --cask nimbra-mail/tap/nimbra`
+- **Mac**(macOS 12 이상): [`Nimbra.dmg`](https://nimbra.me/download) 또는 `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**(10 및 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows가 알 수 없는 게시자에 대해 경고할 수 있습니다. **추가 정보**를 누른 다음 **실행**을 누르세요.
 - **Linux**(Ubuntu 24.04 이상, Debian, x86_64 및 arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
 
