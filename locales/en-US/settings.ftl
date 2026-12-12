@@ -146,6 +146,15 @@ settings-density-comfortable = Comfortable
 settings-density-compact = Compact
 settings-subject-own-line = Subject on its own line
 settings-subject-own-line-detail = In the message list, the start of the email goes under the subject.
+# Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
+settings-row-buttons = Buttons on a conversation, up to four
+settings-row-button-done = Mark done
+settings-row-button-snooze = Snooze
+settings-row-button-remind = Remind me if no reply
+settings-row-button-read = Mark as read or unread
+settings-row-button-star = Star
+settings-row-button-trash = Move to trash
+settings-row-button-spam = Report spam
 settings-newest-first = Newest message first
 settings-newest-first-detail = Conversations open with the latest message at the top.
 settings-pictures = Profile Pictures

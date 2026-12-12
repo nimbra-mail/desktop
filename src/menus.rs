@@ -2343,7 +2343,7 @@ impl Nimbra {
     }
 
     /// Runs one action from a row's right-click menu on that row.
-    fn row_action(&mut self, row: usize, action: RowAction, cx: &mut Context<Self>) {
+    pub(super) fn row_action(&mut self, row: usize, action: RowAction, cx: &mut Context<Self>) {
         match action {
             RowAction::MarkRead => self.set_unread(row, false, cx),
             RowAction::MarkUnread => self.set_unread(row, true, cx),

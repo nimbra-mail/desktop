@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Buttons on every conversation, and you choose them.** Pointing at any conversation in the list now shows its buttons, not only on the open one, and they act on it without opening it. Settings › Appearance › Buttons on a conversation picks up to four: Mark done, Snooze, Remind me, Read or unread, Star, Move to trash and Report spam. Done, Snooze and Remind me unless you change them. Thanks, [codeComet](https://github.com/codeComet), for the idea.
 - **Find related mail from a conversation.** Right-click a conversation for Mail from its sender, All mail with them, or Mail with this subject (Re: and Fwd: left out), as Outlook's Find Related does. The same three are in the command palette, and Settings › Shortcuts can give them keys. A very long address is shortened in the menu; the search takes it whole. Thanks, [ososstar](https://github.com/ososstar), for the idea.
 - **Nimbra for Intel Macs.** Each release now has a version for Macs with an Intel processor, on the downloads page beside the Mac download. It updates itself like the main one, and if it finds itself on an Apple silicon Mac it moves to the main version. It is built for Intel Macs and tested by people who use them. Thanks, [MbarkT3STO](https://github.com/MbarkT3STO), for the suggestion.
 

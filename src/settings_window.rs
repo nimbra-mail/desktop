@@ -2956,6 +2956,7 @@ impl SettingsWindow {
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
             )
         });
+        let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
@@ -2978,9 +2979,45 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-reading-pane")), vec![pane_tiles]),
             group(t, Some(&t!("settings-density")), vec![density_tiles]),
             group(t, None, lines_row.into_iter().chain([order_row]).collect()),
+            group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
         .collect()
+    }
+
+    /// The buttons a row in the list shows under the pointer, each on or off. Once
+    /// `MAX_ROW_BUTTONS` are on, the others are inert until one is turned off.
+    fn row_buttons(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        use nimbra_core::settings::{MAX_ROW_BUTTONS, RowButton};
+        let shown = self.owner.read(cx).settings.row_buttons.clone();
+        let full = shown.len() >= MAX_ROW_BUTTONS;
+        RowButton::ALL
+            .into_iter()
+            .map(|button| {
+                let (id, label) = match button {
+                    RowButton::Done => ("row-done", t!("settings-row-button-done")),
+                    RowButton::Snooze => ("row-snooze", t!("settings-row-button-snooze")),
+                    RowButton::Remind => ("row-remind", t!("settings-row-button-remind")),
+                    RowButton::Read => ("row-read", t!("settings-row-button-read")),
+                    RowButton::Star => ("row-star", t!("settings-row-button-star")),
+                    RowButton::Trash => ("row-trash", t!("settings-row-button-trash")),
+                    RowButton::Spam => ("row-spam", t!("settings-row-button-spam")),
+                };
+                let on = shown.contains(&button);
+                if on || !full {
+                    self.toggle(t, id, &label, "", on, cx, move |n| {
+                        n.settings.set_row_button(button, !on);
+                    })
+                } else {
+                    row(
+                        t,
+                        &label,
+                        "",
+                        switch(t, false).opacity(0.45).cursor_default(),
+                    )
+                }
+            })
+            .collect()
     }
 
     /// Choices shown as small pictures of what each looks like (Settings › Appearance), an
