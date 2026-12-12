@@ -4,6 +4,7 @@
 use super::*;
 use crate::list_look::Density;
 use crate::when::Age;
+use nimbra_core::settings::RowButton;
 
 /// Pull-to-refresh distances, in points: where a release triggers a refresh, where the
 /// indicator rests while refreshing, and the distance the resistance is scaled to.
@@ -801,9 +802,12 @@ impl Nimbra {
         );
         let picked = self.picked.contains(&i);
         let selected = i == self.selected && self.picked.len() < 2 && !self.aimless();
-        // With no split, every row has them while none is picked: no row is open there.
-        let quick =
-            (selected || (self.list_fills() && self.picked.is_empty())) && !self.in_scheduled();
+        // Every row has them under the pointer, each acting on its own row: the open one,
+        // and the others too (they are not opened for it). Not while several are picked,
+        // whose actions are the toolbar's, nor on a scheduled message.
+        let quick = (selected || self.picked.len() < 2)
+            && !self.in_scheduled()
+            && !self.settings.row_buttons.is_empty();
         let scheduled_at = self.scheduled_draft_at(m);
         let hover = t.hover;
         // How many characters fit on a row at the list's current width (the text is cut
@@ -966,9 +970,7 @@ impl Nimbra {
             // Dragged onto the sidebar: the inbox, Done, Trash, Spam, Starred, Snoozed or a
             // label (`drag_threads.rs`). A click still opens it: a drag starts as it moves.
             .when_some(
-                (!saving)
-                    .then(|| self.dragged_threads(i, t.dark))
-                    .flatten(),
+                (!saving).then(|| self.dragged_threads(i, t.dark)).flatten(),
                 |d, dragged| {
                     d.on_drag(dragged, |dragged, grab, window, cx| {
                         crate::glide::start(dragged, grab, window, cx)
@@ -1043,7 +1045,12 @@ impl Nimbra {
                             // A point up: the star's points weigh its glyph low in its box, so centred it
                             // sat under the count and the pills beside it.
                             .when(m.starred, |d| {
-                                d.child(div().relative().top(dp(-1.)).child(icon("star", 13., t.amber)))
+                                d.child(
+                                    div()
+                                        .relative()
+                                        .top(dp(-1.))
+                                        .child(icon("star", 13., t.amber)),
+                                )
                             })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
@@ -1056,7 +1063,8 @@ impl Nimbra {
                             .child(beside.unwrap_or_else(|| div().flex_1()))
                             .when(clip, |d| {
                                 d.child(
-                                    attachment_pill(t).when(quick, |d| d.group_hover("row", |s| s.invisible())),
+                                    attachment_pill(t)
+                                        .when(quick, |d| d.group_hover("row", |s| s.invisible())),
                                 )
                             })
                             // Snoozed: when it comes back, in place of when it came. On the
@@ -1081,11 +1089,7 @@ impl Nimbra {
                                                 crate::scheduled_box::when(at).into(),
                                             )
                                             .id(("draft-scheduled", i))
-                                            .tooltip(tip(
-                                                t.dark,
-                                                t!("list-scheduled-to-send"),
-                                                "",
-                                            ))
+                                            .tooltip(tip(t.dark, t!("list-scheduled-to-send"), ""))
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
@@ -1121,7 +1125,7 @@ impl Nimbra {
                                                 }),
                                         )
                                 };
-                                let archivable = self.can_mark_done(i);
+                                let buttons = self.row_buttons(i, m);
                                 d.relative().child(
                                     div()
                                         .absolute()
@@ -1131,70 +1135,27 @@ impl Nimbra {
                                         .gap(dp(2.))
                                         .invisible()
                                         .group_hover("row", |s| s.visible())
-                                        .when(archivable, |d| {
-                                            d.child(
-                                                quick("quick-done", "done")
-                                                    .tooltip(tip(
-                                                        t.dark,
-                                                        if matches!(
-                                                            self.mailbox.base(),
-                                                            View::Done
-                                                                | View::Spam
-                                                                | View::Trash
-                                                                | View::Snoozed
-                                                                | View::Reminders
-                                                        ) {
-                                                            t!("list-move-to-inbox")
-                                                        } else {
-                                                            t!("list-mark-done")
-                                                        },
-                                                        crate::shortcuts::label("mark-done"),
-                                                    ))
+                                        .children(buttons.into_iter().map(
+                                            |(button, name, label, key)| {
+                                                quick(row_button_id(button), name)
+                                                    .tooltip(tip(t.dark, label, key))
                                                     .on_click(cx.listener(
-                                                        move |this, _, _, cx| {
+                                                        move |this,
+                                                              event: &gpui::ClickEvent,
+                                                              window,
+                                                              cx| {
                                                             cx.stop_propagation();
-                                                            this.selected = i;
-                                                            this.mark_done(cx);
+                                                            this.press_row_button(
+                                                                i,
+                                                                button,
+                                                                event.position(),
+                                                                window,
+                                                                cx,
+                                                            );
                                                         },
-                                                    )),
-                                            )
-                                        })
-                                        .child(
-                                            quick("quick-snooze", "clock")
-                                                .tooltip(tip(t.dark, t!("list-snooze"), crate::shortcuts::label("snooze")))
-                                                .on_click(cx.listener(
-                                                    move |this, event: &gpui::ClickEvent, window, cx| {
-                                                        cx.stop_propagation();
-                                                        this.selected = i;
-                                                        this.picked.clear();
-                                                        this.open_selected(cx);
-                                                        this.open_snooze(
-                                                            Some(event.position()),
-                                                            window,
-                                                            cx,
-                                                        );
-                                                    },
-                                                )),
-                                        )
-                                        .child(
-                                            quick("quick-remind", "bell")
-                                                .tooltip(tip(
-                                                    t.dark,
-                                                    t!("list-remind-if-no-reply"),
-                                                    "",
-                                                ))
-                                                .on_click(cx.listener(move |this, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    this.selected = i;
-                                                    this.picked.clear();
-                                                    if let Some(choice) = Self::snooze_choices()
-                                                        .into_iter()
-                                                        .find(|c| c.no_reply)
-                                                    {
-                                                        this.snooze(choice, cx);
-                                                    }
-                                                })),
-                                        ),
+                                                    ))
+                                            },
+                                        )),
                                 )
                             }),
                     )
@@ -2628,6 +2589,128 @@ fn waiting_row(t: &Theme, n: usize) -> AnyElement {
 
 /// How far down Inbox Zero's horizon is.
 pub(super) const HORIZON: f32 = 0.72;
+
+/// The id of a row button's element (each row's own with its index).
+fn row_button_id(button: RowButton) -> &'static str {
+    match button {
+        RowButton::Done => "quick-done",
+        RowButton::Snooze => "quick-snooze",
+        RowButton::Remind => "quick-remind",
+        RowButton::Read => "quick-read",
+        RowButton::Star => "quick-star",
+        RowButton::Trash => "quick-trash",
+        RowButton::Spam => "quick-spam",
+    }
+}
+
+impl Nimbra {
+    /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
+    /// Appearance chose them, each with its icon, tooltip and key: only those that apply
+    /// to it where it is.
+    fn row_buttons(
+        &self,
+        i: usize,
+        mail: &Mail,
+    ) -> Vec<(RowButton, &'static str, SharedString, SharedString)> {
+        let base = self.mailbox.base();
+        let key = crate::shortcuts::label;
+        self.settings
+            .row_buttons
+            .iter()
+            .filter_map(|&button| {
+                let (icon, label, key) = match button {
+                    RowButton::Done => {
+                        if !self.can_mark_done(i) {
+                            return None;
+                        }
+                        let label = if matches!(
+                            base,
+                            View::Done | View::Spam | View::Trash | View::Snoozed | View::Reminders
+                        ) {
+                            t!("list-move-to-inbox")
+                        } else {
+                            t!("list-mark-done")
+                        };
+                        ("done", label, key("mark-done"))
+                    }
+                    RowButton::Snooze => ("clock", t!("list-snooze"), key("snooze")),
+                    RowButton::Remind => (
+                        "bell",
+                        t!("list-remind-if-no-reply"),
+                        SharedString::default(),
+                    ),
+                    RowButton::Read if mail.unread => (
+                        "mail-open",
+                        t!("actions-menu-mark-read"),
+                        key("mark-unread"),
+                    ),
+                    RowButton::Read => (
+                        "mail-dot",
+                        t!("actions-menu-mark-unread"),
+                        key("mark-unread"),
+                    ),
+                    RowButton::Star if mail.starred => {
+                        ("star-minus", t!("actions-menu-unstar"), key("toggle-star"))
+                    }
+                    RowButton::Star => ("star", t!("actions-menu-star"), key("toggle-star")),
+                    RowButton::Trash if base == View::Trash => {
+                        ("trash", t!("actions-menu-delete-forever"), key("trash"))
+                    }
+                    RowButton::Trash => ("trash", t!("actions-menu-move-to-trash"), key("trash")),
+                    RowButton::Spam => {
+                        if self.is_demo() || matches!(base, View::Spam | View::Trash) {
+                            return None;
+                        }
+                        ("ban", t!("actions-menu-report-spam"), key("report-spam"))
+                    }
+                };
+                Some((button, icon, label, key))
+            })
+            .collect()
+    }
+
+    /// A row button pressed: acts on that row alone, as its right-click menu does, without
+    /// opening it. Snooze opens it, for its menu to say when.
+    fn press_row_button(
+        &mut self,
+        i: usize,
+        button: RowButton,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mail) = self.mails.get(i) else {
+            return;
+        };
+        let (unread, starred) = (mail.unread, mail.starred);
+        let action = match button {
+            RowButton::Done => RowAction::Done,
+            RowButton::Read if unread => RowAction::MarkRead,
+            RowButton::Read => RowAction::MarkUnread,
+            RowButton::Star if starred => RowAction::Unstar,
+            RowButton::Star => RowAction::Star,
+            RowButton::Trash if self.mailbox.base() == View::Trash => RowAction::DeleteForever,
+            RowButton::Trash => RowAction::Trash,
+            RowButton::Spam => RowAction::ReportSpam,
+            RowButton::Snooze => {
+                self.selected = i;
+                self.picked.clear();
+                self.open_selected(cx);
+                self.open_snooze(Some(at), window, cx);
+                return;
+            }
+            RowButton::Remind => {
+                self.selected = i;
+                self.picked.clear();
+                if let Some(choice) = Self::snooze_choices().into_iter().find(|c| c.no_reply) {
+                    self.snooze(choice, cx);
+                }
+                return;
+            }
+        };
+        self.row_action(i, action, cx);
+    }
+}
 
 #[cfg(test)]
 mod tests {
