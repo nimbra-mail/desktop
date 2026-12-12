@@ -210,6 +210,11 @@ settings-original = Eredeti formázás mutatása
 settings-original-detail = Egy üzenet váltásához nyomja meg a V billentyűt.
 settings-images = Távoli képek betöltése
 settings-images-detail = A képekből a feladók megtudhatják, hogy megnyitotta a levelüket.
+settings-images-from = Képek betöltése mindig ezektől
+settings-images-from-what = A távoli képeik akkor is betöltődnek, ha a képek ki vannak kapcsolva, ha a levél igazolja, hogy tőlük jött.
+settings-images-from-how = Feladó vagy domain hozzáadásához válassza a „Mindig ettől” lehetőséget a „Képek betöltése” alatt valamelyik levelükben.
+settings-images-from-none = Még senki
+settings-images-from-remove = Eltávolítás
 settings-dark-emails = E-mailek sötétítése sötét témában
 settings-dark-emails-detail = A képek megtartják a színeiket.
 

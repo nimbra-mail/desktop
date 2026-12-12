@@ -210,6 +210,11 @@ settings-original = Visa originalformat
 settings-original-detail = Tryck på V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder
 settings-images-detail = Bilder kan avslöja för avsändare att du har öppnat deras e-post.
+settings-images-from = Läs alltid in bilder från
+settings-images-from-what = Deras externa bilder läses in även när bilder är avstängda, om meddelandet bevisar att det kommer från dem.
+settings-images-from-how = Välj ”Alltid från” under ”Läs in bilder” i ett av deras meddelanden för att lägga till en avsändare eller domän.
+settings-images-from-none = Ingen ännu
+settings-images-from-remove = Ta bort
 settings-dark-emails = Gör mejl mörka i mörkt tema
 settings-dark-emails-detail = Bilder behåller sina färger.
 

@@ -210,6 +210,11 @@ settings-original = Näytä alkuperäinen muotoilu
 settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla V.
 settings-images = Lataa etäkuvat
 settings-images-detail = Kuvat voivat kertoa lähettäjille, että avasit heidän viestinsä.
+settings-images-from = Lataa kuvat aina lähettäjiltä
+settings-images-from-what = Heidän etäkuvansa latautuvat, vaikka kuvat olisi poistettu käytöstä, kun viesti todistaa tulevansa heiltä.
+settings-images-from-how = Lisää lähettäjä tai verkkotunnus valitsemalla ”Aina lähettäjältä” kohdan ”Lataa kuvat” alta jossakin heidän viestissään.
+settings-images-from-none = Ei vielä ketään
+settings-images-from-remove = Poista
 settings-dark-emails = Tummenna viestit tummassa teemassa
 settings-dark-emails-detail = Kuvat säilyttävät värinsä.
 

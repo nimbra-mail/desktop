@@ -157,6 +157,7 @@ reading-long-message = Ez az üzenet hosszú, ezért a többi része nem láthat
 reading-show-whole-message = A teljes üzenet mutatása
 reading-images-hidden = A távoli képek az adatvédelem érdekében rejtve vannak.
 reading-load-images = Képek betöltése
+reading-images-always-from = Mindig ettől: { $sender }
 reading-image = Kép
 # An image that is not shown, with its description.
 reading-image-alt = Kép: { $alt }

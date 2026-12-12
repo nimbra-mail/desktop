@@ -210,6 +210,11 @@ settings-original = Εμφάνιση αρχικής μορφοποίησης
 settings-original-detail = Πατήστε V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
 settings-images-detail = Οι εικόνες μπορούν να δείξουν στους αποστολείς ότι ανοίξατε το μήνυμά τους.
+settings-images-from = Πάντα φόρτωση εικόνων από
+settings-images-from-what = Οι απομακρυσμένες εικόνες τους φορτώνουν ακόμη κι όταν οι εικόνες είναι απενεργοποιημένες, όταν το μήνυμα αποδεικνύει ότι προέρχεται από αυτούς.
+settings-images-from-how = Για να προσθέσετε αποστολέα ή τομέα, επιλέξτε «Πάντα από» κάτω από τη «Φόρτωση εικόνων» σε ένα μήνυμά τους.
+settings-images-from-none = Κανείς ακόμη
+settings-images-from-remove = Αφαίρεση
 settings-dark-emails = Σκούρα email στο σκουρόχρωμο θέμα
 settings-dark-emails-detail = Οι εικόνες διατηρούν τα χρώματά τους.
 

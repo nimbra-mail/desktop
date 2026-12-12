@@ -171,6 +171,7 @@ reading-long-message = Ta wiadomość jest długa, więc jej reszta nie jest pok
 reading-show-whole-message = Pokaż całą wiadomość
 reading-images-hidden = Zdalne obrazy są ukryte, aby chronić twoją prywatność.
 reading-load-images = Wczytaj obrazy
+reading-images-always-from = Zawsze od { $sender }
 reading-image = Obraz
 # An image that is not shown, with its description.
 reading-image-alt = Obraz: { $alt }

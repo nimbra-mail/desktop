@@ -209,6 +209,11 @@ settings-original = 显示原始格式
 settings-original-detail = 按 V 可切换单封邮件。
 settings-images = 载入远程图片
 settings-images-detail = 图片可能会让发件人知道你已打开他们的邮件。
+settings-images-from = 始终载入图片的发件人
+settings-images-from-what = 即使关闭了图片，只要邮件证明确实来自他们，其远程图片也会载入。
+settings-images-from-how = 要添加发件人或域名，请在其邮件中“载入图片”下方选择“始终载入”。
+settings-images-from-none = 暂无
+settings-images-from-remove = 移除
 settings-dark-emails = 在深色主题中调暗邮件
 settings-dark-emails-detail = 图片保留原有颜色。
 

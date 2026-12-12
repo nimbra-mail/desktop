@@ -3507,7 +3507,63 @@ impl SettingsWindow {
                 ),
             );
         }
-        vec![group(t, None, rows)]
+        let mut out = vec![group(t, None, rows)];
+        out.extend(self.images_from(t, cx));
+        out
+    }
+
+    /// Reading › Always load images from: the senders and domains whose remote images load
+    /// although Load remote images is off, each with Remove; a line saying so when there are
+    /// none. Shown with the switch on too, so the list is never lost from sight, and its
+    /// explanation says it only matters while the switch is off.
+    fn images_from(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let entries = self.owner.read(cx).settings.images_from.clone();
+        let title = t!("settings-images-from");
+        let what = t!("settings-images-from-what");
+        let how = t!("settings-images-from-how");
+        let note = |says: String| {
+            div()
+                .px(dp(4.))
+                .mt(dp(-4.))
+                .child(meta(says, t.text3))
+                .into_any_element()
+        };
+        if entries.is_empty() {
+            return vec![
+                group(
+                    t,
+                    Some(&title),
+                    vec![row(t, &t!("settings-images-from-none"), &how, div())],
+                ),
+                note(what.to_string()),
+            ];
+        }
+        let rows = entries
+            .into_iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                let forgetting = entry.clone();
+                row(
+                    t,
+                    &entry,
+                    "",
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &t!("settings-images-from-remove"),
+                        None,
+                    )
+                    .id(("forget-images-from", i))
+                    .stop(self.stops.get(("forget-images-from", i), cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let entry = forgetting.clone();
+                        this.set(cx, move |n| n.settings.forget_images_from(&entry));
+                    })),
+                )
+            })
+            .collect();
+        vec![group(t, Some(&title), rows), note(format!("{what} {how}"))]
     }
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

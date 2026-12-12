@@ -210,6 +210,11 @@ settings-original = Afficher la mise en forme d’origine
 settings-original-detail = Appuyez sur V pour changer un seul message.
 settings-images = Charger les images distantes
 settings-images-detail = Les images peuvent indiquer aux expéditeurs que vous avez ouvert leur message.
+settings-images-from = Toujours charger les images de
+settings-images-from-what = Leurs images distantes se chargent même quand les images sont désactivées, si l’e-mail prouve qu’il vient bien d’eux.
+settings-images-from-how = Pour ajouter un expéditeur ou un domaine, choisissez « Toujours de » sous « Charger les images » dans l’un de leurs e-mails.
+settings-images-from-none = Personne pour l’instant
+settings-images-from-remove = Retirer
 settings-dark-emails = Assombrir les e-mails en thème sombre
 settings-dark-emails-detail = Les images gardent leurs couleurs.
 

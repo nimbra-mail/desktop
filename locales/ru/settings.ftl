@@ -212,6 +212,11 @@ settings-original = Показывать исходное форматирова
 settings-original-detail = Нажмите V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения
 settings-images-detail = По изображениям отправители могут узнать, что вы открыли их письмо.
+settings-images-from = Всегда загружать изображения от
+settings-images-from-what = Их внешние изображения загружаются, даже когда изображения выключены, если письмо подтверждает, что оно от них.
+settings-images-from-how = Чтобы добавить отправителя или домен, выберите «Всегда от» под «Загрузить изображения» в одном из их писем.
+settings-images-from-none = Пока никого
+settings-images-from-remove = Удалить
 settings-dark-emails = Затемнять письма в тёмной теме
 settings-dark-emails-detail = Картинки сохраняют свои цвета.
 

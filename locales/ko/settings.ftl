@@ -209,6 +209,11 @@ settings-original = 원본 서식 보기
 settings-original-detail = 메시지 하나만 전환하려면 V를 누르십시오.
 settings-images = 원격 이미지 불러오기
 settings-images-detail = 이미지를 통해 발신자가 메일을 열었는지 알 수 있습니다.
+settings-images-from = 이미지를 항상 불러올 발신자
+settings-images-from-what = 이미지가 꺼져 있어도 메일이 본인에게서 온 것으로 확인되면 원격 이미지를 불러옵니다.
+settings-images-from-how = 발신자나 도메인을 추가하려면 해당 메일의 '이미지 불러오기' 아래에서 '항상 허용'을 선택하세요.
+settings-images-from-none = 아직 없음
+settings-images-from-remove = 삭제
 settings-dark-emails = 다크 테마에서 이메일 어둡게 표시
 settings-dark-emails-detail = 사진은 원래 색상을 유지합니다.
 

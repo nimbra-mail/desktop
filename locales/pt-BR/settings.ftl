@@ -214,6 +214,11 @@ settings-original = Mostrar formatação original
 settings-original-detail = Pressione V para alternar em uma mensagem.
 settings-images = Carregar imagens remotas
 settings-images-detail = Imagens podem avisar aos remetentes que você abriu o e-mail deles.
+settings-images-from = Sempre carregar imagens de
+settings-images-from-what = As imagens remotas deles carregam mesmo com as imagens desativadas, quando o e-mail prova que veio deles.
+settings-images-from-how = Para adicionar um remetente ou um domínio, escolha “Sempre de” abaixo de “Carregar imagens” em um dos e-mails deles.
+settings-images-from-none = Ninguém ainda
+settings-images-from-remove = Remover
 settings-dark-emails = Escurecer e-mails no tema escuro
 settings-dark-emails-detail = As imagens mantêm suas cores.
 

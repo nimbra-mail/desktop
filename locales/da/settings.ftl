@@ -210,6 +210,11 @@ settings-original = Vis original formatering
 settings-original-detail = Tryk på V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder
 settings-images-detail = Billeder kan fortælle afsendere, at du har åbnet deres mail.
+settings-images-from = Indlæs altid billeder fra
+settings-images-from-what = Deres eksterne billeder indlæses, selv når billeder er slået fra, hvis mailen beviser, at den kommer fra dem.
+settings-images-from-how = Vælg “Altid fra” under “Indlæs billeder” i en af deres mails for at tilføje en afsender eller et domæne.
+settings-images-from-none = Ingen endnu
+settings-images-from-remove = Fjern
 settings-dark-emails = Gør mails mørke i mørkt tema
 settings-dark-emails-detail = Billeder beholder deres farver.
 

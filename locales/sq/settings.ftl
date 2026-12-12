@@ -213,6 +213,11 @@ settings-original = Shfaq formatimin origjinal
 settings-original-detail = Shtypni V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
 settings-images-detail = Imazhet mund t’u tregojnë dërguesve që e hapët postën e tyre.
+settings-images-from = Ngarko gjithmonë imazhet nga
+settings-images-from-what = Imazhet e tyre në distancë ngarkohen edhe kur imazhet janë të çaktivizuara, kur email-i provon se vjen prej tyre.
+settings-images-from-how = Për të shtuar një dërgues ose një domen, zgjidhni “Gjithmonë nga” poshtë “Ngarko imazhet” në një nga email-et e tyre.
+settings-images-from-none = Askush ende
+settings-images-from-remove = Hiqe
 settings-dark-emails = Errëso mesazhet në temën e errët
 settings-dark-emails-detail = Fotot i mbajnë ngjyrat e tyre.
 

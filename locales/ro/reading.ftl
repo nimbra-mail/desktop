@@ -164,6 +164,7 @@ reading-long-message = Mesajul este lung, așa că restul nu este afișat.
 reading-show-whole-message = Afișează tot mesajul
 reading-images-hidden = Imaginile externe sunt ascunse pentru a vă proteja confidențialitatea.
 reading-load-images = Încarcă imaginile
+reading-images-always-from = Mereu de la { $sender }
 reading-image = Imagine
 # An image that is not shown, with its description.
 reading-image-alt = Imagine: { $alt }
