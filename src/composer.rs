@@ -5633,6 +5633,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_edited_signature_keeps_its_links() {
+        let kept = r#"<div>👋<br><strong>Luan Gjokaj</strong><br>UX Engineer &amp; Designer<br>🇲🇪 +382 69 660 777<br><a href="https://ch.linkedin.com/in/luangjokaj">LinkedIN</a><br> </div><div><strong>Riangle</strong> - <a href="https://riangle.com/">riangle.com</a></div>"#;
+        let shown = crate::signature::for_display(kept);
+        // The phone number taken out, as WebKit leaves the rest.
+        let edited =
+            edited_signature_with(&shown.replace("🇲🇪 +382 69 660 777<br>", ""), kept, |_| None);
+        assert!(!edited.contains("660 777"));
+        assert!(edited.contains(r#"<a href="https://ch.linkedin.com/in/luangjokaj">LinkedIN</a>"#));
+        assert!(edited.contains(r#"<a href="https://riangle.com/">riangle.com</a>"#));
+    }
+
+    #[test]
+    fn a_draft_keeps_its_signature_links() {
+        let kept = r#"<div>👋<br><strong>Luan Gjokaj</strong><br><a href="https://ch.linkedin.com/in/luangjokaj">LinkedIN</a><br> </div><div><strong>Riangle</strong> - <a href="https://riangle.com/">riangle.com</a></div>"#;
+        let saved = crate::editor::message_html("<p>Hi</p>", Some(kept), None);
+        let (_, signature) = crate::editor::split_signature(&saved);
+        let signature = crate::signature::clean(&signature.unwrap_or_default());
+        assert!(signature.contains(r#"<a href="https://riangle.com/">riangle.com</a>"#));
+    }
+
+    #[test]
     fn an_edited_signature_sends_its_pictures_from_their_addresses() {
         let kept = r#"<p>Luan</p><p>+382 69 660 777</p><img src="https://riangle.com/logo.png?a=1&amp;b=2" width="80">"#;
         let copy = |url: &str| {

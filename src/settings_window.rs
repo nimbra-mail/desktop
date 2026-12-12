@@ -194,6 +194,9 @@ pub(super) struct SettingsWindow {
     /// What the editor shows (signature id, mode), and the session it was loaded as.
     sig_loaded: Option<(String, SigMode)>,
     sig_session: u64,
+    /// Bold, italic, underline (then bullets, numbers) at the editor's cursor: its toolbar's
+    /// buttons show which are on.
+    sig_format: [bool; 5],
     sig_shown: bool,
     /// GPUI's keyboard focus while typing in the editor (its "Editor" key context), and
     /// whether it had it at the last frame.
@@ -426,6 +429,7 @@ impl SettingsWindow {
             sig_editor_dark: None,
             sig_loaded: None,
             sig_session: 0,
+            sig_format: [false; 5],
             sig_shown: false,
             // A stop in the Tab order: Tab into it puts the keys in the editor.
             sig_editor_focus: cx.focus_handle().tab_stop(true),
@@ -5297,7 +5301,12 @@ impl SettingsWindow {
         if mode == SigMode::Preview {
             let this = cx.entity().downgrade();
             crate::signature_images::ensure(sources.clone(), cx, move |cx| {
-                this.update(cx, |_, cx| cx.notify()).ok();
+                this.update(cx, |this, cx| {
+                    // Shown again, with the pictures that came.
+                    this.sig_loaded = None;
+                    cx.notify();
+                })
+                .ok();
             });
         }
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
@@ -5316,12 +5325,17 @@ impl SettingsWindow {
             }))
         });
         let fits = crate::signature::fits_text_editor(&signature.html);
+        let in_view = self.preview_in_view(&signature.html);
         let body = match mode {
             // The editor is a native web view: this element only reserves its space and
-            // tells it where that space is each frame (see `sync_signature_editor`).
-            SigMode::Text | SigMode::Html if mode == SigMode::Html || fits => {
+            // tells it where that space is each frame (see `sync_signature_editor`). The
+            // Preview is drawn there too, as the message shows the signature and as it is
+            // sent.
+            SigMode::Text | SigMode::Html | SigMode::Preview
+                if mode == SigMode::Html || (mode == SigMode::Text && fits) || in_view =>
+            {
                 let editor = self.sig_editor.clone();
-                div()
+                let field = div()
                     .id("sig-editor")
                     .key_context("Editor")
                     .track_focus(&self.sig_editor_focus)
@@ -5348,8 +5362,17 @@ impl SettingsWindow {
                             |_, _, _, _| {},
                         )
                         .size_full(),
-                    )
-                    .into_any_element()
+                    );
+                if mode == SigMode::Text {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(self.signature_toolbar(t, cx))
+                        .child(field)
+                        .into_any_element()
+                } else {
+                    field.into_any_element()
+                }
             }
             // Kept whole: what the text editor would drop is never loaded into it.
             SigMode::Text => div()
@@ -5412,8 +5435,89 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// The signature drawn natively, as the reader draws mail. Nothing is fetched: images
-    /// are placeholders with their description.
+    /// The formatting buttons over the signature's text editor, as the composer has them:
+    /// what a signature uses (bold, italic, underline, links, clearing), not lists or quotes.
+    fn signature_toolbar(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let f = self.sig_format;
+        let tool = |id: usize,
+                    name: &'static str,
+                    label: &'static str,
+                    key: &'static str,
+                    command: &'static str,
+                    active: bool| {
+            let hover = t.hover;
+            div()
+                .id(("sig-format", id))
+                .press(t)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(28.))
+                .rounded(dp(7.))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
+                .child(icon(name, 15., if active { t.text } else { t.text2 }))
+                .tooltip(tip(t.dark, crate::i18n::lookup(label, None), key))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(editor) = &this.sig_editor {
+                        editor.exec(command);
+                    }
+                    // The keys go back into the signature, where the button acted.
+                    this.sig_parked = false;
+                    this.pending_focus = Some(this.sig_editor_focus.clone());
+                    cx.notify();
+                }))
+        };
+        let gap = || div().w(dp(1.)).h(dp(16.)).mx(dp(4.)).bg(t.border);
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(2.))
+            .px(dp(8.))
+            .py(dp(5.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(tool(0, "bold", "compose-format-bold", "⌘B", "bold", f[0]))
+            .child(tool(
+                1,
+                "italic",
+                "compose-format-italic",
+                "⌘I",
+                "italic",
+                f[1],
+            ))
+            .child(tool(
+                2,
+                "underline",
+                "compose-format-underline",
+                "⌘U",
+                "underline",
+                f[2],
+            ))
+            .child(gap())
+            .child(tool(3, "link", "compose-format-link", "⌘K", "link", false))
+            .child(gap())
+            .child(tool(
+                4,
+                "clear-format",
+                "compose-format-clear",
+                "",
+                "removeFormat",
+                false,
+            ))
+    }
+
+    /// The Preview is drawn in the editor's web view, as the message shows the signature:
+    /// unless that view can't be made here, or there is nothing to show (the native one
+    /// says so).
+    fn preview_in_view(&self, html: &str) -> bool {
+        !self.sig_editor_failed && !html.trim().is_empty()
+    }
+
+    /// The signature drawn natively, as the reader draws mail (when the web view can't
+    /// show it). Nothing is fetched: images are placeholders with their description.
     fn signature_preview(&self, t: &Theme, html: &str) -> AnyElement {
         let blocks = crate::rich::from_html(html);
         div()
@@ -5441,13 +5545,16 @@ impl SettingsWindow {
         if self.tab != Tab::Composing
             || self.confirm_delete.is_some()
             || self.confirm_remove.is_some()
-            || self.sig_mode == SigMode::Preview
         {
             return None;
         }
         let signature = self.sig_editing(cx)?;
-        (self.sig_mode == SigMode::Html || crate::signature::fits_text_editor(&signature.html))
-            .then_some((signature.id, self.sig_mode))
+        let shown = match self.sig_mode {
+            SigMode::Html => true,
+            SigMode::Text => crate::signature::fits_text_editor(&signature.html),
+            SigMode::Preview => self.preview_in_view(&signature.html),
+        };
+        shown.then_some((signature.id, self.sig_mode))
     }
 
     /// Creates, fills, shows or hides the signature editor to match what is picked.
@@ -5560,7 +5667,8 @@ impl SettingsWindow {
                     };
                     editor.source(self.sig_session, &text);
                 }
-                _ => editor.load(self.sig_session, &html, "", false),
+                SigMode::Preview => editor.preview(&crate::signature::for_display(&html)),
+                SigMode::Text => editor.load(self.sig_session, &html, "", false),
             }
             self.sig_loaded = Some(wanted);
         }
@@ -5639,6 +5747,9 @@ impl SettingsWindow {
             }
             EditorEvent::Up => self.sig_tab = Some(true),
             EditorEvent::Down => self.sig_tab = Some(false),
+            EditorEvent::Format { session, state } if session == self.sig_session => {
+                self.sig_format = state;
+            }
             // The composer's keys (send, save, Escape…) mean nothing here.
             _ => {}
         }

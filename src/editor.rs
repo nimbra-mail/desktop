@@ -436,6 +436,12 @@ mod platform {
             self.call("signature", &[html.into(), name.into(), edited.into()]);
         }
 
+        /// Shows `html` (from `signature::for_display`) alone and read-only, as it is sent:
+        /// Settings' Preview. `load` or `source` goes back to editing.
+        pub fn preview(&self, html: &str) {
+            self.call("preview", &[html.into()]);
+        }
+
         /// Shows `text` as editable HTML source for `session`, in place of the formatted
         /// text; each change comes back as `EditorEvent::Source`. `load` goes back.
         pub fn source(&self, session: u64, text: &str) {
@@ -572,6 +578,7 @@ mod platform {
         }
         pub fn load(&self, _: u64, _: &str, _: &str, _: bool) {}
         pub fn signature(&self, _: &str, _: &str, _: bool) {}
+        pub fn preview(&self, _: &str) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}

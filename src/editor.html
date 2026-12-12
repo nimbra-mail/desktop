@@ -36,13 +36,17 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #sigbox:hover #sigchip, #sigchip:focus-visible { opacity: 1; }
 #sigchip:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
 @media (prefers-reduced-motion: reduce) { #sigbox, #sigchip { transition: none; } }
+/* Settings' Preview: the signature alone, as it is sent, nothing to click or edit. */
+#sigbox.preview { margin: 0; padding: 0; background: none !important; box-shadow: none !important; }
+#sigbox.preview #sigchip { display: none; }
 /* Edited for this message only: what is typed here never changes the saved signature. */
-#signature { outline: none; overflow-wrap: break-word; color: var(--dim); caret-color: var(--accent); }
+#signature { outline: none; overflow-wrap: break-word; color: var(--text); caret-color: var(--accent); }
 #sigchip .edited { display: none; }
 #sigchip.edited .edited { display: inline; opacity: .75; }
-/* A preview of what is sent, in the page's colours: its own could be unreadable here. */
-#signature, #signature * { color: var(--dim) !important; background-color: transparent !important; border-color: var(--line) !important; }
-#signature a { color: var(--accent) !important; text-decoration: none; }
+/* In the page's colours, as the message and Settings' signature editor show it: its own
+   could be unreadable here. Links are the message's: the accent, underlined. */
+#signature, #signature * { color: var(--text) !important; background-color: transparent !important; border-color: var(--line) !important; }
+#signature a { color: var(--accent) !important; }
 #signature table { border-collapse: collapse; }
 #signature img { display: none; }
 /* At the size its width and height give it, as it is sent; its own size without them. */
@@ -85,6 +89,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   // control instead of typing a tab.
   let tabLeaves = false;
   let saved = null;
+  // Where the toolbar and the link bar act: the message, or the signature (edited for this
+  // message) when the cursor was last there.
+  let field = null;
 
   const post = (message) => window.ipc.postMessage(JSON.stringify(message));
 
@@ -170,13 +177,30 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     ol: document.queryCommandState('insertOrderedList'),
   });
 
+  // Back from Settings' Preview: the signature can be edited again.
+  function leavePreview() {
+    sig.contentEditable = 'true';
+    sigbox.classList.remove('preview');
+  }
+  // The field the cursor was last in: the signature, or else the message.
+  const target = () => (field === sig && sigbox.style.display !== 'none' ? sig : editor);
+  // Tells the app what changed in `target()`: the signature or the message.
+  const edited = () => {
+    if (target() === sig) {
+      chip.classList.add('edited');
+      post({ t: 'sigedit', s: session, html: signatureHtml() });
+    } else {
+      changed();
+    }
+  };
   // Puts the cursor back where it was before a toolbar button took the focus. A live
-  // selection in the editor is left alone.
+  // selection in that field is left alone.
   function restore() {
+    const into = target();
     const live = window.getSelection();
-    const inside = live.rangeCount && editor.contains(live.anchorNode);
-    editor.focus();
-    if (saved && !inside) {
+    const inside = live.rangeCount && into.contains(live.anchorNode);
+    into.focus();
+    if (saved && !inside && into.contains(saved.startContainer)) {
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(saved);
@@ -255,11 +279,14 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     else if (rect.top - room < 0 && window.scrollY > 0) window.scrollBy(0, Math.max(rect.top - room, -window.scrollY));
   }
 
+  // The link the bar was opened on, to change or take off as a whole.
+  let editing = null;
   function openLink() {
     restore();
     const selection = window.getSelection();
     const anchor = selection.anchorNode && (selection.anchorNode.nodeType === 1
       ? selection.anchorNode : selection.anchorNode.parentElement).closest('a');
+    editing = anchor && target().contains(anchor) ? anchor : null;
     url.value = anchor ? anchor.getAttribute('href') || '' : '';
     const rect = caretLine(selection);
     bar.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 310)) + 'px';
@@ -278,7 +305,18 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       }
       restore();
       const href = safeHref(value);
-      if (!value) {
+      // A link the bar was opened on changes as a whole, however little of it was
+      // selected: its text is selected, then given the new address or none. Through the
+      // editing commands, so Undo takes it back.
+      if (editing && editing.isConnected && (!value || href)) {
+        const whole = document.createRange();
+        whole.selectNodeContents(editing);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(whole);
+        document.execCommand(value ? 'createLink' : 'unlink', false, value ? href : null);
+        selection.collapseToEnd();
+      } else if (!value) {
         document.execCommand('unlink');
       } else if (href) {
         if (window.getSelection().isCollapsed) {
@@ -290,10 +328,11 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
           document.execCommand('createLink', false, href);
         }
       }
-      changed();
+      edited();
     } else {
       restore();
     }
+    editing = null;
   }
 
   const COMMANDS = new Set(['bold', 'italic', 'underline', 'insertUnorderedList',
@@ -406,7 +445,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     load(id, html, quoted, focus) {
       session = id;
       saved = null;
+      field = null;
       bar.classList.remove('open');
+      leavePreview();
       source.style.display = 'none';
       editor.style.display = 'block';
       editor.replaceChildren(clean(html));
@@ -430,9 +471,29 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       }
     },
     signature(html, name, edited) { showSignature(html, name, edited); },
+    // Settings' Preview: the signature alone, read-only, drawn as the message shows it and
+    // as it is sent (a line that holds only a space included).
+    preview(html) {
+      session += 1;
+      saved = null;
+      field = null;
+      bar.classList.remove('open');
+      editor.style.display = 'none';
+      source.style.display = 'none';
+      more.style.display = 'none';
+      quote.classList.remove('open');
+      showSignature(html, '', false);
+      handle.style.display = 'none';
+      sig.contentEditable = 'false';
+      sigbox.classList.add('preview');
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => requestAnimationFrame(() => post({ t: 'painted' })));
+    },
     source(id, text) {
+      leavePreview();
       session = id;
       saved = null;
+      field = null;
       bar.classList.remove('open');
       editor.style.display = 'none';
       more.style.display = 'none';
@@ -459,6 +520,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     },
     exec(command) {
       if (command === 'link') return openLink();
+      // A signature takes inline formatting only: lists and quotes are the message's.
+      if (target() === sig && !['bold', 'italic', 'underline', 'removeFormat'].includes(command)) return;
       if (command === 'blockquote') {
         restore();
         const inQuote = window.getSelection().anchorNode?.parentElement?.closest('blockquote');
@@ -467,7 +530,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
         restore();
         document.execCommand(command, false, null);
       }
-      changed();
+      edited();
       state();
     },
     focus() {
@@ -485,11 +548,17 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     for (const key of ['send', 'later', 'save', 'attach', 'full']) {
       if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return; }
     }
+    for (const command of ['bold', 'italic', 'underline', 'link']) {
+      if (is(event, command)) { event.preventDefault(); field = sig; window.nimbra.exec(command); return; }
+    }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); }
   });
   document.addEventListener('selectionchange', () => {
     const selection = window.getSelection();
-    if (selection.rangeCount && editor.contains(selection.anchorNode)) {
+    const at = selection.rangeCount && selection.anchorNode;
+    const into = at && (editor.contains(at) ? editor : sig.contains(at) ? sig : null);
+    if (into) {
+      field = into;
       saved = selection.getRangeAt(0).cloneRange();
       state();
     }
