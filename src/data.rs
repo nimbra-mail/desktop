@@ -374,6 +374,7 @@ fn sample_threads() -> Vec<Mail> {
                 attachments: Vec::new(),
                 unsubscribe: None,
                 message_id: String::new(),
+                references: Vec::new(),
                 authenticity: mail::Authenticity::Unknown,
                 key: String::new(),
                 own_copy: false,

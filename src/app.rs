@@ -470,6 +470,7 @@ impl Source {
             .map(|thread_id| mail::ReplyTo {
                 thread_id,
                 message_id: earlier.header.message_id.clone(),
+                references: earlier.header.references.clone(),
             });
         Source {
             subject: mail.subject.to_string(),
