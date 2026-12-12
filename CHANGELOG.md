@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Menus open on the monitor Nimbra is on, on Linux.** With several monitors, after maximizing Nimbra on one to the right, right-click menus opened on the leftmost monitor, and Nimbra could reopen there: it took its place inside the window manager's frame for its place on the screen. Thanks, [muzsij](https://github.com/muzsij), for the report and the diagnosis.
+
 ## [0.1.57] - 2026-12-12
 
 ### New
