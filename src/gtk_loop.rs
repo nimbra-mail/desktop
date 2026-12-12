@@ -433,10 +433,6 @@ pub fn focus_window(parent: c_ulong, webview: &webkit2gtk::WebView) {
     }
 }
 
-/// Moves X11's keyboard focus to `window` (one of this app's), if it is on screen. X11
-/// answers focus for a window that is not viewable with BadMatch, which GDK's handler takes
-/// as fatal and aborts the app: the request goes under GDK's error trap, so a window
-/// unmapped meanwhile is passed over instead.
 /// Runs `f` with X errors it causes ignored, rather than ending the app as GDK does with
 /// an X error it did not expect. For a web view dropped after its window: X destroyed the
 /// view's own window with it, and destroying it again is an error.
@@ -454,6 +450,10 @@ pub(crate) fn ignoring_x_errors<T>(f: impl FnOnce() -> T) -> T {
     result
 }
 
+/// Moves X11's keyboard focus to `window` (one of this app's), if it is on screen. X11
+/// answers focus for a window that is not viewable with BadMatch, which GDK's handler takes
+/// as fatal and aborts the app: the request goes under GDK's error trap, so a window
+/// unmapped meanwhile is passed over instead.
 fn set_input_focus(window: c_ulong) {
     use x11_dl::xlib::{CurrentTime, IsViewable, RevertToParent, XWindowAttributes};
     let Some(gdk_display) = gtk::gdk::Display::default()
