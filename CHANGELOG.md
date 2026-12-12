@@ -7,6 +7,7 @@
 
 ### Fixed
 - **Closing a message's own window no longer quits Nimbra on Linux.** A new message opened in a window of its own, closed with the window's close button, took Nimbra and its main window down with it. Only that window closes now. Thanks, [dato0011](https://github.com/dato0011), for the report.
+- **An email's own window has no gap before its buttons on Windows and Linux.** Its toolbar kept room on the left for the Mac's window buttons, which those systems put in the title bar. The buttons now start at the edge, as far in as on the right and as in the main window.
 - **A reply stays in its conversation.** A reply to a message deep in a conversation named only that message as the one it answers, so the conversation's first message dropped off: over IMAP (and in other mail apps that group replies the same way) the reply went into a conversation of its own and never showed in the one it answered. It now carries the whole chain. Thanks, [ju-li](https://github.com/ju-li), for the report.
 
 ## [0.1.54] - 2026-12-11
