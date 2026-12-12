@@ -1018,6 +1018,10 @@ impl Render for UndoToast {
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
         let owner = self.owner.clone();
+        // A click on the pill away from Undo puts it away early (⌘Z still undoes, as once
+        // it has gone by itself). Not a message's, whose bar counts down to its sending.
+        let closer = self.owner.clone();
+        let closable = self.countdown.is_none();
         div()
             .size_full()
             .p(dp(MENU_MARGIN))
@@ -1037,6 +1041,12 @@ impl Render for UndoToast {
                     .border_1()
                     .border_color(t.border_strong)
                     .shadow(vec![popup_shadow(&t)])
+                    .id("undo-pill")
+                    .when(closable, |d| {
+                        d.on_click(move |_, _, cx| {
+                            closer.update(cx, |owner, cx| owner.close_undo(cx)).ok();
+                        })
+                    })
                     .child(
                         div()
                             .flex()
@@ -1064,8 +1074,13 @@ impl Render for UndoToast {
                                 .id("undo")
                                 .press_soft()
                                 .when(!can_undo, |b| b.invisible())
+                                .on_hover(move |hovered, _, _| {
+                                    crate::popup::pointing_cursor(*hovered && can_undo)
+                                })
                                 .on_click(cx.listener(
                                     move |_, _, _, cx| {
+                                        // Not a click on the pill as well.
+                                        cx.stop_propagation();
                                         if can_undo {
                                             owner.update(cx, |owner, cx| owner.undo(cx)).ok();
                                         }

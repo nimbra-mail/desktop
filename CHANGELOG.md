@@ -7,6 +7,9 @@
 - **Find related mail from a conversation.** Right-click a conversation for Mail from its sender, All mail with them, or Mail with this subject (Re: and Fwd: left out), as Outlook's Find Related does. The same three are in the command palette, and Settings › Shortcuts can give them keys. A very long address is shortened in the menu; the search takes it whole. Thanks, [ososstar](https://github.com/ososstar), for the idea.
 - **Nimbra for Intel Macs.** Each release now has a version for Macs with an Intel processor, on the downloads page beside the Mac download. It updates itself like the main one, and if it finds itself on an Apple silicon Mac it moves to the main version. It is built for Intel Macs and tested by people who use them. Thanks, [MbarkT3STO](https://github.com/MbarkT3STO), for the suggestion.
 
+### Changed
+- **Click the Undo pill to put it away.** A click on it, away from Undo, closes it at once instead of waiting; ⌘Z still undoes after. The pill of a message being sent stays until its countdown ends.
+
 ### Fixed
 - **One slow account no longer holds up every account's inbox.** The combined Inbox (and every other mailbox shown for all accounts) waited for the last account to answer, up to a minute, so one mail server slow to sign in kept the whole list loading. It now shows what has come after a moment, keeps the slower account's mail from before on screen, and puts its new mail in when it answers, as search already did.
 - **Mail works with antivirus that checks your email.** Norton 360's Email Protection, and other antivirus or work networks that look inside secure connections, made Nimbra refuse every server with "certificate could not be verified" while other apps worked. Nimbra now also trusts the certificates your system trusts, as browsers do; anything else is still refused. Checking for updates works behind them too. Thanks, [ososstar](https://github.com/ososstar), for the report.
