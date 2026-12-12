@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **A narrow tiled window stays readable on Linux.** Tiling window managers can make the window narrower than Nimbra's smallest size, and the reading pane was squeezed until its text wrapped a letter at a time. Below that size the sidebar now slides away (it still comes in at the left edge), and narrower still the list shows with no split. Thanks, [reazndev](https://github.com/reazndev).
 - **Nimbra's size on an external monitor under XWayland.** On Wayland desktops such as Hyprland with no Xft.dpi set, Nimbra took its size from the first monitor, so a high-resolution laptop panel drew it 2.5 times too large on an external screen. It now draws at 1x there, as GTK and Qt apps do; Xft.dpi (192 is 2x) or GPUI_X11_SCALE_FACTOR still sets it. Thanks, [reazndev](https://github.com/reazndev).
 
 ## [0.1.56] - 2026-12-12
