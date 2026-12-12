@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.56] - 2026-12-12
 
 ### New
 - **See how much room your mail takes.** Settings › Privacy & Security › Used on this Mac shows every account's mail against your drive: how much Nimbra keeps, how much other apps take, and what is free. In Settings › Accounts each account says how many messages it keeps and their size, and its page shows its share with Clear for that account alone, which keeps it signed in and leaves the others as they are. On Windows and Linux too.
