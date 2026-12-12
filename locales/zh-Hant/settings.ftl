@@ -217,6 +217,8 @@ settings-images-from-what = 即使關閉圖片，只要郵件證明確實來自�
 settings-images-from-how = 若要新增寄件人或網域，請在對方郵件的「載入圖片」下方選擇「一律載入」。
 settings-images-from-none = 尚無
 settings-images-from-remove = 移除
+settings-reader-images = 在閱讀器檢視中顯示圖片
+settings-reader-images-detail = 關閉後可專心閱讀文字。仍可單獨顯示某封郵件的圖片。
 settings-dark-emails = 在深色主題中將郵件調暗
 settings-dark-emails-detail = 圖片會保留原本的顏色。
 

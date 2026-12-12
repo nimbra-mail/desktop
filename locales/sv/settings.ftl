@@ -215,6 +215,8 @@ settings-images-from-what = Deras externa bilder läses in även när bilder är
 settings-images-from-how = Välj ”Alltid från” under ”Läs in bilder” i ett av deras meddelanden för att lägga till en avsändare eller domän.
 settings-images-from-none = Ingen ännu
 settings-images-from-remove = Ta bort
+settings-reader-images = Visa bilder i läsläge
+settings-reader-images-detail = Stäng av för ren läsning. Du kan ändå visa bilderna i ett mejl.
 settings-dark-emails = Gör mejl mörka i mörkt tema
 settings-dark-emails-detail = Bilder behåller sina färger.
 

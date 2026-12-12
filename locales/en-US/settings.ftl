@@ -217,6 +217,8 @@ settings-images-from-what = Their remote images load even with Load remote image
 settings-images-from-how = To add a sender or a domain, choose Always from under Load images in one of their emails.
 settings-images-from-none = No one yet
 settings-images-from-remove = Remove
+settings-reader-images = Show images in reader mode
+settings-reader-images-detail = Turn off for plain reading. An email with images can still show them.
 settings-dark-emails = Darken emails in dark theme
 settings-dark-emails-detail = Pictures keep their colours.
 

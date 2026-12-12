@@ -35,6 +35,7 @@ shortcuts-action-report-spam = 迷惑メールとして報告
 shortcuts-action-find-from = 送信者からのメールを検索
 shortcuts-action-find-with = 送信者とのすべてのメールを検索
 shortcuts-action-find-subject = 同じ件名のメールを検索
+shortcuts-action-reader-images = リーダー表示の画像を表示/非表示
 shortcuts-action-undo = 取り消す
 shortcuts-action-pick-thread = 開いている会話を選択
 shortcuts-action-pick-down = 下の会話も選択

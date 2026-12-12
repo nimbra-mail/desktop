@@ -157,9 +157,16 @@ reading-long-message = This message is long, so the rest of it isn't shown.
 reading-show-whole-message = Show the whole message
 reading-images-hidden = Remote images are hidden to protect your privacy.
 reading-load-images = Load images
+# The strip over an email's images when Settings leaves them out of reader mode (for plain reading, not privacy).
+reading-images-off = Images are hidden in reader mode.
+# The strip's button: shows this conversation's images in reader mode.
+reading-show-images = Show images
+# The strip over an email's images in reader mode while they are shown; its button hides them (for readability, not privacy).
+reading-images-shown = Images are shown in reader mode.
+# The strip's button: hides this conversation's images in reader mode.
+reading-hide-images = Hide images
 # A button by remote images held back: they load for every email from this sender from now on. $sender is an email address or a domain, such as news@example.com or example.com.
 reading-images-always-from = Always from { $sender }
-reading-image = Image
 # An image that is not shown, with its description.
 reading-image-alt = Image: { $alt }
 reading-no-content = No content

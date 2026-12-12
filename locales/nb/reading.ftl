@@ -157,8 +157,11 @@ reading-long-message = Denne meldingen er lang, så resten av den vises ikke.
 reading-show-whole-message = Vis hele meldingen
 reading-images-hidden = Eksterne bilder er skjult for å beskytte personvernet ditt.
 reading-load-images = Last inn bilder
+reading-images-off = Bilder er skjult i lesevisning.
+reading-show-images = Vis bilder
+reading-images-shown = Bilder vises i lesevisning.
+reading-hide-images = Skjul bilder
 reading-images-always-from = Alltid fra { $sender }
-reading-image = Bilde
 # An image that is not shown, with its description.
 reading-image-alt = Bilde: { $alt }
 reading-no-content = Uten innhold

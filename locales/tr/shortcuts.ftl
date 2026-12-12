@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Spam bildir
 shortcuts-action-find-from = Gönderenin postalarını bul
 shortcuts-action-find-with = Gönderenle tüm postaları bul
 shortcuts-action-find-subject = Aynı konudaki postaları bul
+shortcuts-action-reader-images = Okuyucu görünümünde resimleri göster veya gizle
 shortcuts-action-undo = Geri al
 shortcuts-action-pick-thread = Açık görüşmeyi seç
 shortcuts-action-pick-down = Sonrakini de seç

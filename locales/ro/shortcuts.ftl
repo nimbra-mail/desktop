@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Raportează ca spam
 shortcuts-action-find-from = Găsește e-mailurile de la expeditor
 shortcuts-action-find-with = Găsește toate e-mailurile cu expeditorul
 shortcuts-action-find-subject = Găsește e-mailurile cu același subiect
+shortcuts-action-reader-images = Afișează sau ascunde imaginile în vizualizarea cititor
 shortcuts-action-undo = Anulează
 shortcuts-action-pick-thread = Alege conversația deschisă
 shortcuts-action-pick-down = Alege și pe cea de dedesubt

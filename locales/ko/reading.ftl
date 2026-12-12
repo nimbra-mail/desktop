@@ -150,8 +150,11 @@ reading-long-message = 메시지가 길어서 나머지 부분은 표시되지 �
 reading-show-whole-message = 전체 메시지 보기
 reading-images-hidden = 개인 정보 보호를 위해 원격 이미지를 숨겼습니다.
 reading-load-images = 이미지 불러오기
+reading-images-off = 읽기 도우미에서 이미지를 숨겼습니다.
+reading-show-images = 이미지 보기
+reading-images-shown = 읽기 도우미에서 이미지를 표시합니다.
+reading-hide-images = 이미지 숨기기
 reading-images-always-from = { $sender } 항상 허용
-reading-image = 이미지
 # An image that is not shown, with its description.
 reading-image-alt = 이미지: { $alt }
 reading-no-content = 내용 없음

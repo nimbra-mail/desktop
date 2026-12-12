@@ -216,6 +216,8 @@ settings-images-from-what = Imaginile lor externe se încarcă chiar și când i
 settings-images-from-how = Pentru a adăuga un expeditor sau un domeniu, alegeți „Mereu de la” sub „Încarcă imaginile” într-unul dintre mesajele lor.
 settings-images-from-none = Nimeni încă
 settings-images-from-remove = Elimină
+settings-reader-images = Afișează imaginile în vizualizarea cititor
+settings-reader-images-detail = Dezactivați pentru o lectură fără distrageri. Puteți afișa în continuare imaginile unui e-mail.
 settings-dark-emails = Întunecă e-mailurile în tema întunecată
 settings-dark-emails-detail = Imaginile își păstrează culorile.
 

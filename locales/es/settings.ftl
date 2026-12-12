@@ -215,6 +215,8 @@ settings-images-from-what = Sus imágenes remotas se cargan aunque las imágenes
 settings-images-from-how = Para añadir un remitente o un dominio, elige «Siempre de» bajo «Cargar imágenes» en uno de sus correos.
 settings-images-from-none = Nadie todavía
 settings-images-from-remove = Quitar
+settings-reader-images = Mostrar imágenes en la vista de lectura
+settings-reader-images-detail = Desactívalo para leer sin distracciones. Un correo con imágenes puede mostrarlas igualmente.
 settings-dark-emails = Oscurecer los correos en el tema oscuro
 settings-dark-emails-detail = Las imágenes mantienen sus colores.
 

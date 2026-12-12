@@ -217,6 +217,8 @@ settings-images-from-what = Ich zdalne obrazy wczytują się nawet przy wyłącz
 settings-images-from-how = Aby dodać nadawcę lub domenę, wybierz „Zawsze od” pod „Wczytaj obrazy” w jednej z ich wiadomości.
 settings-images-from-none = Jeszcze nikogo
 settings-images-from-remove = Usuń
+settings-reader-images = Pokazuj obrazy w widoku czytnika
+settings-reader-images-detail = Wyłącz, aby czytać bez rozpraszania. Obrazy w wiadomości nadal możesz pokazać.
 settings-dark-emails = Przyciemniaj wiadomości w ciemnym motywie
 settings-dark-emails-detail = Zdjęcia zachowują swoje kolory.
 

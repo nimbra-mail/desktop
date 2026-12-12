@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Nahlásit spam
 shortcuts-action-find-from = Najít poštu od odesílatele
 shortcuts-action-find-with = Najít veškerou poštu s odesílatelem
 shortcuts-action-find-subject = Najít poštu se stejným předmětem
+shortcuts-action-reader-images = Zobrazit nebo skrýt obrázky v zobrazení čtečky
 shortcuts-action-undo = Zpět
 shortcuts-action-pick-thread = Vybrat otevřenou konverzaci
 shortcuts-action-pick-down = Vybrat i následující

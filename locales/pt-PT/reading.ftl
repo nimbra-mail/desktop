@@ -157,8 +157,11 @@ reading-long-message = Esta mensagem é longa, por isso o resto não é mostrado
 reading-show-whole-message = Mostrar a mensagem completa
 reading-images-hidden = As imagens remotas estão ocultas para proteger a sua privacidade.
 reading-load-images = Carregar imagens
+reading-images-off = As imagens estão ocultas na vista de leitura.
+reading-show-images = Mostrar imagens
+reading-images-shown = As imagens estão visíveis na vista de leitura.
+reading-hide-images = Ocultar imagens
 reading-images-always-from = Sempre de { $sender }
-reading-image = Imagem
 # An image that is not shown, with its description.
 reading-image-alt = Imagem: { $alt }
 reading-no-content = Sem conteúdo

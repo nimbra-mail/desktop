@@ -215,6 +215,8 @@ settings-images-from-what = Deres eksterne billeder indlæses, selv når billede
 settings-images-from-how = Vælg “Altid fra” under “Indlæs billeder” i en af deres mails for at tilføje en afsender eller et domæne.
 settings-images-from-none = Ingen endnu
 settings-images-from-remove = Fjern
+settings-reader-images = Vis billeder i læsevisning
+settings-reader-images-detail = Slå fra for ren læsning. En mail med billeder kan stadig vise dem.
 settings-dark-emails = Gør mails mørke i mørkt tema
 settings-dark-emails-detail = Billeder beholder deres farver.
 

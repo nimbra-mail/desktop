@@ -215,6 +215,8 @@ settings-images-from-what = Οι απομακρυσμένες εικόνες τ�
 settings-images-from-how = Για να προσθέσετε αποστολέα ή τομέα, επιλέξτε «Πάντα από» κάτω από τη «Φόρτωση εικόνων» σε ένα μήνυμά τους.
 settings-images-from-none = Κανείς ακόμη
 settings-images-from-remove = Αφαίρεση
+settings-reader-images = Εμφάνιση εικόνων στην προβολή ανάγνωσης
+settings-reader-images-detail = Απενεργοποιήστε το για απλή ανάγνωση. Ένα email με εικόνες μπορεί και πάλι να τις εμφανίσει.
 settings-dark-emails = Σκούρα email στο σκουρόχρωμο θέμα
 settings-dark-emails-detail = Οι εικόνες διατηρούν τα χρώματά τους.
 

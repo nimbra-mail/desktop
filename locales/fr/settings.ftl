@@ -215,6 +215,8 @@ settings-images-from-what = Leurs images distantes se chargent même quand les i
 settings-images-from-how = Pour ajouter un expéditeur ou un domaine, choisissez « Toujours de » sous « Charger les images » dans l’un de leurs e-mails.
 settings-images-from-none = Personne pour l’instant
 settings-images-from-remove = Retirer
+settings-reader-images = Afficher les images en mode lecture
+settings-reader-images-detail = Désactivez pour une lecture épurée. Vous pouvez toujours afficher les images d’un e-mail.
 settings-dark-emails = Assombrir les e-mails en thème sombre
 settings-dark-emails-detail = Les images gardent leurs couleurs.
 

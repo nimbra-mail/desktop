@@ -35,6 +35,7 @@ shortcuts-action-report-spam = Report spam
 shortcuts-action-find-from = Find mail from the sender
 shortcuts-action-find-with = Find all mail with the sender
 shortcuts-action-find-subject = Find mail with the same subject
+shortcuts-action-reader-images = Show or hide images in reader mode
 shortcuts-action-undo = Undo
 shortcuts-action-pick-thread = Pick the open conversation
 shortcuts-action-pick-down = Pick the next one too

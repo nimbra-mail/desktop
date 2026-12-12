@@ -160,8 +160,11 @@ reading-long-message = Ky mesazh është i gjatë, ndaj pjesa tjetër nuk shfaqe
 reading-show-whole-message = Shfaq gjithë mesazhin
 reading-images-hidden = Imazhet e largëta janë fshehur për të mbrojtur privatësinë tuaj.
 reading-load-images = Ngarko imazhet
+reading-images-off = Imazhet janë fshehur në pamjen e leximit.
+reading-show-images = Shfaq imazhet
+reading-images-shown = Imazhet shfaqen në pamjen e leximit.
+reading-hide-images = Fshih imazhet
 reading-images-always-from = Gjithmonë nga { $sender }
-reading-image = Imazh
 # An image that is not shown, with its description.
 reading-image-alt = Imazh: { $alt }
 reading-no-content = Pa përmbajtje

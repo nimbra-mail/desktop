@@ -157,8 +157,11 @@ reading-long-message = Bu ileti uzun olduğu için geri kalanı gösterilmiyor.
 reading-show-whole-message = İletinin tamamını göster
 reading-images-hidden = Gizliliğinizi korumak için uzak resimler gizlendi.
 reading-load-images = Resimleri yükle
+reading-images-off = Okuyucu görünümünde resimler gizli.
+reading-show-images = Resimleri göster
+reading-images-shown = Okuyucu görünümünde resimler gösteriliyor.
+reading-hide-images = Resimleri gizle
 reading-images-always-from = Her zaman: { $sender }
-reading-image = Resim
 # An image that is not shown, with its description.
 reading-image-alt = Resim: { $alt }
 reading-no-content = İçerik yok

@@ -215,6 +215,8 @@ settings-images-from-what = Hun externe afbeeldingen laden ook als afbeeldingen 
 settings-images-from-how = Kies ‘Altijd van’ onder ‘Laad afbeeldingen’ in een van hun e-mails om een afzender of domein toe te voegen.
 settings-images-from-none = Nog niemand
 settings-images-from-remove = Verwijder
+settings-reader-images = Toon afbeeldingen in de lezerweergave
+settings-reader-images-detail = Zet uit om rustig te lezen. Je kunt de afbeeldingen van een e-mail nog steeds tonen.
 settings-dark-emails = Maak e-mails donker in donker thema
 settings-dark-emails-detail = Afbeeldingen behouden hun kleuren.
 

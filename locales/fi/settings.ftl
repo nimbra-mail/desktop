@@ -215,6 +215,8 @@ settings-images-from-what = Heidän etäkuvansa latautuvat, vaikka kuvat olisi p
 settings-images-from-how = Lisää lähettäjä tai verkkotunnus valitsemalla ”Aina lähettäjältä” kohdan ”Lataa kuvat” alta jossakin heidän viestissään.
 settings-images-from-none = Ei vielä ketään
 settings-images-from-remove = Poista
+settings-reader-images = Näytä kuvat lukunäkymässä
+settings-reader-images-detail = Poista käytöstä rauhallisempaa lukemista varten. Viestin kuvat voi silti näyttää.
 settings-dark-emails = Tummenna viestit tummassa teemassa
 settings-dark-emails-detail = Kuvat säilyttävät värinsä.
 

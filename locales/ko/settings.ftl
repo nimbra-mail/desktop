@@ -214,6 +214,8 @@ settings-images-from-what = 이미지가 꺼져 있어도 메일이 본인에게
 settings-images-from-how = 발신자나 도메인을 추가하려면 해당 메일의 '이미지 불러오기' 아래에서 '항상 허용'을 선택하세요.
 settings-images-from-none = 아직 없음
 settings-images-from-remove = 삭제
+settings-reader-images = 읽기 도우미에서 이미지 보기
+settings-reader-images-detail = 끄면 글에 집중해서 읽을 수 있습니다. 이미지는 메일별로 계속 표시할 수 있습니다.
 settings-dark-emails = 다크 테마에서 이메일 어둡게 표시
 settings-dark-emails-detail = 사진은 원래 색상을 유지합니다.
 

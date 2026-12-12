@@ -215,6 +215,8 @@ settings-images-from-what = Eksterne bilder fra dem lastes inn selv når bilder 
 settings-images-from-how = Velg «Alltid fra» under «Last inn bilder» i en av e-postene deres for å legge til en avsender eller et domene.
 settings-images-from-none = Ingen ennå
 settings-images-from-remove = Fjern
+settings-reader-images = Vis bilder i lesevisning
+settings-reader-images-detail = Slå av for ren lesing. En e-post med bilder kan fortsatt vise dem.
 settings-dark-emails = Gjør e-poster mørke i mørkt tema
 settings-dark-emails-detail = Bilder beholder fargene sine.
 

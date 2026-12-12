@@ -217,6 +217,8 @@ settings-images-from-what = Їхні зовнішні зображення за�
 settings-images-from-how = Щоб додати відправника або домен, виберіть «Завжди від» під «Завантажити зображення» в одному з їхніх листів.
 settings-images-from-none = Поки нікого
 settings-images-from-remove = Вилучити
+settings-reader-images = Показувати зображення в режимі читача
+settings-reader-images-detail = Вимкніть, щоб ніщо не відволікало від тексту. Зображення листа все одно можна показати.
 settings-dark-emails = Затемнювати листи в темній темі
 settings-dark-emails-detail = Зображення зберігають свої кольори.
 

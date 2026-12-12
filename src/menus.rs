@@ -7,6 +7,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MoreAction {
     ToggleOriginal,
+    /// Hide or show the conversation's images in the reader (`flip_open_images`).
+    ToggleImages,
     /// Mark as read or unread, whichever the thread is not (`toggle_unread`).
     ToggleRead,
     /// The whole conversation (a single message with its full headers).
@@ -2118,6 +2120,18 @@ impl Nimbra {
             };
             items.push((MoreAction::ToggleOriginal, "eye", label));
         }
+        // In the reader, where the conversation has images: hiding or showing them there.
+        if let Some(mail) = self.mails.get(self.selected)
+            && !self.original_on()
+            && super::reading::has_images(mail)
+        {
+            let label = if self.reader_images_shown(&self.original_thread(mail)) {
+                t!("reading-hide-images")
+            } else {
+                t!("reading-show-images")
+            };
+            items.push((MoreAction::ToggleImages, "image", label));
+        }
         // As the thread is now: read on opening, or still unread (Settings › Mark as read).
         items.push(read_item(
             self.mails.get(self.selected).is_some_and(|m| m.unread),
@@ -2247,6 +2261,7 @@ impl Nimbra {
             }
             (Menu::More, index) => match self.more_actions.get(index).copied() {
                 Some(MoreAction::ToggleOriginal) => self.toggle_original(cx),
+                Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
                 Some(MoreAction::ToggleRead) => self.toggle_unread(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
