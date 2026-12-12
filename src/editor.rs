@@ -232,7 +232,8 @@ mod platform {
     struct Waker;
 
     pub struct EditorView {
-        view: WebView,
+        /// Dropped in `drop`: on Linux, with X errors ignored.
+        view: std::mem::ManuallyDrop<WebView>,
         /// GPUI's window and its scale (X11 pixels per point): the view is placed in pixels,
         /// and gives the keyboard back to that window (Linux).
         #[cfg(target_os = "linux")]
@@ -245,6 +246,24 @@ mod platform {
         /// Where it was last put, in X11 pixels: left, top, width, height.
         #[cfg(target_os = "linux")]
         placed: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
+    }
+
+    impl Drop for EditorView {
+        fn drop(&mut self) {
+            let _wake = Waker;
+            // Its window may have gone first (a message's own window closed), taking the
+            // view's X window with it: destroying that again must not end the app.
+            // SAFETY: dropped once, here, and never used again.
+            #[cfg(target_os = "linux")]
+            crate::gtk_loop::ignoring_x_errors(|| unsafe {
+                std::mem::ManuallyDrop::drop(&mut self.view)
+            });
+            // SAFETY: as above.
+            #[cfg(not(target_os = "linux"))]
+            unsafe {
+                std::mem::ManuallyDrop::drop(&mut self.view)
+            };
+        }
     }
 
     impl EditorView {
@@ -345,7 +364,7 @@ mod platform {
                 });
             }
             Some(Self {
-                view,
+                view: std::mem::ManuallyDrop::new(view),
                 #[cfg(target_os = "linux")]
                 parent: parent.id(),
                 #[cfg(target_os = "linux")]
@@ -384,7 +403,7 @@ mod platform {
             let _wake = Waker;
             let _ = self.view.focus();
             #[cfg(target_os = "linux")]
-            crate::gtk_loop::give_keyboard(&wry::WebViewExtUnix::webview(&self.view));
+            crate::gtk_loop::give_keyboard(&wry::WebViewExtUnix::webview(&*self.view));
         }
 
         /// Shows `html` (from `signature::for_display`) as the signature, under a handle
@@ -436,7 +455,7 @@ mod platform {
             #[cfg(not(target_os = "linux"))]
             let _ = self.view.focus_parent();
             #[cfg(target_os = "linux")]
-            crate::gtk_loop::focus_window(self.parent, &wry::WebViewExtUnix::webview(&self.view));
+            crate::gtk_loop::focus_window(self.parent, &wry::WebViewExtUnix::webview(&*self.view));
         }
 
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
@@ -491,7 +510,7 @@ mod platform {
         #[cfg(target_os = "linux")]
         fn fit(&self) {
             let (width, height) = self.size.get();
-            crate::gtk_loop::fit(&wry::WebViewExtUnix::webview(&self.view), width, height);
+            crate::gtk_loop::fit(&wry::WebViewExtUnix::webview(&*self.view), width, height);
         }
 
         /// See-through (`false`) or not: the view stays on screen and keeps running (a
