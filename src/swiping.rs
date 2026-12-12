@@ -9,6 +9,11 @@
 //! refresh; along, the list gets it, with what was held. The rows only say which one is
 //! under the fingers: a row's own box moves as it slides, and the pointer leaves it. Only a
 //! gesture's own fingers swipe: a mouse wheel and the momentum after a scroll never do.
+//!
+//! With Swipe with the mouse on (Settings › General), a press on a row is followed too
+//! (`swipe::Press`): moved sideways, it slides the row as the fingers would, through the
+//! same steps, and letting go of the button is lifting the fingers. Moved up or down it
+//! does nothing, and its release is still a click unless it swiped.
 
 use super::*;
 use crate::swipe::{self, Phase, Release, Speed, Step, SwipeAction};
@@ -29,6 +34,17 @@ pub(super) struct Swiping {
     closing: Option<Slid>,
     /// One on its way out of the list after a full swipe, its action still to run.
     leaving: Option<Slid>,
+    /// The mouse's last press on a row (with Swipe with the mouse on), and the row (its
+    /// index and `row_id`); kept after the button comes up, so the click that follows
+    /// knows whether it swiped.
+    press: Option<(swipe::Press, (usize, usize))>,
+}
+
+impl Swiping {
+    /// The mouse's last press on a row swiped it: its release is not a click.
+    pub(super) fn swiped_by_mouse(&self) -> bool {
+        self.press.is_some_and(|(press, _)| press.swiped())
+    }
 }
 
 struct Slid {
@@ -330,66 +346,14 @@ impl Nimbra {
                 true
             }
             Step::Begin(x) => {
-                let Some(index) = self
-                    .swiping
-                    .under
-                    .and_then(|(hint, key)| self.swipe_index(key, hint))
-                else {
+                if !self.begin_swipe(self.swiping.under, x, event.position, now, cx) {
                     self.swiping.lock.give_up();
-                    return true;
-                };
-                let key = row_id(&self.mails[index], self.account_of(&self.mails[index]));
-                let right = x > 0.;
-                // Back from open counts: a row open on its left buttons goes back left.
-                let open = self
-                    .swiping
-                    .row
-                    .as_ref()
-                    .filter(|r| r.key == key && !r.at_rest_shut())
-                    .map(Slid::shown);
-                let back = open.is_some_and(|o| (o > 0.) != right);
-                if self.swipe_count(index, right) == 0 && !back {
-                    self.swiping.lock.give_up();
-                    return true;
                 }
-                // Another row open: it springs shut.
-                if let Some(mut other) = self.swiping.row.take() {
-                    if other.key != key {
-                        other.spring_to(0.);
-                        self.swiping.closing = Some(other);
-                    } else {
-                        self.swiping.row = Some(other);
-                    }
-                }
-                let mut row = self
-                    .swiping
-                    .row
-                    .take()
-                    .unwrap_or_else(|| Slid::new(key, event.position));
-                row.raw = open.unwrap_or(0.);
-                row.offset = row.raw;
-                row.settle = None;
-                row.tracking = true;
-                row.speed = Speed::default();
-                self.swiping.row = Some(row);
-                // A pull to refresh begun by this gesture's start lets go.
-                self.pull_armed = false;
-                if self.pull > 0. {
-                    self.pull = 0.;
-                }
-                self.track_swipe(index, x, event.position, now);
-                cx.notify();
                 true
             }
             Step::Track(dx) => {
-                let index = self.swiping.row.as_ref().and_then(|r| {
-                    let hint = self.swiping.under.map_or(0, |(hint, _)| hint);
-                    self.swipe_index(r.key, hint)
-                });
-                if let Some(index) = index {
-                    self.track_swipe(index, dx, event.position, now);
-                    cx.notify();
-                }
+                let hint = self.swiping.under.map_or(0, |(hint, _)| hint);
+                self.track_held(hint, dx, event.position, now, cx);
                 true
             }
             Step::End => {
@@ -397,6 +361,176 @@ impl Nimbra {
                 true
             }
         }
+    }
+
+    /// A swipe begins on the row `under` the fingers (or the pointer), this far across so
+    /// far. False when it is not for that row (gone, or no buttons that way).
+    fn begin_swipe(
+        &mut self,
+        under: Option<(usize, usize)>,
+        x: f32,
+        at: gpui::Point<gpui::Pixels>,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(index) = under.and_then(|(hint, key)| self.swipe_index(key, hint)) else {
+            return false;
+        };
+        let key = row_id(&self.mails[index], self.account_of(&self.mails[index]));
+        let right = x > 0.;
+        // Back from open counts: a row open on its left buttons goes back left.
+        let open = self
+            .swiping
+            .row
+            .as_ref()
+            .filter(|r| r.key == key && !r.at_rest_shut())
+            .map(Slid::shown);
+        let back = open.is_some_and(|o| (o > 0.) != right);
+        if self.swipe_count(index, right) == 0 && !back {
+            return false;
+        }
+        // Another row open: it springs shut.
+        if let Some(mut other) = self.swiping.row.take() {
+            if other.key != key {
+                other.spring_to(0.);
+                self.swiping.closing = Some(other);
+            } else {
+                self.swiping.row = Some(other);
+            }
+        }
+        let mut row = self
+            .swiping
+            .row
+            .take()
+            .unwrap_or_else(|| Slid::new(key, at));
+        row.raw = open.unwrap_or(0.);
+        row.offset = row.raw;
+        row.settle = None;
+        row.tracking = true;
+        row.speed = Speed::default();
+        self.swiping.row = Some(row);
+        // A pull to refresh begun by this gesture's start lets go.
+        self.pull_armed = false;
+        if self.pull > 0. {
+            self.pull = 0.;
+        }
+        self.track_swipe(index, x, at, now);
+        cx.notify();
+        true
+    }
+
+    /// The swipe under way moved this much more; `hint` is where its row was listed.
+    fn track_held(
+        &mut self,
+        hint: usize,
+        dx: f32,
+        at: gpui::Point<gpui::Pixels>,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) {
+        let index = self
+            .swiping
+            .row
+            .as_ref()
+            .and_then(|r| self.swipe_index(r.key, hint));
+        if let Some(index) = index {
+            self.track_swipe(index, dx, at, now);
+            cx.notify();
+        }
+    }
+
+    /// The mouse went down on a row (index and `row_id`), with Swipe with the mouse on.
+    fn press_row(&mut self, under: (usize, usize), event: &gpui::MouseDownEvent) {
+        let plain = !(event.modifiers.platform
+            || event.modifiers.shift
+            || event.modifiers.control
+            || event.modifiers.alt);
+        // A modifier's click picks rows (or opens the menu): never a swipe.
+        self.swiping.press = (self.swipes.mouse && plain && !self.in_scheduled()).then(|| {
+            let (x, y) = (from_screen(event.position.x), from_screen(event.position.y));
+            (swipe::Press::down(x, y, Instant::now()), under)
+        });
+    }
+
+    /// The window's own listeners for a press on a row: every move and the release, wherever
+    /// the pointer is and whatever is under it. An element's listeners would miss some: a
+    /// swipe button's click stops the release on its way up, and an open row's cover hides
+    /// what is behind it from the pointer. A release missed would leave the press held, and
+    /// the next drag anywhere in the window would swipe that row. Heard first (the capture
+    /// phase), before any click on the row is.
+    pub(super) fn mouse_swipe_events(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                let moved = entity.clone();
+                window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture {
+                        moved.update(cx, |this, cx| this.mouse_swipe_move(event, window, cx));
+                    }
+                });
+                let released = entity.clone();
+                window.on_mouse_event(move |event: &gpui::MouseUpEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture && event.button == MouseButton::Left {
+                        released.update(cx, |this, cx| {
+                            this.mouse_swipe_up(window, cx);
+                        });
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0()
+    }
+
+    /// The pointer moved anywhere in the window: a press on a row may swipe it.
+    fn mouse_swipe_move(
+        &mut self,
+        event: &gpui::MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((press, under)) = self.swiping.press.as_mut() else {
+            return;
+        };
+        let under = *under;
+        let now = Instant::now();
+        let (x, y) = (from_screen(event.position.x), from_screen(event.position.y));
+        let held = event.pressed_button == Some(MouseButton::Left);
+        match press.moved(x, y, held, now) {
+            Step::Begin(x) => {
+                if !self.begin_swipe(Some(under), x, event.position, now, cx)
+                    && let Some((press, _)) = self.swiping.press.as_mut()
+                {
+                    press.give_up();
+                }
+            }
+            Step::Track(dx) => self.track_held(under.0, dx, event.position, now, cx),
+            Step::End => self.mouse_let_go(now, window, cx),
+            _ => {}
+        }
+    }
+
+    /// The mouse button came up (or Esc): a row it swiped is let go, as when the fingers
+    /// lift. True when it let one go.
+    pub(super) fn mouse_swipe_up(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let now = Instant::now();
+        let Some((press, _)) = self.swiping.press.as_mut() else {
+            return false;
+        };
+        if press.up(now) != Step::End {
+            return false;
+        }
+        self.mouse_let_go(now, window, cx);
+        true
+    }
+
+    /// The button is up on a mouse's swipe: the row goes as when the fingers lift.
+    fn mouse_let_go(&mut self, now: Instant, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(row) = self.swiping.row.as_mut().filter(|r| r.tracking) {
+            row.speed.stop(now);
+        }
+        self.let_go(window, cx);
     }
 
     fn track_swipe(&mut self, index: usize, dx: f32, at: gpui::Point<gpui::Pixels>, now: Instant) {
@@ -604,12 +738,23 @@ impl Nimbra {
         let key = row_id(mail, self.account_of(mail));
         // The box stays where the row is listed as the row slides in it: it says which row
         // is under the pointer, for the list's box to act on (`swipe_wheel`).
-        let under =
-            div()
-                .relative()
-                .on_scroll(cx.listener(move |this, _: &gpui::ScrollEvent, _, _| {
-                    this.swiping.hover = Some((index, key));
-                }));
+        let mouse = self.swipes.mouse;
+        let press = move |this: &mut Self,
+                          event: &gpui::MouseDownEvent,
+                          _: &mut Window,
+                          _: &mut Context<Self>| {
+            if event.button == MouseButton::Left {
+                this.press_row((index, key), event);
+            }
+        };
+        // With Swipe with the mouse on, it hears a press first, before the row (or a button
+        // on it) does.
+        let under = div()
+            .relative()
+            .on_scroll(cx.listener(move |this, _: &gpui::ScrollEvent, _, _| {
+                this.swiping.hover = Some((index, key));
+            }))
+            .when(mouse, |d| d.capture_any_mouse_down(cx.listener(press)));
         let slid = [
             &self.swiping.leaving,
             &self.swiping.row,
@@ -728,14 +873,37 @@ impl Nimbra {
                 .cursor_pointer()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                // Over the row, it takes the press `under` would hear.
+                .when(mouse, |d| d.capture_any_mouse_down(cx.listener(press)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     cx.stop_propagation();
-                    this.close_swipe(cx);
+                    if !this.swiping.swiped_by_mouse() {
+                        this.close_swipe(cx);
+                    }
                 }))
         });
+        // Where the row slides past the list's edge (its left swiped left, its right swiped
+        // right) it fades into the list rather than ending in a hard cut: the list's colour,
+        // from solid at the edge to clear, over the row whatever its own background. Never
+        // wider than the row has moved, so a row barely moved is barely faded.
+        let clear = Hsla { a: 0., ..t.surface };
+        let fade = div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(dp(offset.abs().min(swipe::EDGE_FADE)))
+            .map(|d| {
+                if right {
+                    d.right_0()
+                        .bg(crate::theme::gradient(270., t.surface, clear))
+                } else {
+                    d.left_0().bg(crate::theme::gradient(90., t.surface, clear))
+                }
+            });
         under
             .overflow_hidden()
             .child(row.left(dp(offset)))
+            .child(fade)
             .children(shut)
             .children(layer)
             .into_any_element()
@@ -836,6 +1004,10 @@ impl Nimbra {
                     .on_click(
                         cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                             cx.stop_propagation();
+                            // The release of a mouse's swipe that ended over it.
+                            if this.swiping.swiped_by_mouse() {
+                                return;
+                            }
                             let Some(index) = this.swiped_row(key) else {
                                 return;
                             };

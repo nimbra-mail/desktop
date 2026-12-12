@@ -965,12 +965,19 @@ impl Nimbra {
                 }
             })
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                // The release of a press that swiped it (Swipe with the mouse).
+                if this.swiping.swiped_by_mouse() {
+                    return;
+                }
                 this.click_row(i, event.modifiers(), event.click_count(), cx)
             }))
             // Dragged onto the sidebar: the inbox, Done, Trash, Spam, Starred, Snoozed or a
             // label (`drag_threads.rs`). A click still opens it: a drag starts as it moves.
+            // Not with Swipe with the mouse on: pressing and moving swipes it instead.
             .when_some(
-                (!saving).then(|| self.dragged_threads(i, t.dark)).flatten(),
+                (!saving && !self.swipes.mouse)
+                    .then(|| self.dragged_threads(i, t.dark))
+                    .flatten(),
                 |d, dragged| {
                     d.on_drag(dragged, |dragged, grab, window, cx| {
                         crate::glide::start(dragged, grab, window, cx)

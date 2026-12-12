@@ -4172,7 +4172,11 @@ impl Nimbra {
             }))
             .on_action(cx.listener(|this, _: &MenuShortcuts, _, cx| this.open_shortcuts(cx)))
             .on_action(cx.listener(|this, _: &SelectAllThreads, _, cx| this.select_all(cx)))
-            .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
+            .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                // Esc during a mouse's swipe lets the row go, as releasing the button would.
+                if this.mouse_swipe_up(window, cx) {
+                    return;
+                }
                 if this.palette {
                     this.close_palette(cx);
                 } else if this.menu.take().is_some() {
@@ -4405,6 +4409,9 @@ impl Nimbra {
                 .when(self.sidebar_grab.is_some(), |d| {
                     d.child(self.sidebar_drag(cx))
                 })
+                // A press on a row, with Swipe with the mouse on, followed anywhere in the
+                // window (`swiping.rs`).
+                .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
                 // Deferred: painted after the panes, which would cover its right half.
                 .child(gpui::deferred(
                     div()
