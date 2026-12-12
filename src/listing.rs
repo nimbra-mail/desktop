@@ -102,6 +102,20 @@ pub fn forget(history: &mut Vec<usize>, groups: &mut Vec<usize>, position: usize
     history.remove(position);
 }
 
+/// An account's answer that came late (`insert_by_date`), in place of its rows from before
+/// (`replaced`): those are taken out first, so what it answers now is what shows, a thread
+/// gone since included.
+pub fn replace_late<T, K: Hash + Eq>(
+    list: &mut Vec<T>,
+    late: Vec<T>,
+    replaced: impl Fn(&T) -> bool,
+    key: impl Fn(&T) -> K,
+    at: impl Fn(&T) -> i64,
+) {
+    list.retain(|row| !replaced(row));
+    insert_by_date(list, late, key, at);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,5 +201,38 @@ mod tests {
         assert_eq!((&history[..], &groups[..]), (&[5, 6, 8][..], &[1, 2][..]));
         forget(&mut history, &mut groups, 0);
         assert_eq!((&history[..], &groups[..]), (&[6, 8][..], &[2][..]));
+    }
+
+    /// (thread, date, account)
+    type Kept = (&'static str, i64, &'static str);
+
+    fn late(list: &[Kept], late: &[Kept], replaced: &[&str]) -> Vec<Kept> {
+        let mut list = list.to_vec();
+        replace_late(
+            &mut list,
+            late.to_vec(),
+            |r| replaced.contains(&r.2),
+            |r| (r.0, r.2),
+            |r| r.1,
+        );
+        list
+    }
+
+    #[test]
+    fn a_late_account_replaces_its_rows_from_before() {
+        // "slow" had a and c on screen; it answers with c (read since) and a new e.
+        let shown = [("a", 5, "slow"), ("b", 4, "fast"), ("c", 2, "slow")];
+        let now = late(&shown, &[("e", 6, "slow"), ("c", 2, "slow")], &["slow"]);
+        assert_eq!(now, [("e", 6, "slow"), ("b", 4, "fast"), ("c", 2, "slow")]);
+    }
+
+    #[test]
+    fn rows_of_accounts_not_replaced_stay() {
+        let shown = [("a", 5, "slow"), ("b", 4, "fast")];
+        let now = late(&shown, &[("s", 3, "search")], &[]);
+        assert_eq!(
+            now,
+            [("a", 5, "slow"), ("b", 4, "fast"), ("s", 3, "search")]
+        );
     }
 }

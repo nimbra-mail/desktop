@@ -83,6 +83,11 @@ pub fn searching<R>(view: View, work: impl FnOnce() -> R) -> R {
 /// come: the slower ones' results are put in at their dates when they come.
 pub const SEARCH_GRACE: Duration = Duration::from_millis(1000);
 
+/// Every account's other mailboxes (the Inbox and the like): what has come after this
+/// shows, so one account slow to answer (a sign-in the server sits on) holds up only its
+/// own rows. Long enough that, on a usual check, every account is in by then.
+pub const EVERY_GRACE: Duration = Duration::from_millis(1500);
+
 /// The answers that come within `grace`, or all of them if they are in sooner. The rest
 /// are left in `pending`, to be waited for one by one.
 pub async fn answered_within<F: Future>(
