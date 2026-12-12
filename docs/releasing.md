@@ -153,10 +153,10 @@ until the checks pass and the notes are written (the version in `Cargo.toml` is 
      `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
      the changelog section as its notes.
 
-   The Windows and Linux workflows build at the same time; their `publish` jobs then ask for your approval too
-   (windows-release, linux-release: open their runs in the Actions tab), wait for that release (up to four hours),
-   attest and attach their installers, packages and update feeds, and add theirs to `SHA256SUMS.txt`. The whole Mac
-   build takes about 45 minutes.
+   The Windows and Linux workflows build at the same time, then wait for that release (up to four hours, in a job
+   of their own). Once it is out, their `publish` jobs ask for your approval too (windows-release, linux-release:
+   open their runs in the Actions tab), then attest and attach their installers, packages and update feeds, and add
+   theirs to `SHA256SUMS.txt`, one after the other. The whole Mac build takes about 45 minutes.
 6. **Homebrew.** Once the release is out, sets the new version and the DMG's SHA-256 (from the release's
    `SHA256SUMS.txt`) in `Casks/nimbra.rb` of [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap),
    commits `chore: nimbra <version>` and pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new
@@ -325,6 +325,9 @@ stable release.
 
 - **A workflow waits.** It needs your approval: open the run (the script prints the macOS one's address; Windows and
   Linux are in the Actions tab) › Review deployments › its environment › Approve and deploy.
+- **The Mac's "Publish the release" was cancelled.** Rerun it alone (`gh run rerun <run> --failed`): it uses the
+  signed disk images the run already made. If a Windows or Linux publish job is stuck waiting, cancel that run first,
+  and rerun it the same way once the release is out.
 - **"Push declined" for a tag.** Only admins can push `v*` tags (the "Release tags: admins only" ruleset).
 - **Apple rejects the app.** The `sign` job's log has Apple's. The usual causes are a binary signed without the
   hardened runtime or a timestamp, or a certificate other than the Developer ID.
