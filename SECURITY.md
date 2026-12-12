@@ -13,6 +13,18 @@ keep it safe.
 
 If you're on an older version, update and check the problem is still there before you report it.
 
+## Verifying a download
+
+Every release is built from its tag by GitHub Actions, on GitHub's machines, and each file carries a build attestation:
+
+```sh
+gh attestation verify Nimbra-0.2.0.dmg --repo nimbra-mail/desktop
+```
+
+prints the workflow, commit and tag it was built from. The Mac app is also signed with Nimbra's Developer ID (team
+`62TSR9B3L6`) and notarized by Apple, and the app installs an update only when all of that checks out.
+[Releasing](docs/releasing.md#verifying-a-download) has the details.
+
 ## Reporting a vulnerability
 
 **Please don't open a public issue, discussion or pull request for a security problem.**

@@ -6,78 +6,133 @@ A release is one command on the maintainer's Mac:
 ./scripts/release 0.2.0
 ```
 
-It builds Nimbra, signs it with the Developer ID, has Apple notarize it, packs a disk image, and publishes it as a
-GitHub Release with the changelog as its notes. Nothing is released by pushing to `main`; only this command
-releases, and only the maintainer runs it.
+It writes the version and the changelog, tags the release and pushes the tag. From there GitHub builds everything from
+that tag: the Mac app on GitHub's Macs (`.github/workflows/macos.yml`), Windows (`windows.yml`) and Linux
+(`linux.yml`). Each signs what it built, attests where it was built, and adds it to the GitHub Release. The Mac build
+waits for your approval before it signs anything. Nothing is released by pushing to `main`; only a `v*` tag releases,
+and only the maintainer pushes one.
+
+Every file a release ships can be traced to the commit it was built from: see [Verifying a download](#verifying-a-download).
 
 ## One-time setup
 
-You need, on the Mac you release from:
+### On your Mac
 
-1. **Xcode 26** (for the icon compiler and `notarytool`) and the **GitHub CLI**, signed in: `gh auth login`.
-2. **The Developer ID Application certificate** for team `62TSR9B3L6`, in the login keychain.
-   `security find-identity -v -p codesigning` should list `Developer ID Application: Luan Gjokaj (62TSR9B3L6)`.
-3. **A notarytool profile** for the same team, saved in the keychain:
+1. **The GitHub CLI**, signed in: `gh auth login`. The script tags, pushes, follows the build and updates Homebrew
+   with it.
+2. **For `--local` only** (building on your Mac instead, see [Building on your Mac](#building-on-your-mac)):
+   Xcode 26, the Developer ID Application certificate in the login keychain, a notarytool profile and
+   `~/.config/nimbra/build.env` and `oauth.env`, as described there.
+
+### On GitHub
+
+The Mac build signs and notarizes in the **`macos-release` environment** (Settings › Environments). It has:
+
+- **Deployment branches and tags:** only tags matching `v*`, and the branch `main` (for a [test run](#try-it-first)).
+  A pull request or any other branch can't reach its secrets.
+- **Required reviewer:** the maintainer. Every run of the signing job waits until you approve it in the run's page
+  (or `gh run view <run>`, then Review deployments).
+- **Secrets**, seen only by the `sign` job:
+
+| Secret | What it is |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12` | The Developer ID Application identity (certificate and private key) for team `62TSR9B3L6`, with Apple's intermediate, as a base64 `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD` | That `.p12`'s password |
+| `APPLE_API_KEY_P8` | An App Store Connect API key with the **Developer** role: the text of its `AuthKey_<id>.p8` |
+| `APPLE_API_KEY_ID` | Its key ID |
+| `APPLE_API_ISSUER_ID` | The issuer ID shown above the keys |
+
+The build itself uses repository secrets, shared with the Windows build: `NIMBRA_GOOGLE_CLIENT_ID`,
+`NIMBRA_GOOGLE_CLIENT_SECRET`, `NIMBRA_MICROSOFT_CLIENT_ID` (the [sign-in clients](#sign-in-clients)) and
+`NIMBRA_POSTHOG_KEY` (see Telemetry in [privacy.md](privacy.md)).
+
+#### Adding or replacing the certificate
+
+From the Mac that has the certificate, with Keychain Access asking you to allow the export:
+
+1. Export the identity as a `.p12` with a strong password. Only the **Developer ID Application** one: in Keychain
+   Access › login › My Certificates, select it (with its key) and File › Export Items. Add Apple's "Developer ID
+   Certification Authority" intermediate if you can (`security find-certificate -c "Developer ID Certification
+   Authority" -p`), so the runner has the whole chain.
+2. Upload both, without them ever being printed:
 
    ```sh
-   xcrun notarytool store-credentials nimbra --apple-id <your Apple ID> --team-id 62TSR9B3L6
+   base64 -i DeveloperID.p12 | tr -d '\n' | gh secret set MACOS_CERTIFICATE_P12 --env macos-release
+   gh secret set MACOS_CERTIFICATE_PASSWORD --env macos-release   # asks for it
    ```
 
-   It asks for an app-specific password (appleid.apple.com › Sign-In and Security › App-Specific Passwords).
-   `xcrun notarytool history --keychain-profile nimbra` should then work.
-4. **`~/.config/nimbra/build.env`** (mode 600, never in the repo):
+3. Delete the `.p12` file.
+
+The certificate expires after five years (Apple Developer › Certificates shows when). Make a new one there, export it
+the same way, and replace both secrets. Apps signed before keep working: their signature is timestamped.
+
+#### Adding or replacing the notary key
+
+1. In [App Store Connect](https://appstoreconnect.apple.com) › Users and Access › Integrations › **Team Keys**, generate
+   a key named "Nimbra notarization" with the **Developer** role (it can notarize, nothing that changes the account).
+2. Download `AuthKey_<id>.p8`. Apple offers it **once**.
+3. Upload it with its key ID and the issuer ID shown above the list:
 
    ```sh
-   NIMBRA_POSTHOG_KEY=phc_…        # the PostHog project key; release builds carry it (see Telemetry in docs/privacy.md)
-   NIMBRA_NOTARY_PROFILE=nimbra    # the notarytool profile above (default: nimbra)
+   gh secret set APPLE_API_KEY_P8 --env macos-release < AuthKey_<id>.p8
+   gh secret set APPLE_API_KEY_ID --env macos-release --body <key id>
+   gh secret set APPLE_API_ISSUER_ID --env macos-release --body <issuer id>
    ```
+
+4. Delete the `.p8` file.
+
+If a key may have leaked, revoke it in the same page and make a new one: nothing else changes.
 
 ## What the command does
 
-`./scripts/release <version>` goes through these steps and stops at the first problem. Nothing is committed or
-pushed until the notarized disk image exists, so a failed run leaves nothing half-released (the version in
-`Cargo.toml` is put back).
+`./scripts/release <version>` goes through these steps and stops at the first problem. Nothing is committed or pushed
+until the checks pass and the notes are written (the version in `Cargo.toml` is put back if it stops).
 
 1. **Checks** that you're on `main`, it's clean (except `CHANGELOG.md`) and up to date with GitHub, CI passed for
-   this commit, the version is newer than the last release, and `gh`, the notary profile and the PostHog key work.
+   this commit, the version is newer than the last release, and `gh` works.
 2. **Changelog.** If `CHANGELOG.md` already has a section for the version, it's used as it is. If not, one is drafted
    from the commits since the last release, `feat:` under New and `fix:`/`perf:` under Fixed, and the script waits
    for you to edit it (it opens `$EDITOR` if set).
-3. **Version.** Sets it in `Cargo.toml` and `Cargo.lock`.
-4. **App.** Builds `Nimbra.app` (`scripts/bundle-macos.sh`) with the PostHog key, signs it for distribution
-   (hardened runtime, secure timestamp: `scripts/sign-macos.sh`), and notarizes and staples it
-   (`scripts/notarize-macos.sh`). Export `NIMBRA_PROVISIONING_PROFILE` first to ship notifications that show the
-   sender in place of the app's icon ([Developing](development.md#building)).
-5. **Disk image.** Packs `dist/Nimbra-<version>.dmg` (`scripts/dmg-macos.sh`): it opens on the Inbox zero sky
-   (`assets/dmg/background.png` and `@2x`), with Nimbra and an Applications shortcut either side of an arrow. Then it
-   signs, notarizes and staples it too, and checks both with Gatekeeper. The window's layout is in
-   `scripts/dmg-settings.py`, written by [dmgbuild](https://dmgbuild.readthedocs.io), which the script installs once
-   into its own Python environment in `~/.cache/nimbra`.
-   **Intel Macs** get the same, built for `x86_64-apple-darwin` (`NIMBRA_MAC_TARGET`, with rustup's toolchain, since
-   Homebrew's Rust builds only for this Mac): `Nimbra-Intel-<version>.dmg` and its own update feed,
-   `latest-intel.json`. The Intel build reads that feed straight from the newest release, and under Rosetta (on an
-   Apple silicon Mac) the main one instead (`src/update.rs`). It is not on Homebrew. `--skip-intel` leaves it out of
-   a release.
-6. **Commit and tag.** Commits `chore(release): <version>`, tags `v<version>`, and pushes both.
-7. **GitHub Release.** Publishes `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`,
-   `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
-   the changelog section as the notes.
-8. **Homebrew.** Sets the new version and the DMG's SHA-256 in `Casks/nimbra.rb` of
-   [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap), commits `chore: nimbra <version>` and
-   pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new version. An alpha or beta is left
-   out. It runs with your own `gh` sign-in; if it fails, the release is still out and the script prints the two
-   lines to set by hand.
+3. **Version.** Sets it in `Cargo.toml`, `Cargo.lock` and the Linux metainfo.
+4. **Commit and tag.** Commits `chore(release): <version>`, tags `v<version>` (its message says alpha or beta), and
+   pushes both.
+5. **The build on GitHub.** The tag starts the three release workflows. The script follows the macOS one and prints
+   its address: **approve it there** (Review deployments › macos-release). It then:
+   - **builds** `Nimbra.app` for Apple silicon and for Intel Macs, unsigned, in a job with no signing key (the crates'
+     build scripts run there, so they never see it);
+   - **signs** both with the Developer ID (hardened runtime, secure timestamp: `scripts/sign-macos.sh`) in a keychain
+     made for the run, **notarizes and staples** them and their disk images with the API key
+     (`scripts/notarize-macos.sh`), and checks them with Gatekeeper, all through `scripts/build-macos-release.sh`;
+   - **attests** the disk images (`actions/attest-build-provenance`): a signed record, kept by GitHub, of the
+     workflow, the commit and the tag each was built from;
+   - **publishes** the GitHub Release `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`,
+     `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
+     the changelog section as its notes.
 
-Notarizing takes a minute or two per upload, so a whole release takes about five to ten minutes.
+   The Windows and Linux workflows wait for that release (up to four hours), then attest and attach their installers,
+   packages and update feeds, and add theirs to `SHA256SUMS.txt`. The whole Mac build takes about 45 minutes.
+6. **Homebrew.** Once the release is out, sets the new version and the DMG's SHA-256 (from the release's
+   `SHA256SUMS.txt`) in `Casks/nimbra.rb` of [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap),
+   commits `chore: nimbra <version>` and pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new
+   version. An alpha or beta is left out. It runs with your own `gh` sign-in; if it fails, the release is still out
+   and the script prints the two lines to set by hand.
+
+If you close the terminal while it waits, the release still happens: approve the run on GitHub, and update Homebrew
+by hand afterwards (step 6's two lines).
 
 ### Try it first
 
+Before relying on the workflow (the first time, or after changing it or a secret), run it by hand on `main`:
+
 ```sh
-./scripts/release 0.2.0 --dry-run
+gh workflow run macos.yml --ref main
 ```
 
-does steps 1 to 5 and stops: you get the notarized disk image in `dist/` to open and test, and nothing is committed,
-tagged or published. `--skip-ci` skips the CI check, for when CI is down and you've run the checks yourself.
+Approve it when it asks. It builds, signs, notarizes and attests, and keeps the disk images as the run's artifact
+(`nimbra-macos-release`), but publishes nothing. Download and open them to check:
+`gh run download <run> -n nimbra-macos-release`.
+
+`--skip-ci` skips the CI check, for when CI is down and you've run the checks yourself.
 
 ### The changelog
 
@@ -91,7 +146,8 @@ that section into `## [<version>] - <date>` and uses it as the release notes; wi
 ./scripts/release 0.1.0 --alpha
 ```
 
-marks the GitHub Release as a pre-release titled "Nimbra 0.1.0 alpha" (`--beta` for a beta). The version stays a plain
+marks the GitHub Release as a pre-release titled "Nimbra 0.1.0 alpha" (`--beta` for a beta): the tag's message says so,
+and the workflow reads it. The version stays a plain
 `0.1.0`, as macOS wants numbers only in an app's version. A pre-release is not what GitHub's "latest release" links
 point to, so the README links to the Releases page.
 
@@ -102,13 +158,80 @@ serves the newest release's copy, alphas included, at `https://nimbra.me/release
 the app check it (`src/update.rs`). A release reaches installed apps within a few minutes of being published and an app
 check after that. Only builds made with `NIMBRA_RELEASE=1` know the address; any other build never updates.
 
+The app installs an update only when the download's SHA-256 matches `latest.json`, it is signed by a Developer ID of
+team `62TSR9B3L6`, and Apple notarized it. Where it was built doesn't matter to it: a disk image the workflow made and
+one made on your Mac pass the same checks.
+
 ### Sign-in clients
 
-A release build includes the Google and Microsoft OAuth clients from `~/.config/nimbra/oauth.env`, so that people who
-download Nimbra can add those accounts without setting up their own. The bundle script reads the three
-`NIMBRA_*_CLIENT_*` lines from that file when `NIMBRA_RELEASE=1` and stops if one is missing. None of them is secret
-(Google treats a desktop app's client secret as public, and sign-in uses PKCE), but the file still stays out of the
-repo.
+A release build includes the Google and Microsoft OAuth clients, so that people who download Nimbra can add those
+accounts without setting up their own. The workflows pass them from the repository secrets; a `--local` build reads
+the three `NIMBRA_*_CLIENT_*` lines from `~/.config/nimbra/oauth.env`. `scripts/bundle-macos.sh` stops a release build
+(`NIMBRA_RELEASE=1`) that has any of them missing. None of them is secret (Google treats a desktop app's client
+secret as public, and sign-in uses PKCE), but they still stay out of the repo.
+
+## Verifying a download
+
+Anyone can check that a file from a release was built by this repo's workflows from the tagged source, not on someone's
+computer:
+
+```sh
+gh attestation verify Nimbra-0.2.0.dmg --repo nimbra-mail/desktop
+```
+
+It prints the workflow, the commit and the tag the file came from. The same works for `Nimbra-Setup-<version>.exe`, the
+`.deb`, `.rpm`, `.AppImage` and tarballs. On a Mac, `spctl --assess --type open --context context:primary-signature -v
+Nimbra-0.2.0.dmg` also shows Apple's notarization, and `SHA256SUMS.txt` in each release lists every file's checksum.
+
+The mail engine, [nimbra-core](https://github.com/nimbra-mail/core), is part of the same build: `Cargo.lock` pins it
+to a release tag of that repo, or a merged commit by its hash between core releases (CI rejects anything else), so the
+commit a download names also fixes the engine's source.
+
+Releases made before the workflow (0.x up to the first built on GitHub) were built on the maintainer's Mac and have no
+attestation.
+
+## Building on your Mac
+
+`--local` builds, signs and notarizes on your Mac instead of GitHub's, before anything is committed, and publishes the
+release from there: for when GitHub's Macs can't, or to test the build itself. Its disk images have no attestation, so
+prefer the workflow.
+
+```sh
+./scripts/release 0.2.0 --local          # build here, then commit, tag and publish
+./scripts/release 0.2.0 --dry-run        # build here and stop: the notarized DMGs are in dist/
+```
+
+`--skip-intel` leaves the Intel Macs' build out of a local release. It needs, on that Mac:
+
+1. **Xcode 26** (for the icon compiler and `notarytool`).
+2. **The Developer ID Application certificate** for team `62TSR9B3L6`, in the login keychain.
+   `security find-identity -v -p codesigning` should list `Developer ID Application: Luan Gjokaj (62TSR9B3L6)`.
+3. **A notarytool profile** for the same team, saved in the keychain:
+
+   ```sh
+   xcrun notarytool store-credentials nimbra --apple-id <your Apple ID> --team-id 62TSR9B3L6
+   ```
+
+   It asks for an app-specific password (appleid.apple.com › Sign-In and Security › App-Specific Passwords).
+   `xcrun notarytool history --keychain-profile nimbra` should then work. `scripts/notarize-macos.sh` uses the API
+   key instead when `NIMBRA_NOTARY_KEY`, `NIMBRA_NOTARY_KEY_ID` and `NIMBRA_NOTARY_ISSUER` are set.
+4. **`~/.config/nimbra/build.env`** and **`~/.config/nimbra/oauth.env`** (mode 600, never in the repo):
+
+   ```sh
+   # build.env
+   NIMBRA_POSTHOG_KEY=phc_…        # the PostHog project key; release builds carry it (see Telemetry in docs/privacy.md)
+   NIMBRA_NOTARY_PROFILE=nimbra    # the notarytool profile above (default: nimbra)
+   ```
+
+The build (`scripts/build-macos-release.sh`, the same the workflow runs) makes `Nimbra.app`
+(`scripts/bundle-macos.sh`), signs, notarizes and staples it, packs `Nimbra-<version>.dmg` (`scripts/dmg-macos.sh`: it
+opens on the Inbox zero sky, `assets/dmg/background.png` and `@2x`, laid out by `scripts/dmg-settings.py` with
+[dmgbuild](https://dmgbuild.readthedocs.io), installed once into `~/.cache/nimbra`), signs, notarizes and staples that
+too, and checks both with Gatekeeper; then the same for Intel Macs (`NIMBRA_MAC_TARGET=x86_64-apple-darwin`, with
+rustup's toolchain, since Homebrew's Rust builds only for this Mac). The Intel build reads its own feed,
+`latest-intel.json`, straight from the newest release, and under Rosetta the main one instead (`src/update.rs`). It is
+not on Homebrew. Export `NIMBRA_PROVISIONING_PROFILE` first to ship notifications that show the sender in place of the
+app's icon ([Developing](development.md#building)); the workflow doesn't embed one.
 
 ## Versions
 
@@ -153,18 +276,25 @@ stable release.
 
 ## When something goes wrong
 
-- **Apple rejects the app.** The script prints Apple's log. The usual causes are a binary signed without the hardened
-  runtime or a timestamp, or a certificate other than the Developer ID.
-- **The notary profile doesn't work.** Run `xcrun notarytool history --keychain-profile nimbra`; if it fails, save the
-  profile again (setup step 3). The keychain item can't be read while the screen is locked.
-- **It stopped after the tag was pushed** (the GitHub Release failed). Publish it by hand:
-  `gh release create v<version> dist/Nimbra-<version>.dmg dist/Nimbra.dmg dist/SHA256SUMS.txt --title "Nimbra <version>" --notes-file dist/notes.md`.
+- **The workflow waits.** It needs your approval: open the run (the script prints its address) › Review deployments ›
+  macos-release › Approve.
+- **Apple rejects the app.** The `sign` job's log has Apple's. The usual causes are a binary signed without the
+  hardened runtime or a timestamp, or a certificate other than the Developer ID.
+- **Notarization can't sign in** (`401`, "invalid credentials"). The API key was revoked or its secrets don't match:
+  make a new one ([Adding or replacing the notary key](#adding-or-replacing-the-notary-key)).
+- **"No Developer ID Application identity"**. The certificate secret is missing, expired or another certificate:
+  replace it ([Adding or replacing the certificate](#adding-or-replacing-the-certificate)).
+- **The workflow failed after the tag was pushed.** Fix the cause (a secret, a flaky runner) and re-run the failed
+  jobs: `gh run rerun <run> --failed`. A re-run publishes the release if it isn't out yet, or replaces the Mac files
+  in it (keeping the Windows and Linux lines in `SHA256SUMS.txt`). If GitHub's Macs can't build it at all, delete the
+  tag (`git push --delete origin v<version>`, `git tag -d v<version>`) only if nothing was published, revert the
+  release commit, and release with `--local`.
+- **The notary profile doesn't work** (`--local`). Run `xcrun notarytool history --keychain-profile nimbra`; if it
+  fails, save the profile again. The keychain item can't be read while the screen is locked.
 - **A release went out broken.** Don't delete or move its tag. Fix the problem and release the next patch version.
 
 ## Later
 
-- **Automatic updates** with [Sparkle](https://sparkle-project.org): the release would also publish an update feed,
-  and Nimbra would check it and offer new versions.
-- **Homebrew:** `brew install --cask nimbra`, once releases are public.
-- **Releasing from GitHub Actions** instead of a Mac: the same script on a macOS runner, with the certificate, the
-  notary credentials and the PostHog key as repository secrets.
+- **Homebrew from the workflow**, with a token for `nimbra-mail/homebrew-tap`, so a release needs nothing on the Mac
+  after the tag.
+- **Attesting nimbra-core's releases** in its own repo, for those who use the engine on its own.

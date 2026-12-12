@@ -123,6 +123,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     # The Linux workflow's publish job edits the same SHA256SUMS.txt: one at a time.
     concurrency:
       group: release-checksums-${{ github.ref }}
@@ -160,17 +162,24 @@ jobs:
             '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
             > latest-windows.json
           cat latest-windows.json
-      # scripts/release makes the release after pushing the tag: wait for it (up to 30 min).
+      # Where it was built: `gh attestation verify Nimbra-Setup-<version>.exe --repo
+      # nimbra-mail/desktop` checks it came from this workflow, at this tag.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: setup/Nimbra-Setup-*.exe
+      # The macOS release workflow makes the release once its disk images are notarized, after
+      # the maintainer approves it: wait for it (up to 4 hours).
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 240); do
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
-            sleep 30
+            sleep 60
           done
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null || { echo "::error::No release for $TAG"; exit 1; }
           version="${TAG#v}"
           # A copy with a fixed name, so releases/latest/download/Nimbra-Setup.exe (the
           # website's download) always finds the newest, as Nimbra.dmg does for the Mac.
