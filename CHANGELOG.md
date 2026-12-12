@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Nimbra runs on macOS 12 Monterey.** It used to need macOS 13. On macOS 12, Settings leaves out Open at login, which needs macOS 13.
+
 ### Fixed
 - **No line over the top when you reorder accounts.** Dragging the first account down showed the line above the next one at the top of the list, over its rounded corners. The row that moves to the top now has none, in Settings › Accounts and in the profile picture sources.
 

@@ -26,7 +26,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13以降" />
+    <img src="https://img.shields.io/badge/macOS-12%2B-black?style=flat&logo=apple" alt="macOS 12以降" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10および11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux：Ubuntu 24.04以降" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -84,7 +84,7 @@
 
 ## インストール
 
-- **Mac**（macOS 13以降）：[`Nimbra.dmg`](https://nimbra.me/download)、または`brew install --cask nimbra-mail/tap/nimbra`
+- **Mac**（macOS 12以降）：[`Nimbra.dmg`](https://nimbra.me/download)、または`brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**（10および11）：[`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest)。Windowsが不明な発行元について警告することがあります：**詳細情報**を選び、**実行**を選んでください。
 - **Linux**（Ubuntu 24.04以降、Debian、x86_64およびarm64）：`sudo apt install ./nimbra_<version>_<arch>.deb`
 

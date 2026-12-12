@@ -56,6 +56,23 @@ pub fn reduces_motion() -> bool {
 #[link(name = "ServiceManagement", kind = "framework")]
 unsafe extern "C" {}
 
+/// Whether this system can open Nimbra at login: on the Mac from macOS 13 (SMAppService),
+/// so on macOS 12 Settings leaves the switch out.
+#[cfg(target_os = "macos")]
+pub fn can_open_at_login() -> bool {
+    objc::runtime::Class::get("SMAppService").is_some()
+}
+
+#[cfg(target_os = "linux")]
+pub fn can_open_at_login() -> bool {
+    true
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn can_open_at_login() -> bool {
+    false
+}
+
 /// Whether Nimbra is set to open at login.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]

@@ -26,7 +26,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13 或更高版本" />
+    <img src="https://img.shields.io/badge/macOS-12%2B-black?style=flat&logo=apple" alt="macOS 12 或更高版本" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10 和 11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux：Ubuntu 24.04 或更高版本" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -84,7 +84,7 @@
 
 ## 安装
 
-- **Mac**（macOS 13+）：[`Nimbra.dmg`](https://nimbra.me/download)，或 `brew install --cask nimbra-mail/tap/nimbra`
+- **Mac**（macOS 12+）：[`Nimbra.dmg`](https://nimbra.me/download)，或 `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**（10 和 11）：[`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest)。Windows 可能会提示发布者未知：选择**更多信息**，然后选择**仍要运行**。
 - **Linux**（Ubuntu 24.04+、Debian；x86_64 和 arm64）：`sudo apt install ./nimbra_<version>_<arch>.deb`
 

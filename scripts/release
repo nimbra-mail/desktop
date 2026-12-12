@@ -245,23 +245,37 @@ fi
 say "Released $TITLE"
 echo "$(gh release view "$TAG" --json url -q .url)"
 
-# 7. Homebrew. The cask in nimbra-mail/homebrew-tap gets this version and the DMG's checksum,
-# so `brew install --cask nimbra-mail/tap/nimbra` installs it. An alpha or beta is left out.
+# 7. Homebrew. The cask in nimbra-mail/homebrew-tap gets this version, the DMG's checksum and
+# the oldest macOS the app opens on (LSMinimumSystemVersion in scripts/bundle-macos.sh), so
+# `brew install --cask nimbra-mail/tap/nimbra` installs it. Apple silicon only: Intel Macs
+# download their own version from the website. An alpha or beta is left out.
 # The release is out either way: if this fails, it says what to set by hand.
 if [ -z "$STAGE" ]; then
   say "Updating the Homebrew cask"
   # The checksum the release lists, whichever Mac built it.
   SHA="$(gh release download "$TAG" -p SHA256SUMS.txt -O - | awk -v f="Nimbra-$VERSION.dmg" '$2 == f { print $1 }')"
   [ -n "$SHA" ] || fail "The release's SHA256SUMS.txt has no Nimbra-$VERSION.dmg."
+  # Homebrew names macOS versions by their names.
+  MIN="$(sed -nE 's/.*<key>LSMinimumSystemVersion<\/key><string>([0-9]+).*/\1/p' scripts/bundle-macos.sh | head -1)"
+  case "$MIN" in
+    12) MACOS=monterey ;; 13) MACOS=ventura ;; 14) MACOS=sonoma ;; 15) MACOS=sequoia ;; 26) MACOS=tahoe ;;
+    *) fail "No Homebrew name for macOS $MIN: add it here." ;;
+  esac
   TAP="$(mktemp -d)"
   CASK="$TAP/Casks/nimbra.rb"
   set_cask() {
     gh repo clone nimbra-mail/homebrew-tap "$TAP" -- --quiet --depth 1 || return 1
-    sed -i '' -E "s/^  version \"[^\"]*\"/  version \"$VERSION\"/; s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" "$CASK" || return 1
-    # Both lines must now say this release, or the cask's layout changed: nothing is pushed.
+    sed -i '' -E \
+      -e "s/^  version \"[^\"]*\"/  version \"$VERSION\"/" \
+      -e "s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" \
+      -e "s/^  depends_on macos: .*/  depends_on macos: \">= :$MACOS\"/" \
+      "$CASK" || return 1
+    # Every line must now say this release, or the cask's layout changed: nothing is pushed.
     local cask
     cask="$(cat "$CASK")"
-    [[ "$cask" == *$'\n  version "'"$VERSION"$'"\n'* && "$cask" == *$'\n  sha256 "'"$SHA"$'"\n'* ]] || return 1
+    [[ "$cask" == *$'\n  version "'"$VERSION"$'"\n'* &&
+      "$cask" == *$'\n  sha256 "'"$SHA"$'"\n'* &&
+      "$cask" == *$'\n  depends_on macos: ">= :'"$MACOS"$'"\n'* ]] || return 1
     git -C "$TAP" commit --quiet -am "chore: nimbra $VERSION" || return 1
     git -C "$TAP" push --quiet origin HEAD
   }
@@ -271,6 +285,7 @@ if [ -z "$STAGE" ]; then
     echo "The Homebrew cask was not updated. In nimbra-mail/homebrew-tap's Casks/nimbra.rb, set" >&2
     echo "  version \"$VERSION\"" >&2
     echo "  sha256 \"$SHA\"" >&2
+    echo "  depends_on macos: \">= :$MACOS\"" >&2
   fi
   rm -rf "$TAP"
 fi

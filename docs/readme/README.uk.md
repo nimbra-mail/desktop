@@ -27,7 +27,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-13%2B-black?style=flat&logo=apple" alt="macOS 13 або новіша" />
+    <img src="https://img.shields.io/badge/macOS-12%2B-black?style=flat&logo=apple" alt="macOS 12 або новіша" />
     <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4?style=flat" alt="Windows 10 і 11" />
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 або новіша" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
@@ -85,7 +85,7 @@
 
 ## Встановлення
 
-- **Mac** (macOS 13+): [`Nimbra.dmg`](https://nimbra.me/download) або `brew install --cask nimbra-mail/tap/nimbra`
+- **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) або `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 і 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows може попередити про невідомого видавця: виберіть **Докладніше**, потім **Усе одно запустити**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 і arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
 

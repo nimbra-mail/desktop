@@ -1858,10 +1858,10 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login is the Mac's and Linux's for now. Updating is everywhere; on
-        // Linux only the .deb's Nimbra has a package source to update from.
+        // Opening at login is the Mac's (macOS 13 and later) and Linux's for now. Updating
+        // is everywhere; on Linux only the .deb's Nimbra has a package source to update from.
         let mut rows = vec![every_row, save_row];
-        if cfg!(any(target_os = "macos", target_os = "linux")) {
+        if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
         }
         if !cfg!(target_os = "linux") || crate::update::enabled() {
