@@ -2286,7 +2286,7 @@ impl Nimbra {
                     .child({
                         // No split: back to the list it replaced (Esc). `what` is a
                         // message key, which also names the hover hint (`set_hint`).
-                        let (glyph, what, keys) = if self.look.no_split {
+                        let (glyph, what, keys) = if self.no_split() {
                             ("back", "reading-back-to-list", "esc".into())
                         } else {
                             (
@@ -2303,7 +2303,7 @@ impl Nimbra {
                             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                                 this.set_hint(*hovered, what, hint.clone(), cx)
                             }))
-                            .when(!self.list_open && !self.look.no_split, |d| d.bg(t.selected))
+                            .when(!self.list_open && !self.no_split(), |d| d.bg(t.selected))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_list(cx)))
                     })
                     // A message waiting to be sent: what can be done to it, and no more.

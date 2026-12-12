@@ -1211,6 +1211,11 @@ pub struct Nimbra {
     sidebar_cursor: usize,
     /// The sidebar was hidden and came in for the keyboard: it goes again when left.
     sidebar_for_keys: bool,
+    /// What the window is too narrow for (`list::Narrow`), as of the last frame.
+    narrow: Narrow,
+    /// The window grew too narrow for the docked sidebar and sent it away: it docks again
+    /// once there is room.
+    sidebar_narrowed: bool,
     /// The far end of a Shift-arrow pick (a thread's index).
     pick_end: Option<usize>,
     /// No split: the list lights the row under the keyboard's cursor (`selected`) only once
@@ -1795,6 +1800,8 @@ impl Nimbra {
             pane: Pane::List,
             sidebar_cursor: 0,
             sidebar_for_keys: false,
+            narrow: Narrow::default(),
+            sidebar_narrowed: false,
             pick_end: None,
             list_cursor: false,
             reveal_row: Default::default(),
@@ -2685,9 +2692,7 @@ impl Nimbra {
     /// its rows are. Switching between the two shows the list.
     pub(super) fn set_look(&mut self, look: crate::list_look::ListLook, cx: &mut Context<Self>) {
         if look.no_split != self.look.no_split {
-            self.list_open = true;
-            self.list_toggled = None;
-            self.focus_restore = None;
+            self.reset_list();
         }
         self.look = look;
         cx.background_spawn(async move { crate::list_look::save(look) })
@@ -3674,6 +3679,7 @@ impl Nimbra {
         }
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        self.fit_panes(window, cx);
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
@@ -4206,7 +4212,7 @@ impl Nimbra {
                     cx.notify();
                 } else if this.compose.is_some() {
                     this.request_close_compose(cx);
-                } else if this.look.no_split && !this.list_open && !this.palette {
+                } else if this.no_split() && !this.list_open && !this.palette {
                     this.show_list(true, cx);
                 } else if this.mailbox.base() == View::Search
                     || !this.search.read(cx).text().is_empty()

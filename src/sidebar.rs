@@ -406,6 +406,7 @@ impl Nimbra {
     pub(super) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         self.slide_sidebar(cx);
         self.sidebar_for_keys = false;
+        self.sidebar_narrowed = false;
         if !self.sidebar_open {
             self.pane = Pane::List;
         }

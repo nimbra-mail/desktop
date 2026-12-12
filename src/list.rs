@@ -48,6 +48,26 @@ pub(super) const LIST_MAX: f32 = 720.;
 /// toolbar's icons once they drop their words.
 pub(super) const READER_MIN: f32 = 420.;
 
+/// What a window too narrow for every pane goes without (design points). Tiling window
+/// managers on Linux size a window below `ui::MIN_WINDOW`, which macOS and Windows never do,
+/// so the steps sit below it: first the docked sidebar (it still floats in at the left
+/// edge), then the list beside the reading pane, which shows as with No split.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Narrow {
+    pub no_sidebar: bool,
+    pub no_split: bool,
+}
+
+impl Narrow {
+    /// Half a point of slack, for a window at exactly its smallest.
+    pub(super) fn at(width: f32) -> Self {
+        Narrow {
+            no_sidebar: width < crate::ui::MIN_WINDOW.0 - 0.5,
+            no_split: width < LIST_MIN + READER_MIN - 0.5,
+        }
+    }
+}
+
 /// The most Select all picks: more than that is loaded and acted on one by one, which
 /// takes too long to be what was meant.
 pub(super) const SELECT_ALL_MOST: usize = 2000;
@@ -623,9 +643,51 @@ impl Nimbra {
         )
     }
 
+    /// No split: picked in Settings › Appearance, or the window is too narrow for the list
+    /// beside the reading pane (`Narrow`).
+    pub(super) fn no_split(&self) -> bool {
+        self.look.no_split || self.narrow.no_split
+    }
+
+    /// The list shown, at once, as when switching between beside and no split.
+    pub(super) fn reset_list(&mut self) {
+        self.list_open = true;
+        self.list_toggled = None;
+        self.focus_restore = None;
+    }
+
+    /// Fits the panes to `window`'s width each time it crosses one of `Narrow`'s steps. The
+    /// sidebar sent away comes back once there is room, unless it was hidden or shown by
+    /// hand meanwhile; the choice kept for the next launch stays as it was.
+    pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let narrow = Narrow::at(from_screen(window.bounds().size.width));
+        let was = std::mem::replace(&mut self.narrow, narrow);
+        if narrow.no_sidebar != was.no_sidebar {
+            let away = narrow.no_sidebar && self.sidebar_open && !self.sidebar_for_keys;
+            let back = !narrow.no_sidebar
+                && self.sidebar_narrowed
+                && !self.sidebar_open
+                && self.focus_restore.is_none();
+            if away || back {
+                self.slide_sidebar(cx);
+                // The first frame (no frame kept yet): opening narrow, nothing slides.
+                if self.frame.is_none() {
+                    self.sidebar_toggled = None;
+                }
+            }
+            if away && self.pane == Pane::Sidebar {
+                self.pane = Pane::List;
+            }
+            self.sidebar_narrowed = away;
+        }
+        if narrow.no_split != was.no_split && !self.look.no_split {
+            self.reset_list();
+        }
+    }
+
     /// Hides or shows the message list, leaving the reading pane the full width.
     pub(super) fn toggle_list(&mut self, cx: &mut Context<Self>) {
-        if self.look.no_split {
+        if self.no_split() {
             return self.show_list(!self.list_open, cx);
         }
         self.list_open = !self.list_open;
@@ -641,7 +703,7 @@ impl Nimbra {
     /// No split: the list across the window, or the open conversation in its place (at
     /// once: nothing slides). Beside the reading pane it does nothing.
     pub(super) fn show_list(&mut self, open: bool, cx: &mut Context<Self>) {
-        if self.look.no_split && self.list_open != open {
+        if self.no_split() && self.list_open != open {
             self.list_open = open;
             self.list_toggled = None;
             self.focus_restore = None;
@@ -651,7 +713,7 @@ impl Nimbra {
 
     /// No split, and the list is showing: it has the window, and no conversation is open.
     pub(super) fn list_fills(&self) -> bool {
-        self.look.no_split && self.list_open
+        self.no_split() && self.list_open
     }
 
     /// The list's width beside the reading pane: as dragged, but a narrow window takes it
@@ -844,7 +906,7 @@ impl Nimbra {
         let extras = (extras as f32 * 7.4 / text.char_w()).ceil() as usize;
         // On one line, and across the window (no split), the paperclip is before the time,
         // where it is seen at a glance and always has its room.
-        let by_time = text.one_line || self.look.no_split;
+        let by_time = text.one_line || self.no_split();
         let clip = m.has_attachments == Some(true) && by_time;
         let extras = extras + if clip { clip_chars(text.char_w()) } else { 0 };
         // On one line the sender has a column of its own, so subjects line up; the
@@ -1620,7 +1682,7 @@ impl Nimbra {
     /// A thread row's text: the mail text size is the emails' alone, the list keeps its
     /// size (the interface zoom makes it bigger).
     pub(super) fn row_text(&self) -> RowText {
-        self.row_text_at(self.look.no_split)
+        self.row_text_at(self.no_split())
     }
 
     /// As `row_text`, across the window (`wide`, no split) or beside the reading pane.
@@ -2721,6 +2783,32 @@ impl Nimbra {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_narrow_window_drops_the_sidebar_then_the_split() {
+        use super::Narrow;
+        let all = Narrow::default();
+        // As small as macOS and Windows let the window be: every pane stays.
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0), all);
+        assert_eq!(Narrow::at(1480.), all);
+        let no_sidebar = Narrow {
+            no_sidebar: true,
+            no_split: false,
+        };
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0 - 1.), no_sidebar);
+        // Just room for the list and a readable email.
+        assert_eq!(Narrow::at(super::LIST_MIN + super::READER_MIN), no_sidebar);
+        let neither = Narrow {
+            no_sidebar: true,
+            no_split: true,
+        };
+        assert_eq!(
+            Narrow::at(super::LIST_MIN + super::READER_MIN - 1.),
+            neither
+        );
+        // The window in the report: a tile 560 points wide.
+        assert_eq!(Narrow::at(560.), neither);
+    }
 
     #[test]
     fn the_paperclip_fits_the_narrowest_list_and_gives_way_below_it() {

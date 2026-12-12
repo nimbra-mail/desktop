@@ -232,7 +232,7 @@ impl Nimbra {
             .collect();
         // Across the window (no split) a row is as wide as the window: its card is the row
         // as it is beside the reading pane, so it stays a card under the pointer.
-        let (text, size) = if self.look.no_split {
+        let (text, size) = if self.no_split() {
             let text = self.row_text_at(false);
             let size = gpui::size(
                 crate::ui::to_screen(self.list_width),

@@ -1373,7 +1373,7 @@ impl Nimbra {
     /// The thread after one taken out: opened beside the list; with no split, the list
     /// is shown and the next is only under the cursor, as Gmail goes back to its list.
     fn after_removed(&mut self, cx: &mut Context<Self>) {
-        if self.look.no_split {
+        if self.no_split() {
             self.show_list(true, cx);
             self.load_selected(cx);
         } else {
