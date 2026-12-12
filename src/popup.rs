@@ -424,6 +424,38 @@ mod platform {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)] // emitted by the objc crate's macros
+mod cursor {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+
+    pub fn pointing(on: bool) {
+        // SAFETY: main thread; NSCursor's shared cursors live for the app's whole run.
+        unsafe {
+            let cursor: *mut Object = if on {
+                msg_send![class!(NSCursor), pointingHandCursor]
+            } else {
+                msg_send![class!(NSCursor), arrowCursor]
+            };
+            let _: () = msg_send![cursor, set];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod cursor {
+    pub fn pointing(_on: bool) {}
+}
+
+/// The pointing hand while the pointer is over a button of a pop-up that never takes the
+/// keyboard (the Undo pill): GPUI sets the cursor only for the window it counts as hovered,
+/// and the main window and the email's web view under the pop-up set theirs back. On the
+/// Mac only; elsewhere the button's own cursor is used.
+pub fn pointing_cursor(on: bool) {
+    cursor::pointing(on);
+}
+
 #[cfg(not(target_os = "macos"))]
 mod platform {
     pub fn note_main(_window: &gpui::Window) {}
