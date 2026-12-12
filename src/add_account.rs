@@ -2697,7 +2697,9 @@ impl Nimbra {
             })
             .collect::<Vec<_>>();
         let below = match &sheet.error {
-            Some(error) => Some(error_callout(t, &error.text, None)),
+            // An open form shows its error itself: only the cards' own goes under them.
+            Some(error) if sheet.choosing => Some(error_callout(t, &error.text, None)),
+            Some(_) => None,
             None if sheet.microsoft => {
                 let bright = t.text;
                 Some(

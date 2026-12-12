@@ -812,6 +812,8 @@ pub fn callout(
                     div()
                         .text_size(dp(12.5))
                         .line_height(dp(18.))
+                        // Read from the left, even in a centred place (the welcome screen).
+                        .text_left()
                         .text_color(t.text)
                         .child(message.into()),
                 )
