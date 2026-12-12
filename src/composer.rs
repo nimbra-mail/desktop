@@ -2899,6 +2899,12 @@ impl Nimbra {
             }
             return false;
         }
+        if here {
+            // Closed as the in-app button closes it: its editor, a native view inside this
+            // window, goes first. Left in it, the window took it down underneath GTK, which
+            // ended the app on Linux.
+            self.close_compose(cx);
+        }
         true
     }
 
