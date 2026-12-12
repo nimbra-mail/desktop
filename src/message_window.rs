@@ -397,7 +397,10 @@ impl Render for MessageWindow {
         // main window.
         let wanted = if original {
             let history = &self.owner.read(cx).history_shown;
-            crate::mail_views::wanted(&m, &thread, false, history)
+            let images_from = &self.owner.read(cx).settings.images_from;
+            crate::mail_views::wanted(&m, &thread, false, history, |header| {
+                super::reading::sender_trusted(images_from, header, false)
+            })
         } else {
             Vec::new()
         };
@@ -652,9 +655,34 @@ impl Render for MessageWindow {
                 lead: 0.,
                 fold_lead: &self.fold_lead,
             };
-            // Remote images held back: the button that loads them here, as in the pane.
+            // Remote images held back: the buttons that load them here, or their sender's
+            // from now on, as in the pane.
             let mut under = Vec::new();
-            if original && !images && super::reading::has_remote_images(&m) {
+            let held = (original && !images)
+                .then(|| {
+                    let images_from = &self.owner.read(cx).settings.images_from;
+                    super::reading::first_held(&m, |header| {
+                        super::reading::sender_trusted(images_from, header, false)
+                    })
+                    .cloned()
+                })
+                .flatten();
+            if let Some(header) = held {
+                let always =
+                    super::reading::always_offer(&header, false).map(|(address, domain)| {
+                        let sender = header.from.address.clone();
+                        // The window draws again as its owner changes (`observe`).
+                        let owner = self.owner.downgrade();
+                        super::reading::Always {
+                            address,
+                            domain,
+                            choose: std::rc::Rc::new(move |whole, _, cx| {
+                                owner
+                                    .update(cx, |n, cx| n.always_load_images(&sender, whole, cx))
+                                    .ok();
+                            }),
+                        }
+                    });
                 under.push(
                     super::reading::images_hidden(
                         &t,
@@ -663,6 +691,7 @@ impl Render for MessageWindow {
                             this.images_loaded = true;
                             cx.notify();
                         }),
+                        always,
                         cx,
                     )
                     .into_any_element(),

@@ -220,6 +220,11 @@ settings-original = Zobrazit původní formátování
 settings-original-detail = Klávesou V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
 settings-images-detail = Obrázky mohou odesílatelům prozradit, že byla jejich pošta otevřena.
+settings-images-from = Vždy načítat obrázky od
+settings-images-from-what = Jejich vzdálené obrázky se načtou i při vypnutých obrázcích, pokud zpráva prokáže, že je od nich.
+settings-images-from-how = Odesílatele nebo doménu přidáte volbou „Vždy od“ pod „Načíst obrázky“ v některé z jejich zpráv.
+settings-images-from-none = Zatím nikdo
+settings-images-from-remove = Odebrat
 settings-dark-emails = Ztmavit e-maily v tmavém motivu
 settings-dark-emails-detail = Obrázky si zachovají barvy.
 

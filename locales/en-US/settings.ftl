@@ -211,6 +211,12 @@ settings-original = Show original formatting
 settings-original-detail = Press V to switch one message.
 settings-images = Load remote images
 settings-images-detail = Images can tell senders you opened their mail.
+# A list of senders (email addresses) and domains whose remote images load although the switch above is off.
+settings-images-from = Always load images from
+settings-images-from-what = Their remote images load even with Load remote images off, when the email proves it comes from them.
+settings-images-from-how = To add a sender or a domain, choose Always from under Load images in one of their emails.
+settings-images-from-none = No one yet
+settings-images-from-remove = Remove
 settings-dark-emails = Darken emails in dark theme
 settings-dark-emails-detail = Pictures keep their colours.
 

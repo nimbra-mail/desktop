@@ -210,6 +210,11 @@ settings-original = Originalformatierung zeigen
 settings-original-detail = Drücke V, um eine Nachricht umzuschalten.
 settings-images = Externe Bilder laden
 settings-images-detail = Bilder können Absendern verraten, dass du ihre E-Mail geöffnet hast.
+settings-images-from = Bilder immer laden von
+settings-images-from-what = Ihre externen Bilder werden auch bei ausgeschalteten Bildern geladen, wenn die E-Mail belegt, dass sie von ihnen stammt.
+settings-images-from-how = Um einen Absender oder eine Domain hinzuzufügen, wähle in einer ihrer E-Mails „Immer von“ unter „Bilder laden“.
+settings-images-from-none = Noch niemand
+settings-images-from-remove = Entfernen
 settings-dark-emails = E-Mails im dunklen Design abdunkeln
 settings-dark-emails-detail = Bilder behalten ihre Farben.
 

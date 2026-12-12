@@ -212,6 +212,11 @@ settings-original = Pokazuj oryginalne formatowanie
 settings-original-detail = Naciśnij V, aby przełączyć jedną wiadomość.
 settings-images = Wczytuj zdalne obrazy
 settings-images-detail = Obrazy mogą zdradzić nadawcom, że ich wiadomość została otwarta.
+settings-images-from = Zawsze wczytuj obrazy od
+settings-images-from-what = Ich zdalne obrazy wczytują się nawet przy wyłączonych obrazach, jeśli wiadomość dowodzi, że pochodzi od nich.
+settings-images-from-how = Aby dodać nadawcę lub domenę, wybierz „Zawsze od” pod „Wczytaj obrazy” w jednej z ich wiadomości.
+settings-images-from-none = Jeszcze nikogo
+settings-images-from-remove = Usuń
 settings-dark-emails = Przyciemniaj wiadomości w ciemnym motywie
 settings-dark-emails-detail = Zdjęcia zachowują swoje kolory.
 

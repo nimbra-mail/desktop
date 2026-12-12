@@ -157,6 +157,7 @@ reading-long-message = Tämä viesti on pitkä, joten loppua ei näytetä.
 reading-show-whole-message = Näytä koko viesti
 reading-images-hidden = Etäkuvat on piilotettu yksityisyytesi suojaamiseksi.
 reading-load-images = Lataa kuvat
+reading-images-always-from = Aina lähettäjältä { $sender }
 reading-image = Kuva
 # An image that is not shown, with its description.
 reading-image-alt = Kuva: { $alt }

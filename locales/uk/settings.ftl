@@ -212,6 +212,11 @@ settings-original = Показувати оригінальне форматув
 settings-original-detail = Натисніть V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
 settings-images-detail = Зображення можуть повідомити відправникам, що ви відкрили їхній лист.
+settings-images-from = Завжди завантажувати зображення від
+settings-images-from-what = Їхні зовнішні зображення завантажуються, навіть коли зображення вимкнено, якщо лист підтверджує, що він від них.
+settings-images-from-how = Щоб додати відправника або домен, виберіть «Завжди від» під «Завантажити зображення» в одному з їхніх листів.
+settings-images-from-none = Поки нікого
+settings-images-from-remove = Вилучити
 settings-dark-emails = Затемнювати листи в темній темі
 settings-dark-emails-detail = Зображення зберігають свої кольори.
 

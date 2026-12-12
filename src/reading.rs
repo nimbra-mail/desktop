@@ -3,6 +3,7 @@
 
 use super::selection::BLOCK_IDS;
 use super::*;
+use crate::data::Header;
 use crate::print;
 
 /// "Fri, Nov 21, 2026 at 9:41 PM", as the Mac shows dates (`when`); empty when unknown.
@@ -342,13 +343,61 @@ fn link_parts(link: &str) -> (String, String, String) {
     }
 }
 
+/// Whether a message's remote images load without asking because its sender is one whose
+/// images always load (Settings › Reading, `Settings::images_from`): only mail that arrived
+/// and passed DMARC for its sender (`remote_images::trusted`), so a forged From never loads
+/// a tracking pixel in the name of someone trusted. The account's own copy (Sent, and
+/// anything in Drafts, `own`) is not mail received: its images follow Load remote images
+/// alone.
+pub(super) fn sender_trusted(images_from: &[String], header: &Header, own: bool) -> bool {
+    !(own || header.own_copy)
+        && nimbra_core::remote_images::trusted(
+            images_from,
+            &header.from.address,
+            header.authenticity,
+        )
+}
+
+/// What the strip over a message with its images held back offers besides loading them
+/// once: always loading those of its sender's address, and of its sender's domain, as the
+/// list keeps them (`remote_images::entry`). The domain only when the list takes it: never
+/// a personal mail provider's (gmail.com), which would let in everyone who writes from it.
+/// Only for mail that passed DMARC: the list never lets in the images of any other, so
+/// offering it there would promise what it does not do.
+pub(super) fn always_offer(header: &Header, own: bool) -> Option<(String, Option<String>)> {
+    if own || header.own_copy || header.authenticity != mail::Authenticity::Pass {
+        return None;
+    }
+    let address = &header.from.address;
+    Some((
+        nimbra_core::remote_images::entry(address, false)?,
+        nimbra_core::remote_images::entry(address, true),
+    ))
+}
+
+/// What choosing "Always from …" does, told whether it was the domain.
+pub(super) type ChooseAlways = std::rc::Rc<dyn Fn(bool, &mut Window, &mut App)>;
+
+/// The strip's offer to always load a sender's images (`always_offer`): the address and
+/// the domain (when it can be kept, `always_offer`), and what choosing one does.
+pub(super) struct Always {
+    pub address: String,
+    pub domain: Option<String>,
+    pub choose: ChooseAlways,
+}
+
+/// The widest an "Always from" button is, its address cut to fit.
+const ALWAYS_WIDEST: f32 = 280.;
+
 /// The strip over an email whose remote images are held back (always in the reader view; in
 /// the original view with Settings › Reading › Load remote images off), with the button that
-/// loads them for that email.
+/// loads them for that email, and with `always`, under a hairline, the two that load its
+/// sender's (or its domain's) from now on.
 pub(super) fn images_hidden(
     t: &Theme,
     id: impl Into<gpui::ElementId>,
     load: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    always: Option<Always>,
     cx: &App,
 ) -> Div {
     let says = t!("reading-images-hidden");
@@ -359,7 +408,7 @@ pub(super) fn images_hidden(
     // sidebar's account rows find, `fit`).
     let room = STRIP_ROOM.with(|rooms| rooms.borrow().get(&key).copied());
     let shown = room.map_or_else(|| says.to_string(), |room| fit(&says, room, cx));
-    card(t)
+    let strip = div()
         .min_w(dp(0.))
         .flex()
         .items_center()
@@ -402,11 +451,51 @@ pub(super) fn images_hidden(
         )
         .child(
             button(t, ButtonKind::Secondary, &t!("reading-load-images"), None)
-                .id(id)
+                .id(id.clone())
                 .flex_none()
                 .press_soft()
                 .on_click(load),
-        )
+        );
+    let framed = card(t).min_w(dp(0.)).flex().flex_col();
+    let Some(always) = always else {
+        return framed.child(strip);
+    };
+    // On a line of their own under a hairline, from the strip's left edge: an address can
+    // be long, and the line above has no room to spare.
+    let choice = |whole: bool, entry: &str| {
+        let says = t!("reading-images-always-from", sender = entry);
+        let label = fit_by(&says, ALWAYS_WIDEST, |s| {
+            text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+        });
+        let choose = always.choose.clone();
+        button(t, ButtonKind::Secondary, &label, None)
+            .id(gpui::ElementId::NamedChild(
+                Arc::new(id.clone()),
+                if whole {
+                    "always-domain"
+                } else {
+                    "always-address"
+                }
+                .into(),
+            ))
+            .flex_none()
+            .press_soft()
+            .on_click(move |_, window, cx| choose(whole, window, cx))
+    };
+    framed.child(strip).child(
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(dp(6.))
+            // As far in from the strip's edges as Load images is above.
+            .p(dp(6.))
+            .border_t_1()
+            .border_color(t.border)
+            .text_size(dp(13.))
+            .line_height(dp(18.))
+            .child(choice(false, &always.address))
+            .children(always.domain.as_deref().map(|domain| choice(true, domain))),
+    )
 }
 
 thread_local! {
@@ -432,12 +521,14 @@ fn fit_name(name: &str, room: f32, cx: &App) -> String {
     })
 }
 
-/// Whether any of a thread's messages points at images on the web (its reader's blocks say).
-pub(super) fn has_remote_images(m: &Mail) -> bool {
-    !rich::image_sources(&m.body).is_empty()
-        || m.earlier
-            .iter()
-            .any(|e| !rich::image_sources(&e.blocks).is_empty())
+/// The newest of a thread's messages that points at images on the web (its reader's blocks
+/// say) and does not load them itself, as its sender is not `trusted` (`sender_trusted`):
+/// the one the original view's strip speaks for. `None` when no image waits.
+pub(super) fn first_held(m: &Mail, trusted: impl Fn(&Header) -> bool) -> Option<&Header> {
+    std::iter::once((&m.header, &m.body[..]))
+        .chain(m.earlier.iter().map(|e| (&e.header, &e.blocks[..])))
+        .find(|(header, blocks)| !rich::image_sources(blocks).is_empty() && !trusted(header))
+        .map(|(header, _)| header)
 }
 
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
@@ -678,7 +769,12 @@ impl Nimbra {
             self.original_images = self.settings.load_images;
             self.html_shown = Some(thread.clone());
         }
-        let mut wanted = crate::mail_views::wanted(mail, &thread, false, &self.history_shown);
+        // Each message's images load as the thread's setting says, or by its sender's.
+        let (images_from, drafts) = (&self.settings.images_from, self.in_drafts());
+        let trusted = |header: &Header| sender_trusted(images_from, header, drafts);
+        let latest_images = trusted(&mail.header);
+        let mut wanted =
+            crate::mail_views::wanted(mail, &thread, false, &self.history_shown, trusted);
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
         let visible = self.visible();
@@ -703,6 +799,7 @@ impl Nimbra {
                     // By field (not `account_of`): the views are changed below.
                     account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
                     history: false,
+                    images: trusted(&other.header),
                 });
             }
         }
@@ -714,7 +811,12 @@ impl Nimbra {
         // The window's first frame: last time's picture of the email, its view made at
         // the next one (making one takes a while).
         let zoom = crate::webview::zoom_for(self.settings.reader_text);
-        if self.mail_views.defer_first(look, zoom) {
+        // Last time's picture is of the open email as it was shown, its sender's images in.
+        let first = crate::mail_views::Look {
+            images: look.images || latest_images,
+            ..look
+        };
+        if self.mail_views.defer_first(first, zoom) {
             window.request_animation_frame();
             return;
         }
@@ -791,10 +893,16 @@ impl Nimbra {
             .iter()
             .map(|&index| self.print_message(mail, index, original))
             .collect();
-        // Remote images as the reading view has them: the original view's setting, or in
-        // the reader only when every one printed has been loaded already.
+        // Remote images as the reading view has them: the original view's setting (or
+        // every one printed from a sender whose images always load: the page allows them
+        // all or none), or in the reader only when every one printed has been loaded
+        // already.
         let images = if original {
+            let drafts = self.in_drafts();
             self.original_images
+                || messages
+                    .iter()
+                    .all(|m| sender_trusted(&self.settings.images_from, m.header, drafts))
         } else {
             let mut remote = messages
                 .iter()
@@ -1162,6 +1270,49 @@ impl Nimbra {
         }
     }
 
+    /// The strip's offer to always load `header`'s sender's images (`always_offer`), its
+    /// buttons working on this window's settings.
+    pub(super) fn always_from(
+        &self,
+        header: &Header,
+        own: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Always> {
+        let (address, domain) = always_offer(header, own)?;
+        let sender = header.from.address.clone();
+        let owner = cx.entity().downgrade();
+        Some(Always {
+            address,
+            domain,
+            choose: std::rc::Rc::new(move |whole, _, cx| {
+                owner
+                    .update(cx, |this, cx| this.always_load_images(&sender, whole, cx))
+                    .ok();
+            }),
+        })
+    }
+
+    /// "Always from …" by a message's held images: its sender's address (or with
+    /// `whole_domain` its domain) joins the senders whose images always load, saved. Its
+    /// images load at once, and those of its mail that passes DMARC from then on.
+    pub(super) fn always_load_images(
+        &mut self,
+        address: &str,
+        whole_domain: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .settings
+            .always_load_images(address, whole_domain)
+            .is_none()
+        {
+            eprintln!("nimbra: the senders whose images always load are full");
+            return;
+        }
+        self.save_settings(cx);
+        cx.notify();
+    }
+
     /// Fetches the remote images of a message after the user asked for them.
     fn load_images(&mut self, sources: Vec<String>, cx: &mut Context<Self>) {
         for url in sources.into_iter().take(16) {
@@ -1212,6 +1363,9 @@ impl Nimbra {
     /// One message drawn natively from its blocks. `base` keeps element ids unique when
     /// several messages are on screen.
     /// A message's text, selectable where it is drawn (`selectable`).
+    /// `header` is its message's: a sender whose images always load has them fetched
+    /// without the button (`sender_trusted`).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn message_body(
         &self,
         t: &Theme,
@@ -1219,10 +1373,25 @@ impl Nimbra {
         base: usize,
         selectable: &super::selection::Selectable,
         account: &str,
+        header: &Header,
         cx: &mut Context<Self>,
     ) -> Div {
         let sources = rich::image_sources(blocks);
-        let pending = sources.iter().any(|src| !self.image_requests.contains(src));
+        let mut pending = sources.iter().any(|src| !self.image_requests.contains(src));
+        let drafts = self.in_drafts();
+        if pending && sender_trusted(&self.settings.images_from, header, drafts) {
+            // Fetched as the button would, once this frame is drawn (drawing cannot).
+            let sources = sources.clone();
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| this.load_images(sources, cx))
+                    .ok();
+            })
+            .detach();
+            pending = false;
+        }
+        let always = pending
+            .then(|| self.always_from(header, drafts, cx))
+            .flatten();
         div()
             .flex()
             .flex_col()
@@ -1235,6 +1404,7 @@ impl Nimbra {
                     t,
                     ("load-images", base),
                     cx.listener(move |this, _, _, cx| this.load_images(sources.clone(), cx)),
+                    always,
                     cx,
                 ))
             })
@@ -1932,8 +2102,18 @@ impl Nimbra {
             }
         }
         // In its own formatting, with remote images held back: the button that loads them
-        // for this conversation (the next one starts held back again).
-        if original && !self.original_images && has_remote_images(m) {
+        // for this conversation (the next one starts held back again), and the ones that
+        // load its newest held message's sender's from now on. Those of senders whose
+        // images always load are in already.
+        let drafts = self.in_drafts();
+        let held = (original && !self.original_images)
+            .then(|| {
+                first_held(m, |header| {
+                    sender_trusted(&self.settings.images_from, header, drafts)
+                })
+            })
+            .flatten();
+        if let Some(header) = held {
             under.push(
                 images_hidden(
                     t,
@@ -1942,6 +2122,7 @@ impl Nimbra {
                         this.original_images = true;
                         cx.notify();
                     }),
+                    self.always_from(header, drafts, cx),
                     cx,
                 )
                 .into_any_element(),
@@ -3885,13 +4066,14 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Div {
         let m = conv.mail;
-        let (blocks, message_id) = match index {
-            0 => (self.latest_blocks(m), m.header.message_id.as_str()),
+        let (blocks, header) = match index {
+            0 => (self.latest_blocks(m), &m.header),
             k => {
                 let e = &m.earlier[k - 1];
-                (&e.blocks[..], e.header.message_id.as_str())
+                (&e.blocks[..], &e.header)
             }
         };
+        let message_id = header.message_id.as_str();
         let slot = conv.emails.and_then(|(views, thread)| {
             views.slot(&crate::mail_views::message_key(thread, message_id, index))
         });
@@ -3979,7 +4161,7 @@ impl Nimbra {
                 });
                 let mut body = |blocks, base| {
                     let account = self.account_of(m);
-                    self.message_body(t, blocks, base, conv.selectable, account, cx)
+                    self.message_body(t, blocks, base, conv.selectable, account, header, cx)
                         .pl(dp(40.))
                 };
                 if let (Some(start), Some(show_whole)) = (start, show_whole) {
@@ -5040,6 +5222,89 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn from(address: &str, authenticity: mail::Authenticity) -> Header {
+        Header {
+            from: mail::Person {
+                address: address.into(),
+                ..Default::default()
+            },
+            authenticity,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_listed_sender_loads_images_only_when_dmarc_passed() {
+        use mail::Authenticity::{Fail, Pass, Unknown};
+        let list = vec!["news@shop.com".to_string(), "work.org".to_string()];
+        assert!(sender_trusted(&list, &from("News@Shop.com", Pass), false));
+        assert!(sender_trusted(&list, &from("a@mail.work.org", Pass), false));
+        // A forged or unchecked From never loads them because of the list.
+        assert!(!sender_trusted(&list, &from("news@shop.com", Fail), false));
+        assert!(!sender_trusted(
+            &list,
+            &from("news@shop.com", Unknown),
+            false
+        ));
+        assert!(!sender_trusted(&list, &from("deals@shop.com", Pass), false));
+        assert!(!sender_trusted(&[], &from("news@shop.com", Pass), false));
+        // The account's own copy follows Load remote images alone.
+        let mut own = from("news@shop.com", Pass);
+        own.own_copy = true;
+        assert!(!sender_trusted(&list, &own, false));
+        assert!(!sender_trusted(&list, &from("news@shop.com", Pass), true));
+    }
+
+    #[test]
+    fn always_is_offered_only_for_mail_that_passed_dmarc() {
+        use mail::Authenticity::{Fail, Pass, Unknown};
+        assert_eq!(
+            always_offer(&from("News@Mail.Shop.com", Pass), false),
+            Some(("news@mail.shop.com".into(), Some("mail.shop.com".into())))
+        );
+        // A personal mail provider's domain is never offered: only the address.
+        assert_eq!(
+            always_offer(&from("Someone@Gmail.com", Pass), false),
+            Some(("someone@gmail.com".into(), None))
+        );
+        assert_eq!(always_offer(&from("news@shop.com", Fail), false), None);
+        assert_eq!(always_offer(&from("news@shop.com", Unknown), false), None);
+        assert_eq!(always_offer(&from("news@shop.com", Pass), true), None);
+        assert_eq!(always_offer(&from("not an address", Pass), false), None);
+        let mut own = from("me@shop.com", Pass);
+        own.own_copy = true;
+        assert_eq!(always_offer(&own, false), None);
+    }
+
+    #[test]
+    fn the_strip_speaks_for_the_newest_message_whose_images_wait() {
+        let mut m = crate::data::inbox().remove(0);
+        let image = || Block {
+            kind: Kind::Image {
+                src: "https://shop.com/logo.png".into(),
+                alt: String::new(),
+            },
+            quote: 0,
+            text: String::new(),
+            spans: Vec::new(),
+        };
+        m.body.clear();
+        for e in m.earlier.iter_mut() {
+            e.blocks.clear();
+        }
+        assert!(first_held(&m, |_| false).is_none());
+        m.earlier[0].header = from("news@shop.com", mail::Authenticity::Pass);
+        m.earlier[0].blocks.push(image());
+        m.earlier[1].header = from("deals@other.com", mail::Authenticity::Pass);
+        m.earlier[1].blocks.push(image());
+        let held = |trusted: &'static str| {
+            first_held(&m, |h| h.from.address == trusted).map(|h| h.from.address.clone())
+        };
+        assert_eq!(held("nobody").as_deref(), Some("news@shop.com"));
+        // Its sender's load by themselves: the next one waiting is the one asked about.
+        assert_eq!(held("news@shop.com").as_deref(), Some("deals@other.com"));
+    }
 
     #[test]
     fn a_link_shows_its_real_host() {

@@ -210,6 +210,11 @@ settings-original = Vis original formatering
 settings-original-detail = Trykk V for å bytte for én melding.
 settings-images = Last inn eksterne bilder
 settings-images-detail = Bilder kan fortelle avsendere at du har åpnet e-posten deres.
+settings-images-from = Last alltid inn bilder fra
+settings-images-from-what = Eksterne bilder fra dem lastes inn selv når bilder er slått av, når e-posten beviser at den kommer fra dem.
+settings-images-from-how = Velg «Alltid fra» under «Last inn bilder» i en av e-postene deres for å legge til en avsender eller et domene.
+settings-images-from-none = Ingen ennå
+settings-images-from-remove = Fjern
 settings-dark-emails = Gjør e-poster mørke i mørkt tema
 settings-dark-emails-detail = Bilder beholder fargene sine.
 

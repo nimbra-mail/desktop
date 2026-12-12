@@ -211,6 +211,11 @@ settings-original = Afișează formatarea originală
 settings-original-detail = Apăsați V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
 settings-images-detail = Imaginile le pot spune expeditorilor că le-ați deschis mesajul.
+settings-images-from = Încarcă mereu imaginile de la
+settings-images-from-what = Imaginile lor externe se încarcă chiar și când imaginile sunt dezactivate, dacă mesajul dovedește că vine de la ei.
+settings-images-from-how = Pentru a adăuga un expeditor sau un domeniu, alegeți „Mereu de la” sub „Încarcă imaginile” într-unul dintre mesajele lor.
+settings-images-from-none = Nimeni încă
+settings-images-from-remove = Elimină
 settings-dark-emails = Întunecă e-mailurile în tema întunecată
 settings-dark-emails-detail = Imaginile își păstrează culorile.
 

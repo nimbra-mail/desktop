@@ -210,6 +210,11 @@ settings-original = Toon originele opmaak
 settings-original-detail = Druk op V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
 settings-images-detail = Afbeeldingen kunnen afzenders laten weten dat je hun e-mail hebt geopend.
+settings-images-from = Afbeeldingen altijd laden van
+settings-images-from-what = Hun externe afbeeldingen laden ook als afbeeldingen uit staan, als de e-mail bewijst dat hij van hen komt.
+settings-images-from-how = Kies ‘Altijd van’ onder ‘Laad afbeeldingen’ in een van hun e-mails om een afzender of domein toe te voegen.
+settings-images-from-none = Nog niemand
+settings-images-from-remove = Verwijder
 settings-dark-emails = Maak e-mails donker in donker thema
 settings-dark-emails-detail = Afbeeldingen behouden hun kleuren.
 

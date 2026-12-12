@@ -176,6 +176,7 @@ reading-long-message = Tato zpráva je dlouhá, takže se zbytek nezobrazuje.
 reading-show-whole-message = Zobrazit celou zprávu
 reading-images-hidden = Vzdálené obrázky jsou skryté kvůli ochraně tvého soukromí.
 reading-load-images = Načíst obrázky
+reading-images-always-from = Vždy od { $sender }
 reading-image = Obrázek
 # An image that is not shown, with its description.
 reading-image-alt = Obrázek: { $alt }

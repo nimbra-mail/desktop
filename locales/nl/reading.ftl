@@ -157,6 +157,7 @@ reading-long-message = Dit bericht is lang, dus de rest wordt niet getoond.
 reading-show-whole-message = Toon het hele bericht
 reading-images-hidden = Externe afbeeldingen zijn verborgen om je privacy te beschermen.
 reading-load-images = Laad afbeeldingen
+reading-images-always-from = Altijd van { $sender }
 reading-image = Afbeelding
 # An image that is not shown, with its description.
 reading-image-alt = Afbeelding: { $alt }

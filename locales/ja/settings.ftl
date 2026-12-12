@@ -209,6 +209,11 @@ settings-original = オリジナルのフォーマットで表示
 settings-original-detail = Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
 settings-images-detail = 画像を読み込むと、メールを開いたことが送信者に伝わる場合があります。
+settings-images-from = 常に画像を読み込む送信者
+settings-images-from-what = 画像をオフにしていても、メールが本人からと確認できれば、リモート画像が読み込まれます。
+settings-images-from-how = 送信者やドメインを追加するには、そのメールの「画像を読み込む」の下にある「常に読み込む」を選びます。
+settings-images-from-none = まだいません
+settings-images-from-remove = 削除
 settings-dark-emails = ダークテーマでメールを暗くする
 settings-dark-emails-detail = 写真の色はそのままです。
 

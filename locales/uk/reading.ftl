@@ -171,6 +171,7 @@ reading-long-message = Цей лист довгий, тому решту не п
 reading-show-whole-message = Показати весь лист
 reading-images-hidden = Віддалені зображення приховано для захисту вашої приватності.
 reading-load-images = Завантажити зображення
+reading-images-always-from = Завжди від { $sender }
 reading-image = Зображення
 # An image that is not shown, with its description.
 reading-image-alt = Зображення: { $alt }

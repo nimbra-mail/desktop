@@ -210,6 +210,11 @@ settings-original = Özgün biçimi göster
 settings-original-detail = Tek bir iletide geçiş yapmak için V tuşuna basın.
 settings-images = Uzak resimleri yükle
 settings-images-detail = Resimler, postalarını açtığınızı gönderenlere bildirebilir.
+settings-images-from = Resimleri her zaman yükle
+settings-images-from-what = Resimler kapalı olsa bile, e-posta onlardan geldiğini kanıtladığında uzak resimleri yüklenir.
+settings-images-from-how = Gönderen veya alan adı eklemek için e-postalarından birinde “Resimleri yükle” altındaki “Her zaman” seçeneğini seçin.
+settings-images-from-none = Henüz kimse yok
+settings-images-from-remove = Kaldır
 settings-dark-emails = Koyu temada e-postaları koyulaştır
 settings-dark-emails-detail = Resimler renklerini korur.
 
