@@ -49,6 +49,13 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 use nimbra_core::notifying::badge;
 use nimbra_core::settings::{BadgeCount, NotifyAbout};
 
+thread_local! {
+    /// What counting each account's own folders gave last (`log_elsewhere`), so the log says
+    /// only what changed.
+    static ELSEWHERE_LOGGED: std::cell::RefCell<HashMap<String, String>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
 /// The theme's item in View › Appearance (the same messages the menu is built with).
 pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     match choice {
@@ -797,12 +804,14 @@ impl Nimbra {
             cx.spawn(async move |this, cx| {
                 let counted = cx
                     .background_executor()
-                    .spawn(async move { nimbra_core::listing::unread_elsewhere(&*client) })
+                    .spawn(async move { nimbra_core::mail::Provider::unread_elsewhere(&*client) })
                     .await;
-                let Some(unread) = counted else {
-                    return; // offline: the last number stays until the next check
-                };
                 this.update(cx, |this, cx| {
+                    this.log_elsewhere(&id, &counted);
+                    // Offline or refused: the last number stays until the next check.
+                    let Ok(unread) = counted else {
+                        return;
+                    };
                     if this.wants_elsewhere() && this.tally.fresh(&id, stamp) {
                         this.unread_elsewhere.insert(id, unread);
                         cx.notify();
@@ -811,6 +820,31 @@ impl Nimbra {
                 .ok();
             })
             .detach();
+        }
+    }
+
+    /// Says in the log what counting `account`'s own folders gave, when it is not what it
+    /// gave last time: a number, or why there is none. By the account's place in Settings ›
+    /// Accounts, as Diagnostics lists them, never its address.
+    fn log_elsewhere(&self, account: &str, counted: &anyhow::Result<u32>) {
+        let said = match counted {
+            Ok(unread) => format!("{unread} unread"),
+            Err(error) => format!("not counted ({error:#})"),
+        };
+        let changed = ELSEWHERE_LOGGED.with(|logged| {
+            logged
+                .borrow_mut()
+                .insert(account.to_string(), said.clone())
+                != Some(said.clone())
+        });
+        if changed {
+            let place = self
+                .settings
+                .accounts
+                .iter()
+                .position(|a| a.id == account)
+                .map_or_else(|| "?".to_string(), |i| (i + 1).to_string());
+            eprintln!("nimbra: account {place}'s own folders: {said}");
         }
     }
 
