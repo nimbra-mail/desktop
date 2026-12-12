@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **The sidebar's glass stays whole after Mission Control.** Coming back from Mission Control, the top of the sidebar could turn dark with a sharp edge under Starred, until the next visit there: the desktop picture behind the glass was placed where the animation still had the window.
 - **No stray line above tooltips.** A faint line could show a little above a tooltip, over the list: the edge of the see-through window the tooltip is drawn in. Tooltips and menus no longer have one.
 - **Done is your account's own Archive on IMAP.** A folder of yours named "Archive" inside another one (as an account moved from Outlook brings) became Done, so Done filled with mail you never archived, while the server's real archive went unused. Only an Archive at the top of your folders counts now, "Archived" (as Infomaniak names it) is recognised, and a folder your server marks as the archive always wins. Thanks, [rvb38](https://github.com/rvb38), for the report.
 - **Menus open on the monitor Nimbra is on, on Linux.** With several monitors, after maximizing Nimbra on one to the right, right-click menus opened on the leftmost monitor, and Nimbra could reopen there: it took its place inside the window manager's frame for its place on the screen. Thanks, [muzsij](https://github.com/muzsij), for the report and the diagnosis.
