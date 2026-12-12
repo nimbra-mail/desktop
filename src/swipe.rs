@@ -5,9 +5,12 @@
 //! full swipe runs the outermost one. Which actions the swipes have is set in Settings ›
 //! General and kept next to the settings (`swipes.json`), like the list's look.
 //!
+//! With Swipe with the mouse on, pressing a row and moving sideways swipes it the same way
+//! (`Press`), and rows are no longer dragged to a folder or label.
+//!
 //! This file holds what can be decided without a window: the actions, the sizes and the
-//! decisions (`Metrics`), and which way a trackpad gesture goes (`Lock`). The list draws
-//! and runs them (`swiping.rs`).
+//! decisions (`Metrics`), which way a trackpad gesture goes (`Lock`), and when a mouse
+//! press becomes a swipe (`Press`). The list draws and runs them (`swiping.rs`).
 
 use std::time::{Duration, Instant};
 
@@ -64,6 +67,10 @@ pub struct Swipes {
     pub right: SwipeAction,
     pub left: SwipeAction,
     pub left_full: SwipeAction,
+    /// Swipe with the mouse: pressing a row and moving sideways swipes it, in place of
+    /// dragging it to a folder or label. Off unless turned on (files from before it read
+    /// as off).
+    pub mouse: bool,
 }
 
 /// As on iOS: Done to the right; Snooze then Trash to the left.
@@ -73,6 +80,7 @@ impl Default for Swipes {
             right: SwipeAction::Done,
             left: SwipeAction::Snooze,
             left_full: SwipeAction::Trash,
+            mouse: false,
         }
     }
 }
@@ -145,6 +153,9 @@ pub const CONTENT_GAP: f32 = 12.;
 pub const V_INSET: f32 = 4.;
 /// From the list's edge. The rows already sit inside the list's padding, so none.
 pub const EDGE_INSET: f32 = 0.;
+/// How far in from the list's edge a row sliding past it fades out, rather than being cut
+/// off mid-letter.
+pub const EDGE_FADE: f32 = 28.;
 
 /// How far the row moves to show `count` buttons at full width.
 pub fn open_distance(count: usize) -> f32 {
@@ -394,6 +405,71 @@ impl Lock {
     }
 }
 
+/// The mouse pressed on a row, with Swipe with the mouse on: the fingers' `Lock`, fed the
+/// pointer's moves (in design points). Across, it swipes the row as the fingers do; along,
+/// it does nothing at all (a mouse does not scroll the list, and the row is not dragged);
+/// let go before it decided, it was a click.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Press {
+    lock: Lock,
+    /// Where the pointer was last.
+    at: (f32, f32),
+    swiped: bool,
+}
+
+impl Press {
+    /// The button went down at `x`, `y`.
+    pub fn down(x: f32, y: f32, now: Instant) -> Self {
+        let mut lock = Lock::default();
+        lock.step(Phase::Started, 0., 0., now);
+        Press {
+            lock,
+            at: (x, y),
+            swiped: false,
+        }
+    }
+
+    /// The pointer moved to `x`, `y`: `Hold` until its way is clear, then `Begin` and
+    /// `Track` across; `Pass` along, and once it has let go. A move without the button
+    /// `held` is the release, wherever it was missed (outside the window, say): `End` for a
+    /// swipe.
+    pub fn moved(&mut self, x: f32, y: f32, held: bool, now: Instant) -> Step {
+        if !held {
+            return self.up(now);
+        }
+        let (dx, dy) = (x - self.at.0, y - self.at.1);
+        self.at = (x, y);
+        match self.lock.step(Phase::Moved, dx, dy, now) {
+            Step::Begin(x) => {
+                self.swiped = true;
+                Step::Begin(x)
+            }
+            Step::Scroll(_) | Step::Swallow => Step::Pass,
+            step => step,
+        }
+    }
+
+    /// The button came up (or Esc let go): `End` for a swipe, the first time only.
+    pub fn up(&mut self, now: Instant) -> Step {
+        match self.lock.step(Phase::Ended, 0., 0., now) {
+            Step::End => Step::End,
+            _ => Step::Pass,
+        }
+    }
+
+    /// The swipe is not for the row after all (no buttons that way): the rest of the press
+    /// does nothing.
+    pub fn give_up(&mut self) {
+        self.lock.give_up();
+    }
+
+    /// It went across: its release is not a click, even where the row had no buttons
+    /// that way.
+    pub fn swiped(&self) -> bool {
+        self.swiped
+    }
+}
+
 /// The fingers' speed across, in points a second, smoothed over the last events (the event
 /// as they lift carries no movement of its own).
 #[derive(Clone, Copy, Debug, Default)]
@@ -419,6 +495,17 @@ impl Speed {
     pub fn get(&self) -> f32 {
         self.per_second
     }
+
+    /// Let go: held still a moment before, there is no flick. (The fingers' last event
+    /// does that for a trackpad; a mouse held still sends none.)
+    pub fn stop(&mut self, now: Instant) {
+        if self
+            .last
+            .is_some_and(|last| now.duration_since(last) > Duration::from_millis(100))
+        {
+            self.per_second = 0.;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -441,12 +528,22 @@ mod tests {
             right: SwipeAction::Read,
             left: SwipeAction::None,
             left_full: SwipeAction::Star,
+            mouse: true,
         };
         let json = serde_json::to_vec(&chosen).unwrap();
         assert_eq!(parse(&json), chosen);
         assert_eq!(
             String::from_utf8(json).unwrap(),
-            r#"{"right":"read","left":"none","left_full":"star"}"#
+            r#"{"right":"read","left":"none","left_full":"star","mouse":true}"#
+        );
+        // From before Swipe with the mouse: off.
+        let old = parse(br#"{"right":"read","left":"none","left_full":"star"}"#);
+        assert_eq!(
+            old,
+            Swipes {
+                mouse: false,
+                ..chosen
+            }
         );
         assert_eq!(parse(b"{}"), Swipes::default());
         assert_eq!(parse(b"not json"), Swipes::default());
@@ -464,6 +561,7 @@ mod tests {
             right: SwipeAction::None,
             left: SwipeAction::None,
             left_full: SwipeAction::Trash,
+            mouse: false,
         };
         assert!(swipes.right_buttons().is_empty());
         assert_eq!(swipes.left_buttons(), [SwipeAction::Trash]);
@@ -635,6 +733,90 @@ mod tests {
     }
 
     #[test]
+    fn a_mouse_press_that_barely_moves_is_a_click() {
+        let now = Instant::now();
+        let mut press = Press::down(100., 50., now);
+        // A hand's wobble while clicking: undecided, nothing moves.
+        assert_eq!(press.moved(102., 51., true, now), Step::Hold);
+        assert_eq!(press.moved(97., 49., true, now), Step::Hold);
+        assert_eq!(press.up(now), Step::Pass);
+        assert!(!press.swiped());
+    }
+
+    #[test]
+    fn a_mouse_press_moved_sideways_swipes_its_row() {
+        let now = Instant::now();
+        let mut press = Press::down(100., 50., now);
+        assert_eq!(press.moved(97., 50.5, true, now), Step::Hold);
+        // Past a few points, mostly across: the swipe begins with all of it.
+        assert_eq!(press.moved(92., 51., true, now), Step::Begin(-8.));
+        assert!(press.swiped());
+        // Then it follows the pointer, up and down ignored.
+        assert_eq!(press.moved(80., 70., true, now), Step::Track(-12.));
+        assert_eq!(press.moved(90., 70., true, now), Step::Track(10.));
+        assert_eq!(press.up(now), Step::End);
+        // Let go once: a release heard twice (Esc, then the button) ends it once.
+        assert_eq!(press.up(now), Step::Pass);
+        assert_eq!(press.moved(40., 70., true, now), Step::Pass);
+        assert!(press.swiped());
+    }
+
+    #[test]
+    fn a_mouse_press_moved_up_or_down_does_nothing() {
+        let now = Instant::now();
+        let mut press = Press::down(100., 50., now);
+        // Down, or diagonal without being clearly across: never a swipe, never a scroll.
+        assert_eq!(press.moved(104., 58., true, now), Step::Pass);
+        assert_eq!(press.moved(160., 58., true, now), Step::Pass);
+        assert_eq!(press.up(now), Step::Pass);
+        assert!(!press.swiped());
+    }
+
+    #[test]
+    fn a_move_without_the_button_is_the_release() {
+        let now = Instant::now();
+        // Let go outside the window, unheard: the next move, button up, ends the swipe.
+        let mut press = Press::down(100., 50., now);
+        assert_eq!(press.moved(90., 50., true, now), Step::Begin(-10.));
+        assert_eq!(press.moved(60., 50., false, now), Step::End);
+        // Never again, whatever comes after.
+        assert_eq!(press.up(now), Step::Pass);
+        assert_eq!(press.moved(20., 50., true, now), Step::Pass);
+        // Not yet a swipe: nothing to let go.
+        let mut press = Press::down(100., 50., now);
+        assert_eq!(press.moved(101., 50., false, now), Step::Pass);
+        assert!(!press.swiped());
+    }
+
+    #[test]
+    fn a_press_let_go_never_swipes_again() {
+        let now = Instant::now();
+        // A click on a row: its release heard, then a drag elsewhere in the window (text in
+        // the email, the list's edge) with no new press on a row. The old row never moves.
+        for first in [(100.5, 50.), (100., 70.)] {
+            let mut press = Press::down(100., 50., now);
+            press.moved(first.0, first.1, true, now);
+            assert_eq!(press.up(now), Step::Pass);
+            for x in [140., 300., 20.] {
+                assert_eq!(press.moved(x, 52., true, now), Step::Pass);
+            }
+            assert_eq!(press.up(now), Step::Pass);
+            assert!(!press.swiped());
+        }
+    }
+
+    #[test]
+    fn a_mouse_swipe_with_no_buttons_that_way_gives_up_but_is_no_click() {
+        let now = Instant::now();
+        let mut press = Press::down(0., 0., now);
+        assert_eq!(press.moved(10., 0., true, now), Step::Begin(10.));
+        press.give_up();
+        assert_eq!(press.moved(40., 0., true, now), Step::Pass);
+        assert_eq!(press.up(now), Step::Pass);
+        assert!(press.swiped());
+    }
+
+    #[test]
     fn the_speed_is_the_recent_flick() {
         let now = Instant::now();
         let mut speed = Speed::default();
@@ -644,5 +826,13 @@ mod tests {
         // Held still, then lifted: no flick.
         speed.add(0., now + Duration::from_millis(400));
         assert!(speed.get().abs() < 1.);
+        // A mouse let go mid-flick keeps it; held still first, it has none.
+        let mut speed = Speed::default();
+        speed.add(-10., now);
+        speed.add(-10., now + Duration::from_millis(10));
+        speed.stop(now + Duration::from_millis(20));
+        assert!(speed.get() < -500.);
+        speed.stop(now + Duration::from_millis(300));
+        assert_eq!(speed.get(), 0.);
     }
 }

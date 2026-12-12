@@ -1,5 +1,5 @@
 //! Settings › General › Swipe Actions: what two fingers across a row of the message list
-//! do (`swipe.rs`). Built from the window's own rows and choices; there is no Figma frame
+//! do, and whether the mouse swipes too (`swipe.rs`). Built from the window's own rows and choices; there is no Figma frame
 //! for it yet.
 
 use super::*;
@@ -65,10 +65,26 @@ impl SettingsWindow {
                 pick(|s, a| s.left_full = a),
             ),
         );
+        // Kept with the swipes, not the settings: a switch row like `toggle`'s.
+        let mouse = row(
+            t,
+            &t!("settings-swipe-mouse"),
+            &t!("settings-swipe-mouse-detail"),
+            switch(t, swipes.mouse)
+                .id("swipe-mouse")
+                .stop(self.stops.get("swipe-mouse", cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let next = Swipes {
+                        mouse: !swipes.mouse,
+                        ..swipes
+                    };
+                    this.owner.update(cx, |n, cx| n.set_swipes(next, cx));
+                })),
+        );
         group(
             t,
             Some(&t!("settings-swipe-actions")),
-            vec![right, left, left_full],
+            vec![right, left, left_full, mouse],
         )
     }
 }
