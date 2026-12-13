@@ -415,7 +415,12 @@ async fn a_helper_of_another_version_is_refused() {
 #[tokio::test]
 async fn the_socket_is_the_users_only() {
     use std::os::unix::fs::PermissionsExt;
-    let path = std::env::temp_dir().join(format!("nmcp-m-{}.sock", std::process::id()));
+    // In a folder of its own: the listener refuses one that isn't the user's only, as
+    // Linux's shared /tmp is.
+    let dir = std::env::temp_dir().join(format!("nmcp-m-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let path = dir.join("mcp.sock");
     let listener = super::peer::Listener::bind_at(path.clone()).expect("listening");
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
@@ -423,6 +428,7 @@ async fn the_socket_is_the_users_only() {
     assert!(super::peer::Listener::bind_at(path.clone()).is_err());
     listener.close();
     assert!(!path.exists());
+    let _ = std::fs::remove_dir(&dir);
 }
 
 /// The helper's signature decides: one signed by Nimbra's team as the helper passes, the

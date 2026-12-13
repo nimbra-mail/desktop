@@ -128,8 +128,18 @@ pub fn start_if_on() {
     }
 }
 
-/// Starts the server if it isn't running.
+/// Whether this Nimbra shows sample mail (`NIMBRA_DEMO`, `NIMBRA_SCREEN`): it has no
+/// accounts to offer and must not take the socket from the Nimbra the user runs.
+fn sample_mail() -> bool {
+    std::env::var_os("NIMBRA_DEMO").is_some()
+        || std::env::var_os("NIMBRA_SCREEN").is_some_and(|screen| !screen.is_empty())
+}
+
+/// Starts the server if it isn't running. Never with sample mail (`sample_mail`).
 pub fn start() {
+    if sample_mail() {
+        return;
+    }
     let mut running = running().lock().unwrap_or_else(PoisonError::into_inner);
     if running.is_some() {
         return;
