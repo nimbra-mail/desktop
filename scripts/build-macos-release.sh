@@ -5,7 +5,8 @@
 #   1. builds Nimbra.app, signs it for distribution, notarizes and staples it
 #   2. packs Nimbra-<version>.dmg, signs, notarizes and staples that too, and a copy
 #      named Nimbra.dmg, and latest.json: the update feed nimbra.me/releases/latest.json serves
-#   3. the same for Intel Macs: Nimbra-Intel-<version>.dmg and latest-intel.json
+#   3. the same for Intel Macs: Nimbra-Intel-<version>.dmg, a copy named Nimbra-Intel.dmg,
+#      and latest-intel.json
 #      (--skip-intel leaves it out)
 #   4. SHA256SUMS.txt for the disk images
 #
@@ -69,10 +70,13 @@ release_dmg() {
   else
     NIMBRA_MAC_TARGET="$target" ./scripts/bundle-macos.sh
   fi
-  if [ "$target" = x86_64-apple-darwin ]; then
-    arch="$(lipo -archs "$app/Contents/MacOS/nimbra")"
-    [ "$arch" = x86_64 ] || fail "The Intel build isn't for Intel Macs ($arch)."
-  fi
+  # Each disk image holds one kind of Mac's binaries only: the app and its MCP helper.
+  local want=arm64 bin
+  if [ "$target" = x86_64-apple-darwin ]; then want=x86_64; fi
+  for bin in nimbra nimbra-mcp; do
+    arch="$(lipo -archs "$app/Contents/MacOS/$bin")"
+    [ "$arch" = "$want" ] || fail "$bin in $app is for $arch, not $want."
+  done
   grep -qa "$NIMBRA_POSTHOG_KEY" "$app/Contents/MacOS/nimbra" || fail "The usage-count key isn't in the build."
   ./scripts/notarize-macos.sh "$app"
   ./scripts/dmg-macos.sh "$app" "$dmg"
@@ -97,8 +101,9 @@ if [ "$SKIP_INTEL" = 0 ]; then
   say "Building, signing and notarizing the Intel Mac version"
   INTEL_DMG="dist/Nimbra-Intel-$VERSION.dmg"
   release_dmg x86_64-apple-darwin "$INTEL_DMG"
+  cp "$INTEL_DMG" dist/Nimbra-Intel.dmg
   manifest "$INTEL_DMG" > dist/latest-intel.json
-  SUMS+=("Nimbra-Intel-$VERSION.dmg")
+  SUMS+=("Nimbra-Intel-$VERSION.dmg" Nimbra-Intel.dmg)
 fi
 
 (cd dist && shasum -a 256 "${SUMS[@]}" > SHA256SUMS.txt)

@@ -192,7 +192,7 @@ jobs:
           title="Nimbra $version${stage:+ $stage}"
           assets=("dist/Nimbra-$version.dmg" dist/Nimbra.dmg dist/latest.json dist/SHA256SUMS.txt)
           if [ -f dist/latest-intel.json ]; then
-            assets+=("dist/Nimbra-Intel-$version.dmg" dist/latest-intel.json)
+            assets+=("dist/Nimbra-Intel-$version.dmg" dist/Nimbra-Intel.dmg dist/latest-intel.json)
           fi
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # A re-run: the release is there. Its files are replaced, and the disk images'

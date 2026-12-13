@@ -199,7 +199,7 @@ if [ "$LOCAL" = 1 ]; then
   DMG="dist/Nimbra-$VERSION.dmg"
   ASSETS=("$DMG" dist/Nimbra.dmg dist/latest.json dist/SHA256SUMS.txt)
   if [ -f dist/latest-intel.json ]; then
-    ASSETS+=("dist/Nimbra-Intel-$VERSION.dmg" dist/latest-intel.json)
+    ASSETS+=("dist/Nimbra-Intel-$VERSION.dmg" dist/Nimbra-Intel.dmg dist/latest-intel.json)
   fi
 fi
 
