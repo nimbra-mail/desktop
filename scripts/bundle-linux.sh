@@ -72,8 +72,10 @@ mkdir -p "$DIST"
 lay_out() {
   local root=$1
   install -Dm755 "$BINARY" "$root/bin/nimbra"
+  # The assistants' helper (`src/bin/nimbra-mcp.rs`), built beside the app.
+  install -Dm755 "$(dirname "$BINARY")/nimbra-mcp" "$root/bin/nimbra-mcp"
   if command -v strip >/dev/null; then
-    strip --strip-unneeded "$root/bin/nimbra"
+    strip --strip-unneeded "$root/bin/nimbra" "$root/bin/nimbra-mcp"
   fi
   install -Dm644 "linux/$APP_ID.desktop" "$root/share/applications/$APP_ID.desktop"
   install -Dm644 "linux/$APP_ID.metainfo.xml" "$root/share/metainfo/$APP_ID.metainfo.xml"
@@ -102,6 +104,7 @@ PREFIX="${PREFIX:-$HOME/.local}"
 APP_ID=com.riangle.nimbra
 
 install -Dm755 bin/nimbra "$PREFIX/bin/nimbra"
+install -Dm755 bin/nimbra-mcp "$PREFIX/bin/nimbra-mcp"
 # The launcher runs the binary by its full path: ~/.local/bin is not always on the PATH
 # the desktop starts apps with.
 mkdir -p "$PREFIX/share/applications"
@@ -130,7 +133,7 @@ set -euo pipefail
 PREFIX="${PREFIX:-$HOME/.local}"
 APP_ID=com.riangle.nimbra
 
-rm -f "$PREFIX/bin/nimbra" \
+rm -f "$PREFIX/bin/nimbra" "$PREFIX/bin/nimbra-mcp" \
   "$PREFIX/share/applications/$APP_ID.desktop" \
   "$PREFIX/share/metainfo/$APP_ID.metainfo.xml" \
   "$PREFIX"/share/icons/hicolor/*/apps/"$APP_ID.png"
@@ -261,6 +264,7 @@ fi
 %config(noreplace) /etc/yum.repos.d/nimbra.repo
 /usr/share/nimbra/nimbra.asc
 /usr/bin/nimbra
+/usr/bin/nimbra-mcp
 /usr/share/applications/$APP_ID.desktop
 /usr/share/metainfo/$APP_ID.metainfo.xml
 /usr/share/icons/hicolor/*/apps/$APP_ID.png

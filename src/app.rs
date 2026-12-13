@@ -128,7 +128,7 @@ mod desk;
 use desk::desk_key_of;
 
 #[path = "reading.rs"]
-mod reading;
+pub(crate) mod reading;
 pub(crate) use reading::file_size;
 use reading::*;
 
@@ -323,19 +323,37 @@ enum Ask {
     DeleteEveryLabel(String, Vec<(String, String, bool)>),
     /// Let an assistant (named) use Nimbra (`mcp`): the server waits for the answer. Closing
     /// the sheet any other way drops it, which the server takes as a no for now.
-    AllowAssistant(String, Answer),
+    AllowAssistant(String, Answer<bool>),
+    /// Send a draft an assistant wrote (`mcp`), shown whole: only this yes sends it.
+    SendForAssistant(Arc<AssistantSend>),
+}
+
+/// A draft an assistant asks to send, as the sheet shows it.
+pub(crate) struct AssistantSend {
+    pub(crate) client: String,
+    pub(crate) account: String,
+    pub(crate) email: String,
+    pub(crate) draft: mail::Draft,
+    /// Recipients the account has never written with: worth a second look.
+    pub(crate) unknown: Vec<String>,
+    pub(crate) answer: Answer<Result<String, String>>,
 }
 
 /// An answer the assistants' server waits for, kept with a sheet that may be copied.
-#[derive(Clone)]
-pub(crate) struct Answer(Arc<std::sync::Mutex<Option<futures::channel::oneshot::Sender<bool>>>>);
+pub(crate) struct Answer<T>(Arc<std::sync::Mutex<Option<futures::channel::oneshot::Sender<T>>>>);
 
-impl Answer {
-    pub(crate) fn new(sender: futures::channel::oneshot::Sender<bool>) -> Self {
+impl<T> Clone for Answer<T> {
+    fn clone(&self) -> Self {
+        Answer(self.0.clone())
+    }
+}
+
+impl<T> Answer<T> {
+    pub(crate) fn new(sender: futures::channel::oneshot::Sender<T>) -> Self {
         Answer(Arc::new(std::sync::Mutex::new(Some(sender))))
     }
 
-    pub(crate) fn give(&self, yes: bool) {
+    pub(crate) fn give(&self, yes: T) {
         let sender = self
             .0
             .lock()
@@ -520,6 +538,108 @@ impl Source {
             thread: mail.id.clone(),
         }
     }
+}
+
+/// The message an assistant wants to send, as the sheet shows it: who it goes to (anyone
+/// the account has never written with marked), the subject, the start of its text and its
+/// files.
+fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
+    let draft = &send.draft;
+    let row = |label: SharedString, value: String| {
+        div()
+            .flex()
+            .gap(dp(8.))
+            .child(
+                div()
+                    .w(dp(56.))
+                    .flex_none()
+                    .text_color(t.text3)
+                    .child(label),
+            )
+            .child(div().flex_1().min_w_0().text_color(t.text).child(value))
+    };
+    let people = |list: &str| -> Vec<AnyElement> {
+        list.split(',')
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(|person| {
+                let unknown = send
+                    .unknown
+                    .iter()
+                    .any(|u| person.to_lowercase().contains(&u.to_lowercase()));
+                div()
+                    .flex()
+                    .gap(dp(6.))
+                    .child(person.to_string())
+                    .when(unknown, |d| {
+                        d.child(div().text_color(t.rose).child(t!("app-assistant-send-new")))
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    };
+    let field = |label: SharedString, list: &str| {
+        div()
+            .flex()
+            .gap(dp(8.))
+            .child(
+                div()
+                    .w(dp(56.))
+                    .flex_none()
+                    .text_color(t.text3)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .children(people(list)),
+            )
+    };
+    let from = draft
+        .from
+        .as_ref()
+        .map(|p| p.address.clone())
+        .unwrap_or_else(|| send.email.clone());
+    let mut text: String = draft.body.chars().take(1200).collect();
+    if draft.body.chars().count() > 1200 {
+        text.push('…');
+    }
+    let files: Vec<String> = draft.attachments.iter().map(|a| a.name.clone()).collect();
+    div()
+        .flex()
+        .flex_col()
+        .gap(dp(6.))
+        .p(dp(12.))
+        .rounded(dp(10.))
+        .bg(t.surface)
+        .border_1()
+        .border_color(t.border)
+        .text_size(dp(13.))
+        .child(row(t!("app-assistant-send-from"), from))
+        .child(field(t!("app-assistant-send-to"), &draft.to))
+        .when(!draft.cc.trim().is_empty(), |d| {
+            d.child(field(t!("app-assistant-send-cc"), &draft.cc))
+        })
+        .when(!draft.bcc.trim().is_empty(), |d| {
+            d.child(field(t!("app-assistant-send-bcc"), &draft.bcc))
+        })
+        .child(row(t!("app-assistant-send-subject"), draft.subject.clone()))
+        .when(!files.is_empty(), |d| {
+            d.child(row(t!("app-assistant-send-files"), files.join(", ")))
+        })
+        .child(
+            div()
+                .id("assistant-send-text")
+                .max_h(dp(220.))
+                .overflow_y_scroll()
+                .pt(dp(6.))
+                .text_color(t.text2)
+                .whitespace_normal()
+                .child(text),
+        )
 }
 
 /// Dragging the top strip moves the window; a double click zooms it, as macOS expects.
@@ -792,6 +912,12 @@ pub struct Nimbra {
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
     sends: Vec<Arc<Job>>,
+    /// The serial of a message an assistant sent (`mcp`) while Undo can still stop it, and
+    /// the last serial given to one (from `ASSISTANT_SERIALS`, never a composer's).
+    assistant_held: Option<u64>,
+    assistant_serial: u64,
+    /// The assistants connected now (`mcp`), by name, once per connection.
+    pub(super) assistants_connected: Vec<String>,
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
     stranded: Vec<Arc<Job>>,
     /// The offline changes of accounts switched away from that had no store to keep them.
@@ -1530,6 +1656,9 @@ impl Nimbra {
             catch_up_said: HashMap::new(),
             queue: Vec::new(),
             sends: Vec::new(),
+            assistant_held: None,
+            assistant_serial: 0,
+            assistants_connected: Vec::new(),
             stranded: Vec::new(),
             homeless: HashMap::new(),
             steps: Steps::default(),
@@ -2392,6 +2521,15 @@ impl Nimbra {
                 t!("app-allow-assistant-body", name = short(client, 30)),
                 t!("app-allow-assistant"),
             ),
+            Some(Ask::SendForAssistant(send)) => (
+                t!("app-assistant-send-title", name = short(&send.client, 30)),
+                t!(
+                    "app-assistant-send-body",
+                    name = short(&send.client, 30),
+                    account = send.email.clone()
+                ),
+                t!("app-assistant-send"),
+            ),
             None => (
                 SharedString::default(),
                 SharedString::default(),
@@ -2405,7 +2543,12 @@ impl Nimbra {
         // The accounts to delete a label of every account's from, each picked or not, and
         // what deleting it there does to the mail.
         let picker = match &self.confirm {
-            Some(Ask::DeleteEveryLabel(_, accounts)) => Some(self.label_accounts(t, accounts, cx)),
+            Some(Ask::DeleteEveryLabel(_, accounts)) => {
+                Some(self.label_accounts(t, accounts, cx).into_any_element())
+            }
+            Some(Ask::SendForAssistant(send)) => {
+                Some(assistant_send_details(t, send).into_any_element())
+            }
             _ => None,
         };
         let none_picked = matches!(
@@ -2498,6 +2641,9 @@ impl Nimbra {
                                             }
                                             Some(Ask::AllowAssistant(_, answer)) => {
                                                 answer.give(true)
+                                            }
+                                            Some(Ask::SendForAssistant(send)) => {
+                                                this.send_for_assistant(send, cx)
                                             }
                                             None => {}
                                         }

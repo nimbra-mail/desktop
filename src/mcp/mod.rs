@@ -14,18 +14,23 @@
 //! for the server.
 
 pub mod access;
+pub mod connect;
+mod drafts;
 mod peer;
 pub mod place;
+pub mod relay;
 #[cfg(test)]
 mod tests;
 mod text;
 mod tools;
+mod write;
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures::channel::oneshot;
 use nimbra_core::mail;
+use nimbra_core::settings::{AccountRef, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::integration::{self, Event};
@@ -37,10 +42,28 @@ pub struct Linked {
     /// gmail, microsoft, imap or jmap.
     pub kind: &'static str,
     pub client: Arc<mail::Client>,
+    /// The account as Settings has it (its aliases, names), and Settings (signatures,
+    /// whether replies quote), for writing drafts as the composer would.
+    pub account: AccountRef,
+    pub settings: Arc<Settings>,
+}
+
+/// An assistant's draft it wants sent, for the user to look at in Nimbra. The answer is
+/// what the assistant is told: queued (with how long it can still be undone), or why not.
+/// Dropped unanswered: the user said no.
+pub struct SendAsked {
+    pub client: String,
+    pub account: String,
+    pub email: String,
+    pub draft: mail::Draft,
+    pub answer: oneshot::Sender<Result<String, String>>,
 }
 
 /// How long to wait for the main thread to name the accounts.
+#[cfg(not(test))]
 const ACCOUNTS_WAIT: Duration = Duration::from_secs(10);
+/// How long the user has to look at a message an assistant wants to send.
+pub const SEND_WAIT: Duration = Duration::from_secs(300);
 /// How long the user has to answer whether an assistant may connect.
 const PAIRING_WAIT: Duration = Duration::from_secs(120);
 /// How long a new connection has to say hello.
@@ -61,6 +84,13 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
 #[cfg(test)]
 pub static TEST_ACCOUNTS: Mutex<Vec<(String, String, Arc<mail::Client>)>> = Mutex::new(Vec::new());
 
+/// The end-to-end tests share the accounts and levels: one at a time.
+#[cfg(test)]
+pub async fn tests_serial() -> tokio::sync::MutexGuard<'static, ()> {
+    static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    SERIAL.lock().await
+}
+
 #[cfg(test)]
 pub async fn accounts() -> Result<Vec<Linked>, String> {
     Ok(TEST_ACCOUNTS
@@ -72,6 +102,9 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
             email: email.clone(),
             kind: "imap",
             client: client.clone(),
+            account: serde_json::from_value(serde_json::json!({"id": id, "email": email}))
+                .expect("an account"),
+            settings: Arc::new(Settings::default()),
         })
         .collect())
 }
@@ -251,11 +284,13 @@ async fn allowed(client: &str) -> bool {
 /// The signed-in accounts as the tools need them: answered on the main thread, which holds
 /// the connections.
 pub fn linked(
-    accounts: &[nimbra_core::settings::AccountRef],
+    settings: &Settings,
     client_for: impl Fn(&str) -> Option<Arc<mail::Client>>,
 ) -> Vec<Linked> {
     use nimbra_core::accounts::Kind;
-    accounts
+    let shared = Arc::new(settings.clone());
+    settings
+        .accounts
         .iter()
         .filter_map(|account| {
             let kind = match account.kind() {
@@ -269,6 +304,8 @@ pub fn linked(
                 email: account.email.clone(),
                 kind,
                 client: client_for(&account.id)?,
+                account: account.clone(),
+                settings: shared.clone(),
             })
         })
         .collect()

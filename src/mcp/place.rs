@@ -39,17 +39,27 @@ pub fn refusal(code: u8) -> &'static str {
     }
 }
 
-/// The socket's path. macOS: in the app's data folder (only this user's). Linux: in the
+/// Where the app listens. A development build takes another place from
+/// `NIMBRA_MCP_SOCKET` (tests, and a second copy beside the installed app); a release never.
+pub fn socket() -> Option<PathBuf> {
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("NIMBRA_MCP_SOCKET") {
+        return Some(PathBuf::from(path));
+    }
+    usual()
+}
+
+/// The socket's usual path. macOS: in the app's data folder (only this user's). Linux: in the
 /// user's runtime folder, the app's own folder there under Flatpak (as `one_instance`).
 /// Windows: a named pipe, named for the user (its access is limited to them).
 #[cfg(target_os = "macos")]
-pub fn socket() -> Option<PathBuf> {
+fn usual() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     Some(home.join("Library/Application Support/Nimbra/mcp.sock"))
 }
 
 #[cfg(target_os = "linux")]
-pub fn socket() -> Option<PathBuf> {
+fn usual() -> Option<PathBuf> {
     let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
     if !runtime.is_absolute() {
         return None;
@@ -64,7 +74,7 @@ pub fn socket() -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "windows")]
-pub fn socket() -> Option<PathBuf> {
+fn usual() -> Option<PathBuf> {
     let user = std::env::var("USERNAME").ok()?;
     let user: String = user
         .chars()

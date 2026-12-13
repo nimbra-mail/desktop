@@ -36,6 +36,7 @@ fn structured(result: &CallToolResult) -> Value {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn assistants_reach_only_what_each_account_allows() {
+    let _serial = super::tests_serial().await;
     let work = Fake::new("work@example.com");
     work.add(Fake::thread("t1", &["INBOX"], 1_000));
     work.add(Fake::thread("t2", &["INBOX"], 2_000));
@@ -170,4 +171,283 @@ async fn assistants_reach_only_what_each_account_allows() {
         && e.outcome == access::Outcome::Refused));
     assert!(log.iter().all(|e| e.client == "Test"));
     let _ = client.cancel().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drafts_and_triage_follow_the_level_and_their_writer() {
+    // Its own accounts and levels: tests run one after another here (`serial`).
+    let _serial = super::tests_serial().await;
+    let mail = Fake::new("me@example.com");
+    mail.add(Fake::thread("t1", &["INBOX"], 1_000));
+    *TEST_ACCOUNTS.lock().unwrap() = vec![(
+        "".into(),
+        "me@example.com".into(),
+        mail.clone() as Arc<mail::Client>,
+    )];
+    let mut levels = Access::default();
+    levels.levels.insert("".into(), Level::Drafts);
+    access::set_loaded(levels);
+
+    let connect = |name: &'static str| async move {
+        let (server_end, client_end) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(async move {
+            let server = Tools::new(name).serve(server_end).await.expect("server");
+            let _ = server.waiting().await;
+        });
+        ().serve(client_end).await.expect("client")
+    };
+    let writer = connect("Writer").await;
+    let other = connect("Other").await;
+
+    let tools: Vec<String> = writer
+        .list_all_tools()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name.to_string())
+        .collect();
+    assert!(tools.contains(&"create_draft".to_string()));
+    assert!(tools.contains(&"change_threads".to_string()));
+    assert!(!tools.contains(&"send_draft".to_string()), "{tools:?}");
+
+    // A typo never becomes a recipient.
+    let typo = call(
+        &writer,
+        "create_draft",
+        json!({"account": "me@example.com", "to": ["ana at example"], "body": "Hi"}),
+    )
+    .await;
+    assert_eq!(typo.is_error, Some(true));
+
+    let made = structured(
+        &call(
+            &writer,
+            "create_draft",
+            json!({"account": "me@example.com", "to": ["ana@example.com"], "subject": "Lunch", "body": "Tomorrow?"}),
+        )
+        .await,
+    );
+    let id = made["draft_id"].as_str().unwrap().to_string();
+    assert_eq!(made["to"], "ana@example.com");
+    assert_eq!(made["subject"], "Lunch");
+    assert_eq!(mail.drafts.lock().unwrap().len(), 1);
+
+    // Another assistant can't touch it.
+    let taken = call(
+        &other,
+        "delete_draft",
+        json!({"account": "me@example.com", "draft_id": id}),
+    )
+    .await;
+    assert_eq!(taken.is_error, Some(true));
+    assert_eq!(mail.drafts.lock().unwrap().len(), 1);
+
+    let changed = structured(
+        &call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id, "subject": "Lunch Friday"}),
+        )
+        .await,
+    );
+    assert_eq!(changed["subject"], "Lunch Friday");
+    assert_eq!(changed["to"], "ana@example.com");
+    let id = changed["draft_id"].as_str().unwrap().to_string();
+
+    // Sending isn't offered below the send level, and isn't there to call.
+    let arguments = json!({"account": "me@example.com", "draft_id": id});
+    let send = writer
+        .call_tool(
+            CallToolRequestParams::new("send_draft")
+                .with_arguments(arguments.as_object().cloned().unwrap()),
+        )
+        .await;
+    assert!(send.is_err(), "send_draft must not be callable: {send:?}");
+    assert!(mail.sent.lock().unwrap().is_empty());
+
+    // Triage: archived.
+    let archived = structured(
+        &call(
+            &writer,
+            "change_threads",
+            json!({"account": "me@example.com", "thread_ids": ["t1"], "change": "archive"}),
+        )
+        .await,
+    );
+    assert_eq!(archived["changed"], json!(["t1"]));
+    assert!(!mail.labels_of("t1").contains(&"INBOX".to_string()));
+
+    let deleted = call(
+        &writer,
+        "delete_draft",
+        json!({"account": "me@example.com", "draft_id": id}),
+    )
+    .await;
+    assert_ne!(deleted.is_error, Some(true));
+    assert!(mail.drafts.lock().unwrap().is_empty());
+    let _ = writer.cancel().await;
+    let _ = other.cancel().await;
+}
+
+/// The helper as built beside the tests (`target/<profile>/nimbra-mcp`).
+#[cfg(target_os = "macos")]
+fn helper() -> std::path::PathBuf {
+    // The first folder above this test that holds it (where cargo puts the tests moves).
+    let exe = std::env::current_exe().unwrap();
+    exe.ancestors()
+        .map(|dir| dir.join("nimbra-mcp"))
+        .find(|helper| helper.is_file())
+        .expect("build the helper first: cargo build --bin nimbra-mcp")
+}
+
+/// Talks MCP through the real helper, over a socket, to the real listener: the greeting,
+/// the version, the assistant allowed by name, and a tools/list at the end.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_assistant_reaches_the_tools_through_the_helper() {
+    use std::io::{BufRead, BufReader, Write};
+
+    let _serial = super::tests_serial().await;
+    *TEST_ACCOUNTS.lock().unwrap() = Vec::new();
+    let path = std::env::temp_dir().join(format!("nmcp-{}.sock", std::process::id()));
+    let listener = super::peer::Listener::bind_at(path.clone()).expect("listening");
+    // The helper's parent is this test: allowed by that name.
+    let me = super::peer::name_of(std::process::id() as i32).expect("this process's name");
+    let mut levels = Access::default();
+    levels.clients.push(access::Client {
+        name: me.clone(),
+        allowed: true,
+        answered_ms: 1,
+        seen_ms: 0,
+    });
+    access::set_loaded(levels);
+    access::TEST_ON.store(true, std::sync::atomic::Ordering::SeqCst);
+    let (_stop, stopped) = tokio::sync::watch::channel(false);
+    let accepting = tokio::spawn(async move {
+        let connection = listener.accept().await.expect("a connection");
+        assert_eq!(connection.client, me);
+        assert!(connection.trusted);
+        super::connected(connection, stopped).await;
+        listener.close();
+    });
+
+    let helper = helper();
+    let socket = path.clone();
+    let lines = tokio::task::spawn_blocking(move || {
+        let mut child = std::process::Command::new(helper)
+            .env("NIMBRA_MCP_SOCKET", &socket)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("the helper");
+        let mut stdin = child.stdin.take().unwrap();
+        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+        let mut said = Vec::new();
+        let mut ask = |message: &str, reply: bool| {
+            writeln!(stdin, "{message}").unwrap();
+            stdin.flush().unwrap();
+            if reply {
+                let mut line = String::new();
+                stdout.read_line(&mut line).unwrap();
+                said.push(line);
+            }
+        };
+        ask(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#,
+            true,
+        );
+        ask(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, false);
+        ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#, true);
+        drop(stdin);
+        let _ = child.wait();
+        said
+    })
+    .await
+    .unwrap();
+    let hello: Value = serde_json::from_str(&lines[0]).expect("an answer to initialize");
+    assert_eq!(hello["result"]["serverInfo"]["name"], "nimbra", "{hello}");
+    let tools: Value = serde_json::from_str(&lines[1]).expect("an answer to tools/list");
+    // No account allows anything: only the read tools' level is offered (none above it).
+    let names: Vec<&str> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert!(!names.contains(&"send_draft"), "{names:?}");
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), accepting).await;
+    access::TEST_ON.store(false, std::sync::atomic::Ordering::SeqCst);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A helper of another version is told so, and gets nothing more.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_helper_of_another_version_is_refused() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let _serial = super::tests_serial().await;
+    let path = std::env::temp_dir().join(format!("nmcp-v-{}.sock", std::process::id()));
+    let listener = super::peer::Listener::bind_at(path.clone()).expect("listening");
+    let (_stop, stopped) = tokio::sync::watch::channel(false);
+    tokio::spawn(async move {
+        let connection = listener.accept().await.expect("a connection");
+        super::connected(connection, stopped).await;
+    });
+    let mut stream = tokio::net::UnixStream::connect(&path).await.unwrap();
+    let mut hello = super::place::GREETING.to_vec();
+    hello.push(super::place::VERSION + 1);
+    stream.write_all(&hello).await.unwrap();
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).await.unwrap();
+    assert_eq!(answer, [super::place::UNKNOWN_VERSION]);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The socket is the user's only.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_socket_is_the_users_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::temp_dir().join(format!("nmcp-m-{}.sock", std::process::id()));
+    let listener = super::peer::Listener::bind_at(path.clone()).expect("listening");
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    // A second one isn't let in while the first listens.
+    assert!(super::peer::Listener::bind_at(path.clone()).is_err());
+    listener.close();
+    assert!(!path.exists());
+}
+
+/// The helper's signature decides: one signed by Nimbra's team as the helper passes, the
+/// unsigned development build doesn't. Needs a signed copy (it calls codesign's output, not
+/// codesign): NIMBRA_SIGNED_HELPER=<path> cargo test signature -- --ignored
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn only_nimbras_signed_helper_passes_the_signature_check() {
+    let signed = std::path::PathBuf::from(
+        std::env::var_os("NIMBRA_SIGNED_HELPER").expect("NIMBRA_SIGNED_HELPER"),
+    );
+    for (helper, expected) in [(signed, true), (helper(), false)] {
+        let path = std::env::temp_dir().join(format!("nmcp-s-{}.sock", std::process::id()));
+        let listener = super::peer::Listener::bind_at(path.clone()).expect("listening");
+        let mut child = std::process::Command::new(&helper)
+            .env("NIMBRA_MCP_SOCKET", &path)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("the helper");
+        let connection = listener.accept().await.expect("a connection");
+        assert_eq!(
+            super::peer::signed_by_team_as_helper(&connection.stream),
+            expected,
+            "{}",
+            helper.display()
+        );
+        let _ = child.kill();
+        let _ = child.wait();
+        listener.close();
+    }
 }

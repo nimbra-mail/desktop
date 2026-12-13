@@ -501,8 +501,7 @@ impl Nimbra {
                 cx.notify();
             }
             Event::McpAccounts(answer) => {
-                let linked =
-                    crate::mcp::linked(&self.settings.accounts, |id| self.client_for(Some(id)));
+                let linked = crate::mcp::linked(&self.settings, |id| self.client_for(Some(id)));
                 let _ = answer.send(linked);
             }
             Event::McpPair { client, answer } => {
@@ -515,8 +514,15 @@ impl Nimbra {
                     cx.notify();
                 }
             }
-            Event::McpConnected { .. } => {
-                // TODO(mcp): the "assistant connected" indicator and Settings › Assistants.
+            Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
+            Event::McpConnected { client, on } => {
+                if on {
+                    self.assistants_connected.push(client);
+                } else if let Some(at) = self.assistants_connected.iter().position(|c| *c == client)
+                {
+                    self.assistants_connected.remove(at);
+                }
+                cx.notify();
             }
         }
     }

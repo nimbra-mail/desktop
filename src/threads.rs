@@ -1468,6 +1468,7 @@ impl Nimbra {
         let typing = self.compose.is_some() && self.compose_host.is_none();
         !typing
             && (self.held_back().is_some()
+                || self.assistant_send_held()
                 || self.undo_unscheduled.is_some()
                 || self.undo_in_place.is_some()
                 || !self.history.is_empty())
@@ -1475,6 +1476,10 @@ impl Nimbra {
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+        // An assistant's message still waiting to go: it stays in Drafts.
+        if self.undo_assistant_send(cx) {
+            return;
+        }
         // A schedule just cancelled is scheduled again.
         if self.held_back().is_none() && self.undo_cancel_schedule(cx) {
             self.close_undo(cx);

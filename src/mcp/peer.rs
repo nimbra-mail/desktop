@@ -43,7 +43,10 @@ mod unix {
         /// only they can use. One left by an app that ended is replaced; one another Nimbra
         /// still answers on is not.
         pub fn bind() -> anyhow::Result<Listener> {
-            let path = place::socket().context("no folder for the assistants' socket")?;
+            Self::bind_at(place::socket().context("no folder for the assistants' socket")?)
+        }
+
+        pub fn bind_at(path: std::path::PathBuf) -> anyhow::Result<Listener> {
             if path.as_os_str().len() > place::MOST_PATH {
                 anyhow::bail!(
                     "the assistants' socket path is too long: {}",
@@ -83,7 +86,7 @@ mod unix {
             // SAFETY: as above.
             let same_user = credentials.uid() == unsafe { libc::getuid() };
             let pid = credentials.pid().filter(|pid| *pid > 0);
-            let trusted = same_user && pid.is_some_and(super::signed_as_helper);
+            let trusted = same_user && super::signed_as_helper(&stream);
             let client = pid
                 .and_then(super::starter)
                 .unwrap_or_else(|| super::UNKNOWN.into());
@@ -100,22 +103,91 @@ mod unix {
     }
 }
 
-/// Whether the process is Nimbra's helper, as its code signature says (Nimbra's team and
-/// the helper's identifier). A build that isn't signed (development) trusts any process of
-/// the user's, as Linux does.
+/// Nimbra's team at Apple: the app and its helper are signed by it.
 #[cfg(target_os = "macos")]
-fn signed_as_helper(_pid: i32) -> bool {
-    // TODO(mcp): check the peer's code signature by its audit token (SecCodeCopyGuestWithAttributes
-    // with kSecGuestAttributeAudit, requirement: anchor apple generic and certificate
-    // leaf[subject.OU] = Nimbra's team and identifier "com.riangle.nimbra.mcp"), once the
-    // helper is signed by the bundling scripts.
-    true
+const TEAM: &str = "62TSR9B3L6";
+
+/// Whether the process on the other end of `stream` is Nimbra's helper, as its code
+/// signature says (Nimbra's team and the helper's identifier), checked by the audit token
+/// the kernel gives for the connection (a process id could have been reused). A build of
+/// the app that isn't signed by Nimbra's team (development) trusts any process of the
+/// user's, as Linux does.
+#[cfg(target_os = "macos")]
+fn signed_as_helper(stream: &tokio::net::UnixStream) -> bool {
+    !signed_by_team() || signed_by_team_as_helper(stream)
+}
+
+/// The strict half of `signed_as_helper`: the peer's signature, whatever this app's is.
+#[cfg(target_os = "macos")]
+pub(super) fn signed_by_team_as_helper(stream: &tokio::net::UnixStream) -> bool {
+    use core_foundation::base::TCFType;
+    use core_foundation::data::CFData;
+    use security_framework::os::macos::code_signing::{
+        Flags, GuestAttributes, SecCode, SecRequirement,
+    };
+    use std::os::fd::AsRawFd;
+    use std::str::FromStr;
+
+    // <sys/un.h>: the peer's audit token, for a local socket.
+    const SOL_LOCAL: libc::c_int = 0;
+    const LOCAL_PEERTOKEN: libc::c_int = 6;
+    let mut token = [0u8; 32];
+    let mut len = token.len() as libc::socklen_t;
+    // SAFETY: the buffer is `len` bytes, the descriptor the connection's own.
+    let read = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            SOL_LOCAL,
+            LOCAL_PEERTOKEN,
+            token.as_mut_ptr().cast(),
+            &mut len,
+        )
+    };
+    if read != 0 || len as usize != token.len() {
+        return false;
+    }
+    let data = CFData::from_buffer(&token);
+    let mut attributes = GuestAttributes::new();
+    attributes.set_audit_token(data.as_concrete_TypeRef());
+    let Ok(code) = SecCode::copy_guest_with_attribues(None, &attributes, Flags::NONE) else {
+        return false;
+    };
+    let requirement = format!(
+        "anchor apple generic and identifier \"com.riangle.nimbra.mcp\" and certificate leaf[subject.OU] = \"{TEAM}\""
+    );
+    SecRequirement::from_str(&requirement)
+        .is_ok_and(|requirement| code.check_validity(Flags::NONE, &requirement).is_ok())
+}
+
+/// Whether this app is signed by Nimbra's team (a release or a signed build), once.
+#[cfg(target_os = "macos")]
+fn signed_by_team() -> bool {
+    use security_framework::os::macos::code_signing::{Flags, SecCode, SecRequirement};
+    use std::str::FromStr;
+    static SIGNED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SIGNED.get_or_init(|| {
+        let requirement =
+            format!("anchor apple generic and certificate leaf[subject.OU] = \"{TEAM}\"");
+        let (Ok(me), Ok(requirement)) = (
+            SecCode::for_self(Flags::NONE),
+            SecRequirement::from_str(&requirement),
+        ) else {
+            return false;
+        };
+        me.check_validity(Flags::NONE, &requirement).is_ok()
+    })
 }
 
 /// Linux has no code signatures to check: the socket's folder and mode keep it to the user.
 #[cfg(target_os = "linux")]
-fn signed_as_helper(_pid: i32) -> bool {
+fn signed_as_helper(_stream: &tokio::net::UnixStream) -> bool {
     true
+}
+
+/// A process's name as `starter` gives it for its child (tests: the helper's parent).
+#[cfg(all(test, target_os = "macos"))]
+pub(super) fn name_of(pid: i32) -> Option<String> {
+    path_of(pid).map(|path| app_name(&path))
 }
 
 /// The app that started process `pid` (the helper): its parent, named by the app it is in
@@ -204,9 +276,27 @@ pub use windows_pipe::*;
 
 #[cfg(windows)]
 mod windows_pipe {
+    use std::os::windows::io::AsRawHandle;
+
     use anyhow::Context;
     use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
     use tokio::sync::Mutex;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
+    use windows::Win32::Security::Authorization::{
+        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
+        SDDL_REVISION_1,
+    };
+    use windows::Win32::Security::{
+        GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
+        TokenUser,
+    };
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows::core::{HSTRING, PWSTR};
 
     use super::Connection;
     use crate::mcp::place;
@@ -214,10 +304,28 @@ mod windows_pipe {
     pub type Stream = NamedPipeServer;
 
     /// A named pipe takes one client per instance: the next instance is made as each is
-    /// taken.
+    /// taken. Every instance lets in only this user (and the system), and only programs on
+    /// this computer.
     pub struct Listener {
         name: String,
+        /// Its security descriptor, for every instance made (freed with the listener).
+        security: Security,
         next: Mutex<Option<NamedPipeServer>>,
+    }
+
+    struct Security(PSECURITY_DESCRIPTOR);
+
+    // SAFETY: the descriptor is read only, by the calls that make instances.
+    unsafe impl Send for Security {}
+    unsafe impl Sync for Security {}
+
+    impl Drop for Security {
+        fn drop(&mut self) {
+            // SAFETY: allocated by ConvertStringSecurityDescriptorToSecurityDescriptorW.
+            unsafe {
+                LocalFree(Some(HLOCAL(self.0.0)));
+            }
+        }
     }
 
     impl Listener {
@@ -226,15 +334,13 @@ mod windows_pipe {
                 .context("no name for the assistants' pipe")?
                 .to_string_lossy()
                 .into_owned();
-            // The first instance, so another program can't have made the pipe first; and
-            // only this computer's clients.
-            let first = ServerOptions::new()
-                .first_pipe_instance(true)
-                .reject_remote_clients(true)
-                .create(&name)
+            let security = Security(only_this_user()?);
+            // The first instance, so another program can't have made the pipe first.
+            let first = make(&name, &security, true)
                 .context("another Nimbra is already listening for assistants")?;
             Ok(Listener {
                 name,
+                security,
                 next: Mutex::new(Some(first)),
             })
         }
@@ -243,21 +349,14 @@ mod windows_pipe {
             let mut next = self.next.lock().await;
             let server = match next.take() {
                 Some(server) => server,
-                None => ServerOptions::new()
-                    .reject_remote_clients(true)
-                    .create(&self.name)?,
+                None => make(&self.name, &self.security, false)?,
             };
             server.connect().await?;
-            *next = Some(
-                ServerOptions::new()
-                    .reject_remote_clients(true)
-                    .create(&self.name)?,
-            );
+            *next = Some(make(&self.name, &self.security, false)?);
             let client = client_name(&server).unwrap_or_else(|| super::UNKNOWN.into());
             Ok(Connection {
                 stream: server,
-                // TODO(mcp): limit the pipe to this user's SID (a DACL) and check the
-                // client's token; until then, Windows only lets this session's programs in.
+                // Only this user's programs can open the pipe (its descriptor).
                 trusted: true,
                 client,
             })
@@ -266,10 +365,111 @@ mod windows_pipe {
         pub fn close(self) {}
     }
 
-    /// The program that started the helper on the other end.
-    fn client_name(_server: &NamedPipeServer) -> Option<String> {
-        // TODO(mcp): GetNamedPipeClientProcessId, its parent, QueryFullProcessImageNameW.
-        None
+    fn make(name: &str, security: &Security, first: bool) -> std::io::Result<NamedPipeServer> {
+        let mut attributes = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: security.0.0,
+            bInheritHandle: false.into(),
+        };
+        // SAFETY: the attributes and the descriptor they point to outlive the call.
+        unsafe {
+            ServerOptions::new()
+                .first_pipe_instance(first)
+                .reject_remote_clients(true)
+                .create_with_security_attributes_raw(
+                    name,
+                    (&mut attributes as *mut SECURITY_ATTRIBUTES).cast(),
+                )
+        }
+    }
+
+    /// A descriptor that gives this user (by their SID) and the system full access, and no
+    /// one else any: not Everyone's read access a pipe has by default.
+    fn only_this_user() -> anyhow::Result<PSECURITY_DESCRIPTOR> {
+        let sid = user_sid()?;
+        let sddl = HSTRING::from(format!("D:P(A;;GA;;;{sid})(A;;GA;;;SY)"));
+        let mut descriptor = PSECURITY_DESCRIPTOR::default();
+        // SAFETY: a valid string and an out pointer.
+        unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                &sddl,
+                SDDL_REVISION_1,
+                &mut descriptor,
+                None,
+            )?;
+        }
+        Ok(descriptor)
+    }
+
+    /// This process's user, as a SID string ("S-1-5-21-…").
+    fn user_sid() -> anyhow::Result<String> {
+        // SAFETY: the token is closed below; the buffer is as long as asked for.
+        unsafe {
+            let mut token = HANDLE::default();
+            OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
+            let mut len = 0u32;
+            let _ = GetTokenInformation(token, TokenUser, None, 0, &mut len);
+            let mut buffer = vec![0u8; len as usize];
+            let read = GetTokenInformation(
+                token,
+                TokenUser,
+                Some(buffer.as_mut_ptr().cast()),
+                len,
+                &mut len,
+            );
+            let _ = CloseHandle(token);
+            read?;
+            let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+            let mut text = PWSTR::null();
+            ConvertSidToStringSidW(user.User.Sid, &mut text)?;
+            let sid = text.to_string();
+            LocalFree(Some(HLOCAL(text.0.cast())));
+            Ok(sid?)
+        }
+    }
+
+    /// The program that started the helper on the other end: the helper's parent, by its
+    /// program's name ("claude", "Cursor").
+    fn client_name(server: &NamedPipeServer) -> Option<String> {
+        let mut pid = 0u32;
+        // SAFETY: the pipe's own handle.
+        unsafe {
+            GetNamedPipeClientProcessId(HANDLE(server.as_raw_handle()), &mut pid).ok()?;
+        }
+        let processes = processes()?;
+        let parent = processes.iter().find(|(id, _, _)| *id == pid)?.1;
+        let name = &processes.iter().find(|(id, _, _)| *id == parent)?.2;
+        let name = name.strip_suffix(".exe").unwrap_or(name);
+        (!name.is_empty()).then(|| name.to_string())
+    }
+
+    /// Every process: its id, its parent's, its program's file name.
+    fn processes() -> Option<Vec<(u32, u32, String)>> {
+        // SAFETY: the snapshot is closed below; each entry says its own size.
+        unsafe {
+            let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+            let mut entry = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut found = Vec::new();
+            let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+            while more {
+                let len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|c| *c == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                found.push((
+                    entry.th32ProcessID,
+                    entry.th32ParentProcessID,
+                    String::from_utf16_lossy(&entry.szExeFile[..len]),
+                ));
+                more = Process32NextW(snapshot, &mut entry).is_ok();
+            }
+            let _ = CloseHandle(snapshot);
+            Some(found)
+        }
     }
 }
 

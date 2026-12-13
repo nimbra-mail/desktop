@@ -37,7 +37,7 @@ const MOST_THREAD_CHARS: usize = 100_000;
 #[derive(Clone)]
 pub struct Tools {
     /// The assistant, as Nimbra could tell it.
-    client: Arc<str>,
+    pub(super) client: Arc<str>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -45,7 +45,7 @@ impl Tools {
     pub fn new(client: &str) -> Self {
         Self {
             client: client.into(),
-            tool_router: Self::tool_router(),
+            tool_router: Self::tool_router() + Self::write_router(),
         }
     }
 
@@ -62,7 +62,7 @@ impl Tools {
     }
 
     /// The account named, if it allows `needed`; otherwise why not.
-    async fn account(&self, email: &str, needed: Level) -> Result<Linked, String> {
+    pub(super) async fn account(&self, email: &str, needed: Level) -> Result<Linked, String> {
         let access = access::loaded().unwrap_or_default();
         let linked = accounts()
             .await?
@@ -91,7 +91,7 @@ impl Tools {
             .collect())
     }
 
-    fn log(&self, tool: &str, account: &str, detail: String, outcome: Outcome) {
+    pub(super) fn log(&self, tool: &str, account: &str, detail: String, outcome: Outcome) {
         let entry = Entry {
             at_ms: access::now_ms(),
             client: self.client.to_string(),
@@ -104,7 +104,7 @@ impl Tools {
     }
 
     /// Logs a call's outcome and passes its result on.
-    fn logged<T>(
+    pub(super) fn logged<T>(
         &self,
         tool: &str,
         account: &str,
@@ -126,6 +126,7 @@ impl Tools {
 /// The level a tool needs.
 fn level_of(tool: &str) -> Level {
     match tool {
+        "change_threads" => Level::Triage,
         "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
         "send_draft" => Level::Send,
         _ => Level::Read,
@@ -133,7 +134,7 @@ fn level_of(tool: &str) -> Level {
 }
 
 /// Runs a blocking engine call off the async threads.
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     call: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
 ) -> Result<T, String> {
     match tokio::task::spawn_blocking(call).await {
@@ -146,7 +147,7 @@ async fn blocking<T: Send + 'static>(
 /// Keeps assistants from crowding out the app: Gmail's quota is per user and shared with
 /// it (a full thread costs 120 of 6,000 units a minute). At most `most` calls of a kind a
 /// minute for each account.
-fn within_limit(account: &str, kind: &str, most: usize) -> Result<(), String> {
+pub(super) fn within_limit(account: &str, kind: &str, most: usize) -> Result<(), String> {
     static CALLS: Mutex<Option<HashMap<String, VecDeque<Instant>>>> = Mutex::new(None);
     let mut calls = CALLS.lock().unwrap_or_else(PoisonError::into_inner);
     let calls = calls.get_or_insert_with(HashMap::new);
@@ -167,7 +168,7 @@ fn within_limit(account: &str, kind: &str, most: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn date(ms: i64) -> String {
+pub(super) fn date(ms: i64) -> String {
     use chrono::TimeZone;
     chrono::Local
         .timestamp_millis_opt(ms)
@@ -176,7 +177,7 @@ fn date(ms: i64) -> String {
         .unwrap_or_default()
 }
 
-fn person(p: &mail::Person) -> String {
+pub(super) fn person(p: &mail::Person) -> String {
     let name = text::clean(p.name.trim());
     if name.is_empty() || name.eq_ignore_ascii_case(&p.address) {
         p.address.clone()
@@ -197,7 +198,8 @@ pub struct AccountOut {
     pub email: String,
     /// gmail, microsoft, imap or jmap.
     pub kind: String,
-    /// What assistants may do there: read, drafts or send.
+    /// What assistants may do there: read, triage, drafts or send (each includes the ones
+    /// before it).
     pub allows: String,
 }
 
@@ -356,7 +358,7 @@ fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
     }
 }
 
-fn attachment_out(a: &mail::Attachment) -> AttachmentOut {
+pub(super) fn attachment_out(a: &mail::Attachment) -> AttachmentOut {
     AttachmentOut {
         message_id: a.message_id.clone(),
         attachment_id: a.attachment_id.clone(),
@@ -416,6 +418,7 @@ impl Tools {
                 let allows = match access.level(&a.id) {
                     Level::Off => return None,
                     Level::Read => "read",
+                    Level::Triage => "triage",
                     Level::Drafts => "drafts",
                     Level::Send => "send",
                 };

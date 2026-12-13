@@ -20,7 +20,7 @@ fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
 
 /// Writes `bytes` to a new file in `dir` named `name` or, when that is taken, "Plan 2.pdf"
 /// and on. Only a file it creates is opened: never one already there, nor through a link.
-pub(super) fn save_new(
+pub(crate) fn save_new(
     dir: &std::path::Path,
     name: &str,
     bytes: &[u8],

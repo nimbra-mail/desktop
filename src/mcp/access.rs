@@ -20,6 +20,8 @@ pub enum Level {
     Off,
     /// Search, list and read mail and attachments.
     Read,
+    /// Also archive, trash, star and mark threads read or unread (each can be undone).
+    Triage,
     /// Also write, change and delete its own drafts.
     Drafts,
     /// Also send a draft, after the user says yes in Nimbra.
@@ -35,7 +37,20 @@ pub struct Access {
     /// Assistants the user answered for, by name.
     #[serde(default)]
     pub clients: Vec<Client>,
+    /// The drafts assistants wrote: each may change, delete or send only its own.
+    #[serde(default)]
+    pub drafts: Vec<OwnDraft>,
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OwnDraft {
+    pub client: String,
+    pub account: String,
+    pub id: String,
+}
+
+/// The most drafts remembered (the oldest are forgotten).
+const MOST_DRAFTS: usize = 500;
 
 impl Access {
     pub fn level(&self, account: &str) -> Level {
@@ -45,6 +60,32 @@ impl Access {
     /// The highest level of any account: which tools are offered at all.
     pub fn highest(&self) -> Level {
         self.levels.values().copied().max().unwrap_or_default()
+    }
+
+    /// Whether `client` wrote the draft `id` of `account`.
+    pub fn wrote(&self, client: &str, account: &str, id: &str) -> bool {
+        self.drafts
+            .iter()
+            .any(|d| d.client == client && d.account == account && d.id == id)
+    }
+
+    /// Remembers that `client` wrote a draft (replacing the id it had, if it changed).
+    pub fn remember_draft(&mut self, client: &str, account: &str, id: &str, was: Option<&str>) {
+        self.drafts.retain(|d| {
+            !(d.account == account && (d.id == id || was.is_some_and(|was| d.id == was)))
+        });
+        self.drafts.push(OwnDraft {
+            client: client.into(),
+            account: account.into(),
+            id: id.into(),
+        });
+        let over = self.drafts.len().saturating_sub(MOST_DRAFTS);
+        self.drafts.drain(..over);
+    }
+
+    pub fn forget_draft(&mut self, account: &str, id: &str) {
+        self.drafts
+            .retain(|d| !(d.account == account && d.id == id));
     }
 
     /// Whether the user allowed this assistant: `None` when they haven't been asked.
@@ -91,6 +132,7 @@ pub enum Outcome {
 }
 
 /// The newest entries kept.
+#[cfg(not(test))]
 const MOST_ENTRIES: usize = 2000;
 const RECORD: &str = "access";
 const LOG: &str = "log";
@@ -104,7 +146,18 @@ struct Switch {
 
 const SWITCH_FILE: &str = "assistants.json";
 
+/// Tests turn assistants on without the file.
+#[cfg(test)]
+pub static TEST_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Whether assistants are turned on. Reads a small file: fine on any thread.
+#[cfg(test)]
+pub fn turned_on() -> bool {
+    TEST_ON.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Whether assistants are turned on. Reads a small file: fine on any thread.
+#[cfg(not(test))]
 pub fn turned_on() -> bool {
     crate::folders::data_file(SWITCH_FILE)
         .and_then(|path| std::fs::read(path).ok())
@@ -164,7 +217,17 @@ pub fn loaded() -> Option<Access> {
         .clone()
 }
 
+/// Tests change the record in memory only.
+#[cfg(test)]
+pub fn change(edit: impl FnOnce(&mut Access)) -> anyhow::Result<Access> {
+    let mut current = current().write().unwrap_or_else(PoisonError::into_inner);
+    let access = current.get_or_insert_with(Access::default);
+    edit(access);
+    Ok(access.clone())
+}
+
 /// Changes the record and saves it. Blocking (the store).
+#[cfg(not(test))]
 pub fn change(edit: impl FnOnce(&mut Access)) -> anyhow::Result<Access> {
     let store = store()?;
     let access = store.update(RECORD, edit)?;
@@ -233,7 +296,8 @@ mod tests {
 
     #[test]
     fn levels_include_the_ones_below() {
-        assert!(Level::Send > Level::Drafts && Level::Drafts > Level::Read);
+        assert!(Level::Send > Level::Drafts && Level::Drafts > Level::Triage);
+        assert!(Level::Triage > Level::Read);
         let mut access = Access::default();
         access.levels.insert("a1".into(), Level::Read);
         access.levels.insert("".into(), Level::Drafts);

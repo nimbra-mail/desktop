@@ -21,6 +21,9 @@ mod swipe_settings;
 #[path = "settings_backup.rs"]
 mod settings_backup;
 
+#[path = "settings_assistants.rs"]
+mod settings_assistants;
+
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
 /// The Default mail app row's control, in every state (the Make default button, the badge,
@@ -51,6 +54,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-notifications", Tab::Notifications),
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
+    ("settings-assistants", Tab::Assistants),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
     ("settings-shortcuts-replace", Tab::Shortcuts),
@@ -101,13 +105,14 @@ pub(super) enum Tab {
     Composing,
     Notifications,
     Privacy,
+    Assistants,
     Shortcuts,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 10] = [
+    const ALL: [Tab; 11] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -115,6 +120,7 @@ impl Tab {
         Tab::Composing,
         Tab::Notifications,
         Tab::Privacy,
+        Tab::Assistants,
         Tab::Shortcuts,
         Tab::About,
         Tab::Diagnostics,
@@ -129,6 +135,7 @@ impl Tab {
             Tab::Composing => t!("settings-tab-composing"),
             Tab::Notifications => t!("settings-tab-notifications"),
             Tab::Privacy => t!("settings-tab-privacy"),
+            Tab::Assistants => t!("settings-tab-assistants"),
             Tab::Shortcuts => t!("settings-tab-shortcuts"),
             Tab::About => t!("settings-tab-about"),
             Tab::Diagnostics => t!("settings-tab-diagnostics"),
@@ -144,6 +151,7 @@ impl Tab {
             Tab::Composing => "draft",
             Tab::Notifications => "bell",
             Tab::Privacy => "lock",
+            Tab::Assistants => "link",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -246,6 +254,9 @@ pub(super) struct SettingsWindow {
     send_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// A first click on a destructive button arms it; a second within 4 s does it.
     armed: Option<(&'static str, Instant)>,
+    /// Settings › Assistants, once read (`settings_assistants`), and whether it is being.
+    assistants: Option<settings_assistants::Assistants>,
+    assistants_loading: bool,
     /// Privacy & Security › Blocked senders: each account's blocked addresses (account id,
     /// address, its senders), read from the account's store when the section shows (and
     /// again whenever this window is brought forward); `None` until read.
@@ -455,6 +466,8 @@ impl SettingsWindow {
             choice_anchors: Default::default(),
             send_anchor: Default::default(),
             armed: None,
+            assistants: None,
+            assistants_loading: false,
             confirm_remove: asking,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
@@ -1202,6 +1215,7 @@ impl Render for SettingsWindow {
             Tab::Composing => self.composing(&t, cx),
             Tab::Notifications => self.notifications(&t, cx),
             Tab::Privacy => self.privacy(&t, cx),
+            Tab::Assistants => self.assistants(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
