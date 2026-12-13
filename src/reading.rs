@@ -697,7 +697,7 @@ fn quick_look(path: &std::path::Path) {
 }
 
 /// A private temporary folder for one Quick Look preview of `account`'s mail.
-pub(super) fn preview_dir(account: &str) -> anyhow::Result<std::path::PathBuf> {
+pub(crate) fn preview_dir(account: &str) -> anyhow::Result<std::path::PathBuf> {
     previews_in(&previews_root(), account)
 }
 

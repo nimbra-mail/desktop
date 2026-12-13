@@ -2343,7 +2343,9 @@ impl Nimbra {
             this.checks.start(View::Inbox, "");
         }
         // Listed before a preview can be made, so that none made since is removed.
-        let previews = previews_now();
+        let mut previews = previews_now();
+        // Earlier versions kept assistants' copies (decrypted mail) here, for good.
+        previews.extend(crate::folders::cache().map(|cache| cache.join("Assistant files")));
         cx.background_spawn(async move { remove_previews(previews) })
             .detach();
         this.watch_for_mail(cx);
