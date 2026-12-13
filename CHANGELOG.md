@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Acting on hundreds of conversations no longer freezes Nimbra.** Done, Trash, Spam, read, star, Undo and Move to on a big selection now go to the server in batches of 100, a few requests each, where every conversation was its own: 180 conversations marked done take a second or two instead of minutes, on every kind of account, and a move puts them in the folder before they leave the inbox, so none is left out of both.
+
 ## [0.1.58] - 2026-12-13
 
 ### New

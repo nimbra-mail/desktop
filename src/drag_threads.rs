@@ -322,12 +322,15 @@ impl Nimbra {
             View::Trash if here != View::Trash => self.trash(cx),
             View::Spam if here != View::Spam => self.remove_selected(mail::Change::Spam, cx),
             View::Starred => {
-                for i in self.targets() {
-                    if !self.mails[i].starred {
-                        self.mails[i].starred = true;
-                        self.sync(i, mail::Change::Star, false, cx);
+                let targets = self.targets();
+                self.gather(cx, |this, cx| {
+                    for i in targets {
+                        if !this.mails[i].starred {
+                            this.mails[i].starred = true;
+                            this.sync(i, mail::Change::Star, false, cx);
+                        }
                     }
-                }
+                });
                 cx.notify();
             }
             View::Snoozed => {

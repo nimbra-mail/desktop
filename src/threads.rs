@@ -358,15 +358,18 @@ impl Nimbra {
             && targets
                 .iter()
                 .any(|&index| self.blocked_to_leave(index).is_some());
-        for &index in &targets {
-            self.recount(index, change);
-            self.done[index] = true;
-            self.history.push(index);
-            if let Some(id) = self.mails[index].id.clone() {
-                self.removed_by.insert(id, change);
+        // Sent together, a batch at a time, not a request each (`gather`).
+        self.gather(cx, |this, cx| {
+            for &index in &targets {
+                this.recount(index, change);
+                this.done[index] = true;
+                this.history.push(index);
+                if let Some(id) = this.mails[index].id.clone() {
+                    this.removed_by.insert(id, change);
+                }
+                this.sync(index, change, true, cx);
             }
-            self.sync(index, change, true, cx);
-        }
+        });
         self.history_groups.push(targets.len());
         self.undo_in_place = None;
         self.picked.clear();
@@ -963,9 +966,11 @@ impl Nimbra {
         if self.picked.len() >= 2 {
             let targets = self.targets();
             let unread = !targets.iter().all(|i| self.mails[*i].unread);
-            for index in targets {
-                self.set_unread(index, unread, cx);
-            }
+            self.gather(cx, |this, cx| {
+                for index in targets {
+                    this.set_unread(index, unread, cx);
+                }
+            });
             return;
         }
         let index = self.selected;
@@ -1498,15 +1503,19 @@ impl Nimbra {
             .pop()
             .unwrap_or(1)
             .clamp(1, self.history.len().max(1));
-        for _ in 1..group {
-            if let Some(index) = self.history.pop() {
-                self.undo_one(index, cx);
+        // Sent back together too, a batch at a time (`gather`).
+        let mut last = None;
+        self.gather(cx, |this, cx| {
+            for _ in 0..group {
+                if let Some(index) = this.history.pop() {
+                    this.undo_one(index, cx);
+                    last = Some(index);
+                }
             }
-        }
-        let Some(index) = self.history.pop() else {
+        });
+        let Some(index) = last else {
             return;
         };
-        self.undo_one(index, cx);
         self.selected = index;
         self.load_selected(cx);
         cx.notify();
@@ -1569,17 +1578,19 @@ impl Nimbra {
         if self.picked.len() >= 2 {
             let targets = self.targets();
             let starred = !targets.iter().all(|i| self.mails[*i].starred);
-            for index in targets {
-                if self.mails[index].starred != starred {
-                    self.mails[index].starred = starred;
-                    let change = if starred {
-                        mail::Change::Star
-                    } else {
-                        mail::Change::Unstar
-                    };
-                    self.sync(index, change, false, cx);
+            self.gather(cx, |this, cx| {
+                for index in targets {
+                    if this.mails[index].starred != starred {
+                        this.mails[index].starred = starred;
+                        let change = if starred {
+                            mail::Change::Star
+                        } else {
+                            mail::Change::Unstar
+                        };
+                        this.sync(index, change, false, cx);
+                    }
                 }
-            }
+            });
             cx.notify();
             return;
         }

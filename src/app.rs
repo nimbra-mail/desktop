@@ -773,6 +773,12 @@ pub struct Nimbra {
     steps: Steps,
     /// Requests about one thread each go out a few at a time (`turns.rs`).
     turns: crate::turns::Turns,
+    /// While an action on a selection is made: the changes it would start one by one,
+    /// started together after (`start_steps`).
+    gathering: Option<Vec<mailbox::Gathered>>,
+    /// While a label is put on a selection: the threads `label_row` would send one by one,
+    /// sent together after (`label_picked`).
+    labelling: Option<Vec<(Arc<mail::Client>, String, String)>>,
     /// The last notice about mail that was or was not kept or sent: a list arriving does
     /// not take it away, as it does a stale error.
     must_show: Option<SharedString>,
@@ -1497,6 +1503,8 @@ impl Nimbra {
             homeless: HashMap::new(),
             steps: Steps::default(),
             turns: crate::turns::Turns::default(),
+            gathering: None,
+            labelling: None,
             must_show: None,
             saves: Underway::default(),
             writes: Underway::default(),
