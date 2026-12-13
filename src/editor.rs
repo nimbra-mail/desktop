@@ -192,8 +192,6 @@ fn html_escaped(text: &str) -> String {
     out
 }
 
-/// The editor page with a fresh nonce, the bundled fonts and its words in the language
-/// shown.
 /// `rgba(r,g,b,a)` as the composer writes `--bg` (`composer.rs`), as bytes.
 #[cfg(any(target_os = "linux", test))]
 fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
@@ -205,6 +203,8 @@ fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
     Some((byte(r), byte(g), byte(b), byte(a * 255.)))
 }
 
+/// The editor page with a fresh nonce, the bundled fonts and its words in the language
+/// shown.
 fn page(nonce: &str) -> String {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
@@ -455,6 +455,7 @@ mod platform {
                 held: std::rc::Rc::new(std::cell::Cell::new(true)),
                 #[cfg(target_os = "linux")]
                 overdue: Default::default(),
+                #[cfg(target_os = "linux")]
                 notches: Default::default(),
             })
         }
