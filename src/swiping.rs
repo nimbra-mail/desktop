@@ -150,120 +150,140 @@ struct Button {
     color: Hsla,
 }
 
+/// The buttons for `mail`, swiped through `actions` (from the row out) in the mailbox
+/// `base`. Only what does something there: Done where the thread can be done (`can_done`)
+/// or moved back to the inbox, none in Scheduled (its messages are not threads).
+fn buttons_for(
+    t: &Theme,
+    actions: Vec<SwipeAction>,
+    base: View,
+    can_done: bool,
+    mail: &Mail,
+) -> Vec<Button> {
+    if base == View::Scheduled {
+        return vec![];
+    }
+    let back_to_inbox = matches!(
+        base,
+        View::Done | View::Spam | View::Trash | View::Snoozed | View::Reminders
+    );
+    let in_trash = base == View::Trash;
+    actions
+        .into_iter()
+        .filter(|a| *a != SwipeAction::Done || can_done)
+        .map(|action| match action {
+            SwipeAction::Done if back_to_inbox => Button {
+                action,
+                icon: "inbox",
+                label: t!("actions-swipe-button-inbox"),
+                name: t!("actions-swipe-button-inbox-tip"),
+                shortcut: "mark-done",
+                color: t.mint,
+            },
+            SwipeAction::Done | SwipeAction::None => Button {
+                action,
+                icon: "done",
+                label: t!("actions-swipe-button-done"),
+                name: t!("actions-swipe-button-done-tip"),
+                shortcut: "mark-done",
+                color: t.mint,
+            },
+            SwipeAction::Snooze => Button {
+                action,
+                icon: "clock",
+                label: t!("actions-swipe-button-snooze"),
+                name: t!("actions-swipe-button-snooze-tip"),
+                shortcut: "snooze",
+                color: t.amber,
+            },
+            SwipeAction::Trash if in_trash => Button {
+                action,
+                icon: "trash",
+                label: t!("actions-swipe-button-delete"),
+                name: t!("actions-swipe-button-delete-tip"),
+                shortcut: "trash",
+                color: t.rose,
+            },
+            SwipeAction::Trash => Button {
+                action,
+                icon: "trash",
+                label: t!("actions-swipe-button-trash"),
+                name: t!("actions-swipe-button-trash-tip"),
+                shortcut: "trash",
+                color: t.rose,
+            },
+            SwipeAction::Read => Button {
+                action,
+                icon: if mail.unread { "mail-open" } else { "mail-dot" },
+                label: if mail.unread {
+                    t!("actions-swipe-button-read")
+                } else {
+                    t!("actions-swipe-button-unread")
+                },
+                name: if mail.unread {
+                    t!("actions-swipe-button-read-tip")
+                } else {
+                    t!("actions-swipe-button-unread-tip")
+                },
+                shortcut: "mark-unread",
+                color: t.sky,
+            },
+            SwipeAction::Star => Button {
+                action,
+                icon: if mail.starred { "star-minus" } else { "star" },
+                label: if mail.starred {
+                    t!("actions-swipe-button-unstar")
+                } else {
+                    t!("actions-swipe-button-star")
+                },
+                name: if mail.starred {
+                    t!("actions-swipe-button-unstar-tip")
+                } else {
+                    t!("actions-swipe-button-star-tip")
+                },
+                shortcut: "toggle-star",
+                color: t.violet,
+            },
+        })
+        .collect()
+}
+
+/// The action a full swipe through `buttons` runs in `base`, if one may: the outermost
+/// button. In Trash, Delete forever asks first, so never on a full swipe (as on iOS).
+fn full_swipe_of(buttons: &[Button], right: bool, base: View) -> Option<SwipeAction> {
+    let outer = if right {
+        buttons.first()
+    } else {
+        buttons.last()
+    }?;
+    let asks = outer.action == SwipeAction::Trash && base == View::Trash;
+    (!asks).then_some(outer.action)
+}
+
 impl Nimbra {
     /// The buttons a row shows swiped right (`right`) or left. Left, from the row out (the
-    /// outermost, which a full swipe runs, last). Only what does something there: Done where
-    /// the thread can be done or moved back to the inbox, none in Scheduled (its messages
-    /// are not threads).
+    /// outermost, which a full swipe runs, last).
     fn swipe_buttons(&self, t: &Theme, index: usize, right: bool) -> Vec<Button> {
         let Some(mail) = self.mails.get(index) else {
             return vec![];
         };
-        if self.in_scheduled() {
-            return vec![];
-        }
         let actions = if right {
             self.swipes.right_buttons()
         } else {
             self.swipes.left_buttons()
         };
-        let back_to_inbox = matches!(
+        buttons_for(
+            t,
+            actions,
             self.mailbox.base(),
-            View::Done | View::Spam | View::Trash | View::Snoozed | View::Reminders
-        );
-        let in_trash = self.mailbox.base() == View::Trash;
-        actions
-            .into_iter()
-            .filter(|a| *a != SwipeAction::Done || self.can_mark_done(index))
-            .map(|action| match action {
-                SwipeAction::Done if back_to_inbox => Button {
-                    action,
-                    icon: "inbox",
-                    label: t!("actions-swipe-button-inbox"),
-                    name: t!("actions-swipe-button-inbox-tip"),
-                    shortcut: "mark-done",
-                    color: t.mint,
-                },
-                SwipeAction::Done | SwipeAction::None => Button {
-                    action,
-                    icon: "done",
-                    label: t!("actions-swipe-button-done"),
-                    name: t!("actions-swipe-button-done-tip"),
-                    shortcut: "mark-done",
-                    color: t.mint,
-                },
-                SwipeAction::Snooze => Button {
-                    action,
-                    icon: "clock",
-                    label: t!("actions-swipe-button-snooze"),
-                    name: t!("actions-swipe-button-snooze-tip"),
-                    shortcut: "snooze",
-                    color: t.amber,
-                },
-                SwipeAction::Trash if in_trash => Button {
-                    action,
-                    icon: "trash",
-                    label: t!("actions-swipe-button-delete"),
-                    name: t!("actions-swipe-button-delete-tip"),
-                    shortcut: "trash",
-                    color: t.rose,
-                },
-                SwipeAction::Trash => Button {
-                    action,
-                    icon: "trash",
-                    label: t!("actions-swipe-button-trash"),
-                    name: t!("actions-swipe-button-trash-tip"),
-                    shortcut: "trash",
-                    color: t.rose,
-                },
-                SwipeAction::Read => Button {
-                    action,
-                    icon: if mail.unread { "mail-open" } else { "mail-dot" },
-                    label: if mail.unread {
-                        t!("actions-swipe-button-read")
-                    } else {
-                        t!("actions-swipe-button-unread")
-                    },
-                    name: if mail.unread {
-                        t!("actions-swipe-button-read-tip")
-                    } else {
-                        t!("actions-swipe-button-unread-tip")
-                    },
-                    shortcut: "mark-unread",
-                    color: t.sky,
-                },
-                SwipeAction::Star => Button {
-                    action,
-                    icon: if mail.starred { "star-minus" } else { "star" },
-                    label: if mail.starred {
-                        t!("actions-swipe-button-unstar")
-                    } else {
-                        t!("actions-swipe-button-star")
-                    },
-                    name: if mail.starred {
-                        t!("actions-swipe-button-unstar-tip")
-                    } else {
-                        t!("actions-swipe-button-star-tip")
-                    },
-                    shortcut: "toggle-star",
-                    color: t.violet,
-                },
-            })
-            .collect()
+            self.can_mark_done(index),
+            mail,
+        )
     }
 
-    /// The action a full swipe runs, if one may: the outermost button. In Trash, Delete
-    /// forever asks first, so never on a full swipe (as on iOS).
     fn full_swipe(&self, index: usize, right: bool) -> Option<SwipeAction> {
-        let t = Theme::of(self.dark);
-        let buttons = self.swipe_buttons(&t, index, right);
-        let outer = if right {
-            buttons.first()
-        } else {
-            buttons.last()
-        }?;
-        let asks = outer.action == SwipeAction::Trash && self.mailbox.base() == View::Trash;
-        (!asks).then_some(outer.action)
+        let buttons = self.swipe_buttons(&Theme::of(self.dark), index, right);
+        full_swipe_of(&buttons, right, self.mailbox.base())
     }
 
     fn swipe_count(&self, index: usize, right: bool) -> usize {
@@ -1028,5 +1048,257 @@ impl Nimbra {
         cx.background_spawn(async move { crate::swipe::save(swipes) })
             .detach();
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // `Nimbra` needs a running app, so these cover the slid row's state on its own. They
+    // keep away from `shown()` while settling and `stretch()` once timed: both read Reduce
+    // Motion from AppKit, which wants the main thread.
+    use super::*;
+    use std::time::Duration;
+
+    fn slid() -> Slid {
+        Slid::new(7, Default::default())
+    }
+
+    fn long_ago() -> Instant {
+        Instant::now() - Duration::from_secs(5)
+    }
+
+    #[test]
+    fn a_new_row_rests_shut() {
+        let row = slid();
+        assert_eq!(row.key, 7);
+        assert_eq!(row.shown(), 0.);
+        assert!(!row.animating());
+        assert!(row.at_rest_shut());
+    }
+
+    #[test]
+    fn a_row_under_the_fingers_or_left_open_is_not_at_rest() {
+        let mut row = slid();
+        row.tracking = true;
+        assert!(!row.at_rest_shut());
+
+        let mut row = slid();
+        row.offset = -80.;
+        assert_eq!(row.shown(), -80.);
+        assert!(!row.at_rest_shut());
+    }
+
+    #[test]
+    fn letting_go_springs_from_where_it_was_to_where_it_goes() {
+        let mut row = slid();
+        row.tracking = true;
+        row.raw = -95.;
+        row.offset = -80.;
+        row.spring_to(0.);
+        assert!(!row.tracking);
+        assert_eq!((row.raw, row.offset), (0., 0.));
+        let (from, to, _) = row.settle.expect("springing");
+        assert_eq!((from, to), (-80., 0.));
+        assert!(row.animating());
+        assert!(!row.at_rest_shut());
+    }
+
+    #[test]
+    fn letting_go_past_the_full_swipe_takes_its_button_back_in() {
+        let mut row = slid();
+        row.past = true;
+        row.spring_to(0.);
+        assert!(!row.past);
+        assert!(
+            row.past_at.is_some(),
+            "the outer button shrinks back, animated"
+        );
+        assert!(row.animating());
+
+        let mut row = slid();
+        row.spring_to(-120.);
+        assert!(row.past_at.is_none(), "never past: nothing to take back");
+    }
+
+    #[test]
+    fn a_spring_long_done_leaves_the_row_at_rest() {
+        let mut row = slid();
+        row.settle = Some((-80., 0., long_ago()));
+        row.past_at = Some(long_ago());
+        assert!(!row.animating());
+        assert!(row.at_rest_shut());
+
+        row.settle = Some((0., -120., long_ago()));
+        row.offset = -120.;
+        assert!(!row.animating());
+        assert!(!row.at_rest_shut(), "settled open, not shut");
+    }
+
+    #[test]
+    fn a_leaving_row_slides_out_and_keeps_frames_coming_until_removed() {
+        let mut row = slid();
+        row.leaving = Some((SwipeAction::Trash, -200., -400., long_ago()));
+        assert_eq!(row.shown(), -400.);
+        assert!(row.animating());
+        assert!(!row.at_rest_shut());
+    }
+
+    #[test]
+    fn without_a_crossing_to_ease_the_stretch_is_whole_or_none() {
+        let mut row = slid();
+        assert_eq!(row.stretch(), 0.);
+        row.past = true;
+        assert_eq!(row.stretch(), 1.);
+    }
+
+    #[test]
+    fn only_a_mouse_press_that_went_across_is_not_a_click() {
+        let now = Instant::now();
+        let mut swiping = Swiping::default();
+        assert!(!swiping.swiped_by_mouse());
+
+        let press = swipe::Press::down(100., 50., now);
+        swiping.press = Some((press, (0, 7)));
+        assert!(!swiping.swiped_by_mouse(), "pressed, not moved");
+
+        let mut along = swipe::Press::down(100., 50., now);
+        along.moved(101., 80., true, now);
+        swiping.press = Some((along, (0, 7)));
+        assert!(!swiping.swiped_by_mouse(), "up or down is no swipe");
+
+        let mut across = swipe::Press::down(100., 50., now);
+        across.moved(130., 51., true, now);
+        across.up(now);
+        swiping.press = Some((across, (0, 7)));
+        assert!(
+            swiping.swiped_by_mouse(),
+            "still known after the button came up"
+        );
+    }
+
+    fn buttons(actions: &[SwipeAction], base: View, can_done: bool, mail: &Mail) -> Vec<Button> {
+        buttons_for(&Theme::of(false), actions.to_vec(), base, can_done, mail)
+    }
+
+    fn icons(buttons: &[Button]) -> Vec<&'static str> {
+        buttons.iter().map(|b| b.icon).collect()
+    }
+
+    const LEFT: [SwipeAction; 2] = [SwipeAction::Snooze, SwipeAction::Trash];
+
+    #[test]
+    fn the_inbox_gets_done_right_and_snooze_then_trash_left() {
+        let mail = Mail::default();
+        let right = buttons(&[SwipeAction::Done], View::Inbox, true, &mail);
+        assert_eq!(icons(&right), ["done"]);
+        assert_eq!(
+            full_swipe_of(&right, true, View::Inbox),
+            Some(SwipeAction::Done)
+        );
+
+        let left = buttons(&LEFT, View::Inbox, true, &mail);
+        assert_eq!(icons(&left), ["clock", "trash"]);
+        assert_eq!(left[1].label, t!("actions-swipe-button-trash"));
+        assert_eq!(
+            full_swipe_of(&left, false, View::Inbox),
+            Some(SwipeAction::Trash)
+        );
+    }
+
+    #[test]
+    fn done_is_left_out_where_the_thread_cannot_be_done() {
+        let mail = Mail::default();
+        let right = buttons(&[SwipeAction::Done], View::Search, false, &mail);
+        assert!(right.is_empty());
+        assert_eq!(full_swipe_of(&right, true, View::Search), None);
+
+        let left = buttons(&LEFT, View::Search, false, &mail);
+        assert_eq!(icons(&left), ["clock", "trash"], "only Done goes");
+    }
+
+    #[test]
+    fn done_moves_back_to_the_inbox_from_where_mail_was_put_away() {
+        let mail = Mail::default();
+        for base in [
+            View::Done,
+            View::Spam,
+            View::Trash,
+            View::Snoozed,
+            View::Reminders,
+        ] {
+            let right = buttons(&[SwipeAction::Done], base, true, &mail);
+            assert_eq!(icons(&right), ["inbox"], "{base:?}");
+            assert_eq!(right[0].label, t!("actions-swipe-button-inbox"));
+            assert_eq!(right[0].action, SwipeAction::Done, "it runs what Done runs");
+        }
+        for base in [View::Inbox, View::Starred, View::Label(0), View::Search] {
+            assert_eq!(
+                icons(&buttons(&[SwipeAction::Done], base, true, &mail)),
+                ["done"],
+                "{base:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn in_trash_trash_deletes_forever_so_a_full_swipe_never_runs_it() {
+        let mail = Mail::default();
+        let left = buttons(&LEFT, View::Trash, true, &mail);
+        assert_eq!(left[1].label, t!("actions-swipe-button-delete"));
+        assert_eq!(full_swipe_of(&left, false, View::Trash), None);
+
+        // Only Delete asks: another outermost button still runs on a full swipe.
+        let left = buttons(
+            &[SwipeAction::Trash, SwipeAction::Snooze],
+            View::Trash,
+            true,
+            &mail,
+        );
+        assert_eq!(
+            full_swipe_of(&left, false, View::Trash),
+            Some(SwipeAction::Snooze)
+        );
+        let right = buttons(&[SwipeAction::Trash], View::Trash, true, &mail);
+        assert_eq!(full_swipe_of(&right, true, View::Trash), None);
+    }
+
+    #[test]
+    fn a_full_swipe_runs_the_outermost_button() {
+        let mail = Mail::default();
+        let actions = [SwipeAction::Read, SwipeAction::Star];
+        let row = buttons(&actions, View::Inbox, true, &mail);
+        assert_eq!(
+            full_swipe_of(&row, true, View::Inbox),
+            Some(SwipeAction::Read)
+        );
+        assert_eq!(
+            full_swipe_of(&row, false, View::Inbox),
+            Some(SwipeAction::Star)
+        );
+        assert_eq!(full_swipe_of(&[], false, View::Inbox), None);
+    }
+
+    #[test]
+    fn scheduled_messages_have_no_buttons() {
+        let mail = Mail::default();
+        let actions = [SwipeAction::Done, SwipeAction::Snooze, SwipeAction::Trash];
+        assert!(buttons(&actions, View::Scheduled, true, &mail).is_empty());
+    }
+
+    #[test]
+    fn read_and_star_offer_the_opposite_of_what_the_thread_is() {
+        let actions = [SwipeAction::Read, SwipeAction::Star];
+        let mut mail = Mail::default();
+        let plain = buttons(&actions, View::Inbox, true, &mail);
+        assert_eq!(icons(&plain), ["mail-dot", "star"]);
+        assert_eq!(plain[0].label, t!("actions-swipe-button-unread"));
+        assert_eq!(plain[1].label, t!("actions-swipe-button-star"));
+
+        mail.unread = true;
+        mail.starred = true;
+        let marked = buttons(&actions, View::Inbox, true, &mail);
+        assert_eq!(icons(&marked), ["mail-open", "star-minus"]);
+        assert_eq!(marked[0].label, t!("actions-swipe-button-read"));
+        assert_eq!(marked[1].label, t!("actions-swipe-button-unstar"));
     }
 }
