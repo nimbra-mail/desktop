@@ -26,6 +26,13 @@ mod settings_assistants;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
+/// Above the sidebar's sections and the pane's heading. On a Mac the window's title bar is
+/// transparent and its traffic lights sit over the sidebar, so both start below them. Off a
+/// Mac the window has the system's title bar (or none, in a tiling window manager): the
+/// first section is as far from the top as from the sides (with the list's own 3 and 12),
+/// and the heading a little lower, clear of the window's edge.
+const SIDEBAR_TOP: f32 = if cfg!(target_os = "macos") { 49. } else { 9. };
+const PANE_TOP: f32 = if cfg!(target_os = "macos") { 44. } else { 16. };
 /// The Default mail app row's control, in every state (the Make default button, the badge,
 /// or nothing yet): the height that keeps it a 48 pt row like the others (see `row`).
 const MAIL_APP_CONTROL: f32 = 28.;
@@ -1329,7 +1336,7 @@ impl Render for SettingsWindow {
                     .flex_none()
                     .w(dp(210.))
                     .h_full()
-                    .pt(dp(49.))
+                    .pt(dp(SIDEBAR_TOP))
                     .bg(t.sidebar)
                     .border_r_1()
                     .border_color(t.border)
@@ -1427,7 +1434,7 @@ impl Render for SettingsWindow {
                                 // inside is measured at the width it is drawn at (under
                                 // `max_w` GPUI measured it wider, a line short, and a card
                                 // with two lines ran into the gap under it).
-                                _ => d.w(dp(pane.min(680.))).pt(dp(44.)).pb(dp(40.)),
+                                _ => d.w(dp(pane.min(680.))).pt(dp(PANE_TOP)).pb(dp(40.)),
                             })
                             .when_some(subpage.clone(), |d, (back, _)| {
                                 d.child(

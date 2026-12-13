@@ -7,6 +7,7 @@
 - **Switch an IMAP account to JMAP.** Open the account in **Settings › Accounts** (its pencil) and press **Check for JMAP**. When your server offers JMAP, press **Switch to JMAP** and sign in again: the account keeps its place, aliases and signatures, and its mail is downloaded again over JMAP. Nimbra asks the server only when you press it. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Fixed
+- **Settings starts at the top on Windows and Linux.** The sidebar and each page kept an empty band at the top, room for the Mac's window buttons, which those systems don't have there. The sections now start as close to the top as to the sides.
 - **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
 - **Nimbra's notices no longer show over games and other apps on Windows.** "Update ready", the sending pill and Nimbra's other notices stayed on top of every window, even a full-screen game with Do not disturb on. They now belong to Nimbra's window and show only over it. Thanks, [jab098](https://github.com/jab098), for the report.
 
