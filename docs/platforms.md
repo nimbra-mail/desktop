@@ -205,6 +205,12 @@ The interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACT
 Under XWayland with neither, it is 1, as for GTK and Qt apps: XWayland gives each monitor's
 physical size, not the scale the desktop was set to (`patches/gpui.patch`).
 
+In a virtual machine with a virtio GPU (render node vendor `0x1af4`: QEMU, UTM), Mesa's virgl
+OpenGL driver passes GPUI's surface check but never presents a frame, so the window would stay
+empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), unless it is
+set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
+first when there is one. Physical hardware never reports that vendor, so nothing changes there.
+
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
 (`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
