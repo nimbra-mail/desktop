@@ -19,6 +19,14 @@
 - **The composer no longer flashes black on Linux.** Its body showed black for a moment when it opened and while the window was resized; it now shows the page's own colour until it has drawn.
 - **Shortcuts keep working after a pop-out composer closes on Linux.** C, Ctrl+, and the other shortcuts did nothing until the main window was clicked. A composer popped out to its own window now takes the keyboard at once, and closing it hands the keyboard back to the window it came from.
 - **The floating sidebar's buttons sit inside it on Windows and Linux.** The sidebar, back and forward buttons and Check for mail no longer poke past the panel's top edge.
+- **Narrow windows keep the email readable.** In a window too narrow for three panes, bringing the sidebar in (← or its button) now hides the email and shows the sidebar beside the list, instead of squeezing the email to a word per line. Going back right brings the list and the email back side by side.
+- **The hidden sidebar comes in at the left edge on Linux.** A quick move off the window's left edge, into the desktop's gap, now brings it in, as it does on a Mac.
+- **The composer fits the window.** A new message never opens wider or taller than the window, and shrinks back in when the window gets smaller.
+- **Dragging the composer moves it as one piece on Linux.** Its body and signature no longer trail behind the card.
+- **No flicker under the toolbar while scrolling a conversation on Linux.** The email no longer shows over the subject for a moment, or disappears, as it scrolls.
+- **The signature menu opens under its button at any text size.** At sizes other than 100% it opened further right and down.
+- **Round corners on menus on Linux.** Dropdown menus (signatures, From, the toolbar's, a conversation's right-click menu) are now drawn in Nimbra's window, so the desktop's blur no longer shows at their corners.
+- **Theme previews in Settings keep their shape in a narrow window.** Their lines no longer run past the edge and get cut off.
 
 ## [0.1.60] - 2026-12-13
 

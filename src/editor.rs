@@ -317,6 +317,13 @@ mod platform {
         /// Where the app's notices sit over it (window points; `set_notches`).
         #[cfg(target_os = "linux")]
         notches: std::cell::RefCell<Vec<(f32, f32, f32, f32)>>,
+        /// The size it was last laid out at (X11 pixels), so a move alone does not lay it
+        /// out and paint it again.
+        #[cfg(target_os = "linux")]
+        sized: std::cell::Cell<Option<(i32, i32)>>,
+        /// Out of sight while the app draws its picture in its place (`set_aside`).
+        #[cfg(target_os = "linux")]
+        aside: std::cell::Cell<bool>,
     }
 
     impl Drop for EditorView {
@@ -457,6 +464,10 @@ mod platform {
                 overdue: Default::default(),
                 #[cfg(target_os = "linux")]
                 notches: Default::default(),
+                #[cfg(target_os = "linux")]
+                sized: Default::default(),
+                #[cfg(target_os = "linux")]
+                aside: Default::default(),
             })
         }
 
@@ -633,16 +644,29 @@ mod platform {
             let Some(at) = self.placed.get() else {
                 return;
             };
-            let (x, y) = if self.held.get() {
+            let (x, y) = if self.held.get() || self.aside.get() {
                 OUT_OF_SIGHT
             } else {
                 (at.0, at.1)
             };
-            let _ = self.view.set_bounds(Rect {
-                position: wry::dpi::PhysicalPosition::new(x, y).into(),
-                size: wry::dpi::PhysicalSize::new(at.2 as u32, at.3 as u32).into(),
-            });
-            self.fit();
+            let resized = self.sized.replace(Some((at.2, at.3))) != Some((at.2, at.3));
+            // Only moved (a drag): X moves it, now, in the frame the app draws the card in.
+            // GTK is told only of a new size: its move (wry's `set_bounds`) comes at its next
+            // layout, a round of its loop later, from where the card had been by then, so
+            // the body trailed the card and jumped back after it.
+            if resized {
+                let _ = self.view.set_bounds(Rect {
+                    position: wry::dpi::PhysicalPosition::new(x, y).into(),
+                    size: wry::dpi::PhysicalSize::new(at.2 as u32, at.3 as u32).into(),
+                });
+            }
+            crate::gtk_loop::move_now(&wry::WebViewExtUnix::webview(&*self.view), x, y);
+            // The page needs a new layout only at a new size. It is painted again either way:
+            // X does not keep what was out of sight (held, or dragged past the window's edge),
+            // and GDK does not repaint a foreign window when X says so.
+            if resized {
+                self.fit();
+            }
             self.cut();
             self.repaint();
         }
@@ -738,6 +762,80 @@ mod platform {
             #[cfg(target_os = "windows")]
             let _ = opaque;
         }
+
+        /// A picture of the editor as it shows now, for `answer` (`None` when there is none
+        /// to be had). Only Linux's is taken: there the app draws it in the editor's place
+        /// while the card is dragged (`set_aside`), as an X window and the app's own drawing
+        /// reach the screen at different times and the body trailed the card.
+        pub fn picture(
+            &self,
+            answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>) + 'static,
+        ) {
+            #[cfg(target_os = "linux")]
+            {
+                use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt as _};
+                let _wake = Waker;
+                let answer = std::cell::Cell::new(Some(answer));
+                wry::WebViewExtUnix::webview(&*self.view).snapshot(
+                    SnapshotRegion::Visible,
+                    SnapshotOptions::NONE,
+                    None::<&gtk::gio::Cancellable>,
+                    move |surface| {
+                        if let Some(answer) = answer.take() {
+                            answer(surface.ok().and_then(|surface| render_image(&surface)));
+                        }
+                    },
+                );
+            }
+            #[cfg(not(target_os = "linux"))]
+            answer(None);
+        }
+
+        /// Out of sight (`true`) while the app draws its picture (`picture`) in its place, or
+        /// back where it was placed.
+        pub fn set_aside(&self, aside: bool) {
+            #[cfg(target_os = "linux")]
+            {
+                let _wake = Waker;
+                if self.aside.replace(aside) != aside {
+                    self.put();
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = aside;
+        }
+    }
+
+    /// Cairo's picture as GPUI draws it: the same BGRA bytes (premultiplied, and opaque
+    /// here: the editor's page is), row by row without the surface's padding.
+    #[cfg(target_os = "linux")]
+    fn render_image(surface: &gtk::cairo::Surface) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let image = gtk::cairo::ImageSurface::try_from(surface.clone()).ok()?;
+        let (width, height) = (image.width().max(0) as u32, image.height().max(0) as u32);
+        let stride = image.stride().max(0) as usize;
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let row = width as usize * 4;
+        let mut pixels = Vec::with_capacity(row * height as usize);
+        // Read in place: WebKit's answer holds the surface too, so it can't be borrowed
+        // for writing (`data`).
+        image
+            .with_data(|data| {
+                for y in 0..height as usize {
+                    if let Some(line) = data.get(y * stride..y * stride + row) {
+                        pixels.extend_from_slice(line);
+                    }
+                }
+            })
+            .ok()?;
+        if pixels.len() != row * height as usize {
+            return None;
+        }
+        let buffer = image::RgbaImage::from_raw(width, height, pixels)?;
+        Some(std::sync::Arc::new(gpui::RenderImage::new([
+            image::Frame::new(buffer),
+        ])))
     }
 }
 
@@ -767,6 +865,10 @@ mod platform {
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
         pub fn set_visible(&self, _: bool) {}
         pub fn set_opaque(&self, _: bool) {}
+        pub fn picture(&self, answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>)) {
+            answer(None);
+        }
+        pub fn set_aside(&self, _: bool) {}
     }
 }
 

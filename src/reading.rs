@@ -1001,11 +1001,7 @@ impl Nimbra {
             crate::ui::from_screen(viewport.width),
             crate::ui::from_screen(viewport.height),
         );
-        let notches = self
-            .inline_notices(viewport)
-            .into_iter()
-            .map(|(bounds, _)| bounds)
-            .collect();
+        let notches = self.notches(viewport);
         self.mail_views.set_notches(notches);
         if !self
             .mail_views

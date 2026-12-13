@@ -410,12 +410,23 @@ impl HtmlView {
         if before.as_ref() == Some(&state) {
             return;
         }
-        if before.map(|(at, ..)| at) != Some(at) {
-            let _ = self.view.set_bounds(Rect {
-                position: PhysicalPosition::new(at.0, at.1).into(),
-                size: PhysicalSize::new((at.2 - at.0) as u32, (at.3 - at.1) as u32).into(),
-            });
-            gtk_loop::fit(&self.view.webview(), at.2 - at.0, at.3 - at.1);
+        let was = before.map(|(at, ..)| at);
+        if was != Some(at) {
+            let size = |at: Px| (at.2 - at.0, at.3 - at.1);
+            // GTK is told only of a new size: its move comes at its next layout, a round of
+            // its loop later, from where the view had been by then.
+            if was.map(size) != Some(size(at)) {
+                let _ = self.view.set_bounds(Rect {
+                    position: PhysicalPosition::new(at.0, at.1).into(),
+                    size: PhysicalSize::new((at.2 - at.0) as u32, (at.3 - at.1) as u32).into(),
+                });
+                gtk_loop::fit(&self.view.webview(), at.2 - at.0, at.3 - at.1);
+            }
+            // Moved now, with the shape below: the shape goes to X at once, and a move left to
+            // GTK sat the view where it was with the shape of where it was going, the email
+            // showing over the subject and the toolbar's row as a conversation scrolled, or
+            // not at all.
+            gtk_loop::move_now(&self.view.webview(), at.0, at.1);
         }
         shape::set(
             &self.view.webview(),

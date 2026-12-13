@@ -373,6 +373,32 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
     keep_contents(&window);
 }
 
+/// Moves the window GTK holds `webview` in to `x`, `y` (X11 pixels in its parent) now,
+/// with X, and sends it at once. `GtkWindow::move_` (wry's `set_bounds`) only asks: GTK
+/// moves the window at its next layout, a round of its loop later, by when the app has
+/// drawn what is around the view in its new place. Dragged, the composer's body trailed
+/// behind its card.
+pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
+    use gtk::prelude::*;
+    let Some(xid) = webview
+        .toplevel()
+        .and_then(|toplevel| WidgetExt::window(&toplevel))
+        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return;
+    };
+    ignoring_x_errors(|| {
+        with_xlib(|xlib, display| {
+            // SAFETY: GDK's display and a window of it, alive while GTK is.
+            unsafe {
+                (xlib.XMoveWindow)(display, xid, x, y);
+                (xlib.XFlush)(display);
+            }
+        })
+    });
+}
+
 /// No background for the view's X window: wry makes it black, so X wiped what a resize
 /// uncovered to black, and GDK doesn't repaint a foreign window when X says so. The page
 /// then showed black but for what it drew next, such as the line being typed in a
@@ -560,6 +586,39 @@ pub fn keyboard_to_window(window: &gpui::Window) {
     if inside {
         set_input_focus(parent);
     }
+}
+
+/// Where X11 has the pointer, from `window`'s top-left in its points, and whether it is
+/// over one of the window's own children (a web view): GPUI hears nothing of the pointer
+/// there, and stops at the last place it saw it inside. Under XWayland a pointer that has
+/// left every X window keeps its last place too (`autohide`). `None` before GTK runs.
+pub fn pointer_in(window: &gpui::Window) -> Option<(f32, f32, bool)> {
+    let parent = Parent::of(window)?.id();
+    let scale = window.scale_factor().max(0.01);
+    ignoring_x_errors(|| {
+        with_xlib(|xlib, display| {
+            let (mut root, mut child) = (0, 0);
+            let (mut root_x, mut root_y, mut x, mut y) = (0, 0, 0, 0);
+            let mut mask = 0;
+            // SAFETY: GDK's live display and the app's own window; the call fills in
+            // the locals.
+            let same_screen = unsafe {
+                (xlib.XQueryPointer)(
+                    display,
+                    parent,
+                    &mut root,
+                    &mut child,
+                    &mut root_x,
+                    &mut root_y,
+                    &mut x,
+                    &mut y,
+                    &mut mask,
+                )
+            };
+            (same_screen != 0).then(|| (x as f32 / scale, y as f32 / scale, child != 0))
+        })
+        .flatten()
+    })
 }
 
 /// The window X11 has the keyboard in, if one.

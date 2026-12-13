@@ -3101,16 +3101,19 @@ impl SettingsWindow {
                 .bg(th.surface)
                 .when(left, |d| d.rounded_l(dp(INNER)))
                 .when(right, |d| d.rounded_r(dp(INNER)))
+                // Its parts are shares of it, not points: a narrow window's tiles are half as
+                // wide, and lines of a set length ran out of the half, cut off at its edge.
                 .child(
                     div()
                         .flex_none()
-                        .w(dp(22.))
+                        .w(gpui::relative(0.3))
                         .h_full()
                         .bg(th.sidebar)
                         .when(left, |d| d.rounded_l(dp(INNER)))
                         .border_r_1()
                         .border_color(th.border)
-                        .p(dp(6.))
+                        .px(dp(5.))
+                        .py(dp(6.))
                         .child(bar(th.violet).w_full()),
                 )
                 .child(
@@ -3120,10 +3123,11 @@ impl SettingsWindow {
                         .flex()
                         .flex_col()
                         .gap(dp(5.))
-                        .p(dp(8.))
-                        .child(bar(th.text2).w(dp(40.)).h(dp(5.)))
-                        .child(bar(th.border_strong).w(dp(56.)))
-                        .child(bar(th.border_strong).w(dp(48.))),
+                        .px(dp(7.))
+                        .py(dp(8.))
+                        .child(bar(th.text2).w(gpui::relative(0.7)).h(dp(5.)))
+                        .child(bar(th.border_strong).w_full())
+                        .child(bar(th.border_strong).w(gpui::relative(0.85))),
                 )
         };
         let both = |colors: Colors, light: bool, dark: bool| {

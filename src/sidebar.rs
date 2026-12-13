@@ -550,7 +550,7 @@ impl Nimbra {
         }
         // An open menu is a window of its own, which takes the focus from this one.
         // So does dragging its edge: the pointer is past it while it widens.
-        let hold = self.menu_window.is_some() || self.sidebar_grab.is_some();
+        let hold = self.menu_open() || self.sidebar_grab.is_some();
         let right = FLOAT_INSET + self.side_w();
         let pointer = if self.sidebar_sliding() || self.window_covered() {
             None
