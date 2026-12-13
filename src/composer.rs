@@ -2060,13 +2060,13 @@ impl Nimbra {
         if !changed {
             return;
         }
-        self.picked.retain(|i| !self.done[*i]);
-        if self.picked.len() < 2 {
-            self.picked.clear();
-        }
         let visible = self.visible();
-        if !visible.contains(&self.selected) {
-            self.selected = visible.first().copied().unwrap_or(0);
+        if super::threads::settle_after_done(
+            &self.done,
+            &mut self.picked,
+            &mut self.selected,
+            &visible,
+        ) {
             self.load_selected(cx);
         }
         cx.notify();

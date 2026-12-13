@@ -185,14 +185,8 @@ impl Nimbra {
             self.pending.remove(view, account, id);
         }
         // Asked from a message window, it need not be what is picked or shown here.
-        self.picked.retain(|i| !self.done[*i]);
-        if self.picked.len() < 2 {
-            self.picked.clear();
-        }
         let visible = self.visible();
-        if !visible.contains(&self.selected) {
-            self.selected = visible.first().copied().unwrap_or(0);
-        }
+        settle_after_done(&self.done, &mut self.picked, &mut self.selected, &visible);
         self.load_selected(cx);
         cx.notify();
         let working = self.writes.begin();
@@ -1823,6 +1817,26 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
     std::time::Duration::from_secs(doubled.min(MOST))
 }
 
+/// After rows are marked `done`: they leave what is picked (one row left picked is no pick,
+/// as when ⌘-click leaves one), and a selection no longer `visible` moves to the first row
+/// that is, or 0 with none. Whether the selection moved.
+pub(super) fn settle_after_done(
+    done: &[bool],
+    picked: &mut std::collections::BTreeSet<usize>,
+    selected: &mut usize,
+    visible: &[usize],
+) -> bool {
+    picked.retain(|i| !done[*i]);
+    if picked.len() < 2 {
+        picked.clear();
+    }
+    if visible.contains(selected) {
+        return false;
+    }
+    *selected = visible.first().copied().unwrap_or(0);
+    true
+}
+
 /// Trash or Spam, as the sidebar names it.
 pub(super) fn bin_name(bin: mail::Bin) -> SharedString {
     match bin {
@@ -1889,6 +1903,46 @@ mod tests {
             .collect();
         assert_eq!(moved, [("b", "t3")]);
         assert!(misfiled(&list, "a", |_| false).is_empty());
+    }
+
+    #[test]
+    fn rows_done_leave_the_picked_and_the_rest_stay_picked() {
+        let done = [false, true, false, false];
+        let mut picked = [0, 1, 2].into();
+        let mut selected = 0;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[0, 2, 3]);
+        assert_eq!(picked, [0, 2].into());
+        assert_eq!((selected, moved), (0, false));
+    }
+
+    #[test]
+    fn one_row_left_picked_is_no_pick() {
+        let done = [true, false, true];
+        let mut picked = [0, 1, 2].into();
+        let mut selected = 1;
+        settle_after_done(&done, &mut picked, &mut selected, &[1]);
+        assert!(picked.is_empty());
+        assert_eq!(selected, 1);
+    }
+
+    #[test]
+    fn a_selection_no_longer_listed_moves_to_the_first_listed() {
+        let done = [false, false, true, false];
+        let mut picked = Default::default();
+        let mut selected = 2;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[3, 0, 1]);
+        // The list's order, not the rows': starred first.
+        assert_eq!((selected, moved), (3, true));
+    }
+
+    #[test]
+    fn with_nothing_listed_the_selection_is_the_first_row() {
+        let done = [true, true];
+        let mut picked = [0, 1].into();
+        let mut selected = 1;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[]);
+        assert!(picked.is_empty());
+        assert_eq!((selected, moved), (0, true));
     }
 
     #[test]
