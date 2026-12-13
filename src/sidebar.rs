@@ -581,6 +581,7 @@ impl Nimbra {
         &self,
         t: &Theme,
         x: f32,
+        inset: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
@@ -601,7 +602,7 @@ impl Nimbra {
             // the zoom: centred on their line (y = 25) and clear of them (84 from the
             // sidebar's edge). Elsewhere the window has no traffic lights: they start where
             // the sidebar's content does, 12 in, as reload ends 12 in on the other side.
-            .top(dp(25. / crate::ui::zoom() - 14.))
+            .top(dp(controls_top(inset)))
             .left(dp(x + if cfg!(target_os = "macos") {
                 84. / crate::ui::zoom()
             } else {
@@ -654,13 +655,14 @@ impl Nimbra {
         &self,
         t: &Theme,
         x: f32,
+        inset: f32,
         list_shown: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
         div()
             .absolute()
-            .top(dp(25. / crate::ui::zoom() - 14.))
+            .top(dp(controls_top(inset)))
             // The sidebar's content is 12 in from its right border (1).
             .left(dp(x + self.side_w() - 1. - 12. - 28.))
             .child(
@@ -2048,6 +2050,21 @@ pub(super) const NAV_RADIUS: f32 = 8.;
 
 /// Between the search field and the first row under it.
 pub(super) const SEARCH_GAP: f32 = 10.;
+
+/// The top of the sidebar's row of window controls (points), with the sidebar `inset` from
+/// the window's edges as it floats. On a Mac the row is centred on the traffic lights'
+/// line (y = 25), which keeps its place whatever the zoom and the float. Elsewhere there
+/// are no traffic lights, and it moves down with the floating panel: left where the
+/// docked sidebar has it, the buttons sat on the panel's top edge and the sidebar
+/// button's highlight showed past its round corner.
+fn controls_top(inset: f32) -> f32 {
+    let top = 25. / crate::ui::zoom() - 14.;
+    if cfg!(target_os = "macos") {
+        top
+    } else {
+        top + inset
+    }
+}
 
 /// The sidebar's row of window controls. Nothing scrolls into it, so nothing shows through
 /// the buttons or outside the floating panel's round corners.

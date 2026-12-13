@@ -14,6 +14,11 @@
 - **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
 - **Nimbra's notices no longer show over games and other apps on Windows.** "Update ready", the sending pill and Nimbra's other notices stayed on top of every window, even a full-screen game with Do not disturb on. They now belong to Nimbra's window and show only over it. Thanks, [jab098](https://github.com/jab098), for the report.
 - **No dark box around menus and notices on Linux.** With blur or window shadows turned on in the desktop (Hyprland, picom), the Undo pill, notices and menus sat in a dark, blurred rectangle wider than themselves. Their windows are now just the size of what they show, and their shadow is the desktop's own.
+- **Round corners on the Undo pill and notices on Linux.** The desktop's blur still showed as dark squares at their corners. They are now drawn in Nimbra's window, as the floating sidebar is, and the email and the composer make room for them.
+- **No flicker when opening a message on Linux.** A square at the window's top-left corner flashed as each email's view was made.
+- **The composer no longer flashes black on Linux.** Its body showed black for a moment when it opened and while the window was resized; it now shows the page's own colour until it has drawn.
+- **Shortcuts keep working after a pop-out composer closes on Linux.** C, Ctrl+, and the other shortcuts did nothing until the main window was clicked. A composer popped out to its own window now takes the keyboard at once, and closing it hands the keyboard back to the window it came from.
+- **The floating sidebar's buttons sit inside it on Windows and Linux.** The sidebar, back and forward buttons and Check for mail no longer poke past the panel's top edge.
 
 ## [0.1.60] - 2026-12-13
 

@@ -437,6 +437,9 @@ pub struct MailViews {
     /// Hidden emails not made yet, waiting for an open one to load (`sync`).
     deferred: bool,
     pub peek: Peek,
+    /// Where the app's notices sit over the emails (design points), cut out of every open
+    /// one (`set_notches`).
+    notches: Vec<(f32, f32, f32, f32)>,
 }
 
 impl Drop for Slot {
@@ -490,9 +493,16 @@ impl MailViews {
                 kept: None,
                 deferred: false,
                 peek: Peek::default(),
+                notches: Vec::new(),
             },
             events,
         )
+    }
+
+    /// The app's notices drawn in the window over the emails, in design points, cut out of
+    /// the open ones at the next `sync` (`menus::NOTICES_IN_WINDOW`).
+    pub fn set_notches(&mut self, notches: Vec<(f32, f32, f32, f32)>) {
+        self.notches = notches;
     }
 
     /// Makes the views match `wanted`: new ones are made and loaded; the others are
@@ -663,6 +673,13 @@ impl MailViews {
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
+                let zoom = crate::ui::zoom();
+                let notches: Vec<_> = self
+                    .notches
+                    .iter()
+                    .map(|&(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
+                    .collect();
+                slot.view.set_notches(&notches);
                 // One that never answered stays out of the way of the reader's offer to try
                 // again; a late answer still gives it its height, and it shows then.
                 slot.view.set_visible(shown && !slot.failed());

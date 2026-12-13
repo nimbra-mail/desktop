@@ -1426,8 +1426,19 @@ impl Nimbra {
             self.editor_theme = None;
             self.editor_keys = false;
         }
+        // The window it came from takes the keyboard back, so its keys work without a
+        // click: the main window if that one has closed meanwhile.
+        let home = self
+            .compose_home
+            .take()
+            .filter(|home| cx.windows().contains(home))
+            .or_else(|| crate::MAIN_WINDOW.with(|main| main.get()));
         cx.defer(move |cx| {
             host.update(cx, |_, window, _| window.remove_window()).ok();
+            if let Some(home) = home {
+                home.update(cx, |_, window, _| window.activate_window())
+                    .ok();
+            }
         });
     }
 
@@ -4661,6 +4672,16 @@ impl Nimbra {
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
+                // The notices the main window draws over it (window points), cut out of it.
+                let zoom = crate::ui::zoom();
+                let notches: Vec<_> = if self.desk_at.is_none() {
+                    self.inline_notices(viewport)
+                        .into_iter()
+                        .map(|((x, y, w, h), _)| (x * zoom, y * zoom, w * zoom, h * zoom))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 let tool = |id: usize,
                             name: &'static str,
                             label: &'static str,
@@ -4818,6 +4839,7 @@ impl Nimbra {
                                             f32::from(bounds.size.width) - 2. * inset,
                                             (bottom - top).max(1.),
                                         );
+                                        editor.set_notches(&notches);
                                     }
                                 },
                                 |_, _, _, _| {},
@@ -5472,8 +5494,12 @@ impl Render for ComposeWindow {
         let owner = self.owner.clone();
         let content = owner.update(cx, |n, cx| n.hosted_compose(window, cx));
         let t = owner.read(cx).theme();
-        if content.is_some() {
+        if content.is_some() && !self.shown {
             self.shown = true;
+            // Drawn with its composer at last: it has the keyboard, so typing goes on here.
+            // The window was made active as it opened, but a desktop whose focus follows
+            // the mouse (Hyprland's default) gave it back to the window clicked in.
+            window.defer(cx, |window, _| window.activate_window());
         }
         if content.is_none() && self.shown {
             // Sent, closed or discarded: the window goes with it.

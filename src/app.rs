@@ -994,7 +994,7 @@ pub struct Nimbra {
     save_to: crate::saving::SaveTo,
     /// The message window at the bottom (floats above the email, which is a native view)
     /// and the message it shows.
-    notice_window: Option<gpui::WindowHandle<NoticeToast>>,
+    notice_window: Option<menus::Floating<NoticeToast>>,
     /// A newer Nimbra, downloaded and checked, waiting to replace this one (`update.rs`).
     update_ready: Option<String>,
     /// Linux: a newer Nimbra the system can install, once asked to (`update_linux.rs`).
@@ -1021,7 +1021,7 @@ pub struct Nimbra {
     /// How far the new version has got while it downloads and is checked (`update.rs`).
     update_progress: Option<crate::update::Progress>,
     /// The window showing `update_progress`, and where it was placed (`UpdatePlace`).
-    update_window: Option<gpui::WindowHandle<UpdatePill>>,
+    update_window: Option<menus::Floating<UpdatePill>>,
     update_window_for: Option<UpdatePlace>,
     /// What the last check found, for Settings › About.
     update_status: Option<SharedString>,
@@ -1249,7 +1249,7 @@ pub struct Nimbra {
     send_as_asked: HashMap<String, std::time::Instant>,
     /// The "Undo" pill shown after a thread is removed, in a window of its own so it
     /// floats above the email's web view; `undo_gen` restarts its timer.
-    undo_window: Option<gpui::WindowHandle<UndoToast>>,
+    undo_window: Option<menus::Floating<UndoToast>>,
     /// The pill in `undo_window` is a message's being sent: it turns into "Sent".
     undo_sending: bool,
     undo_gen: usize,
@@ -4187,7 +4187,8 @@ impl Nimbra {
         });
         let pushed = self
             .update_window
-            .and_then(|h| h.read(cx).ok().map(|pill| pill.progress.clone()));
+            .as_ref()
+            .and_then(|floating| floating.read(cx).map(|pill| pill.progress.clone()));
         if !menus::UpdatePlace::holds(self.update_window_for, placed) || shown != pushed {
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| this.sync_update_window(shown, placed, cx))
@@ -4730,8 +4731,14 @@ impl Nimbra {
                             }),
                         ),
                 ))
-                .child(self.window_controls(&t, place.x, cx))
-                .child(self.reload_control(&t, place.x, list_shown, cx))
+                .child(self.window_controls(&t, place.x, place.inset, cx))
+                .child(self.reload_control(
+                    &t,
+                    place.x,
+                    place.inset,
+                    list_shown,
+                    cx,
+                ))
             })
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(
@@ -4748,6 +4755,9 @@ impl Nimbra {
                 d.child(self.confirm_view(&t, cx))
             })
             .when(self.finder_open, |d| d.child(self.finder_view(&t, cx)))
+            // On Linux the notices at the bottom are drawn here, over everything else
+            // (`menus::NOTICES_IN_WINDOW`).
+            .children(self.inline_notice_views(viewport))
     }
 }
 
