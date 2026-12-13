@@ -210,8 +210,14 @@ app-contacts-count = { $n ->
 app-kept-through = Tallessa alkaen: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Täydennetään: { $count } ketju tähän mennessä
-       *[other] Täydennetään: { $count } ketjua tähän mennessä
+        [one] Täydennetään: { $count } keskustelu tähän mennessä
+       *[other] Täydennetään: { $count } keskustelua tähän mennessä
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Ladataan viestejä: { $count } keskustelu jäljellä
+       *[other] Ladataan viestejä: { $count } keskustelua jäljellä
     }
 
 ## Where saved attachments go.

@@ -366,6 +366,7 @@ settings-badge-counts = Numărul din insignă
 
 settings-mail-here = E-mailuri pe acest { -device }
 settings-keep-mail = Păstrează e-mailurile pe acest { -device } timp de
+settings-keep-mail-every = Pentru toate conturile. Un cont poate avea propria alegere pe pagina sa, în Conturi.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

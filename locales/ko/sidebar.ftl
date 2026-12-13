@@ -79,3 +79,12 @@ sidebar-accounts =
     { $n ->
        *[other] 계정 { $n }개
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = 메일 다운로드 중
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = 서버 없이도 열고 검색할 수 있도록 메일을 이 컴퓨터에 저장하는 중
+sidebar-downloaded = 메일 다운로드 완료

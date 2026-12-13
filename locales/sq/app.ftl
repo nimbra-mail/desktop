@@ -213,6 +213,12 @@ app-kept-filling = { $n ->
         [one] Po plotësohet: { $count } bisedë deri tani
        *[other] Po plotësohet: { $count } biseda deri tani
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Po shkarkohen mesazhet: mbetet { $count } bisedë
+       *[other] Po shkarkohen mesazhet: mbeten { $count } biseda
+    }
 
 ## Where saved attachments go.
 

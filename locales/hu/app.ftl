@@ -210,8 +210,14 @@ app-contacts-count = { $n ->
 app-kept-through = Tárolva eddig: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Feltöltés: eddig { $count } szál
-       *[other] Feltöltés: eddig { $count } szál
+        [one] Feltöltés: eddig { $count } beszélgetés
+       *[other] Feltöltés: eddig { $count } beszélgetés
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Üzenetek letöltése: { $count } beszélgetés van hátra
+       *[other] Üzenetek letöltése: { $count } beszélgetés van hátra
     }
 
 ## Where saved attachments go.

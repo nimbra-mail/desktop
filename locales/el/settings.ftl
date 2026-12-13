@@ -361,6 +361,7 @@ settings-badge-counts = Πλήθος στο σήμα
 
 settings-mail-here = Μηνύματα σε αυτόν τον { -device }
 settings-keep-mail = Διατήρηση μηνυμάτων σε αυτόν τον { -device } για
+settings-keep-mail-every = Για όλους τους λογαριασμούς. Ένας λογαριασμός μπορεί να έχει τη δική του επιλογή στη σελίδα του, στους Λογαριασμούς.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

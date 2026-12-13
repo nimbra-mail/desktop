@@ -14,6 +14,7 @@ mod arrival;
 mod autohide;
 mod blur;
 mod checking;
+mod codes;
 mod composer_place;
 mod data;
 mod drag_scroll;
@@ -29,6 +30,7 @@ mod help;
 mod input;
 mod inspiration;
 mod integration;
+mod invite;
 mod keyboard;
 mod list_look;
 mod listing;
@@ -125,6 +127,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "send",
     "draft",
     "done",
+    "circle-check",
     "copy",
     "x",
     "detach",
@@ -149,6 +152,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "bell",
     "users",
     "calendar",
+    "map-pin",
+    "phone",
     "news",
     "zap",
     "file",

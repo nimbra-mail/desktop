@@ -218,10 +218,18 @@ app-contacts-count = { $n ->
 app-kept-through = Збережено пошту з: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Заповнення: поки { $count } ланцюжок
-        [few] Заповнення: поки { $count } ланцюжки
-        [many] Заповнення: поки { $count } ланцюжків
-       *[other] Заповнення: поки { $count } ланцюжка
+        [one] Заповнення: поки { $count } розмова
+        [few] Заповнення: поки { $count } розмови
+        [many] Заповнення: поки { $count } розмов
+       *[other] Заповнення: поки { $count } розмови
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Завантаження листів: залишилася { $count } розмова
+        [few] Завантаження листів: залишилося { $count } розмови
+        [many] Завантаження листів: залишилося { $count } розмов
+       *[other] Завантаження листів: залишилося { $count } розмови
     }
 
 ## Where saved attachments go.

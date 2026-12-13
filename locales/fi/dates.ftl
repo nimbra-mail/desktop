@@ -19,6 +19,7 @@ date-format-full-weekday = %A
 date-format-day-month = %-d.%-m.
 date-format-day-month-year = %-d.%-m.%Y
 date-format-full-weekday-day-month = %A %-d.%-m.
+date-format-short-month = %b
 date-format-month = %B
 date-format-weekday-time = %a %H.%M
 date-format-weekday-day-time = %a %-d.%-m. klo %H.%M

@@ -240,10 +240,18 @@ app-contacts-count = { $n ->
 app-kept-through = Uloženo až do: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Doplňování: zatím { $count } vlákno
-        [few] Doplňování: zatím { $count } vlákna
-        [many] Doplňování: zatím { $count } vlákna
-       *[other] Doplňování: zatím { $count } vláken
+        [one] Doplňování: zatím { $count } konverzace
+        [few] Doplňování: zatím { $count } konverzace
+        [many] Doplňování: zatím { $count } konverzace
+       *[other] Doplňování: zatím { $count } konverzací
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Stahování zpráv: zbývá { $count } konverzace
+        [few] Stahování zpráv: zbývají { $count } konverzace
+        [many] Stahování zpráv: zbývá { $count } konverzace
+       *[other] Stahování zpráv: zbývá { $count } konverzací
     }
 
 ## Where saved attachments go.

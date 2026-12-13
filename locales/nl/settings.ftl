@@ -361,6 +361,7 @@ settings-badge-counts = Aantal in badge
 
 settings-mail-here = E-mail op deze { -device }
 settings-keep-mail = Bewaar e-mail op deze { -device } voor
+settings-keep-mail-every = Voor alle accounts. Een account kan een eigen keuze hebben op zijn pagina onder Accounts.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

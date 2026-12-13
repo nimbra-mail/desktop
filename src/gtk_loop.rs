@@ -301,6 +301,49 @@ impl HasWindowHandle for Parent {
     }
 }
 
+/// Where a web view's X window is made: off the app's window, one pixel square. wry makes
+/// it at its default bounds, (0, 0) and 200 by 200 points, and maps it for a moment while
+/// it is built (`show_all`, then hidden): that was a frame of see-through square over the
+/// app's top-left corner (the window's pixels are 0 there, in GPUI's ARGB visual), with the
+/// desktop showing. `set_bounds` puts the view in place before it is first shown.
+pub fn out_of_sight() -> wry::Rect {
+    wry::Rect {
+        position: wry::dpi::PhysicalPosition::new(-10_000, -10_000).into(),
+        size: wry::dpi::PhysicalSize::new(1u32, 1u32).into(),
+    }
+}
+
+/// Runs `script` in `webview`'s page each time X has put its window on screen or resized
+/// it. A page drawn just before that (the app moves and shows the view, then the X server
+/// maps it, later under XWayland) is lost, and WebKit draws only what changes next: the
+/// rest stays black. `script` makes the page draw all of itself again.
+pub fn on_mapped(webview: &webkit2gtk::WebView, script: &'static str) {
+    use gtk::prelude::*;
+    use webkit2gtk::WebViewExt as _;
+    let Some(toplevel) = webview.toplevel() else {
+        return;
+    };
+    // GDK reports a foreign window's map and size only when asked to.
+    if let Some(window) = WidgetExt::window(&toplevel) {
+        window.set_events(window.events() | gtk::gdk::EventMask::STRUCTURE_MASK);
+    }
+    let repaint = move |webview: &webkit2gtk::WebView| {
+        webview.run_javascript(script, None::<&gtk::gio::Cancellable>, |_| {});
+        webview.queue_draw();
+        wake();
+    };
+    let page = webview.clone();
+    toplevel.connect_map_event(move |_, _| {
+        repaint(&page);
+        gtk::glib::Propagation::Proceed
+    });
+    let page = webview.clone();
+    toplevel.connect_configure_event(move |_, _| {
+        repaint(&page);
+        false
+    });
+}
+
 /// The page's zoom for a web view to draw at `zoom` (1 is as made): WebKit already draws at
 /// GTK's integer `gtk_scale`, and GPUI's window at `gpui_scale` (from Xft.dpi, which may be
 /// 1.5), so the rest is the page's zoom.
@@ -330,10 +373,39 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
     keep_contents(&window);
 }
 
+/// Moves the window GTK holds `webview` in to `x`, `y` (X11 pixels in its parent) now,
+/// with X, and sends it at once. `GtkWindow::move_` (wry's `set_bounds`) only asks: GTK
+/// moves the window at its next layout, a round of its loop later, by when the app has
+/// drawn what is around the view in its new place. Dragged, the composer's body trailed
+/// behind its card.
+pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
+    use gtk::prelude::*;
+    let Some(xid) = webview
+        .toplevel()
+        .and_then(|toplevel| WidgetExt::window(&toplevel))
+        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return;
+    };
+    ignoring_x_errors(|| {
+        with_xlib(|xlib, display| {
+            // SAFETY: GDK's display and a window of it, alive while GTK is.
+            unsafe {
+                (xlib.XMoveWindow)(display, xid, x, y);
+                (xlib.XFlush)(display);
+            }
+        })
+    });
+}
+
 /// No background for the view's X window: wry makes it black, so X wiped what a resize
 /// uncovered to black, and GDK doesn't repaint a foreign window when X says so. The page
 /// then showed black but for what it drew next, such as the line being typed in a
 /// composer.
+///
+/// A view whose page is one colour (the composer's) is given that colour instead
+/// (`backdrop`), which shows nothing amiss before WebKit draws.
 fn keep_contents(window: &gtk::Window) {
     use gtk::prelude::*;
     let Some(xid) = WidgetExt::window(window)
@@ -349,6 +421,54 @@ fn keep_contents(window: &gtk::Window) {
             (xlib.XSetWindowBackgroundPixmap)(display, xid, 0);
             (xlib.XFlush)(display);
         }
+    });
+}
+
+/// Fills what X uncovers in `webview`'s windows with `rgb` (0xRRGGBB, the page's own
+/// colour) at once, and keeps what is drawn where it is as they grow. Growing the composer
+/// (Full screen, a larger window) uncovered black, then the window's see-through pixels,
+/// for some frames until WebKit had drawn the new part. Again after each `fit`, which
+/// clears the background.
+pub fn backdrop(webview: &webkit2gtk::WebView, rgb: u32) {
+    use gtk::prelude::*;
+    use x11_dl::xlib::{CWBackPixel, CWBitGravity, NorthWestGravity, XSetWindowAttributes};
+    let xid = |window: gtk::gdk::Window| {
+        window
+            .has_native()
+            .then(|| window.downcast::<gdkx11::X11Window>().ok())
+            .flatten()
+            .map(|window| window.xid())
+    };
+    // The window GTK holds the view in (wry's), and the view's own, if it has one.
+    let outer = webview
+        .toplevel()
+        .and_then(|toplevel| WidgetExt::window(&toplevel))
+        .and_then(xid);
+    let inner = WidgetExt::window(webview).and_then(xid);
+    let mut windows = [outer, inner];
+    if windows[0] == windows[1] {
+        windows[1] = None;
+    }
+    // Opaque: in GPUI's ARGB visual, the top byte is alpha.
+    let pixel = 0xff00_0000 | c_ulong::from(rgb & 0x00ff_ffff);
+    with_xlib(|xlib, display| {
+        for xid in windows.into_iter().flatten() {
+            // SAFETY: GDK's display and its windows, alive while GTK is; the attributes are
+            // only read for the fields the mask names.
+            unsafe {
+                let mut attributes: XSetWindowAttributes = std::mem::zeroed();
+                attributes.background_pixel = pixel;
+                attributes.bit_gravity = NorthWestGravity;
+                (xlib.XChangeWindowAttributes)(
+                    display,
+                    xid,
+                    CWBackPixel | CWBitGravity,
+                    &mut attributes,
+                );
+            }
+        }
+        // SAFETY: as above.
+        unsafe { (xlib.XFlush)(display) };
     });
 }
 
@@ -437,12 +557,132 @@ fn send_focus_change(toplevel: &gtk::Widget, window: &gtk::gdk::Window, gained: 
 /// web view: never take it from another app.
 pub fn focus_window(parent: c_ulong, webview: &webkit2gtk::WebView) {
     use gtk::prelude::*;
-    set_input_focus(parent);
+    // Only from inside the view: asking for the window otherwise makes it the active one
+    // again (XWayland's window manager takes it as the app asking), which took the keyboard
+    // back from a composer just moved to a window of its own.
+    if keyboard_within(webview) {
+        set_input_focus(parent);
+    }
     if let Some(toplevel) = webview.toplevel()
         && let Some(window) = WidgetExt::window(&toplevel)
     {
         send_focus_change(&toplevel, &window, false);
     }
+}
+
+/// Gives the keyboard to GPUI's window `window` itself when it becomes the active window.
+/// X11 keeps it in the web view last clicked (an email): coming back to the window, as when
+/// a composer's own window closes, keys went to the email and none of the app's shortcuts
+/// worked. GTK is told the views lost it when X moves it (`FocusOut`).
+pub fn keyboard_to_window(window: &gpui::Window) {
+    let Some(parent) = Parent::of(window) else {
+        return;
+    };
+    let parent = parent.id();
+    // A window may go between the calls: X's error for it is not the app's end.
+    let inside = ignoring_x_errors(|| {
+        focus_now().is_some_and(|focus| focus != parent && descends(focus, parent))
+    });
+    if inside {
+        set_input_focus(parent);
+    }
+}
+
+/// Where X11 has the pointer, from `window`'s top-left in its points, and whether it is
+/// over one of the window's own children (a web view): GPUI hears nothing of the pointer
+/// there, and stops at the last place it saw it inside. Under XWayland a pointer that has
+/// left every X window keeps its last place too (`autohide`). `None` before GTK runs.
+pub fn pointer_in(window: &gpui::Window) -> Option<(f32, f32, bool)> {
+    let parent = Parent::of(window)?.id();
+    let scale = window.scale_factor().max(0.01);
+    ignoring_x_errors(|| {
+        with_xlib(|xlib, display| {
+            let (mut root, mut child) = (0, 0);
+            let (mut root_x, mut root_y, mut x, mut y) = (0, 0, 0, 0);
+            let mut mask = 0;
+            // SAFETY: GDK's live display and the app's own window; the call fills in
+            // the locals.
+            let same_screen = unsafe {
+                (xlib.XQueryPointer)(
+                    display,
+                    parent,
+                    &mut root,
+                    &mut child,
+                    &mut root_x,
+                    &mut root_y,
+                    &mut x,
+                    &mut y,
+                    &mut mask,
+                )
+            };
+            (same_screen != 0).then(|| (x as f32 / scale, y as f32 / scale, child != 0))
+        })
+        .flatten()
+    })
+}
+
+/// The window X11 has the keyboard in, if one.
+fn focus_now() -> Option<c_ulong> {
+    with_xlib(|xlib, display| {
+        let (mut focus, mut revert) = (0, 0);
+        // SAFETY: GDK's live display; the call fills in the two locals.
+        unsafe { (xlib.XGetInputFocus)(display, &mut focus, &mut revert) };
+        focus
+    })
+    .filter(|&focus| focus > 1) // None and PointerRoot
+}
+
+/// Whether X11's keyboard is in `webview`'s windows (the GTK window around it, its own).
+fn keyboard_within(webview: &webkit2gtk::WebView) -> bool {
+    use gtk::prelude::*;
+    let Some(outer) = webview
+        .toplevel()
+        .and_then(|toplevel| WidgetExt::window(&toplevel))
+        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return false;
+    };
+    // As in `keyboard_to_window`.
+    ignoring_x_errors(|| focus_now().is_some_and(|focus| focus == outer || descends(focus, outer)))
+}
+
+/// Whether X11's window `window` is inside `ancestor`, however deep.
+fn descends(window: c_ulong, ancestor: c_ulong) -> bool {
+    with_xlib(|xlib, display| {
+        let mut at = window;
+        // Windows nest a few deep here; the bound only guards against a loop.
+        for _ in 0..16 {
+            let (mut root, mut parent) = (0, 0);
+            let mut children = std::ptr::null_mut();
+            let mut count = 0;
+            // SAFETY: GDK's live display; the call fills in the locals, and the list of
+            // children it allocates is freed at once.
+            let found = unsafe {
+                let found = (xlib.XQueryTree)(
+                    display,
+                    at,
+                    &mut root,
+                    &mut parent,
+                    &mut children,
+                    &mut count,
+                );
+                if !children.is_null() {
+                    (xlib.XFree)(children.cast());
+                }
+                found
+            };
+            if found == 0 || parent == 0 || parent == root {
+                return false;
+            }
+            if parent == ancestor {
+                return true;
+            }
+            at = parent;
+        }
+        false
+    })
+    .unwrap_or(false)
 }
 
 /// Runs `f` with X errors it causes ignored, rather than ending the app as GDK does with

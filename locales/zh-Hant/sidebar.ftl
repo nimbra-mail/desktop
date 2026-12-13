@@ -79,3 +79,12 @@ sidebar-accounts =
     { $n ->
        *[other] { $n } 個帳號
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = 正在下載郵件
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = 正在將郵件儲存到這部電腦，不需伺服器也能開啟和搜尋
+sidebar-downloaded = 郵件已下載

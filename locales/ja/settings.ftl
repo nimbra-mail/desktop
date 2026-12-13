@@ -356,6 +356,7 @@ settings-badge-counts = バッジの数
 
 settings-mail-here = この{ -device }上のメール
 settings-keep-mail = この{ -device }にメールを保存する期間
+settings-keep-mail-every = すべてのアカウントに適用されます。アカウントごとの設定は「アカウント」の各ページで選べます。
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

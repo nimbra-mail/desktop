@@ -81,3 +81,12 @@ sidebar-accounts =
         [few] { $n } conturi
        *[other] { $n } de conturi
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = Se descarcă e-mailurile
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = E-mailurile se salvează pe acest computer, ca să poată fi deschise și căutate fără server
+sidebar-downloaded = E-mailuri descărcate

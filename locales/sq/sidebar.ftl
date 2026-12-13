@@ -80,3 +80,12 @@ sidebar-accounts =
         [one] { $n } llogari
        *[other] { $n } llogari
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = Po shkarkohet posta
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = Posta po ruhet në këtë kompjuter, që të hapet dhe të kërkohet pa serverin
+sidebar-downloaded = Posta u shkarkua

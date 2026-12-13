@@ -525,6 +525,29 @@ pub fn bar_fill(t: &Theme) -> gpui::Background {
     }
 }
 
+/// A progress bar `height` tall, its fill moving smoothly from `from` to `to` (each done of
+/// all; `id` names the bar), not jumping.
+pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height: f32) -> Div {
+    let (from, to) = (from.clamp(0., 1.), to.clamp(0., 1.));
+    div()
+        .w_full()
+        .h(dp(height))
+        .rounded_full()
+        .bg(t.hover)
+        .child(
+            div()
+                .h_full()
+                .rounded_full()
+                .bg(bar_fill(t))
+                .with_animation(
+                    gpui::ElementId::NamedInteger(id.into(), u64::from(to.to_bits())),
+                    gpui::Animation::new(std::time::Duration::from_millis(1200))
+                        .with_easing(gpui::ease_in_out),
+                    move |fill, delta| fill.w(gpui::relative(from + (to - from) * delta)),
+                ),
+        )
+}
+
 /// Each primary button's glow, by key: whether the pointer is on it, and the fade toward
 /// that (from `from`, since `since`).
 #[derive(Clone, Copy, Default)]

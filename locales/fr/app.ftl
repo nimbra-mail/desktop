@@ -213,6 +213,12 @@ app-kept-filling = { $n ->
         [one] Remplissage : { $count } conversation pour l’instant
        *[other] Remplissage : { $count } conversations pour l’instant
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Téléchargement des messages : { $count } conversation restante
+       *[other] Téléchargement des messages : { $count } conversations restantes
+    }
 
 ## Where saved attachments go.
 

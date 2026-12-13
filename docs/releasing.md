@@ -150,7 +150,8 @@ until the checks pass and the notes are written (the version in `Cargo.toml` is 
    - **attests** the disk images (`actions/attest-build-provenance`): a signed record, kept by GitHub, of the
      workflow, the commit and the tag each was built from;
    - **publishes** the GitHub Release `v<version>` with `Nimbra-<version>.dmg`, a copy named `Nimbra.dmg`,
-     `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg` and `latest-intel.json`, and `SHA256SUMS.txt`, with
+     `latest.json`, the Intel Macs' `Nimbra-Intel-<version>.dmg`, a copy named `Nimbra-Intel.dmg` and
+     `latest-intel.json`, and `SHA256SUMS.txt`, with
      the changelog section as its notes.
 
    The Windows and Linux workflows build at the same time, then wait for that release (up to four hours, in a job
@@ -310,7 +311,7 @@ The draft from commits is a starting point. Rewrite its lines the way you'd tell
 
 ## Downloads
 
-Every release has `Nimbra.dmg`. For a link that always gets the newest version, alphas and
+Every release has `Nimbra.dmg`, and `Nimbra-Intel.dmg` for Intel Macs. For a link that always gets the newest version, alphas and
 betas included, use the website's:
 
 ```
@@ -318,8 +319,8 @@ https://nimbra.me/download
 ```
 
 It redirects to the newest release's DMG, found the same way as the update feed. GitHub's
-`/releases/latest/download/Nimbra.dmg` skips pre-releases, so it only works once there is a
-stable release.
+`/releases/latest/download/Nimbra.dmg` (and `Nimbra-Intel.dmg`) skips pre-releases, so it only
+works once there is a stable release.
 
 ## When something goes wrong
 

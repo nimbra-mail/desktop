@@ -18,7 +18,8 @@ impl ComposerPlace {
     /// than `min`.
     pub fn card_in(&self, viewport: (f32, f32), min: (f32, f32)) -> Option<(f32, f32, f32, f32)> {
         let (x, y, w, h) = self.card?;
-        let fit = |length: f32, room: f32, min: f32| length.min(room).max(min);
+        // Never larger than the window, even one smaller than the least size.
+        let fit = |length: f32, room: f32, min: f32| length.min(room).max(min.min(room));
         let (w, h) = (fit(w, viewport.0, min.0), fit(h, viewport.1, min.1));
         let x = x.min(viewport.0 - w).max(0.);
         let y = y.min(viewport.1 - h).max(0.);
@@ -84,10 +85,11 @@ mod tests {
             place.card_in((1000., 500.), (460., 320.)),
             Some((300., 0., 700., 500.))
         );
-        // Smaller than the card's least size: the least size, at the top left.
+        // Smaller than the card's least size (a tiled window on Linux): the whole window,
+        // never past its edges.
         assert_eq!(
             place.card_in((400., 300.), (460., 320.)),
-            Some((0., 0., 460., 320.))
+            Some((0., 0., 400., 300.))
         );
     }
 }

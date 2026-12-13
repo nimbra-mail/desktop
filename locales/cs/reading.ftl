@@ -71,12 +71,19 @@ reading-copied = Zkopírováno
 reading-copy-all = Kopírovat vše
 reading-copy-address = Kopírovat adresu
 reading-copy-date = Kopírovat datum
+reading-code = Ověřovací kód
+reading-copy-code = Kopírovat kód
 
 ## Attachments
 
 reading-quick-look = Rychlý náhled
 reading-show-in-folder = Zobrazit ve složce
 reading-add-to-calendar = Přidat do kalendáře
+reading-event-all-day = Celý den
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Zrušeno
+reading-event-join = Připojit se
+reading-event-copy-phone = Kopírovat číslo
 reading-saved = Uloženo
 reading-save-ask = Uložit…
 # { $folder } is a folder's name, such as Downloads.

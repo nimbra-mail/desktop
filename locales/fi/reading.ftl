@@ -66,12 +66,19 @@ reading-copied = Kopioitu
 reading-copy-all = Kopioi kaikki
 reading-copy-address = Kopioi osoite
 reading-copy-date = Kopioi päivämäärä
+reading-code = Vahvistuskoodi
+reading-copy-code = Kopioi koodi
 
 ## Attachments
 
 reading-quick-look = Pikakatselu
 reading-show-in-folder = Näytä kansiossa
 reading-add-to-calendar = Lisää kalenteriin
+reading-event-all-day = Koko päivä
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Peruttu
+reading-event-join = Liity
+reading-event-copy-phone = Kopioi numero
 reading-saved = Tallennettu
 reading-save-ask = Tallenna…
 # { $folder } is a folder's name, such as Downloads.

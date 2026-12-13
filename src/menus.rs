@@ -11,6 +11,8 @@ pub(super) enum MoreAction {
     ToggleImages,
     /// Mark as read or unread, whichever the thread is not (`toggle_unread`).
     ToggleRead,
+    /// The Snooze menu with "Only if nobody replies" on (`open_remind_menu`).
+    Remind,
     /// The whole conversation (a single message with its full headers).
     Print,
     PrintMessage,
@@ -105,6 +107,105 @@ pub(super) enum SignatureChoice {
 }
 
 pub(super) const MENU_WIDTH: f32 = 220.;
+
+/// The notices at the bottom of the main window (Undo, a message, an update's progress) are
+/// drawn in the main window itself on Linux, and in a pop-up window of their own elsewhere.
+/// A Linux compositor blurs and dims what is behind a window across all of its rectangle
+/// (Hyprland by default, picom often), and an X11 window cannot opt out: a pop-up's
+/// see-through round corners showed as dark squares. In the main window they are drawn over
+/// the app like the floating sidebar, and the emails, native views above the app, leave a
+/// hole for them (`Nimbra::notice_holes`).
+pub(super) const NOTICES_IN_WINDOW: bool = !POPUP_OWN_SHADOW;
+
+/// A notice at the bottom of the main window: in a pop-up window of its own, or drawn in the
+/// main window (`NOTICES_IN_WINDOW`).
+pub(super) enum Floating<V: 'static> {
+    Window(gpui::WindowHandle<V>),
+    /// Drawn `size` (design points) at the bottom centre of the window's mail area, `above`
+    /// its bottom edge (`Nimbra::inline_notices`).
+    Inline {
+        view: gpui::Entity<V>,
+        size: (f32, f32),
+        above: f32,
+    },
+}
+
+impl<V: 'static + Render> Floating<V> {
+    /// Changes the notice, wherever it is; `None` once its window has gone.
+    pub(super) fn update<R>(
+        &self,
+        cx: &mut App,
+        change: impl FnOnce(&mut V, &mut Context<V>) -> R,
+    ) -> Option<R> {
+        match self {
+            Floating::Window(handle) => handle.update(cx, |view, _, cx| change(view, cx)).ok(),
+            Floating::Inline { view, .. } => Some(view.update(cx, change)),
+        }
+    }
+
+    pub(super) fn read<'a>(&self, cx: &'a App) -> Option<&'a V> {
+        match self {
+            Floating::Window(handle) => handle.read(cx).ok(),
+            Floating::Inline { view, .. } => Some(view.read(cx)),
+        }
+    }
+
+    /// Puts it away: a window fades out first (`remove_popup`); one drawn in the main window
+    /// goes with the next frame.
+    pub(super) fn remove(self, cx: &mut App) {
+        if let Floating::Window(handle) = self {
+            remove_popup(handle, cx);
+        }
+    }
+
+    /// Where it is drawn in the main window, in design points (`viewport` the window's
+    /// size, `left` where the mail area starts): `None` for one in a window of its own.
+    pub(super) fn inline_bounds(&self, viewport: (f32, f32), left: f32) -> Option<Bounds4> {
+        let Floating::Inline { size, above, .. } = self else {
+            return None;
+        };
+        Some((
+            left + (viewport.0 - left - size.0) / 2.,
+            viewport.1 - above - size.1,
+            size.0,
+            size.1,
+        ))
+    }
+
+    /// The view drawn in the main window, if it is drawn there.
+    pub(super) fn inline_view(&self) -> Option<gpui::AnyView> {
+        match self {
+            Floating::Inline { view, .. } => Some(view.clone().into()),
+            Floating::Window(_) => None,
+        }
+    }
+}
+
+/// Left, top, width and height, in design points.
+pub(super) type Bounds4 = (f32, f32, f32, f32);
+
+/// Shows the view `build` makes as a notice of `size` (design points), `above` the bottom
+/// of the main window's mail area: in the main window on Linux (`NOTICES_IN_WINDOW`), else in
+/// a pop-up window at `bounds` (screen) on `display`, set up by `enter`.
+pub(super) fn open_notice<V: 'static + Render>(
+    cx: &mut App,
+    inline: Option<((f32, f32), f32)>,
+    bounds: gpui::Bounds<gpui::Pixels>,
+    display: Option<gpui::DisplayId>,
+    enter: impl FnOnce(&gpui::Window),
+    build: impl FnOnce(Option<&mut gpui::Window>, &mut App) -> gpui::Entity<V>,
+) -> Option<Floating<V>> {
+    if let Some((size, above)) = inline.filter(|_| NOTICES_IN_WINDOW) {
+        let view = build(None, cx);
+        return Some(Floating::Inline { view, size, above });
+    }
+    crate::popup::open(cx, bounds, display, false, false, |window, cx| {
+        enter(window);
+        build(Some(window), cx)
+    })
+    .ok()
+    .map(Floating::Window)
+}
 
 /// Closes one of the small pop-up windows (a menu, the Undo or notice pill), once it has
 /// faded out.
@@ -524,6 +625,8 @@ pub(super) fn account_list(
 
 /// A toolbar menu, shown in a small window of its own (see `Nimbra::toggle_menu`).
 pub(super) struct MenuPopup {
+    /// Drawn in the main window (`NOTICES_IN_WINDOW`), not in a window of its own.
+    pub(super) inline: bool,
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
@@ -1146,7 +1249,19 @@ impl MenuPopup {
                 owner.menu_dismissed = Some((menu, std::time::Instant::now()));
             })
             .ok();
-        window.remove_window();
+        self.close(window, cx);
+    }
+
+    /// Takes the menu off the screen: its window, or (drawn in the main window) its place
+    /// there. Never `remove_window` for one drawn in the main window: that is the app's.
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.inline {
+            self.owner
+                .update(cx, |owner, cx| owner.drop_inline_menu(cx))
+                .ok();
+        } else {
+            window.remove_window();
+        }
     }
 
     /// The rows the keyboard moves through, top to bottom, by item.
@@ -1192,7 +1307,7 @@ impl MenuPopup {
     /// Picks row `index`, as a click on it does.
     fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let menu = self.menu;
-        window.remove_window();
+        self.close(window, cx);
         self.owner
             .update(cx, |owner, cx| owner.menu_choice(menu, index, cx))
             .ok();
@@ -1571,6 +1686,9 @@ impl Nimbra {
         self.close_menu_window(cx);
         if just_dismissed {
             return;
+        }
+        if menu == Menu::More {
+            self.more_from = Some(window.window_handle());
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
@@ -2053,10 +2171,22 @@ impl Nimbra {
         let owner = cx.weak_entity();
         let dark = self.dark;
         let display_id = crate::popup::display_of(window, cx);
-        let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
+        // In the main window itself on Linux (`NOTICES_IN_WINDOW`): a pop-up window's round
+        // corners showed the desktop's blur behind them, and a scaled screen put it apart
+        // from what opened it.
+        let inline = NOTICES_IN_WINDOW;
+        let build = move |window: &mut Window, cx: &mut App| {
             cx.new(|cx| {
-                // Closes on any click outside it (`popup::close_on_outside_click`).
-                crate::popup::close_on_outside_click(window, cx, MENU_MARGIN, MenuPopup::dismiss);
+                // Closes on any click outside it (`popup::close_on_outside_click`); drawn in
+                // the main window, the window watches (`watch_inline_menu`).
+                if !inline {
+                    crate::popup::close_on_outside_click(
+                        window,
+                        cx,
+                        MENU_MARGIN,
+                        MenuPopup::dismiss,
+                    );
+                }
                 let picker = picking.map(|(tree, rest)| {
                     let t = Theme::of(dark);
                     let search = cx.new(|cx| {
@@ -2084,6 +2214,7 @@ impl Nimbra {
                     }
                 });
                 MenuPopup {
+                    inline,
                     picker,
                     owner,
                     menu,
@@ -2133,7 +2264,19 @@ impl Nimbra {
                     ),
                 }
             })
-        });
+        };
+        if inline {
+            let before = window.focused(cx);
+            let view = build(window, cx);
+            // The search over labels takes the keyboard: it goes back when the menu goes.
+            self.menu_focus_back =
+                before.filter(|before| window.focused(cx).as_ref() != Some(before));
+            self.menu_inline = Some((view.clone(), (left, top, width, height)));
+            self.watch_inline_menu(view, window, cx);
+            cx.notify();
+            return;
+        }
+        let opened = crate::popup::open(cx, bounds, display_id, true, true, build);
         match opened {
             Ok(handle) => self.menu_window = Some(handle),
             // No pop-up windows here: fall back to the menu drawn inside the pane.
@@ -2145,6 +2288,85 @@ impl Nimbra {
         if let Some(handle) = self.menu_window.take() {
             remove_popup(handle, cx);
         }
+        self.drop_inline_menu(cx);
+    }
+
+    /// A menu open, in a window of its own or drawn in the main one.
+    pub(super) fn menu_open(&self) -> bool {
+        self.menu_window.is_some() || self.menu_inline.is_some()
+    }
+
+    /// The menu drawn in the main window goes, and the keyboard back to where it was.
+    pub(super) fn drop_inline_menu(&mut self, cx: &mut Context<Self>) {
+        if self.menu_inline.take().is_some() {
+            if let Some(back) = self.menu_focus_back.take() {
+                self.pending_focus = Some(back);
+            }
+            cx.notify();
+        }
+    }
+
+    /// Closes the menu drawn in the main window on a press anywhere outside it, as a pop-up
+    /// window's does (`popup::close_on_outside_click`): also over an email or the editor,
+    /// native views whose clicks never reach the app.
+    fn watch_inline_menu(
+        &mut self,
+        view: gpui::Entity<MenuPopup>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn_in(window, async move |this, cx| {
+            let mut armed = false;
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(30))
+                    .await;
+                if !crate::blur::mouse_down() {
+                    armed = true;
+                }
+                let open = this.update_in(cx, |this, window, cx| {
+                    let Some((shown, (x, y, w, h))) = &this.menu_inline else {
+                        return false;
+                    };
+                    if shown != &view {
+                        return false;
+                    }
+                    let (x, y, w, h) = (*x, *y, *w, *h);
+                    if armed && pressed_outside(window, (x, y, w, h)) {
+                        let menu = view.read(cx).menu;
+                        this.menu_dismissed = Some((menu, std::time::Instant::now()));
+                        this.drop_inline_menu(cx);
+                        return false;
+                    }
+                    true
+                });
+                if !matches!(open, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// The menu drawn in the main window (`menu_inline`), over everything else.
+    pub(super) fn inline_menu_view(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let (view, (x, y, w, h)) = self.menu_inline.clone()?;
+        let menu = view.read(cx).menu;
+        Some(
+            div()
+                .absolute()
+                .left(dp(x))
+                .top(dp(y))
+                .w(dp(w))
+                .h(dp(h))
+                .occlude()
+                .on_mouse_down_out(cx.listener(move |this, _, _, cx| {
+                    this.menu_dismissed = Some((menu, std::time::Instant::now()));
+                    this.drop_inline_menu(cx);
+                }))
+                .child(view)
+                .into_any_element(),
+        )
     }
 
     /// The ⋯ menu's items, in order: what the toolbar leaves out.
@@ -2153,7 +2375,7 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let unread = self.targets().iter().all(|i| self.mails[*i].unread);
-            let mut items = vec![read_item(unread)];
+            let mut items = vec![read_item(unread), remind_item()];
             if !demo && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
@@ -2190,6 +2412,7 @@ impl Nimbra {
         ));
         // Forward's other way, which the toolbar has no room for (not a draft's).
         if !draft {
+            items.push(remind_item());
             items.push((
                 MoreAction::ForwardAsAttachment,
                 "forward",
@@ -2237,6 +2460,7 @@ impl Nimbra {
 
     fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
         self.menu_window = None;
+        self.drop_inline_menu(cx);
         self.menu = None;
         // Whatever a menu shows may have moved or gone while it was open (new mail, a label
         // made elsewhere): nothing here trusts a position from when it opened.
@@ -2325,6 +2549,7 @@ impl Nimbra {
                 Some(MoreAction::ToggleOriginal) => self.toggle_original(cx),
                 Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
                 Some(MoreAction::ToggleRead) => self.toggle_unread(cx),
+                Some(MoreAction::Remind) => self.open_remind_menu(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
                 }
@@ -2530,9 +2755,11 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
-        // Keyboard focus stays in the main window, so ⌘Z still reaches it.
-        let opened = crate::popup::open(
+        // Keyboard focus stays in the main window, so ⌘Z still reaches it. Over a message
+        // window it is a pop-up still: only the main window draws notices itself.
+        let opened = open_notice(
             cx,
+            over.is_none().then_some((size, 24. + lift)),
             gpui::Bounds::new(
                 origin,
                 gpui::size(
@@ -2541,26 +2768,29 @@ impl Nimbra {
                 ),
             ),
             display,
-            false,
-            false,
-            |window, cx| {
-                // Comes in smoothly, and stays with its window.
+            // Comes in smoothly, and stays with its window.
+            |window| {
                 if over.is_some() {
                     crate::popup::enter_over_key(window);
                 } else {
                     crate::popup::enter(window, true);
                 }
+            },
+            |window, cx| {
                 cx.new(|cx| {
-                    // It goes away by itself too, so it can never be left behind.
-                    cx.spawn_in(window, async move |_, cx| {
-                        cx.background_executor().timer(shown).await;
-                        cx.update(|window, _| crate::popup::leave(window)).ok();
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_secs_f64(crate::popup::FADE))
-                            .await;
-                        cx.update(|window, _| window.remove_window()).ok();
-                    })
-                    .detach();
+                    // A window of its own goes away by itself too, so it can never be left
+                    // behind.
+                    if let Some(window) = window {
+                        cx.spawn_in(window, async move |_, cx| {
+                            cx.background_executor().timer(shown).await;
+                            cx.update(|window, _| crate::popup::leave(window)).ok();
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_secs_f64(crate::popup::FADE))
+                                .await;
+                            cx.update(|window, _| window.remove_window()).ok();
+                        })
+                        .detach();
+                    }
                     UndoToast {
                         owner,
                         label,
@@ -2572,10 +2802,11 @@ impl Nimbra {
                 })
             },
         );
-        let Ok(handle) = opened else {
+        let Some(floating) = opened else {
             return;
         };
-        self.undo_window = Some(handle);
+        self.undo_window = Some(floating);
+        cx.notify();
         self.undo_sending = countdown.is_some();
         self.undo_gen += 1;
         let shown_gen = self.undo_gen;
@@ -2595,8 +2826,9 @@ impl Nimbra {
     /// (a native view that would cover anything drawn in the main window). It goes away by
     /// itself after a few seconds, longer for longer messages.
     pub(super) fn sync_notice_window(&mut self, toast: Option<Toast>, cx: &mut Context<Self>) {
-        if let Some(handle) = self.notice_window.take() {
-            remove_popup(handle, cx);
+        if let Some(floating) = self.notice_window.take() {
+            floating.remove(cx);
+            cx.notify();
         }
         // The time to read it counts only while it is on screen.
         self.notice_gen += 1;
@@ -2616,8 +2848,9 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
-        let opened = crate::popup::open(
+        let opened = open_notice(
             cx,
+            Some(((width, height), 24. + lift)),
             gpui::Bounds::new(
                 origin,
                 gpui::size(
@@ -2626,18 +2859,15 @@ impl Nimbra {
                 ),
             ),
             self.display,
-            false,
-            false,
-            |window, cx| {
-                // Comes in smoothly, and stays with the main window.
-                crate::popup::enter(window, true);
-                cx.new(|_| NoticeToast { owner, toast, dark })
-            },
+            // Comes in smoothly, and stays with the main window.
+            |window| crate::popup::enter(window, true),
+            |_, cx| cx.new(|_| NoticeToast { owner, toast, dark }),
         );
-        let Ok(handle) = opened else {
+        let Some(floating) = opened else {
             return;
         };
-        self.notice_window = Some(handle);
+        self.notice_window = Some(floating);
+        cx.notify();
         let shown = self.notice_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -2652,6 +2882,60 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// The notices drawn in the main window (`NOTICES_IN_WINDOW`), each with where it sits in
+    /// a window of `viewport` (design points): the bottom centre of the mail area, as their
+    /// windows are placed elsewhere (`popup_frame`).
+    pub(super) fn inline_notices(&self, viewport: (f32, f32)) -> Vec<(Bounds4, gpui::AnyView)> {
+        let left = if self.sidebar_open { self.side_w() } else { 0. };
+        let place = |floating: &dyn Fn(&Self) -> Option<(Bounds4, gpui::AnyView)>| floating(self);
+        [
+            place(&|this| {
+                let f = this.update_window.as_ref()?;
+                Some((f.inline_bounds(viewport, left)?, f.inline_view()?))
+            }),
+            place(&|this| {
+                let f = this.undo_window.as_ref()?;
+                Some((f.inline_bounds(viewport, left)?, f.inline_view()?))
+            }),
+            place(&|this| {
+                let f = this.notice_window.as_ref()?;
+                Some((f.inline_bounds(viewport, left)?, f.inline_view()?))
+            }),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// What the main window draws over the emails and the editor, native views that would
+    /// hide it, to be cut out of them (design points): its notices and its menu.
+    pub(super) fn notches(&self, viewport: (f32, f32)) -> Vec<Bounds4> {
+        self.inline_notices(viewport)
+            .into_iter()
+            .map(|(bounds, _)| bounds)
+            .chain(self.menu_inline.as_ref().map(|(_, bounds)| *bounds))
+            .collect()
+    }
+
+    /// Draws the notices of `inline_notices` over everything else in the main window.
+    pub(super) fn inline_notice_views(&self, viewport: (f32, f32)) -> Vec<gpui::AnyElement> {
+        self.inline_notices(viewport)
+            .into_iter()
+            .map(|((x, y, w, h), view)| {
+                div()
+                    .absolute()
+                    .left(dp(x))
+                    .top(dp(y))
+                    .w(dp(w))
+                    .h(dp(h))
+                    // Clicks on it are its own, not the list's or the email's under it.
+                    .occlude()
+                    .child(view)
+                    .into_any_element()
+            })
+            .collect()
     }
 
     /// The part of the main window (`frame`) the bottom popups centre in: the mail, right
@@ -2680,24 +2964,25 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let (Some(progress), Some(place)) = (progress, placed) else {
-            if let Some(handle) = self.update_window.take() {
-                remove_popup(handle, cx);
+            if let Some(floating) = self.update_window.take() {
+                floating.remove(cx);
+                cx.notify();
             }
             self.update_window_for = None;
             return;
         };
-        if let Some(handle) = self.update_window
+        if let Some(floating) = &self.update_window
             && UpdatePlace::holds(self.update_window_for, placed)
         {
-            let redrawn = handle.update(cx, |pill, _, cx| {
+            let redrawn = floating.update(cx, |pill, cx| {
                 pill.show(progress.clone(), cx);
             });
-            if redrawn.is_ok() {
+            if redrawn.is_some() {
                 return;
             }
         }
-        if let Some(handle) = self.update_window.take() {
-            remove_popup(handle, cx);
+        if let Some(floating) = self.update_window.take() {
+            floating.remove(cx);
         }
         let owner = cx.weak_entity();
         let UpdatePlace {
@@ -2710,8 +2995,9 @@ impl Nimbra {
             frame.origin.y + frame.size.height - to_screen(height + 24.) - to_screen(MENU_MARGIN),
         );
         // Keyboard focus stays in the main window.
-        let opened = crate::popup::open(
+        let opened = open_notice(
             cx,
+            Some(((width, height), 24.)),
             gpui::Bounds::new(
                 origin,
                 gpui::size(
@@ -2720,16 +3006,13 @@ impl Nimbra {
                 ),
             ),
             self.display,
-            false,
-            false,
-            |window, cx| {
-                // Comes in smoothly, and stays with the main window.
-                crate::popup::enter(window, true);
-                cx.new(|_| UpdatePill::new(owner, progress, dark))
-            },
+            // Comes in smoothly, and stays with the main window.
+            |window| crate::popup::enter(window, true),
+            |_, cx| cx.new(|_| UpdatePill::new(owner, progress, dark)),
         );
-        self.update_window = opened.ok();
-        self.update_window_for = self.update_window.and(placed);
+        self.update_window_for = opened.as_ref().and(placed);
+        self.update_window = opened;
+        cx.notify();
     }
 
     /// How far the pop-ups at the bottom of the window (Undo, notices) move up to clear an
@@ -2745,8 +3028,9 @@ impl Nimbra {
 
     pub(super) fn close_undo(&mut self, cx: &mut Context<Self>) {
         self.undo_sending = false;
-        if let Some(handle) = self.undo_window.take() {
-            remove_popup(handle, cx);
+        if let Some(floating) = self.undo_window.take() {
+            floating.remove(cx);
+            cx.notify();
         }
     }
 
@@ -2756,15 +3040,15 @@ impl Nimbra {
         change: impl FnOnce(&mut UndoToast),
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(handle) = self.undo_window.filter(|_| self.undo_sending) else {
+        let Some(floating) = self.undo_window.as_ref().filter(|_| self.undo_sending) else {
             return false;
         };
-        handle
-            .update(cx, |toast, _, cx| {
+        floating
+            .update(cx, |toast, cx| {
                 change(toast);
                 cx.notify();
             })
-            .is_ok()
+            .is_some()
     }
 
     /// The message went: its pill says "Sent" in place of a notice of its own, then goes
@@ -2888,6 +3172,39 @@ impl Nimbra {
             }
         })
     }
+}
+
+/// A mouse button is down away from `menu` (design points in `window`), anywhere on the
+/// screen: over the app, over a native view in it, or past the window.
+fn pressed_outside(window: &Window, menu: Bounds4) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let Some((x, y, true)) = crate::gtk_loop::pointer() else {
+            return false;
+        };
+        let Some((left, top, _, _)) = crate::gtk_loop::frame(window) else {
+            return false;
+        };
+        // X11 pixels to design points.
+        let per_point = window.scale_factor() * crate::ui::zoom();
+        let (x, y) = ((x - left) as f32 / per_point, (y - top) as f32 / per_point);
+        let (mx, my, mw, mh) = menu;
+        !(mx..=mx + mw).contains(&x) || !(my..=my + mh).contains(&y)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (window, menu);
+        false
+    }
+}
+
+/// The ⋯ menu's way to Snooze's "Only if nobody replies", which opens the menu of times.
+fn remind_item() -> (MoreAction, &'static str, SharedString) {
+    (
+        MoreAction::Remind,
+        "bell",
+        t!("actions-menu-remind-if-no-reply"),
+    )
 }
 
 /// The ⋯ menu's read item: Mark as read for unread mail, else Mark as unread.

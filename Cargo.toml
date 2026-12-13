@@ -11,7 +11,7 @@ rust-version = "1.100"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.71" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.72" }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -31,6 +31,9 @@ gpui_platform = { version = "0.3.0", default-features = false, features = ["font
 # when they arrive (`pictures::on_white`), and an email's picture is read once, off the
 # main thread (`mail_views::picture`; TIFF on macOS).
 image = { version = "0.25", default-features = false, features = ["png", "tiff", "jpeg", "gif", "webp"] }
+# Already built for gpui: an invitation's time in its zone (`src/invite.rs`), from the
+# system's time zone database (bundled on Windows).
+jiff = "0.2"
 # GPUI's log, printed with NIMBRA_LOG set (`src/logging.rs`).
 log = "0.4"
 # Translations (`src/i18n.rs`): Fluent messages from `locales/<id>/*.ftl`, the system's
@@ -59,7 +62,7 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.71", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.72", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).

@@ -66,12 +66,19 @@ reading-copied = コピーしました
 reading-copy-all = すべてコピー
 reading-copy-address = アドレスをコピー
 reading-copy-date = 日付をコピー
+reading-code = 確認コード
+reading-copy-code = コードをコピー
 
 ## Attachments
 
 reading-quick-look = クイックルック
 reading-show-in-folder = フォルダで表示
 reading-add-to-calendar = カレンダーに追加
+reading-event-all-day = 終日
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = キャンセル済み
+reading-event-join = 参加
+reading-event-copy-phone = 番号をコピー
 reading-saved = 保存済み
 reading-save-ask = 保存…
 # { $folder } is a folder's name, such as Downloads.

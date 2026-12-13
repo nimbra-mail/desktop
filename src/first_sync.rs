@@ -139,10 +139,12 @@ impl Nimbra {
                         if this.first_sync.as_deref() != Some(account.as_str()) {
                             return false;
                         }
+                        // Its conversations are all listed: their messages come in the
+                        // background, as the sidebar shows (`downloading`).
                         let done = this
                             .fills
                             .get(&account)
-                            .is_some_and(|fill| fill.progress().done);
+                            .is_some_and(|fill| fill.progress().listed);
                         if done {
                             this.first_sync = None;
                             eprintln!("nimbra: the new account's first download is done");

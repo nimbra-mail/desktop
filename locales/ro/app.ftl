@@ -221,6 +221,13 @@ app-kept-filling = { $n ->
         [few] Se completează: { $count } conversații până acum
        *[other] Se completează: { $count } de conversații până acum
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Se descarcă mesajele: a mai rămas { $count } conversație
+        [few] Se descarcă mesajele: au mai rămas { $count } conversații
+       *[other] Se descarcă mesajele: au mai rămas { $count } de conversații
+    }
 
 ## Where saved attachments go.
 

@@ -550,7 +550,7 @@ impl Nimbra {
         }
         // An open menu is a window of its own, which takes the focus from this one.
         // So does dragging its edge: the pointer is past it while it widens.
-        let hold = self.menu_window.is_some() || self.sidebar_grab.is_some();
+        let hold = self.menu_open() || self.sidebar_grab.is_some();
         let right = FLOAT_INSET + self.side_w();
         let pointer = if self.sidebar_sliding() || self.window_covered() {
             None
@@ -581,6 +581,7 @@ impl Nimbra {
         &self,
         t: &Theme,
         x: f32,
+        inset: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
@@ -601,7 +602,7 @@ impl Nimbra {
             // the zoom: centred on their line (y = 25) and clear of them (84 from the
             // sidebar's edge). Elsewhere the window has no traffic lights: they start where
             // the sidebar's content does, 12 in, as reload ends 12 in on the other side.
-            .top(dp(25. / crate::ui::zoom() - 14.))
+            .top(dp(controls_top(inset)))
             .left(dp(x + if cfg!(target_os = "macos") {
                 84. / crate::ui::zoom()
             } else {
@@ -654,13 +655,14 @@ impl Nimbra {
         &self,
         t: &Theme,
         x: f32,
+        inset: f32,
         list_shown: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
         div()
             .absolute()
-            .top(dp(25. / crate::ui::zoom() - 14.))
+            .top(dp(controls_top(inset)))
             // The sidebar's content is 12 in from its right border (1).
             .left(dp(x + self.side_w() - 1. - 12. - 28.))
             .child(
@@ -1748,6 +1750,80 @@ impl Nimbra {
                             .child(action),
                     )
             });
+        // Mail coming down in the background (`downloading`): how far, and one click opens
+        // Settings › Privacy & Security, on the account's page when it is one account's. Not
+        // beside the card of a new account's first download.
+        // Once done it says so a moment, then folds away.
+        let downloading = match (self.downloading(), self.downloaded) {
+            (Some((fraction, only)), _) => Some((fraction.map(|f| self.bar(None, f)), only, false)),
+            // Done since the last tick too, so the note never blinks out before it says so.
+            (None, _) if self.downloaded.is_some() || self.fills_just_done() => {
+                Some((Some((1., 1.)), None, true))
+            }
+            (None, _) => None,
+        }
+        .filter(|_| self.first_sync.is_none())
+        .map(|(bar, only, done)| {
+            let hover = t.hover;
+            let note = div()
+                .id("downloading-mail")
+                .flex()
+                .flex_col()
+                .justify_center()
+                .gap(dp(5.))
+                .h(dp(DOWNLOADING_H))
+                .px(dp(10.))
+                .rounded(dp(10.))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .tooltip(tip(t.dark, t!("sidebar-downloading-tip"), ""))
+                // One account's: its page in Accounts; several: Privacy, for all of them.
+                .on_click(cx.listener(move |this, _, _, cx| match only.clone() {
+                    Some(account) => this.open_account_page(account, cx),
+                    None => this.open_settings_on(Some(settings_window::Tab::Privacy), None, cx),
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(dp(8.))
+                        .child(one_line(meta(
+                            if done {
+                                t!("sidebar-downloaded")
+                            } else {
+                                t!("sidebar-downloading")
+                            },
+                            t.text2,
+                        )))
+                        .child(if done {
+                            icon("circle-check", 13., t.violet).into_any_element()
+                        } else {
+                            div()
+                                .children(bar.map(|(_, to)| {
+                                    meta(
+                                        t!(
+                                            "sidebar-downloading-percent",
+                                            percent = (to * 100.) as u32
+                                        ),
+                                        t.text3,
+                                    )
+                                }))
+                                .into_any_element()
+                        }),
+                )
+                .child(match bar {
+                    Some(bar) => crate::ui::progress_bar(t, "downloading-bar", bar, 3.),
+                    None => div().w_full().h(dp(3.)).rounded_full().bg(t.hover),
+                });
+            let shown = div().pb(dp(6.)).child(note).into_any_element();
+            match self.downloaded {
+                Some(true) if done => {
+                    folding_row(shown, ("downloaded", 0), false, DOWNLOADING_H + 6.)
+                }
+                _ => shown,
+            }
+        });
         // The first run after an update: one click reads what is new, or the X dismisses it.
         let updated = self.just_updated.clone().map(|version| {
             let (hover, close_hover) = (t.selected, t.hover);
@@ -1846,6 +1922,7 @@ impl Nimbra {
             .border_color(t.border_strong)
             .children(update)
             .children(updated)
+            .children(downloading)
             // The whole row opens Settings: the profile, its name and the gear. Light and
             // dark live in Settings › Appearance (and ⌘⇧L), not here.
             .child({
@@ -2042,6 +2119,21 @@ pub(super) const NAV_RADIUS: f32 = 8.;
 
 /// Between the search field and the first row under it.
 pub(super) const SEARCH_GAP: f32 = 10.;
+
+/// The top of the sidebar's row of window controls (points), with the sidebar `inset` from
+/// the window's edges as it floats. On a Mac the row is centred on the traffic lights'
+/// line (y = 25), which keeps its place whatever the zoom and the float. Elsewhere there
+/// are no traffic lights, and it moves down with the floating panel: left where the
+/// docked sidebar has it, the buttons sat on the panel's top edge and the sidebar
+/// button's highlight showed past its round corner.
+fn controls_top(inset: f32) -> f32 {
+    let top = 25. / crate::ui::zoom() - 14.;
+    if cfg!(target_os = "macos") {
+        top
+    } else {
+        top + inset
+    }
+}
 
 /// The sidebar's row of window controls. Nothing scrolls into it, so nothing shows through
 /// the buttons or outside the floating panel's round corners.
@@ -2267,6 +2359,9 @@ pub(super) fn fold_chevron(
             .into_any_element(),
     }
 }
+
+/// The download note's height above the footer (`downloading`).
+const DOWNLOADING_H: f32 = 40.;
 
 /// How far in a nested label's row starts, for each label it is under.
 pub(super) const LABEL_INDENT: f32 = 16.;

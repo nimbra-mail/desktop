@@ -3105,7 +3105,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.57.0",
 ]
 
 [[package]]
@@ -4135,6 +4135,7 @@ dependencies = [
  "gpui_platform_windows",
  "gtk",
  "image",
+ "jiff 0.2.46",
  "libc",
  "libsqlite3-sys",
  "log",
@@ -4170,8 +4171,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.71"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.71#4ba375d58da179286c73fba208d4798d5e11de7d"
+version = "0.1.72"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.72#090e5776da096230bb22007d388374b002713082"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

@@ -209,6 +209,11 @@ app-kept-through = 已保存至 { $date }
 app-kept-filling = { $n ->
        *[other] 正在補齊：目前 { $count } 個對話
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+       *[other] 正在下載郵件內容：還剩 { $count } 個對話
+    }
 
 ## Where saved attachments go.
 

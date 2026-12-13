@@ -1,5 +1,36 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **A calendar invitation shows its event over the conversation.** A conversation with an `.ics` invitation now shows a card under the subject for each event: its title, date and time in your computer's time zone, the place, a phone number to copy with a click, **Join** for a video call, and **Add to Calendar**. An updated invitation shows its newest details, even when it is in a folded message, and a cancelled event is struck through. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Remind me if no reply, from the ⋯ menu.** The reader's ⋯ menu has **Remind me if no reply…**, which opens the Snooze menu with **Only if nobody replies** already on: pick a time, and the conversation comes back then if nobody has answered. It works for several picked conversations too. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A lasting download link for Intel Macs.** Every release now carries `Nimbra-Intel.dmg` beside `Nimbra.dmg`, so the same link always gets the newest Intel build. Before notarizing, the release also checks that each disk image holds only its own kind of Mac's app and helper. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Copy a sign-in code with one click.** When the latest message gives a sign-in or verification code, the reader shows it large under the subject with **Copy code**, as Gmail does. Nimbra finds it on your computer from the message's own text, in every language it speaks, and leaves prices, dates, phone numbers, order numbers and promo or tracking codes alone. It isn't shown for mail in Spam or mail that failed its sender's authentication. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Your mail is downloaded in the background, so every conversation opens at once and search finds the words inside messages, offline too.** Once an account's conversations are listed, Nimbra downloads their messages, newest first, as far back as **Keep mail on this Mac for** goes. The sidebar shows how far it has come, and a click opens the account's settings. Each account can now keep its mail for its own length of time, on its page in **Settings › Accounts**; the choice in **Settings › Privacy & Security** is for every account. A shorter time gives the disk space back at once, and a folder or label opened for the first time shows right away from the mail already kept (nimbra-core 0.1.72). Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Changed
+- **Nimbra uses less memory as you move between mailboxes.** A mailbox you leave keeps its list for when you come back, but no longer the full text and HTML of every conversation you read in it: those already saved on this computer are read from there when you open them again, as fast and offline too. The conversation you had open and the newest few stay as they were, and so does anything not saved on this computer, such as a new draft or a conversation in Snoozed. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Nimbra uses less memory after reading a few conversations.** It kept the last three emails you left loaded in the background, each a page of its own (a newsletter can take some 16 MB on a Mac). Now it keeps one, the message you had open, so going back to the conversation you just left is still instant. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Account photos use less memory.** An account's photo (from the account, your contact card, or one you chose) was kept at the size it came, up to 2048 pixels a side, though it is drawn at most 36 points wide. It is now made no larger than it is drawn, turned the right way up, and decoded away from the main thread. A sender's picture Nimbra can't decode within its limits now shows as having none, instead of being decoded whole. Thanks, [pincetgore](https://github.com/pincetgore).
+
+### Fixed
+- **An account removed while its sign-in page is open stays removed.** Removing your only account while Google's or Microsoft's page waited in the browser, then finishing there, brought the account back. Nimbra now ignores a sign-in that finishes after its account is gone, and a Google one is ended at Google and forgotten, as removing the account does. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Trying Switch to JMAP again no longer disturbs a switch still finishing.** Pressing it again while the last switch was still settling could remove an account that switch might still need. Nimbra now waits for the last switch and says so, and a switch it couldn't settle is finished the next time Nimbra opens, with a note to restart Nimbra if you try again before then. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Round corners on the Undo pill and notices on Linux.** The desktop's blur still showed as dark squares at their corners. They are now drawn in Nimbra's window, as the floating sidebar is, and the email and the composer make room for them.
+- **No flicker when opening a message on Linux.** A square at the window's top-left corner flashed as each email's view was made.
+- **The composer no longer flashes black on Linux.** Its body showed black for a moment when it opened and while the window was resized; it now shows the page's own colour until it has drawn.
+- **Shortcuts keep working after a pop-out composer closes on Linux.** C, Ctrl+, and the other shortcuts did nothing until the main window was clicked. A composer popped out to its own window now takes the keyboard at once, and closing it hands the keyboard back to the window it came from.
+- **The floating sidebar's buttons sit inside it on Windows and Linux.** The sidebar, back and forward buttons and Check for mail no longer poke past the panel's top edge.
+- **Narrow windows keep the email readable.** In a window too narrow for three panes, bringing the sidebar in (← or its button) now hides the email and shows the sidebar beside the list, instead of squeezing the email to a word per line. Going back right brings the list and the email back side by side.
+- **The hidden sidebar comes in at the left edge on Linux.** A quick move off the window's left edge, into the desktop's gap, now brings it in, as it does on a Mac.
+- **The composer fits the window.** A new message never opens wider or taller than the window, and shrinks back in when the window gets smaller.
+- **Dragging the composer moves it as one piece on Linux.** Its body and signature no longer trail behind the card.
+- **No flicker under the toolbar while scrolling a conversation on Linux.** The email no longer shows over the subject for a moment, or disappears, as it scrolls.
+- **The signature menu opens under its button at any text size.** At sizes other than 100% it opened further right and down.
+- **Round corners on menus on Linux.** Dropdown menus (signatures, From, the toolbar's, a conversation's right-click menu) are now drawn in Nimbra's window, so the desktop's blur no longer shows at their corners.
+- **Theme previews in Settings keep their shape in a narrow window.** Their lines no longer run past the edge and get cut off.
+
 ## [0.1.61] - 2026-12-13
 
 ### New

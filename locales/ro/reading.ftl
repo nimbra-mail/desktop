@@ -66,12 +66,19 @@ reading-copied = Copiat
 reading-copy-all = Copiază tot
 reading-copy-address = Copiază adresa
 reading-copy-date = Copiază data
+reading-code = Cod de verificare
+reading-copy-code = Copiază codul
 
 ## Attachments
 
 reading-quick-look = Privire rapidă
 reading-show-in-folder = Afișează în dosar
 reading-add-to-calendar = Adaugă în calendar
+reading-event-all-day = Toată ziua
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Anulat
+reading-event-join = Alătură-te
+reading-event-copy-phone = Copiază numărul
 reading-saved = Salvat
 reading-save-ask = Salvează…
 # { $folder } is a folder's name, such as Downloads.
