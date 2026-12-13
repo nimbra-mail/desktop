@@ -295,15 +295,37 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     let _ = other.cancel().await;
 }
 
-/// The helper as built beside the tests (`target/<profile>/nimbra-mcp`).
+/// The helper as built beside the tests (`target/<profile>/nimbra-mcp`). `cargo test`
+/// builds only the tests, so a checkout that never built the helper (CI) builds it
+/// here, once, with the cargo running the tests and in their profile.
 #[cfg(target_os = "macos")]
 fn helper() -> std::path::PathBuf {
-    // The first folder above this test that holds it (where cargo puts the tests moves).
-    let exe = std::env::current_exe().unwrap();
-    exe.ancestors()
-        .map(|dir| dir.join("nimbra-mcp"))
-        .find(|helper| helper.is_file())
-        .expect("build the helper first: cargo build --bin nimbra-mcp")
+    static BUILT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    BUILT
+        .get_or_init(|| {
+            // The first folder above this test that holds it (where cargo puts the
+            // tests moves).
+            let find = || {
+                let exe = std::env::current_exe().unwrap();
+                exe.ancestors()
+                    .map(|dir| dir.join("nimbra-mcp"))
+                    .find(|helper| helper.is_file())
+            };
+            if let Some(helper) = find() {
+                return helper;
+            }
+            let mut build = std::process::Command::new(env!("CARGO"));
+            build
+                .args(["build", "--bin", "nimbra-mcp"])
+                .current_dir(env!("CARGO_MANIFEST_DIR"));
+            if !cfg!(debug_assertions) {
+                build.arg("--release");
+            }
+            let built = build.status().expect("cargo, to build the helper");
+            assert!(built.success(), "couldn't build the helper");
+            find().expect("the helper, just built")
+        })
+        .clone()
 }
 
 /// Talks MCP through the real helper, over a socket, to the real listener: the greeting,
