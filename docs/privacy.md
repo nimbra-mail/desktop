@@ -27,7 +27,7 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 Assistants are off until you turn them on, and are covered in full in [Assistants](assistants.md).
 
 - **Mail an assistant reads leaves your Mac.** With assistants on, the mail of the accounts you allow goes to that assistant's provider (Anthropic for Claude, for example), under its terms. Nimbra never trains on your mail and sends nothing to a server of its own.
-- **Only what you allow.** Each account allows nothing until you choose its level in **Settings › Assistants**: Read, Triage, Drafts or Send. Each new assistant is asked about once, and **Recent activity** lists everything assistants did, without the text of any message.
+- **Only what you allow.** Each account allows nothing until you choose its level in **Settings › Assistants MCP**: Read, Triage, Drafts or Send. Each new assistant is asked about once, and **Recent activity** lists everything assistants did, without the text of any message.
 - **Nothing sent without you.** A message an assistant wants to send opens in Nimbra, whole, and goes only when you press Send there; you can still undo it for a few seconds after.
 
 ## Telemetry

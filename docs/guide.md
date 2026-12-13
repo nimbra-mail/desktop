@@ -28,6 +28,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - **Works offline.** Archive, star, read and send while offline; Nimbra sends it all once it can.
 - **At home on your computer.** On the Mac, Windows and Linux alike, Nimbra can be the default mail app for email links, notifications can be archived, marked read or deleted where they appear (pick their buttons in Settings › Notifications), and the unread count shows on its icon (the Dock, the taskbar, or the dock on GNOME and KDE). On the Mac and Linux, mail is checked the moment the computer wakes or the network returns, and on the Mac the Dock icon has a menu too.
 - **Light and dark,** with emails darkened to match in dark mode, and on the Mac a sidebar of glass over your desktop picture and an app icon with every macOS appearance (light, dark, clear and tinted).
+- **Works with your assistant.** Claude, Cursor, VS Code and other apps that speak MCP can search and read your mail, sort it and write drafts, in the accounts you allow and at the level you pick. A message one wants to send opens in Nimbra first: **Send** it, or **Edit** it in the composer. Off until you turn it on in Settings › Assistants MCP; [Assistants](assistants.md) has the details.
 - **Made to fit you.** Seven sizes for your emails' text (the Aa button over each message, or ⌘+ and ⌘-, Ctrl on Windows and Linux), an interface zoom, a list row with the subject on its own line or beside the sender, and a list as wide as you drag it.
 
 ## Checking for mail
