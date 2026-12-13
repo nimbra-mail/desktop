@@ -65,7 +65,7 @@
 - **Posta in arrivo divisa.** Principale, Aggiornamenti, Promozioni e Social di Gmail, ognuna con il proprio conteggio.
 - **Posticipa e promemoria,** annulla invio e invia più tardi, su ogni account.
 - **La tua posta resta sul tuo computer,** cifrata, e funziona offline.
-- **Funziona con il tuo assistente.** Claude, Cursor e altre app MCP possono cercare, ordinare e scrivere bozze negli account che autorizzi. Niente parte senza il tuo sì.
+- **Funziona con il tuo assistente.** Claude, Cursor o qualsiasi app MCP, negli account che autorizzi.
 - **Chiaro e scuro,** con le email scurite di conseguenza.
 - **Parla la tua lingua,** quella del tuo sistema.
 

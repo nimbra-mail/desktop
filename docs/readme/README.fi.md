@@ -65,7 +65,7 @@
 - **Jaetut saapuneet.** Gmailin Ensisijainen, Päivitykset, Tarjoukset ja Sosiaalinen, kullakin oma laskurinsa.
 - **Torkutus ja muistutukset,** lähetyksen kumoaminen ja myöhemmin lähettäminen, kaikilla tileillä.
 - **Sähköpostisi pysyy tietokoneellasi,** salattuna, ja toimii ilman verkkoa.
-- **Toimii avustajasi kanssa.** Claude, Cursor ja muut MCP-sovellukset voivat hakea, järjestää ja luonnostella sallimillasi tileillä. Mitään ei lähde ilman lupaasi.
+- **Toimii avustajasi kanssa.** Claude, Cursor tai mikä tahansa MCP-sovellus, sallimillasi tileillä.
 - **Vaalea ja tumma,** ja sähköpostit tummennetaan sopimaan.
 - **Puhuu kieltäsi,** samaa kuin järjestelmäsi.
 

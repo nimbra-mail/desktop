@@ -65,7 +65,7 @@
 - **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal van Gmail, elk met een eigen teller.
 - **Uitstellen en herinneringen,** versturen ongedaan maken en later versturen, op elk account.
 - **Je mail blijft op je computer,** versleuteld, en werkt offline.
-- **Werkt met je assistent.** Claude, Cursor en andere MCP-apps kunnen zoeken, ordenen en concepten schrijven in de accounts die je toestaat. Er gaat niets weg zonder jouw ja.
+- **Werkt met je assistent.** Claude, Cursor of elke MCP-app, in de accounts die je toestaat.
 - **Licht en donker,** met e-mails die mee donker worden.
 - **Spreekt je taal,** dezelfde als je systeem.
 

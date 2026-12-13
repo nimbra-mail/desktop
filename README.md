@@ -62,7 +62,7 @@
 - **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its own count.
 - **Snooze and reminders,** undo send and send later, on every account.
 - **Your mail stays on your computer,** encrypted, and works offline.
-- **Works with your assistant.** Claude, Cursor and other MCP apps can search, sort and draft in the accounts you allow. Nothing goes out without your yes.
+- **Works with your assistant.** Claude, Cursor or any MCP app, in the accounts you allow.
 - **Light and dark,** with emails darkened to match.
 - **Speaks your language,** following your system's.
 

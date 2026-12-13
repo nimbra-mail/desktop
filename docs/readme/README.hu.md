@@ -65,7 +65,7 @@
 - **Felosztott bejövő.** A Gmail Elsődleges, Frissítések, Promóciók és Közösségi lapja, mindegyik saját számlálóval.
 - **Halasztás és emlékeztetők,** küldés visszavonása és küldés később, minden fióknál.
 - **A levelei a számítógépén maradnak,** titkosítva, és offline is elérhetők.
-- **Együttműködik az asszisztensével.** A Claude, a Cursor és más MCP-alkalmazások kereshetnek, rendszerezhetnek és piszkozatot írhatnak az Ön által engedélyezett fiókokban. Az Ön igenje nélkül semmi sem megy ki.
+- **Együttműködik az asszisztensével.** A Claude, a Cursor vagy bármely MCP-alkalmazás, az Ön által engedélyezett fiókokban.
 - **Világos és sötét,** a levelek is ehhez igazodva sötétednek.
 - **Az Ön nyelvén beszél,** a rendszeréhez igazodva.
 

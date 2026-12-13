@@ -65,7 +65,7 @@
 - **Inbox împărțit.** Principale, Noutăți, Promoții și Social din Gmail, fiecare cu propriul contor.
 - **Amânare și mementouri,** anularea trimiterii și trimitere mai târziu, pe fiecare cont.
 - **E-mailurile rămân pe computerul dvs.,** criptate, și funcționează offline.
-- **Funcționează cu asistentul dvs.** Claude, Cursor și alte aplicații MCP pot căuta, organiza și scrie ciorne în conturile pe care le permiteți. Nimic nu pleacă fără acordul dvs.
+- **Funcționează cu asistentul dvs.** Claude, Cursor sau orice aplicație MCP, în conturile pe care le permiteți.
 - **Temă luminoasă și întunecată,** cu e-mailurile întunecate pe măsură.
 - **Vorbește limba dvs.,** după cea a sistemului.
 

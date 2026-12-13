@@ -65,7 +65,7 @@
 - **Bölünmüş gelen kutusu.** Gmail’in Birincil, Güncellemeler, Promosyonlar ve Sosyal sekmeleri, her biri kendi sayacıyla.
 - **Erteleme ve anımsatıcılar,** göndermeyi geri alma ve daha sonra gönderme, her hesapta.
 - **Postalarınız bilgisayarınızda kalır,** şifrelenmiş olarak, ve çevrimdışı da çalışır.
-- **Asistanınızla çalışır.** Claude, Cursor ve diğer MCP uygulamaları izin verdiğiniz hesaplarda arayabilir, düzenleyebilir ve taslak yazabilir. Onayınız olmadan hiçbir şey gönderilmez.
+- **Asistanınızla çalışır.** Claude, Cursor ya da herhangi bir MCP uygulaması, izin verdiğiniz hesaplarda.
 - **Açık ve koyu,** e-postalar da uyumlu şekilde koyulaşır.
 - **Sizin dilinizi konuşur,** sisteminizin dilini izleyerek.
 

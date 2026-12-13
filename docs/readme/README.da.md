@@ -65,7 +65,7 @@
 - **Opdelt indbakke.** Gmails Primær, Opdateringer, Kampagner og Socialt, hver med sit eget antal.
 - **Udsæt og påmindelser,** fortryd afsendelse og send senere, på alle konti.
 - **Din mail bliver på din computer,** krypteret, og virker offline.
-- **Virker med din assistent.** Claude, Cursor og andre MCP-apps kan søge, sortere og skrive kladder i de konti, du giver lov til. Intet sendes uden dit ja.
+- **Virker med din assistent.** Claude, Cursor eller enhver MCP-app, i de konti, du giver lov til.
 - **Lys og mørk,** med mails, der bliver gjort mørke, så de passer.
 - **Taler dit sprog,** det samme som dit system.
 

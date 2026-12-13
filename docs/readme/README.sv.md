@@ -65,7 +65,7 @@
 - **Delad inkorg.** Gmails Primärt, Uppdateringar, Kampanjer och Socialt, var och en med sin egen räknare.
 - **Snooza och påminnelser,** ångra skicka och skicka senare, på alla konton.
 - **Din e-post stannar på din dator,** krypterad, och fungerar offline.
-- **Fungerar med din assistent.** Claude, Cursor och andra MCP-appar kan söka, sortera och skriva utkast i de konton du tillåter. Inget skickas utan ditt ja.
+- **Fungerar med din assistent.** Claude, Cursor eller valfri MCP-app, i de konton du tillåter.
 - **Ljust och mörkt,** med mejl som mörkas för att passa.
 - **Talar ditt språk,** samma som systemets.
 

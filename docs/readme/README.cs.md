@@ -65,7 +65,7 @@
 - **Rozdělená pošta.** Primární, Aktualizace, Promo akce a Sociální sítě z Gmailu, každá s vlastním počtem.
 - **Odložení a připomenutí,** vrácení odeslání a odeslání později, u každého účtu.
 - **Tvoje pošta zůstává ve tvém počítači,** šifrovaná, a funguje i offline.
-- **Spolupracuje s tvým asistentem.** Claude, Cursor a další aplikace MCP můžou hledat, třídit a psát koncepty v účtech, které povolíš. Nic neodejde bez tvého souhlasu.
+- **Spolupracuje s tvým asistentem.** Claude, Cursor nebo jakákoli aplikace MCP, v účtech, které povolíš.
 - **Světlý i tmavý vzhled,** s e-maily ztmavenými tak, aby ladily.
 - **Mluví tvým jazykem,** podle tvého systému.
 

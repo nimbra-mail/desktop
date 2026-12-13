@@ -65,7 +65,7 @@
 - **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime dhe Sociale të Gmail-it, secila me numëruesin e vet.
 - **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë, në çdo llogari.
 - **Posta juaj mbetet në kompjuterin tuaj,** e enkriptuar, dhe funksionon edhe pa internet.
-- **Punon me asistentin tuaj.** Claude, Cursor dhe aplikacione të tjera MCP mund të kërkojnë, organizojnë dhe shkruajnë drafte në llogaritë që lejoni. Asgjë nuk dërgohet pa miratimin tuaj.
+- **Punon me asistentin tuaj.** Claude, Cursor ose çdo aplikacion MCP, në llogaritë që lejoni.
 - **E çelët dhe e errët,** me email-et e errësuara për t’u përshtatur.
 - **Flet gjuhën tuaj,** atë të sistemit tuaj.
 

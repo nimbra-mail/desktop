@@ -64,7 +64,7 @@
 - **Boîte de réception répartie.** Principale, Notifications, Promotions et Réseaux sociaux de Gmail, chacune avec son propre compteur.
 - **Reporter et rappels,** annuler l’envoi et envoyer plus tard, sur tous les comptes.
 - **Vos e-mails restent sur votre ordinateur,** chiffrés, et fonctionnent hors ligne.
-- **Fonctionne avec votre assistant.** Claude, Cursor et d’autres apps MCP peuvent rechercher, trier et rédiger dans les comptes que vous autorisez. Rien ne part sans votre accord.
+- **Fonctionne avec votre assistant.** Claude, Cursor ou toute app MCP, dans les comptes que vous autorisez.
 - **Clair et sombre,** avec des e-mails assombris en conséquence.
 - **Parle votre langue,** celle de votre système.
 

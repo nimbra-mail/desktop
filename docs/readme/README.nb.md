@@ -65,7 +65,7 @@
 - **Delt innboks.** Gmails Primær, Oppdateringer, Kampanjer og Sosialt, hver med sitt eget antall.
 - **Slumre og påminnelser,** angre sending og send senere, på alle kontoer.
 - **E-posten din blir på datamaskinen din,** kryptert, og fungerer uten nett.
-- **Fungerer med assistenten din.** Claude, Cursor og andre MCP-apper kan søke, sortere og skrive utkast i kontoene du tillater. Ingenting sendes uten ditt ja.
+- **Fungerer med assistenten din.** Claude, Cursor eller en hvilken som helst MCP-app, i kontoene du tillater.
 - **Lyst og mørkt,** med e-poster som gjøres mørke så de passer.
 - **Snakker språket ditt,** det samme som systemet.
 

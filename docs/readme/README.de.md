@@ -64,7 +64,7 @@
 - **Geteilter Posteingang.** Allgemein, Benachrichtigungen, Werbung und Soziale Netzwerke von Gmail, jeweils mit eigener Anzahl.
 - **Zurückstellen und Erinnerungen,** Senden widerrufen und später senden, bei jedem Konto.
 - **Deine E-Mails bleiben auf deinem Computer,** verschlüsselt, und funktionieren offline.
-- **Arbeitet mit deinem Assistenten.** Claude, Cursor und andere MCP-Apps können in den Konten, die du freigibst, suchen, sortieren und Entwürfe schreiben. Nichts geht raus ohne dein Ja.
+- **Arbeitet mit deinem Assistenten.** Claude, Cursor oder jede MCP-App, in den Konten, die du freigibst.
 - **Hell und dunkel,** mit passend abgedunkelten E-Mails.
 - **Spricht deine Sprache,** die deines Systems.
 

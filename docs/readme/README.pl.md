@@ -65,7 +65,7 @@
 - **Podzielona skrzynka.** Główne, Powiadomienia, Oferty i Społeczności z Gmaila, każda z własnym licznikiem.
 - **Odkładanie i przypomnienia,** cofanie wysłania i wysyłanie później, na każdym koncie.
 - **Twoja poczta zostaje na twoim komputerze,** zaszyfrowana, i działa offline.
-- **Działa z twoim asystentem.** Claude, Cursor i inne aplikacje MCP mogą szukać, porządkować i pisać szkice na kontach, na które pozwolisz. Nic nie wyjdzie bez twojej zgody.
+- **Działa z twoim asystentem.** Claude, Cursor lub dowolna aplikacja MCP, na kontach, na które pozwolisz.
 - **Jasny i ciemny motyw,** z e-mailami przyciemnionymi do kompletu.
 - **Mówi twoim językiem,** tym samym co twój system.
 

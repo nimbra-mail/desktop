@@ -65,7 +65,7 @@
 - **Caixa de entrada dividida.** Principal, Atualizações, Promoções e Social do Gmail, cada uma com a sua contagem.
 - **Adiar e lembretes,** anular envio e enviar mais tarde, em todas as contas.
 - **O seu correio fica no seu computador,** encriptado, e funciona offline.
-- **Funciona com o seu assistente.** Claude, Cursor e outras apps MCP podem pesquisar, organizar e redigir rascunhos nas contas que permitir. Nada sai sem o seu sim.
+- **Funciona com o seu assistente.** Claude, Cursor ou qualquer app MCP, nas contas que permitir.
 - **Claro e escuro,** com os e-mails escurecidos a condizer.
 - **Fala a sua língua,** a mesma do seu sistema.
 

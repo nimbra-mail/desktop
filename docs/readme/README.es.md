@@ -64,7 +64,7 @@
 - **Bandeja dividida.** Principal, Notificaciones, Promociones y Social de Gmail, cada una con su propio contador.
 - **Posponer y recordatorios,** deshacer envío y enviar más tarde, en todas las cuentas.
 - **Tu correo se queda en tu equipo,** cifrado, y funciona sin conexión.
-- **Funciona con tu asistente.** Claude, Cursor y otras apps MCP pueden buscar, ordenar y redactar en las cuentas que permitas. Nada sale sin tu sí.
+- **Funciona con tu asistente.** Claude, Cursor o cualquier app MCP, en las cuentas que permitas.
 - **Claro y oscuro,** con los correos oscurecidos a juego.
 - **Habla tu idioma,** el mismo que tu sistema.
 
