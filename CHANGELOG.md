@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Delete Forever leaves alone what it can't delete.** In All inboxes, conversations of an account that wasn't connected went from the list and from this computer as if deleted, though they stayed on the server and came back with the next check. They now stay where they are, and only what is deleted goes. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ## [0.1.62] - 2026-12-13
 
 ### New

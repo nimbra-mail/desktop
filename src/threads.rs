@@ -156,6 +156,7 @@ impl Nimbra {
         if by_account.is_empty() {
             return;
         }
+        let ids = grouped(ids, &by_account);
         // Out of the list now; there is no undo for this. Kept out of it (`pending`) until
         // a listing no longer has them: one made while the server deletes them still does.
         for index in rows_listing(&self.mails, &ids, &self.account_id) {
@@ -1792,6 +1793,17 @@ pub(super) fn group_by_account<C>(
     groups
 }
 
+/// Of these threads, those of an account `group_by_account` kept: one left out is not
+/// deleted, so it stays listed and kept on this computer.
+pub(super) fn grouped<C>(
+    ids: Vec<(String, String)>,
+    groups: &[(String, C, Vec<String>)],
+) -> Vec<(String, String)> {
+    ids.into_iter()
+        .filter(|(_, account)| groups.iter().any(|(a, _, _)| a == account))
+        .collect()
+}
+
 /// The rows listing any of these threads, by (thread id, account): the same id in another
 /// account is another thread. A row with no account is `shown`'s, as `account_of` has it.
 pub(super) fn rows_listing(mails: &[Mail], ids: &[(String, String)], shown: &str) -> Vec<usize> {
@@ -1992,6 +2004,13 @@ mod tests {
                 ("B", vec!["t2".into()])
             ]
         );
+    }
+
+    #[test]
+    fn an_unconnected_accounts_threads_are_not_taken_out_as_deleted() {
+        let ids = keys(&[("t1", "A"), ("t2", "off"), ("t3", "A")]);
+        let groups = group_by_account(&ids, |account| (account != "off").then_some(()));
+        assert_eq!(grouped(ids, &groups), keys(&[("t1", "A"), ("t3", "A")]));
     }
 
     #[test]
