@@ -10,6 +10,7 @@
 - **No Unread filter when nothing is unread.** The list's Unread filter no longer shows a 0 and can't be picked while there is nothing unread; it is dimmed until there is.
 
 ### Fixed
+- **The Unread count holds still while you scroll, and every conversation is listed once.** On IMAP accounts (Outlook, iCloud and other mail servers), a big mailbox scrolled further could repeat some conversations and never show others, and the Unread number jumped while it loaded; mail moved between folders made it worse. Pages now always go on from the last conversation shown (nimbra-core 0.1.68).
 - **Nimbra opens in Linux virtual machines.** With a virtio GPU (QEMU, UTM and other VMs), the window opened but stayed empty, showing the desktop behind it, because the VM's OpenGL driver never puts a frame on screen; Nimbra now draws with software OpenGL there, or with the VM's Vulkan driver when it has one, and a `LIBGL_ALWAYS_SOFTWARE` you set yourself is kept.
 - **Quitting right after acting on many conversations no longer freezes Nimbra.** Quitting waited up to half a minute for changes still on their way, with the window stuck on screen. The window now goes at once, and what hadn't reached the server yet is kept and sent, in batches, the next time Nimbra opens.
 
