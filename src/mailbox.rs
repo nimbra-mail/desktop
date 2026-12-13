@@ -185,12 +185,26 @@ impl Nimbra {
             .collect()
     }
 
+    /// `listed` as the cache keeps it: without the threads' content, which can be large
+    /// (an email's HTML) and which the store on this Mac keeps (`keep_loaded`), so opening
+    /// one reads it from there. But for the open thread and those `prefetch` would
+    /// otherwise download again on the way back.
+    pub(super) fn listed_light(&self) -> Vec<Mail> {
+        let keep: HashSet<usize> = self
+            .visible()
+            .into_iter()
+            .take(PREFETCH_AHEAD)
+            .chain([self.selected])
+            .collect();
+        light(&self.mails, &self.done, &keep)
+    }
+
     /// Saves the current listing (minus threads cleared from it) for a later return.
     pub(super) fn remember_mailbox(&mut self) {
         if self.is_demo() || self.status != Status::Ready {
             return;
         }
-        let kept = self.listed();
+        let kept = self.listed_light();
         if self.mailbox.base() != View::Search {
             self.cache.insert(self.mailbox, kept);
         }
@@ -768,8 +782,6 @@ impl Nimbra {
     /// Fetches, in the background, the content of the newest threads on screen that have not
     /// been downloaded yet, and saves it, so opening them is instant now and after a restart.
     pub(super) fn prefetch(&mut self, cx: &mut Context<Self>) {
-        // A thread in full is 120 units of the 6,000 a minute: not the whole screen.
-        const AHEAD: usize = 3;
         const WORKERS: usize = 4;
         if self.connection.is_none() {
             return;
@@ -782,7 +794,7 @@ impl Nimbra {
         let mut accounts = Vec::new();
         let mut clients = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
-        for i in self.visible().into_iter().take(AHEAD) {
+        for i in self.visible().into_iter().take(PREFETCH_AHEAD) {
             if i == self.selected {
                 continue; // the one on show is loaded by itself
             }
@@ -856,7 +868,7 @@ impl Nimbra {
                 if filled > 0 && this.mailbox == view {
                     // Count only; never log subjects or addresses.
                     eprintln!("nimbra: prefetched {filled} threads");
-                    this.cache.insert(view, this.listed());
+                    this.cache.insert(view, this.listed_light());
                     this.persist(cx);
                     cx.notify();
                 }
@@ -3646,7 +3658,7 @@ impl Nimbra {
                         } else {
                             this.done.extend(std::iter::repeat_n(false, fresh.len()));
                             this.mails.extend(fresh);
-                            this.cache.insert(this.mailbox, this.listed());
+                            this.cache.insert(this.mailbox, this.listed_light());
                             this.persist(cx);
                         }
                     }
@@ -4073,6 +4085,59 @@ pub(super) fn catch_up_other(
 pub(super) fn loaded(rows: Vec<crate::data::Row>) -> Vec<Mail> {
     rows.into_iter().map(Mail::from).collect()
 }
+
+/// `mails` minus those `done`, the content dropped but for the rows in `keep`
+/// (`Nimbra::listed_light`).
+fn light(mails: &[Mail], done: &[bool], keep: &HashSet<usize>) -> Vec<Mail> {
+    mails
+        .iter()
+        .enumerate()
+        .zip(done)
+        .filter(|(_, done)| !**done)
+        .map(|((i, mail), _)| {
+            if mail.loaded && !keep.contains(&i) {
+                Mail {
+                    row: mail.row.without_content(),
+                    ..mail.clone()
+                }
+            } else {
+                mail.clone()
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod light_tests {
+    use super::*;
+
+    #[test]
+    fn a_cached_list_keeps_no_content_but_where_asked() {
+        let mut mails = crate::data::inbox();
+        for (i, m) in mails.iter_mut().enumerate() {
+            m.id = Some(format!("t{i}")); // as real mail has: `merge` goes by it
+        }
+        assert!(mails.len() >= 3 && mails.iter().all(|m| m.loaded));
+        let mut done = vec![false; mails.len()];
+        done[2] = true;
+        let kept = light(&mails, &done, &HashSet::from([1]));
+        assert_eq!(kept.len(), mails.len() - 1, "a thread done is left out");
+        assert!(!kept[0].loaded && kept[0].html.is_none());
+        assert!(kept[0].body.is_empty() && kept[0].earlier.is_empty());
+        assert_eq!(kept[0].subject, mails[0].subject, "the row itself stays");
+        assert!(
+            kept[1].loaded && kept[1].body.len() == mails[1].body.len(),
+            "kept whole"
+        );
+        // What a message window does with its own copy (`with_content`): it comes back.
+        let back = crate::data::merge(&mails[..1], vec![kept[0].clone()]).remove(0);
+        assert!(back.loaded && back.html == mails[0].html);
+    }
+}
+
+/// The threads at the top of a list `prefetch` downloads: a thread in full is 120 units of
+/// the 6,000 a minute, so not the whole screen.
+const PREFETCH_AHEAD: usize = 3;
 
 /// How many of the list's own heights before its end the next page starts loading: far
 /// enough ahead that a page is there before a steady scroll reaches the end.

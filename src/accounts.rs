@@ -1242,7 +1242,7 @@ impl Nimbra {
             self.notice = None;
         }
         self.loaded();
-        self.cache.insert(self.mailbox, self.listed());
+        self.cache.insert(self.mailbox, self.listed_light());
         self.count_listed();
         self.persist(cx);
         self.prefetch(cx);
