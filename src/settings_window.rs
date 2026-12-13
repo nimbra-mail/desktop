@@ -33,6 +33,15 @@ const ABOUT_ICON: f32 = 96.;
 /// and the heading a little lower, clear of the window's edge.
 const SIDEBAR_TOP: f32 = if cfg!(target_os = "macos") { 49. } else { 9. };
 const PANE_TOP: f32 = if cfg!(target_os = "macos") { 44. } else { 16. };
+/// The sections' width beside the page.
+const SECTIONS_W: f32 = 210.;
+/// The narrowest page beside the sections: a window narrower shows one or the other
+/// (`SettingsWindow::single`).
+const PAGE_MIN: f32 = 400.;
+/// The narrowest a page is drawn: a window narrower still (a tiling window manager can make
+/// one, whatever the window's minimum size) scrolls it sideways rather than squeezing its
+/// text to a few letters a line.
+const PAGE_FLOOR: f32 = 360.;
 /// The Default mail app row's control, in every state (the Make default button, the badge,
 /// or nothing yet): the height that keeps it a 48 pt row like the others (see `row`).
 const MAIL_APP_CONTROL: f32 = 28.;
@@ -266,6 +275,10 @@ pub(super) struct SettingsWindow {
     /// The width a card's row has inside its padding, at the window's width now: what a
     /// segmented choice must fit in (beside its label), or it is drawn as a list field.
     room: f32,
+    /// The window is too narrow for the sections beside the page, so it shows one of them.
+    single: bool,
+    /// In a narrow window, the sections are shown rather than the page.
+    listing: bool,
     /// The window's device pixels per screen point, for pictures made to its pixels.
     scale: f32,
     /// The app icons' thumbnails being made, for the appearance and pixels asked.
@@ -489,6 +502,8 @@ impl SettingsWindow {
             alias_error: None,
             alias_anchor: Default::default(),
             room: f32::MAX,
+            single: false,
+            listing: false,
             scale: 2.,
             thumbs_making: None,
             choice_anchors: Default::default(),
@@ -574,6 +589,7 @@ impl SettingsWindow {
             self.editing_account = None;
         }
         self.tab = tab;
+        self.listing = false;
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
         }
@@ -1244,8 +1260,13 @@ impl Render for SettingsWindow {
         let tab = self.tab;
         // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
-        let pane = from_screen(window.viewport_size().width) - 210.;
-        self.room = pane.min(680.) - 2. * 40. - 2. * 1. - 2. * 16.;
+        let width = from_screen(window.viewport_size().width);
+        self.single = width < SECTIONS_W + PAGE_MIN;
+        let (single, listing) = (self.single, self.single && self.listing);
+        let pane = if single { width } else { width - SECTIONS_W }.max(PAGE_FLOOR);
+        // Less room at the sides in a narrow window.
+        let side = if single { 24. } else { 40. };
+        self.room = pane.min(680.) - 2. * side - 2. * 1. - 2. * 16.;
         self.scale = window.scale_factor();
         let content = match tab {
             Tab::General => self.general(&t, cx),
@@ -1282,6 +1303,7 @@ impl Render for SettingsWindow {
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
+        let sections_stop = self.stops.get("settings-sections-back", cx);
         div()
             .key_context("Settings")
             // A click puts the focus ring away until a key moves the focus again.
@@ -1303,6 +1325,10 @@ impl Render for SettingsWindow {
             }))
             .on_action(cx.listener(|this, _: &IntoPage, window, cx| {
                 crate::ui::set_keyboard_focus(true);
+                if this.single {
+                    this.focus_into_page(cx);
+                    return;
+                }
                 this.stops.reveal();
                 window.focus_next(cx);
                 cx.notify();
@@ -1319,7 +1345,7 @@ impl Render for SettingsWindow {
             // Escape goes back from a page, as its back link does, and closes the window
             // from a section, as ⌘W does.
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
-                if !this.page_back(cx) {
+                if !this.page_back(cx) && !this.back_to_sections(cx) {
                     // After this key press is handled: the window is busy dispatching it.
                     window.defer(cx, |window, _| window.remove_window());
                 }
@@ -1338,8 +1364,14 @@ impl Render for SettingsWindow {
                 div()
                     .flex()
                     .flex_col()
-                    .flex_none()
-                    .w(dp(210.))
+                    .map(|d| {
+                        if listing {
+                            d.flex_1()
+                        } else {
+                            d.flex_none().w(dp(SECTIONS_W))
+                        }
+                    })
+                    .when(single && !listing, |d| d.hidden())
                     .h_full()
                     .pt(dp(SIDEBAR_TOP))
                     .bg(t.sidebar)
@@ -1405,7 +1437,11 @@ impl Render for SettingsWindow {
                                     // here after a click too.
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.show(item, None, cx);
-                                        this.pending_focus = Some(this.sidebar_focus.clone());
+                                        this.pending_focus = Some(if this.single {
+                                            this.stops.handle("settings-sections-back", cx)
+                                        } else {
+                                            this.sidebar_focus.clone()
+                                        });
                                     }))
                             })),
                     ),
@@ -1414,10 +1450,12 @@ impl Render for SettingsWindow {
             .child(
                 div()
                     .id("settings-content")
+                    .when(listing, |d| d.hidden())
                     .flex_1()
                     .min_w(dp(0.))
                     .h_full()
                     .overflow_y_scroll()
+                    .when(single, |d| d.overflow_x_scroll())
                     .track_scroll(&self.stops.scroll)
                     .child(
                         div()
@@ -1426,7 +1464,8 @@ impl Render for SettingsWindow {
                             .gap(dp(18.))
                             // A definite width, so wrapped text is measured at its real width.
                             .w_full()
-                            .px(dp(40.))
+                            .min_w(dp(PAGE_FLOOR))
+                            .px(dp(side))
                             .map(|d| match tab {
                                 // In the middle of the pane, whatever the window's size
                                 // (and scrolling when it is too short).
@@ -1440,6 +1479,28 @@ impl Render for SettingsWindow {
                                 // `max_w` GPUI measured it wider, a line short, and a card
                                 // with two lines ran into the gap under it).
                                 _ => d.w(dp(pane.min(680.))).pt(dp(PANE_TOP)).pb(dp(40.)),
+                            })
+                            // In a window too narrow for the sections beside the page, the way
+                            // back to them (Escape too).
+                            .when(single && subpage.is_none(), |d| {
+                                d.child(
+                                    div()
+                                        .id("settings-sections-back")
+                                        .flex()
+                                        .items_center()
+                                        .gap(dp(4.))
+                                        .mb(dp(-10.))
+                                        .ml(dp(-4.))
+                                        .cursor_pointer()
+                                        .text_color(t.text2)
+                                        .hover(|s| s.text_color(t.text))
+                                        .child(icon("back", 14., t.text2))
+                                        .child(t!("app-settings-window"))
+                                        .stop_text(sections_stop, &t)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.back_to_sections(cx);
+                                        })),
+                                )
                             })
                             .when_some(subpage.clone(), |d, (back, _)| {
                                 d.child(
@@ -2367,8 +2428,36 @@ impl SettingsWindow {
             return;
         }
         crate::ui::set_keyboard_focus(true);
+        let listing = self.listing;
         self.show(tab, None, cx);
-        window.focus(&self.sidebar_focus, cx);
+        if self.single && !listing {
+            // The sections are hidden: the page's way back to them takes the focus.
+            self.focus_into_page(cx);
+        } else {
+            self.listing = listing;
+            window.focus(&self.sidebar_focus, cx);
+        }
+    }
+
+    /// From the sections, in a window too narrow for both: the page in their place, its
+    /// link back to them focused, so Tab goes on into the page.
+    fn focus_into_page(&mut self, cx: &mut Context<Self>) {
+        self.listing = false;
+        self.pending_focus = Some(self.stops.handle("settings-sections-back", cx));
+        self.stops.reveal();
+        cx.notify();
+    }
+
+    /// Back from a page to the sections, in a window too narrow for both: false when they
+    /// are shown already, or beside the page.
+    fn back_to_sections(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.single || self.listing {
+            return false;
+        }
+        self.listing = true;
+        self.pending_focus = Some(self.sidebar_focus.clone());
+        cx.notify();
+        true
     }
 
     /// The next section (`by` 1) or the one before (-1), stopping at the ends.

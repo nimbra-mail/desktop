@@ -34,6 +34,7 @@
 - **The signature menu opens under its button at any text size.** At sizes other than 100% it opened further right and down.
 - **Round corners on menus on Linux.** Dropdown menus (signatures, From, the toolbar's, a conversation's right-click menu) are now drawn in Nimbra's window, so the desktop's blur no longer shows at their corners.
 - **Theme previews in Settings keep their shape in a narrow window.** Their lines no longer run past the edge and get cut off.
+- **Settings shows one pane in a very narrow window.** When a tiling window manager squeezes Settings below its size, it shows the sections or the page, not both: pick a section (or press → or Enter) to open its page, and **‹ Settings** or Escape goes back to the list. Narrower still, the page keeps its width and scrolls sideways instead of squeezing its text to a letter per line.
 
 ## [0.1.61] - 2026-12-13
 
