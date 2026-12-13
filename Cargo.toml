@@ -88,7 +88,7 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 gpui_platform_windows = "0.3.0"
 webview2-com = "0.39"
 # Checks that an update is Nimbra's (src/update_windows.rs): verifying only.
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3", default-features = false }
 windows = { version = "0.62", features = [
   "Data_Xml_Dom",
   "Foundation",
@@ -125,7 +125,7 @@ libsqlite3-sys = { version = "0.40", optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 cairo-rs = { version = "0.22", features = ["png"] }
 # Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3", default-features = false }
 gdkx11 = "0.19"
 gtk = "0.19"
 libc = "0.2"
