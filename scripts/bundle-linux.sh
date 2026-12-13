@@ -207,6 +207,8 @@ echo "$deb"
 # the libraries the binary links from the binary itself (libwebkit2gtk-4.1.so.0()(64bit) and
 # so on), so the one package installs on Fedora and openSUSE alike, whatever each names its
 # packages. Vulkan and fontconfig are opened at run time, so they are named here.
+# metadata_expire=1h: dnf reads the source's lists again after an hour, not its default 48
+# hours, so a new version is seen soon after its release (the lists are a few kilobytes).
 pack_rpm() {
 local top="$scratch/rpmbuild" tree="$scratch/rpm"
 lay_out "$tree/usr"
@@ -221,6 +223,7 @@ enabled=1
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=file:///usr/share/nimbra/nimbra.asc
+metadata_expire=1h
 EOF
 chmod 644 "$tree/etc/yum.repos.d/nimbra.repo"
 cat >"$top/nimbra.spec" <<EOF
