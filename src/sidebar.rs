@@ -798,8 +798,8 @@ impl Nimbra {
         // The other mailboxes are not connected yet, so their counts only show in the demo.
         let demo = self.is_demo();
         let fake = |n: &str| demo.then(|| n.to_string());
-        // Real counts from Gmail: unread in the inbox for mailboxes and labels (archived
-        // "Done" threads left out), total for Drafts.
+        // The server's counts: unread in the inbox for the inbox and its tabs, unread
+        // wherever they are for labels and folders, total for Drafts.
         let unread_in = |id: &str| {
             // The inbox as the Dock counts it (see `inbox_unread`).
             let unread = if id == "INBOX" {

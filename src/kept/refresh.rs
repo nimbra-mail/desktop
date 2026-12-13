@@ -38,6 +38,10 @@ pub(super) struct Refreshed {
     pub labels: Option<Vec<Label>>,
     /// The sidebar's counts: empty when none were due or nothing changed.
     pub counts: Counts,
+    /// The labels to count once the page is shown (`Nimbra::count_shown`): this connection
+    /// has not counted them yet, or not for `listing::COUNT_EVERY`. Counting every folder
+    /// can take a while on IMAP, and the page does not wait for it.
+    pub count_after: Option<Vec<String>>,
     /// The mailbox's first rows.
     pub page: Page,
     /// How many threads the change feed changed or took away (a count for the log).
@@ -63,6 +67,7 @@ impl Refresh {
                 email: Some(snapshot.email),
                 labels: Some(snapshot.labels),
                 counts: snapshot.counts,
+                count_after: None,
                 page,
                 changed: 0,
             });
@@ -81,20 +86,25 @@ impl Refresh {
             Some(labels) => listing::count_ids(labels.iter().map(|l| l.id.as_str())),
             None => self.known_ids,
         };
-        // A JMAP snapshot predates the page. A change can reach the feed
-        // before push starts. An unchanged feed still skips the count request.
-        let wanted: &[String] = if self.jmap || self.count { &ids } else { &[] };
+        // Counted when the feed brings a change. Due ones (never counted on this connection,
+        // or not for a while) are counted once the page is shown; a JMAP snapshot predates
+        // the page, and its counts are one request, so JMAP counts with the change feed.
+        let after = !self.jmap && listing::counts_due(client, &ids);
+        let wanted: &[String] = if after { &[] } else { &ids };
         let synced = mailstore::sync(client, db, wanted)?;
         let page = mailstore::page(client, db, self.view, label, None, self.depth)?;
         let counts = match synced.counts {
             Some(counts) => counts,
-            None if self.count && (self.need_labels || page.fetched) => client.counts(&ids),
+            None if !after && self.count && (self.need_labels || page.fetched) => {
+                client.counts(&ids)
+            }
             None => Counts::new(),
         };
         Ok(Refreshed {
             email,
             labels,
             counts,
+            count_after: after.then_some(ids),
             page,
             changed: synced.changed.len() + synced.gone.len(),
         })
@@ -147,6 +157,31 @@ mod tests {
         assert_eq!(done.counts.get("INBOX"), Some(&(1, 2)));
         assert!(done.counts.contains_key("Label_1"));
         assert_eq!(done.changed, 0);
+    }
+
+    #[test]
+    fn labels_never_counted_on_this_connection_are_counted_after_the_page() {
+        let fake = fake();
+        let client: Arc<mail::Client> = fake.clone();
+        let db = MailStore::temp();
+        let mut asked = refresh(false, false, false);
+        asked.jmap = false;
+        asked.known_ids = listing::count_ids(["Label_1"]);
+        let done = asked.load(&*client, &db).unwrap();
+        // Not before the page: once it is shown, every label.
+        assert!(done.counts.is_empty());
+        assert_eq!(
+            fake.counts_asked.load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
+        let after = done.count_after.expect("due: never counted");
+        assert!(after.contains(&"Label_1".to_string()));
+        // Counted: the next check asks for nothing more.
+        mail::Provider::counts(&*client, &after);
+        let mut again = refresh(false, false, false);
+        again.jmap = false;
+        again.known_ids = after;
+        assert!(again.load(&*client, &db).unwrap().count_after.is_none());
     }
 
     #[test]

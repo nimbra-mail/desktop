@@ -8,8 +8,10 @@ use std::collections::HashMap;
 use crate::data::Mail;
 use crate::mail::Change;
 
-/// The sidebar counts of one account, by label id: (unread threads in the inbox that carry
-/// the label, every thread for Drafts; Spam's unread threads, which are never in the inbox).
+/// The sidebar counts of one account, by label id: (unread threads, every thread for Drafts).
+/// The inbox and its tabs count their unread threads in the inbox; a label or folder of the
+/// user's its unread threads wherever they are (not in Spam or Trash), on every kind of
+/// account; Spam its unread threads.
 pub type Counts = HashMap<String, (u32, u32)>;
 
 /// When each account's counts were last changed here, so that an answer to a count asked
@@ -46,7 +48,8 @@ impl Tally {
 
 /// What `change` to a thread does to its account's counts: (label id, unread, total), each
 /// +1 or -1. `inbox`: it is in the inbox now (before the change). `folders`: the account is
-/// on its own servers (IMAP, JMAP), where each folder counts its own unread threads.
+/// on its own servers (IMAP, JMAP), where archiving moves a thread out of its folders; on
+/// Gmail it keeps its labels.
 pub fn moves(
     labels: &[String],
     unread: bool,
@@ -56,38 +59,45 @@ pub fn moves(
 ) -> Vec<(String, i32, i32)> {
     let draft = labels.iter().any(|l| l == "DRAFT");
     let spam = labels.iter().any(|l| l == "SPAM");
+    let away = spam || labels.iter().any(|l| l == "TRASH");
     let mut moves = Vec::new();
-    // Every unread count is of the inbox, so a thread counts in its inbox and each of its
-    // labels only while it is both unread and there.
-    let in_labels = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
-        for label in labels {
-            if !matches!(label.as_str(), "INBOX" | "UNREAD" | "DRAFT" | "SPAM") {
-                moves.push((label.clone(), delta, 0));
-            }
-        }
-    };
-    let unread_in = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
+    // The inbox and its tabs count a thread only while it is both unread and there.
+    let in_inbox = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
         moves.push(("INBOX".to_string(), delta, 0));
-        in_labels(delta, moves);
+        for label in labels.iter().filter(|l| l.starts_with("CATEGORY_")) {
+            moves.push((label.clone(), delta, 0));
+        }
     };
     match change {
         Change::Archive | Change::Trash | Change::Spam => {
             if unread && inbox {
-                unread_in(-1, &mut moves);
+                in_inbox(-1, &mut moves);
             }
         }
         Change::Unarchive | Change::Untrash | Change::NotSpam => {
             // Back in the inbox: Unarchive puts it there, the others where it was.
             let back = change == Change::Unarchive || inbox;
             if unread && back {
-                unread_in(1, &mut moves);
+                in_inbox(1, &mut moves);
             }
         }
-        Change::MarkRead if unread && inbox => unread_in(-1, &mut moves),
-        Change::MarkUnread if !unread && inbox => unread_in(1, &mut moves),
-        // A folder's own count: read or unread outside the inbox, it moves at once too.
-        Change::MarkRead if unread && folders => in_labels(-1, &mut moves),
-        Change::MarkUnread if !unread && folders => in_labels(1, &mut moves),
+        Change::MarkRead if unread && inbox => in_inbox(-1, &mut moves),
+        Change::MarkUnread if !unread && inbox => in_inbox(1, &mut moves),
+        _ => {}
+    }
+    // The user's own labels and folders count it while it is unread and not in Spam or
+    // Trash, in the inbox or not.
+    let in_own = |delta: i32, moves: &mut Vec<(String, i32, i32)>| {
+        for label in labels.iter().filter(|l| own_label(l)) {
+            moves.push((label.clone(), delta, 0));
+        }
+    };
+    match change {
+        Change::Trash | Change::Spam if unread && !away => in_own(-1, &mut moves),
+        Change::Archive if folders && unread && !away => in_own(-1, &mut moves),
+        Change::Untrash | Change::NotSpam if unread && away => in_own(1, &mut moves),
+        Change::MarkRead if unread && !away => in_own(-1, &mut moves),
+        Change::MarkUnread if !unread && !away => in_own(1, &mut moves),
         _ => {}
     }
     // Spam counts its unread threads: one goes in or out with Spam and Not spam (or Trash,
@@ -147,8 +157,9 @@ fn own_label(id: &str) -> bool {
 }
 
 /// An account's counts as the server found them (`found`, for the mailboxes asked about)
-/// put where the sidebar reads them: the account shown's merged into `counts`, so its
-/// labels' counts, not asked about, stay; another's in place of what it had. An empty
+/// put where the sidebar reads them: the account shown's into `counts`, another's into its
+/// own in `others`. Merged: only the labels answered for change, so a label not asked
+/// about (or whose count could not be read this time) keeps its last count. An empty
 /// answer (it failed) changes nothing.
 pub fn keep(
     shown: &str,
@@ -163,7 +174,53 @@ pub fn keep(
     if account == shown {
         counts.extend(found);
     } else {
-        others.insert(account.to_string(), found);
+        others.entry(account.to_string()).or_default().extend(found);
+    }
+}
+
+/// The record in each account's store that keeps what its sidebar counts and the Dock
+/// badge last knew (`Kept`).
+pub const RECORD: &str = "tally";
+
+/// An account's counts as last known, kept in its store (`RECORD`) whenever the server
+/// answers, so that from launch the sidebar, the account's row and the Dock badge show them
+/// until the first check brings new ones.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Kept {
+    /// Its sidebar counts (`Counts`).
+    #[serde(default)]
+    pub counts: Counts,
+    /// Its unread in the inbox, as All inboxes and the badge count them.
+    #[serde(default)]
+    pub inbox: Option<u32>,
+    /// Its unread in its own folders and labels outside the inbox
+    /// (`listing::unread_elsewhere`), when the badge counted them.
+    #[serde(default)]
+    pub elsewhere: Option<u32>,
+}
+
+impl Kept {
+    /// Fills in what is not known yet from what was kept: a count found this session is
+    /// newer, and stays.
+    pub fn restore(
+        self,
+        counts: &mut Counts,
+        inbox: Option<&mut Option<u32>>,
+        elsewhere: Option<&mut Option<u32>>,
+    ) {
+        for (label, count) in self.counts {
+            counts.entry(label).or_insert(count);
+        }
+        if let Some(inbox) = inbox
+            && inbox.is_none()
+        {
+            *inbox = self.inbox;
+        }
+        if let Some(elsewhere) = elsewhere
+            && elsewhere.is_none()
+        {
+            *elsewhere = self.elsewhere;
+        }
     }
 }
 
@@ -176,12 +233,9 @@ pub fn shift(counts: &mut Counts, label: &str, unread: i32, total: i32) {
 }
 
 /// A mailbox listed whole, counted from its rows: every row for Drafts (`total`), else the
-/// unread ones in the inbox (`in_inbox`: a label's list has archived threads too).
-pub fn listed<'a>(rows: impl IntoIterator<Item = &'a Mail>, total: bool, in_inbox: bool) -> u32 {
-    let count = rows
-        .into_iter()
-        .filter(|m| total || (m.unread && (!in_inbox || m.labels.iter().any(|l| l == "INBOX"))))
-        .count();
+/// unread ones (a label's own count has its archived threads too, as its list has).
+pub fn listed<'a>(rows: impl IntoIterator<Item = &'a Mail>, total: bool) -> u32 {
+    let count = rows.into_iter().filter(|m| total || m.unread).count();
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
@@ -293,15 +347,15 @@ mod tests {
     }
 
     #[test]
-    fn an_unread_inbox_thread_leaving_takes_its_labels_counts_down() {
+    fn an_unread_inbox_thread_leaving_takes_the_inbox_and_its_tab_down() {
         let ids = labels(&["INBOX", "UNREAD", "CATEGORY_UPDATES", "Label_7"]);
+        // On Gmail an archived thread keeps its label, still unread there.
         let out = moves(&ids, true, true, false, Change::Archive);
         assert_eq!(
             out,
             vec![
                 ("INBOX".to_string(), -1, 0),
                 ("CATEGORY_UPDATES".to_string(), -1, 0),
-                ("Label_7".to_string(), -1, 0),
             ]
         );
         // Undo is the same, the other way.
@@ -311,9 +365,10 @@ mod tests {
                 .zip(&out)
                 .all(|(b, o)| b.0 == o.0 && b.1 == -o.1)
         );
-        // Read already, or not in the inbox: no unread count moves.
+        // Read already: no unread count moves.
         assert!(moves(&ids, false, true, false, Change::Archive).is_empty());
-        assert!(moves(&labels(&["Label_7"]), true, false, false, Change::Trash).is_empty());
+        // Deleted: out of the inbox, its tab and its label.
+        assert_eq!(moves(&ids, true, true, false, Change::Trash).len(), 3);
         // Marking read and unread.
         assert_eq!(moves(&ids, true, true, false, Change::MarkRead).len(), 3);
         assert!(moves(&ids, false, true, false, Change::MarkRead).is_empty());
@@ -323,19 +378,34 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_thread_read_or_unread_moves_its_folders_count_on_own_servers() {
+    fn a_label_counts_its_unread_wherever_they_are_on_every_kind_of_account() {
         let ids = labels(&["Receipts", "SENT"]);
-        assert_eq!(
-            moves(&ids, true, false, true, Change::MarkRead),
-            [("Receipts".to_string(), -1, 0), ("SENT".to_string(), -1, 0)]
-        );
-        assert_eq!(moves(&ids, false, false, true, Change::MarkUnread)[0].1, 1);
-        // Already read, or Gmail (whose labels count only the inbox): none moves.
-        assert!(moves(&ids, false, false, true, Change::MarkRead).is_empty());
-        assert!(moves(&ids, true, false, false, Change::MarkRead).is_empty());
+        for folders in [false, true] {
+            // Read or unread out of the inbox: the label's count moves, Sent has none.
+            assert_eq!(
+                moves(&ids, true, false, folders, Change::MarkRead),
+                [("Receipts".to_string(), -1, 0)]
+            );
+            assert_eq!(
+                moves(&ids, false, false, folders, Change::MarkUnread)[0].1,
+                1
+            );
+            assert!(moves(&ids, false, false, folders, Change::MarkRead).is_empty());
+            // Deleted, and back from Trash.
+            assert_eq!(moves(&ids, true, false, folders, Change::Trash)[0].1, -1);
+            let binned = labels(&["Receipts", "TRASH"]);
+            assert_eq!(
+                moves(&binned, true, false, folders, Change::Untrash)[0].1,
+                1
+            );
+        }
+        // Archived: Gmail keeps the label; one-folder servers move it out of the folder.
+        assert!(moves(&ids, true, false, false, Change::Archive).is_empty());
+        assert_eq!(moves(&ids, true, false, true, Change::Archive)[0].1, -1);
         // In the inbox, the inbox and its folders move once each.
         let inbox = labels(&["INBOX", "Receipts"]);
         assert_eq!(moves(&inbox, true, true, true, Change::MarkRead).len(), 2);
+        assert_eq!(moves(&inbox, true, true, false, Change::MarkRead).len(), 2);
     }
 
     #[test]
@@ -369,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn the_shown_accounts_counts_are_merged_and_anothers_replaced() {
+    fn every_accounts_counts_are_merged_so_a_label_not_answered_keeps_its_count() {
         let mut counts = Counts::from([
             ("DRAFT".to_string(), (0, 1)),
             ("Label_1".to_string(), (3, 0)),
@@ -386,16 +456,46 @@ mod tests {
         keep("a", "a", found, &mut counts, &mut others);
         assert_eq!(counts["DRAFT"], (0, 0));
         assert_eq!(counts["Label_1"], (3, 0));
-        // Another account's: replaced, the shown one's left alone.
+        // Another account's too: its label, not in this answer, keeps its count.
         let found = Counts::from([("DRAFT".to_string(), (0, 2))]);
         keep("a", "b", found, &mut counts, &mut others);
-        assert_eq!(others["b"], Counts::from([("DRAFT".to_string(), (0, 2))]));
+        assert_eq!(others["b"]["DRAFT"], (0, 2));
+        assert_eq!(others["b"]["Label_9"], (1, 0));
         assert_eq!(counts.len(), 2);
+        // An account not counted before gets what was found.
+        let found = Counts::from([("Label_2".to_string(), (4, 0))]);
+        keep("a", "c", found, &mut counts, &mut others);
+        assert_eq!(others["c"]["Label_2"], (4, 0));
         // A failed answer changes nothing.
         keep("a", "a", Counts::new(), &mut counts, &mut others);
         keep("a", "b", Counts::new(), &mut counts, &mut others);
         assert_eq!(counts["DRAFT"], (0, 0));
         assert_eq!(others["b"]["DRAFT"], (0, 2));
+    }
+
+    #[test]
+    fn kept_counts_fill_in_only_what_this_session_has_not_found() {
+        let kept = Kept {
+            counts: Counts::from([
+                ("INBOX".to_string(), (4, 0)),
+                ("Label_1".to_string(), (2, 0)),
+            ]),
+            inbox: Some(4),
+            elsewhere: Some(7),
+        };
+        // Through the store's JSON, as at the next launch.
+        let kept: Kept = serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
+        let mut counts = Counts::from([("Label_1".to_string(), (1, 0))]);
+        let (mut inbox, mut elsewhere) = (None, Some(3));
+        kept.clone()
+            .restore(&mut counts, Some(&mut inbox), Some(&mut elsewhere));
+        assert_eq!(counts["INBOX"], (4, 0));
+        // Found this session: kept as it is.
+        assert_eq!(counts["Label_1"], (1, 0));
+        assert_eq!((inbox, elsewhere), (Some(4), Some(3)));
+        // A record from before it kept anything reads as nothing known.
+        let empty: Kept = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty, Kept::default());
     }
 
     #[test]
@@ -413,11 +513,9 @@ mod tests {
             row(false, &["INBOX", "Label_7"]),
         ];
         // Drafts: every row.
-        assert_eq!(listed(&rows, true, false), 3);
-        // The inbox and its tabs: the unread rows.
-        assert_eq!(listed(&rows, false, false), 2);
-        // A label: the unread rows still in the inbox.
-        assert_eq!(listed(&rows, false, true), 1);
+        assert_eq!(listed(&rows, true), 3);
+        // The inbox and its tabs, or a label: the unread rows (a label's archived too).
+        assert_eq!(listed(&rows, false), 2);
         let mut counts = Counts::from([("DRAFT".to_string(), (0, 2))]);
         assert!(set(&mut counts, "DRAFT", true, 0));
         assert!(!set(&mut counts, "DRAFT", true, 0));

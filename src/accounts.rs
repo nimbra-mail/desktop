@@ -493,10 +493,11 @@ impl Nimbra {
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
                     let inbox_empty = crate::store::Store::saved_empty(&key, &record(View::Inbox));
                     let db = Self::open_db(&store, window);
-                    anyhow::Ok((store, waiting, snoozed, inbox_empty, db))
+                    let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
+                    anyhow::Ok((store, waiting, snoozed, inbox_empty, db, tally))
                 })
                 .await;
-            let Ok((store, waiting, snoozed, inbox_empty, db)) = opened else {
+            let Ok((store, waiting, snoozed, inbox_empty, db, tally)) = opened else {
                 return;
             };
             this.update(cx, |this, cx| {
@@ -506,6 +507,12 @@ impl Nimbra {
                         this.away_waiting.insert(account.clone());
                     }
                     this.other_stores.insert(account.clone(), store);
+                    // Its counts last known, until its first check: in the sidebar, its
+                    // row and the badge from launch.
+                    if let Some(kept) = tally {
+                        this.restore_tally(&account, kept);
+                        cx.notify();
+                    }
                     if let Some(db) = db {
                         this.db_opened(account.clone(), db, cx);
                     }
@@ -1466,6 +1473,7 @@ impl Nimbra {
         self.away_waiting.remove(account);
         self.account_unread.remove(account);
         self.unread_elsewhere.remove(account);
+        self.tallies_kept.remove(account);
         self.tally.forget(account);
         self.account_counts.remove(account);
         self.inboxes_saved_empty.remove(account);
@@ -1503,6 +1511,8 @@ impl Nimbra {
         self.away_waiting.remove(&account);
         self.account_unread.remove(&account);
         self.unread_elsewhere.remove(&account);
+        self.tallies_kept.remove(&account);
+        self.account_counts.remove(&account);
         self.tally.forget(&account);
         self.inboxes_saved_empty.remove(&account);
         // Another account is signed in: show that one.

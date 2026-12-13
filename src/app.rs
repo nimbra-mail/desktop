@@ -885,6 +885,9 @@ pub struct Nimbra {
     /// (`listing::unread_elsewhere`), the shown one's too: kept only while the Dock badge
     /// counts every folder (`wants_elsewhere`).
     unread_elsewhere: HashMap<String, u32>,
+    /// What was last kept of each account's counts in its store (`Nimbra::keep_tally`),
+    /// so the same is not written again.
+    tallies_kept: HashMap<String, crate::tally::Kept>,
     /// Conversations open in windows of their own.
     message_windows: Vec<gpui::WindowHandle<MessageWindow>>,
     /// Archive or Mark as Read from a notification for an account not connected yet (the
@@ -1803,6 +1806,7 @@ impl Nimbra {
             others: HashMap::new(),
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
+            tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
             account_labels: HashMap::new(),
             restore_place: crate::place::load(),

@@ -634,16 +634,18 @@ impl Nimbra {
         }
         let check = self.checks.start(view, &self.query);
         let asked = Asked::now(self.changes_seen());
-        // JMAP's initial counts precede the page. Recount when the feed
-        // brings changes, even if a push notification hasn't arrived yet.
-        let count = self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
-            || self
-                .counted
-                .is_none_or(|at| !at.stands(self.changes_seen()));
+        let count_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
+        // Recounted when the feed brings changes. Labels this connection has not counted
+        // yet (or not for a while) are counted once the changes are in the list
+        // (`count_shown`), not before: on IMAP that can take a while. JMAP's counts are one
+        // request, and come with the feed.
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let due = !jmap && listing::counts_due(&*client, &count_ids);
+        let count = !due;
+        let count_after = due.then(|| count_ids.clone());
         // From this Mac, a list has no token for its next page.
         let (find_page, listed) = (!self.paged.contains(&view), self.mails.len());
         cx.notify();
-        let count_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let store = self.store.clone();
@@ -694,6 +696,9 @@ impl Nimbra {
                         }
                         if let Some(counts) = counts {
                             this.take_counts(counts, stamp, asked);
+                        }
+                        if let Some(ids) = count_after {
+                            this.count_shown(ids, cx);
                         }
                         // Count only; never log subjects or addresses.
                         eprintln!(
@@ -969,6 +974,7 @@ impl Nimbra {
             later,
             snoozed,
             first_look,
+            tally,
         }) = opened
         else {
             eprintln!("nimbra: mail store unavailable; continuing without it");
@@ -997,6 +1003,11 @@ impl Nimbra {
             self.mail_views.set_first_look(first);
         }
         self.store = Some(store);
+        // The counts last known, until the first check: the sidebar, the account's row and
+        // the badge show them from launch.
+        if let Some(kept) = tally {
+            self.restore_tally(&self.account_id.clone(), kept);
+        }
         // Scheduled follows this account's list, and the others'.
         self.read_scheduled_away(cx);
         // Snoozes kept here for another account, or elsewhere for this one.
@@ -1038,8 +1049,8 @@ impl Nimbra {
             self.me_initials = saved.initials.into();
             // What is saved only fills in: what was counted this session is newer,
             // here or while another account was shown.
-            if self.counts.is_empty() {
-                self.counts = saved.counts;
+            for (label, count) in saved.counts {
+                self.counts.entry(label).or_insert(count);
             }
             if let Some(newer) = self.account_counts.get(&self.account_id) {
                 self.counts.extend(newer.clone());
@@ -1745,11 +1756,12 @@ impl Nimbra {
                     let writes = writes.clone();
                     // Opened when it was connected. Opening it here could wait on a question
                     // from the keychain, and hold up every account's checks with it.
-                    let (store, db) = this
+                    let (store, db, labels) = this
                         .update(cx, |this, _| {
                             (
                                 this.other_stores.get(&account).cloned(),
                                 this.db_of(&account),
+                                this.account_labels.get(&account).cloned(),
                             )
                         })
                         .unwrap_or_default();
@@ -1785,16 +1797,17 @@ impl Nimbra {
                                     Err(error) => return Err(error),
                                 },
                             };
-                            // What changed there, in every mailbox its kept mail has (moved,
-                            // read, deleted elsewhere). Failing only waits for the next look.
-                            if changed
-                                && let Some(db) = &db
-                                && nimbra_core::mailstore::sync(&*client, db, &[]).is_err()
-                            {
-                                eprintln!(
-                                    "nimbra: could not bring an account's kept mail up to date"
-                                );
-                            }
+                            // Its labels as its store last kept them, when not listed this
+                            // session (`refresh_every_labels`).
+                            let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
+                                store
+                                    .as_ref()
+                                    .and_then(|store| store.load::<Saved>("meta"))
+                                    .map(|saved| saved.labels)
+                                    .unwrap_or_default()
+                            });
+                            let ids = listing::count_ids(labels.iter().map(|l| l.id.as_str()));
+                            let counts = catch_up_other(&*client, db.as_deref(), &ids, changed);
                             // Blocked senders: moved away, and no notification.
                             if swept && let Some(store) = &store {
                                 crate::blocking::sweep(&*client, store);
@@ -1802,7 +1815,13 @@ impl Nimbra {
                             let news =
                                 news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
                             let rows = arrivals(&*client, &news, &fresh);
-                            let unread = listing::inbox_unread(&*client);
+                            // The inbox's, from the counts when they were just asked (not
+                            // when blocked mail was just swept out of it).
+                            let unread = counts
+                                .as_ref()
+                                .filter(|_| !swept)
+                                .and_then(|counts| counts.get("INBOX"))
+                                .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
                             let faces = faces_of(&news.named, pictures.as_ref());
                             let (summaries, extra) = (news.named, news.more);
                             // Snoozes and scheduled sends kept with this account.
@@ -1814,10 +1833,13 @@ impl Nimbra {
                                     || writes.begin(),
                                 )
                             });
-                            anyhow::Ok((at, summaries, extra, changed, unread, woken, rows, faces))
+                            anyhow::Ok((
+                                at, summaries, extra, changed, unread, woken, rows, faces, counts,
+                            ))
                         })
                         .await;
-                    let Ok((at, summaries, extra, changed, unread, woken, rows, faces)) = checked
+                    let Ok((at, summaries, extra, changed, unread, woken, rows, faces, counts)) =
+                        checked
                     else {
                         continue; // offline or signed out: next time
                     };
@@ -1829,6 +1851,16 @@ impl Nimbra {
                         // Not over a change made here since it was asked.
                         if this.tally.fresh(&id, stamp) {
                             this.account_unread.insert(id.clone(), unread);
+                            if let Some(counts) = counts {
+                                crate::tally::keep(
+                                    &this.account_id,
+                                    &id,
+                                    counts,
+                                    &mut this.counts,
+                                    &mut this.account_counts,
+                                );
+                            }
+                            this.keep_tally(&id);
                         }
                         this.count_elsewhere(Some(&id), cx);
                         if !woken.is_empty() {
@@ -2299,6 +2331,7 @@ impl Nimbra {
         // The accounts in this answer, and those of them that answered with their rows.
         let mut answering = HashSet::new();
         let mut fresh = HashSet::new();
+        let mut counted = Vec::new();
         for (id, result) in results {
             listing.answered += 1;
             answering.insert(id.clone());
@@ -2313,7 +2346,7 @@ impl Nimbra {
                 id.clone(),
                 result.map(|(part, counts)| {
                     // Not over a change made here since it was asked.
-                    if self.tally.fresh(&id, listing.stamp) {
+                    if self.tally.fresh(&id, listing.stamp) && !counts.is_empty() {
                         crate::tally::keep(
                             &self.account_id,
                             &id,
@@ -2321,10 +2354,14 @@ impl Nimbra {
                             &mut self.counts,
                             &mut self.account_counts,
                         );
+                        counted.push(id.clone());
                     }
                     part
                 }),
             ));
+        }
+        for id in counted {
+            self.keep_tally(&id);
         }
         // The check runs (and its line shows) until the last account has answered.
         let done = listing.answered >= listing.asked;
@@ -2486,21 +2523,124 @@ impl Nimbra {
 
     /// The account shown's sidebar counts as the server has them, asked for at `stamp`
     /// (`Tally::stamp`): dropped if a change made here since is not in them, so they are
-    /// asked for again with the next check.
+    /// asked for again with the next check. Merged (`tally::keep`): a label the answer has
+    /// no count for keeps the one it had.
     pub(super) fn take_counts(&mut self, counts: crate::tally::Counts, stamp: u64, asked: Asked) {
         if counts.is_empty() || !self.tally.fresh(&self.account_id, stamp) {
             return;
         }
-        self.counts = counts;
+        self.counts.extend(counts);
         self.counted = Some(asked);
+        self.keep_tally(&self.account_id.clone());
         // A mailbox on screen listed whole says better than the server's count of it.
         self.count_listed();
     }
 
+    /// Counts the shown account's labels `ids` for the sidebar in the background, once its
+    /// list is on screen (`kept::Refreshed::count_after`): what this connection has not
+    /// counted yet, or not for `listing::COUNT_EVERY`. On IMAP each folder is asked on its
+    /// own, so a page or a change asked for meanwhile goes between two.
+    pub(super) fn count_shown(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
+        let Some(client) = self.connection.clone() else {
+            return;
+        };
+        if ids.is_empty() || self.is_demo() {
+            return;
+        }
+        let generation = self.account_gen;
+        let stamp = self.tally.stamp();
+        let asked = Asked::now(self.changes_seen());
+        cx.spawn(async move |this, cx| {
+            let counts = cx
+                .background_executor()
+                .spawn(async move { client.counts(&ids) })
+                .await;
+            this.update(cx, |this, cx| {
+                // A different account was opened meanwhile: not its counts.
+                if this.account_gen != generation {
+                    return;
+                }
+                this.take_counts(counts, stamp, asked);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Keeps what `account`'s sidebar counts, inbox and own folders were last found to hold
+    /// in its store (`tally::Kept`), for the next launch; nothing when it is what was kept
+    /// last. Not blocking: the store writes it on its own thread.
+    pub(super) fn keep_tally(&mut self, account: &str) {
+        let shown = account == self.account_id;
+        let store = if shown {
+            self.store.as_ref()
+        } else {
+            self.other_stores.get(account)
+        };
+        let Some(store) = store.cloned() else {
+            return;
+        };
+        let counts = if shown {
+            self.counts.clone()
+        } else {
+            self.account_counts
+                .get(account)
+                .cloned()
+                .unwrap_or_default()
+        };
+        let inbox = if shown {
+            self.counts.get("INBOX").map(|(unread, _)| *unread)
+        } else {
+            self.account_unread.get(account).copied()
+        };
+        let kept = crate::tally::Kept {
+            counts,
+            inbox,
+            elsewhere: self.unread_elsewhere.get(account).copied(),
+        };
+        if self.tallies_kept.get(account) == Some(&kept) {
+            return;
+        }
+        self.tallies_kept.insert(account.to_string(), kept.clone());
+        store.save_soon(crate::tally::RECORD, kept);
+    }
+
+    /// Fills in `account`'s counts from what its store kept (`tally::Kept`), where nothing
+    /// newer was found this session: its sidebar counts, and for an account not shown its
+    /// inbox's unread; its unread outside the inbox while the badge counts them.
+    pub(super) fn restore_tally(&mut self, account: &str, kept: crate::tally::Kept) {
+        self.tallies_kept.insert(account.to_string(), kept.clone());
+        let mut elsewhere = self.unread_elsewhere.get(account).copied();
+        let wants_elsewhere = self.wants_elsewhere();
+        if account == self.account_id {
+            kept.restore(
+                &mut self.counts,
+                None,
+                wants_elsewhere.then_some(&mut elsewhere),
+            );
+        } else {
+            let mut inbox = self.account_unread.get(account).copied();
+            let counts = self.account_counts.entry(account.to_string()).or_default();
+            kept.restore(
+                counts,
+                Some(&mut inbox),
+                wants_elsewhere.then_some(&mut elsewhere),
+            );
+            if let Some(inbox) = inbox {
+                self.account_unread.insert(account.to_string(), inbox);
+            }
+        }
+        if let Some(elsewhere) = elsewhere {
+            self.unread_elsewhere.insert(account.to_string(), elsewhere);
+        }
+    }
+
     /// The open mailbox, when it is listed whole (every row in, no next page), gives its
     /// own sidebar count: Drafts its rows, the inbox, its tabs and the labels their unread
-    /// rows in the inbox (a folder, its own unread rows: none is in the inbox). Under every account's mailbox, each account listed whole gives
-    /// its own. The server's count is for what changed elsewhere, and comes later.
+    /// rows (a label's archived ones too). Under every account's mailbox, each account
+    /// listed whole gives its own. The server's count is for what changed elsewhere, and
+    /// comes later.
     pub(super) fn count_listed(&mut self) {
         let view = self.mailbox;
         if self.status != Status::Ready || !self.query.is_empty() || self.is_demo() {
@@ -2515,7 +2655,6 @@ impl Nimbra {
         let Some((label, total)) = listing::count_of(view, label_id.as_deref()) else {
             return;
         };
-        let in_inbox = matches!(view.base(), View::Label(_)) && !self.own_servers();
         // The accounts listed whole here.
         let whole: Vec<String> = if view.is_every() {
             let more = self.all_next.get(&view);
@@ -2539,7 +2678,7 @@ impl Nimbra {
                     .iter()
                     .map(|&i| &self.mails[i])
                     .filter(|m| self.account_of(m) == account);
-                let value = crate::tally::listed(rows, total, in_inbox);
+                let value = crate::tally::listed(rows, total);
                 (account, value)
             })
             .collect();
@@ -3816,6 +3955,8 @@ pub(super) struct StoreOpened {
     snoozed: Vec<Snooze>,
     /// The open email as it was last drawn (`mail_views::FirstLook`).
     first_look: Option<crate::mail_views::FirstLook>,
+    /// The counts last known (`tally::Kept`).
+    tally: Option<crate::tally::Kept>,
 }
 
 impl StoreRead {
@@ -3885,6 +4026,7 @@ impl StoreRead {
         let first_look = store
             .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
             .and_then(crate::mail_views::Kept::read);
+        let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
         Ok(StoreOpened {
             view,
             store,
@@ -3896,8 +4038,35 @@ impl StoreRead {
             later,
             snoozed,
             first_look,
+            tally,
         })
     }
+}
+
+/// An account not shown, after a look at its change feed (`changed`: it named threads):
+/// what changed brought into every mailbox its kept mail has (`db`: moved, read, deleted
+/// elsewhere), and its sidebar counts of `ids`. They are counted when the feed changed, and
+/// otherwise when due (`listing::counts_due`: once a session, then every
+/// `listing::COUNT_EVERY`), so every account's labels have counts, not only the shown
+/// one's. `None`: none were counted. Failing to bring the kept mail up to date only waits
+/// for the next look. Blocking (network).
+pub(super) fn catch_up_other(
+    client: &mail::Client,
+    db: Option<&nimbra_core::mailstore::MailStore>,
+    ids: &[String],
+    changed: bool,
+) -> Option<crate::tally::Counts> {
+    let mut counts = None;
+    if changed && let Some(db) = db {
+        match nimbra_core::mailstore::sync(client, db, ids) {
+            Ok(synced) => counts = synced.counts,
+            Err(_) => eprintln!("nimbra: could not bring an account's kept mail up to date"),
+        }
+    }
+    if counts.is_none() && !ids.is_empty() && (changed || listing::counts_due(client, ids)) {
+        counts = Some(client.counts(ids)).filter(|counts| !counts.is_empty());
+    }
+    counts
 }
 
 /// A list as it was kept, as rows to draw.
@@ -4344,5 +4513,36 @@ mod batch_tests {
             .map(|g| (g.account.clone(), g.id.clone()))
             .collect();
         assert_eq!(after, order, "nothing reordered");
+    }
+}
+
+#[cfg(test)]
+mod other_account_tests {
+    use super::*;
+    use nimbra_core::mailstore::MailStore;
+    use nimbra_core::testing::Fake;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn an_account_not_shown_gets_its_labels_counted_once_a_session_and_on_changes() {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("a", &["INBOX", "UNREAD"], 2));
+        fake.add(Fake::thread("b", &["Label_1", "UNREAD"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let ids = listing::count_ids(["Label_1"]);
+        // Nothing changed and nothing kept: counted all the same, the labels too.
+        let counts = catch_up_other(&*client, None, &ids, false).expect("counted");
+        assert_eq!(counts["Label_1"], (1, 1));
+        assert_eq!(counts["INBOX"], (1, 1));
+        // Counted: a quiet look asks nothing more.
+        let asked = fake.counts_asked.load(Ordering::SeqCst);
+        assert!(catch_up_other(&*client, None, &ids, false).is_none());
+        assert_eq!(fake.counts_asked.load(Ordering::SeqCst), asked);
+        // A change counts again, through its kept mail or without.
+        assert!(catch_up_other(&*client, None, &ids, true).is_some());
+        let db = MailStore::temp();
+        assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
+        // No labels known: nothing to count.
+        assert!(catch_up_other(&*client, None, &[], true).is_none());
     }
 }
