@@ -1129,14 +1129,40 @@ impl Nimbra {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_snooze_in(at, Mode::List, window, cx)
+        self.open_snooze_in(at, Mode::List, fresh_menu_alert(), window, cx)
     }
 
-    /// The same, showing `mode` first.
+    /// Remind me if no reply… in the ⋯ menu: the Snooze menu where the ⋯ menu was, in the
+    /// window it was opened in, with "Only if nobody replies" already on.
+    pub(super) fn open_remind_menu(&mut self, cx: &mut Context<Self>) {
+        let Some(host) = self.more_from else {
+            return;
+        };
+        let at = self
+            .menu_anchors
+            .borrow()
+            .get(&(host.window_id(), Menu::More))
+            .map(|&(_, bottom, right)| {
+                gpui::point(to_screen(right - WIDTH), to_screen(bottom + 4.))
+            });
+        // After the ⋯ menu's click is done with, in the window it was in.
+        let this = cx.weak_entity();
+        cx.defer(move |cx| {
+            host.update(cx, |_, window, cx| {
+                this.update(cx, |n, cx| {
+                    n.open_snooze_in(at, Mode::List, true, window, cx)
+                })
+            })
+            .ok();
+        });
+    }
+
+    /// The same, showing `mode` first, with "only if nobody replies" on or off.
     pub(super) fn open_snooze_in(
         &mut self,
         at: Option<gpui::Point<gpui::Pixels>>,
         mode: Mode,
+        alert: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1153,11 +1179,12 @@ impl Nimbra {
             return;
         }
         self.palette_for = Some(self.meant_for(&self.targets()));
-        // A fresh menu starts from the first open day again, and as a snooze: "only if
-        // nobody replies" is for the menu it was switched on in, not every one after it.
+        // A fresh menu starts from the first open day again, and as a snooze unless asked
+        // otherwise: "only if nobody replies" is for the menu it was switched on in, not
+        // every one after it.
         self.snooze_day = None;
         self.snooze_keys = None;
-        self.snooze_alert = fresh_menu_alert();
+        self.snooze_alert = alert;
         let viewport = window.viewport_size();
         let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
         let height = Mode::List.height(quick_times().len(), true);

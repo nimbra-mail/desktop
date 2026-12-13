@@ -102,6 +102,7 @@ actions-menu-print-message = Εκτύπωση αυτού του μηνύματο
 actions-menu-print = Εκτύπωση…
 actions-menu-block-sender = Αποκλεισμός αποστολέα
 actions-menu-unblock-sender = Άρση αποκλεισμού αποστολέα
+actions-menu-remind-if-no-reply = Υπενθύμιση αν δεν υπάρξει απάντηση…
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 

@@ -1224,6 +1224,8 @@ pub struct Nimbra {
     revealing: Vec<&'static str>,
     /// What each item of the open ⋯ menu does, in order.
     more_actions: Vec<menus::MoreAction>,
+    /// The window the ⋯ menu was last opened in (the main one or a message's own).
+    more_from: Option<gpui::AnyWindowHandle>,
     /// What the open menu, the snooze panel and the label sheet were opened for. A refresh
     /// can move or remove rows under each, so they check before acting (see `still_meant`).
     menu_for: Option<MeantFor>,
@@ -1875,6 +1877,7 @@ impl Nimbra {
             menu_at: (0., 0.),
             row_actions: Vec::new(),
             more_actions: Vec::new(),
+            more_from: None,
             revealing: Vec::new(),
             address_room: Default::default(),
             menu_for: None,
@@ -4003,7 +4006,7 @@ impl Nimbra {
                 } else {
                     snooze_menu::Mode::List
                 };
-                this.open_snooze_in(None, mode, window, cx)
+                this.open_snooze_in(None, mode, false, window, cx)
             });
         }
         if let Some(date) = self.send_later_on_start.take() {

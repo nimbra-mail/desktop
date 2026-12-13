@@ -11,6 +11,8 @@ pub(super) enum MoreAction {
     ToggleImages,
     /// Mark as read or unread, whichever the thread is not (`toggle_unread`).
     ToggleRead,
+    /// The Snooze menu with "Only if nobody replies" on (`open_remind_menu`).
+    Remind,
     /// The whole conversation (a single message with its full headers).
     Print,
     PrintMessage,
@@ -1572,6 +1574,9 @@ impl Nimbra {
         if just_dismissed {
             return;
         }
+        if menu == Menu::More {
+            self.more_from = Some(window.window_handle());
+        }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
             Menu::Labels | Menu::MoveTo | Menu::More => Some(self.meant_for(&self.targets())),
@@ -2153,7 +2158,7 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let unread = self.targets().iter().all(|i| self.mails[*i].unread);
-            let mut items = vec![read_item(unread)];
+            let mut items = vec![read_item(unread), remind_item()];
             if !demo && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
@@ -2190,6 +2195,7 @@ impl Nimbra {
         ));
         // Forward's other way, which the toolbar has no room for (not a draft's).
         if !draft {
+            items.push(remind_item());
             items.push((
                 MoreAction::ForwardAsAttachment,
                 "forward",
@@ -2325,6 +2331,7 @@ impl Nimbra {
                 Some(MoreAction::ToggleOriginal) => self.toggle_original(cx),
                 Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
                 Some(MoreAction::ToggleRead) => self.toggle_unread(cx),
+                Some(MoreAction::Remind) => self.open_remind_menu(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
                 }
@@ -2888,6 +2895,15 @@ impl Nimbra {
             }
         })
     }
+}
+
+/// The ⋯ menu's way to Snooze's "Only if nobody replies", which opens the menu of times.
+fn remind_item() -> (MoreAction, &'static str, SharedString) {
+    (
+        MoreAction::Remind,
+        "bell",
+        t!("actions-menu-remind-if-no-reply"),
+    )
 }
 
 /// The ⋯ menu's read item: Mark as read for unread mail, else Mark as unread.
