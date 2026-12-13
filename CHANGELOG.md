@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core, unreleased). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
+- **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
 
 ## [0.1.60] - 2026-12-13
 
