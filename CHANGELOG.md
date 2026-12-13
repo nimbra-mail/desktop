@@ -5,6 +5,7 @@
 ### Fixed
 - **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
 - **Nimbra's notices no longer show over games and other apps on Windows.** "Update ready", the sending pill and Nimbra's other notices stayed on top of every window, even a full-screen game with Do not disturb on. They now belong to Nimbra's window and show only over it. Thanks, [jab098](https://github.com/jab098), for the report.
+- **No dark box around menus and notices on Linux.** With blur or window shadows turned on in the desktop (Hyprland, picom), the Undo pill, notices and menus sat in a dark, blurred rectangle wider than themselves. Their windows are now just the size of what they show, and their shadow is the desktop's own.
 
 ## [0.1.60] - 2026-12-13
 

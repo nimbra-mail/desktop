@@ -340,7 +340,7 @@ impl Render for TextSizePopup {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![menus::popup_shadow(&t)])
+                    .shadow(menus::popup_shadows(&t))
                     .child(slider)
                     .child(
                         div()

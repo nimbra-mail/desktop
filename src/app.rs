@@ -4938,6 +4938,12 @@ mod header_tests {
 
     #[test]
     fn a_pop_up_shadow_fades_inside_its_window() {
+        // On Linux a pop-up draws no shadow and its window is its card (`POPUP_OWN_SHADOW`).
+        if !POPUP_OWN_SHADOW {
+            assert_eq!(MENU_MARGIN, 0.);
+            assert!(popup_shadows(&Theme::of(true)).is_empty());
+            return;
+        }
         let (down, blur, spread) = POPUP_SHADOW;
         // How far the shadow reaches past the card, below and to the sides.
         // GPUI's shader draws a shadow out to 3 times its blur (see `shaders.metal`).

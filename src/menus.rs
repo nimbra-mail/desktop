@@ -131,14 +131,31 @@ pub(super) fn remove_popup<V: 'static>(handle: gpui::WindowHandle<V>, cx: &mut A
 /// padding (10) on each side, and the icon (16) with its gap (10).
 pub(super) const MENU_ROW_CHROME: f32 = 2. * (1. + 6. + 10.) + 16. + 10.;
 
-/// Transparent space around the menu inside its window, so its shadow is not cut off.
-pub(super) const MENU_MARGIN: f32 = 28.;
+/// Pop-up windows draw their card's shadow themselves, in a see-through margin, only where
+/// the window server leaves a see-through window alone (macOS, Windows). A Linux compositor
+/// may blur what is behind every window, or shadow its whole rectangle (Hyprland does both
+/// by default, picom often): the margin would show there as a box around the card. So on
+/// Linux the window is the card, and any shadow is the compositor's.
+pub(super) const POPUP_OWN_SHADOW: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
-/// The shadow of a pop-up window's card (menus, the Undo and notice pills). It has to fade
-/// out inside the window's margin: GPUI draws a shadow out to 3 times its blur, and what
-/// reaches the window's edge is cut off there, which shows as a box around the card.
-pub(super) fn popup_shadow(t: &Theme) -> gpui::BoxShadow {
-    shadow(t.shadow, POPUP_SHADOW.0, POPUP_SHADOW.1, POPUP_SHADOW.2)
+/// Transparent space around the menu inside its window, so its shadow is not cut off.
+pub(super) const MENU_MARGIN: f32 = if POPUP_OWN_SHADOW { 28. } else { 0. };
+
+/// The shadow of a pop-up window's card (menus, the Undo and notice pills), none on Linux
+/// (`POPUP_OWN_SHADOW`). It has to fade out inside the window's margin: GPUI draws a shadow
+/// out to 3 times its blur, and what reaches the window's edge is cut off there, which
+/// shows as a box around the card.
+pub(super) fn popup_shadows(t: &Theme) -> Vec<gpui::BoxShadow> {
+    if POPUP_OWN_SHADOW {
+        vec![shadow(
+            t.shadow,
+            POPUP_SHADOW.0,
+            POPUP_SHADOW.1,
+            POPUP_SHADOW.2,
+        )]
+    } else {
+        Vec::new()
+    }
 }
 
 /// Offset down, blur, spread.
@@ -487,7 +504,7 @@ pub(super) fn account_list(
                 .bg(t.raised)
                 .border_1()
                 .border_color(t.border_strong)
-                .shadow(vec![popup_shadow(t)])
+                .shadow(popup_shadows(t))
                 .overflow_hidden()
                 .child(
                     div()
@@ -712,7 +729,7 @@ impl UpdatePill {
             .bg(t.raised)
             .border_1()
             .border_color(t.border_strong)
-            .shadow(vec![popup_shadow(&t)]);
+            .shadow(popup_shadows(&t));
         // Asked for, and there is nothing newer: the same card says so, with the check
         // Settings shows beside Nimbra as the default mail app, and goes by itself.
         if progress.stage == Stage::Current {
@@ -861,7 +878,7 @@ impl UpdatePill {
             .bg(t.raised)
             .border_1()
             .border_color(t.border_strong)
-            .shadow(vec![popup_shadow(t)]);
+            .shadow(popup_shadows(t));
         let bar = if fraction.is_none() {
             const ROUND: f32 = 1.1;
             let delta = (self.opened.elapsed().as_secs_f32() % ROUND) / ROUND;
@@ -955,7 +972,7 @@ impl Render for NoticeToast {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![popup_shadow(&t)])
+                    .shadow(popup_shadows(&t))
                     // As wide as it was measured, in the lines it was broken into
                     // (`toast::break_lines`), never wrapped again.
                     .child(
@@ -1044,7 +1061,7 @@ impl Render for UndoToast {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![popup_shadow(&t)])
+                    .shadow(popup_shadows(&t))
                     .id("undo-pill")
                     .when(closable, |d| {
                         d.on_click(move |_, _, cx| {
@@ -1323,7 +1340,7 @@ impl MenuPopup {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![popup_shadow(t)])
+                    .shadow(popup_shadows(t))
                     .children(children),
             )
     }
@@ -1346,7 +1363,7 @@ impl Render for MenuPopup {
             .bg(t.raised)
             .border_1()
             .border_color(t.border_strong)
-            .shadow(vec![popup_shadow(&t)]);
+            .shadow(popup_shadows(&t));
         let card = match &self.picker {
             Some(picker) => self.draw_picker(picker, card, &t, cx),
             None => card

@@ -7,7 +7,7 @@
 //! its place and what to show (`place_suggestions`). The window keeps its own copy of the
 //! rows, so drawing it never reads the composer.
 
-use super::menus::{MENU_MARGIN, popup_shadow, remove_popup};
+use super::menus::{MENU_MARGIN, popup_shadows, remove_popup};
 use super::*;
 use gpui::{AnyWindowHandle, WeakEntity};
 
@@ -320,7 +320,7 @@ impl Render for SuggestPopup {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![popup_shadow(&t)])
+                    .shadow(popup_shadows(&t))
                     .children(rows),
             )
     }

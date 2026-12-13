@@ -1114,7 +1114,7 @@ impl Render for SnoozeMenu {
                     .bg(t.raised)
                     .border_1()
                     .border_color(t.border_strong)
-                    .shadow(vec![popup_shadow(&t)])
+                    .shadow(popup_shadows(&t))
                     .child(body),
             )
     }
