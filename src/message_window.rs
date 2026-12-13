@@ -164,11 +164,22 @@ impl MessageWindow {
             .find(|m| key_of(m) == self.key && n.account_of(m) == self.account)
     }
 
+    /// `found` with this window's content when that copy has none: a cached list keeps
+    /// none (`listed_light`), and the thread is unchanged since (`data::merge`).
+    fn with_content(&self, found: &Mail) -> Mail {
+        if found.loaded || !self.last.loaded {
+            return found.clone();
+        }
+        crate::data::merge(std::slice::from_ref(&self.last), vec![found.clone()])
+            .pop()
+            .unwrap_or_else(|| found.clone())
+    }
+
     /// The thread as this window shows it: fresh from the app when it still has it, else
     /// as last seen, with the messages opened or folded here since.
     pub(super) fn current(&self, n: &Nimbra) -> Mail {
         let found = self.found(n);
-        let mut mail = found.unwrap_or(&self.last).clone();
+        let mut mail = found.map_or_else(|| self.last.clone(), |m| self.with_content(m));
         // On a mail no account means the one shown, which may no longer be this one's.
         mail.account = (self.account != n.account_id).then(|| self.account.clone());
         if found.is_none() {
@@ -198,8 +209,8 @@ impl MessageWindow {
         if self.account.is_empty() && !n.settings.accounts.iter().any(|a| a.id.is_empty()) {
             self.account = n.account_id.clone();
         }
-        if let Some(mail) = self.found(n) {
-            self.last = mail.clone();
+        if let Some(mail) = self.found(n).map(|m| self.with_content(m)) {
+            self.last = mail;
         }
         self.current(n)
     }
