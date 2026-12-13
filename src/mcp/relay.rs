@@ -1,5 +1,6 @@
 //! The helper's relay (`nimbra-mcp`, or `nimbra --mcp` where only one program can be
-//! started, as in an AppImage): std only, shared by both.
+//! started, as in an AppImage): std only (and on Windows the `windows` crate's pipe I/O),
+//! shared by both.
 
 use super::place;
 
@@ -159,8 +160,9 @@ fn start_nimbra() -> Result<(), String> {
         .map_err(|error| format!("couldn't start Nimbra: {error}"))
 }
 
-/// A named pipe, opened as a file (overlapped I/O isn't needed: one reader thread and one
-/// writer thread).
+/// A named pipe, opened for overlapped I/O. One thread reads while another writes, and on a
+/// handle opened without it Windows runs one call at a time: the read waiting for the app's
+/// answer would hold back the request it answers, and both would wait for good.
 #[cfg(windows)]
 struct PipeFile(std::sync::Arc<std::fs::File>);
 
@@ -169,22 +171,63 @@ impl PipeFile {
     fn try_clone(&self) -> std::io::Result<PipeFile> {
         Ok(PipeFile(self.0.clone()))
     }
+
+    /// Starts one read or write with `start` and waits for it to end. With an event of its
+    /// own: the handle's signal would also say the other thread's call had ended.
+    fn wait_for(
+        &self,
+        start: impl FnOnce(
+            windows::Win32::Foundation::HANDLE,
+            *mut windows::Win32::System::IO::OVERLAPPED,
+        ) -> windows::core::Result<()>,
+    ) -> std::io::Result<usize> {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{CloseHandle, ERROR_IO_PENDING, HANDLE};
+        use windows::Win32::System::IO::{GetOverlappedResult, OVERLAPPED};
+        use windows::Win32::System::Threading::CreateEventW;
+        let handle = HANDLE(self.0.as_raw_handle());
+        // SAFETY: `overlapped` and the buffer `start` holds stay in place until the call has
+        // ended (GetOverlappedResult waits for it); the event is closed after.
+        unsafe {
+            let event = CreateEventW(None, true, false, windows::core::PCWSTR::null())?;
+            let mut overlapped = OVERLAPPED {
+                hEvent: event,
+                ..Default::default()
+            };
+            let mut done = 0u32;
+            let ended = match start(handle, &mut overlapped) {
+                Err(error) if error.code() != ERROR_IO_PENDING.to_hresult() => Err(error),
+                _ => GetOverlappedResult(handle, &overlapped, &mut done, true),
+            };
+            let _ = CloseHandle(event);
+            ended?;
+            Ok(done as usize)
+        }
+    }
 }
 
 #[cfg(windows)]
 impl Read for PipeFile {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        (&*self.0).read(buf)
+        use windows::Win32::Storage::FileSystem::ReadFile;
+        // SAFETY: `wait_for` keeps `buf` in use until the read has ended.
+        self.wait_for(|handle, overlapped| unsafe {
+            ReadFile(handle, Some(buf), None, Some(overlapped))
+        })
     }
 }
 
 #[cfg(windows)]
 impl Write for PipeFile {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        (&*self.0).write(buf)
+        use windows::Win32::Storage::FileSystem::WriteFile;
+        // SAFETY: as in `read`.
+        self.wait_for(|handle, overlapped| unsafe {
+            WriteFile(handle, Some(buf), None, Some(overlapped))
+        })
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        (&*self.0).flush()
+        Ok(())
     }
 }
 
@@ -196,9 +239,54 @@ fn shut_writing(_stream: &Stream) {
 
 #[cfg(windows)]
 fn open(path: &std::path::Path) -> std::io::Result<Stream> {
+    use std::os::windows::fs::OpenOptionsExt;
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
+        .custom_flags(windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED.0)
         .open(path)?;
     Ok(PipeFile(std::sync::Arc::new(file)))
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    /// The relay reads the app's answers while it writes the assistant's requests: a read
+    /// waiting on the pipe must not hold back a write from another thread.
+    #[test]
+    fn a_waiting_read_does_not_hold_back_a_write() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let name = format!(r"\\.\pipe\nimbra-relay-test-{}", std::process::id());
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let mut server = runtime
+            .block_on(async { tokio::net::windows::named_pipe::ServerOptions::new().create(&name) })
+            .unwrap();
+        // The app's end: answers what it is sent.
+        let echo = runtime.spawn(async move {
+            server.connect().await.unwrap();
+            let mut got = [0u8; 5];
+            server.read_exact(&mut got).await.unwrap();
+            server.write_all(&got).await.unwrap();
+        });
+        let mut reading = super::open(std::path::Path::new(&name)).unwrap();
+        let mut writing = reading.try_clone().unwrap();
+        let reader = std::thread::spawn(move || {
+            let mut got = [0u8; 5];
+            reading.read_exact(&mut got).map(|()| got)
+        });
+        // The read is waiting before the write starts.
+        std::thread::sleep(Duration::from_millis(200));
+        let (wrote, written) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = wrote.send(writing.write_all(b"hello"));
+        });
+        written
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the write went while the read waited")
+            .unwrap();
+        assert_eq!(&reader.join().unwrap().unwrap(), b"hello");
+        runtime.block_on(echo).unwrap();
+    }
 }
