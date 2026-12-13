@@ -201,6 +201,16 @@ pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
         .text_color(color)
 }
 
+/// An icon turning round once every `period` for as long as it is shown, a spinner. GPUI
+/// turns it in the frame it already has: nothing else is laid out or drawn again for it, so
+/// it costs next to nothing (an animation would draw the whole window each frame).
+pub fn spinning(icon: Svg, period: std::time::Duration) -> Svg {
+    icon.with_timed_transformation(gpui::TimedTransformation::rotation(
+        period,
+        gpui::Transformation::default(),
+    ))
+}
+
 /// A window's top bar with its 1pt bottom border. The 50pt above the border centre what is in
 /// it on y = 25, the line of the traffic lights, with the same space above and below.
 pub const TOP_BAR: f32 = 51.;
@@ -779,8 +789,9 @@ impl LoadingLine {
         line.child(div().absolute().inset_0().with_animation(
             id,
             // Only asks for a frame each time: where the bar is and how much the strip
-            // shows come from the clock.
-            gpui::Animation::new(PASS).repeat(),
+            // shows come from the clock. Each frame draws the whole window, so no more
+            // than 60 a second, smooth still on a 120 Hz display.
+            gpui::Animation::new(PASS).repeat().with_max_fps(60.),
             move |line, _| {
                 let now = std::time::Instant::now();
                 line.child(

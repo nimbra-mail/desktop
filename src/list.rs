@@ -548,15 +548,7 @@ impl Nimbra {
                 .h(dp(height.max(0.)))
                 .overflow_hidden()
                 .child(if spin {
-                    arrow
-                        .with_animation(
-                            "pull-spin",
-                            Animation::new(Duration::from_millis(800)).repeat(),
-                            |svg, delta| {
-                                svg.with_transformation(Transformation::rotate(percentage(delta)))
-                            },
-                        )
-                        .into_any_element()
+                    crate::ui::spinning(arrow, Duration::from_millis(800)).into_any_element()
                 } else {
                     arrow
                         .with_transformation(Transformation::rotate(percentage(turn)))
@@ -2712,7 +2704,10 @@ fn waiting_row(t: &Theme, n: usize) -> AnyElement {
         )
         .with_animation(
             ("more-loading", n),
-            Animation::new(Duration::from_millis(1400)).repeat(),
+            // A slow wave: 30 frames a second are enough (each draws the whole window).
+            Animation::new(Duration::from_millis(1400))
+                .repeat()
+                .with_max_fps(30.),
             move |row, delta| {
                 let wave = (std::f32::consts::TAU * (delta - n as f32 * 0.15)).cos();
                 row.opacity(0.55 + 0.35 * wave)

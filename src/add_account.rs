@@ -2302,12 +2302,7 @@ fn provider_card(
 ) -> AnyElement {
     let (lit, strong) = (t.selected, t.border_strong);
     let end = if working {
-        icon("reload", 15., t.text3)
-            .with_animation(
-                "account-card-working",
-                Animation::new(Duration::from_millis(900)).repeat(),
-                |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
-            )
+        crate::ui::spinning(icon("reload", 15., t.text3), Duration::from_millis(900))
             .into_any_element()
     } else {
         icon("next", 15., t.text3).into_any_element()

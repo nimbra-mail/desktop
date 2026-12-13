@@ -74,7 +74,10 @@ fn wave(key: usize, down: f32, element: Div) -> AnyElement {
     element
         .with_animation(
             ("skeleton", key),
-            Animation::new(Duration::from_millis(2400)).repeat(),
+            // A slow, faint wave: 30 frames a second are enough (each draws the whole window).
+            Animation::new(Duration::from_millis(2400))
+                .repeat()
+                .with_max_fps(30.),
             move |element, delta| {
                 let light = ((delta - down * 0.8) * std::f32::consts::TAU).cos();
                 element.opacity(0.9 + 0.1 * light)

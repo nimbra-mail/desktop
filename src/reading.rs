@@ -808,12 +808,7 @@ pub(super) fn attachment_button(t: &Theme, name: &str, busy: bool, done: bool) -
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(if busy {
-            icon("reload", 15., t.violet)
-                .with_animation(
-                    "attachment-busy",
-                    Animation::new(Duration::from_millis(900)).repeat(),
-                    |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
-                )
+            crate::ui::spinning(icon("reload", 15., t.violet), Duration::from_millis(900))
                 .into_any_element()
         } else {
             icon(name, 16., if done { t.mint } else { t.text2 }).into_any_element()
