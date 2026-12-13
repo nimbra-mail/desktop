@@ -213,3 +213,5 @@ reading-too-large = Tämä viesti on liian suuri näytettäväksi tässä.
 reading-size-bytes = { $size } t
 reading-size-kb = { $size } kt
 reading-size-mb = { $size } Mt
+reading-size-gb = { $size } Gt
+reading-size-tb = { $size } Tt

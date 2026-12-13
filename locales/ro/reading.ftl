@@ -222,3 +222,5 @@ reading-too-large = Mesajul este prea mare pentru a fi afișat aici.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

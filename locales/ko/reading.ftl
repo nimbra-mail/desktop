@@ -204,3 +204,5 @@ reading-too-large = 이 메시지는 너무 커서 여기에 표시할 수 없�
 reading-size-bytes = { $size }B
 reading-size-kb = { $size }KB
 reading-size-mb = { $size }MB
+reading-size-gb = { $size }GB
+reading-size-tb = { $size }TB

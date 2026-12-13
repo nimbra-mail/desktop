@@ -213,3 +213,5 @@ reading-too-large = Ce message est trop volumineux pour être affiché ici.
 reading-size-bytes = { $size } o
 reading-size-kb = { $size } Ko
 reading-size-mb = { $size } Mo
+reading-size-gb = { $size } Go
+reading-size-tb = { $size } To

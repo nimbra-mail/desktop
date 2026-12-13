@@ -213,3 +213,5 @@ reading-too-large = Meddelandet är för stort för att visas här.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } kB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

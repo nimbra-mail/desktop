@@ -213,3 +213,5 @@ reading-too-large = Dit bericht is te groot om hier te tonen.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } kB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

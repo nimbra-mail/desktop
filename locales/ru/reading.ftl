@@ -231,3 +231,5 @@ reading-too-large = Это письмо слишком большое, чтоб�
 reading-size-bytes = { $size } Б
 reading-size-kb = { $size } КБ
 reading-size-mb = { $size } МБ
+reading-size-gb = { $size } ГБ
+reading-size-tb = { $size } ТБ
