@@ -66,6 +66,8 @@ reading-copied = Αντιγράφηκε
 reading-copy-all = Αντιγραφή όλων
 reading-copy-address = Αντιγραφή διεύθυνσης
 reading-copy-date = Αντιγραφή ημερομηνίας
+reading-code = Κωδικός επαλήθευσης
+reading-copy-code = Αντιγραφή κωδικού
 
 ## Attachments
 

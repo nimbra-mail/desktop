@@ -66,6 +66,8 @@ reading-copied = Kimásolva
 reading-copy-all = Összes másolása
 reading-copy-address = Cím másolása
 reading-copy-date = Dátum másolása
+reading-code = Ellenőrző kód
+reading-copy-code = Kód másolása
 
 ## Attachments
 

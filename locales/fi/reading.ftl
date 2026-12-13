@@ -66,6 +66,8 @@ reading-copied = Kopioitu
 reading-copy-all = Kopioi kaikki
 reading-copy-address = Kopioi osoite
 reading-copy-date = Kopioi päivämäärä
+reading-code = Vahvistuskoodi
+reading-copy-code = Kopioi koodi
 
 ## Attachments
 

@@ -66,6 +66,8 @@ reading-copied = 복사됨
 reading-copy-all = 모두 복사
 reading-copy-address = 주소 복사
 reading-copy-date = 날짜 복사
+reading-code = 인증 코드
+reading-copy-code = 코드 복사
 
 ## Attachments
 

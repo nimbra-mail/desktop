@@ -544,6 +544,7 @@ impl Nimbra {
                     email,
                     labels,
                     counts,
+                    count_after,
                     mut page,
                     changed,
                 } = request.load(&*client, &db)?;
@@ -556,7 +557,7 @@ impl Nimbra {
                 anyhow::Ok((
                     email,
                     labels,
-                    counts,
+                    (counts, count_after),
                     rows,
                     next_token(page.more, page.cursor),
                     changed,
@@ -572,7 +573,7 @@ impl Nimbra {
                     return;
                 }
                 match result {
-                    Ok((email, labels, counts, rows, next, changed)) => {
+                    Ok((email, labels, (counts, count_after), rows, next, changed)) => {
                         this.check_failures = 0;
                         this.checked.insert(this.record_for(view), asked);
                         this.paged.insert(view);
@@ -597,6 +598,10 @@ impl Nimbra {
                         }
                         this.fill_ready = true;
                         this.tend_fills(cx);
+                        // Now that the page is shown.
+                        if let Some(ids) = count_after {
+                            this.count_shown(ids, cx);
+                        }
                         // A change seen while this was loading may have come after it.
                         this.keep_up(cx);
                     }
@@ -678,7 +683,7 @@ impl Nimbra {
                             .collect();
                         this.done.extend(std::iter::repeat_n(false, fresh.len()));
                         this.mails.extend(fresh);
-                        this.cache.insert(this.mailbox, this.listed());
+                        this.cache.insert(this.mailbox, this.listed_light());
                     }
                     Err(error) => this.page_failed(view, error, cx),
                 }

@@ -849,7 +849,8 @@ impl Nimbra {
                         return;
                     };
                     if this.wants_elsewhere() && this.tally.fresh(&id, stamp) {
-                        this.unread_elsewhere.insert(id, unread);
+                        this.unread_elsewhere.insert(id.clone(), unread);
+                        this.keep_tally(&id);
                         cx.notify();
                     }
                 })
@@ -1169,6 +1170,45 @@ mod tests {
     fn a_flip_to_what_the_mac_shows_follows_the_mac() {
         assert_eq!(flipped(true, false), ThemeChoice::System);
         assert_eq!(flipped(false, true), ThemeChoice::System);
+    }
+
+    #[test]
+    fn the_badge_counts_what_was_kept_until_the_first_check() {
+        // What each account's store kept at the last quit, read at launch.
+        let kept = |inbox, elsewhere| crate::tally::Kept {
+            counts: crate::tally::Counts::from([("INBOX".to_string(), (inbox, 0))]),
+            inbox: Some(inbox),
+            elsewhere: Some(elsewhere),
+        };
+        // The shown account's: its sidebar counts (the inbox's among them), its own folders.
+        let mut counts = crate::tally::Counts::new();
+        let mut a_elsewhere = None;
+        kept(2, 5).restore(&mut counts, None, Some(&mut a_elsewhere));
+        // Another's: its inbox and its own folders.
+        let (mut b_inbox, mut b_elsewhere) = (None, None);
+        kept(3, 4).restore(
+            &mut crate::tally::Counts::new(),
+            Some(&mut b_inbox),
+            Some(&mut b_elsewhere),
+        );
+        let account_unread = HashMap::from([("b".to_string(), b_inbox.unwrap())]);
+        let unread_elsewhere = HashMap::from([
+            ("a".to_string(), a_elsewhere.unwrap()),
+            ("b".to_string(), b_elsewhere.unwrap()),
+        ]);
+        let shown = counts.get("INBOX").map(|(unread, _)| *unread);
+        let sum = |count| {
+            badge(
+                count,
+                "a",
+                shown,
+                &account_unread,
+                &unread_elsewhere,
+                |_| true,
+            )
+        };
+        assert_eq!(sum(BadgeCount::Inbox), 2 + 3);
+        assert_eq!(sum(BadgeCount::AllFolders), 2 + 3 + 5 + 4);
     }
 
     #[test]

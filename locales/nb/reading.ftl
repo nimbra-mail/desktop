@@ -66,6 +66,8 @@ reading-copied = Kopiert
 reading-copy-all = Kopier alt
 reading-copy-address = Kopier adresse
 reading-copy-date = Kopier dato
+reading-code = Bekreftelseskode
+reading-copy-code = Kopier kode
 
 ## Attachments
 

@@ -66,6 +66,8 @@ reading-copied = コピーしました
 reading-copy-all = すべてコピー
 reading-copy-address = アドレスをコピー
 reading-copy-date = 日付をコピー
+reading-code = 確認コード
+reading-copy-code = コードをコピー
 
 ## Attachments
 

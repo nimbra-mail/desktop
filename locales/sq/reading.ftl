@@ -66,6 +66,8 @@ reading-copied = U kopjua
 reading-copy-all = Kopjoji të gjitha
 reading-copy-address = Kopjo adresën
 reading-copy-date = Kopjo datën
+reading-code = Kodi i verifikimit
+reading-copy-code = Kopjo kodin
 
 ## Attachments
 

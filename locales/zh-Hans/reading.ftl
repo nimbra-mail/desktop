@@ -66,6 +66,8 @@ reading-copied = 已拷贝
 reading-copy-all = 全部拷贝
 reading-copy-address = 拷贝地址
 reading-copy-date = 拷贝日期
+reading-code = 验证码
+reading-copy-code = 拷贝验证码
 
 ## Attachments
 

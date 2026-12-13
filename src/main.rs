@@ -14,6 +14,7 @@ mod arrival;
 mod autohide;
 mod blur;
 mod checking;
+mod codes;
 mod composer_place;
 mod data;
 mod drag_scroll;

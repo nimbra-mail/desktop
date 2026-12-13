@@ -891,6 +891,9 @@ pub struct Nimbra {
     /// (`listing::unread_elsewhere`), the shown one's too: kept only while the Dock badge
     /// counts every folder (`wants_elsewhere`).
     unread_elsewhere: HashMap<String, u32>,
+    /// What was last kept of each account's counts in its store (`Nimbra::keep_tally`),
+    /// so the same is not written again.
+    tallies_kept: HashMap<String, crate::tally::Kept>,
     /// Conversations open in windows of their own.
     message_windows: Vec<gpui::WindowHandle<MessageWindow>>,
     /// Archive or Mark as Read from a notification for an account not connected yet (the
@@ -1227,6 +1230,8 @@ pub struct Nimbra {
     revealing: Vec<&'static str>,
     /// What each item of the open ⋯ menu does, in order.
     more_actions: Vec<menus::MoreAction>,
+    /// The window the ⋯ menu was last opened in (the main one or a message's own).
+    more_from: Option<gpui::AnyWindowHandle>,
     /// What the open menu, the snooze panel and the label sheet were opened for. A refresh
     /// can move or remove rows under each, so they check before acting (see `still_meant`).
     menu_for: Option<MeantFor>,
@@ -1814,6 +1819,7 @@ impl Nimbra {
             others: HashMap::new(),
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
+            tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
             account_labels: HashMap::new(),
             restore_place: crate::place::load(),
@@ -1884,6 +1890,7 @@ impl Nimbra {
             menu_at: (0., 0.),
             row_actions: Vec::new(),
             more_actions: Vec::new(),
+            more_from: None,
             revealing: Vec::new(),
             address_room: Default::default(),
             menu_for: None,
@@ -4014,7 +4021,7 @@ impl Nimbra {
                 } else {
                     snooze_menu::Mode::List
                 };
-                this.open_snooze_in(None, mode, window, cx)
+                this.open_snooze_in(None, mode, false, window, cx)
             });
         }
         if let Some(date) = self.send_later_on_start.take() {
@@ -4818,8 +4825,10 @@ fn fit_card(size: (f32, f32), viewport: (f32, f32)) -> (f32, f32) {
     )
 }
 
-/// A profile photo's bytes as an image, if they are one of the formats Google serves.
+/// A profile photo's bytes as an image, if they are one of the formats Google serves, no
+/// larger than it is drawn (`pictures::small_photo`). Off the main thread.
 fn photo_image(bytes: Vec<u8>) -> Option<Arc<gpui::Image>> {
+    let bytes = pictures::small_photo(bytes)?;
     let format = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
         gpui::ImageFormat::Png
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {

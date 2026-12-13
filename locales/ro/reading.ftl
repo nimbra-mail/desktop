@@ -66,6 +66,8 @@ reading-copied = Copiat
 reading-copy-all = Copiază tot
 reading-copy-address = Copiază adresa
 reading-copy-date = Copiază data
+reading-code = Cod de verificare
+reading-copy-code = Copiază codul
 
 ## Attachments
 

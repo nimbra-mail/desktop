@@ -2766,6 +2766,7 @@ impl Nimbra {
                 self.subject_row(t, m, 24., column - 2. * READER_SIDE, conv.selectable, cx)
             })
             .children(self.thread_banners(t, m, cx))
+            .children(self.code_card(t, m, cx))
             .children(under)
             // A conversation's messages, each under a line, oldest first and the latest
             // last (or the latest first, Settings › Appearance): the earlier ones fold to
@@ -4219,6 +4220,85 @@ impl Nimbra {
                 )
             });
         Some(banners)
+    }
+
+    /// The sign-in or verification code the latest message gives (`codes`), large, with
+    /// Copy code, under the subject as Gmail shows it. Not for mail in Spam (a label, or
+    /// the Spam folder open), mail that failed DMARC, or the account's own. Only a click
+    /// copies it.
+    pub(super) fn code_card(&self, t: &Theme, m: &Mail, cx: &mut Context<Self>) -> Option<Div> {
+        let header = &m.header;
+        let doubtful = header.own_copy
+            || header.authenticity == mail::Authenticity::Fail
+            || m.listed_in == Some(mail::Bin::Spam)
+            || m.labels.iter().any(|l| l == "SPAM")
+            || self.mailbox.base() == View::Spam;
+        if doubtful || self.in_drafts() {
+            return None;
+        }
+        let code = crate::codes::code(&m.subject, self.latest_blocks(m))?;
+        let (thread, account) = self.thread_key(m);
+        let key = format!("code/{account}/{thread}/{}", header.message_id);
+        let copied = self
+            .copied
+            .as_ref()
+            .is_some_and(|(k, at)| *k == key && at.elapsed().as_millis() < 1400);
+        let digit = |d: char| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(dp(26.))
+                .h(dp(34.))
+                .rounded(dp(6.))
+                .bg(t.surface)
+                .border_1()
+                .border_color(t.border)
+                .font_family(crate::theme::MONO)
+                .text_size(dp(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(d.to_string())
+        };
+        let copy = if copied {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(6.))
+                .px(dp(14.))
+                .py(dp(6.))
+                .text_color(t.mint)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(icon("done", 14., t.mint))
+                .child(t!("reading-copied"))
+        } else {
+            button(t, ButtonKind::Primary, &t!("reading-copy-code"), None)
+        };
+        Some(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(dp(14.))
+                .px(dp(16.))
+                .py(dp(12.))
+                .rounded(dp(12.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(dp(8.))
+                        .flex_1()
+                        .child(meta(t!("reading-code"), t.text3))
+                        .child(div().flex().gap(dp(5.)).children(code.chars().map(digit))),
+                )
+                .child(copy.id("copy-code").press_soft().on_click(cx.listener(
+                    move |this, _, _, cx| this.copy_text(key.clone(), code.clone(), cx),
+                ))),
+        )
     }
 
     /// A thread's subject, with Unsubscribe at its top right when it is from a mailing list.

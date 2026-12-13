@@ -71,6 +71,8 @@ reading-copied = Zkopírováno
 reading-copy-all = Kopírovat vše
 reading-copy-address = Kopírovat adresu
 reading-copy-date = Kopírovat datum
+reading-code = Ověřovací kód
+reading-copy-code = Kopírovat kód
 
 ## Attachments
 

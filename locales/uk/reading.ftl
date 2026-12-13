@@ -66,6 +66,8 @@ reading-copied = Скопійовано
 reading-copy-all = Копіювати все
 reading-copy-address = Копіювати адресу
 reading-copy-date = Копіювати дату
+reading-code = Код підтвердження
+reading-copy-code = Копіювати код
 
 ## Attachments
 

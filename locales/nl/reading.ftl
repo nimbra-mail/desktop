@@ -66,6 +66,8 @@ reading-copied = Gekopieerd
 reading-copy-all = Kopieer alles
 reading-copy-address = Kopieer adres
 reading-copy-date = Kopieer datum
+reading-code = Verificatiecode
+reading-copy-code = Kopieer code
 
 ## Attachments
 

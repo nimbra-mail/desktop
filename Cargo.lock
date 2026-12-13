@@ -4114,7 +4114,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimbra"
-version = "0.1.60"
+version = "0.1.61"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4170,8 +4170,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.70"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.70#bd3620b2ae735ff2c7acdd02e98a461990ec677e"
+version = "0.1.71"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.71#4ba375d58da179286c73fba208d4798d5e11de7d"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

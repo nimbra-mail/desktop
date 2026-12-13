@@ -66,6 +66,8 @@ reading-copied = Скопировано
 reading-copy-all = Скопировать всё
 reading-copy-address = Скопировать адрес
 reading-copy-date = Скопировать дату
+reading-code = Код подтверждения
+reading-copy-code = Скопировать код
 
 ## Attachments
 

@@ -66,6 +66,9 @@ reading-copied = Copied
 reading-copy-all = Copy all
 reading-copy-address = Copy address
 reading-copy-date = Copy date
+# The card under the subject of a message that gives a sign-in or verification code.
+reading-code = Verification code
+reading-copy-code = Copy code
 
 ## Attachments
 

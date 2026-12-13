@@ -66,6 +66,8 @@ reading-copied = Kopyalandı
 reading-copy-all = Tümünü kopyala
 reading-copy-address = Adresi kopyala
 reading-copy-date = Tarihi kopyala
+reading-code = Doğrulama kodu
+reading-copy-code = Kodu kopyala
 
 ## Attachments
 

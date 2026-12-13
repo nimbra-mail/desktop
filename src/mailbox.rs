@@ -185,12 +185,33 @@ impl Nimbra {
             .collect()
     }
 
+    /// `listed` as the cache keeps it: without the messages' text and HTML of threads the
+    /// store on this Mac has (`in_store`), which can be large (an email's HTML), so opening
+    /// one reads it from there (`load_body`). But for the open thread and those `prefetch`
+    /// would otherwise download again on the way back.
+    pub(super) fn listed_light(&self) -> Vec<Mail> {
+        let keep: HashSet<usize> = self
+            .visible()
+            .into_iter()
+            .take(PREFETCH_AHEAD)
+            .chain([self.selected])
+            .collect();
+        // Only a mailbox the store lists has its threads there: not Snoozed, every
+        // account's, a label not known yet.
+        let listed_there = self.lists_kept(self.mailbox);
+        let cutoff =
+            kept::window_of(&self.settings).cutoff_ms(chrono::Utc::now().timestamp_millis());
+        light(&self.mails, &self.done, &keep, |mail| {
+            listed_there && in_store(mail, cutoff)
+        })
+    }
+
     /// Saves the current listing (minus threads cleared from it) for a later return.
     pub(super) fn remember_mailbox(&mut self) {
         if self.is_demo() || self.status != Status::Ready {
             return;
         }
-        let kept = self.listed();
+        let kept = self.listed_light();
         if self.mailbox.base() != View::Search {
             self.cache.insert(self.mailbox, kept);
         }
@@ -634,16 +655,18 @@ impl Nimbra {
         }
         let check = self.checks.start(view, &self.query);
         let asked = Asked::now(self.changes_seen());
-        // JMAP's initial counts precede the page. Recount when the feed
-        // brings changes, even if a push notification hasn't arrived yet.
-        let count = self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
-            || self
-                .counted
-                .is_none_or(|at| !at.stands(self.changes_seen()));
+        let count_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
+        // Recounted when the feed brings changes. Labels this connection has not counted
+        // yet (or not for a while) are counted once the changes are in the list
+        // (`count_shown`), not before: on IMAP that can take a while. JMAP's counts are one
+        // request, and come with the feed.
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let due = !jmap && listing::counts_due(&*client, &count_ids);
+        let count = !due;
+        let count_after = due.then(|| count_ids.clone());
         // From this Mac, a list has no token for its next page.
         let (find_page, listed) = (!self.paged.contains(&view), self.mails.len());
         cx.notify();
-        let count_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let store = self.store.clone();
@@ -694,6 +717,9 @@ impl Nimbra {
                         }
                         if let Some(counts) = counts {
                             this.take_counts(counts, stamp, asked);
+                        }
+                        if let Some(ids) = count_after {
+                            this.count_shown(ids, cx);
                         }
                         // Count only; never log subjects or addresses.
                         eprintln!(
@@ -763,8 +789,6 @@ impl Nimbra {
     /// Fetches, in the background, the content of the newest threads on screen that have not
     /// been downloaded yet, and saves it, so opening them is instant now and after a restart.
     pub(super) fn prefetch(&mut self, cx: &mut Context<Self>) {
-        // A thread in full is 120 units of the 6,000 a minute: not the whole screen.
-        const AHEAD: usize = 3;
         const WORKERS: usize = 4;
         if self.connection.is_none() {
             return;
@@ -777,7 +801,7 @@ impl Nimbra {
         let mut accounts = Vec::new();
         let mut clients = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
-        for i in self.visible().into_iter().take(AHEAD) {
+        for i in self.visible().into_iter().take(PREFETCH_AHEAD) {
             if i == self.selected {
                 continue; // the one on show is loaded by itself
             }
@@ -851,7 +875,7 @@ impl Nimbra {
                 if filled > 0 && this.mailbox == view {
                     // Count only; never log subjects or addresses.
                     eprintln!("nimbra: prefetched {filled} threads");
-                    this.cache.insert(view, this.listed());
+                    this.cache.insert(view, this.listed_light());
                     this.persist(cx);
                     cx.notify();
                 }
@@ -969,6 +993,7 @@ impl Nimbra {
             later,
             snoozed,
             first_look,
+            tally,
         }) = opened
         else {
             eprintln!("nimbra: mail store unavailable; continuing without it");
@@ -997,6 +1022,11 @@ impl Nimbra {
             self.mail_views.set_first_look(first);
         }
         self.store = Some(store);
+        // The counts last known, until the first check: the sidebar, the account's row and
+        // the badge show them from launch.
+        if let Some(kept) = tally {
+            self.restore_tally(&self.account_id.clone(), kept);
+        }
         // Scheduled follows this account's list, and the others'.
         self.read_scheduled_away(cx);
         // Snoozes kept here for another account, or elsewhere for this one.
@@ -1038,8 +1068,8 @@ impl Nimbra {
             self.me_initials = saved.initials.into();
             // What is saved only fills in: what was counted this session is newer,
             // here or while another account was shown.
-            if self.counts.is_empty() {
-                self.counts = saved.counts;
+            for (label, count) in saved.counts {
+                self.counts.entry(label).or_insert(count);
             }
             if let Some(newer) = self.account_counts.get(&self.account_id) {
                 self.counts.extend(newer.clone());
@@ -1745,11 +1775,12 @@ impl Nimbra {
                     let writes = writes.clone();
                     // Opened when it was connected. Opening it here could wait on a question
                     // from the keychain, and hold up every account's checks with it.
-                    let (store, db) = this
+                    let (store, db, labels) = this
                         .update(cx, |this, _| {
                             (
                                 this.other_stores.get(&account).cloned(),
                                 this.db_of(&account),
+                                this.account_labels.get(&account).cloned(),
                             )
                         })
                         .unwrap_or_default();
@@ -1785,16 +1816,17 @@ impl Nimbra {
                                     Err(error) => return Err(error),
                                 },
                             };
-                            // What changed there, in every mailbox its kept mail has (moved,
-                            // read, deleted elsewhere). Failing only waits for the next look.
-                            if changed
-                                && let Some(db) = &db
-                                && nimbra_core::mailstore::sync(&*client, db, &[]).is_err()
-                            {
-                                eprintln!(
-                                    "nimbra: could not bring an account's kept mail up to date"
-                                );
-                            }
+                            // Its labels as its store last kept them, when not listed this
+                            // session (`refresh_every_labels`).
+                            let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
+                                store
+                                    .as_ref()
+                                    .and_then(|store| store.load::<Saved>("meta"))
+                                    .map(|saved| saved.labels)
+                                    .unwrap_or_default()
+                            });
+                            let ids = listing::count_ids(labels.iter().map(|l| l.id.as_str()));
+                            let counts = catch_up_other(&*client, db.as_deref(), &ids, changed);
                             // Blocked senders: moved away, and no notification.
                             if swept && let Some(store) = &store {
                                 crate::blocking::sweep(&*client, store);
@@ -1802,7 +1834,13 @@ impl Nimbra {
                             let news =
                                 news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
                             let rows = arrivals(&*client, &news, &fresh);
-                            let unread = listing::inbox_unread(&*client);
+                            // The inbox's, from the counts when they were just asked (not
+                            // when blocked mail was just swept out of it).
+                            let unread = counts
+                                .as_ref()
+                                .filter(|_| !swept)
+                                .and_then(|counts| counts.get("INBOX"))
+                                .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
                             let faces = faces_of(&news.named, pictures.as_ref());
                             let (summaries, extra) = (news.named, news.more);
                             // Snoozes and scheduled sends kept with this account.
@@ -1814,10 +1852,13 @@ impl Nimbra {
                                     || writes.begin(),
                                 )
                             });
-                            anyhow::Ok((at, summaries, extra, changed, unread, woken, rows, faces))
+                            anyhow::Ok((
+                                at, summaries, extra, changed, unread, woken, rows, faces, counts,
+                            ))
                         })
                         .await;
-                    let Ok((at, summaries, extra, changed, unread, woken, rows, faces)) = checked
+                    let Ok((at, summaries, extra, changed, unread, woken, rows, faces, counts)) =
+                        checked
                     else {
                         continue; // offline or signed out: next time
                     };
@@ -1829,6 +1870,16 @@ impl Nimbra {
                         // Not over a change made here since it was asked.
                         if this.tally.fresh(&id, stamp) {
                             this.account_unread.insert(id.clone(), unread);
+                            if let Some(counts) = counts {
+                                crate::tally::keep(
+                                    &this.account_id,
+                                    &id,
+                                    counts,
+                                    &mut this.counts,
+                                    &mut this.account_counts,
+                                );
+                            }
+                            this.keep_tally(&id);
                         }
                         this.count_elsewhere(Some(&id), cx);
                         if !woken.is_empty() {
@@ -2299,6 +2350,7 @@ impl Nimbra {
         // The accounts in this answer, and those of them that answered with their rows.
         let mut answering = HashSet::new();
         let mut fresh = HashSet::new();
+        let mut counted = Vec::new();
         for (id, result) in results {
             listing.answered += 1;
             answering.insert(id.clone());
@@ -2313,7 +2365,7 @@ impl Nimbra {
                 id.clone(),
                 result.map(|(part, counts)| {
                     // Not over a change made here since it was asked.
-                    if self.tally.fresh(&id, listing.stamp) {
+                    if self.tally.fresh(&id, listing.stamp) && !counts.is_empty() {
                         crate::tally::keep(
                             &self.account_id,
                             &id,
@@ -2321,10 +2373,14 @@ impl Nimbra {
                             &mut self.counts,
                             &mut self.account_counts,
                         );
+                        counted.push(id.clone());
                     }
                     part
                 }),
             ));
+        }
+        for id in counted {
+            self.keep_tally(&id);
         }
         // The check runs (and its line shows) until the last account has answered.
         let done = listing.answered >= listing.asked;
@@ -2486,21 +2542,124 @@ impl Nimbra {
 
     /// The account shown's sidebar counts as the server has them, asked for at `stamp`
     /// (`Tally::stamp`): dropped if a change made here since is not in them, so they are
-    /// asked for again with the next check.
+    /// asked for again with the next check. Merged (`tally::keep`): a label the answer has
+    /// no count for keeps the one it had.
     pub(super) fn take_counts(&mut self, counts: crate::tally::Counts, stamp: u64, asked: Asked) {
         if counts.is_empty() || !self.tally.fresh(&self.account_id, stamp) {
             return;
         }
-        self.counts = counts;
+        self.counts.extend(counts);
         self.counted = Some(asked);
+        self.keep_tally(&self.account_id.clone());
         // A mailbox on screen listed whole says better than the server's count of it.
         self.count_listed();
     }
 
+    /// Counts the shown account's labels `ids` for the sidebar in the background, once its
+    /// list is on screen (`kept::Refreshed::count_after`): what this connection has not
+    /// counted yet, or not for `listing::COUNT_EVERY`. On IMAP each folder is asked on its
+    /// own, so a page or a change asked for meanwhile goes between two.
+    pub(super) fn count_shown(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
+        let Some(client) = self.connection.clone() else {
+            return;
+        };
+        if ids.is_empty() || self.is_demo() {
+            return;
+        }
+        let generation = self.account_gen;
+        let stamp = self.tally.stamp();
+        let asked = Asked::now(self.changes_seen());
+        cx.spawn(async move |this, cx| {
+            let counts = cx
+                .background_executor()
+                .spawn(async move { client.counts(&ids) })
+                .await;
+            this.update(cx, |this, cx| {
+                // A different account was opened meanwhile: not its counts.
+                if this.account_gen != generation {
+                    return;
+                }
+                this.take_counts(counts, stamp, asked);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Keeps what `account`'s sidebar counts, inbox and own folders were last found to hold
+    /// in its store (`tally::Kept`), for the next launch; nothing when it is what was kept
+    /// last. Not blocking: the store writes it on its own thread.
+    pub(super) fn keep_tally(&mut self, account: &str) {
+        let shown = account == self.account_id;
+        let store = if shown {
+            self.store.as_ref()
+        } else {
+            self.other_stores.get(account)
+        };
+        let Some(store) = store.cloned() else {
+            return;
+        };
+        let counts = if shown {
+            self.counts.clone()
+        } else {
+            self.account_counts
+                .get(account)
+                .cloned()
+                .unwrap_or_default()
+        };
+        let inbox = if shown {
+            self.counts.get("INBOX").map(|(unread, _)| *unread)
+        } else {
+            self.account_unread.get(account).copied()
+        };
+        let kept = crate::tally::Kept {
+            counts,
+            inbox,
+            elsewhere: self.unread_elsewhere.get(account).copied(),
+        };
+        if self.tallies_kept.get(account) == Some(&kept) {
+            return;
+        }
+        self.tallies_kept.insert(account.to_string(), kept.clone());
+        store.save_soon(crate::tally::RECORD, kept);
+    }
+
+    /// Fills in `account`'s counts from what its store kept (`tally::Kept`), where nothing
+    /// newer was found this session: its sidebar counts, and for an account not shown its
+    /// inbox's unread; its unread outside the inbox while the badge counts them.
+    pub(super) fn restore_tally(&mut self, account: &str, kept: crate::tally::Kept) {
+        self.tallies_kept.insert(account.to_string(), kept.clone());
+        let mut elsewhere = self.unread_elsewhere.get(account).copied();
+        let wants_elsewhere = self.wants_elsewhere();
+        if account == self.account_id {
+            kept.restore(
+                &mut self.counts,
+                None,
+                wants_elsewhere.then_some(&mut elsewhere),
+            );
+        } else {
+            let mut inbox = self.account_unread.get(account).copied();
+            let counts = self.account_counts.entry(account.to_string()).or_default();
+            kept.restore(
+                counts,
+                Some(&mut inbox),
+                wants_elsewhere.then_some(&mut elsewhere),
+            );
+            if let Some(inbox) = inbox {
+                self.account_unread.insert(account.to_string(), inbox);
+            }
+        }
+        if let Some(elsewhere) = elsewhere {
+            self.unread_elsewhere.insert(account.to_string(), elsewhere);
+        }
+    }
+
     /// The open mailbox, when it is listed whole (every row in, no next page), gives its
     /// own sidebar count: Drafts its rows, the inbox, its tabs and the labels their unread
-    /// rows in the inbox (a folder, its own unread rows: none is in the inbox). Under every account's mailbox, each account listed whole gives
-    /// its own. The server's count is for what changed elsewhere, and comes later.
+    /// rows (a label's archived ones too). Under every account's mailbox, each account
+    /// listed whole gives its own. The server's count is for what changed elsewhere, and
+    /// comes later.
     pub(super) fn count_listed(&mut self) {
         let view = self.mailbox;
         if self.status != Status::Ready || !self.query.is_empty() || self.is_demo() {
@@ -2515,7 +2674,6 @@ impl Nimbra {
         let Some((label, total)) = listing::count_of(view, label_id.as_deref()) else {
             return;
         };
-        let in_inbox = matches!(view.base(), View::Label(_)) && !self.own_servers();
         // The accounts listed whole here.
         let whole: Vec<String> = if view.is_every() {
             let more = self.all_next.get(&view);
@@ -2539,7 +2697,7 @@ impl Nimbra {
                     .iter()
                     .map(|&i| &self.mails[i])
                     .filter(|m| self.account_of(m) == account);
-                let value = crate::tally::listed(rows, total, in_inbox);
+                let value = crate::tally::listed(rows, total);
                 (account, value)
             })
             .collect();
@@ -2800,7 +2958,11 @@ impl Nimbra {
                                 && m.account.as_deref().unwrap_or(&this.account_id) == account
                         }) {
                             // Its mailbox was left; its own window may still be waiting for it.
+                            // Kept too, as on screen: that list keeps no text the store has
+                            // when it is left again (`listed_light`).
                             mail.fill(messages);
+                            let row = mail.row.clone();
+                            this.keep_loaded(&account, row);
                         }
                         cx.notify();
                     }
@@ -3507,7 +3669,7 @@ impl Nimbra {
                         } else {
                             this.done.extend(std::iter::repeat_n(false, fresh.len()));
                             this.mails.extend(fresh);
-                            this.cache.insert(this.mailbox, this.listed());
+                            this.cache.insert(this.mailbox, this.listed_light());
                             this.persist(cx);
                         }
                     }
@@ -3816,6 +3978,8 @@ pub(super) struct StoreOpened {
     snoozed: Vec<Snooze>,
     /// The open email as it was last drawn (`mail_views::FirstLook`).
     first_look: Option<crate::mail_views::FirstLook>,
+    /// The counts last known (`tally::Kept`).
+    tally: Option<crate::tally::Kept>,
 }
 
 impl StoreRead {
@@ -3885,6 +4049,7 @@ impl StoreRead {
         let first_look = store
             .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
             .and_then(crate::mail_views::Kept::read);
+        let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
         Ok(StoreOpened {
             view,
             store,
@@ -3896,14 +4061,225 @@ impl StoreRead {
             later,
             snoozed,
             first_look,
+            tally,
         })
     }
+}
+
+/// An account not shown, after a look at its change feed (`changed`: it named threads):
+/// what changed brought into every mailbox its kept mail has (`db`: moved, read, deleted
+/// elsewhere), and its sidebar counts of `ids`. They are counted when the feed changed, and
+/// otherwise when due (`listing::counts_due`: once a session, then every
+/// `listing::COUNT_EVERY`), so every account's labels have counts, not only the shown
+/// one's. `None`: none were counted. Failing to bring the kept mail up to date only waits
+/// for the next look. Blocking (network).
+pub(super) fn catch_up_other(
+    client: &mail::Client,
+    db: Option<&nimbra_core::mailstore::MailStore>,
+    ids: &[String],
+    changed: bool,
+) -> Option<crate::tally::Counts> {
+    let mut counts = None;
+    if changed && let Some(db) = db {
+        match nimbra_core::mailstore::sync(client, db, ids) {
+            Ok(synced) => counts = synced.counts,
+            Err(_) => eprintln!("nimbra: could not bring an account's kept mail up to date"),
+        }
+    }
+    if counts.is_none() && !ids.is_empty() && (changed || listing::counts_due(client, ids)) {
+        counts = Some(client.counts(ids)).filter(|counts| !counts.is_empty());
+    }
+    counts
 }
 
 /// A list as it was kept, as rows to draw.
 pub(super) fn loaded(rows: Vec<crate::data::Row>) -> Vec<Mail> {
     rows.into_iter().map(Mail::from).collect()
 }
+
+/// `mails` minus those `done`, the messages' text and HTML dropped (`without_text`) from
+/// those `held` says the store has, but for the rows in `keep` (`Nimbra::listed_light`).
+fn light(
+    mails: &[Mail],
+    done: &[bool],
+    keep: &HashSet<usize>,
+    held: impl Fn(&Mail) -> bool,
+) -> Vec<Mail> {
+    mails
+        .iter()
+        .enumerate()
+        .zip(done)
+        .filter(|(_, done)| !**done)
+        .map(|((i, mail), _)| {
+            let mut mail = mail.clone();
+            if mail.loaded && !keep.contains(&i) && held(&mail) {
+                without_text(&mut mail.row);
+            }
+            mail
+        })
+        .collect()
+}
+
+/// Whether the store has a thread's messages for `load_body` to open again, in a mailbox
+/// it lists: a thread inside its window (a draft whatever its age). Never a row made up for
+/// a new draft, whose messages are only in memory.
+fn in_store(mail: &Mail, cutoff: Option<i64>) -> bool {
+    mail.id
+        .as_deref()
+        .is_some_and(|id| !super::composer::made_up(id))
+        && (cutoff.is_none_or(|cutoff| mail.timestamp_ms >= cutoff) || crate::data::has_draft(mail))
+}
+
+/// A thread without its messages' text and HTML, to be read again (`loaded` false). Every
+/// message's headers stay, folded: what reads them from a list kept for a return (address
+/// search, `vouched`, the composer's suggestions) still finds them, and it shows each
+/// earlier message's line while it loads.
+fn without_text(row: &mut crate::data::Row) {
+    let headers: Vec<crate::data::Earlier> = row
+        .earlier
+        .iter()
+        .map(|e| crate::data::Earlier {
+            sender: e.sender.clone(),
+            snippet: e.snippet.clone(),
+            blocks: Vec::new(),
+            expanded: false,
+            header: e.header.clone(),
+            html: None,
+        })
+        .collect();
+    row.earlier = headers.into();
+    row.body = Default::default();
+    row.aside = Default::default();
+    row.showing_aside = false;
+    row.html = None;
+    row.loaded = false;
+}
+
+#[cfg(test)]
+mod light_tests {
+    use super::*;
+
+    /// The sample inbox with real-looking ids (`merge` goes by them), its first thread
+    /// the one with earlier messages.
+    fn threads() -> Vec<Mail> {
+        let mut mails = crate::data::inbox();
+        let with_earlier = mails
+            .iter()
+            .position(|m| !m.earlier.is_empty())
+            .expect("a sample thread with earlier messages");
+        mails.swap(0, with_earlier);
+        for (i, m) in mails.iter_mut().enumerate() {
+            m.id = Some(format!("t{i}"));
+        }
+        assert!(mails.len() >= 3 && mails.iter().all(|m| m.loaded));
+        mails
+    }
+
+    #[test]
+    fn a_cached_list_keeps_no_text_but_where_asked() {
+        let mails = threads();
+        let mut done = vec![false; mails.len()];
+        done[2] = true;
+        let kept = light(&mails, &done, &HashSet::from([1]), |_| true);
+        assert_eq!(kept.len(), mails.len() - 1, "a thread done is left out");
+        assert!(!kept[0].loaded && kept[0].html.is_none());
+        assert!(kept[0].body.is_empty() && !kept[0].has_html());
+        assert!(kept[0].earlier.iter().all(|e| e.blocks.is_empty()));
+        assert_eq!(kept[0].subject, mails[0].subject, "the row itself stays");
+        assert!(
+            kept[1].loaded && kept[1].body.len() == mails[1].body.len(),
+            "kept whole"
+        );
+        // What a message window does with its own copy (`with_content`): it comes back.
+        let back = crate::data::merge(&mails[..1], vec![kept[0].clone()]).remove(0);
+        assert!(back.loaded && back.html == mails[0].html);
+        assert_eq!(
+            back.earlier[0].blocks.len(),
+            mails[0].earlier[0].blocks.len()
+        );
+    }
+
+    #[test]
+    fn a_cached_list_keeps_every_message_s_headers() {
+        let mails = threads();
+        let kept = light(&mails, &vec![false; mails.len()], &HashSet::new(), |_| true);
+        let headers = |m: &Mail| -> Vec<crate::data::Header> {
+            m.earlier.iter().map(|e| e.header.clone()).collect()
+        };
+        let addresses = |m: &Mail| -> Vec<String> {
+            headers(m)
+                .iter()
+                .flat_map(|h| std::iter::once(&h.from).chain(&h.to).chain(&h.cc))
+                .map(|p| p.address.clone())
+                .collect()
+        };
+        // What address search and `vouched` read of a list kept for a return.
+        assert!(!kept[0].loaded);
+        assert_eq!(kept[0].earlier.len(), mails[0].earlier.len());
+        assert!(!addresses(&kept[0]).is_empty());
+        assert_eq!(addresses(&kept[0]), addresses(&mails[0]));
+        assert!(
+            kept[0]
+                .earlier
+                .iter()
+                .zip(mails[0].earlier.iter())
+                .all(|(k, m)| k.header.authenticity == m.header.authenticity
+                    && k.sender == m.sender
+                    && k.snippet == m.snippet)
+        );
+        assert!(
+            kept[0]
+                .earlier
+                .iter()
+                .all(|e| !e.expanded && e.html.is_none())
+        );
+    }
+
+    #[test]
+    fn a_draft_made_up_here_keeps_its_text() {
+        let mut mails = threads();
+        let id = "nimbra-draft-1";
+        assert!(super::super::composer::made_up(id));
+        mails[0].id = Some(id.into());
+        mails[0].labels = vec!["DRAFT".into()];
+        assert!(!in_store(&mails[0], None), "only in memory");
+        let kept = light(&mails, &vec![false; mails.len()], &HashSet::new(), |m| {
+            in_store(m, None)
+        });
+        assert!(kept[0].loaded && kept[0].body.len() == mails[0].body.len());
+        assert!(!kept[1].loaded, "a thread the store has is still light");
+    }
+
+    #[test]
+    fn a_thread_the_store_has_not_keeps_its_text() {
+        let mut mails = threads();
+        let cutoff = 1_000;
+        mails[0].timestamp_ms = cutoff - 1; // past the window: a later page's
+        mails[1].timestamp_ms = cutoff - 1;
+        mails[1].labels = vec!["DRAFT".into()]; // kept whatever its age
+        mails[2].timestamp_ms = cutoff;
+        mails[3].id = None; // the sample data's
+        assert!(!in_store(&mails[0], Some(cutoff)));
+        assert!(in_store(&mails[1], Some(cutoff)));
+        assert!(in_store(&mails[2], Some(cutoff)));
+        assert!(in_store(&mails[0], None), "a window of everything");
+        assert!(!in_store(&mails[3], None));
+        let all = vec![false; mails.len()];
+        let kept = light(&mails, &all, &HashSet::new(), |m| in_store(m, Some(cutoff)));
+        assert!(kept[0].loaded && kept[0].html == mails[0].html);
+        assert!(!kept[1].loaded && !kept[2].loaded);
+        assert!(kept[3].loaded);
+        // A mailbox the store does not list (Snoozed, a label not known yet): all whole.
+        let kept = light(&mails, &all, &HashSet::new(), |_| false);
+        assert!(kept.iter().zip(&mails).all(|(k, m)| k.loaded == m.loaded
+            && k.body.len() == m.body.len()
+            && k.html == m.html));
+    }
+}
+
+/// The threads at the top of a list `prefetch` downloads: a thread in full is 120 units of
+/// the 6,000 a minute, so not the whole screen.
+const PREFETCH_AHEAD: usize = 3;
 
 /// How many of the list's own heights before its end the next page starts loading: far
 /// enough ahead that a page is there before a steady scroll reaches the end.
@@ -4344,5 +4720,36 @@ mod batch_tests {
             .map(|g| (g.account.clone(), g.id.clone()))
             .collect();
         assert_eq!(after, order, "nothing reordered");
+    }
+}
+
+#[cfg(test)]
+mod other_account_tests {
+    use super::*;
+    use nimbra_core::mailstore::MailStore;
+    use nimbra_core::testing::Fake;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn an_account_not_shown_gets_its_labels_counted_once_a_session_and_on_changes() {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("a", &["INBOX", "UNREAD"], 2));
+        fake.add(Fake::thread("b", &["Label_1", "UNREAD"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let ids = listing::count_ids(["Label_1"]);
+        // Nothing changed and nothing kept: counted all the same, the labels too.
+        let counts = catch_up_other(&*client, None, &ids, false).expect("counted");
+        assert_eq!(counts["Label_1"], (1, 1));
+        assert_eq!(counts["INBOX"], (1, 1));
+        // Counted: a quiet look asks nothing more.
+        let asked = fake.counts_asked.load(Ordering::SeqCst);
+        assert!(catch_up_other(&*client, None, &ids, false).is_none());
+        assert_eq!(fake.counts_asked.load(Ordering::SeqCst), asked);
+        // A change counts again, through its kept mail or without.
+        assert!(catch_up_other(&*client, None, &ids, true).is_some());
+        let db = MailStore::temp();
+        assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
+        // No labels known: nothing to count.
+        assert!(catch_up_other(&*client, None, &[], true).is_none());
     }
 }
