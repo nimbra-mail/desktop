@@ -25,6 +25,7 @@ mod text;
 mod tools;
 mod write;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -249,36 +250,69 @@ async fn connected(
     integration::post(Event::McpConnected { client, on: false });
 }
 
-/// Whether the user allows this assistant, asking them the first time it connects.
+/// Whether the user allows this assistant, asking them the first time it connects. One
+/// question per assistant: its other connections meanwhile (an assistant may connect more
+/// than once as it starts) wait for the same answer.
 async fn allowed(client: &str) -> bool {
     if let Some(answer) = access::loaded().and_then(|a| a.allowed(client)) {
         return answer;
     }
-    let (answer, answered) = oneshot::channel();
-    integration::post(Event::McpPair {
-        client: client.to_string(),
-        answer,
-    });
-    let allowed = match tokio::time::timeout(PAIRING_WAIT, answered).await {
-        Ok(Ok(allowed)) => allowed,
-        // Nobody answered: no, and asked again next time.
-        _ => return false,
+    type Asking = HashMap<String, tokio::sync::watch::Receiver<Option<bool>>>;
+    static ASKING: Mutex<Option<Asking>> = Mutex::new(None);
+    let mut waiting = {
+        let mut asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
+        let asking = asking.get_or_insert_with(HashMap::new);
+        match asking.get(client) {
+            Some(waiting) => waiting.clone(),
+            None => {
+                let (tell, waiting) = tokio::sync::watch::channel(None);
+                asking.insert(client.to_string(), waiting.clone());
+                tokio::spawn(ask(client.to_string(), tell));
+                waiting
+            }
+        }
     };
-    let name = client.to_string();
-    let _ = tokio::task::spawn_blocking(move || {
-        let now = access::now_ms();
-        access::change(|access| {
-            access.clients.retain(|c| c.name != name);
-            access.clients.push(access::Client {
-                name,
-                allowed,
-                answered_ms: now,
-                seen_ms: 0,
-            });
-        })
-    })
-    .await;
-    allowed
+    return match tokio::time::timeout(PAIRING_WAIT, waiting.wait_for(Option::is_some)).await {
+        Ok(Ok(answer)) => (*answer).unwrap_or(false),
+        // Nobody answered: no, and asked again next time.
+        _ => false,
+    };
+
+    /// Asks the user, records the answer, and tells everyone waiting for it.
+    async fn ask(client: String, tell: tokio::sync::watch::Sender<Option<bool>>) {
+        let (answer, answered) = oneshot::channel();
+        integration::post(Event::McpPair {
+            client: client.clone(),
+            answer,
+        });
+        let allowed = match tokio::time::timeout(PAIRING_WAIT, answered).await {
+            Ok(Ok(allowed)) => Some(allowed),
+            _ => None,
+        };
+        if let Some(allowed) = allowed {
+            let name = client.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                let now = access::now_ms();
+                access::change(|access| {
+                    access.clients.retain(|c| c.name != name);
+                    access.clients.push(access::Client {
+                        name,
+                        allowed,
+                        answered_ms: now,
+                        seen_ms: 0,
+                    });
+                })
+            })
+            .await;
+        }
+        ASKING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_with(HashMap::new)
+            .remove(&client);
+        // No answer (the sheet was closed): a no for now.
+        tell.send_replace(Some(allowed.unwrap_or(false)));
+    }
 }
 
 /// The signed-in accounts as the tools need them: answered on the main thread, which holds
