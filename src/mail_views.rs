@@ -407,8 +407,8 @@ impl Slot {
 }
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
-/// instant: the one left last. Each is a web page of its own, with its own process on
-/// macOS (WebContent), so only for going back to the email just left.
+/// instant: the one left last. Each is a page of its own in the emails' web process (on
+/// a Mac, some 16 MB for a newsletter), so only for going back to the email just left.
 const KEEP_LEFT: usize = 1;
 
 /// The web views of the conversation a window shows.
