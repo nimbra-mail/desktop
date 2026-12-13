@@ -15,6 +15,11 @@ const OVERSHOOT: f32 = 48.;
 const SLACK: f32 = 10.;
 const IN_SECONDS: f32 = 0.18;
 const OUT_SECONDS: f32 = 0.12;
+/// A fast move of the pointer, in points a second, and the time between looks (ms): each
+/// frame, and at most while the pointer is far from the edge.
+const FAST: f32 = 3000.;
+const FRAME_MS: f32 = 16.;
+const LONGEST_MS: f32 = 100.;
 
 /// The pointer, in window points from the left edge.
 #[derive(Clone, Copy, Debug)]
@@ -105,6 +110,19 @@ impl Peek {
         self.since = Some(Instant::now());
         self.shown = shown;
         true
+    }
+
+    /// When to take the next look, in milliseconds. A hidden panel only waits for the
+    /// pointer to arrive at the edge (`look` sees that from two looks, however far apart):
+    /// no later than a fast move could take it there, so seldom while it is far away. Each
+    /// frame while the panel is in or moving, and while there is no pointer to go by.
+    pub fn next_look(&self, pointer: Option<Pointer>) -> f32 {
+        match pointer {
+            Some(p) if !self.shown && !self.moving() => {
+                ((p.x - EDGE) / FAST * 1000.).clamp(FRAME_MS, LONGEST_MS)
+            }
+            _ => FRAME_MS,
+        }
     }
 }
 
@@ -329,6 +347,23 @@ mod tests {
         assert!(!shown().look(None, RIGHT, true));
         let drag = at(900.).map(|p| Pointer { pressed: true, ..p });
         assert!(!shown().look(drag, RIGHT, false));
+    }
+
+    #[test]
+    fn looks_seldom_only_while_hidden_and_far_from_the_edge() {
+        let hidden = Peek::new();
+        assert_eq!(hidden.next_look(at(900.)), LONGEST_MS);
+        assert!((hidden.next_look(at(156.)) - 50.).abs() < 0.01);
+        for near in [40., 2., -30.] {
+            assert_eq!(hidden.next_look(at(near)), FRAME_MS, "{near}");
+        }
+        assert_eq!(hidden.next_look(None), FRAME_MS);
+        // In, or on its way in: every frame, wherever the pointer is.
+        assert_eq!(shown().next_look(at(900.)), FRAME_MS);
+        // A fast move from far away reaches the edge no sooner than the next look.
+        for x in [100., 300., 900.] {
+            assert!(hidden.next_look(at(x)) <= (x - EDGE) / FAST * 1000. + FRAME_MS);
+        }
     }
 
     #[test]

@@ -567,11 +567,11 @@ impl Nimbra {
             cx.notify();
         }
         // Nothing can happen while inactive except becoming active: look less often.
-        Some(Duration::from_millis(if window.is_window_active() {
-            16
+        Some(if window.is_window_active() {
+            Duration::from_secs_f32(self.peek.next_look(pointer) / 1000.)
         } else {
-            250
-        }))
+            Duration::from_millis(250)
+        })
     }
 
     /// Sidebar toggle, back and forward, sitting beside the traffic lights on a Mac and at
