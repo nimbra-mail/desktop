@@ -793,22 +793,15 @@ impl Nimbra {
         if self.connection.is_none() {
             return;
         }
-        let now = chrono::Utc::now().timestamp_millis();
         let keeper = self.account_id.clone();
-        let due: Vec<Snooze> = self
-            .snoozed
-            .iter()
-            .filter(|s| s.until_ms <= now)
-            .filter(|s| {
-                let key = (s.thread_id.clone(), owner_of(s, &keeper).to_string());
-                !self.waking.contains(&key)
-                    && self
-                        .wake_failures
-                        .get(&key)
-                        .is_none_or(|(_, again)| *again <= std::time::Instant::now())
-            })
-            .cloned()
-            .collect();
+        let due = due_to_wake(
+            &self.snoozed,
+            &keeper,
+            chrono::Utc::now().timestamp_millis(),
+            &self.waking,
+            &self.wake_failures,
+            std::time::Instant::now(),
+        );
         for item in due {
             let whose = owner_of(&item, &keeper).to_string();
             // Woken in its own account (a snooze set from All inboxes may be another one's).
@@ -833,10 +826,7 @@ impl Nimbra {
                             && let Some(store) = &store
                             && store
                                 .update(nimbra_core::snooze::LIST, |list: &mut Vec<Snooze>| {
-                                    list.retain(|s| {
-                                        !is_snooze_of(s, &kept_by, &account, &kept.thread_id)
-                                            || s.until_ms != kept.until_ms
-                                    })
+                                    drop_woken(list, &kept_by, &account, &kept)
                                 })
                                 .is_err()
                         {
@@ -887,15 +877,10 @@ impl Nimbra {
                     if done {
                         this.wake_failures.remove(&key);
                         if this.account_id == keeper {
-                            this.snoozed.retain(|s| {
-                                !is_snooze_of(s, &keeper, &whose, &item.thread_id)
-                                    || s.until_ms != item.until_ms
-                            });
+                            drop_woken(&mut this.snoozed, &keeper, &whose, &item);
                         }
                     } else {
-                        let failures = this.wake_failures.get(&key).map_or(0, |(n, _)| *n) + 1;
-                        let again = std::time::Instant::now() + wake_backoff(failures);
-                        this.wake_failures.insert(key, (failures, again));
+                        note_wake_failure(&mut this.wake_failures, key, std::time::Instant::now());
                     }
                     cx.notify();
                 })
@@ -1817,6 +1802,46 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
     std::time::Duration::from_secs(doubled.min(MOST))
 }
 
+/// The snoozes in `keeper`'s list due at `now_ms` that may be woken now: not being woken
+/// already, and not waiting after a failed try (`wake_backoff`). Each by its own account's
+/// key, as one set from All inboxes may be another account's.
+pub(super) fn due_to_wake(
+    snoozed: &[Snooze],
+    keeper: &str,
+    now_ms: i64,
+    waking: &HashSet<ThreadKey>,
+    failures: &HashMap<ThreadKey, (u32, std::time::Instant)>,
+    now: std::time::Instant,
+) -> Vec<Snooze> {
+    snoozed
+        .iter()
+        .filter(|s| s.until_ms <= now_ms)
+        .filter(|s| {
+            let key = (s.thread_id.clone(), owner_of(s, keeper).to_string());
+            !waking.contains(&key) && failures.get(&key).is_none_or(|(_, again)| *again <= now)
+        })
+        .cloned()
+        .collect()
+}
+
+/// Takes a woken snooze out of `keeper`'s list: only that thread of `account`, and only at
+/// the time it was woken for (snoozed again since, it stays).
+pub(super) fn drop_woken(list: &mut Vec<Snooze>, keeper: &str, account: &str, woken: &Snooze) {
+    list.retain(|s| {
+        !is_snooze_of(s, keeper, account, &woken.thread_id) || s.until_ms != woken.until_ms
+    });
+}
+
+/// Counts one more failed wake of `key`, and waits longer before the next (`wake_backoff`).
+pub(super) fn note_wake_failure(
+    failures: &mut HashMap<ThreadKey, (u32, std::time::Instant)>,
+    key: ThreadKey,
+    now: std::time::Instant,
+) {
+    let tries = failures.get(&key).map_or(0, |(n, _)| *n) + 1;
+    failures.insert(key, (tries, now + wake_backoff(tries)));
+}
+
 /// After rows are marked `done`: they leave what is picked (one row left picked is no pick,
 /// as when ⌘-click leaves one), and a selection no longer `visible` moves to the first row
 /// that is, or 0 with none. Whether the selection moved.
@@ -1903,6 +1928,77 @@ mod tests {
             .collect();
         assert_eq!(moved, [("b", "t3")]);
         assert!(misfiled(&list, "a", |_| false).is_empty());
+    }
+
+    fn ids(list: &[Snooze]) -> Vec<(&str, i64)> {
+        list.iter()
+            .map(|s| (s.thread_id.as_str(), s.until_ms))
+            .collect()
+    }
+
+    #[test]
+    fn a_snooze_wakes_once_its_time_has_come() {
+        let list = [snoozed("t1", None, 100), snoozed("t2", None, 101)];
+        let now = std::time::Instant::now();
+        let due = due_to_wake(&list, "A", 100, &HashSet::new(), &HashMap::new(), now);
+        assert_eq!(ids(&due), [("t1", 100)]);
+    }
+
+    #[test]
+    fn a_snooze_being_woken_or_waiting_after_a_failure_is_left_for_now() {
+        let list = [
+            snoozed("waking", None, 1),
+            snoozed("failed", None, 1),
+            snoozed("failed-long-ago", None, 1),
+        ];
+        let now = std::time::Instant::now();
+        let later = now + std::time::Duration::from_secs(20);
+        let key = |id: &str| (id.to_string(), "A".to_string());
+        let waking = [key("waking")].into();
+        let failures = [
+            (key("failed"), (1, later)),
+            (key("failed-long-ago"), (3, now)),
+        ]
+        .into();
+        let due = due_to_wake(&list, "A", 5, &waking, &failures, now);
+        assert_eq!(ids(&due), [("failed-long-ago", 1)]);
+    }
+
+    #[test]
+    fn another_accounts_thread_with_the_same_id_wakes_on_its_own() {
+        // Kept by A: B's thread "t" is being woken, A's own "t" is not.
+        let list = [snoozed("t", None, 1), snoozed("t", Some("B"), 1)];
+        let waking = [("t".to_string(), "B".to_string())].into();
+        let now = std::time::Instant::now();
+        let due = due_to_wake(&list, "A", 5, &waking, &HashMap::new(), now);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].mail.account, None);
+    }
+
+    #[test]
+    fn a_woken_snooze_leaves_only_itself_and_not_one_set_again_since() {
+        let woken = snoozed("t", None, 100);
+        let mut list = vec![
+            woken.clone(),
+            snoozed("t", None, 900),      // snoozed again, to later
+            snoozed("t", Some("B"), 100), // B's thread with the same id
+            snoozed("u", None, 100),
+        ];
+        drop_woken(&mut list, "A", "A", &woken);
+        assert_eq!(ids(&list), [("t", 900), ("t", 100), ("u", 100)]);
+        assert_eq!(list[1].mail.account.as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn each_failed_wake_counts_and_waits_longer() {
+        let key = ("t".to_string(), "A".to_string());
+        let now = std::time::Instant::now();
+        let mut failures = HashMap::new();
+        note_wake_failure(&mut failures, key.clone(), now);
+        assert_eq!(failures[&key], (1, now + wake_backoff(1)));
+        note_wake_failure(&mut failures, key.clone(), now);
+        assert_eq!(failures[&key], (2, now + wake_backoff(2)));
+        assert!(wake_backoff(2) > wake_backoff(1));
     }
 
     #[test]
