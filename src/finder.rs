@@ -1654,14 +1654,9 @@ impl Nimbra {
                                         .flex()
                                         .items_center()
                                         .gap(dp(6.))
-                                        .child(icon("reload", 13., t.violet).with_animation(
-                                            "finder-busy",
-                                            Animation::new(Duration::from_millis(900)).repeat(),
-                                            |svg, delta| {
-                                                svg.with_transformation(Transformation::rotate(
-                                                    percentage(delta),
-                                                ))
-                                            },
+                                        .child(crate::ui::spinning(
+                                            icon("reload", 13., t.violet),
+                                            Duration::from_millis(900),
                                         ))
                                         .child(meta(t!("search-searching"), t.text3)),
                                 )
