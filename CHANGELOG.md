@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **A lasting download link for Intel Macs.** Every release now carries `Nimbra-Intel.dmg` beside `Nimbra.dmg`, so the same link always gets the newest Intel build. Before notarizing, the release also checks that each disk image holds only its own kind of Mac's app and helper. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ## [0.1.61] - 2026-12-13
 
 ### New
