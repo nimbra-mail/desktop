@@ -1232,8 +1232,33 @@ impl Nimbra {
             )
     }
 
+    /// Unread picked with nothing unread left (read here, elsewhere, or none in the
+    /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
+    /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
+    /// to leave by, so it goes whatever the count says. Drawing can't switch it, so it is
+    /// switched right after.
+    fn leave_empty_unread(&self, listed_empty: bool, cx: &mut Context<Self>) {
+        if !self.unread_only || (!listed_empty && (self.status != Status::Ready || self.fetching()))
+        {
+            return;
+        }
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| {
+                let none = listed_empty || (this.unread_shown() == 0 && !this.fetching());
+                if this.unread_only && none {
+                    this.set_unread_only(false, cx);
+                }
+            })
+            .ok();
+        });
+    }
+
     fn list(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unread = self.unread_shown();
+        if unread == 0 {
+            self.leave_empty_unread(false, cx);
+        }
         let slots = self.list_slots(&self.visible());
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
@@ -1779,20 +1804,21 @@ impl Nimbra {
     }
 
     /// An empty mailbox other than an inbox (which gets the Inbox Zero screen, see `shows_zero`).
-    pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let search = self.mailbox.base() == View::Search;
         // Not empty at all: filtered, or the rest could not be had.
         let filtered = self.unread_only && !self.all_cleared();
+        if filtered {
+            // Nothing unread listed under Unread: back to All (`leave_empty_unread`), even
+            // if the count still says otherwise (a thread not listed yet, a count behind).
+            self.leave_empty_unread(true, cx);
+            return div().into_any_element();
+        }
         let unlisted = match self.mailbox {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),
         };
-        let (title, line) = if filtered {
-            (
-                t!("list-empty-unread-title", mailbox = self.inbox_name()),
-                t!("list-empty-unread-line"),
-            )
-        } else if search {
+        let (title, line) = if search {
             (
                 t!("list-empty-search-title"),
                 t!(
@@ -1837,15 +1863,7 @@ impl Nimbra {
                     .text_color(t.text2)
                     .child(line),
             )
-            // The filter's own switch is in the list's header, which is not drawn here.
-            .when(filtered, |d| {
-                d.child(
-                    button(t, ButtonKind::Secondary, &t!("list-show-all"), None)
-                        .id("show-all")
-                        .press_soft()
-                        .on_click(cx.listener(|this, _, _, cx| this.set_unread_only(false, cx))),
-                )
-            })
+            .into_any_element()
     }
 
     /// A star falls now and then while Inbox Zero is in front of you, drawn every frame

@@ -6,9 +6,11 @@
 - **Use your mail from Claude, Cursor and other assistants.** Turn on **Settings › Assistants MCP** and choose what each account allows: read, triage (archive, star, mark read), write drafts, or send. Assistants that speak MCP can then search and read your mail, sort it and write drafts in it. A message an assistant wants to send opens in Nimbra first, whole, and goes only when you say Send, with the usual undo, or Edit takes it to the composer to finish yourself. Connect Claude Desktop or Cursor from the same page, or copy the command for Claude Code, and see what assistants did under All activity, where Clear empties it. Off until you turn it on, and each account shares nothing until you pick its level.
 
 ### Changed
+- **Unread goes back to All when nothing is unread.** With Unread picked, reading the last unread conversation (here or elsewhere) shows All again, rather than a "Nothing unread" screen with a button to leave it.
 - **No Unread filter when nothing is unread.** The list's Unread filter no longer shows a 0 and can't be picked while there is nothing unread; it is dimmed until there is.
 
 ### Fixed
+- **Nimbra opens in Linux virtual machines.** With a virtio GPU (QEMU, UTM and other VMs), the window opened but stayed empty, showing the desktop behind it, because the VM's OpenGL driver never puts a frame on screen; Nimbra now draws with software OpenGL there, or with the VM's Vulkan driver when it has one, and a `LIBGL_ALWAYS_SOFTWARE` you set yourself is kept.
 - **Quitting right after acting on many conversations no longer freezes Nimbra.** Quitting waited up to half a minute for changes still on their way, with the window stuck on screen. The window now goes at once, and what hadn't reached the server yet is kept and sent, in batches, the next time Nimbra opens.
 
 ## [0.1.59] - 2026-12-13
