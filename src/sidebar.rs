@@ -687,17 +687,11 @@ impl Nimbra {
                     .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
                     .child(if self.shows_checking() {
                         // Keeps turning for as long as a mailbox request is in flight.
-                        icon("reload", 17., t.violet)
-                            .with_animation(
-                                "reload-loop",
-                                Animation::new(Duration::from_millis(900)).repeat(),
-                                |svg, delta| {
-                                    svg.with_transformation(Transformation::rotate(percentage(
-                                        delta,
-                                    )))
-                                },
-                            )
-                            .into_any_element()
+                        crate::ui::spinning(
+                            icon("reload", 17., t.violet),
+                            Duration::from_millis(900),
+                        )
+                        .into_any_element()
                     } else if self.reload_gen == 0 {
                         icon("reload", 17., t.text2).into_any_element()
                     } else {
