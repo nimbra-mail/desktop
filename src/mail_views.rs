@@ -407,8 +407,9 @@ impl Slot {
 }
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
-/// instant: the most recently left first.
-const KEEP_LEFT: usize = 3;
+/// instant: the one left last. Each is a web page of its own, with its own process on
+/// macOS (WebContent), so only for going back to the email just left.
+const KEEP_LEFT: usize = 1;
 
 /// The web views of the conversation a window shows.
 pub struct MailViews {
@@ -515,7 +516,7 @@ impl MailViews {
         }
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
-        // Left now: hidden, and kept among the last few left; older ones go.
+        // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
         let mut gone: Vec<String> = self
             .slots
             .keys()
