@@ -1437,6 +1437,8 @@ pub struct Nimbra {
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
     swipes: crate::swipe::Swipes,
+    /// The desktop's own sidebar preferences (`sidebar_prefs`).
+    pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
@@ -1978,6 +1980,7 @@ impl Nimbra {
             look: crate::list_look::load(),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
+            sidebar_prefs: crate::sidebar_prefs::load(),
             swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,
