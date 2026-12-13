@@ -616,9 +616,17 @@ impl Nimbra {
         let deadline = std::time::Instant::now() + QUIT_WAIT;
         let leaving = self.leaving(cx);
         let written = crate::store::flush(std::time::Instant::now());
-        if !leaving.is_empty() || !written {
-            // Nothing on screen can answer while this waits.
+        if !leaving.is_empty() || !written || self.changing.any() {
+            // Nothing on screen can answer while this waits: off the screen now, not when
+            // the main thread is free again (`hide_now`).
             cx.hide();
+            crate::quitting::hide_now();
+        }
+        // Changes to threads still out are in the offline queue (`leaving.finish` keeps
+        // them first): a moment for one about to land, then they go at the next launch.
+        let changes_until = std::time::Instant::now() + CHANGES_WAIT;
+        while self.changing.any() && std::time::Instant::now() < changes_until {
+            std::thread::sleep(Duration::from_millis(20));
         }
         if !leaving.is_empty() {
             leaving.finish(deadline);

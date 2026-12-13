@@ -348,6 +348,9 @@ enum PhotoAnswer {
 const UNDO_DELAY: Duration = Duration::from_secs(6);
 /// The longest quitting waits for what is on its way to Gmail. That is on disk as well.
 const QUIT_WAIT: Duration = Duration::from_secs(30);
+/// How long quitting waits for changes to threads still on their way, which are on disk
+/// already: a moment, so that one about to land isn't made again at the next launch.
+const CHANGES_WAIT: Duration = Duration::from_secs(2);
 const KEYCHAIN_WAIT: Duration = Duration::from_secs(8);
 
 // The same, in the language shown. The consts above stay for callers elsewhere until they
@@ -786,6 +789,10 @@ pub struct Nimbra {
     saves: Underway,
     /// Whatever else is changing something in Gmail, for quitting to wait for.
     writes: Underway,
+    /// Changes to threads on their way (`start_steps`). Quitting writes them down before
+    /// it waits (the offline queue sends them at the next launch, and one made twice does
+    /// no harm), so it gives them only `CHANGES_WAIT`, not `QUIT_WAIT`.
+    changing: Underway,
     /// The open thread was just marked unread by the user: it stays unread until another
     /// thread is opened, even if its text is clicked.
     kept_unread: Option<String>,
@@ -1508,6 +1515,7 @@ impl Nimbra {
             must_show: None,
             saves: Underway::default(),
             writes: Underway::default(),
+            changing: Underway::default(),
             kept_unread: None,
             read_on_load: None,
             attachment_busy: HashMap::new(),

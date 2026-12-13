@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Quitting right after acting on many conversations no longer freezes Nimbra.** Quitting waited up to half a minute for changes still on their way, with the window stuck on screen. The window now goes at once, and what hadn't reached the server yet is kept and sent, in batches, the next time Nimbra opens.
+
 ## [0.1.59] - 2026-12-13
 
 ### Fixed
