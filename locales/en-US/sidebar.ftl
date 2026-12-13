@@ -80,3 +80,12 @@ sidebar-accounts =
         [one] { $n } account
        *[other] { $n } accounts
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = Downloading mail
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = Saving your mail on this computer so it opens and searches without the server
+sidebar-downloaded = Mail downloaded

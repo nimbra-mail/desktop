@@ -84,3 +84,12 @@ sidebar-accounts =
         [one] { $n } conta
        *[other] { $n } contas
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = A transferir e-mail
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = O e-mail é guardado neste computador para o abrir e pesquisar sem o servidor
+sidebar-downloaded = E-mail transferido

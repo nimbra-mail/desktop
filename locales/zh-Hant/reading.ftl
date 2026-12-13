@@ -66,12 +66,19 @@ reading-copied = 已拷貝
 reading-copy-all = 全部拷貝
 reading-copy-address = 拷貝地址
 reading-copy-date = 拷貝日期
+reading-code = 驗證碼
+reading-copy-code = 拷貝驗證碼
 
 ## Attachments
 
 reading-quick-look = 快速查看
 reading-show-in-folder = 在資料夾中顯示
 reading-add-to-calendar = 加入行事曆
+reading-event-all-day = 全天
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = 已取消
+reading-event-join = 加入
+reading-event-copy-phone = 複製號碼
 reading-saved = 已儲存
 reading-save-ask = 儲存…
 # { $folder } is a folder's name, such as Downloads.

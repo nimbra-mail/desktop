@@ -361,6 +361,7 @@ settings-badge-counts = Zähler im Kennzeichen
 
 settings-mail-here = E-Mails auf diesem { -device }
 settings-keep-mail = E-Mails auf diesem { -device } behalten für
+settings-keep-mail-every = Für alle Konten. Ein Konto kann auf seiner Seite unter Konten eine eigene Wahl haben.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

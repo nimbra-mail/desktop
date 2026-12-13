@@ -651,6 +651,8 @@ thread_local! {
 
 /// An attachment card's widest.
 const CARD_MAX: f32 = 360.;
+/// The largest calendar invitation read for its card (`event_cards`): one is a few KB.
+const MOST_INVITE: u64 = 1024 * 1024;
 /// The room between an attachment's two buttons (Quick Look or Show in Folder, and Save).
 const BUTTONS_GAP: f32 = 2.;
 
@@ -995,6 +997,14 @@ impl Nimbra {
         };
         let account = self.account_of(mail).to_string();
         let shown = self.original_shown();
+        // The notices drawn in the window are cut out of the emails under them.
+        let viewport = window.viewport_size();
+        let viewport = (
+            crate::ui::from_screen(viewport.width),
+            crate::ui::from_screen(viewport.height),
+        );
+        let notches = self.notches(viewport);
+        self.mail_views.set_notches(notches);
         if !self
             .mail_views
             .sync(wanted, look, &account, zoom, shown, cover, window)
@@ -2758,6 +2768,8 @@ impl Nimbra {
                 self.subject_row(t, m, 24., column - 2. * READER_SIDE, conv.selectable, cx)
             })
             .children(self.thread_banners(t, m, cx))
+            .children(self.code_card(t, m, cx))
+            .children(self.event_cards(t, m, cx))
             .children(under)
             // A conversation's messages, each under a line, oldest first and the latest
             // last (or the latest first, Settings › Appearance): the earlier ones fold to
@@ -4211,6 +4223,380 @@ impl Nimbra {
                 )
             });
         Some(banners)
+    }
+
+    /// The sign-in or verification code the latest message gives (`codes`), large, with
+    /// Copy code, under the subject as Gmail shows it. Not for mail in Spam (a label, or
+    /// the Spam folder open), mail that failed DMARC, or the account's own. Only a click
+    /// copies it.
+    pub(super) fn code_card(&self, t: &Theme, m: &Mail, cx: &mut Context<Self>) -> Option<Div> {
+        let header = &m.header;
+        let doubtful = header.own_copy
+            || header.authenticity == mail::Authenticity::Fail
+            || m.listed_in == Some(mail::Bin::Spam)
+            || m.labels.iter().any(|l| l == "SPAM")
+            || self.mailbox.base() == View::Spam;
+        if doubtful || self.in_drafts() {
+            return None;
+        }
+        let code = crate::codes::code(&m.subject, self.latest_blocks(m))?;
+        let (thread, account) = self.thread_key(m);
+        let key = format!("code/{account}/{thread}/{}", header.message_id);
+        let copied = self
+            .copied
+            .as_ref()
+            .is_some_and(|(k, at)| *k == key && at.elapsed().as_millis() < 1400);
+        let digit = |d: char| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(dp(26.))
+                .h(dp(34.))
+                .rounded(dp(6.))
+                .bg(t.surface)
+                .border_1()
+                .border_color(t.border)
+                .font_family(crate::theme::MONO)
+                .text_size(dp(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(d.to_string())
+        };
+        let copy = if copied {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(6.))
+                .px(dp(14.))
+                .py(dp(6.))
+                .text_color(t.mint)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(icon("done", 14., t.mint))
+                .child(t!("reading-copied"))
+        } else {
+            button(t, ButtonKind::Primary, &t!("reading-copy-code"), None)
+        };
+        Some(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(dp(14.))
+                .px(dp(16.))
+                .py(dp(12.))
+                .rounded(dp(12.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(dp(8.))
+                        .flex_1()
+                        .child(meta(t!("reading-code"), t.text3))
+                        .child(div().flex().gap(dp(5.)).children(code.chars().map(digit))),
+                )
+                .child(copy.id("copy-code").press_soft().on_click(cx.listener(
+                    move |this, _, _, cx| this.copy_text(key.clone(), code.clone(), cx),
+                ))),
+        )
+    }
+
+    /// One card for each event in the conversation's calendar invitations (`invite.rs`),
+    /// under its subject: what, when, where, a number to call and a link to join, with
+    /// Add to Calendar. An update keeps its event's UID, so the newest message's copy
+    /// stands for it, wherever in the conversation the invitation is (folded or hidden).
+    /// An invitation not read yet is fetched, once.
+    pub(super) fn event_cards(&self, t: &Theme, m: &Mail, cx: &mut Context<Self>) -> Option<Div> {
+        let mut events: Vec<(&crate::invite::Event, &mail::Attachment)> = Vec::new();
+        // `earlier` is newest first, after the latest.
+        let files = std::iter::once(&m.header.attachments)
+            .chain(m.earlier.iter().map(|e| &e.header.attachments))
+            .flatten()
+            .filter(|a| is_calendar(&a.name, &a.mime) && a.size <= MOST_INVITE);
+        for att in files {
+            match self
+                .invites
+                .get(&(att.message_id.clone(), att.attachment_id.clone()))
+            {
+                Some(Some(found)) => {
+                    for event in found {
+                        if event.uid.is_empty() || !events.iter().any(|(e, _)| e.uid == event.uid) {
+                            events.push((event, att));
+                        }
+                    }
+                }
+                Some(None) => {}
+                None => {
+                    let (att, account, this) = (att.clone(), m.account.clone(), cx.entity());
+                    cx.defer(move |cx| {
+                        this.update(cx, |this, cx| this.read_invite(att, account, cx))
+                    });
+                }
+            }
+        }
+        if events.is_empty() {
+            return None;
+        }
+        Some(
+            div().flex().flex_col().gap(dp(10.)).children(
+                events
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (event, att))| self.event_card(t, m, event, att, i, cx)),
+            ),
+        )
+    }
+
+    fn event_card(
+        &self,
+        t: &Theme,
+        m: &Mail,
+        event: &crate::invite::Event,
+        att: &mail::Attachment,
+        i: usize,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        use crate::invite::When;
+        use crate::when::{self, Pattern};
+        use chrono::Datelike as _;
+        let day = event.start.date();
+        let today = chrono::Local::now().date_naive();
+        let date = |d: chrono::NaiveDate| {
+            let pattern = if d.year() == today.year() {
+                when::FULL_DAY
+            } else {
+                when::DAY_MONTH_YEAR
+            };
+            when::day(d, pattern)
+        };
+        let at = |w: When, pattern: Pattern| match w {
+            When::Day(d) => date(d),
+            When::At(at) => when::local(at, pattern),
+        };
+        let range = |start: String, end: String| {
+            t!("reading-event-range", start = start, end = end).to_string()
+        };
+        let span = match (event.start, event.end) {
+            (When::Day(d), None) => {
+                format!("{} · {}", date(d), t!("reading-event-all-day"))
+            }
+            (When::Day(d), Some(end)) => range(date(d), date(end.date())),
+            (When::At(start), None) => {
+                format!("{} · {}", date(day), when::local(start, when::TIME))
+            }
+            (When::At(start), Some(end)) if end.date() == day => format!(
+                "{} · {}",
+                date(day),
+                range(when::local(start, when::TIME), at(end, when::TIME))
+            ),
+            (start, Some(end)) => range(
+                at(start, when::WEEKDAY_DAY_TIME),
+                at(end, when::WEEKDAY_DAY_TIME),
+            ),
+        };
+        let line = |glyph: &str, tint: Hsla, text: String| {
+            div()
+                .flex()
+                .items_start()
+                .gap(dp(8.))
+                .text_color(t.text2)
+                .child(div().flex_none().pt(dp(2.)).child(icon(glyph, 14., tint)))
+                .child(div().flex_1().min_w(dp(0.)).child(text))
+        };
+        let account = m.account.clone();
+        let invitation = att.clone();
+        let phone_key = format!("event-phone-{i}");
+        let copied = self.copied.as_ref().is_some_and(|(k, _)| *k == phone_key);
+        card(t)
+            .flex()
+            .items_start()
+            .gap(dp(14.))
+            .p(dp(14.))
+            // A day on a calendar page: the month over the day.
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .flex_col()
+                    .items_center()
+                    .w(dp(48.))
+                    .rounded(dp(10.))
+                    .overflow_hidden()
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border)
+                    .child(
+                        div()
+                            .w_full()
+                            .py(dp(2.))
+                            // The page's corners, inside its border.
+                            .rounded_t(dp(9.))
+                            .flex()
+                            .justify_center()
+                            .bg(if event.cancelled { t.text3 } else { t.rose })
+                            .text_color(gpui::white())
+                            .text_size(dp(11.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(when::day(day, when::SHORT_MONTH).to_uppercase()),
+                    )
+                    .child(
+                        div()
+                            .py(dp(4.))
+                            .text_size(dp(20.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(day.day().to_string()),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .flex_col()
+                    .gap(dp(6.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(dp(8.))
+                            .child(
+                                div()
+                                    .min_w(dp(0.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .when(event.cancelled, |d| d.line_through().text_color(t.text3))
+                                    .child(
+                                        event
+                                            .title
+                                            .clone()
+                                            .unwrap_or_else(|| m.subject.to_string()),
+                                    ),
+                            )
+                            .when(event.cancelled, |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .px(dp(6.))
+                                        .rounded_full()
+                                        .bg(t.rose.opacity(0.12))
+                                        .child(meta(t!("reading-event-cancelled"), t.rose)),
+                                )
+                            }),
+                    )
+                    .child(line("clock", t.text3, span))
+                    .children(
+                        event
+                            .location
+                            .clone()
+                            .map(|place| line("map-pin", t.text3, place)),
+                    )
+                    .children(event.phone.clone().map(|number| {
+                        let key = phone_key.clone();
+                        let hover = t.hover;
+                        // A check mark for a moment once copied.
+                        let (glyph, tint) = if copied {
+                            ("done", t.mint)
+                        } else {
+                            ("phone", t.text3)
+                        };
+                        line(glyph, tint, number.clone())
+                            .id(("event-phone", i))
+                            .self_start()
+                            .px(dp(4.))
+                            .mx(dp(-4.))
+                            .cursor_pointer()
+                            .rounded(dp(6.))
+                            .hover(move |s| s.bg(hover))
+                            .tooltip(tip(t.dark, t!("reading-event-copy-phone"), ""))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.copy_text(key.clone(), number.clone(), cx)
+                            }))
+                    }))
+                    .when(!event.cancelled, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(dp(8.))
+                                .pt(dp(4.))
+                                .children(event.link.clone().map(|link| {
+                                    button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("reading-event-join"),
+                                        None,
+                                    )
+                                    .id(("event-join", i))
+                                    .press_soft()
+                                    // Where it goes, before it is followed.
+                                    .tooltip(tip(t.dark, link.clone(), ""))
+                                    .on_click(move |_, _, cx| cx.open_url(&link))
+                                }))
+                                .child(
+                                    button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("reading-add-to-calendar"),
+                                        None,
+                                    )
+                                    .id(("event-add", i))
+                                    .press_soft()
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.fetch_attachment(
+                                                invitation.clone(),
+                                                account.as_deref(),
+                                                Fetch::Open,
+                                                cx,
+                                            )
+                                        },
+                                    )),
+                                ),
+                        )
+                    }),
+            )
+    }
+
+    /// Reads a calendar invitation's events (`event_cards`), through the account of the
+    /// conversation it is in; the sample mail's is made here.
+    fn read_invite(
+        &mut self,
+        att: mail::Attachment,
+        account: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let key = (att.message_id.clone(), att.attachment_id.clone());
+        if self.invites.contains_key(&key) {
+            return;
+        }
+        if self.is_demo() {
+            let events = crate::invite::events(crate::data::SAMPLE_INVITE);
+            self.invites.insert(key, Some(events));
+            cx.notify();
+            return;
+        }
+        let Some(client) = self.client_for(account.as_deref()) else {
+            return;
+        };
+        self.invites.insert(key.clone(), None);
+        cx.spawn(async move |this, cx| {
+            // Read off the main thread: the file is anyone's.
+            let events = within(cx.background_executor(), async move {
+                client
+                    .download(&att.message_id, &att.attachment_id)
+                    .map(|bytes| crate::invite::events(&String::from_utf8_lossy(&bytes)))
+            })
+            .await
+            .ok();
+            this.update(cx, |this, cx| {
+                this.invites.insert(key, events);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// A thread's subject, with Unsubscribe at its top right when it is from a mailing list.

@@ -19,6 +19,7 @@ date-format-full-weekday = %A
 date-format-day-month = %-m月%-d日
 date-format-day-month-year = %Y年%-m月%-d日
 date-format-full-weekday-day-month = %-m月%-d日 %A
+date-format-short-month = %-m月
 date-format-month = %-m月
 date-format-weekday-time = %A %H:%M
 date-format-weekday-day-time = %-m月%-d日 %A %H:%M

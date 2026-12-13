@@ -360,6 +360,7 @@ settings-badge-counts = 标记计数
 
 settings-mail-here = 这台{ -device }上的邮件
 settings-keep-mail = 在这台{ -device }上保留邮件的时长
+settings-keep-mail-every = 适用于所有账户。每个账户可在“账户”中它自己的页面上单独设置。
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

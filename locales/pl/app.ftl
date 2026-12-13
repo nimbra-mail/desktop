@@ -229,6 +229,14 @@ app-kept-filling = { $n ->
         [many] Uzupełnianie: na razie { $count } wątków
        *[other] Uzupełnianie: na razie { $count } wątku
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Pobieranie wiadomości: został { $count } wątek
+        [few] Pobieranie wiadomości: zostały { $count } wątki
+        [many] Pobieranie wiadomości: zostało { $count } wątków
+       *[other] Pobieranie wiadomości: zostało { $count } wątku
+    }
 
 ## Where saved attachments go.
 

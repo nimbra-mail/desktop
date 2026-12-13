@@ -364,6 +364,7 @@ settings-badge-counts = Badge counts
 
 settings-mail-here = Mail on this { -device }
 settings-keep-mail = Keep mail on this { -device } for
+settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

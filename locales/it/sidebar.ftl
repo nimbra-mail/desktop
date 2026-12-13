@@ -80,3 +80,12 @@ sidebar-accounts =
         [one] { $n } account
        *[other] { $n } account
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = Download della posta
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = La posta viene salvata su questo computer per aprirla e cercarla senza il server
+sidebar-downloaded = Posta scaricata

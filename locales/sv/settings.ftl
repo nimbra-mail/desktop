@@ -361,6 +361,7 @@ settings-badge-counts = Antal i märket
 
 settings-mail-here = E-post på din { -device }
 settings-keep-mail = Spara e-post på din { -device } i
+settings-keep-mail-every = För alla konton. Ett konto kan ha ett eget val på sin sida under Konton.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

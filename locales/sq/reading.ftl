@@ -66,12 +66,19 @@ reading-copied = U kopjua
 reading-copy-all = Kopjoji të gjitha
 reading-copy-address = Kopjo adresën
 reading-copy-date = Kopjo datën
+reading-code = Kodi i verifikimit
+reading-copy-code = Kopjo kodin
 
 ## Attachments
 
 reading-quick-look = Quick Look
 reading-show-in-folder = Shfaq në dosje
 reading-add-to-calendar = Shto në kalendar
+reading-event-all-day = Gjithë ditën
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Anuluar
+reading-event-join = Bashkohu
+reading-event-copy-phone = Kopjo numrin
 reading-saved = U ruajt
 reading-save-ask = Ruaj…
 # { $folder } is a folder's name, such as Downloads.

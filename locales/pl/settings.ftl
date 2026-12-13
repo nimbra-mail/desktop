@@ -376,6 +376,7 @@ settings-badge-counts = Liczby na plakietce
 
 settings-mail-here = Poczta na tym { -device }
 settings-keep-mail = Przechowuj pocztę na tym { -device } przez
+settings-keep-mail-every = Dla wszystkich kont. Konto może mieć własne ustawienie na swojej stronie w sekcji Konta.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

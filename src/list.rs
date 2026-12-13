@@ -51,7 +51,10 @@ pub(super) const READER_MIN: f32 = 420.;
 /// What a window too narrow for every pane goes without (design points). Tiling window
 /// managers on Linux size a window below `ui::MIN_WINDOW`, which macOS and Windows never do,
 /// so the steps sit below it: first the docked sidebar (it still floats in at the left
-/// edge), then the list beside the reading pane, which shows as with No split.
+/// edge), then the list beside the reading pane, which shows as with No split. A sidebar
+/// docked there all the same (← to it, or shown by hand) takes its room from the panes:
+/// the reading pane gives way to it, as with No split, rather than being squeezed to a
+/// column of single words, and comes back once the sidebar goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Narrow {
     pub no_sidebar: bool,
@@ -59,11 +62,14 @@ pub(super) struct Narrow {
 }
 
 impl Narrow {
-    /// Half a point of slack, for a window at exactly its smallest.
-    pub(super) fn at(width: f32) -> Self {
+    /// For a window `width` wide with a sidebar `docked` that wide (0 for none). Half a
+    /// point of slack, for a window at exactly its smallest.
+    pub(super) fn at(width: f32, docked: f32) -> Self {
+        let no_sidebar = width < crate::ui::MIN_WINDOW.0 - 0.5;
+        let room = if no_sidebar { width - docked } else { width };
         Narrow {
-            no_sidebar: width < crate::ui::MIN_WINDOW.0 - 0.5,
-            no_split: width < LIST_MIN + READER_MIN - 0.5,
+            no_sidebar,
+            no_split: room < LIST_MIN + READER_MIN - 0.5,
         }
     }
 }
@@ -660,8 +666,10 @@ impl Nimbra {
     /// sidebar sent away comes back once there is room, unless it was hidden or shown by
     /// hand meanwhile; the choice kept for the next launch stays as it was.
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let narrow = Narrow::at(from_screen(window.bounds().size.width));
-        let was = std::mem::replace(&mut self.narrow, narrow);
+        let width = from_screen(window.bounds().size.width);
+        let mut narrow = Narrow::at(width, 0.);
+        let was = self.narrow;
+        self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
             let away = narrow.no_sidebar && self.sidebar_open && !self.sidebar_for_keys;
             let back = !narrow.no_sidebar
@@ -680,6 +688,11 @@ impl Nimbra {
             }
             self.sidebar_narrowed = away;
         }
+        // The split, with the sidebar as it now is: docked (or on its way in), it takes its
+        // room from the panes.
+        let docked = if self.sidebar_open { self.side_w() } else { 0. };
+        narrow = Narrow::at(width, docked);
+        self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
             self.reset_list();
         }
@@ -2841,25 +2854,41 @@ mod tests {
         use super::Narrow;
         let all = Narrow::default();
         // As small as macOS and Windows let the window be: every pane stays.
-        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0), all);
-        assert_eq!(Narrow::at(1480.), all);
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0, 0.), all);
+        assert_eq!(Narrow::at(1480., 0.), all);
         let no_sidebar = Narrow {
             no_sidebar: true,
             no_split: false,
         };
-        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0 - 1.), no_sidebar);
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0 - 1., 0.), no_sidebar);
         // Just room for the list and a readable email.
-        assert_eq!(Narrow::at(super::LIST_MIN + super::READER_MIN), no_sidebar);
+        assert_eq!(
+            Narrow::at(super::LIST_MIN + super::READER_MIN, 0.),
+            no_sidebar
+        );
         let neither = Narrow {
             no_sidebar: true,
             no_split: true,
         };
         assert_eq!(
-            Narrow::at(super::LIST_MIN + super::READER_MIN - 1.),
+            Narrow::at(super::LIST_MIN + super::READER_MIN - 1., 0.),
             neither
         );
         // The window in the report: a tile 560 points wide.
-        assert_eq!(Narrow::at(560.), neither);
+        assert_eq!(Narrow::at(560., 0.), neither);
+    }
+
+    #[test]
+    fn a_sidebar_docked_in_a_narrow_window_takes_the_reading_panes_room() {
+        use super::Narrow;
+        // The window in the report: 766 points, the sidebar brought in with ←. The email
+        // was left 230 points, a word to a line.
+        let docked = Narrow::at(766., 240.);
+        assert!(docked.no_sidebar && docked.no_split);
+        // It goes again: the list and the email side by side.
+        assert!(!Narrow::at(766., 0.).no_split);
+        // At the smallest window macOS and Windows allow, the panes stay as they were.
+        assert!(!Narrow::at(crate::ui::MIN_WINDOW.0, 240.).no_split);
     }
 
     #[test]

@@ -361,6 +361,7 @@ settings-badge-counts = Tæl i kendetegn
 
 settings-mail-here = Mail på denne { -device }
 settings-keep-mail = Gem mail på denne { -device } i
+settings-keep-mail-every = For alle konti. En konto kan have sit eget valg på sin side under Konti.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

@@ -373,7 +373,7 @@ pub use windows::{HtmlView, SNAPSHOT_FORMAT};
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{HtmlView, SNAPSHOT_FORMAT};
+pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 mod other;

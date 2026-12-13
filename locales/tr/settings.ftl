@@ -361,6 +361,7 @@ settings-badge-counts = Sayılan klasörler
 
 settings-mail-here = Bu { -device } üzerindeki postalar
 settings-keep-mail = Bu { -device } üzerinde tutma süresi
+settings-keep-mail-every = Tüm hesaplar için. Bir hesabın, Hesaplar’daki kendi sayfasında kendi seçimi olabilir.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

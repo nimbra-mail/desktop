@@ -17,6 +17,11 @@ const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// A page of the store's rows asked for at once while scrolling.
 const KEPT_PAGE: usize = 50;
 
+/// How often the sidebar and Settings are redrawn while a fill is under way.
+const FILL_TICK: Duration = Duration::from_secs(2);
+/// How long the sidebar says the download finished before it folds the note away.
+const DOWNLOADED_FOR: Duration = Duration::from_secs(4);
+
 /// Whether the server asked to slow down (too many requests, or the quota used up), after
 /// the engine's own tries.
 pub(super) fn is_busy(error: &anyhow::Error) -> bool {
@@ -86,9 +91,9 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     mail
 }
 
-/// The window in effect, from the setting.
-pub(super) fn window_of(settings: &crate::settings::Settings) -> Window {
-    settings.keep_mail
+/// The window in effect for an account, from the setting.
+pub(super) fn window_of(settings: &crate::settings::Settings, account: &str) -> Window {
+    settings.keep_mail_of(account)
 }
 
 /// The Settings hint under "Keep mail on this Mac for": how far the fill has come.
@@ -101,6 +106,16 @@ pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
         }
         return Some(t!("app-kept-through", date = date).to_string());
     }
+    if progress.running && progress.listed && progress.without_messages > 0 {
+        return Some(
+            t!(
+                "app-kept-downloading",
+                n = progress.without_messages,
+                count = crate::i18n::number(progress.without_messages)
+            )
+            .to_string(),
+        );
+    }
     if progress.running && progress.threads > 0 {
         return Some(
             t!(
@@ -112,6 +127,15 @@ pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
         );
     }
     None
+}
+
+/// How far the messages are downloaded, for a bar: the share of the conversations kept
+/// with their messages. `None` while their rows are still coming (no total yet), and once
+/// it is done or stopped.
+pub(super) fn fill_fraction(progress: &mailstore::Progress) -> Option<f32> {
+    let total = progress.with_messages + progress.without_messages;
+    (progress.running && !progress.done && progress.listed && total > 0)
+        .then(|| progress.with_messages as f32 / total as f32)
 }
 
 /// One account's next page in every account's mailbox: its id, the token it was asked
@@ -233,7 +257,7 @@ impl Nimbra {
     /// Starts, pauses or resumes each account's background fill. It runs once a mailbox
     /// was checked from the store this session, and waits while a page is loading or a
     /// message is being sent, so it never stands in the way.
-    pub(super) fn tend_fills(&mut self, _cx: &mut Context<Self>) {
+    pub(super) fn tend_fills(&mut self, cx: &mut Context<Self>) {
         if !self.fill_ready {
             return;
         }
@@ -268,6 +292,110 @@ impl Nimbra {
                 fill.resume();
             }
         }
+        self.watch_fills(cx);
+    }
+
+    /// Redraws every `FILL_TICK` while a fill is under way, so the sidebar and Settings
+    /// show how far it has come; stops once none is.
+    fn watch_fills(&mut self, cx: &mut Context<Self>) {
+        if self.watching_fills || self.downloading().is_none() {
+            return;
+        }
+        self.watching_fills = true;
+        self.downloaded = None;
+        self.glide_bars();
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(FILL_TICK).await;
+                let going = this
+                    .update(cx, |this, cx| {
+                        cx.notify();
+                        this.glide_bars();
+                        let going = this.downloading().is_some();
+                        let done = this.fills_just_done();
+                        this.watching_fills = going;
+                        // Finished, not stopped: said a moment, then folded away.
+                        if !going && done {
+                            this.downloaded = Some(false);
+                        }
+                        going
+                    })
+                    .unwrap_or(false);
+                if !going {
+                    break;
+                }
+            }
+            cx.background_executor().timer(DOWNLOADED_FOR).await;
+            this.update(cx, |this, cx| {
+                if this.downloaded.is_some() {
+                    this.downloaded = Some(true);
+                    cx.notify();
+                }
+            })
+            .ok();
+            cx.background_executor().timer(sidebar::FOLD).await;
+            this.update(cx, |this, cx| {
+                if this.downloaded == Some(true) {
+                    this.downloaded = None;
+                    this.bars.clear();
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// A fill under watch has just finished, before the next tick says so (`downloaded`).
+    pub(super) fn fills_just_done(&self) -> bool {
+        self.watching_fills && self.fills.values().any(|f| f.progress().done)
+    }
+
+    /// Each download bar's next mark: where it is now, the one before kept to glide from.
+    fn glide_bars(&mut self) {
+        let mut now: Vec<(Option<String>, f32)> = self
+            .fills
+            .iter()
+            .filter_map(|(account, fill)| {
+                Some((Some(account.clone()), fill_fraction(&fill.progress())?))
+            })
+            .collect();
+        now.extend(self.downloading().and_then(|(f, _)| f).map(|f| (None, f)));
+        for (key, to) in now {
+            let bar = self.bars.entry(key).or_insert((to, to));
+            *bar = (bar.1, to);
+        }
+    }
+
+    /// A download bar's marks to glide between (`glide_bars`), or `to` when it has none yet.
+    pub(super) fn bar(&self, key: Option<&str>, to: f32) -> (f32, f32) {
+        self.bars
+            .get(&key.map(String::from))
+            .copied()
+            .unwrap_or((to, to))
+    }
+
+    /// The fills under way, for the sidebar: how far the messages are, every account's
+    /// together (`None` while any account's rows are still coming), and the account when
+    /// only one is. `None` when no fill is under way.
+    pub(super) fn downloading(&self) -> Option<(Option<f32>, Option<String>)> {
+        let going: Vec<(&String, mailstore::Progress)> = self
+            .fills
+            .iter()
+            .map(|(account, fill)| (account, fill.progress()))
+            .filter(|(_, p)| p.running && !p.done)
+            .collect();
+        let only = match going.as_slice() {
+            [] => return None,
+            [(account, _)] => Some((*account).clone()),
+            _ => None,
+        };
+        let fraction = going.iter().all(|(_, p)| p.listed).then(|| {
+            let with: u64 = going.iter().map(|(_, p)| p.with_messages).sum();
+            let without: u64 = going.iter().map(|(_, p)| p.without_messages).sum();
+            with as f32 / (with + without).max(1) as f32
+        });
+        Some((fraction, only))
     }
 
     /// A page of the list did not load. When the server asked to slow down, it is tried
@@ -336,23 +464,45 @@ impl Nimbra {
         }
     }
 
-    /// Settings › Keep mail on this Mac for: the fills start again with the new window,
-    /// and what is older goes.
-    pub(super) fn set_keep_mail(&mut self, window: Window, cx: &mut Context<Self>) {
-        if self.settings.keep_mail == window {
-            return;
+    /// Keep mail on this Mac for: in Privacy for every account (`None`; those that had
+    /// their own take it too), on an account's page for it alone. The fills start again
+    /// with the new window, and what is older goes.
+    pub(super) fn set_keep_mail(
+        &mut self,
+        account: Option<&str>,
+        window: Window,
+        cx: &mut Context<Self>,
+    ) {
+        let changed = match account {
+            Some(account) => self.settings.set_keep_mail_of(account, window),
+            None => {
+                let changed =
+                    self.settings.keep_mail != window || !self.settings.keep_mail_for.is_empty();
+                self.settings.keep_mail = window;
+                self.settings.keep_mail_for.clear();
+                changed
+            }
+        };
+        if changed {
+            self.save_settings(cx);
+            self.apply_keep_mail(cx);
         }
-        self.settings.keep_mail = window;
-        self.save_settings(cx);
-        // Each account's database keeps its window (shorter: what is older goes now), then
-        // its fill starts again with it.
+    }
+
+    /// Each account's database keeps its window (shorter: what is older goes now), then
+    /// its fill starts again with it.
+    pub(super) fn apply_keep_mail(&mut self, cx: &mut Context<Self>) {
         for (_, fill) in self.fills.drain() {
             fill.stop();
         }
-        let dbs: Vec<Arc<MailStore>> = self.dbs.values().cloned().collect();
+        let dbs: Vec<(Arc<MailStore>, Window)> = self
+            .dbs
+            .iter()
+            .map(|(account, db)| (db.clone(), self.settings.keep_mail_of(account)))
+            .collect();
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move {
-                for db in dbs {
+                for (db, window) in dbs {
                     if db.set_window(window).is_err() {
                         eprintln!("nimbra: could not change how long mail is kept");
                     }
@@ -396,9 +546,43 @@ impl Nimbra {
         .detach();
     }
 
-    /// The fill's progress for Settings: the shown account's.
-    pub(super) fn kept_hint(&self) -> Option<String> {
-        fill_hint(&self.fills.get(&self.account_id)?.progress())
+    /// What Settings says of an account's kept mail (`fill_hint`), and its bar while its
+    /// messages download (`fill_fraction`).
+    pub(super) fn kept_hint(&self, account: &str) -> (String, Option<(f32, f32)>) {
+        let progress = self.fills.get(account).map(|fill| fill.progress());
+        let hint = progress.as_ref().and_then(fill_hint).unwrap_or_default();
+        let bar = progress.as_ref().and_then(fill_fraction);
+        (hint, bar.map(|to| self.bar(Some(account), to)))
+    }
+
+    /// `kept_hint` for every account, for Privacy: one account's own; while several
+    /// download, how many conversations they all have left, with the sidebar's bar.
+    pub(super) fn kept_hint_all(&self) -> (String, Option<(f32, f32)>) {
+        match self.downloading() {
+            Some((_, Some(only))) => self.kept_hint(&only),
+            Some((fraction, None)) => {
+                let left: u64 = self
+                    .fills
+                    .values()
+                    .map(|fill| fill.progress())
+                    .filter(|p| p.running && p.listed)
+                    .map(|p| p.without_messages)
+                    .sum();
+                let hint = if left > 0 {
+                    t!(
+                        "app-kept-downloading",
+                        n = left,
+                        count = crate::i18n::number(left)
+                    )
+                    .to_string()
+                } else {
+                    String::new()
+                };
+                (hint, fraction.map(|f| self.bar(None, f)))
+            }
+            None if self.settings.accounts.len() == 1 => self.kept_hint(&self.account_id),
+            None => (String::new(), None),
+        }
     }
 
     /// Quitting: the fills stop and what was handed to each database's writer is written.
@@ -683,7 +867,7 @@ impl Nimbra {
                             .collect();
                         this.done.extend(std::iter::repeat_n(false, fresh.len()));
                         this.mails.extend(fresh);
-                        this.cache.insert(this.mailbox, this.listed());
+                        this.cache.insert(this.mailbox, this.listed_light());
                     }
                     Err(error) => this.page_failed(view, error, cx),
                 }
@@ -944,8 +1128,22 @@ mod tests {
         };
         assert_eq!(
             fill_hint(&filling).as_deref(),
-            Some("Filling in: 4,120 threads so far")
+            Some("Filling in: 4,120 conversations so far")
         );
+        assert_eq!(fill_fraction(&filling), None);
+        let downloading = mailstore::Progress {
+            threads: 9000,
+            listed: true,
+            with_messages: 7750,
+            without_messages: 1250,
+            running: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            fill_hint(&downloading).as_deref(),
+            Some("Downloading messages: 1,250 conversations left")
+        );
+        assert_eq!(fill_fraction(&downloading), Some(7750. / 9000.));
         let done = mailstore::Progress {
             threads: 9000,
             done: true,

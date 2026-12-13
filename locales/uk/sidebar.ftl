@@ -82,3 +82,12 @@ sidebar-accounts =
         [many] { $n } облікових записів
        *[other] { $n } облікового запису
     }
+
+## Above Settings while mail is downloaded in the background, for the device: one click
+## opens the account's page in Settings › Accounts (Privacy & Security for several).
+
+sidebar-downloading = Завантаження пошти
+# { $percent } is a whole number, 0 to 100.
+sidebar-downloading-percent = { $percent }%
+sidebar-downloading-tip = Пошта зберігається на цьому комп’ютері, щоб її можна було відкривати й шукати без сервера
+sidebar-downloaded = Пошту завантажено

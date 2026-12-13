@@ -233,6 +233,14 @@ app-kept-filling = { $n ->
         [many] Заполнение: пока { $count } цепочек
        *[other] Заполнение: пока { $count } цепочки
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Загрузка писем: осталась { $count } цепочка
+        [few] Загрузка писем: осталось { $count } цепочки
+        [many] Загрузка писем: осталось { $count } цепочек
+       *[other] Загрузка писем: осталось { $count } цепочки
+    }
 
 ## Where saved attachments go.
 

@@ -356,6 +356,7 @@ settings-badge-counts = 배지 개수
 
 settings-mail-here = 이 { -device }의 메일
 settings-keep-mail = 이 { -device }에 메일 보관 기간
+settings-keep-mail-every = 모든 계정에 적용됩니다. 계정마다 계정 탭의 해당 페이지에서 따로 정할 수 있습니다.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

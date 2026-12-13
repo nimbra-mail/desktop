@@ -268,12 +268,42 @@ mod platform {
     use super::Pointer;
 
     pub fn pointer(window: &gpui::Window, _near: f32) -> Option<Pointer> {
+        if !window.is_window_active() {
+            return None;
+        }
+        let height = f32::from(window.viewport_size().height);
+        let level = |y: f32| (0. ..=height).contains(&y);
+        #[cfg(target_os = "linux")]
+        if let Some((x, y, over_child)) = crate::gtk_loop::pointer_in(window) {
+            return Some(Pointer {
+                x: left_by(x, y, height, over_child || window.is_window_hovered()),
+                level: level(y),
+                pressed: false,
+            });
+        }
         let at = window.mouse_position();
-        window.is_window_active().then(|| Pointer {
+        Some(Pointer {
             x: f32::from(at.x),
-            level: at.y >= gpui::px(0.) && at.y <= window.viewport_size().height,
+            level: level(f32::from(at.y)),
             pressed: false,
         })
+    }
+
+    /// X11's `x` for the pointer, unless it has gone out of the window (`inside` false)
+    /// from where X still has it, inside: under XWayland a pointer that leaves every X
+    /// window keeps its last place, so a fast move off the left edge (into the desktop's
+    /// gap there) was last seen a little way in, and never reached the edge strip. Gone
+    /// from near the left edge, it is taken as just past it (`Peek::look`'s fly-past). Not
+    /// near a corner (`y` in a window `height` tall): that was a move up or down, to the
+    /// desktop's bar, say.
+    #[cfg(target_os = "linux")]
+    fn left_by(x: f32, y: f32, height: f32, inside: bool) -> f32 {
+        let near = super::OVERSHOOT;
+        if !inside && (0. ..=near).contains(&x) && (near..=height - near).contains(&y) {
+            -1.
+        } else {
+            x
+        }
     }
 
     pub fn place_traffic_lights(_window: &gpui::Window, _x: Option<f32>) {}

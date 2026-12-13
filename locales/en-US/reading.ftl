@@ -66,6 +66,9 @@ reading-copied = Copied
 reading-copy-all = Copy all
 reading-copy-address = Copy address
 reading-copy-date = Copy date
+# The card under the subject of a message that gives a sign-in or verification code.
+reading-code = Verification code
+reading-copy-code = Copy code
 
 ## Attachments
 
@@ -73,6 +76,14 @@ reading-quick-look = Quick Look
 reading-show-in-folder = Show in Folder
 # The button on a calendar invitation (.ics): opens it in the system's calendar app, which offers to add it.
 reading-add-to-calendar = Add to Calendar
+# The card over a conversation with a calendar invitation: an all-day event, a time span
+# ("2:00 PM – 3:00 PM"), the mark on one called off, the button to join it online (a video
+# call), and the phone number's tooltip (a click copies it).
+reading-event-all-day = All day
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Cancelled
+reading-event-join = Join
+reading-event-copy-phone = Copy number
 reading-saved = Saved
 reading-save-ask = Save…
 # { $folder } is a folder's name, such as Downloads.

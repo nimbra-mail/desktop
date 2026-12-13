@@ -396,6 +396,7 @@ settings-keep-mail = Uchovávat poštu { $os ->
         [windows] na tomto PC
        *[linux] na tomto počítači
     }
+settings-keep-mail-every = Pro všechny účty. Účet může mít vlastní volbu na své stránce v části Účty.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

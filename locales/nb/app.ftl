@@ -210,8 +210,14 @@ app-contacts-count = { $n ->
 app-kept-through = Lagret til og med { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Fyller på: { $count } tråd så langt
-       *[other] Fyller på: { $count } tråder så langt
+        [one] Fyller på: { $count } samtale så langt
+       *[other] Fyller på: { $count } samtaler så langt
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Laster ned meldinger: { $count } samtale igjen
+       *[other] Laster ned meldinger: { $count } samtaler igjen
     }
 
 ## Where saved attachments go.

@@ -66,12 +66,19 @@ reading-copied = Kopierat
 reading-copy-all = Kopiera allt
 reading-copy-address = Kopiera adress
 reading-copy-date = Kopiera datum
+reading-code = Verifieringskod
+reading-copy-code = Kopiera kod
 
 ## Attachments
 
 reading-quick-look = Snabbtitt
 reading-show-in-folder = Visa i mapp
 reading-add-to-calendar = Lägg till i kalender
+reading-event-all-day = Heldag
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Inställt
+reading-event-join = Anslut
+reading-event-copy-phone = Kopiera nummer
 reading-saved = Sparad
 reading-save-ask = Spara…
 # { $folder } is a folder's name, such as Downloads.

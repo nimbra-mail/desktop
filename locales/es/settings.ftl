@@ -361,6 +361,7 @@ settings-badge-counts = Contar en el globo
 
 settings-mail-here = Correo en este { -device }
 settings-keep-mail = Guardar el correo en este { -device } durante
+settings-keep-mail-every = Para todas las cuentas. Una cuenta puede tener su propia opción en su página, en Cuentas.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

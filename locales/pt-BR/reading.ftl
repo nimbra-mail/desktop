@@ -66,12 +66,19 @@ reading-copied = Copiado
 reading-copy-all = Copiar tudo
 reading-copy-address = Copiar endereço
 reading-copy-date = Copiar data
+reading-code = Código de verificação
+reading-copy-code = Copiar código
 
 ## Attachments
 
 reading-quick-look = Visualização Rápida
 reading-show-in-folder = Mostrar na pasta
 reading-add-to-calendar = Adicionar ao calendário
+reading-event-all-day = Dia inteiro
+reading-event-range = { $start } – { $end }
+reading-event-cancelled = Cancelado
+reading-event-join = Participar
+reading-event-copy-phone = Copiar número
 reading-saved = Salvo
 reading-save-ask = Salvar…
 # { $folder } is a folder's name, such as Downloads.

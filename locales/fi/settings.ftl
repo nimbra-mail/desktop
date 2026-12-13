@@ -361,6 +361,7 @@ settings-badge-counts = Merkin lukumäärä
 
 settings-mail-here = Viestit tässä { -device }
 settings-keep-mail = Säilytä viestit tässä { -device }
+settings-keep-mail-every = Kaikille tileille. Tilillä voi olla oma valintansa sen sivulla kohdassa Tilit.
 # How far back mail is kept.
 settings-keep-months =
     { $n ->

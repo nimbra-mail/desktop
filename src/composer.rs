@@ -1187,8 +1187,13 @@ impl Nimbra {
         let Some(handle) = self.editor_window else {
             return;
         };
+        // The editor's origin and the page's place are window points (the page is not
+        // zoomed with the interface); menus are placed in design points. At any interface
+        // size but 100% the menu fell further right and down the further the card was
+        // from the window's top left.
         let origin = self.editor_origin.get();
-        self.menu_at = (origin.0 + at.0, origin.1 + at.1 + 4.);
+        let zoom = crate::ui::zoom();
+        self.menu_at = ((origin.0 + at.0) / zoom, (origin.1 + at.1) / zoom + 4.);
         cx.spawn(async move |this, cx| {
             cx.update_window(handle, |_, window, cx| {
                 this.update(cx, |this, cx| this.toggle_menu(Menu::Signature, window, cx))
@@ -1226,7 +1231,48 @@ impl Nimbra {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
             composer.grab = Some((grab, mouse, position, composer.size));
             cx.notify();
+            if grab == Grab::Move {
+                self.lift_editor(cx);
+            }
         }
+    }
+
+    /// The card is being moved: the editor, a native view, reaches the screen apart from the
+    /// app's drawing, so it trailed the card by a frame or two (on Linux, where X11 moves it).
+    /// A picture of it is drawn in its place instead, moving with the card, and the editor
+    /// is set aside until the card is let go (`release_composer`). Elsewhere no picture
+    /// comes, and the editor moves itself.
+    fn lift_editor(&mut self, cx: &mut Context<Self>) {
+        let Some(editor) = self.editor.clone() else {
+            return;
+        };
+        let (taken, picture) = futures::channel::oneshot::channel();
+        editor.picture(move |picture| {
+            let _ = taken.send(picture);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Some(picture)) = picture.await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                // Still being moved, by the same editor's card.
+                let moving = this
+                    .compose
+                    .as_ref()
+                    .is_some_and(|c| matches!(c.grab, Some((Grab::Move, ..))));
+                let same = this
+                    .editor
+                    .as_ref()
+                    .is_some_and(|now| std::rc::Rc::ptr_eq(now, &editor));
+                if moving && same {
+                    this.editor_picture = Some(picture);
+                    editor.set_aside(true);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Follows the mouse while the composer is grabbed, keeping it reachable on screen.
@@ -1426,8 +1472,19 @@ impl Nimbra {
             self.editor_theme = None;
             self.editor_keys = false;
         }
+        // The window it came from takes the keyboard back, so its keys work without a
+        // click: the main window if that one has closed meanwhile.
+        let home = self
+            .compose_home
+            .take()
+            .filter(|home| cx.windows().contains(home))
+            .or_else(|| crate::MAIN_WINDOW.with(|main| main.get()));
         cx.defer(move |cx| {
             host.update(cx, |_, window, _| window.remove_window()).ok();
+            if let Some(home) = home {
+                home.update(cx, |_, window, _| window.activate_window())
+                    .ok();
+            }
         });
     }
 
@@ -1603,6 +1660,13 @@ impl Nimbra {
         };
         if composer.grab.take().is_none() {
             return;
+        }
+        // The editor back in its place, from the picture that stood in for it.
+        if let Some(picture) = self.editor_picture.take() {
+            self.editor_pictures_dropped.push(picture);
+            if let Some(editor) = &self.editor {
+                editor.set_aside(false);
+            }
         }
         cx.notify();
         if docked || elsewhere || composer.full {
@@ -4553,7 +4617,7 @@ impl Nimbra {
                                                 .focus(move |s| s.border_color(ring))
                                                 .on_action(cx.listener(
                                                     |this, _: &PillOpen, window, cx| {
-                                                        if this.menu_window.is_none() {
+                                                        if !this.menu_open() {
                                                             this.toggle_menu(Menu::From, window, cx)
                                                         }
                                                     },
@@ -4661,6 +4725,21 @@ impl Nimbra {
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
+                // While the card moves, the editor's picture in its place (`lift_editor`).
+                let picture = self
+                    .editor_picture
+                    .clone()
+                    .filter(|_| matches!(composer.grab, Some((Grab::Move, ..))));
+                // The notices the main window draws over it (window points), cut out of it.
+                let zoom = crate::ui::zoom();
+                let notches: Vec<_> = if self.desk_at.is_none() {
+                    self.notches(viewport)
+                        .into_iter()
+                        .map(|(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 let tool = |id: usize,
                             name: &'static str,
                             label: &'static str,
@@ -4790,9 +4869,22 @@ impl Nimbra {
                 .child(
                     div()
                         .id("compose-body")
+                        .relative()
                         .flex_1()
                         .min_h(dp(0.))
                         .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
+                        // Where the editor is set (`set_bounds` below, in window points).
+                        .when_some(picture, |d, picture| {
+                            let inset = gpui::px(if full { 0. } else { 6. });
+                            d.child(
+                                gpui::img(picture)
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .left(inset)
+                                    .right(inset),
+                            )
+                        })
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
                         .child(
@@ -4818,6 +4910,7 @@ impl Nimbra {
                                             f32::from(bounds.size.width) - 2. * inset,
                                             (bottom - top).max(1.),
                                         );
+                                        editor.set_notches(&notches);
                                     }
                                 },
                                 |_, _, _, _| {},
@@ -5472,8 +5565,12 @@ impl Render for ComposeWindow {
         let owner = self.owner.clone();
         let content = owner.update(cx, |n, cx| n.hosted_compose(window, cx));
         let t = owner.read(cx).theme();
-        if content.is_some() {
+        if content.is_some() && !self.shown {
             self.shown = true;
+            // Drawn with its composer at last: it has the keyboard, so typing goes on here.
+            // The window was made active as it opened, but a desktop whose focus follows
+            // the mouse (Hyprland's default) gave it back to the window clicked in.
+            window.defer(cx, |window, _| window.activate_window());
         }
         if content.is_none() && self.shown {
             // Sent, closed or discarded: the window goes with it.

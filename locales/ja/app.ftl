@@ -206,7 +206,12 @@ app-contacts-count = { $n ->
 app-kept-through = { $date }まで保存済み
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-       *[other] 取得中：これまでに{ $count }件のスレッド
+       *[other] 取得中：これまでに{ $count }件の会話
+    }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+       *[other] メッセージをダウンロード中：残り{ $count }件の会話
     }
 
 ## Where saved attachments go.

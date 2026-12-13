@@ -213,6 +213,12 @@ app-kept-filling = { $n ->
         [one] Συμπλήρωση: { $count } συζήτηση μέχρι στιγμής
        *[other] Συμπλήρωση: { $count } συζητήσεις μέχρι στιγμής
     }
+# After the conversations, their messages: how many conversations still wait for theirs.
+# { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
+app-kept-downloading = { $n ->
+        [one] Λήψη μηνυμάτων: απομένει { $count } συζήτηση
+       *[other] Λήψη μηνυμάτων: απομένουν { $count } συζητήσεις
+    }
 
 ## Where saved attachments go.
 

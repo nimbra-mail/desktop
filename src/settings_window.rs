@@ -595,6 +595,11 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    /// Accounts shows `account`'s page (`account_page`).
+    pub(super) fn open_account_page(&mut self, account: Option<String>) {
+        self.editing_account = account;
+    }
+
     /// Makes the Diagnostics report anew: the app's state now, and the log read off the
     /// main thread.
     fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
@@ -1692,6 +1697,25 @@ fn stacked_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) 
         )
         .child(control)
         .into_any_element()
+}
+
+/// How far mail is kept (`fill_hint`), with a bar while messages download (`bar`, the
+/// marks it glides between).
+fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(dp(6.))
+        .w_full()
+        .child(meta(hint.to_string(), t.text3))
+        .when_some(bar, |d, bar| {
+            d.child(
+                div()
+                    .w_full()
+                    .max_w(dp(320.))
+                    .child(crate::ui::progress_bar(t, "kept-bar", bar, 4.)),
+            )
+        })
 }
 
 /// A row whose label is more than its words (a button beside them, say).
@@ -3101,16 +3125,19 @@ impl SettingsWindow {
                 .bg(th.surface)
                 .when(left, |d| d.rounded_l(dp(INNER)))
                 .when(right, |d| d.rounded_r(dp(INNER)))
+                // Its parts are shares of it, not points: a narrow window's tiles are half as
+                // wide, and lines of a set length ran out of the half, cut off at its edge.
                 .child(
                     div()
                         .flex_none()
-                        .w(dp(22.))
+                        .w(gpui::relative(0.3))
                         .h_full()
                         .bg(th.sidebar)
                         .when(left, |d| d.rounded_l(dp(INNER)))
                         .border_r_1()
                         .border_color(th.border)
-                        .p(dp(6.))
+                        .px(dp(5.))
+                        .py(dp(6.))
                         .child(bar(th.violet).w_full()),
                 )
                 .child(
@@ -3120,10 +3147,11 @@ impl SettingsWindow {
                         .flex()
                         .flex_col()
                         .gap(dp(5.))
-                        .p(dp(8.))
-                        .child(bar(th.text2).w(dp(40.)).h(dp(5.)))
-                        .child(bar(th.border_strong).w(dp(56.)))
-                        .child(bar(th.border_strong).w(dp(48.))),
+                        .px(dp(7.))
+                        .py(dp(8.))
+                        .child(bar(th.text2).w(gpui::relative(0.7)).h(dp(5.)))
+                        .child(bar(th.border_strong).w_full())
+                        .child(bar(th.border_strong).w(gpui::relative(0.85))),
                 )
         };
         let both = |colors: Colors, light: bool, dark: bool| {
@@ -4516,8 +4544,75 @@ impl SettingsWindow {
         out
     }
 
-    /// An account's page › Storage: its mail on this device against the drive, and Clear
-    /// for it alone. Nothing until measured.
+    /// Keep mail on this Mac for: the choices right under its name (and `detail`), how far
+    /// the mail is (`hint`, and `bar` while messages download) under them. For every
+    /// account (`account` `None`, Privacy) or one (its page).
+    #[allow(clippy::too_many_arguments)]
+    fn keep_mail_row(
+        &mut self,
+        t: &Theme,
+        id: &'static str,
+        account: Option<String>,
+        keep: nimbra_core::mailstore::Window,
+        detail: &str,
+        hint: &str,
+        bar: Option<(f32, f32)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        use nimbra_core::mailstore::Window;
+        const WINDOWS: [Window; 6] = Window::ALL;
+        let keep_options = [
+            t!("settings-keep-months", n = 3),
+            t!("settings-keep-months", n = 6),
+            t!("settings-keep-years", n = 1),
+            t!("settings-keep-years", n = 2),
+            t!("settings-keep-years", n = 5),
+            t!("settings-keep-everything"),
+        ];
+        let choice = self.choice_with(
+            t,
+            id,
+            "",
+            &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
+            WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
+            cx,
+            move |this, i, cx| {
+                let account = account.clone();
+                this.owner.update(cx, |n, cx| {
+                    n.set_keep_mail(account.as_deref(), WINDOWS[i], cx)
+                });
+            },
+        );
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(dp(10.))
+            .px(dp(16.))
+            .py(dp(12.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(2.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(t!("settings-keep-mail").to_string()),
+                    )
+                    .when(!detail.is_empty(), |d| {
+                        d.child(meta(detail.to_string(), t.text3))
+                    }),
+            )
+            .child(choice)
+            .when(!hint.is_empty() || bar.is_some(), |d| {
+                d.child(kept_status(t, hint, bar))
+            })
+            .into_any_element()
+    }
+
+    /// An account's page › Storage: how long its mail is kept here and how far, its mail
+    /// on this device against the drive (once measured), and Clear for it alone.
     fn account_storage(
         &mut self,
         t: &Theme,
@@ -4525,6 +4620,13 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let usage = self.usage(cx)?;
+        let keep_row = {
+            let owner = self.owner.read(cx);
+            let keep = owner.settings.keep_mail_of(account);
+            let (hint, bar) = owner.kept_hint(account);
+            let id = Some(account.to_string());
+            self.keep_mail_row(t, "keep-mail-account", id, keep, "", &hint, bar, cx)
+        };
         let mine = usage.of(account).copied().unwrap_or_default();
         let size = crate::storage::size(mine.bytes);
         let detail = match mine.kept {
@@ -4614,7 +4716,7 @@ impl SettingsWindow {
         Some(group(
             t,
             Some(&t!("settings-account-storage")),
-            vec![used_row, clear_row],
+            vec![keep_row, used_row, clear_row],
         ))
     }
 
@@ -6694,38 +6796,18 @@ impl SettingsWindow {
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
         );
-        // How far back mail is kept here (and filled in, in the background).
+        // How far back every account's mail is kept here (and downloaded, in the
+        // background); an account's page can keep its own.
         let keep_row = {
-            use nimbra_core::mailstore::Window;
-            const WINDOWS: [Window; 6] = Window::ALL;
             let owner = self.owner.read(cx);
-            let keep = owner.settings.keep_mail;
-            let hint = owner.kept_hint().unwrap_or_default();
-            let keep_options = [
-                t!("settings-keep-months", n = 3),
-                t!("settings-keep-months", n = 6),
-                t!("settings-keep-years", n = 1),
-                t!("settings-keep-years", n = 2),
-                t!("settings-keep-years", n = 5),
-                t!("settings-keep-everything"),
-            ];
-            stacked_row(
-                t,
-                &t!("settings-keep-mail"),
-                &hint,
-                self.choice_with(
-                    t,
-                    "keep-mail",
-                    "",
-                    &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
-                    WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
-                    cx,
-                    move |this, i, cx| {
-                        this.owner
-                            .update(cx, |n, cx| n.set_keep_mail(WINDOWS[i], cx));
-                    },
-                ),
-            )
+            let (keep, several) = (owner.settings.keep_mail, owner.settings.accounts.len() > 1);
+            let (hint, bar) = owner.kept_hint_all();
+            let detail = if several {
+                t!("settings-keep-mail-every").to_string()
+            } else {
+                String::new()
+            };
+            self.keep_mail_row(t, "keep-mail", None, keep, &detail, &hint, bar, cx)
         };
         let fact = |name: &'static str, title: &str, text: &str| {
             div()

@@ -119,7 +119,7 @@ fn read() -> Option<Read> {
         view,
         view_record: listing::record(view, None),
         kept_label: mailstore::stored_name(view, None).map(|_| None),
-        window: kept::window_of(&settings),
+        window: kept::window_of(&settings, &account.id),
         client: client.clone(),
     }
     .run(None);
