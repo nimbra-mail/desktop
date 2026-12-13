@@ -152,6 +152,11 @@ impl MessageWindow {
         &self.key
     }
 
+    /// Memory runs short: the emails kept hidden here for a return go.
+    pub(super) fn let_go_left(&mut self) {
+        self.mail_views.let_go_left();
+    }
+
     pub(super) fn account(&self) -> &str {
         &self.account
     }

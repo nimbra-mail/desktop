@@ -2159,6 +2159,23 @@ impl Nimbra {
             }
         })
         .detach();
+        // Memory running short, as the system says (`short_of_memory`).
+        cx.spawn(async move |this, cx| {
+            use futures::StreamExt as _;
+            let (short, mut shorts) = futures::channel::mpsc::unbounded();
+            crate::memory::on_pressure(move || {
+                let _ = short.unbounded_send(());
+            });
+            while shorts.next().await.is_some() {
+                if this
+                    .update(cx, |this, cx| this.short_of_memory(cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
         // Faces drawn that are not known yet, once the frame is drawn (`pictures`).
         cx.spawn(async move |this, cx| {
             use futures::StreamExt as _;

@@ -85,3 +85,73 @@ fn give_back() {
         libc::malloc_trim(0);
     }
 }
+
+/// Calls `on`, on a thread of the system's, each time the system says memory is running
+/// short (macOS's memory pressure, warning or critical), so that what is kept only to be
+/// quick can go before the system starts swapping or ends processes. Elsewhere never.
+pub fn on_pressure(on: impl Fn() + Send + Sync + 'static) {
+    #[cfg(target_os = "macos")]
+    pressure::watch(Box::new(on));
+    #[cfg(not(target_os = "macos"))]
+    let _ = on;
+}
+
+#[cfg(target_os = "macos")]
+mod pressure {
+    use std::ffi::c_void;
+
+    type Handler = Box<dyn Fn() + Send + Sync>;
+
+    // libdispatch (in libSystem), its plain-function API: no blocks.
+    unsafe extern "C" {
+        #[allow(non_upper_case_globals)]
+        static _dispatch_source_type_memorypressure: u8;
+        fn dispatch_get_global_queue(identifier: isize, flags: usize) -> *mut c_void;
+        fn dispatch_source_create(
+            kind: *const c_void,
+            handle: usize,
+            mask: usize,
+            queue: *mut c_void,
+        ) -> *mut c_void;
+        fn dispatch_set_context(object: *mut c_void, context: *mut c_void);
+        fn dispatch_source_set_event_handler_f(
+            source: *mut c_void,
+            handler: extern "C" fn(*mut c_void),
+        );
+        fn dispatch_resume(object: *mut c_void);
+    }
+
+    const WARN: usize = 0x02;
+    const CRITICAL: usize = 0x04;
+    /// QOS_CLASS_UTILITY: the handler only sends a message.
+    const UTILITY: isize = 0x11;
+
+    extern "C" fn handle(context: *mut c_void) {
+        // SAFETY: the context is the `Handler` `watch` leaked for the source's life.
+        let on = unsafe { &*context.cast::<Handler>() };
+        on();
+    }
+
+    /// Starts watching, for the app's life. False if the system would not.
+    pub fn watch(on: Handler) -> bool {
+        // SAFETY: libdispatch's documented calls; the source and its context are never
+        // released, so the context outlives every call of `handle`.
+        unsafe {
+            let queue = dispatch_get_global_queue(UTILITY, 0);
+            let kind = (&raw const _dispatch_source_type_memorypressure).cast::<c_void>();
+            let source = dispatch_source_create(kind, 0, WARN | CRITICAL, queue);
+            if source.is_null() {
+                return false;
+            }
+            dispatch_set_context(source, Box::into_raw(Box::new(on)).cast());
+            dispatch_source_set_event_handler_f(source, handle);
+            dispatch_resume(source);
+        }
+        true
+    }
+
+    #[test]
+    fn the_system_takes_the_watch() {
+        assert!(watch(Box::new(|| {})));
+    }
+}

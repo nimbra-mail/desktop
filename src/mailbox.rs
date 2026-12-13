@@ -1182,6 +1182,25 @@ impl Nimbra {
             .detach();
     }
 
+    /// Memory runs short (`memory::on_pressure`): what is kept only to be quick goes. The
+    /// emails kept hidden for a return, here and in message windows, and the content of
+    /// left mailboxes' threads: the store on this Mac keeps it, and opening one reads it
+    /// from there. But for threads open in a window of their own, which show it.
+    pub(super) fn short_of_memory(&mut self, cx: &mut Context<Self>) {
+        self.mail_views.let_go_left();
+        self.message_windows
+            .retain(|handle| handle.read(cx).is_ok());
+        let mut open = HashSet::new();
+        for handle in self.message_windows.clone() {
+            let _ = handle.update(cx, |window, _, _| {
+                window.let_go_left();
+                open.insert((window.key().to_string(), window.account().to_string()));
+            });
+        }
+        let_go_content(&mut self.cache, &open, &self.account_id);
+        crate::memory::settle();
+    }
+
     /// Saves the open mailbox and the sidebar state, in the background. Search results are
     /// never stored.
     pub(super) fn persist(&mut self, _cx: &mut Context<Self>) {
@@ -4544,5 +4563,42 @@ mod other_account_tests {
         assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
         // No labels known: nothing to count.
         assert!(catch_up_other(&*client, None, &[], true).is_none());
+    }
+}
+
+/// Drops the content of the loaded threads in `lists` but for those in `open` (key and
+/// account, `shown` for a row with none): their rows stay (`Nimbra::short_of_memory`).
+fn let_go_content(
+    lists: &mut HashMap<View, Vec<Mail>>,
+    open: &HashSet<(String, String)>,
+    shown: &str,
+) {
+    for mail in lists.values_mut().flatten().filter(|m| m.loaded) {
+        let account = mail.account.as_deref().unwrap_or(shown).to_string();
+        if !open.contains(&(message_window::key_of(mail), account)) {
+            mail.row = mail.row.without_content();
+        }
+    }
+}
+
+#[cfg(test)]
+mod short_of_memory_tests {
+    use super::*;
+
+    #[test]
+    fn left_mailboxes_let_go_of_content_but_for_open_windows() {
+        let mut inbox = crate::data::inbox();
+        for (i, m) in inbox.iter_mut().enumerate() {
+            m.id = Some(format!("t{i}"));
+        }
+        assert!(inbox.len() >= 2 && inbox.iter().all(|m| m.loaded));
+        let mut lists = HashMap::from([(View::Inbox, inbox.clone())]);
+        let open = HashSet::from([("t1".to_string(), "me".to_string())]);
+        let_go_content(&mut lists, &open, "me");
+        let kept = &lists[&View::Inbox];
+        assert_eq!(kept.len(), inbox.len(), "the rows stay");
+        assert!(!kept[0].loaded && kept[0].html.is_none() && kept[0].earlier.is_empty());
+        assert_eq!(kept[0].subject, inbox[0].subject);
+        assert!(kept[1].loaded, "open in a window of its own");
     }
 }

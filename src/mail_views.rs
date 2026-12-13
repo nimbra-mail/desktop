@@ -1028,6 +1028,17 @@ impl MailViews {
         }
     }
 
+    /// Lets go of the emails kept hidden for a return (`KEEP_LEFT`): memory runs short.
+    pub fn let_go_left(&mut self) {
+        if self.left.is_empty() {
+            return;
+        }
+        for key in std::mem::take(&mut self.left) {
+            self.slots.remove(&key);
+        }
+        crate::memory::settle();
+    }
+
     pub fn clear(&mut self) {
         if !self.slots.is_empty() {
             crate::memory::settle();
