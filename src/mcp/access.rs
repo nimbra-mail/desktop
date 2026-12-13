@@ -268,6 +268,21 @@ pub fn log(entry: Entry) {
     }
 }
 
+/// Empties the log (Settings › Assistants MCP › Activity). Blocking (the store).
+#[cfg(not(test))]
+pub fn clear_log() -> anyhow::Result<()> {
+    store()?.save(LOG, &Vec::<Entry>::new())
+}
+
+#[cfg(test)]
+pub fn clear_log() -> anyhow::Result<()> {
+    TEST_LOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
+    Ok(())
+}
+
 /// The log, oldest first. Blocking (the store).
 pub fn entries() -> Vec<Entry> {
     store()

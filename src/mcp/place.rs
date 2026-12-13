@@ -14,7 +14,7 @@ pub const GREETING: &[u8; 4] = b"NMCP";
 pub const VERSION: u8 = 1;
 
 pub const ACCEPTED: u8 = 0;
-/// Assistants are turned off in Settings › Assistants.
+/// Assistants are turned off in Settings › Assistants MCP.
 pub const TURNED_OFF: u8 = 1;
 /// The helper speaks a version this app does not.
 pub const UNKNOWN_VERSION: u8 = 2;
@@ -27,12 +27,14 @@ pub const NOT_TRUSTED: u8 = 4;
 #[allow(dead_code)]
 pub fn refusal(code: u8) -> &'static str {
     match code {
-        TURNED_OFF => "assistants are turned off: turn them on in Nimbra › Settings › Assistants",
+        TURNED_OFF => {
+            "assistants are turned off: turn them on in Nimbra › Settings › Assistants MCP"
+        }
         UNKNOWN_VERSION => {
             "this helper doesn't match the installed Nimbra: update Nimbra, then reconnect the assistant"
         }
         NOT_ALLOWED => {
-            "Nimbra didn't allow this assistant (it can be allowed in Settings › Assistants)"
+            "Nimbra didn't allow this assistant (it can be allowed in Settings › Assistants MCP)"
         }
         NOT_TRUSTED => "Nimbra didn't trust the process that connected",
         _ => "Nimbra refused the connection",

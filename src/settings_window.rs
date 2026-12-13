@@ -272,6 +272,8 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
+    activity_page: bool,
     /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
     /// `None` while it is made.
     diagnostics: Option<SharedString>,
@@ -525,6 +527,7 @@ impl SettingsWindow {
             backup_note: None,
             confirm_import: None,
             blocked_page: false,
+            activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
             _subscriptions: subscriptions,
@@ -547,6 +550,7 @@ impl SettingsWindow {
         self.blocked = None;
         self.forget_usage();
         self.blocked_page = false;
+        self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
                 self.alias_account = Some(account.clone());
@@ -1224,6 +1228,9 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
+            Tab::Assistants if self.activity_page => {
+                Some((tab.label(), t!("settings-assistants-activity-all")))
+            }
             Tab::Accounts => self.owner.read(cx).account_settings_title().or_else(|| {
                 let id = self.editing_account.as_ref()?;
                 let n = self.owner.read(cx);
@@ -2329,8 +2336,9 @@ impl SettingsWindow {
         // From the form opened on an account's page, back to that page; from the page, back
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
-        let on_page = self.blocked_page || adding || editing;
+        let on_page = self.blocked_page || self.activity_page || adding || editing;
         self.blocked_page = false;
+        self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
         on_page

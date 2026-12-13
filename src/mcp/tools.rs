@@ -72,7 +72,7 @@ impl Tools {
             Some(linked) if access.level(&linked.id) >= needed => Ok(linked),
             // An account that allows nothing is not named as being there.
             Some(linked) if access.level(&linked.id) > Level::Off => Err(format!(
-                "{} doesn't allow this: the user can change it in Nimbra › Settings › Assistants",
+                "{} doesn't allow this: the user can change it in Nimbra › Settings › Assistants MCP",
                 linked.email
             )),
             _ => Err(format!(
@@ -681,7 +681,7 @@ fn thread_out(
 }
 
 #[tool_handler(router = self.offered(), name = "nimbra", instructions = "Nimbra is the user's email app. These tools read the mail of the \
-accounts the user allowed in Nimbra › Settings › Assistants (list_accounts says which, and \
+accounts the user allowed in Nimbra › Settings › Assistants MCP (list_accounts says which, and \
 what each allows). Accounts are named by their email address. Search uses Gmail's operators \
 on every account: from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment \
 newer_than: older_than: and plain words; label:, in:, before:, after: and OR work on Gmail \

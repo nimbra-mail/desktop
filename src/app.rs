@@ -328,6 +328,30 @@ enum Ask {
     SendForAssistant(Arc<AssistantSend>),
 }
 
+/// An assistant's name as people know it: MCP clients name themselves in lower case
+/// (`claude-ai`, `cursor`), so the known ones get their product's name and the rest a
+/// capital for each word.
+pub(crate) fn assistant_name(client: &str) -> String {
+    match client.trim().to_ascii_lowercase().as_str() {
+        "claude" | "claude-ai" => "Claude".into(),
+        "claude-code" => "Claude Code".into(),
+        "cursor" | "cursor-vscode" => "Cursor".into(),
+        "vscode" | "visual-studio-code" => "VS Code".into(),
+        _ => client
+            .split(['-', '_', ' '])
+            .filter(|word| !word.is_empty())
+            .map(|word| {
+                let mut chars = word.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
 /// A draft an assistant asks to send, as the sheet shows it.
 pub(crate) struct AssistantSend {
     pub(crate) client: String,
@@ -549,6 +573,9 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
         div()
             .flex()
             .gap(dp(8.))
+            .py(dp(8.))
+            .border_b_1()
+            .border_color(t.border)
             .child(
                 div()
                     .w(dp(56.))
@@ -582,6 +609,9 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
         div()
             .flex()
             .gap(dp(8.))
+            .py(dp(8.))
+            .border_b_1()
+            .border_color(t.border)
             .child(
                 div()
                     .w(dp(56.))
@@ -611,8 +641,9 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
-        .gap(dp(6.))
-        .p(dp(12.))
+        .px(dp(12.))
+        .pt(dp(4.))
+        .pb(dp(12.))
         .rounded(dp(10.))
         .bg(t.surface)
         .border_1()
@@ -635,8 +666,8 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
                 .id("assistant-send-text")
                 .max_h(dp(220.))
                 .overflow_y_scroll()
-                .pt(dp(6.))
-                .text_color(t.text2)
+                .pt(dp(10.))
+                .text_color(t.text)
                 .whitespace_normal()
                 .child(text),
         )
@@ -2522,10 +2553,13 @@ impl Nimbra {
                 t!("app-allow-assistant"),
             ),
             Some(Ask::SendForAssistant(send)) => (
-                t!("app-assistant-send-title", name = short(&send.client, 30)),
+                t!(
+                    "app-assistant-send-title",
+                    name = short(&assistant_name(&send.client), 30)
+                ),
                 t!(
                     "app-assistant-send-body",
-                    name = short(&send.client, 30),
+                    name = short(&assistant_name(&send.client), 30),
                     account = send.email.clone()
                 ),
                 t!("app-assistant-send"),
@@ -2555,6 +2589,10 @@ impl Nimbra {
             &self.confirm,
             Some(Ask::DeleteEveryLabel(_, accounts)) if !accounts.iter().any(|(_, _, on)| *on)
         );
+        // Sending is not destructive: the accent's button, with Edit beside it to take the
+        // message to the composer (not while one is open: it would open beneath it).
+        let sending = matches!(&self.confirm, Some(Ask::SendForAssistant(_)));
+        let can_edit = sending && self.compose.is_none();
         div()
             .id("confirm-scrim")
             .absolute()
@@ -2608,14 +2646,46 @@ impl Nimbra {
                                         cx.notify();
                                     })),
                             )
-                            .child(
-                                button(t, ButtonKind::Secondary, &yes, None)
-                                    .id("confirm-yes")
+                            .when(can_edit, |d| {
+                                d.child(
+                                    button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("app-assistant-edit"),
+                                        None,
+                                    )
+                                    .id("confirm-edit")
                                     .press_soft()
-                                    .text_color(t.rose)
-                                    // Nothing picked: nothing to delete.
-                                    .when(none_picked, |d| d.opacity(0.4).cursor_default())
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            if let Some(Ask::SendForAssistant(send)) =
+                                                this.confirm.take()
+                                            {
+                                                this.edit_for_assistant(send, cx);
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                            })
+                            .child(
+                                button(
+                                    t,
+                                    if sending {
+                                        ButtonKind::Primary
+                                    } else {
+                                        ButtonKind::Secondary
+                                    },
+                                    &yes,
+                                    None,
+                                )
+                                .id("confirm-yes")
+                                .press_soft()
+                                .when(!sending, |d| d.text_color(t.rose))
+                                // Nothing picked: nothing to delete.
+                                .when(none_picked, |d| d.opacity(0.4).cursor_default())
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         if none_picked {
                                             return;
                                         }
@@ -2648,7 +2718,8 @@ impl Nimbra {
                                             None => {}
                                         }
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             )
@@ -4926,5 +4997,20 @@ mod unread_tests {
         assert_eq!(unread_to_show(5, false, || Some(2)), 5);
         // No count for the mailbox: what is listed.
         assert_eq!(unread_to_show(4, false, || None), 4);
+    }
+}
+
+#[cfg(test)]
+mod assistant_name_tests {
+    use super::assistant_name;
+
+    #[test]
+    fn assistants_go_by_the_names_people_know() {
+        assert_eq!(assistant_name("claude"), "Claude");
+        assert_eq!(assistant_name("claude-ai"), "Claude");
+        assert_eq!(assistant_name("claude-code"), "Claude Code");
+        assert_eq!(assistant_name("cursor-vscode"), "Cursor");
+        assert_eq!(assistant_name("my_mail-helper"), "My Mail Helper");
+        assert_eq!(assistant_name(""), "");
     }
 }

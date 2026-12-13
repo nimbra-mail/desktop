@@ -1258,6 +1258,31 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The user chose to edit an assistant's message: it opens in the composer from its
+    /// account, and the assistant hears it was not sent (the user sends it, or not).
+    pub(super) fn edit_for_assistant(&mut self, send: Arc<AssistantSend>, cx: &mut Context<Self>) {
+        send.answer.give(Err(
+            "Not sent: the user opened the message in Nimbra's composer to edit it and send it themselves.".into(),
+        ));
+        let d = &send.draft;
+        // `mail::Draft` is not `Clone`: the sheet shares it, so the composer gets a copy.
+        let draft = mail::Draft {
+            id: d.id.clone(),
+            thread_id: d.thread_id.clone(),
+            from: d.from.clone(),
+            to: d.to.clone(),
+            cc: d.cc.clone(),
+            bcc: d.bcc.clone(),
+            attachments: d.attachments.clone(),
+            subject: d.subject.clone(),
+            body: d.body.clone(),
+            quoted: d.quoted.clone(),
+            html: d.html.clone(),
+            reply: d.reply.clone(),
+        };
+        self.edit_draft(draft, Some(send.account.clone()), cx);
+    }
+
     /// The user said yes to an assistant's message: it goes out as anything written here
     /// does, after the undo delay (Undo or Z stops it, and it stays in Drafts), and is kept
     /// on disk until it has gone. Its account need not be the one shown.

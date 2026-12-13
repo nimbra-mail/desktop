@@ -74,12 +74,13 @@ app-delete-forever-body = They are deleted from the server for good. This can’
 app-delete-forever = Delete forever
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Allow { $name }?
-app-allow-assistant-body = { $name } wants to use Nimbra’s assistant tools. It can only reach the accounts you turn on in Settings › Assistants, and Nimbra asks you before anything is sent. Mail it reads goes to that assistant’s provider.
+app-allow-assistant-body = { $name } wants to use Nimbra’s assistant tools. It can only reach the accounts you turn on in Settings › Assistants MCP, and Nimbra asks you before anything is sent. Mail it reads goes to that assistant’s provider.
 app-allow-assistant = Allow
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Send for { $name }?
-app-assistant-send-body = { $name } wants to send this message from { $account }. Check it before it goes: once you send, you can still undo it for a few seconds.
+app-assistant-send-body = { $name } wrote this message from { $account }. Send it as it is, or edit it first. You can still undo for a few seconds after sending.
 app-assistant-send = Send
+app-assistant-edit = Edit
 app-assistant-send-new = new
 app-assistant-send-from = From
 app-assistant-send-to = To

@@ -96,7 +96,7 @@ fn connect(path: &std::path::Path) -> Result<Stream, String> {
         }
         if started.elapsed() > STARTING {
             return Err(
-                "Nimbra isn't listening: open Nimbra and turn assistants on in Settings › Assistants"
+                "Nimbra isn't listening: open Nimbra and turn assistants on in Settings › Assistants MCP"
                     .into(),
             );
         }
