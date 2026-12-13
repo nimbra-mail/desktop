@@ -70,20 +70,12 @@ impl Nimbra {
         let name = bin_name(bin);
         // Shown: out of the list now, as nothing in it stays.
         if mail::Bin::of_view(self.mailbox) == Some(bin) {
-            let emptied = |this: &Self, index: usize| {
-                let account = this.account_of(&this.mails[index]);
-                accounts.iter().any(|a| a == account)
-            };
-            for index in 0..self.mails.len() {
-                if emptied(self, index) {
-                    self.done[index] = true;
-                }
+            for index in rows_of_accounts(&self.mails, &accounts, &self.account_id) {
+                self.done[index] = true;
             }
             self.picked.clear();
             let visible = self.visible();
-            if !visible.contains(&self.selected) {
-                self.selected = visible.first().copied().unwrap_or(0);
-            }
+            select_listed(&mut self.selected, &visible);
             self.load_selected(cx);
         }
         self.notice = Some(t!("actions-emptying", name = &name));
@@ -94,14 +86,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    let mut deleted = 0;
-                    for (account, client) in &clients {
-                        match client.empty_bin(bin) {
-                            Ok(count) => deleted += count,
-                            Err(error) => return Err((deleted, account.clone(), error)),
-                        }
-                    }
-                    Ok(deleted)
+                    empty_each(&clients, |client| client.empty_bin(bin))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -1893,11 +1878,44 @@ pub(super) fn settle_after_done(
     if picked.len() < 2 {
         picked.clear();
     }
+    select_listed(selected, visible)
+}
+
+/// A selection no longer `visible` moves to the first row that is, or 0 with none. Whether
+/// it moved.
+pub(super) fn select_listed(selected: &mut usize, visible: &[usize]) -> bool {
     if visible.contains(selected) {
         return false;
     }
     *selected = visible.first().copied().unwrap_or(0);
     true
+}
+
+/// The rows listing a thread of one of these accounts. A row with no account is `shown`'s,
+/// as `account_of` has it.
+pub(super) fn rows_of_accounts(mails: &[Mail], accounts: &[String], shown: &str) -> Vec<usize> {
+    (0..mails.len())
+        .filter(|&index| {
+            let account = mails[index].account.as_deref().unwrap_or(shown);
+            accounts.iter().any(|a| a == account)
+        })
+        .collect()
+}
+
+/// Empties each account's bin through its client, in order, until one fails. How many
+/// messages went in all, or how many before the failure, with its account and why.
+pub(super) fn empty_each<C>(
+    clients: &[(String, C)],
+    mut empty: impl FnMut(&C) -> anyhow::Result<usize>,
+) -> Result<usize, (usize, String, anyhow::Error)> {
+    let mut deleted = 0;
+    for (account, client) in clients {
+        match empty(client) {
+            Ok(count) => deleted += count,
+            Err(error) => return Err((deleted, account.clone(), error)),
+        }
+    }
+    Ok(deleted)
 }
 
 /// Trash or Spam, as the sidebar names it.
@@ -2028,6 +2046,46 @@ mod tests {
             [1, 2]
         );
         assert!(rows_listing(&mails, &keys(&[("v", "B")]), "A").is_empty());
+    }
+
+    #[test]
+    fn emptying_takes_out_the_rows_of_the_accounts_emptied_only() {
+        // Shown: A. Row 0 is A's (no account named).
+        let mails = [row("t", None), row("u", Some("B")), row("v", Some("C"))];
+        let accounts = ["A".to_string(), "C".to_string()];
+        assert_eq!(rows_of_accounts(&mails, &accounts, "A"), [0, 2]);
+        assert_eq!(rows_of_accounts(&mails, &accounts, "B"), [2]);
+    }
+
+    #[test]
+    fn emptying_counts_every_accounts_messages() {
+        let clients = [
+            ("A".to_string(), 3),
+            ("B".to_string(), 0),
+            ("C".to_string(), 4),
+        ];
+        assert_eq!(empty_each(&clients, |n| Ok(*n)).ok(), Some(7));
+    }
+
+    #[test]
+    fn emptying_stops_at_the_first_failure_and_says_whose_and_how_many_went() {
+        let clients = [
+            ("A".to_string(), 3),
+            ("B".to_string(), 0),
+            ("C".to_string(), 4),
+        ];
+        let mut asked = Vec::new();
+        let result = empty_each(&clients, |n| {
+            asked.push(*n);
+            match n {
+                0 => Err(anyhow::anyhow!("offline")),
+                _ => Ok(*n),
+            }
+        });
+        let (deleted, account, error) = result.expect_err("the failure");
+        assert_eq!((deleted, account.as_str()), (3, "B"));
+        assert_eq!(error.to_string(), "offline");
+        assert_eq!(asked, [3, 0]);
     }
 
     #[test]
