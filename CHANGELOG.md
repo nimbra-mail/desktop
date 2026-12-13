@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **Account photos use less memory.** An account's photo (from the account, your contact card, or one you chose) was kept at the size it came, up to 2048 pixels a side, though it is drawn at most 36 points wide. It is now made no larger than it is drawn, turned the right way up, and decoded away from the main thread. A sender's picture Nimbra can't decode within its limits now shows as having none, instead of being decoded whole. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ## [0.1.61] - 2026-12-13
 
 ### New

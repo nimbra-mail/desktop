@@ -144,7 +144,6 @@ const PHOTO_PIXELS: u32 = 128;
 /// as large as it decodes it. `None` for one that can't be read or is past `limits`. Off
 /// the main thread: a large one takes a moment.
 pub(super) fn small_photo(bytes: Vec<u8>) -> Option<Vec<u8>> {
-    use image::ImageDecoder as _;
     fn reader(bytes: &[u8]) -> Option<image::ImageReader<std::io::Cursor<&[u8]>>> {
         image::ImageReader::new(std::io::Cursor::new(bytes))
             .with_guessed_format()
@@ -156,17 +155,23 @@ pub(super) fn small_photo(bytes: Vec<u8>) -> Option<Vec<u8>> {
     }
     let mut reader = reader(&bytes)?;
     reader.limits(limits());
-    let mut decoder = reader.into_decoder().ok()?;
-    // Turned as the camera says, as GPUI does for one it decodes itself.
-    let orientation = decoder.orientation().ok()?;
-    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
-    picture.apply_orientation(orientation);
     let mut png = Vec::new();
-    picture
+    turned(reader.into_decoder().ok()?)?
         .thumbnail(PHOTO_PIXELS, PHOTO_PIXELS)
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
         .ok()?;
     Some(png)
+}
+
+/// A picture decoded and turned as the camera says, as GPUI does for one it decodes itself.
+/// Its orientation unreadable (a broken Exif block), it is drawn as it is stored.
+fn turned(mut decoder: impl image::ImageDecoder) -> Option<image::DynamicImage> {
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    picture.apply_orientation(orientation);
+    Some(picture)
 }
 
 /// Decodes a sender avatar to a compact (<= `PIXELS` x `PIXELS`) opaque BGRA `RenderImage`.
@@ -614,6 +619,7 @@ impl Pictures {
                         .insert(face.clone(), Known::Nothing(Instant::now()))
                     {
                         Self::queue_drop(&mut self.dropped, old);
+                        changed = true;
                     }
                     if let Some(old) = self.stale.remove(&face) {
                         Self::queue_drop(&mut self.dropped, old);
@@ -1423,6 +1429,53 @@ mod tests {
         assert!(p.image(&ana).is_none());
         assert_eq!(p.next(), None, "not asked of the sources");
         assert!(draw(&mut p, &[&ana]).is_empty(), "nor of the store again");
+    }
+
+    #[test]
+    fn a_picture_drawn_then_kept_undrawn_is_taken_away() {
+        let mut p = pictures();
+        let ana = face("ana@example.com");
+        let checked = draw(&mut p, &[&ana]);
+        let generation = p.generation;
+        assert!(p.stored(
+            generation,
+            vec![(checked[0].clone(), Some(Some(found(Source::Gravatar))))]
+        ));
+        assert!(p.image(&ana).is_some());
+        // The store's answer now is a picture that isn't drawn: what shows changes.
+        assert!(p.stored(generation, vec![(ana.clone(), Some(None))]));
+        assert!(p.image(&ana).is_none());
+    }
+
+    /// A decoder whose Exif can't be read, as a broken file's.
+    struct NoOrientation<D>(D);
+
+    impl<D: image::ImageDecoder> image::ImageDecoder for NoOrientation<D> {
+        fn dimensions(&self) -> (u32, u32) {
+            self.0.dimensions()
+        }
+        fn color_type(&self) -> image::ColorType {
+            self.0.color_type()
+        }
+        fn orientation(&mut self) -> image::ImageResult<image::metadata::Orientation> {
+            Err(image::ImageError::IoError(
+                std::io::ErrorKind::InvalidData.into(),
+            ))
+        }
+        fn read_image(self, buf: &mut [u8]) -> image::ImageResult<()> {
+            self.0.read_image(buf)
+        }
+        fn read_image_boxed(self: Box<Self>, buf: &mut [u8]) -> image::ImageResult<()> {
+            self.read_image(buf)
+        }
+    }
+
+    #[test]
+    fn a_photo_whose_orientation_cant_be_read_is_drawn_as_stored() {
+        let bytes = png(4, &[[10, 20, 30, 255]; 16]);
+        let decoder = image::codecs::png::PngDecoder::new(std::io::Cursor::new(&bytes)).unwrap();
+        let picture = turned(NoOrientation(decoder)).expect("still decoded");
+        assert_eq!((picture.width(), picture.height()), (4, 4));
     }
 
     #[test]
