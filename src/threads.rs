@@ -152,33 +152,14 @@ impl Nimbra {
     /// account's Trash mixes them). If the account shown's sign-in cannot do that yet, asks
     /// to give Nimbra that permission first; another account's is opened to do that.
     pub(super) fn delete_forever(&mut self, ids: Vec<(String, String)>, cx: &mut Context<Self>) {
-        let mut by_account: Vec<(String, Arc<mail::Client>, Vec<String>)> = Vec::new();
-        for (id, account) in &ids {
-            match by_account.iter_mut().find(|(a, _, _)| a == account) {
-                Some((_, _, list)) => list.push(id.clone()),
-                None => {
-                    let Some(client) = self.client_for(Some(account)) else {
-                        continue; // not connected: left as it is
-                    };
-                    by_account.push((account.clone(), client, vec![id.clone()]));
-                }
-            }
-        }
+        let by_account = group_by_account(&ids, |account| self.client_for(Some(account)));
         if by_account.is_empty() {
             return;
         }
         // Out of the list now; there is no undo for this. Kept out of it (`pending`) until
         // a listing no longer has them: one made while the server deletes them still does.
-        for index in 0..self.mails.len() {
-            let mail = &self.mails[index];
-            let account = self.account_of(mail);
-            if mail
-                .id
-                .as_ref()
-                .is_some_and(|id| ids.iter().any(|(i, a)| i == id && a == account))
-            {
-                self.done[index] = true;
-            }
+        for index in rows_listing(&self.mails, &ids, &self.account_id) {
+            self.done[index] = true;
         }
         let view = self.mailbox;
         for (id, account) in &ids {
@@ -195,20 +176,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    let mut deleted = 0;
-                    for (account, client, list) in &by_account {
-                        for id in list {
-                            match client.delete_thread(id) {
-                                // Already gone from the server: deleted all the same.
-                                Err(error) if !mail::is_gone(&error) => {
-                                    return Err((deleted, account.clone(), error));
-                                }
-                                _ => {}
-                            }
-                            deleted += 1;
-                        }
-                    }
-                    Ok(deleted)
+                    delete_each(&by_account, |client, id| client.delete_thread(id))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -1802,6 +1770,64 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
     std::time::Duration::from_secs(doubled.min(MOST))
 }
 
+/// Threads to delete for good, by (thread id, account), put together by account in the
+/// order first met, each with its account's client. An account with none (not connected)
+/// is left out, its threads left as they are.
+pub(super) fn group_by_account<C>(
+    ids: &[(String, String)],
+    mut client_for: impl FnMut(&str) -> Option<C>,
+) -> Vec<(String, C, Vec<String>)> {
+    let mut groups: Vec<(String, C, Vec<String>)> = Vec::new();
+    for (id, account) in ids {
+        match groups.iter_mut().find(|(a, _, _)| a == account) {
+            Some((_, _, list)) => list.push(id.clone()),
+            None => {
+                let Some(client) = client_for(account) else {
+                    continue;
+                };
+                groups.push((account.clone(), client, vec![id.clone()]));
+            }
+        }
+    }
+    groups
+}
+
+/// The rows listing any of these threads, by (thread id, account): the same id in another
+/// account is another thread. A row with no account is `shown`'s, as `account_of` has it.
+pub(super) fn rows_listing(mails: &[Mail], ids: &[(String, String)], shown: &str) -> Vec<usize> {
+    (0..mails.len())
+        .filter(|&index| {
+            let mail = &mails[index];
+            let account = mail.account.as_deref().unwrap_or(shown);
+            mail.id
+                .as_ref()
+                .is_some_and(|id| ids.iter().any(|(i, a)| i == id && a == account))
+        })
+        .collect()
+}
+
+/// Deletes each group's threads through its client, in order, until one fails. One the
+/// server no longer has is deleted all the same. How many were deleted, or how many before
+/// the failure, with its account and why.
+pub(super) fn delete_each<C>(
+    groups: &[(String, C, Vec<String>)],
+    mut delete: impl FnMut(&C, &str) -> anyhow::Result<()>,
+) -> Result<usize, (usize, String, anyhow::Error)> {
+    let mut deleted = 0;
+    for (account, client, list) in groups {
+        for id in list {
+            match delete(client, id) {
+                Err(error) if !mail::is_gone(&error) => {
+                    return Err((deleted, account.clone(), error));
+                }
+                _ => {}
+            }
+            deleted += 1;
+        }
+    }
+    Ok(deleted)
+}
+
 /// The snoozes in `keeper`'s list due at `now_ms` that may be woken now: not being woken
 /// already, and not waiting after a failed try (`wake_backoff`). Each by its own account's
 /// key, as one set from All inboxes may be another account's.
@@ -1934,6 +1960,98 @@ mod tests {
         list.iter()
             .map(|s| (s.thread_id.as_str(), s.until_ms))
             .collect()
+    }
+
+    fn keys(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(id, account)| (id.to_string(), account.to_string()))
+            .collect()
+    }
+
+    fn row(id: &str, account: Option<&str>) -> Mail {
+        Mail::from(crate::data::Row {
+            id: Some(id.into()),
+            account: account.map(Into::into),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn threads_to_delete_go_by_account_and_an_unconnected_one_is_left_out() {
+        let ids = keys(&[("t1", "A"), ("t2", "B"), ("t3", "A"), ("t4", "off")]);
+        let groups = group_by_account(&ids, |account| (account != "off").then_some(account.len()));
+        let names: Vec<_> = groups
+            .iter()
+            .map(|(a, _, list)| (a.as_str(), list.clone()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("A", vec!["t1".into(), "t3".into()]),
+                ("B", vec!["t2".into()])
+            ]
+        );
+    }
+
+    #[test]
+    fn the_rows_deleted_are_those_threads_in_their_own_accounts() {
+        // Shown: A. Row 0 is A's (no account named), row 1 B's with the same id.
+        let mails = [
+            row("t", None),
+            row("t", Some("B")),
+            row("u", Some("A")),
+            row("v", None),
+        ];
+        assert_eq!(rows_listing(&mails, &keys(&[("t", "A")]), "A"), [0]);
+        assert_eq!(
+            rows_listing(&mails, &keys(&[("t", "B"), ("u", "A")]), "A"),
+            [1, 2]
+        );
+        assert!(rows_listing(&mails, &keys(&[("v", "B")]), "A").is_empty());
+    }
+
+    #[test]
+    fn a_thread_already_gone_from_the_server_counts_as_deleted() {
+        let groups = [(
+            "A".to_string(),
+            (),
+            vec!["t1".into(), "gone".into(), "t3".into()],
+        )];
+        let mut asked = Vec::new();
+        let result = delete_each(&groups, |_, id| {
+            asked.push(id.to_string());
+            match id {
+                "gone" => Err(anyhow::Error::new(mail::DraftGone)),
+                _ => Ok(()),
+            }
+        });
+        assert_eq!(result.ok(), Some(3));
+        assert_eq!(asked, ["t1", "gone", "t3"]);
+    }
+
+    #[test]
+    fn deleting_stops_at_the_first_failure_and_says_whose_and_how_many_went() {
+        let groups = [
+            ("A".to_string(), (), vec!["t1".into()]),
+            (
+                "B".to_string(),
+                (),
+                vec!["t2".into(), "bad".into(), "t4".into()],
+            ),
+        ];
+        let mut asked = Vec::new();
+        let result = delete_each(&groups, |_, id| {
+            asked.push(id.to_string());
+            match id {
+                "bad" => Err(anyhow::anyhow!("offline")),
+                _ => Ok(()),
+            }
+        });
+        let (deleted, account, error) = result.expect_err("the failure");
+        assert_eq!((deleted, account.as_str()), (2, "B"));
+        assert_eq!(error.to_string(), "offline");
+        assert_eq!(asked, ["t1", "t2", "bad"]);
     }
 
     #[test]
