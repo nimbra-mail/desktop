@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1817 of 1817 | 100% |
-| Deutsch (`de`) | 1817 of 1817 | 100% |
-| Français (`fr`) | 1817 of 1817 | 100% |
-| Español (`es`) | 1817 of 1817 | 100% |
-| Italiano (`it`) | 1817 of 1817 | 100% |
-| Português (Brasil) (`pt-BR`) | 1817 of 1817 | 100% |
-| Português (Portugal) (`pt-PT`) | 1817 of 1817 | 100% |
-| Shqip (`sq`) | 1817 of 1817 | 100% |
-| Nederlands (`nl`) | 1817 of 1817 | 100% |
-| Dansk (`da`) | 1817 of 1817 | 100% |
-| Svenska (`sv`) | 1817 of 1817 | 100% |
-| Norsk bokmål (`nb`) | 1817 of 1817 | 100% |
-| Polski (`pl`) | 1817 of 1817 | 100% |
-| Čeština (`cs`) | 1817 of 1817 | 100% |
-| Türkçe (`tr`) | 1817 of 1817 | 100% |
-| Русский (`ru`) | 1817 of 1817 | 100% |
-| Українська (`uk`) | 1817 of 1817 | 100% |
-| 日本語 (`ja`) | 1817 of 1817 | 100% |
-| 한국어 (`ko`) | 1817 of 1817 | 100% |
-| 简体中文 (`zh-Hans`) | 1817 of 1817 | 100% |
-| 繁體中文 (`zh-Hant`) | 1817 of 1817 | 100% |
-| Suomi (`fi`) | 1817 of 1817 | 100% |
-| Magyar (`hu`) | 1817 of 1817 | 100% |
-| Română (`ro`) | 1817 of 1817 | 100% |
-| Ελληνικά (`el`) | 1817 of 1817 | 100% |
+| English (`en-US`) | 1838 of 1838 | 100% |
+| Deutsch (`de`) | 1821 of 1838 | 99% |
+| Français (`fr`) | 1821 of 1838 | 99% |
+| Español (`es`) | 1821 of 1838 | 99% |
+| Italiano (`it`) | 1821 of 1838 | 99% |
+| Português (Brasil) (`pt-BR`) | 1821 of 1838 | 99% |
+| Português (Portugal) (`pt-PT`) | 1821 of 1838 | 99% |
+| Shqip (`sq`) | 1821 of 1838 | 99% |
+| Nederlands (`nl`) | 1821 of 1838 | 99% |
+| Dansk (`da`) | 1821 of 1838 | 99% |
+| Svenska (`sv`) | 1821 of 1838 | 99% |
+| Norsk bokmål (`nb`) | 1821 of 1838 | 99% |
+| Polski (`pl`) | 1821 of 1838 | 99% |
+| Čeština (`cs`) | 1821 of 1838 | 99% |
+| Türkçe (`tr`) | 1821 of 1838 | 99% |
+| Русский (`ru`) | 1821 of 1838 | 99% |
+| Українська (`uk`) | 1821 of 1838 | 99% |
+| 日本語 (`ja`) | 1821 of 1838 | 99% |
+| 한국어 (`ko`) | 1821 of 1838 | 99% |
+| 简体中文 (`zh-Hans`) | 1821 of 1838 | 99% |
+| 繁體中文 (`zh-Hant`) | 1821 of 1838 | 99% |
+| Suomi (`fi`) | 1821 of 1838 | 99% |
+| Magyar (`hu`) | 1821 of 1838 | 99% |
+| Română (`ro`) | 1821 of 1838 | 99% |
+| Ελληνικά (`el`) | 1821 of 1838 | 99% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

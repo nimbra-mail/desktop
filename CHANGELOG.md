@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Unread goes back to All when nothing is unread.** With Unread picked, reading the last unread conversation (here or elsewhere) shows All again, rather than a "Nothing unread" screen with a button to leave it.
 - **No Unread filter when nothing is unread.** The list's Unread filter no longer shows a 0 and can't be picked while there is nothing unread; it is dimmed until there is.
 
 ### Fixed
