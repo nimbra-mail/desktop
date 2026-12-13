@@ -34,6 +34,7 @@ mod list_look;
 mod listing;
 mod logging;
 mod mail_views;
+mod mcp;
 mod memory;
 mod notify;
 mod one_instance;
@@ -640,6 +641,8 @@ fn main() {
     folders::install();
     // Reads the account's sign-in and mail while the app and its window start.
     app::prefetch();
+    // Assistants, if the user turned them on (`mcp`): their own thread.
+    mcp::start_if_on();
     memory::install();
     // Before any window builds its pipelines.
     erase::install();

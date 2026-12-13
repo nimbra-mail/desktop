@@ -72,6 +72,10 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = They are deleted from the server for good. This can’t be undone.
 app-delete-forever = Delete forever
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Allow { $name }?
+app-allow-assistant-body = { $name } wants to use Nimbra’s assistant tools. It can only reach the accounts you turn on in Settings › Assistants, and Nimbra asks you before anything is sent. Mail it reads goes to that assistant’s provider.
+app-allow-assistant = Allow
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser

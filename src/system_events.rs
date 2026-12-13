@@ -500,6 +500,24 @@ impl Nimbra {
                 self.update_badge();
                 cx.notify();
             }
+            Event::McpAccounts(answer) => {
+                let linked =
+                    crate::mcp::linked(&self.settings.accounts, |id| self.client_for(Some(id)));
+                let _ = answer.send(linked);
+            }
+            Event::McpPair { client, answer } => {
+                // One question at a time: while another sheet is up, this assistant is
+                // turned away for now and asked again when it next connects.
+                if self.confirm.is_none() {
+                    self.confirm = Some(Ask::AllowAssistant(client, Answer::new(answer)));
+                    // Nimbra may be in the background (the helper starts it that way).
+                    cx.activate(true);
+                    cx.notify();
+                }
+            }
+            Event::McpConnected { .. } => {
+                // TODO(mcp): the "assistant connected" indicator and Settings › Assistants.
+            }
         }
     }
 

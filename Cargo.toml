@@ -1,5 +1,7 @@
 [package]
 name = "nimbra"
+# `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
+default-run = "nimbra"
 version = "0.1.59"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
@@ -37,6 +39,12 @@ fluent-bundle = "0.16"
 sys-locale = "0.3"
 unic-langid = { version = "0.9", features = ["macros"] }
 raw-window-handle = "0.6"
+# The MCP server assistants reach Nimbra through (`src/mcp/`), on its own thread: the
+# official Rust SDK, pinned to a minor version (it moves fast), with no transport but a byte
+# stream, and the runtime it needs.
+rmcp = { version = "~3.13", default-features = false, features = ["server", "macros", "schemars", "transport-async-rw"] }
+schemars = "1.2"
+tokio = { version = "1.54", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -46,6 +54,8 @@ ureq = { version = "2", features = ["json"] }
 url = "2.5.9"
 
 [dev-dependencies]
+# An MCP client, to test the assistants' server end to end (`src/mcp/tests.rs`).
+rmcp = { version = "~3.13", default-features = false, features = ["client", "server", "macros", "schemars", "transport-async-rw"] }
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
@@ -86,6 +96,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Console",
   "Win32_System_DataExchange",
   "Win32_System_LibraryLoader",
+  "Win32_System_Pipes",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_UI_HiDpi",

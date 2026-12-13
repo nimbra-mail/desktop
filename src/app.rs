@@ -321,6 +321,30 @@ enum Ask {
     /// Delete a label of every account's (under All inboxes) from the accounts picked:
     /// its name, and by account its id and whether it is picked.
     DeleteEveryLabel(String, Vec<(String, String, bool)>),
+    /// Let an assistant (named) use Nimbra (`mcp`): the server waits for the answer. Closing
+    /// the sheet any other way drops it, which the server takes as a no for now.
+    AllowAssistant(String, Answer),
+}
+
+/// An answer the assistants' server waits for, kept with a sheet that may be copied.
+#[derive(Clone)]
+pub(crate) struct Answer(Arc<std::sync::Mutex<Option<futures::channel::oneshot::Sender<bool>>>>);
+
+impl Answer {
+    pub(crate) fn new(sender: futures::channel::oneshot::Sender<bool>) -> Self {
+        Answer(Arc::new(std::sync::Mutex::new(Some(sender))))
+    }
+
+    pub(crate) fn give(&self, yes: bool) {
+        let sender = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(sender) = sender {
+            let _ = sender.send(yes);
+        }
+    }
 }
 
 /// What a permanent deletion waits for once Google has given Nimbra full mail access.
@@ -2363,6 +2387,11 @@ impl Nimbra {
                     t!("app-delete-label")
                 },
             ),
+            Some(Ask::AllowAssistant(client, _)) => (
+                t!("app-allow-assistant-title", name = short(client, 30)),
+                t!("app-allow-assistant-body", name = short(client, 30)),
+                t!("app-allow-assistant"),
+            ),
             None => (
                 SharedString::default(),
                 SharedString::default(),
@@ -2466,6 +2495,9 @@ impl Nimbra {
                                                         this.delete_label_in(account, id, cx);
                                                     }
                                                 }
+                                            }
+                                            Some(Ask::AllowAssistant(_, answer)) => {
+                                                answer.give(true)
                                             }
                                             None => {}
                                         }

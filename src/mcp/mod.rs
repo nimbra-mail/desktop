@@ -1,0 +1,275 @@
+//! Nimbra's MCP server: how assistants (Claude, Cursor, VS Code…) read the user's mail and,
+//! where the user allows it, write drafts and send them.
+//!
+//! The app is the server, so the engine keeps one owner: its sign-ins, stores and
+//! connections are the app's, never a second process's. An assistant starts the
+//! `nimbra-mcp` helper (`src/bin`), which passes MCP's bytes to this app over a socket
+//! only the user can open (a named pipe on Windows). Here a tokio runtime on its own thread
+//! accepts each connection, checks who is on the other end, asks the user the first time an
+//! assistant connects, and serves the tools (`tools`) with the official SDK (`rmcp`).
+//!
+//! Off unless the user turns it on, and then each account allows nothing until the user
+//! gives it a level (`access`). Anything that needs the user goes to the main thread as an
+//! `integration::Event`, and the server waits for the answer; the main thread never waits
+//! for the server.
+
+pub mod access;
+mod peer;
+pub mod place;
+#[cfg(test)]
+mod tests;
+mod text;
+mod tools;
+
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use futures::channel::oneshot;
+use nimbra_core::mail;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+use crate::integration::{self, Event};
+
+/// A signed-in account, as the tools need it.
+pub struct Linked {
+    pub id: String,
+    pub email: String,
+    /// gmail, microsoft, imap or jmap.
+    pub kind: &'static str,
+    pub client: Arc<mail::Client>,
+}
+
+/// How long to wait for the main thread to name the accounts.
+const ACCOUNTS_WAIT: Duration = Duration::from_secs(10);
+/// How long the user has to answer whether an assistant may connect.
+const PAIRING_WAIT: Duration = Duration::from_secs(120);
+/// How long a new connection has to say hello.
+const GREETING_WAIT: Duration = Duration::from_secs(5);
+
+/// The signed-in accounts, from the app (which holds their connections).
+#[cfg(not(test))]
+pub async fn accounts() -> Result<Vec<Linked>, String> {
+    let (answer, answered) = oneshot::channel();
+    integration::post(Event::McpAccounts(answer));
+    match tokio::time::timeout(ACCOUNTS_WAIT, answered).await {
+        Ok(Ok(accounts)) => Ok(accounts),
+        _ => Err("Nimbra is busy: try again in a moment".into()),
+    }
+}
+
+/// Tests' accounts: (id, email, connection).
+#[cfg(test)]
+pub static TEST_ACCOUNTS: Mutex<Vec<(String, String, Arc<mail::Client>)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub async fn accounts() -> Result<Vec<Linked>, String> {
+    Ok(TEST_ACCOUNTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .map(|(id, email, client)| Linked {
+            id: id.clone(),
+            email: email.clone(),
+            kind: "imap",
+            client: client.clone(),
+        })
+        .collect())
+}
+
+/// The running server, to stop it.
+struct Running {
+    stop: tokio::sync::watch::Sender<bool>,
+}
+
+fn running() -> &'static Mutex<Option<Running>> {
+    static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+    &RUNNING
+}
+
+/// Starts the server if assistants are turned on and it isn't running. From any thread;
+/// returns at once.
+pub fn start_if_on() {
+    if access::turned_on() {
+        start();
+    }
+}
+
+/// Starts the server if it isn't running.
+pub fn start() {
+    let mut running = running().lock().unwrap_or_else(PoisonError::into_inner);
+    if running.is_some() {
+        return;
+    }
+    let (stop, stopped) = tokio::sync::watch::channel(false);
+    let spawned = std::thread::Builder::new()
+        .name("nimbra-mcp".into())
+        .spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .max_blocking_threads(8)
+                .thread_name("nimbra-mcp-worker")
+                .enable_all()
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(error) => return eprintln!("nimbra: assistants: {error}"),
+            };
+            runtime.block_on(serve(stopped));
+            // Calls still running end with the runtime.
+            runtime.shutdown_timeout(Duration::from_secs(2));
+        });
+    if spawned.is_ok() {
+        *running = Some(Running { stop });
+    }
+}
+
+/// Stops the server and ends every assistant's connection.
+pub fn stop() {
+    if let Some(running) = running()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
+    {
+        running.stop.send_replace(true);
+    }
+}
+
+async fn serve(mut stopped: tokio::sync::watch::Receiver<bool>) {
+    // The levels, before any connection needs them (opens the store: may block).
+    match tokio::task::spawn_blocking(access::load).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(error)) => return eprintln!("nimbra: assistants: {error:#}"),
+        Err(_) => return,
+    }
+    let listener = match peer::Listener::bind() {
+        Ok(listener) => listener,
+        Err(error) => return eprintln!("nimbra: assistants: {error:#}"),
+    };
+    loop {
+        tokio::select! {
+            accepted = listener.accept() => match accepted {
+                Ok(connection) => {
+                    let stopped = stopped.clone();
+                    tokio::spawn(connected(connection, stopped));
+                }
+                Err(error) => {
+                    eprintln!("nimbra: assistants: {error}");
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+            },
+            _ = stopped.changed() => break,
+        }
+    }
+    listener.close();
+}
+
+/// One assistant's connection, from hello to hang-up.
+async fn connected(
+    mut connection: peer::Connection,
+    mut stopped: tokio::sync::watch::Receiver<bool>,
+) {
+    let mut hello = [0u8; 5];
+    let said = tokio::time::timeout(GREETING_WAIT, connection.stream.read_exact(&mut hello)).await;
+    if !matches!(said, Ok(Ok(_))) || &hello[..4] != place::GREETING {
+        return;
+    }
+    let refusal = if hello[4] != place::VERSION {
+        Some(place::UNKNOWN_VERSION)
+    } else if !connection.trusted {
+        Some(place::NOT_TRUSTED)
+    } else if !access::turned_on() {
+        Some(place::TURNED_OFF)
+    } else if !allowed(&connection.client).await {
+        Some(place::NOT_ALLOWED)
+    } else {
+        None
+    };
+    let client = connection.client.clone();
+    let answer = refusal.unwrap_or(place::ACCEPTED);
+    if connection.stream.write_all(&[answer]).await.is_err() || refusal.is_some() {
+        let _ = connection.stream.shutdown().await;
+        return;
+    }
+    let seen = client.clone();
+    tokio::task::spawn_blocking(move || {
+        let now = access::now_ms();
+        let _ = access::change(|access| {
+            if let Some(c) = access.clients.iter_mut().find(|c| c.name == seen) {
+                c.seen_ms = now;
+            }
+        });
+    });
+    integration::post(Event::McpConnected {
+        client: client.clone(),
+        on: true,
+    });
+    use rmcp::ServiceExt;
+    match tools::Tools::new(&client).serve(connection.stream).await {
+        Ok(service) => {
+            tokio::select! {
+                _ = service.waiting() => {}
+                _ = stopped.changed() => {}
+            }
+        }
+        Err(error) => eprintln!("nimbra: assistants: {client}: {error}"),
+    }
+    integration::post(Event::McpConnected { client, on: false });
+}
+
+/// Whether the user allows this assistant, asking them the first time it connects.
+async fn allowed(client: &str) -> bool {
+    if let Some(answer) = access::loaded().and_then(|a| a.allowed(client)) {
+        return answer;
+    }
+    let (answer, answered) = oneshot::channel();
+    integration::post(Event::McpPair {
+        client: client.to_string(),
+        answer,
+    });
+    let allowed = match tokio::time::timeout(PAIRING_WAIT, answered).await {
+        Ok(Ok(allowed)) => allowed,
+        // Nobody answered: no, and asked again next time.
+        _ => return false,
+    };
+    let name = client.to_string();
+    let _ = tokio::task::spawn_blocking(move || {
+        let now = access::now_ms();
+        access::change(|access| {
+            access.clients.retain(|c| c.name != name);
+            access.clients.push(access::Client {
+                name,
+                allowed,
+                answered_ms: now,
+                seen_ms: 0,
+            });
+        })
+    })
+    .await;
+    allowed
+}
+
+/// The signed-in accounts as the tools need them: answered on the main thread, which holds
+/// the connections.
+pub fn linked(
+    accounts: &[nimbra_core::settings::AccountRef],
+    client_for: impl Fn(&str) -> Option<Arc<mail::Client>>,
+) -> Vec<Linked> {
+    use nimbra_core::accounts::Kind;
+    accounts
+        .iter()
+        .filter_map(|account| {
+            let kind = match account.kind() {
+                Kind::Gmail => "gmail",
+                Kind::Microsoft => "microsoft",
+                Kind::Imap => "imap",
+                Kind::Jmap => "jmap",
+            };
+            Some(Linked {
+                id: account.id.clone(),
+                email: account.email.clone(),
+                kind,
+                client: client_for(&account.id)?,
+            })
+        })
+        .collect()
+}
