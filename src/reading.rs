@@ -1866,9 +1866,23 @@ impl Nimbra {
                 .line_height(dp(20.))
                 .child(text(t.text)),
             Kind::Rule => div().h(dp(1.)).my(dp(6.)).bg(t.border),
-            Kind::Image { src, alt } => match self.images.get(src).filter(|_| images) {
+            Kind::Image {
+                src,
+                alt,
+                width,
+                height,
+            } => match self.images.get(src).filter(|_| images) {
+                // At the size the mail gave it (a signature's icons are small), else its
+                // own; never wider than the column.
                 Some(image) => {
-                    div().child(gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.)))
+                    let mut picture = gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.));
+                    if let Some(width) = width {
+                        picture = picture.w(dp(*width as f32));
+                    }
+                    if let Some(height) = height {
+                        picture = picture.h(dp(*height as f32));
+                    }
+                    div().child(picture)
                 }
                 // Not loaded (held back, on its way or failed): nothing, unless it has
                 // words of its own. The strip above says the images are held back.
@@ -5579,6 +5593,8 @@ mod tests {
             kind: Kind::Image {
                 src: "https://shop.com/logo.png".into(),
                 alt: String::new(),
+                width: None,
+                height: None,
             },
             quote: 0,
             text: String::new(),
@@ -5728,7 +5744,9 @@ mod tests {
             ),
         );
         let blocks = rich::from_html(&html);
-        assert_eq!(own_texts(&blocks), ["Sounds good, see you then.", "Luan"]);
+        // The signature on the line under the text, as the HTML shows it (a `<br>`, then
+        // its `<div>`), not a paragraph of its own.
+        assert_eq!(own_texts(&blocks), ["Sounds good, see you then.\nLuan"]);
         // Without a date the attribution has no "On ": the quote under it gives it away.
         let html =
             nimbra_core::composing::message_html("Yes.", None, Some("Kristina wrote:\n> Lunch?"));

@@ -170,6 +170,8 @@ mod tests {
             kind: Kind::Image {
                 src: "https://tracker.example/p.gif?u=1".into(),
                 alt: "Logo".into(),
+                width: None,
+                height: None,
             },
             quote: 0,
             text: String::new(),
