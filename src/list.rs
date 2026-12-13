@@ -1239,12 +1239,21 @@ impl Nimbra {
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
         // fixed width, so the active look behind them can slide from one to the other (and
         // nothing shifts when it does).
-        let unread_text = unread.to_string();
+        // Nothing unread: the filter has no number, and can't be picked (picked already, it
+        // stays, and All goes back).
+        let unread_text = (unread > 0).then(|| unread.to_string());
+        let unread_off = unread == 0 && !self.unread_only;
         let word = |label: &str| text_width(label, 13.5, crate::theme::SANS, cx);
         let (all_text, unread_word) = (t!("list-filter-all"), t!("list-filter-unread"));
         let widths = [
             9. + 16. + 6. + word(&all_text) + 9.,
-            9. + 16. + 6. + word(&unread_word) + 6. + 7. * unread_text.len() as f32 + 9.,
+            9. + 16.
+                + 6.
+                + word(&unread_word)
+                + unread_text
+                    .as_ref()
+                    .map_or(0., |n| 6. + 7. * n.len() as f32)
+                + 9.,
         ];
         // The filters and the 2pt between them.
         let mut switch_w = widths[0] + widths[1] + 2.;
@@ -1261,26 +1270,36 @@ impl Nimbra {
             offline_w,
         );
         let hover = t.hover;
-        let segment =
-            |name: &str, label: &str, count: Option<(&str, Hsla)>, active: bool, width: f32| {
-                let color = if active { t.text } else { t.text2 };
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(dp(6.))
-                    .w(dp(width))
-                    .h(dp(30.))
-                    .px(dp(9.))
-                    .rounded(dp(8.))
-                    .text_size(dp(13.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(color)
-                    .when(!active, |d| d.hover(move |s| s.bg(hover)))
-                    .child(icon(name, 16., color))
-                    .child(label.to_string())
-                    .children(count.map(|(n, color)| mono(n.to_string(), color)))
+        let segment = |name: &str,
+                       label: &str,
+                       count: Option<(&str, Hsla)>,
+                       active: bool,
+                       off: bool,
+                       width: f32| {
+            let color = if active {
+                t.text
+            } else if off {
+                t.faint
+            } else {
+                t.text2
             };
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(6.))
+                .w(dp(width))
+                .h(dp(30.))
+                .px(dp(9.))
+                .rounded(dp(8.))
+                .text_size(dp(13.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(color)
+                .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
+                .child(icon(name, 16., color))
+                .child(label.to_string())
+                .children(count.map(|(n, color)| mono(n.to_string(), color)))
+        };
         // The highlight: where it is, and where it was before the last switch.
         let spot = |unread: bool| {
             if unread {
@@ -1383,32 +1402,44 @@ impl Nimbra {
                             .gap(dp(2.))
                             .child(pill)
                             .child(
-                                segment("inbox", &all_text, None, !self.unread_only, widths[0])
-                                    .id("filter-all")
-                                    .cursor_pointer()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.set_unread_only(false, cx)
-                                    })),
+                                segment(
+                                    "inbox",
+                                    &all_text,
+                                    None,
+                                    !self.unread_only,
+                                    false,
+                                    widths[0],
+                                )
+                                .id("filter-all")
+                                .cursor_pointer()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.set_unread_only(false, cx)),
+                                ),
                             )
                             .child(
                                 segment(
                                     "mail-dot",
                                     &unread_word,
-                                    Some((&unread_text, t.faint)),
+                                    unread_text.as_deref().map(|n| (n, t.faint)),
                                     self.unread_only,
+                                    unread_off,
                                     widths[1],
                                 )
                                 .id("filter-unread")
-                                .cursor_pointer()
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.set_unread_only(true, cx)),
-                                ),
+                                .when(!unread_off, |d| {
+                                    d.cursor_pointer().on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.set_unread_only(true, cx)
+                                        }),
+                                    )
+                                }),
                             )
                             .when(self.is_demo(), |d| {
                                 d.child(segment(
                                     "reply",
                                     &t!("list-filter-needs-reply"),
                                     Some(("2", t.rose)),
+                                    false,
                                     false,
                                     140.,
                                 ))

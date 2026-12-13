@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **No Unread filter when nothing is unread.** The list's Unread filter no longer shows a 0 and can't be picked while there is nothing unread; it is dimmed until there is.
+
 ### Fixed
 - **Quitting right after acting on many conversations no longer freezes Nimbra.** Quitting waited up to half a minute for changes still on their way, with the window stuck on screen. The window now goes at once, and what hadn't reached the server yet is kept and sent, in batches, the next time Nimbra opens.
 
