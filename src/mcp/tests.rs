@@ -169,7 +169,13 @@ async fn assistants_reach_only_what_each_account_allows() {
     assert!(log.iter().any(|e| e.tool == "list_threads"
         && e.account == "home@example.com"
         && e.outcome == access::Outcome::Refused));
-    assert!(log.iter().all(|e| e.client == "Test"));
+    // The log is the process's: other tests' calls may be in it too. This one's
+    // accounts' entries are all from its assistant.
+    assert!(
+        log.iter()
+            .filter(|e| e.account == "work@example.com" || e.account == "home@example.com")
+            .all(|e| e.client == "Test")
+    );
     let _ = client.cancel().await;
 }
 
