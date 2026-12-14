@@ -858,13 +858,16 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
-        // Docked: half the window at most, with the end of the conversation just above it.
+        // Docked: half the window at most, with the end of the conversation just above it
+        // (a message window scrolls its own there, `MessageWindow::render`).
         if self.compose_docked() {
-            let window = self.frame.map_or(0., |f| from_screen(f.size.height));
+            let window = self.compose_window_height();
             if let Some(composer) = &mut self.compose {
                 composer.size.1 = composer.size.1.min(window / 2.);
             }
-            self.reader_scroll.scroll_to_bottom();
+            if self.compose_host.is_none() {
+                self.reader_scroll.scroll_to_bottom();
+            }
         }
         cx.notify();
     }
@@ -1383,7 +1386,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Option<(f32, f32, f32, f32)> {
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
-            let c = this.compose.as_ref()?;
+            let c = this.compose.as_ref().filter(|_| !this.compose_docked())?;
             let (x, y) = c.position?;
             Some((x, y, c.size.0, c.size.1))
         })
@@ -1417,11 +1420,13 @@ impl Nimbra {
         let size = window.viewport_size();
         let viewport = (from_screen(size.width), from_screen(size.height));
         let detached = self.compose_detached;
+        let docked = self.compose_docked();
         if let Some(composer) = &mut self.compose {
-            // A window of its own is all composer; elsewhere it floats as in the main window.
+            // A window of its own is all composer; elsewhere it floats as in the main window,
+            // or docks under the conversation as there.
             if detached {
                 composer.full = true;
-            } else if composer.position.is_none() {
+            } else if !docked && composer.position.is_none() {
                 // In the bottom-right corner, sized to fit the window with a margin.
                 const MARGIN: f32 = 20.;
                 composer.size = (
@@ -1450,10 +1455,18 @@ impl Nimbra {
         }
         self.sync_editor(window, cx);
         let t = self.theme();
+        // Docked, it is laid out under the conversation (`MessageWindow::render`), across
+        // the window, its rows as far in as the emails' as in the main window's pane.
+        let (holder, dock) = if docked {
+            (
+                div().flex_none().w_full(),
+                Some((viewport.0, super::reading::ORIGINAL_SIDE)),
+            )
+        } else {
+            (div().absolute().inset_0(), None)
+        };
         Some(
-            div()
-                .absolute()
-                .inset_0()
+            holder
                 .key_context("Composer")
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
@@ -1473,9 +1486,31 @@ impl Nimbra {
                         this.request_close_compose(cx);
                     }
                 }))
-                .child(self.compose_view(&t, viewport, None, cx))
+                .child(self.compose_view(&t, viewport, dock, cx))
                 .into_any_element(),
         )
+    }
+
+    /// How tall the reply docked in `window` is, while one is (design points).
+    pub(super) fn hosted_dock_height(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<f32> {
+        let viewport = from_screen(window.viewport_size().height);
+        self.on_desk(Some(window.window_handle()), cx, |this, _| {
+            let composer = this.compose.as_ref().filter(|_| this.compose_docked())?;
+            Some(dock_height(composer.size.1, viewport))
+        })
+    }
+
+    /// The height of the window the composer is written in (design points).
+    fn compose_window_height(&self) -> f32 {
+        let frame = match self.compose_host {
+            None => self.frame,
+            Some(host) => self.window_frames.get(&host).map(|(frame, _)| *frame),
+        };
+        frame.map_or(0., |f| from_screen(f.size.height))
     }
 
     /// The composer is gone, by whatever way it closed (Esc, ×, ⌘W, Save draft, Discard,
@@ -1622,9 +1657,10 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// A reply in the main window shows under its conversation, the mail above it still
-    /// readable, while that conversation is the one open; elsewhere (another one opened, the
-    /// list in its place, popped out) it floats as a new message does.
+    /// A reply shows under its conversation, the mail above it still readable: in the main
+    /// window while that conversation is the one open, and in the message window it is
+    /// written in. Elsewhere (another one opened, the list in its place, a window of its
+    /// own) it floats as a new message does.
     pub(super) fn compose_docked(&self) -> bool {
         self.compose.as_ref().is_some_and(|c| c.docked) && self.dock_here()
     }
@@ -1636,21 +1672,22 @@ impl Nimbra {
             .compose
             .as_ref()
             .filter(|_| self.compose_docked())
-            .zip(self.frame)
-            .map_or(0., |(composer, frame)| {
-                dock_height(composer.size.1, from_screen(frame.size.height))
+            .map_or(0., |composer| {
+                dock_height(composer.size.1, self.compose_window_height())
             });
         docked + 8.
     }
 
-    /// The composer is a reply whose conversation is open in the main window's reading pane,
-    /// where it can be docked.
+    /// The composer is a reply under whose conversation it can be docked: open in the main
+    /// window's reading pane, or written in a message window, which shows only that one.
     fn dock_here(&self) -> bool {
         let Some(composer) = &self.compose else {
             return false;
         };
-        self.compose_host.is_none()
-            && matches!(self.status, Status::Demo | Status::Ready)
+        if self.compose_host.is_some() {
+            return !self.compose_detached && composer.dock_on.is_some();
+        }
+        matches!(self.status, Status::Demo | Status::Ready)
             && !self.list_fills()
             && self.picked.len() < 2
             && self.visible().contains(&self.selected)
@@ -1671,7 +1708,10 @@ impl Nimbra {
         composer.grab = None;
         let docked = composer.docked;
         if docked {
-            self.reader_scroll.scroll_to_bottom();
+            // A message window scrolls its own (`MessageWindow::render`).
+            if self.compose_host.is_none() {
+                self.reader_scroll.scroll_to_bottom();
+            }
         } else {
             // Placed again as it floats: where the card was last left (`Nimbra::render`).
             composer.position = None;
@@ -4047,7 +4087,11 @@ impl Nimbra {
         // pad their glyphs by 6 more).
         let side = dock.map_or(20., |(_, side)| side);
         let dock_foot = Some(self.sidebar_foot.get()).filter(|foot| {
-            dock.is_some() && *foot > 0. && self.sidebar_open && !self.sidebar_sliding()
+            dock.is_some()
+                && self.compose_host.is_none()
+                && *foot > 0.
+                && self.sidebar_open
+                && !self.sidebar_sliding()
         });
         let icons = side - 6.;
         let field = |label: &str,
