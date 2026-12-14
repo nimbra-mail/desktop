@@ -437,14 +437,9 @@ impl Nimbra {
     /// in the keychain). Accounts already connected are left as they are.
     pub(super) fn connect_others(&mut self, cx: &mut Context<Self>) {
         let config = self.config.clone();
-        let missing: Vec<String> = self
-            .settings
-            .accounts
-            .iter()
-            .map(|a| a.id.clone())
-            .filter(|id| *id != self.account_id && !self.others.contains_key(id))
-            .filter(|id| mail::is_account_id(id))
-            .collect();
+        let missing = to_connect(&self.settings.accounts, &self.account_id, |id| {
+            self.others.contains_key(id)
+        });
         if missing.is_empty() {
             return;
         }
@@ -1636,6 +1631,22 @@ impl Nimbra {
     }
 }
 
+/// The signed-in accounts to connect besides the one `shown` (`connect_others`): not
+/// connected yet, and with an id that can name an account (keychain entries and stores
+/// are named by it).
+fn to_connect(
+    accounts: &[AccountRef],
+    shown: &str,
+    connected: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    accounts
+        .iter()
+        .map(|a| a.id.clone())
+        .filter(|id| id != shown && !connected(id))
+        .filter(|id| mail::is_account_id(id))
+        .collect()
+}
+
 /// What a read of the keychain for the account shown comes to (`connected`).
 #[derive(Debug, PartialEq)]
 enum Keychain {
@@ -1723,6 +1734,33 @@ mod tests {
             listed: false,
         };
         assert!(first.current("", 7, false));
+    }
+
+    fn accounts(ids: &[&str]) -> Vec<AccountRef> {
+        ids.iter()
+            .map(|id| {
+                serde_json::from_value(
+                    serde_json::json!({"id": id, "email": format!("{id}@x.example")}),
+                )
+                .unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_other_accounts_not_connected_yet_are_connected() {
+        let listed = accounts(&["", "a1", "b2", "c3"]);
+        let connected = |id: &str| id == "b2";
+        assert_eq!(to_connect(&listed, "a1", connected), ["", "c3"]);
+        assert!(to_connect(&accounts(&["a1"]), "a1", |_| false).is_empty());
+    }
+
+    #[test]
+    fn an_id_that_cannot_name_an_account_is_never_connected() {
+        // Keychain entries and stores are named by it: one edited into the settings file
+        // (a path, or too long) is left alone.
+        let listed = accounts(&["a1", "../x", "0123456789abcdef0"]);
+        assert_eq!(to_connect(&listed, "", |_| false), ["a1"]);
     }
 
     #[test]
