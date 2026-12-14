@@ -35,8 +35,10 @@ pub struct Scrolled {
 }
 
 impl Scrolled {
-    /// How long after its last step a scroll is over.
-    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+    /// How long after its last step a scroll is over: longer than between the steps of a
+    /// slow scroll, which handed the email back and forth between its picture and its view
+    /// at every step.
+    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
     /// Notes where the conversation is scrolled to at this frame.
     pub fn note(&mut self, offset: gpui::Point<gpui::Pixels>) {
@@ -349,17 +351,20 @@ impl Slot {
     }
 
     /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
-    /// whether its view is to step aside. Not in the first: the view leaves the screen at
-    /// once, while the frame with the picture shows a frame later, and between them the
-    /// email was blank. In that first frame the view stays, where the picture will be.
+    /// whether its view is to step aside. Not in the first frames: the view leaves the
+    /// screen at once, while the frame with the picture shows a frame or two later
+    /// (`SHOWN_AFTER`), and between them the email was blank. Until then the view stays,
+    /// where the picture will be.
     pub fn stand_in(&self, drawing: bool) -> bool {
+        /// The frames the app's drawing takes to reach the screen, at most.
+        const SHOWN_AFTER: u32 = 2;
         let frames = if drawing {
             self.standing.get().saturating_add(1)
         } else {
             0
         };
         self.standing.set(frames);
-        frames > 1
+        frames > SHOWN_AFTER
     }
 
     /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
