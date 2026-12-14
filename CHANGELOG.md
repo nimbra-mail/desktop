@@ -21,6 +21,7 @@
 - **Swipe with the mouse works with the sidebar hidden.** With **Swipe with the mouse** on, pressing a conversation and moving sideways did nothing while the sidebar was hidden: the swipe only followed the pointer while the sidebar was on screen.
 - **The Settings window no longer brings in the hidden sidebar.** Moving the pointer across the left edge of Settings slid the main window's hidden sidebar in, as if it were the main window's edge. Only the main window's own left edge brings it in now.
 - **Emails scroll smoothly on Linux.** While a conversation scrolled, an email's body could run a frame ahead of the window and show over the toolbar or a docked reply. A picture of the email now scrolls in step with everything else, and the email itself comes back as soon as you stop.
+- **Resizing a reply or new message is smooth on Linux.** While you dragged the composer's edge, the text you write in trailed the card and showed black stripes. A picture of it now stands in until you let go, as it already did when moving the card.
 
 ## [0.1.62] - 2026-12-13
 

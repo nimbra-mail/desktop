@@ -1270,21 +1270,21 @@ impl Nimbra {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
             composer.grab = Some((grab, mouse, position, composer.size));
             cx.notify();
-            if grab == Grab::Move {
-                self.lift_editor(cx);
-            }
+            self.lift_editor(cx);
         }
     }
 
-    /// The card is being moved: the editor, a native view, reaches the screen apart from the
-    /// app's drawing, so it trailed the card by a frame or two (on Linux, where X11 moves it).
-    /// A picture of it is drawn in its place instead, moving with the card, and the editor
-    /// is set aside until the card is let go (`release_composer`). Elsewhere no picture
-    /// comes, and the editor moves itself.
+    /// The card is being moved or resized: the editor, a native view, reaches the screen
+    /// apart from the app's drawing, so it trailed the card by a frame or two (on Linux,
+    /// where X11 moves it), and resized it showed black where WebKit had yet to draw. A
+    /// picture of it is drawn in its place instead, with the card, and the editor is set
+    /// aside until the card is let go (`release_composer`), laid out at the size it is left
+    /// at. Elsewhere no picture comes, and the editor moves itself.
     fn lift_editor(&mut self, cx: &mut Context<Self>) {
         let Some(editor) = self.editor.clone() else {
             return;
         };
+        let size = editor.shown_size();
         let (taken, picture) = futures::channel::oneshot::channel();
         editor.picture(move |picture| {
             let _ = taken.send(picture);
@@ -1294,17 +1294,14 @@ impl Nimbra {
                 return;
             };
             this.update(cx, |this, cx| {
-                // Still being moved, by the same editor's card.
-                let moving = this
-                    .compose
-                    .as_ref()
-                    .is_some_and(|c| matches!(c.grab, Some((Grab::Move, ..))));
+                // Still being moved or resized, by the same editor's card.
+                let moving = this.compose.as_ref().is_some_and(|c| c.grab.is_some());
                 let same = this
                     .editor
                     .as_ref()
                     .is_some_and(|now| std::rc::Rc::ptr_eq(now, &editor));
                 if moving && same {
-                    this.editor_picture = Some(picture);
+                    this.editor_picture = Some((picture, size));
                     editor.set_aside(true);
                     cx.notify();
                 }
@@ -1701,7 +1698,7 @@ impl Nimbra {
             return;
         }
         // The editor back in its place, from the picture that stood in for it.
-        if let Some(picture) = self.editor_picture.take() {
+        if let Some((picture, _)) = self.editor_picture.take() {
             self.editor_pictures_dropped.push(picture);
             if let Some(editor) = &self.editor {
                 editor.set_aside(false);
@@ -4764,11 +4761,12 @@ impl Nimbra {
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
-                // While the card moves, the editor's picture in its place (`lift_editor`).
+                // While the card moves or is resized, the editor's picture in its place
+                // (`lift_editor`).
                 let picture = self
                     .editor_picture
                     .clone()
-                    .filter(|_| matches!(composer.grab, Some((Grab::Move, ..))));
+                    .filter(|_| composer.grab.is_some());
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
                 let notches: Vec<_> = if self.desk_at.is_none() {
@@ -4913,15 +4911,21 @@ impl Nimbra {
                         .min_h(dp(0.))
                         .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
                         // Where the editor is set (`set_bounds` below, in window points).
-                        .when_some(picture, |d, picture| {
+                        // At the size it was taken at, from the top left, cut to the body
+                        // as the card is resized: stretched, its text would warp.
+                        .when_some(picture, |d, (picture, (width, height))| {
                             let inset = gpui::px(if full { 0. } else { 6. });
                             d.child(
-                                gpui::img(picture)
+                                div()
                                     .absolute()
                                     .top_0()
                                     .bottom_0()
                                     .left(inset)
-                                    .right(inset),
+                                    .right(inset)
+                                    .overflow_hidden()
+                                    .child(
+                                        gpui::img(picture).w(gpui::px(width)).h(gpui::px(height)),
+                                    ),
                             )
                         })
                         .key_context("Editor")

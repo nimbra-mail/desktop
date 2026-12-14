@@ -888,7 +888,7 @@ pub struct Nimbra {
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// A picture of the editor, drawn in its place while the card is moved and the editor
     /// itself is set aside (`composer::lift_editor`).
-    editor_picture: Option<Arc<gpui::RenderImage>>,
+    editor_picture: Option<(Arc<gpui::RenderImage>, (f32, f32))>,
     /// Pictures of the editor let go, for the window to drop at its next frame: GPUI keeps
     /// a picture it drew until told.
     editor_pictures_dropped: Vec<Arc<gpui::RenderImage>>,

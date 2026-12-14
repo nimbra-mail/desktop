@@ -807,6 +807,17 @@ mod platform {
             answer(None);
         }
 
+        /// Its size as last set, in window points (`set_bounds`): the size of its picture.
+        pub fn shown_size(&self) -> (f32, f32) {
+            #[cfg(target_os = "linux")]
+            {
+                let (width, height) = self.size.get();
+                (width as f32 / self.scale, height as f32 / self.scale)
+            }
+            #[cfg(not(target_os = "linux"))]
+            (0., 0.)
+        }
+
         /// Out of sight (`true`) while the app draws its picture (`picture`) in its place, or
         /// back where it was placed.
         pub fn set_aside(&self, aside: bool) {
@@ -885,6 +896,10 @@ mod platform {
             answer(None);
         }
         pub fn set_aside(&self, _: bool) {}
+
+        pub fn shown_size(&self) -> (f32, f32) {
+            (0., 0.)
+        }
     }
 }
 
