@@ -2951,7 +2951,14 @@ impl Nimbra {
                                         .px(dp(across))
                                         .border_t_1()
                                         .border_color(t.border)
-                                        .child(self.message_header(t, m, k + 1, original, cx))
+                                        .child(self.message_header(
+                                            t,
+                                            m,
+                                            k + 1,
+                                            original,
+                                            &conv.selectable.place,
+                                            cx,
+                                        ))
                                         .child(self.message_text(
                                             t,
                                             conv,
@@ -3004,7 +3011,14 @@ impl Nimbra {
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
-                                .child(self.message_header(t, m, 0, original, cx))
+                                .child(self.message_header(
+                                    t,
+                                    m,
+                                    0,
+                                    original,
+                                    &conv.selectable.place,
+                                    cx,
+                                ))
                                 .child(
                                     self.message_text(
                                         t,
@@ -3058,7 +3072,7 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                    .child(self.message_header(t, m, 0, original, cx))
+                    .child(self.message_header(t, m, 0, original, &conv.selectable.place, cx))
                     .child(
                         self.message_text(
                             t,
@@ -3167,6 +3181,7 @@ impl Nimbra {
         mail: &Mail,
         index: usize,
         original: bool,
+        place: &super::selection::Place,
         cx: &mut Context<Self>,
     ) -> Div {
         let (header, sender, tone, initials, time) = match index {
@@ -3212,9 +3227,15 @@ impl Nimbra {
             )
             .to_string(),
         };
-        // Cut with "…" to the room its line has beside the arrow, when it was last drawn.
+        // Cut with "…" to the room its line has beside the arrow, when it was last drawn
+        // there: the main window and a message window show the same thread at their own
+        // widths (and each drew its line cut to the other's, by turns, as they redrew).
+        let room_at = match place {
+            super::selection::Place::Main(_) => format!("main/{thread}/{index}"),
+            super::selection::Place::Window(key) => format!("window/{key}/{index}"),
+        };
         let summary_rooms = self.address_room.clone();
-        let summary_key = format!("{thread}/{index}/to");
+        let summary_key = format!("{room_at}/to");
         let summary_shown = {
             let summary = short(&summary, 90);
             let arrow = if !header.from.address.is_empty() {
@@ -3333,7 +3354,7 @@ impl Nimbra {
                                             // drawn (see `address_room`).
                                             {
                                                 let rooms = self.address_room.clone();
-                                                let key = format!("{thread}/{index}");
+                                                let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
                                                 let shown = match room {
                                                     Some(room) => {

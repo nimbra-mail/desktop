@@ -23,6 +23,7 @@
 - **The Settings window no longer brings in the hidden sidebar.** Moving the pointer across the left edge of Settings slid the main window's hidden sidebar in, as if it were the main window's edge. Only the main window's own left edge brings it in now.
 - **Emails scroll smoothly on Linux.** While a conversation scrolled, an email's body could run a frame ahead of the window and show over the toolbar or a docked reply. A picture of the email now scrolls in step with everything else, and the email itself comes back as soon as you stop.
 - **Resizing a reply or new message is smooth on Linux.** While you dragged the composer's edge, the text you write in trailed the card and showed black stripes. A picture of it now stands in until you let go, as it already did when moving the card.
+- **A message's sender and recipients no longer flicker with the same conversation open in two windows.** With a conversation open in the main window and in a window of its own, the line under the sender's name switched between its full and its shortened form as either window was drawn. Each window now keeps its own.
 
 ## [0.1.62] - 2026-12-13
 

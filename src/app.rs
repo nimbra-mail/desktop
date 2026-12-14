@@ -1263,7 +1263,7 @@ pub struct Nimbra {
     menu_at: (f32, f32),
     row_actions: Vec<RowAction>,
     /// How wide each message header's sender address could be when last drawn, by
-    /// thread and message, so the address is cut with "…" to fit.
+    /// window, thread and message, so the address is cut with "…" to fit.
     address_room: std::rc::Rc<std::cell::RefCell<HashMap<String, f32>>>,
     /// Sidebar sections showing their hidden mailboxes for now.
     revealing: Vec<&'static str>,
