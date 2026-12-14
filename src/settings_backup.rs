@@ -222,64 +222,13 @@ impl SettingsWindow {
         self.dialog_closed();
         self.owner
             .update(cx, |n, cx| n.import_backup(&import.backup, cx));
-        let mut note = match import.plan.missing.as_slice() {
-            [] => t!("settings-backup-imported", name = &import.name),
-            [one] => t!(
-                "settings-backup-imported-missing",
-                name = &import.name,
-                accounts = one,
-                n = 1
-            ),
-            more => t!(
-                "settings-backup-imported-missing",
-                name = &import.name,
-                accounts = listed(more),
-                n = more.len()
-            ),
-        }
-        .to_string();
-        if !import.plan.added.is_empty() {
-            note.push(' ');
-            note.push_str(&t!(
-                "settings-backup-imported-added",
-                accounts = listed(&import.plan.added)
-            ));
-        }
-        self.note(note, cx);
+        self.note(imported_note(&import.plan, &import.name), cx);
     }
 
     /// "Replace your settings?": what the file brings, Cancel and Replace.
     pub(super) fn import_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let import = self.confirm_import.as_ref()?;
-        let mut detail = match import.plan.accounts.as_slice() {
-            [] => t!("settings-backup-replace-detail", name = &import.name).to_string(),
-            accounts => t!(
-                "settings-backup-replace-detail-accounts",
-                name = &import.name,
-                accounts = listed(accounts)
-            )
-            .to_string(),
-        };
-        let missing = match import.plan.missing.as_slice() {
-            [] => None,
-            [one] => Some(t!("settings-backup-replace-missing", accounts = one, n = 1)),
-            more => Some(t!(
-                "settings-backup-replace-missing",
-                accounts = listed(more),
-                n = more.len()
-            )),
-        };
-        if let Some(missing) = missing {
-            detail.push(' ');
-            detail.push_str(&missing);
-        }
-        if !import.plan.added.is_empty() {
-            detail.push(' ');
-            detail.push_str(&t!(
-                "settings-backup-replace-added",
-                accounts = listed(&import.plan.added)
-            ));
-        }
+        let detail = replace_detail(&import.plan, &import.name);
         let replace = div()
             .id("confirm-import")
             .flex()
@@ -420,6 +369,68 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
     }
 }
 
+/// What the dialog says a file named `name` would replace, by its `plan`.
+fn replace_detail(plan: &Plan, name: &str) -> String {
+    let mut detail = match plan.accounts.as_slice() {
+        [] => t!("settings-backup-replace-detail", name = name).to_string(),
+        accounts => t!(
+            "settings-backup-replace-detail-accounts",
+            name = name,
+            accounts = listed(accounts)
+        )
+        .to_string(),
+    };
+    let missing = match plan.missing.as_slice() {
+        [] => None,
+        [one] => Some(t!("settings-backup-replace-missing", accounts = one, n = 1)),
+        more => Some(t!(
+            "settings-backup-replace-missing",
+            accounts = listed(more),
+            n = more.len()
+        )),
+    };
+    if let Some(missing) = missing {
+        detail.push(' ');
+        detail.push_str(&missing);
+    }
+    if !plan.added.is_empty() {
+        detail.push(' ');
+        detail.push_str(&t!(
+            "settings-backup-replace-added",
+            accounts = listed(&plan.added)
+        ));
+    }
+    detail
+}
+
+/// What Settings says once a file named `name` is imported, by its `plan`.
+fn imported_note(plan: &Plan, name: &str) -> String {
+    let mut note = match plan.missing.as_slice() {
+        [] => t!("settings-backup-imported", name = name),
+        [one] => t!(
+            "settings-backup-imported-missing",
+            name = name,
+            accounts = one,
+            n = 1
+        ),
+        more => t!(
+            "settings-backup-imported-missing",
+            name = name,
+            accounts = listed(more),
+            n = more.len()
+        ),
+    }
+    .to_string();
+    if !plan.added.is_empty() {
+        note.push(' ');
+        note.push_str(&t!(
+            "settings-backup-imported-added",
+            accounts = listed(&plan.added)
+        ));
+    }
+    note
+}
+
 /// Addresses as a sentence lists them: "a", "a and b", "a, b and c".
 fn listed(items: &[String]) -> String {
     match items {
@@ -469,6 +480,72 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    fn plan(accounts: &[&str], added: &[&str], missing: &[&str]) -> Plan {
+        let owned = |list: &[&str]| list.iter().map(|s| s.to_string()).collect();
+        Plan {
+            accounts: owned(accounts),
+            added: owned(added),
+            missing: owned(missing),
+        }
+    }
+
+    #[test]
+    fn the_dialog_says_what_the_file_replaces_and_adds() {
+        let device = match crate::i18n::os() {
+            "macos" => "Mac",
+            "windows" => "PC",
+            _ => "computer",
+        };
+        assert_eq!(
+            replace_detail(&plan(&[], &[], &[]), "b.json"),
+            "Your preferences, shortcuts and swipe actions become the ones in “b.json”."
+        );
+        assert_eq!(
+            replace_detail(
+                &plan(
+                    &["a@x.example", "b@x.example"],
+                    &["c@x.example"],
+                    &["m@x.example"]
+                ),
+                "b.json"
+            ),
+            format!(
+                "Your preferences, shortcuts and swipe actions become the ones in “b.json”, and so do \
+                 the signatures, addresses and label colours of a@x.example and b@x.example. \
+                 m@x.example is not on this {device}: add it, then import again to bring back its \
+                 signatures. It also adds c@x.example, signed out: sign in once it is done."
+            )
+        );
+        assert!(
+            replace_detail(&plan(&[], &[], &["m@x.example", "n@x.example"]), "b.json").ends_with(
+                &format!(
+                    " m@x.example and n@x.example are not on this {device}: add them, then import \
+                     again to bring back their signatures."
+                )
+            )
+        );
+    }
+
+    #[test]
+    fn the_note_after_importing_says_what_is_left_to_do() {
+        assert_eq!(
+            imported_note(&plan(&["a@x.example"], &[], &[]), "b.json"),
+            "Imported from “b.json”."
+        );
+        assert_eq!(
+            imported_note(&plan(&[], &[], &["m@x.example"]), "b.json"),
+            "Imported from “b.json”. Add m@x.example, then import again to bring back its signatures."
+        );
+        assert_eq!(
+            imported_note(
+                &plan(&[], &["c@x.example"], &["m@x.example", "n@x.example"]),
+                "b.json"
+            ),
+            "Imported from “b.json”. Add m@x.example and n@x.example, then import again to bring \
+             back their signatures. Sign in to c@x.example from the sidebar."
+        );
     }
 
     fn mark_done_on_d() -> crate::shortcuts::Overrides {
