@@ -1265,6 +1265,23 @@ fn due_now(
         .collect()
 }
 
+/// The addresses in To, Cc and Bcc (each a comma-separated list) the user has not written to
+/// as far as Nimbra knows: not one of `mine` (lowercase) and not in their contacts (`known`).
+/// The question before an assistant's message goes names them.
+fn unknown_recipients(
+    lists: [&str; 3],
+    mine: &[String],
+    known: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    lists
+        .iter()
+        .flat_map(|list| list.split(','))
+        .map(bare)
+        .filter(|address| !address.is_empty() && !mine.contains(address))
+        .filter(|address| !known(address))
+        .collect()
+}
+
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
 fn bare(person: &str) -> String {
     person
@@ -1308,19 +1325,13 @@ impl Nimbra {
             .chain(self.others.values())
             .filter_map(|client| client.contacts())
             .collect();
-        let unknown: Vec<String> = [&draft.to, &draft.cc, &draft.bcc]
-            .iter()
-            .flat_map(|list| list.split(','))
-            .map(bare)
-            .filter(|address| !address.is_empty() && !mine.contains(address))
-            .filter(|address| {
-                !books.iter().any(|book| {
-                    book.suggest(address)
-                        .iter()
-                        .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
-                })
+        let unknown = unknown_recipients([&draft.to, &draft.cc, &draft.bcc], &mine, |address| {
+            books.iter().any(|book| {
+                book.suggest(address)
+                    .iter()
+                    .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
             })
-            .collect();
+        });
         self.confirm = Some(Ask::SendForAssistant(Arc::new(AssistantSend {
             client: asked.client,
             account: asked.account,
@@ -1518,6 +1529,61 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    #[test]
+    fn an_address_is_bare_and_lowercase() {
+        assert_eq!(bare("Ann Lee <Ann@Example.com>"), "ann@example.com");
+        assert_eq!(bare("  Bob@Example.com "), "bob@example.com");
+        assert_eq!(bare("\"A <B>\" <c@example.com>"), "c@example.com");
+        assert_eq!(bare(""), "");
+    }
+
+    #[test]
+    fn an_assistants_message_names_the_people_the_user_has_not_written_to() {
+        let mine = vec!["me@example.com".to_string()];
+        let known = |address: &str| address == "ann@example.com";
+        let unknown = unknown_recipients(
+            [
+                "Ann <ANN@example.com>, new@example.com",
+                "Me <me@example.com>",
+                " , Other <Other@Example.com>",
+            ],
+            &mine,
+            known,
+        );
+        assert_eq!(unknown, ["new@example.com", "other@example.com"]);
+        assert!(unknown_recipients(["", "", ""], &mine, known).is_empty());
+    }
+
+    fn draft(quoted: Option<&str>) -> mail::Draft {
+        mail::Draft {
+            id: "d1".into(),
+            thread_id: String::new(),
+            from: None,
+            to: "ann@example.com".into(),
+            cc: "bob@example.com".into(),
+            bcc: "carol@example.com".into(),
+            attachments: Vec::new(),
+            subject: "Plans".into(),
+            body: "See you then.".into(),
+            quoted: quoted.map(Into::into),
+            html: None,
+            reply: None,
+        }
+    }
+
+    #[test]
+    fn a_saved_draft_is_sent_with_its_quote_below_a_blank_line() {
+        let sent = outgoing_of_draft(&draft(Some("> Are you free?")));
+        assert_eq!(sent.body, "See you then.\n\n> Are you free?");
+        assert_eq!(
+            (sent.to.as_str(), sent.cc.as_str(), sent.bcc.as_str()),
+            ("ann@example.com", "bob@example.com", "carol@example.com")
+        );
+        assert_eq!(sent.subject, "Plans");
+        assert!(sent.files.is_empty() && sent.reply_to.is_none());
+        assert_eq!(outgoing_of_draft(&draft(None)).body, "See you then.");
     }
 
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {
