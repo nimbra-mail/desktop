@@ -1266,8 +1266,11 @@ impl Nimbra {
 
     /// Starts moving or resizing the floating composer.
     fn grab_composer(&mut self, grab: Grab, event: &gpui::MouseDownEvent, cx: &mut Context<Self>) {
+        // Docked, only its height changes (`drag_composer`): it needs no place of its own,
+        // and one that opened docked has none (a message window's never floated).
+        let docked = self.compose_docked();
         if let Some(composer) = &mut self.compose
-            && let Some(position) = composer.position
+            && let Some(position) = composer.position.or(docked.then_some((0., 0.)))
             && !composer.full
         {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
