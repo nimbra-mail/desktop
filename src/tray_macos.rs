@@ -113,9 +113,10 @@ pub fn install(labels: Labels) -> bool {
             let image: *mut Object = msg_send![class!(NSImage), alloc];
             let image: *mut Object = msg_send![image, initWithData: data];
             if !image.is_null() {
-                // 18 points tall, as menu bar icons are; a template takes the bar's colour.
+                // 24 by 18 points (the PNG is drawn at 2x, from Figma's Menu bar icon ·
+                // macOS); a template takes the bar's colour.
                 let _: () =
-                    msg_send![image, setSize: crate::appkit::NSSize { width: 18., height: 18. }];
+                    msg_send![image, setSize: crate::appkit::NSSize { width: 24., height: 18. }];
                 let _: () = msg_send![image, setTemplate: true];
                 let _: () = msg_send![button, setImage: image];
                 let _: () = msg_send![image, release];
