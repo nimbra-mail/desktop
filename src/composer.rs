@@ -4979,7 +4979,7 @@ impl Nimbra {
                         .track_focus(&self.editor_focus)
                         .child(
                             gpui::canvas(
-                                move |bounds, _, _| {
+                                move |bounds, window, _| {
                                     // Floating, the editor (a native view) leaves the card's
                                     // side edges free for resizing.
                                     let inset = if full { 0. } else { 6. };
@@ -4988,6 +4988,7 @@ impl Nimbra {
                                         f32::from(bounds.origin.y),
                                     ));
                                     if let Some(editor) = &editor {
+                                        editor.set_scale(window.scale_factor());
                                         // In whole points, rounded inward: resizing leaves
                                         // the space a fraction (the edge follows the
                                         // mouse), and a native view rounded outward covers

@@ -5798,6 +5798,11 @@ pub(super) fn email_frame(
                 .child(
                     gpui::canvas(
                         move |bounds, window, _| {
+                            // Its window's scale, which follows the monitor it is on.
+                            slot.view.set_scale(window.scale_factor());
+                            if slot.measure_again() {
+                                window.request_animation_frame();
+                            }
                             if opening || has_under || letting_go {
                                 window.request_animation_frame();
                             }

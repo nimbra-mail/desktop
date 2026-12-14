@@ -119,8 +119,9 @@ pub struct HtmlView {
     view: std::mem::ManuallyDrop<WebView>,
     /// GPUI's window, which the view sits in.
     parent: c_ulong,
-    /// GPUI's scale (X11 pixels per point), read when the view is made.
-    scale: f32,
+    /// GPUI's scale (X11 pixels per point): its window's, which follows the monitor the
+    /// window is on (`set_scale`).
+    scale: Cell<f32>,
     /// Documents handed over that have not started loading (see `navigation`).
     loads: Rc<Cell<u32>>,
     /// The account of the mail shown, for the `mailto:` links in it.
@@ -245,7 +246,7 @@ impl HtmlView {
         Some(Self {
             view: std::mem::ManuallyDrop::new(view),
             parent: parent.id(),
-            scale,
+            scale: Cell::new(scale),
             loads,
             account,
             keyboard,
@@ -379,7 +380,7 @@ impl HtmlView {
     /// less `hole`; all of it with `seen` `None`.
     fn apply(&self, frame: Bounds, seen: Option<Bounds>, hole: Option<Bounds>) {
         self.frame.set(frame);
-        let scale = if self.scale > 0. { self.scale } else { 1. };
+        let scale = self.scale();
         let px = |v: f32| (v * scale).round() as i32;
         let (left, top) = (px(frame.0), px(frame.1));
         let at = (
@@ -436,7 +437,7 @@ impl HtmlView {
             // not at all.
             gtk_loop::move_unsent(&self.view.webview(), at.0, at.1);
         }
-        let scale = if self.scale > 0. { self.scale } else { 1. };
+        let scale = self.scale();
         let px = |v: f32| (v * scale).round() as i32;
         shape::set(
             &self.view.webview(),
@@ -501,8 +502,31 @@ impl HtmlView {
         let _wake = Waker;
         if self.zoom.replace(zoom) != zoom {
             let webkit = self.view.webview();
-            webkit.set_zoom_level(zoom_for_scales(zoom, self.scale, webkit.scale_factor()));
+            webkit.set_zoom_level(zoom_for_scales(zoom, self.scale(), webkit.scale_factor()));
         }
+    }
+
+    /// GPUI's scale for the view's window, which changes as the window moves to a monitor
+    /// with another: the page is zoomed and the view placed again for it.
+    pub fn set_scale(&self, scale: f32) {
+        if scale <= 0. || self.scale.replace(scale) == scale {
+            return;
+        }
+        let _wake = Waker;
+        let webkit = self.view.webview();
+        webkit.set_zoom_level(zoom_for_scales(
+            self.zoom.get(),
+            scale,
+            webkit.scale_factor(),
+        ));
+        if let Some((full, clip)) = self.last.get() {
+            self.place(full, clip);
+        }
+    }
+
+    fn scale(&self) -> f32 {
+        let scale = self.scale.get();
+        if scale > 0. { scale } else { 1. }
     }
 
     /// Gives the keyboard back to the app's own view. A click in the email gives it to

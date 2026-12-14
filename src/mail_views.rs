@@ -247,6 +247,8 @@ pub struct Slot {
     held: Cell<bool>,
     /// How many frames in a row its picture has been drawn in its place (`stand_in`).
     standing: Cell<u32>,
+    /// When to ask for its height once more after its width changed (`measure_again`).
+    again: Cell<Option<std::time::Instant>>,
     /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
     /// is told to drop it (`MailViews::sync`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
@@ -367,6 +369,23 @@ impl Slot {
         frames > SHOWN_AFTER
     }
 
+    /// Asks for its height once more a moment after its width changed (`place`), and says
+    /// whether that is still to come, for the frame to be asked for. The view takes its new
+    /// width a little after it is placed (on Linux, GTK lays it out later), so the height
+    /// asked for at once can be the old width's: a window moved to a monitor with another
+    /// scale, its width changing twice, cut the email's last line off.
+    pub fn measure_again(&self) -> bool {
+        match self.again.get() {
+            Some(at) if std::time::Instant::now() >= at => {
+                self.again.set(None);
+                self.measure();
+                false
+            }
+            Some(_) => true,
+            None => false,
+        }
+    }
+
     /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
     pub fn letting_go(&self) -> bool {
         !self.dropped.borrow().is_empty()
@@ -433,6 +452,8 @@ impl Slot {
         self.column.set(full.2);
         if (self.width.replace(full.2) - full.2).abs() > 0.5 {
             self.measure();
+            self.again
+                .set(Some(std::time::Instant::now() + MEASURE_AGAIN_AFTER));
         }
         // Laid out at another width than last time's picture of it.
         let other_width = self
@@ -472,6 +493,10 @@ impl Slot {
         });
     }
 }
+
+/// How long after an email's width changed its height is asked for once more
+/// (`Slot::measure_again`).
+const MEASURE_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
 /// instant. Each is a page of its own in the emails' web process (on a Mac, some 16 MB
@@ -706,6 +731,7 @@ impl MailViews {
                         first_under: Cell::new(None),
                         held: Cell::new(false),
                         standing: Cell::new(0),
+                        again: Cell::new(None),
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),

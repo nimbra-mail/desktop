@@ -312,7 +312,7 @@ mod platform {
         #[cfg(target_os = "linux")]
         parent: std::ffi::c_ulong,
         #[cfg(target_os = "linux")]
-        scale: f32,
+        scale: std::cell::Cell<f32>,
         /// Its size as last set, in X11 pixels.
         #[cfg(target_os = "linux")]
         size: std::cell::Cell<(i32, i32)>,
@@ -467,7 +467,7 @@ mod platform {
                 #[cfg(target_os = "linux")]
                 parent: parent.id(),
                 #[cfg(target_os = "linux")]
-                scale: window.scale_factor(),
+                scale: std::cell::Cell::new(window.scale_factor()),
                 #[cfg(target_os = "linux")]
                 size: std::cell::Cell::new((1, 1)),
                 #[cfg(target_os = "linux")]
@@ -585,6 +585,26 @@ mod platform {
             crate::gtk_loop::focus_window(self.parent, &wry::WebViewExtUnix::webview(&*self.view));
         }
 
+        /// GPUI's scale for the editor's window, which changes as the window moves to a
+        /// monitor with another: the page is zoomed for it, and the next `set_bounds` places
+        /// the view in the new scale's pixels.
+        pub fn set_scale(&self, scale: f32) {
+            #[cfg(target_os = "linux")]
+            if scale > 0. && self.scale.replace(scale) != scale {
+                use gtk::prelude::WidgetExt as _;
+                use webkit2gtk::WebViewExt as _;
+                let _wake = Waker;
+                let webkit = wry::WebViewExtUnix::webview(&*self.view);
+                webkit.set_zoom_level(crate::gtk_loop::zoom_for_scales(
+                    1.,
+                    scale,
+                    webkit.scale_factor(),
+                ));
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = scale;
+        }
+
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
             let _wake = Waker;
             #[cfg(not(target_os = "linux"))]
@@ -595,7 +615,8 @@ mod platform {
             // In X11 pixels: GTK's own scale may not be GPUI's.
             #[cfg(target_os = "linux")]
             {
-                let px = |v: f32| (v * self.scale).round() as i32;
+                let scale = self.scale.get();
+                let px = |v: f32| (v * scale).round() as i32;
                 let size = (px(width).max(1), px(height).max(1));
                 self.size.set(size);
                 let at = (px(x), px(y), size.0, size.1);
@@ -628,7 +649,7 @@ mod platform {
             let Some(at) = self.placed.get() else {
                 return;
             };
-            let scale = self.scale;
+            let scale = self.scale.get();
             let px = |v: f32| (v * scale).round() as i32;
             let notches: Vec<_> = self
                 .notches
@@ -812,7 +833,8 @@ mod platform {
             #[cfg(target_os = "linux")]
             {
                 let (width, height) = self.size.get();
-                (width as f32 / self.scale, height as f32 / self.scale)
+                let scale = self.scale.get();
+                (width as f32 / scale, height as f32 / scale)
             }
             #[cfg(not(target_os = "linux"))]
             (0., 0.)
@@ -888,6 +910,7 @@ mod platform {
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
         pub fn blur(&self) {}
+        pub fn set_scale(&self, _: f32) {}
         pub fn set_bounds(&self, _: f32, _: f32, _: f32, _: f32) {}
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
         pub fn set_visible(&self, _: bool) {}

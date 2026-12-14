@@ -6103,8 +6103,9 @@ impl SettingsWindow {
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
-                            move |bounds, _, _| {
+                            move |bounds, window, _| {
                                 if let Some(editor) = &editor {
+                                    editor.set_scale(window.scale_factor());
                                     // Inset past the frame's rounded corners (radius 10:
                                     // its arc is 3 in at the diagonal), so the square
                                     // native view never covers them; the frame's own
