@@ -2204,6 +2204,26 @@ impl SettingsWindow {
                 |this, i, cx| this.pick_save_to(i, cx),
             ),
         );
+        // Nimbra in the tray (the menu bar on a Mac): its own preference (`tray`), saved at
+        // once, and the icon comes or goes with it.
+        let kept = crate::tray::kept_in_tray();
+        let tray_detail = if crate::tray::available() {
+            t!("settings-tray-detail")
+        } else {
+            t!("settings-tray-none")
+        };
+        let tray_row = row(
+            t,
+            &t!("settings-tray"),
+            &tray_detail,
+            switch(t, kept)
+                .id("tray")
+                .stop(self.stops.get("tray", cx).round(10.5), t)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::tray::set_kept_in_tray(!kept);
+                    cx.notify();
+                })),
+        );
         let update_row = self.toggle(
             t,
             "auto-update",
@@ -2213,9 +2233,9 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login is the Mac's (macOS 13 and later) and Linux's for now. Updating
-        // is everywhere; on Linux only the .deb's Nimbra has a package source to update from.
-        let mut rows = vec![every_row, save_row];
+        // Opening at login needs macOS 13 on a Mac. Updating is everywhere; on Linux only the
+        // .deb's Nimbra has a package source to update from.
+        let mut rows = vec![tray_row, every_row, save_row];
         if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
         }

@@ -1566,6 +1566,23 @@ pub struct Nimbra {
 }
 
 impl Nimbra {
+    /// Lets go of what lives in the main window before it closes to the tray (Linux, where
+    /// a window cannot be hidden, `tray`): a menu, a docked composer (saved to Drafts, as
+    /// its close button does) and the web views. They are made again when the window is
+    /// opened again around this app; the mail, the accounts and their checks go on.
+    pub(crate) fn leave_window(&mut self, cx: &mut Context<Self>) {
+        self.close_menu_window(cx);
+        if self.compose.is_some() {
+            self.close_compose(cx);
+        }
+        self.mail_views.clear();
+        self.editor = None;
+        self.editor_ready = false;
+        self.editor_shown = None;
+    }
+}
+
+impl Nimbra {
     pub fn new(cx: &mut Context<Self>) -> Self {
         // NIMBRA_SCREEN=palette|zero and NIMBRA_THEME=light open the sample data in a given
         // state, which is handy for screenshots. NIMBRA_DEMO=1 forces the sample data.
@@ -4694,7 +4711,20 @@ impl Nimbra {
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))
-            .on_action(|_: &HideWindow, window, _| crate::blur::set_visible(window, false))
+            // ⌘W hides the window on a Mac; elsewhere it goes to the tray, when there is one
+            // to bring it back from.
+            .on_action(|_: &HideWindow, window, cx: &mut App| {
+                if cfg!(target_os = "macos") {
+                    crate::blur::set_visible(window, false);
+                } else if crate::tray::keeps(cx) {
+                    let handle = window.window_handle();
+                    cx.defer(move |cx| {
+                        handle
+                            .update(cx, |_, window, cx| crate::tray::put_away(window, cx))
+                            .ok();
+                    });
+                }
+            })
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(|_: &Quit, _, cx: &mut App| cx.quit())
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Nimbra stays in the tray, and opens at login on every system.** Closing the window now leaves Nimbra running in the tray on Windows and Linux, still checking for mail and notifying you; its icon opens Nimbra, and its menu checks for mail or quits. On a Mac it is an icon in the menu bar. Open Nimbra at login now works on Windows too, and opened at login Nimbra starts in the tray without a window. Turn it off in Settings › General › Keep Nimbra in the tray. Thanks, [ososstar](https://github.com/ososstar), for the idea.
 - **Search with Gmail's search words, on every account.** `from:`, `to:`, `subject:`, `in:`, `is:unread`, `has:attachment`, `before:` and `after:`, "exact phrases", `OR` and `-` to leave a word out now work on every account, and in the mail kept on your computer. The words found are lit in the results, and opening one goes to the message that matched. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Custom theme colors.** Settings › Appearance › Colors has a Custom choice: pick your own background, text, sidebar, accent and other colors for light and dark, starting from any preset, with a live preview and a warning when text would be hard to read. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
