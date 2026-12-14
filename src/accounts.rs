@@ -39,9 +39,16 @@ impl BrowserLogin {
     /// Gmail's exchange stores the token before returning. A switched-away
     /// account keeps it, but a removed one must not regain it: the token is
     /// revoked at Google, as signing out does, then forgotten, off the UI thread.
+    /// Whether the sign-in that finished (`saved`: its token is in the keychain) belongs
+    /// to an account removed meanwhile (`listed`: whether it is listed now), whose token must
+    /// not stay.
+    fn must_revoke(&self, saved: bool, listed: bool) -> bool {
+        saved && self.listed && !listed
+    }
+
     fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
         let listed = app.account_ref(&self.id).is_some();
-        if saved && self.listed && !listed {
+        if self.must_revoke(saved, listed) {
             let removed = self.id.clone();
             std::thread::spawn(move || {
                 gmail::revoke_refresh_token(&removed);
@@ -1716,6 +1723,22 @@ mod tests {
             listed: false,
         };
         assert!(first.current("", 7, false));
+    }
+
+    #[test]
+    fn an_account_removed_while_its_browser_sign_in_ran_loses_its_token() {
+        let login = |listed| BrowserLogin {
+            id: "ab".into(),
+            generation: 7,
+            listed,
+        };
+        assert!(login(true).must_revoke(true, false));
+        // Still there: its token stays, switched away from or not.
+        assert!(!login(true).must_revoke(true, true));
+        // Nothing saved: nothing to take back.
+        assert!(!login(true).must_revoke(false, false));
+        // A new account's first sign-in: not listed before it finished.
+        assert!(!login(false).must_revoke(true, false));
     }
 
     #[test]
