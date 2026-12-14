@@ -1287,7 +1287,8 @@ fn unknown_recipients(
 ) -> Vec<String> {
     lists
         .iter()
-        .flat_map(|list| list.split(','))
+        // Split as sending splits them (`mail::addresses`), or one could hide behind another.
+        .flat_map(|list| list.split([',', ';']))
         .map(bare)
         .filter(|address| !address.is_empty() && !mine.contains(address))
         .filter(|address| !known(address))
@@ -1296,11 +1297,8 @@ fn unknown_recipients(
 
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
 fn bare(person: &str) -> String {
-    person
-        .rsplit_once('<')
-        .map_or(person, |(_, rest)| rest.trim_end_matches('>'))
-        .trim()
-        .to_lowercase()
+    // As sending reads it.
+    mail::address_of(person).to_lowercase()
 }
 
 impl Nimbra {
@@ -1589,6 +1587,23 @@ mod tests {
         );
         assert_eq!(unknown, ["new@example.com", "other@example.com"]);
         assert!(unknown_recipients(["", "", ""], &mine, known).is_empty());
+    }
+
+    #[test]
+    fn an_unknown_recipient_cannot_hide_behind_a_semicolon() {
+        // Sending splits at `;` as well as `,` (`mail::addresses`): so is every one named.
+        let mine = vec!["me@example.com".to_string()];
+        let known = |address: &str| address == "ann@example.com";
+        let unknown = unknown_recipients(
+            [
+                "new@example.net; Ann <ann@example.com>",
+                "",
+                "x@example.org;",
+            ],
+            &mine,
+            known,
+        );
+        assert_eq!(unknown, ["new@example.net", "x@example.org"]);
     }
 
     fn draft(quoted: Option<&str>) -> mail::Draft {
