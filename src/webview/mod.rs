@@ -375,9 +375,11 @@ type Bounds = (f32, f32, f32, f32);
 /// (`reading::emails_moving`).
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = cfg!(target_os = "linux");
 
-#[cfg(target_os = "macos")]
+// Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
+// Mac gets the stand-in.
+#[cfg(all(target_os = "macos", not(test)))]
 mod macos;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 pub use macos::{HtmlView, SNAPSHOT_FORMAT};
 
 #[cfg(target_os = "windows")]
@@ -390,9 +392,15 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(any(
+    all(target_os = "macos", test),
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
+))]
 mod other;
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(any(
+    all(target_os = "macos", test),
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
+))]
 pub use other::{HtmlView, SNAPSHOT_FORMAT};
 
 #[cfg(test)]

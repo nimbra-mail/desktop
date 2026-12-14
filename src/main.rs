@@ -76,6 +76,8 @@ mod update;
 mod usage;
 mod wallpaper;
 mod webkeys;
+// Tests have the stand-in web view on the Mac (`webview`), and leave the real one's helpers unused.
+#[cfg_attr(all(target_os = "macos", test), allow(dead_code))]
 mod webview;
 mod when;
 mod window_frame;

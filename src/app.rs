@@ -121,6 +121,9 @@ mod list;
 use list::*;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
+#[cfg(test)]
+#[path = "app_tests.rs"]
+mod app_tests;
 #[path = "swiping.rs"]
 mod swiping;
 
@@ -1589,7 +1592,13 @@ impl Nimbra {
         // state, which is handy for screenshots. NIMBRA_DEMO=1 forces the sample data.
         let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
         let sample = !screen.is_empty() || std::env::var_os("NIMBRA_DEMO").is_some();
-        let config = if sample { None } else { gmail::Config::load() };
+        // Tests never sign in: `oauth.env` in the home folder must not take them out of the
+        // sample.
+        let config = if sample || cfg!(test) {
+            None
+        } else {
+            gmail::Config::load()
+        };
         // Sample copies show both sign-in buttons, as a release build does: Microsoft's own
         // setting when it is there, otherwise a placeholder (signing in with it fails).
         let microsoft = crate::microsoft::Config::load().or_else(|| {
