@@ -446,6 +446,14 @@ impl Render for MessageWindow {
         let cover = reply_rect
             .filter(|_| compose.is_some())
             .map(crate::mail_views::Cover::Hole);
+        // The menu this window draws (`menus::NOTICES_IN_WINDOW`), cut out of its emails.
+        let notches = self
+            .owner
+            .read(cx)
+            .inline_menu_in(window.window_handle())
+            .into_iter()
+            .collect();
+        self.mail_views.set_notches(notches);
         if !self.mail_views.sync(
             wanted,
             look,
@@ -850,6 +858,11 @@ impl Render for MessageWindow {
             // Floating over the conversation, or docked under it (`hosted_compose`).
             .child(body)
             .children(compose)
+            // A menu opened here, drawn here (`menus::NOTICES_IN_WINDOW`).
+            .children(
+                self.owner
+                    .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
+            )
             .children(
                 self.owner
                     .read(cx)
