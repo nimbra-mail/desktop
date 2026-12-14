@@ -251,6 +251,8 @@ jobs:
           # The deploy key, and GitHub's own host key, pinned (docs.github.com: GitHub's SSH key
           # fingerprints), so the push goes nowhere else.
           install -d -m 700 ~/.ssh
+          # Gone when the step ends, however it ends.
+          trap 'rm -f ~/.ssh/homebrew-tap' EXIT
           ( umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/homebrew-tap )
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/homebrew-tap -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
@@ -273,5 +275,4 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -am "chore: nimbra $version"
           git -C tap push --quiet origin HEAD
-          rm -f ~/.ssh/homebrew-tap
           echo "brew install --cask nimbra-mail/tap/nimbra now installs $version"
