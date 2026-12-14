@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Nimbra no longer closes when it shows some emails.** An email whose markup put a curly quote right before the end of a tag, as some senders write them, closed Nimbra 0.1.63 as soon as it was shown, and again at every launch while that conversation was selected. It now opens as any other.
+
 ## [0.1.63] - 2026-12-14
 
 ### New

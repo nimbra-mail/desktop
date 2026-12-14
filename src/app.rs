@@ -1570,6 +1570,7 @@ impl Nimbra {
     /// a window cannot be hidden, `tray`): a menu, a docked composer (saved to Drafts, as
     /// its close button does) and the web views. They are made again when the window is
     /// opened again around this app; the mail, the accounts and their checks go on.
+    #[cfg(target_os = "linux")]
     pub(crate) fn leave_window(&mut self, cx: &mut Context<Self>) {
         self.close_menu_window(cx);
         if self.compose.is_some() {
