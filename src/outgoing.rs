@@ -155,18 +155,25 @@ impl Nimbra {
         _cx: &mut Context<Self>,
     ) -> Option<futures::channel::oneshot::Receiver<anyhow::Result<bool>>> {
         let shown = account == self.account_id;
-        if let (true, true, Some(read_since)) = (shown, away, self.outbox_pending.as_mut()) {
-            // The queue being read is from before these were taken out: so is what it
-            // finds. Taken out of that when it comes (`outbox_read`).
-            *read_since += changes;
-        } else if shown && (self.store.is_some() || store.is_none()) {
-            if changes > 0 {
-                self.outbox
-                    .changes
-                    .drain(..changes.min(self.outbox.changes.len()));
-                self.save_outbox();
+        let reading = self.outbox_pending.is_some();
+        match take_out(shown, away, reading, self.store.is_some(), store.is_some()) {
+            TakeOut::Read => {
+                // The queue being read is from before these were taken out: so is what it
+                // finds. Taken out of that when it comes (`outbox_read`).
+                if let Some(read_since) = self.outbox_pending.as_mut() {
+                    *read_since += changes;
+                }
             }
-            return None;
+            TakeOut::Memory => {
+                if changes > 0 {
+                    self.outbox
+                        .changes
+                        .drain(..changes.min(self.outbox.changes.len()));
+                    self.save_outbox();
+                }
+                return None;
+            }
+            TakeOut::Store => {}
         }
         let store = store?;
         Some(store.update_soon("outbox", move |outbox: &mut Outbox| {
@@ -1221,6 +1228,31 @@ fn not_sent(signed_out: bool, offline: bool, unsure: bool, shown: bool, room: bo
     }
 }
 
+/// Where the changes a catch-up got through are taken out of (`drop_caught_up`).
+#[derive(Debug, PartialEq)]
+enum TakeOut {
+    /// Counted off the shown account's queue being read from its store (`outbox_read`),
+    /// and taken out of the store given, if any.
+    Read,
+    /// Out of the shown account's queue in memory, which is then saved.
+    Memory,
+    /// Out of the store given, if any.
+    Store,
+}
+
+/// `shown`: the catch-up's account is on screen now; `away`: the catch-up took the changes
+/// from a store, not from the queue in memory; `reading`: the shown queue is still being
+/// read; `shown_store`: the shown account's store is open; `store`: one was given.
+fn take_out(shown: bool, away: bool, reading: bool, shown_store: bool, store: bool) -> TakeOut {
+    if shown && away && reading {
+        TakeOut::Read
+    } else if shown && (shown_store || !store) {
+        TakeOut::Memory
+    } else {
+        TakeOut::Store
+    }
+}
+
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
 fn bare(person: &str) -> String {
     person
@@ -1474,6 +1506,31 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    #[test]
+    fn changes_caught_up_away_while_the_queue_is_read_are_counted_off_it() {
+        // The queue being read is from before they were taken out of the store.
+        assert_eq!(take_out(true, true, true, false, true), TakeOut::Read);
+        assert_eq!(take_out(true, true, true, true, false), TakeOut::Read);
+    }
+
+    #[test]
+    fn the_shown_accounts_changes_come_out_of_its_queue_in_memory() {
+        assert_eq!(take_out(true, false, false, true, true), TakeOut::Memory);
+        assert_eq!(take_out(true, true, false, true, true), TakeOut::Memory);
+        // Read already, or still being read, but caught up from memory.
+        assert_eq!(take_out(true, false, true, true, true), TakeOut::Memory);
+        // No store at all: memory is all there is.
+        assert_eq!(take_out(true, false, false, false, false), TakeOut::Memory);
+    }
+
+    #[test]
+    fn another_accounts_changes_come_out_of_its_store() {
+        assert_eq!(take_out(false, true, false, true, true), TakeOut::Store);
+        assert_eq!(take_out(false, false, true, true, true), TakeOut::Store);
+        // Shown now, but its store is still opening: the one the catch-up used.
+        assert_eq!(take_out(true, false, false, false, true), TakeOut::Store);
     }
 
     #[test]
