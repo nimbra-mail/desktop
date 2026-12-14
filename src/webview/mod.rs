@@ -99,7 +99,8 @@ pub fn document(body: &str, images: bool) -> String {
 }
 
 /// `document`, with `head` (the platform's own, made by the app) after the defaults and
-/// before the mail.
+/// before the mail. Web addresses the mail writes out as text are links, as in the reader
+/// (`rich::link_bare_urls`).
 fn document_with(body: &str, images: bool, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
@@ -110,7 +111,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <style>{}</style><style>{DEFAULTS}</style>{head}{}",
         geist(),
-        without_links(body)
+        without_links(&nimbra_core::rich::link_bare_urls(body))
     )
 }
 
@@ -513,6 +514,14 @@ mod tests {
             document("<p>hi</p>", false),
             document_with("<p>hi</p>", false, "")
         );
+    }
+
+    #[test]
+    fn web_addresses_written_as_text_are_links() {
+        let page = document("<p>Get it at https://wormhole.app/x.</p>", false);
+        assert!(page.contains(
+            "<p>Get it at <a href=\"https://wormhole.app/x\">https://wormhole.app/x</a>.</p>"
+        ));
     }
 
     #[test]

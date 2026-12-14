@@ -15,6 +15,7 @@
 - **New mail notifications show sooner.** Nimbra no longer downloads each new conversation in full before telling you about it: the notification and the inbox row come from the summary it already has, and the conversation is downloaded as any other is, by the usual prefetch or when you open it. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Fixed
+- **Web addresses written as text in an email are links.** An address such as https://wormhole.app typed into an email, rather than linked by its sender, could only be copied. It now opens in your browser with a click, in the reader and in the email's own formatting, as in Gmail.
 - **Emails you opened before the last update show in their own formatting, with every picture.** Messages Nimbra had already downloaded when the limits for large emails were raised stayed as they were: shown as text only, or with some embedded pictures missing. They are downloaded again once, the next time you open them.
 - **Nimbra stays out of the way of games on Windows.** While another app is in front in full screen, presenting, or with Do not disturb on, Nimbra's notices such as "Update ready" no longer open over it, even for a moment. The update still waits in Settings and the sidebar. Thanks, [jab098](https://github.com/jab098), for the report.
 - **Menus open in the window you click them in on Linux.** The ⋯, Labels, Move to and other menus opened from a conversation's own window now open there, under their button, instead of over the main window.
