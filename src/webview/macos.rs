@@ -414,10 +414,10 @@ impl HtmlView {
         }
     }
 
-    /// Sizes the email up or down with the mail text size (1 is as the sender made it).
     /// GPUI's scale for the view's window: only Linux places views in pixels itself.
     pub fn set_scale(&self, _scale: f32) {}
 
+    /// Sizes the email up or down with the mail text size (1 is as the sender made it).
     pub fn set_zoom(&self, zoom: f32) {
         if self.zoom.replace(zoom) != zoom {
             // Unsupported before macOS 11; the email then shows at its own size.
