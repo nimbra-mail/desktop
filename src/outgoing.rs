@@ -1043,13 +1043,9 @@ impl Nimbra {
             return;
         };
         let now = chrono::Utc::now().timestamp_millis();
-        let due: Vec<Scheduled> = self
-            .scheduled
-            .iter()
-            .filter(|s| s.at_ms <= now && !self.sending_scheduled.contains(&s.draft_id))
-            .filter(|s| !self.editing_draft(&s.draft_id))
-            .cloned()
-            .collect();
+        let due = due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
+            self.editing_draft(id)
+        });
         for item in due {
             // Sent from the draft's own account.
             let Some(client) = self.client_for(item.account.as_deref()) else {
@@ -1251,6 +1247,22 @@ fn take_out(shown: bool, away: bool, reading: bool, shown_store: bool, store: bo
     } else {
         TakeOut::Store
     }
+}
+
+/// The scheduled messages to send at `now` (`send_due`): due, not on their way already, and
+/// not being edited (`editing`): one is sent once its edits are saved.
+fn due_now(
+    scheduled: &[Scheduled],
+    now: i64,
+    sending: &HashSet<String>,
+    editing: impl Fn(&str) -> bool,
+) -> Vec<Scheduled> {
+    scheduled
+        .iter()
+        .filter(|s| s.at_ms <= now && !sending.contains(&s.draft_id))
+        .filter(|s| !editing(&s.draft_id))
+        .cloned()
+        .collect()
 }
 
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
@@ -1506,6 +1518,43 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {
+        Scheduled {
+            draft_id: draft_id.into(),
+            at_ms,
+            subject: format!("About {draft_id}"),
+            account: None,
+        }
+    }
+
+    fn ids(due: &[Scheduled]) -> Vec<&str> {
+        due.iter().map(|s| s.draft_id.as_str()).collect()
+    }
+
+    #[test]
+    fn scheduled_mail_goes_once_it_is_due() {
+        let list = [
+            scheduled("early", 900),
+            scheduled("now", 1000),
+            scheduled("later", 1001),
+        ];
+        let due = due_now(&list, 1000, &HashSet::new(), |_| false);
+        assert_eq!(ids(&due), ["early", "now"]);
+        assert!(due_now(&list, 899, &HashSet::new(), |_| false).is_empty());
+    }
+
+    #[test]
+    fn scheduled_mail_on_its_way_or_being_edited_is_not_sent_again() {
+        let list = [
+            scheduled("going", 1),
+            scheduled("edited", 1),
+            scheduled("due", 1),
+        ];
+        let sending = HashSet::from(["going".to_string()]);
+        let due = due_now(&list, 1000, &sending, |id| id == "edited");
+        assert_eq!(ids(&due), ["due"]);
     }
 
     #[test]
