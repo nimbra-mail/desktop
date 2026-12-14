@@ -4,6 +4,10 @@
 
 ### Fixed
 - **Delete Forever leaves alone what it can't delete.** In All inboxes, conversations of an account that wasn't connected went from the list and from this computer as if deleted, though they stayed on the server and came back with the next check. They now stay where they are, and only what is deleted goes. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Security fixes from two libraries Nimbra uses.** Nimbra now uses the fixed versions of the library that reads what assistants send it and of the one that checks that an update for Windows or Linux is really Nimbra's, both of which had published security flaws. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Notifications on Linux work when Nimbra starts before the desktop is ready.** If Nimbra opened at login before the notification service, notifications stayed off until it was restarted. It now looks again the next time it has something to show. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Turning off Nimbra's notifications in Windows also silences its sound.** Nimbra checks the setting each time new mail arrives, so turning notifications off while it is open stops the chime at once. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Notification problems on macOS are easier to find.** The test notification waits for your answer to the permission prompt and is sent once, and a notification macOS refuses leaves its error code in the log. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ## [0.1.62] - 2026-12-13
 
@@ -23,7 +27,6 @@
 - **Swipe actions are checked with every build.** Which buttons a swiped conversation shows, and that a full swipe in Trash never deletes forever, are now covered by tests. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ### Fixed
-- **Security fixes from two libraries Nimbra uses.** Nimbra now uses the fixed versions of the library that reads what assistants send it and of the one that checks that an update for Windows or Linux is really Nimbra's, both of which had published security flaws. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Attachments saved for assistants no longer stay on your computer.** A large attachment an assistant asked for was decrypted and saved for it to open, and never removed. These copies now go with Quick Look's, removed when Nimbra next starts and when the account signs out, and copies left by earlier versions are removed too. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Assistants work on Windows.** An assistant connected through `nimbra-mcp.exe` waited for an answer that never came: the helper's pipe ran one read or write at a time, so its wait for Nimbra's answer held back the question. Thanks, [pincetgore](https://github.com/pincetgore).
 - **An account removed while its sign-in page is open stays removed.** Removing your only account while Google's or Microsoft's page waited in the browser, then finishing there, brought the account back. Nimbra now ignores a sign-in that finishes after its account is gone, and a Google one is ended at Google and forgotten, as removing the account does. Thanks, [Tsopic](https://github.com/Tsopic).
