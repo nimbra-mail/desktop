@@ -1311,9 +1311,14 @@ pub struct Nimbra {
         HashMap<gpui::AnyWindowHandle, (gpui::Bounds<gpui::Pixels>, Option<gpui::DisplayId>)>,
     /// The toolbar menu's own window, while it is open.
     menu_window: Option<gpui::WindowHandle<MenuPopup>>,
-    /// The menu drawn in the main window on Linux, and where (design points), in place of
-    /// `menu_window` (`menus::NOTICES_IN_WINDOW`).
-    menu_inline: Option<(gpui::Entity<MenuPopup>, menus::Bounds4)>,
+    /// The menu drawn in the window that opened it on Linux (the main one or a message
+    /// window), where (design points), and that window, in place of `menu_window`
+    /// (`menus::NOTICES_IN_WINDOW`).
+    menu_inline: Option<(
+        gpui::Entity<MenuPopup>,
+        menus::Bounds4,
+        gpui::AnyWindowHandle,
+    )>,
     /// Where the keyboard goes back to when that menu goes (its search took it).
     menu_focus_back: Option<FocusHandle>,
     /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
@@ -4905,7 +4910,7 @@ impl Nimbra {
             // On Linux the notices at the bottom are drawn here, over everything else
             // (`menus::NOTICES_IN_WINDOW`).
             .children(self.inline_notice_views(viewport))
-            .children(self.inline_menu_view(cx))
+            .children(self.inline_menu_view(window.window_handle(), cx))
     }
 }
 

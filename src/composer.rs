@@ -4816,14 +4816,14 @@ impl Nimbra {
                     .filter(|_| composer.grab.is_some());
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
-                let notches: Vec<_> = if self.desk_at.is_none() {
-                    self.notches(viewport)
-                        .into_iter()
-                        .map(|(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                // On a message window's desk, the menu drawn in that window.
+                let notches: Vec<_> = match self.desk_at {
+                    None => self.notches(viewport),
+                    Some(desk) => self.inline_menu_in(desk).into_iter().collect(),
+                }
+                .into_iter()
+                .map(|(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
+                .collect();
                 let tool = |id: usize,
                             name: &'static str,
                             label: &'static str,
