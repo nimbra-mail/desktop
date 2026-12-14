@@ -243,6 +243,8 @@ pub struct Slot {
     first_under: Cell<Option<std::time::Instant>>,
     /// Its view is clear, last time's picture showing in its place (`hold_view`).
     held: Cell<bool>,
+    /// How many frames in a row its picture has been drawn in its place (`stand_in`).
+    standing: Cell<u32>,
     /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
     /// is told to drop it (`MailViews::sync`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
@@ -344,6 +346,20 @@ impl Slot {
             self.view.set_opaque(!hold);
         }
         hold
+    }
+
+    /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
+    /// whether its view is to step aside. Not in the first: the view leaves the screen at
+    /// once, while the frame with the picture shows a frame later, and between them the
+    /// email was blank. In that first frame the view stays, where the picture will be.
+    pub fn stand_in(&self, drawing: bool) -> bool {
+        let frames = if drawing {
+            self.standing.get().saturating_add(1)
+        } else {
+            0
+        };
+        self.standing.set(frames);
+        frames > 1
     }
 
     /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
@@ -684,6 +700,7 @@ impl MailViews {
                         first_look: std::cell::RefCell::new(None),
                         first_under: Cell::new(None),
                         held: Cell::new(false),
+                        standing: Cell::new(0),
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),

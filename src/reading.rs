@@ -5801,7 +5801,13 @@ pub(super) fn email_frame(
                             if opening || has_under || letting_go {
                                 window.request_animation_frame();
                             }
-                            if stand_in {
+                            // Its picture is drawn from this frame; the view steps aside
+                            // from the next (`Slot::stand_in`), which is asked for.
+                            let aside = slot.stand_in(stand_in);
+                            if stand_in && !aside {
+                                window.request_animation_frame();
+                            }
+                            if aside {
                                 // Out of sight while its picture stands in for it.
                                 let none = (
                                     f32::from(bounds.origin.x),

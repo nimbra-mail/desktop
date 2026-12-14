@@ -411,6 +411,14 @@ impl HtmlView {
             return;
         }
         let was = before.map(|(at, ..)| at);
+        // The move and the shape go to X in one batch (`shape::set` sends them): sent apart,
+        // with the server waiting on the move, XWayland could show a frame of the view
+        // moved with the shape of where it had been, the email over a docked reply or the
+        // toolbar as the conversation scrolled.
+        gtk_loop::ignoring_x_errors(|| self.reshape(at, was, seen, hole, &notches));
+    }
+
+    fn reshape(&self, at: Px, was: Option<Px>, seen: Option<Px>, hole: Option<Px>, notches: &[Px]) {
         if was != Some(at) {
             let size = |at: Px| (at.2 - at.0, at.3 - at.1);
             // GTK is told only of a new size: its move comes at its next layout, a round of
@@ -426,14 +434,16 @@ impl HtmlView {
             // GTK sat the view where it was with the shape of where it was going, the email
             // showing over the subject and the toolbar's row as a conversation scrolled, or
             // not at all.
-            gtk_loop::move_now(&self.view.webview(), at.0, at.1);
+            gtk_loop::move_unsent(&self.view.webview(), at.0, at.1);
         }
+        let scale = if self.scale > 0. { self.scale } else { 1. };
+        let px = |v: f32| (v * scale).round() as i32;
         shape::set(
             &self.view.webview(),
             seen,
             hole,
             px(HOLE_RADIUS),
-            &notches,
+            notches,
             px(NOTCH_RADIUS),
             at.2 - at.0,
             at.3 - at.1,

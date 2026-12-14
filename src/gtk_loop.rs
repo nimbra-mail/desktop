@@ -379,6 +379,19 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
 /// drawn what is around the view in its new place. Dragged, the composer's body trailed
 /// behind its card.
 pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
+    ignoring_x_errors(|| {
+        move_unsent(webview, x, y);
+        with_xlib(|xlib, display| {
+            // SAFETY: GDK's display, alive while GTK is.
+            unsafe { (xlib.XFlush)(display) };
+        })
+    });
+}
+
+/// The same move, only queued: it goes to X with what is sent next, in the same batch, so
+/// that X never shows the window moved without the shape that goes with its new place
+/// (`HtmlView::apply`). Inside `ignoring_x_errors`.
+pub fn move_unsent(webview: &webkit2gtk::WebView, x: i32, y: i32) {
     use gtk::prelude::*;
     let Some(xid) = webview
         .toplevel()
@@ -388,14 +401,9 @@ pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
     else {
         return;
     };
-    ignoring_x_errors(|| {
-        with_xlib(|xlib, display| {
-            // SAFETY: GDK's display and a window of it, alive while GTK is.
-            unsafe {
-                (xlib.XMoveWindow)(display, xid, x, y);
-                (xlib.XFlush)(display);
-            }
-        })
+    with_xlib(|xlib, display| {
+        // SAFETY: GDK's display and a window of it, alive while GTK is.
+        unsafe { (xlib.XMoveWindow)(display, xid, x, y) };
     });
 }
 

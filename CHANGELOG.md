@@ -25,6 +25,7 @@
 - **Resizing a reply or new message is smooth on Linux.** While you dragged the composer's edge, the text you write in trailed the card and showed black stripes. A picture of it now stands in until you let go, as it already did when moving the card.
 - **A message's sender and recipients no longer flicker with the same conversation open in two windows.** With a conversation open in the main window and in a window of its own, the line under the sender's name switched between its full and its shortened form as either window was drawn. Each window now keeps its own.
 - **Dialogs fit a narrow window or composer.** When there isn't room for all their buttons in a row, as in Save this draft? in a narrow reply, the buttons now wrap to a line of their own instead of running past the edge.
+- **No more blank or misplaced emails as a conversation scrolls on Linux.** As a scroll began, an email could go blank for a frame, or show for a moment over a docked reply. The email now stays in view until its picture has taken its place, and it is moved and cut to the conversation in one step.
 
 ## [0.1.62] - 2026-12-13
 
