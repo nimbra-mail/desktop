@@ -4840,9 +4840,6 @@ impl Nimbra {
                 .when(self.sidebar_grab.is_some(), |d| {
                     d.child(self.sidebar_drag(cx))
                 })
-                // A press on a row, with Swipe with the mouse on, followed anywhere in the
-                // window (`swiping.rs`).
-                .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
                 // Deferred: painted after the panes, which would cover its right half.
                 .child(gpui::deferred(
                     div()
@@ -4882,6 +4879,9 @@ impl Nimbra {
                     cx,
                 ))
             })
+            // A press on a row, with Swipe with the mouse on, followed anywhere in the
+            // window (`swiping.rs`). Whether or not the sidebar is on screen.
+            .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(
                 self.compose.is_some() && !composing_elsewhere && !self.compose_docked(),

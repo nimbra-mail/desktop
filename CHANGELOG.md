@@ -15,6 +15,8 @@
 - **Notifications on Linux work when Nimbra starts before the desktop is ready.** If Nimbra opened at login before the notification service, notifications stayed off until it was restarted. It now looks again the next time it has something to show. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Turning off Nimbra's notifications in Windows also silences its sound.** Nimbra checks the setting each time new mail arrives, so turning notifications off while it is open stops the chime at once. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Notification problems on macOS are easier to find.** The test notification waits for your answer to the permission prompt and is sent once, and a notification macOS refuses leaves its error code in the log. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Swipe with the mouse works with the sidebar hidden.** With **Swipe with the mouse** on, pressing a conversation and moving sideways did nothing while the sidebar was hidden: the swipe only followed the pointer while the sidebar was on screen.
+- **The Settings window no longer brings in the hidden sidebar.** Moving the pointer across the left edge of Settings slid the main window's hidden sidebar in, as if it were the main window's edge. Only the main window's own left edge brings it in now.
 
 ## [0.1.62] - 2026-12-13
 
