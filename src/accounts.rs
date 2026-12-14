@@ -1495,10 +1495,7 @@ impl Nimbra {
             return;
         };
         // As signing out: a message on its way waits to finish first.
-        let on_its_way = self.sends.iter().any(|job| {
-            job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
-        });
-        if on_its_way {
+        if still_sending(&self.sends, &self.queue, &account) {
             self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
@@ -1549,12 +1546,8 @@ impl Nimbra {
     /// theme) stay.
     pub(super) fn sign_out(&mut self, cx: &mut Context<Self>) {
         let account = self.account_id.clone();
-        // Signing out deletes what is kept of it.
-        // (Not what waits for a connection: that would hold signing out up for as long.)
-        let on_its_way = self.sends.iter().any(|job| {
-            job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
-        });
-        if on_its_way {
+        // Signing out deletes what is kept of it: a message on its way finishes first.
+        if still_sending(&self.sends, &self.queue, &account) {
             self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
@@ -1629,6 +1622,15 @@ impl Nimbra {
             .downcast_ref::<mail::SignedOut>()
             .is_some_and(|e| e.account.is_empty() || e.account == self.account_id)
     }
+}
+
+/// Whether a message from `account` is on its way to its server: being sent, not waiting in
+/// the queue for the connection. Signing out or removing it waits for that; what only waits
+/// would hold it up for as long as the connection is gone.
+fn still_sending(sends: &[Arc<Job>], queue: &[Arc<Job>], account: &str) -> bool {
+    sends
+        .iter()
+        .any(|job| job.account == account && !queue.iter().any(|waiting| Arc::ptr_eq(waiting, job)))
 }
 
 /// The signed-in accounts to connect besides the one `shown` (`connect_others`): not
@@ -1734,6 +1736,28 @@ mod tests {
             listed: false,
         };
         assert!(first.current("", 7, false));
+    }
+
+    fn job(account: &str) -> Arc<Job> {
+        let client = nimbra_core::testing::Fake::new("me@x.example") as Arc<mail::Client>;
+        let mail = QueuedMail {
+            draft_id: None,
+            outgoing: mail::Outgoing::default(),
+        };
+        Job::new(account.into(), 1, client, None, mail).unwrap()
+    }
+
+    #[test]
+    fn signing_out_waits_for_a_message_on_its_way_but_not_for_one_queued() {
+        let (going, queued, other) = (job("a1"), job("a1"), job("b2"));
+        let sends = [going, queued.clone(), other.clone()];
+        let waiting = std::slice::from_ref(&queued);
+        assert!(still_sending(&sends, waiting, "a1"));
+        // Only waiting for the connection: not on its way.
+        assert!(!still_sending(waiting, waiting, "a1"));
+        // Another account's message holds nothing up.
+        assert!(!still_sending(&[other], &[], "a1"));
+        assert!(!still_sending(&[], &[], "a1"));
     }
 
     fn accounts(ids: &[&str]) -> Vec<AccountRef> {
