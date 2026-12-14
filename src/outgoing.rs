@@ -281,18 +281,7 @@ impl Nimbra {
                                 this.offline = false;
                                 this.stop_retrying();
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
-                                this.tell(if let Some((subject, unsure, saved)) = kept.first() {
-                                    let subject = short(subject, 40);
-                                    let unsure = if *unsure { "yes" } else { "no" };
-                                    let saved = if *saved { "yes" } else { "no" };
-                                    t!("sending-back-online-kept", subject = subject, unsure = unsure, saved = saved).to_string()
-                                } else if sent > 0 {
-                                    t!("sending-back-online-sent", n = sent).to_string()
-                                } else if set_aside > 0 {
-                                    set_aside_notice(set_aside)
-                                } else {
-                                    t!("sending-back-online").to_string()
-                                });
+                                this.tell(back_online_notice(sent, set_aside, &kept));
                                 this.refresh(cx);
                                 cx.notify();
                                 return true;
@@ -1196,6 +1185,29 @@ fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
     }
 }
 
+/// What the notice says once the connection is back and nothing waits (`CaughtUp`): first
+/// a message not sent by itself (`kept`: its subject, whether it may have arrived, whether
+/// Drafts has it), then how many waiting messages went, then changes set aside.
+fn back_online_notice(sent: usize, set_aside: usize, kept: &[(String, bool, bool)]) -> String {
+    let yes = |answer: bool| if answer { "yes" } else { "no" };
+    if let Some((subject, unsure, saved)) = kept.first() {
+        let subject = short(subject, 40);
+        t!(
+            "sending-back-online-kept",
+            subject = subject,
+            unsure = yes(*unsure),
+            saved = yes(*saved)
+        )
+        .to_string()
+    } else if sent > 0 {
+        t!("sending-back-online-sent", n = sent).to_string()
+    } else if set_aside > 0 {
+        set_aside_notice(set_aside)
+    } else {
+        t!("sending-back-online").to_string()
+    }
+}
+
 /// What becomes of a message the server did not take (`send_ended`).
 #[derive(Debug, PartialEq)]
 enum NotSent {
@@ -1529,6 +1541,29 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    #[test]
+    fn back_online_a_message_that_may_have_gone_is_said_first() {
+        let kept = [
+            ("Hi".to_string(), true, false),
+            ("Other".to_string(), false, true),
+        ];
+        assert_eq!(
+            back_online_notice(3, 2, &kept),
+            t!(
+                "sending-back-online-kept",
+                subject = "Hi",
+                unsure = "yes",
+                saved = "no"
+            )
+        );
+        assert_eq!(
+            back_online_notice(3, 2, &[]),
+            t!("sending-back-online-sent", n = 3)
+        );
+        assert_eq!(back_online_notice(0, 2, &[]), set_aside_notice(2));
+        assert_eq!(back_online_notice(0, 0, &[]), t!("sending-back-online"));
     }
 
     #[test]
