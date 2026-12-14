@@ -179,6 +179,9 @@ Tests run the real code; a copy of the logic inside a test proves nothing about 
 cargo test
 ```
 
+`scripts/coverage.sh` shows which lines the tests reach, file by file (`--html` for a page per file; needs
+`cargo install cargo-llvm-cov`).
+
 The IMAP and SMTP code, with its live tests against local Dovecot and Mailpit servers, is in
 [nimbra-core](https://github.com/nimbra-mail/core); run them there when you change it (its `docs/testing.md` has the
 setup).

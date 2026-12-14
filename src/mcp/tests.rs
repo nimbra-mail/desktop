@@ -314,9 +314,23 @@ fn helper() -> std::path::PathBuf {
             if let Some(helper) = find() {
                 return helper;
             }
+            // Into the tests' own target folder (the one above `<profile>/`), not the
+            // default one: `cargo llvm-cov` runs them from `target/llvm-cov-target`.
+            let profile = if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            };
+            let exe = std::env::current_exe().unwrap();
+            let target = exe
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == profile))
+                .and_then(|dir| dir.parent())
+                .expect("the tests' target folder");
             let mut build = std::process::Command::new(env!("CARGO"));
             build
-                .args(["build", "--bin", "nimbra-mcp"])
+                .args(["build", "--bin", "nimbra-mcp", "--target-dir"])
+                .arg(target)
                 .current_dir(env!("CARGO_MANIFEST_DIR"));
             if !cfg!(debug_assertions) {
                 build.arg("--release");
