@@ -199,6 +199,9 @@ pub(super) fn open_notice<V: 'static + Render>(
         let view = build(None, cx);
         return Some(Floating::Inline { view, size, above });
     }
+    if crate::popup::held_back() {
+        return None;
+    }
     crate::popup::open(cx, bounds, display, false, false, |window, cx| {
         enter(window);
         build(Some(window), cx)
