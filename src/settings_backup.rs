@@ -22,17 +22,12 @@ const APP_ICON: &str = "app_icon";
 impl Nimbra {
     /// This Mac's backup file, as bytes.
     fn backup_file(&self) -> anyhow::Result<Vec<u8>> {
-        let mut app = std::collections::BTreeMap::new();
-        app.insert(
-            SHORTCUTS.to_string(),
-            serde_json::to_value(crate::shortcuts::current())?,
-        );
-        app.insert(SWIPES.to_string(), serde_json::to_value(self.swipes)?);
-        app.insert(
-            SIDEBAR.to_string(),
-            serde_json::to_value(self.sidebar_prefs)?,
-        );
-        app.insert(APP_ICON.to_string(), crate::app_icon::current().into());
+        let app = app_values(
+            &crate::shortcuts::current(),
+            self.swipes,
+            self.sidebar_prefs,
+            crate::app_icon::current(),
+        )?;
         backup::export(&self.settings, app)
     }
 
@@ -65,33 +60,21 @@ impl Nimbra {
             self.connect(false, cx);
         }
         // The Mac app's own part, each checked as its own file is when read.
-        if let Some(overrides) = backup
-            .app
-            .get(SHORTCUTS)
-            .and_then(|keys| serde_json::to_vec(keys).ok())
-            .and_then(|bytes| crate::shortcuts::parse(&bytes))
-        {
+        let part = app_part(&backup.app);
+        if let Some(overrides) = part.shortcuts {
             crate::shortcuts::set_current(overrides);
             cx.background_spawn(async { crate::shortcuts::save() })
                 .detach();
             crate::apply_shortcuts(cx);
         }
-        if let Some(swipes) = backup
-            .app
-            .get(SWIPES)
-            .and_then(|swipes| serde_json::from_value(swipes.clone()).ok())
-        {
+        if let Some(swipes) = part.swipes {
             self.set_swipes(swipes, cx);
         }
-        if let Some(prefs) = backup
-            .app
-            .get(SIDEBAR)
-            .and_then(|prefs| serde_json::from_value(prefs.clone()).ok())
-        {
+        if let Some(prefs) = part.sidebar {
             self.set_sidebar_prefs(prefs, cx);
         }
-        if let Some(icon) = backup.app.get(APP_ICON).and_then(|icon| icon.as_str()) {
-            crate::app_icon::choose(icon);
+        if let Some(icon) = part.icon {
+            crate::app_icon::choose(&icon);
         }
         cx.refresh_windows();
         cx.notify();
@@ -395,6 +378,48 @@ impl SettingsWindow {
     }
 }
 
+/// What the app itself keeps in a backup (`Backup::app`), each part as read from a file:
+/// one that is missing or not what it should be is `None`, and leaves what is set here.
+#[derive(Debug, Default, PartialEq)]
+struct AppPart {
+    shortcuts: Option<crate::shortcuts::Overrides>,
+    swipes: Option<crate::swipe::Swipes>,
+    sidebar: Option<crate::sidebar_prefs::SidebarPrefs>,
+    icon: Option<String>,
+}
+
+/// The app's part of a backup, as `backup_file` writes it.
+fn app_values(
+    shortcuts: &crate::shortcuts::Overrides,
+    swipes: crate::swipe::Swipes,
+    sidebar: crate::sidebar_prefs::SidebarPrefs,
+    icon: &str,
+) -> anyhow::Result<std::collections::BTreeMap<String, serde_json::Value>> {
+    let mut app = std::collections::BTreeMap::new();
+    app.insert(SHORTCUTS.to_string(), serde_json::to_value(shortcuts)?);
+    app.insert(SWIPES.to_string(), serde_json::to_value(swipes)?);
+    app.insert(SIDEBAR.to_string(), serde_json::to_value(sidebar)?);
+    app.insert(APP_ICON.to_string(), icon.into());
+    Ok(app)
+}
+
+/// The app's part of a backup read, each checked as its own file is when read.
+fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppPart {
+    let value = |key: &str| app.get(key).cloned();
+    AppPart {
+        shortcuts: app
+            .get(SHORTCUTS)
+            .and_then(|keys| serde_json::to_vec(keys).ok())
+            .and_then(|bytes| crate::shortcuts::parse(&bytes)),
+        swipes: value(SWIPES).and_then(|swipes| serde_json::from_value(swipes).ok()),
+        sidebar: value(SIDEBAR).and_then(|prefs| serde_json::from_value(prefs).ok()),
+        icon: app
+            .get(APP_ICON)
+            .and_then(|icon| icon.as_str())
+            .map(str::to_string),
+    }
+}
+
 /// Addresses as a sentence lists them: "a", "a and b", "a, b and c".
 fn listed(items: &[String]) -> String {
     match items {
@@ -444,6 +469,47 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    fn mark_done_on_d() -> crate::shortcuts::Overrides {
+        crate::shortcuts::parse(br#"{"mark-done": ["d"]}"#).unwrap()
+    }
+
+    #[test]
+    fn the_apps_part_reads_back_as_it_was_written() {
+        let (swipes, sidebar) = (
+            crate::swipe::Swipes::default(),
+            crate::sidebar_prefs::SidebarPrefs::default(),
+        );
+        let app = app_values(&mark_done_on_d(), swipes, sidebar, "night").unwrap();
+        assert_eq!(
+            app_part(&app),
+            AppPart {
+                shortcuts: Some(mark_done_on_d()),
+                swipes: Some(swipes),
+                sidebar: Some(sidebar),
+                icon: Some("night".into()),
+            }
+        );
+    }
+
+    #[test]
+    fn a_damaged_part_is_left_out_and_the_rest_still_comes_back() {
+        let mut app = app_values(
+            &mark_done_on_d(),
+            crate::swipe::Swipes::default(),
+            crate::sidebar_prefs::SidebarPrefs::default(),
+            "night",
+        )
+        .unwrap();
+        app.insert(SWIPES.into(), serde_json::json!("sideways"));
+        app.insert(APP_ICON.into(), serde_json::json!(7));
+        app.remove(SIDEBAR);
+        let part = app_part(&app);
+        assert_eq!(part.shortcuts, Some(mark_done_on_d()));
+        assert_eq!((part.swipes, part.sidebar, part.icon), (None, None, None));
+        // Another app's file, or one from before these were kept: nothing.
+        assert_eq!(app_part(&Default::default()), AppPart::default());
     }
 
     #[test]
