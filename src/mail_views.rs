@@ -26,6 +26,37 @@ pub struct Look {
     pub darkened: bool,
 }
 
+/// Where a conversation was scrolled to at the last frame and when that changed, to tell
+/// whether its emails are moving with it (`reading::email_frame`).
+#[derive(Default)]
+pub struct Scrolled {
+    offset: gpui::Point<gpui::Pixels>,
+    since: Option<std::time::Instant>,
+}
+
+impl Scrolled {
+    /// How long after its last step a scroll is over.
+    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+
+    /// Notes where the conversation is scrolled to at this frame.
+    pub fn note(&mut self, offset: gpui::Point<gpui::Pixels>) {
+        if offset != self.offset {
+            self.offset = offset;
+            self.since = Some(std::time::Instant::now());
+        }
+    }
+
+    /// Whether its emails are moving with it: only where an email's view reaches the
+    /// screen ahead of the app's frame around it (`webview::MOVES_AHEAD_WHILE_SCROLLING`),
+    /// which its picture is drawn in step with until the scroll has stopped.
+    pub fn moving(&self) -> bool {
+        crate::webview::MOVES_AHEAD_WHILE_SCROLLING
+            && self
+                .since
+                .is_some_and(|since| since.elapsed() < Self::STILL_AFTER)
+    }
+}
+
 /// Something of the app's own drawn over the emails, which are native views above all the
 /// app draws.
 #[derive(Clone, Copy, PartialEq)]

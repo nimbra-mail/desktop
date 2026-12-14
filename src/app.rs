@@ -1488,6 +1488,8 @@ pub struct Nimbra {
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
+    /// Whether it is scrolling, for its emails (`mail_views::Scrolled`).
+    reader_scrolled: crate::mail_views::Scrolled,
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
@@ -2108,6 +2110,7 @@ impl Nimbra {
             reveal_cursor: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
+            reader_scrolled: Default::default(),
             found_scroll: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),

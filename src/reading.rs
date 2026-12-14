@@ -1083,8 +1083,14 @@ impl Nimbra {
         // An email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
-        let moving = self.folds_moving();
-        self.mail_views.take_snapshots(moving);
+        self.reader_scrolled.note(self.reader_scroll.offset());
+        let scrolling = self.reader_scrolled.moving();
+        if scrolling {
+            // Once it holds still, a frame gives the emails their views back.
+            window.request_animation_frame();
+        }
+        self.mail_views
+            .take_snapshots(self.folds_moving() || scrolling);
     }
 
     /// ⌘P, ⇧⌘P and the More menu: prints the open conversation, or the message being read,
@@ -2420,6 +2426,7 @@ impl Nimbra {
             widest,
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
+            scrolling: self.reader_scrolled.moving(),
         };
         // Who is in the thread and its Brief, under the subject.
         let mut under = Vec::new();
@@ -4847,7 +4854,7 @@ impl Nimbra {
                 conv.lead,
                 Some(conv.fold_lead.clone()),
                 self.darkens_mail(),
-                self.folds_moving(),
+                self.folds_moving() || conv.scrolling,
                 line,
                 t,
             );
@@ -5448,6 +5455,9 @@ pub(super) struct Conversation<'a> {
     pub(super) lead: f32,
     /// A message opening or folding there, for the emails under it.
     pub(super) fold_lead: &'a FoldLead,
+    /// It is scrolling, and its emails' pictures stand in for them meanwhile
+    /// (`mail_views::Scrolled`).
+    pub(super) scrolling: bool,
 }
 
 /// What a conversation sets aside where it is listed, said in a line: "1 deleted message",

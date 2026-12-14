@@ -27,6 +27,10 @@ pub(super) struct MessageWindow {
     layouts: super::selection::Layouts,
     /// A message opening or folding here, for the emails under it (`reading::FoldLead`).
     fold_lead: super::reading::FoldLead,
+    /// What the conversation is scrolled to, and whether it is scrolling, for its emails
+    /// (`mail_views::Scrolled`).
+    scroll: gpui::ScrollHandle,
+    scrolled: crate::mail_views::Scrolled,
     /// The line under the toolbar while the thread or its emails load, as in the main
     /// window (`ui::LoadingLine`).
     loading_line: crate::ui::LoadingLine,
@@ -87,6 +91,8 @@ impl MessageWindow {
             had_reply: false,
             layouts: Default::default(),
             fold_lead: Default::default(),
+            scroll: gpui::ScrollHandle::new(),
+            scrolled: Default::default(),
             loading_line: Default::default(),
             unseen_since: Some(std::time::Instant::now()),
             asked: false,
@@ -443,7 +449,13 @@ impl Render for MessageWindow {
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
-        self.mail_views.take_snapshots(moving);
+        self.scrolled.note(self.scroll.offset());
+        let scrolling = self.scrolled.moving();
+        if scrolling {
+            // Once it holds still, a frame gives the emails their views back.
+            window.request_animation_frame();
+        }
+        self.mail_views.take_snapshots(moving || scrolling);
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -665,6 +677,7 @@ impl Render for MessageWindow {
                 widest,
                 lead: 0.,
                 fold_lead: &self.fold_lead,
+                scrolling,
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.
@@ -714,6 +727,7 @@ impl Render for MessageWindow {
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
+                .track_scroll(&self.scroll)
                 .when(widest.is_some(), |d| d.flex().flex_col().items_center())
                 .child(content)
                 .into_any_element()

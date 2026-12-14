@@ -368,6 +368,12 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 /// x, y, width and height, in window points.
 type Bounds = (f32, f32, f32, f32);
 
+/// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
+/// around it: on Linux it is an X window, moved at once, while the app's frame is shown
+/// later. Its picture then stands in while the conversation scrolls
+/// (`reading::emails_moving`).
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = cfg!(target_os = "linux");
+
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
