@@ -461,7 +461,7 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-offline")
     } else if own::<mail::SignedOut>(error).is_some() {
         t!("errors-signed-out")
-    } else if own::<mail::RateLimited>(error).is_some() {
+    } else if own::<mail::RateLimited>(error).is_some() || kept::gmail_limit_said(error) {
         t!("errors-rate-limited")
     } else if own::<mail::Busy>(error).is_some() {
         t!("errors-busy")
@@ -1032,6 +1032,9 @@ pub struct Nimbra {
     busy_tries: u32,
     busy_since: Option<(std::time::Instant, std::time::Instant)>,
     busy_slow: bool,
+    /// Accounts a limit holds back, by id: limits hit in a row, and when the next check
+    /// is (`first_sync::cool_down`).
+    cooldowns: HashMap<String, (u32, std::time::Instant)>,
     /// An account just added whose mail is coming down for the first time: the sidebar
     /// says so until it is done or dismissed.
     first_sync: Option<String>,
@@ -1758,6 +1761,7 @@ impl Nimbra {
             busy_tries: 0,
             busy_since: None,
             busy_slow: false,
+            cooldowns: HashMap::new(),
             first_sync: None,
             unlisted_tries: 0,
             unlisted_waiting: false,
@@ -4260,6 +4264,7 @@ impl Nimbra {
             .clone()
             .map(menus::Pill::Update)
             .or_else(|| self.first_sync_pill())
+            .or_else(|| self.cooldown_pill())
             .filter(|_| crate::integration::app_is_active());
         // As big as the notice it turns into once the update is ready, so that notice takes
         // its place exactly.
@@ -4270,7 +4275,9 @@ impl Nimbra {
             let ready = match p {
                 menus::Pill::Update(p) => system_events::update_notice(&p.version),
                 // As wide as an update's: the same card in the same place.
-                menus::Pill::FirstSync { .. } => system_events::update_notice("0.0.00"),
+                menus::Pill::FirstSync { .. } | menus::Pill::Cooldown { .. } => {
+                    system_events::update_notice("0.0.00")
+                }
             };
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {

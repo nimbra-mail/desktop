@@ -704,6 +704,14 @@ pub(super) enum Pill {
         service: Option<&'static str>,
         threads: u64,
     },
+    /// An account held back by its mail service's limit (`first_sync::cool_down`): its
+    /// address, the time left (`4:07`; none once it is being checked again), and how much
+    /// of the wait is over.
+    Cooldown {
+        account: String,
+        left: Option<String>,
+        done: f32,
+    },
 }
 
 impl Pill {
@@ -714,6 +722,7 @@ impl Pill {
                 std::mem::discriminant(&a.stage) == std::mem::discriminant(&b.stage)
             }
             (Pill::FirstSync { .. }, Pill::FirstSync { .. }) => true,
+            (Pill::Cooldown { .. }, Pill::Cooldown { .. }) => true,
             _ => false,
         }
     }
@@ -818,6 +827,18 @@ impl UpdatePill {
                     None => t!("actions-menu-first-sync-mail"),
                 };
                 return self.bar_card(&t, title.to_string(), amount, None, window);
+            }
+            Pill::Cooldown {
+                account,
+                left,
+                done,
+            } => {
+                let title = t!("app-cooldown-card", account = account.as_str()).to_string();
+                let amount = match left {
+                    Some(time) => t!("app-cooldown-left", time = time.as_str()),
+                    None => t!("app-cooldown-now"),
+                };
+                return self.bar_card(&t, title, amount.to_string(), Some(*done), window);
             }
         };
         let version = &progress.version;
