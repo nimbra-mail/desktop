@@ -49,13 +49,7 @@ impl Nimbra {
         self.apply_keep_mail(cx);
         // Accounts the file added are signed out. With none shown before (a new computer),
         // the default one comes up, on its Sign in.
-        if !self
-            .settings
-            .accounts
-            .iter()
-            .any(|a| a.id == self.account_id)
-            && let Some(id) = self.settings.default_account().map(str::to_string)
-        {
+        if let Some(id) = account_to_open(&self.settings, &self.account_id).map(str::to_string) {
             self.reset_account(id, cx);
             self.connect(false, cx);
         }
@@ -369,6 +363,18 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
     }
 }
 
+/// The account to open once a backup is in place: none while the one `shown` is still
+/// there, otherwise the default one (on a new computer, the first the file added).
+fn account_to_open<'a>(
+    settings: &'a nimbra_core::settings::Settings,
+    shown: &str,
+) -> Option<&'a str> {
+    if settings.accounts.iter().any(|a| a.id == shown) {
+        return None;
+    }
+    settings.default_account()
+}
+
 /// What the dialog says a file named `name` would replace, by its `plan`.
 fn replace_detail(plan: &Plan, name: &str) -> String {
     let mut detail = match plan.accounts.as_slice() {
@@ -480,6 +486,38 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    fn with_accounts(ids: &[&str]) -> nimbra_core::settings::Settings {
+        nimbra_core::settings::Settings {
+            accounts: ids
+                .iter()
+                .map(|id| {
+                    serde_json::from_value(
+                        serde_json::json!({"id": id, "email": format!("{id}@x.example")}),
+                    )
+                    .unwrap()
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_account_shown_stays_open_after_an_import() {
+        assert_eq!(account_to_open(&with_accounts(&["", "k2"]), "k2"), None);
+        assert_eq!(account_to_open(&with_accounts(&["", "k2"]), ""), None);
+    }
+
+    #[test]
+    fn on_a_new_computer_the_default_account_opens_after_an_import() {
+        // Nothing was signed in: the file's accounts, with their own ids, are all there is.
+        let mut settings = with_accounts(&["k1", "k2"]);
+        assert_eq!(account_to_open(&settings, ""), Some("k1"));
+        settings.default_account = Some("k2".into());
+        assert_eq!(account_to_open(&settings, ""), Some("k2"));
+        // Nothing to open at all.
+        assert_eq!(account_to_open(&with_accounts(&[]), ""), None);
     }
 
     fn plan(accounts: &[&str], added: &[&str], missing: &[&str]) -> Plan {
