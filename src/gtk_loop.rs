@@ -49,6 +49,14 @@ pub fn install(cx: &mut gpui::App) {
         eprintln!("nimbra: GTK did not start ({error}); emails show in Nimbra's own reader");
         return;
     }
+    // GTK at 1: the views are zoomed to GPUI's scale (`zoom_for_scales`), and WebKit zoomed
+    // below 1 (GTK at 2, as GDK_SCALE sets it on some desktops, on a monitor at 1) left the
+    // email's text too large.
+    if let Some(display) = gtk::gdk::Display::default()
+        .and_then(|display| gtk::prelude::Cast::downcast::<gdkx11::X11Display>(display).ok())
+    {
+        display.set_window_scale(1);
+    }
     // SAFETY: the default context, taken by the main thread for good: only this thread runs
     // GLib's work from here on.
     let context = unsafe { glib::g_main_context_default() };
