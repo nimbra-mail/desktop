@@ -1498,7 +1498,13 @@ impl Render for SettingsWindow {
                                 // inside is measured at the width it is drawn at (under
                                 // `max_w` GPUI measured it wider, a line short, and a card
                                 // with two lines ran into the gap under it).
-                                _ => d.w(dp(pane.min(680.))).pt(dp(PANE_TOP)).pb(dp(40.)),
+                                // In the middle of a wider pane (its padding kept), so a
+                                // large window has the page in its middle, not at its left.
+                                _ => d
+                                    .w(dp(pane.min(680.)))
+                                    .mx_auto()
+                                    .pt(dp(PANE_TOP))
+                                    .pb(dp(40.)),
                             })
                             // In a window too narrow for the sections beside the page, the way
                             // back to them (Escape too).
