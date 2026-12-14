@@ -7,6 +7,7 @@
 - **Custom theme colors.** Settings › Appearance › Colors has a Custom choice: pick your own background, text, sidebar, accent and other colors for light and dark, starting from any preset, with a live preview and a warning when text would be hard to read. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed
+- **Edit the quoted message in a reply or forward.** The quote under "•••" can now be changed like the rest of the message: delete parts or all of it, or bold, italicize, underline and link its words with the toolbar and shortcuts. Quoted text too dark or too light to read on your theme is shown in readable colours while you write, and is sent as it was. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Attachments preview in the system's Quick Look panel.** Previewing an attachment now opens macOS's own Quick Look panel, with Share, Markup and Open with, in place of the debugging tool it used before. Thanks, [phamleduy04](https://github.com/phamleduy04).
 - **New mail notifications show sooner.** Nimbra no longer downloads each new conversation in full before telling you about it: the notification and the inbox row come from the summary it already has, and the conversation is downloaded as any other is, by the usual prefetch or when you open it. Thanks, [Tsopic](https://github.com/Tsopic).
 
