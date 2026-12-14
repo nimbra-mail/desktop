@@ -427,7 +427,51 @@ fn read_backup(path: &std::path::Path) -> Result<Backup, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::listed;
+    use super::*;
+
+    /// A file of its own in the temporary folder, with `bytes` in it, gone once dropped.
+    struct TempFile(std::path::PathBuf);
+
+    impl TempFile {
+        fn with(name: &str, bytes: &[u8]) -> TempFile {
+            let path = std::env::temp_dir().join(format!("nbackup-{}-{name}", std::process::id()));
+            std::fs::write(&path, bytes).unwrap();
+            TempFile(path)
+        }
+    }
+
+    impl Drop for TempFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    fn an_exported_file_reads_back() {
+        let settings = nimbra_core::settings::Settings::default();
+        let bytes = backup::export(&settings, Default::default()).unwrap();
+        let file = TempFile::with("exported.json", &bytes);
+        let read = read_backup(&file.0).expect("a backup");
+        assert!(read.accounts.is_empty() && read.app.is_empty());
+    }
+
+    #[test]
+    fn a_file_that_is_no_backup_says_why() {
+        let missing = std::env::temp_dir().join(format!("nbackup-{}-none", std::process::id()));
+        let why = read_backup(&missing).err().unwrap();
+        assert!(why.starts_with("It could not be opened: "), "{why}");
+
+        let file = TempFile::with("notes.json", br#"{"kind": "notes"}"#);
+        let why = read_backup(&file.0).err().unwrap();
+        assert_eq!(why, backup::BackupError::NotABackup.to_string());
+    }
+
+    #[test]
+    fn a_file_past_the_size_of_a_backup_is_refused() {
+        let file = TempFile::with("large.json", &vec![b' '; backup::MAX_BYTES + 1]);
+        let why = read_backup(&file.0).err().unwrap();
+        assert_eq!(why, backup::BackupError::TooLarge.to_string());
+    }
 
     #[test]
     fn addresses_read_as_a_sentence() {
