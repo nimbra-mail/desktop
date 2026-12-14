@@ -369,17 +369,17 @@ impl Nimbra {
         if self.account_gen != generation || self.account_id != id || self.connection.is_some() {
             return;
         }
-        match connection {
-            Ok(Some(connection)) => {
-                self.connection = Some(connection);
+        match after_keychain(&connection, sign_in) {
+            Keychain::Found => {
+                self.connection = connection.ok().flatten();
                 self.open_store(cx);
             }
-            Ok(None) if sign_in => self.sign_in(cx),
-            Ok(None) => self.status = Status::SignedOut,
-            // Not signed out: signing in over it could wipe this account, or send its mail
-            // from another.
-            Err(error) => {
-                eprintln!("nimbra: {error:#}");
+            Keychain::SignIn => self.sign_in(cx),
+            Keychain::SignedOut => self.status = Status::SignedOut,
+            Keychain::Refused => {
+                if let Err(error) = &connection {
+                    eprintln!("nimbra: {error:#}");
+                }
                 self.status = Status::Failed(keychain_refused());
             }
         }
@@ -1629,6 +1629,30 @@ impl Nimbra {
     }
 }
 
+/// What a read of the keychain for the account shown comes to (`connected`).
+#[derive(Debug, PartialEq)]
+enum Keychain {
+    /// Its sign-in is there: connected.
+    Found,
+    /// None there, and signing in was asked for.
+    SignIn,
+    /// None there.
+    SignedOut,
+    /// The keychain did not answer (or said no). Never taken as signed out: signing in over
+    /// it could wipe this account, or send its mail from another.
+    Refused,
+}
+
+/// What the keychain's answer `read` means, when `sign_in` asks to go on to sign in.
+fn after_keychain<T>(read: &anyhow::Result<Option<T>>, sign_in: bool) -> Keychain {
+    match read {
+        Ok(Some(_)) => Keychain::Found,
+        Ok(None) if sign_in => Keychain::SignIn,
+        Ok(None) => Keychain::SignedOut,
+        Err(_) => Keychain::Refused,
+    }
+}
+
 /// The connection to an account that is not Gmail's, from what the keychain holds for it:
 /// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
 /// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
@@ -1692,6 +1716,21 @@ mod tests {
             listed: false,
         };
         assert!(first.current("", 7, false));
+    }
+
+    #[test]
+    fn a_keychain_that_does_not_answer_never_signs_the_account_out() {
+        let refused: anyhow::Result<Option<()>> = Err(anyhow::anyhow!("user canceled"));
+        assert_eq!(after_keychain(&refused, true), Keychain::Refused);
+        assert_eq!(after_keychain(&refused, false), Keychain::Refused);
+    }
+
+    #[test]
+    fn a_sign_in_found_in_the_keychain_connects_and_none_asks_for_one() {
+        assert_eq!(after_keychain(&Ok(Some(())), false), Keychain::Found);
+        assert_eq!(after_keychain(&Ok(Some(())), true), Keychain::Found);
+        assert_eq!(after_keychain::<()>(&Ok(None), true), Keychain::SignIn);
+        assert_eq!(after_keychain::<()>(&Ok(None), false), Keychain::SignedOut);
     }
 
     #[test]
