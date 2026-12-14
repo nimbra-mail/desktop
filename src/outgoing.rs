@@ -465,59 +465,61 @@ impl Nimbra {
         let offline = error.is::<mail::Offline>();
         let unsure = crate::outbox::failed(&error) == crate::outbox::Failed::Unsure;
         let room = parked.is_some() && self.compose.is_none();
-        if self.shown_signed_out(&error) {
-            self.compose = None;
-            self.composer_gone(cx);
-            self.fail(error, cx);
-        } else if offline && !unsure && (shown || !room) {
-            if let Some(at) = parked {
-                self.parked.remove(at);
+        let signed_out = self.shown_signed_out(&error);
+        match (not_sent(signed_out, offline, unsure, shown, room), parked) {
+            (NotSent::SignedOut, _) => {
+                self.compose = None;
+                self.composer_gone(cx);
+                self.fail(error, cx);
             }
-            let kept = job.kept();
-            self.queue.push(job);
-            if shown {
-                if kept {
-                    self.notice = Some(t!("sending-offline-queued"));
+            (NotSent::Queued, parked) => {
+                if let Some(at) = parked {
+                    self.parked.remove(at);
+                }
+                let kept = job.kept();
+                self.queue.push(job);
+                if shown {
+                    if kept {
+                        self.notice = Some(t!("sending-offline-queued"));
+                    } else {
+                        self.tell(t!("sending-offline-not-kept"));
+                    }
+                    self.went_offline(cx);
                 } else {
-                    self.tell(t!("sending-offline-not-kept"));
+                    self.notice = Some(t!("sending-when-account-opens", subject = subject));
                 }
-                self.went_offline(cx);
-            } else {
-                self.notice = Some(t!("sending-when-account-opens", subject = subject));
             }
-        } else {
-            self.sends.retain(|j| !Arc::ptr_eq(j, &job));
-            match parked {
-                // Back on screen to look at.
-                Some(at) if room && !unsure => {
-                    job.forget();
-                    let composer = &mut self.parked[at].1;
-                    composer.error = Some(if mail::is_gone(&error) {
-                        // Sent or deleted elsewhere: sent again only when asked again, as
-                        // a new message.
-                        composer.draft_id = None;
-                        composer.saved_thread = None;
-                        super::composer::draft_gone_on_send()
-                    } else {
-                        t!("sending-not-sent-error", error = error.to_string())
-                    });
-                    let serial = composer.serial;
-                    self.unpark(serial, cx);
+            // Back on screen to look at.
+            (NotSent::Reopened, Some(at)) => {
+                self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                job.forget();
+                let composer = &mut self.parked[at].1;
+                composer.error = Some(if mail::is_gone(&error) {
+                    // Sent or deleted elsewhere: sent again only when asked again, as
+                    // a new message.
+                    composer.draft_id = None;
+                    composer.saved_thread = None;
+                    super::composer::draft_gone_on_send()
+                } else {
+                    t!("sending-not-sent-error", error = error.to_string())
+                });
+                let serial = composer.serial;
+                self.unpark(serial, cx);
+            }
+            // Not one to send again with a keystroke, or no room to show it.
+            (NotSent::Reopened | NotSent::ToDrafts, parked) => {
+                self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                if let Some(at) = parked {
+                    self.parked.remove(at);
                 }
-                // Not one to send again with a keystroke, or no room to show it.
-                _ => {
-                    if let Some(at) = parked {
-                        self.parked.remove(at);
-                    }
-                    let why = if unsure {
-                        t!("sending-maybe-sent", subject = subject).to_string()
-                    } else {
-                        t!("sending-not-sent", subject = subject).to_string()
-                    };
-                    self.send_to_drafts(job, why, cx);
-                    if unsure && shown && offline {
-                        self.went_offline(cx);
-                    }
+                let why = if unsure {
+                    t!("sending-maybe-sent", subject = subject).to_string()
+                } else {
+                    t!("sending-not-sent", subject = subject).to_string()
+                };
+                self.send_to_drafts(job, why, cx);
+                if unsure && shown && offline {
+                    self.went_offline(cx);
                 }
             }
         }
@@ -1191,6 +1193,34 @@ fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
     }
 }
 
+/// What becomes of a message the server did not take (`send_ended`).
+#[derive(Debug, PartialEq)]
+enum NotSent {
+    /// The account shown is signed out: the user signs in again.
+    SignedOut,
+    /// It waits in the queue for the connection.
+    Queued,
+    /// Back in its composer, to send again with a keystroke.
+    Reopened,
+    /// To Drafts, saying why.
+    ToDrafts,
+}
+
+/// Where a message goes that was not sent. `offline`: the server could not be reached;
+/// `unsure`: it may have arrived all the same, so it is never sent again by itself; `shown`:
+/// its account is on screen; `room`: its composer is parked and none is open in its place.
+fn not_sent(signed_out: bool, offline: bool, unsure: bool, shown: bool, room: bool) -> NotSent {
+    if signed_out {
+        NotSent::SignedOut
+    } else if offline && !unsure && (shown || !room) {
+        NotSent::Queued
+    } else if room && !unsure {
+        NotSent::Reopened
+    } else {
+        NotSent::ToDrafts
+    }
+}
+
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
 fn bare(person: &str) -> String {
     person
@@ -1444,5 +1474,62 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    #[test]
+    fn a_signed_out_account_is_signed_in_again_first() {
+        for (offline, unsure, shown, room) in [
+            (true, false, true, true),
+            (false, true, false, false),
+            (false, false, true, true),
+        ] {
+            assert_eq!(
+                not_sent(true, offline, unsure, shown, room),
+                NotSent::SignedOut
+            );
+        }
+    }
+
+    #[test]
+    fn offline_mail_waits_in_the_queue_unless_its_composer_can_show_it() {
+        // Its account on screen: queued, composer or not.
+        assert_eq!(not_sent(false, true, false, true, true), NotSent::Queued);
+        assert_eq!(not_sent(false, true, false, true, false), NotSent::Queued);
+        // Another account's, with nowhere to show it: queued for when it opens.
+        assert_eq!(not_sent(false, true, false, false, false), NotSent::Queued);
+        // Another account's, its composer free to come back: shown to send again.
+        assert_eq!(not_sent(false, true, false, false, true), NotSent::Reopened);
+    }
+
+    #[test]
+    fn mail_that_may_have_arrived_is_never_sent_again_by_itself() {
+        for (offline, shown, room) in [
+            (true, true, true),
+            (true, false, false),
+            (false, true, true),
+            (false, false, false),
+        ] {
+            assert_eq!(
+                not_sent(false, offline, true, shown, room),
+                NotSent::ToDrafts
+            );
+        }
+    }
+
+    #[test]
+    fn a_refused_message_goes_back_to_its_composer_or_to_drafts() {
+        assert_eq!(not_sent(false, false, false, true, true), NotSent::Reopened);
+        assert_eq!(
+            not_sent(false, false, false, false, true),
+            NotSent::Reopened
+        );
+        assert_eq!(
+            not_sent(false, false, false, true, false),
+            NotSent::ToDrafts
+        );
+        assert_eq!(
+            not_sent(false, false, false, false, false),
+            NotSent::ToDrafts
+        );
     }
 }
