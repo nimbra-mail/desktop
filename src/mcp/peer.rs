@@ -70,13 +70,17 @@ mod unix {
                 anyhow::bail!("another Nimbra is already listening for assistants");
             }
             let _ = std::fs::remove_file(&path);
-            // Made with no access for others, before anyone can connect.
-            // SAFETY: umask only changes this process's mask; restored right after.
-            let before = unsafe { libc::umask(0o177) };
-            let bound = UnixListener::bind(&path);
-            unsafe { libc::umask(before) };
-            let listener = bound?;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+            // Closed to others before it takes its name: bound under a short name of this
+            // process's, made the user's only, then linked (which fails if another Nimbra
+            // got there first). Not through umask: every thread shares it, and folders they
+            // made meanwhile lost their x bit.
+            let staged = folder.join(format!("~{:x}", std::process::id()));
+            let _ = std::fs::remove_file(&staged);
+            let listener = UnixListener::bind(&staged)?;
+            let linked = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o600))
+                .and_then(|()| std::fs::hard_link(&staged, &path));
+            let _ = std::fs::remove_file(&staged);
+            linked?;
             Ok(Listener { listener, path })
         }
 
