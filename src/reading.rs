@@ -686,14 +686,78 @@ pub(super) fn has_images(m: &Mail) -> bool {
         .any(|blocks| !rich::image_sources(blocks).is_empty())
 }
 
-/// Opens a file in Quick Look, the system's preview: nothing else is opened.
+/// Opens a file in Quick Look, the system's preview panel: nothing else is opened. Only
+/// the Mac shows the eye; elsewhere this does nothing.
 fn quick_look(path: &std::path::Path) {
-    let _ = std::process::Command::new("/usr/bin/qlmanage")
-        .arg("-p")
-        .arg(path)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    #[cfg(target_os = "macos")]
+    quick_look_macos::show(path);
+    #[cfg(not(target_os = "macos"))]
+    let _ = path;
+}
+
+#[cfg(target_os = "macos")]
+mod quick_look_macos {
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+    use objc2_foundation::{NSObject, NSURL};
+    use std::cell::RefCell;
+
+    #[link(name = "QuickLookUI", kind = "framework")]
+    unsafe extern "C" {}
+
+    define_class!(
+        /// The panel's data source: the one file it shows.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "NimbraQuickLookSource"]
+        #[ivars = Retained<NSURL>]
+        struct Source;
+
+        impl Source {
+            #[unsafe(method(numberOfPreviewItemsInPreviewPanel:))]
+            fn count(&self, _panel: &AnyObject) -> isize {
+                1
+            }
+
+            #[unsafe(method(previewPanel:previewItemAtIndex:))]
+            fn item(&self, _panel: &AnyObject, _index: isize) -> *const NSURL {
+                Retained::as_ptr(self.ivars())
+            }
+        }
+    );
+
+    thread_local! {
+        // The panel's data source is nonretaining (assign): this keeps it alive.
+        static SHOWN: RefCell<Option<Retained<Source>>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn show(path: &std::path::Path) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let Some(url) = NSURL::from_file_path(path) else {
+            return;
+        };
+        let source = Source::alloc(mtm).set_ivars(url);
+        // SAFETY: NSObject's init, on an instance of a subclass that adds only ivars.
+        let source: Retained<Source> = unsafe { msg_send![super(source), init] };
+        // SAFETY: main thread; QLPreviewPanel's documented class method and setters, with a
+        // data source answering its two required methods, kept alive in SHOWN. The source
+        // is set directly, not through the responder chain's panel controller: nothing
+        // else in Nimbra drives the panel.
+        unsafe {
+            let panel: Option<Retained<AnyObject>> =
+                msg_send![objc2::class!(QLPreviewPanel), sharedPreviewPanel];
+            let Some(panel) = panel else {
+                return;
+            };
+            let _: () = msg_send![&panel, setDataSource: &*source];
+            let _: () = msg_send![&panel, reloadData];
+            let _: () = msg_send![&panel, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+        }
+        SHOWN.with(|shown| shown.replace(Some(source)));
+    }
 }
 
 /// A private temporary folder for one Quick Look preview of `account`'s mail.
