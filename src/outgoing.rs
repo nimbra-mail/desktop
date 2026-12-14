@@ -208,6 +208,8 @@ impl Nimbra {
             return;
         }
         self.offline = true;
+        // Offline, not held back by a limit: its cooldown card goes.
+        self.cooled(&self.account_id.clone(), cx);
         cx.notify();
         if self.retrying {
             return;

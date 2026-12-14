@@ -461,7 +461,7 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-offline")
     } else if own::<mail::SignedOut>(error).is_some() {
         t!("errors-signed-out")
-    } else if own::<mail::RateLimited>(error).is_some() || kept::gmail_limit_said(error) {
+    } else if own::<mail::RateLimited>(error).is_some() {
         t!("errors-rate-limited")
     } else if own::<mail::Busy>(error).is_some() {
         t!("errors-busy")
@@ -741,6 +741,8 @@ pub struct Nimbra {
     dbs: HashMap<String, Arc<nimbra_core::mailstore::MailStore>>,
     /// The background fill of each account's older mail, while it runs.
     fills: HashMap<String, nimbra_core::mailstore::Backfill>,
+    /// Gmail-over-IMAP accounts whose fill runs at `GMAIL_IMAP_PACE` (`repace_fills`).
+    paced_fills: HashSet<String>,
     /// A mailbox was checked from the kept mail this session: the fills may start.
     fill_ready: bool,
     /// The sidebar and Settings are redrawn now and then while a fill is under way
@@ -1035,6 +1037,9 @@ pub struct Nimbra {
     /// Accounts a limit holds back, by id: limits hit in a row, and when the next check
     /// is (`first_sync::cool_down`).
     cooldowns: HashMap<String, (u32, std::time::Instant)>,
+    /// The card's countdown is ticking (`first_sync::count_down`): one loop for every
+    /// account's cooldown.
+    counting_down: bool,
     /// An account just added whose mail is coming down for the first time: the sidebar
     /// says so until it is done or dismissed.
     first_sync: Option<String>,
@@ -1653,6 +1658,7 @@ impl Nimbra {
             other_stores: HashMap::new(),
             dbs: HashMap::new(),
             fills: HashMap::new(),
+            paced_fills: HashSet::new(),
             fill_ready: false,
             watching_fills: false,
             bars: HashMap::new(),
@@ -1762,6 +1768,7 @@ impl Nimbra {
             busy_since: None,
             busy_slow: false,
             cooldowns: HashMap::new(),
+            counting_down: false,
             first_sync: None,
             unlisted_tries: 0,
             unlisted_waiting: false,
@@ -3262,7 +3269,7 @@ impl Nimbra {
         } else if self.mails.is_empty() && self.status != Status::Ready {
             self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
-        } else if !kept::is_busy(&error) {
+        } else if !self.limited(&self.account_id, &error) {
             self.notice = Some(error_text(&error).into());
         }
         cx.notify();
