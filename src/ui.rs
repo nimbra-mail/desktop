@@ -448,6 +448,32 @@ pub fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
     }
 }
 
+/// A dialog's row of buttons: `leading` alone at the left (a way out that throws away, as
+/// Discard), and `trailing` together at the right (Cancel, then what the dialog is for).
+/// Where the dialog is too narrow for one row, the trailing buttons go to a line of their
+/// own under it, still at the right, and wrap there too if they must: never cut off.
+pub fn dialog_buttons(
+    leading: Option<gpui::AnyElement>,
+    trailing: impl IntoIterator<Item = gpui::AnyElement>,
+) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(dp(8.))
+        .children(leading)
+        .child(
+            div()
+                .ml_auto()
+                .flex()
+                .flex_wrap()
+                .justify_end()
+                .items_center()
+                .gap(dp(8.))
+                .children(trailing),
+        )
+}
+
 pub enum ButtonKind {
     Primary,
     Secondary,

@@ -1207,21 +1207,21 @@ impl SettingsWindow {
                                 .child(t!("settings-sign-out-detail")),
                         )
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
                                     button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-remove")
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.cancel_remove(cx)),
-                                        ),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                                        )
+                                        .into_any_element(),
+                                    self.dialog_button(danger, 1, t).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),
@@ -6725,21 +6725,26 @@ impl SettingsWindow {
                             t!("settings-signature-delete-detail")
                         }))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
-                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
-                                        .id("cancel-delete-signature")
-                                        .map(|b| self.dialog_button(b, 0, t))
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.cancel_delete_signature(cx)
-                                        })),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    (button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("settings-cancel"),
+                                        None,
+                                    )
+                                    .id("cancel-delete-signature")
+                                    .map(|b| self.dialog_button(b, 0, t))
+                                    .press_soft()
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| this.cancel_delete_signature(cx),
+                                    )))
+                                    .into_any_element(),
+                                    (self.dialog_button(danger, 1, t)).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),
@@ -6852,21 +6857,28 @@ impl SettingsWindow {
                         )
                         .child(div().text_color(t.text2).child(detail))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
-                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
-                                        .id("cancel-reset-shortcuts")
-                                        .map(|b| self.dialog_button(b, 0, t))
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    (button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("settings-cancel"),
+                                        None,
+                                    )
+                                    .id("cancel-reset-shortcuts")
+                                    .map(|b| self.dialog_button(b, 0, t))
+                                    .press_soft()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| {
                                             this.cancel_reset_shortcuts(cx)
-                                        })),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                                        }),
+                                    ))
+                                    .into_any_element(),
+                                    (self.dialog_button(danger, 1, t)).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),

@@ -2713,6 +2713,8 @@ impl Nimbra {
                 div()
                     .id("confirm")
                     .w(dp(width))
+                    // A narrow window: narrower, its buttons wrapping (`ui::dialog_buttons`).
+                    .max_w(gpui::relative(0.9))
                     .flex()
                     .flex_col()
                     .gap(dp(12.))
@@ -2732,22 +2734,20 @@ impl Nimbra {
                     .child(div().text_color(t.text2).child(body))
                     .children(picker)
                     .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(dp(8.))
-                            .pt(dp(6.))
-                            .child(
-                                button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
-                                    .id("confirm-cancel")
-                                    .press_soft()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.confirm = None;
-                                        cx.notify();
-                                    })),
-                            )
-                            .when(can_edit, |d| {
-                                d.child(
+                        crate::ui::dialog_buttons(
+                            None,
+                            [
+                                Some(
+                                    button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
+                                        .id("confirm-cancel")
+                                        .press_soft()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.confirm = None;
+                                            cx.notify();
+                                        }))
+                                        .into_any_element(),
+                                ),
+                                can_edit.then(|| {
                                     button(
                                         t,
                                         ButtonKind::Secondary,
@@ -2756,36 +2756,33 @@ impl Nimbra {
                                     )
                                     .id("confirm-edit")
                                     .press_soft()
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            if let Some(Ask::SendForAssistant(send)) =
-                                                this.confirm.take()
-                                            {
-                                                this.edit_for_assistant(send, cx);
-                                            }
-                                            cx.notify();
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Some(Ask::SendForAssistant(send)) =
+                                            this.confirm.take()
+                                        {
+                                            this.edit_for_assistant(send, cx);
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .into_any_element()
+                                }),
+                                Some(
+                                    button(
+                                        t,
+                                        if sending {
+                                            ButtonKind::Primary
+                                        } else {
+                                            ButtonKind::Secondary
                                         },
-                                    )),
-                                )
-                            })
-                            .child(
-                                button(
-                                    t,
-                                    if sending {
-                                        ButtonKind::Primary
-                                    } else {
-                                        ButtonKind::Secondary
-                                    },
-                                    &yes,
-                                    None,
-                                )
-                                .id("confirm-yes")
-                                .press_soft()
-                                .when(!sending, |d| d.text_color(t.rose))
-                                // Nothing picked: nothing to delete.
-                                .when(none_picked, |d| d.opacity(0.4).cursor_default())
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
+                                        &yes,
+                                        None,
+                                    )
+                                    .id("confirm-yes")
+                                    .press_soft()
+                                    .when(!sending, |d| d.text_color(t.rose))
+                                    // Nothing picked: nothing to delete.
+                                    .when(none_picked, |d| d.opacity(0.4).cursor_default())
+                                    .on_click(cx.listener(move |this, _, _, cx| {
                                         if none_picked {
                                             return;
                                         }
@@ -2818,9 +2815,14 @@ impl Nimbra {
                                             None => {}
                                         }
                                         cx.notify();
-                                    },
-                                )),
-                            ),
+                                    }))
+                                    .into_any_element(),
+                                ),
+                            ]
+                            .into_iter()
+                            .flatten(),
+                        )
+                        .pt(dp(6.)),
                     ),
             )
     }

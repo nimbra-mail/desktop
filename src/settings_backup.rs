@@ -368,21 +368,26 @@ impl SettingsWindow {
                         )
                         .child(div().text_color(t.text2).child(detail))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
-                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
-                                        .id("cancel-import")
-                                        .map(|b| self.dialog_button(b, 0, t))
-                                        .press_soft()
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.cancel_import(cx)),
-                                        ),
-                                )
-                                .child(self.dialog_button(replace, 1, t)),
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    (button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("settings-cancel"),
+                                        None,
+                                    )
+                                    .id("cancel-import")
+                                    .map(|b| self.dialog_button(b, 0, t))
+                                    .press_soft()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.cancel_import(cx)),
+                                    ))
+                                    .into_any_element(),
+                                    (self.dialog_button(replace, 1, t)).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),

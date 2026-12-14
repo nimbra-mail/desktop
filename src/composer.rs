@@ -5535,6 +5535,8 @@ impl Nimbra {
                         .items_center()
                         .justify_center()
                         .when(!full && !docked, |d| d.rounded(dp(18.)))
+                        // Clear of the composer's edges, however narrow it is.
+                        .px(dp(16.))
                         .bg(t.scrim)
                         .occlude()
                         .child(
@@ -5542,9 +5544,10 @@ impl Nimbra {
                                 .flex()
                                 .flex_col()
                                 .gap(dp(14.))
-                                // At least this wide, and wider when the keys' labels need
-                                // it (Ctrl+Backspace on Windows is longer than ⌘⌫).
-                                .min_w(dp(410.))
+                                // As wide as its buttons in a row (Ctrl+Backspace on
+                                // Windows is longer than ⌘⌫), at most the composer's
+                                // width: narrower, they wrap (below).
+                                .max_w_full()
                                 .p(dp(22.))
                                 .rounded(dp(16.))
                                 .bg(t.raised)
@@ -5554,12 +5557,8 @@ impl Nimbra {
                                 .child(serif(&t!("compose-save-title"), 24., t.text))
                                 .child(meta(t!("compose-save-detail"), t.text2))
                                 .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(dp(8.))
-                                        .pt(dp(4.))
-                                        .child(
+                                    crate::ui::dialog_buttons(
+                                        Some(
                                             button(
                                                 t,
                                                 ButtonKind::Ghost,
@@ -5569,14 +5568,12 @@ impl Nimbra {
                                             .id("ask-discard")
                                             .press_soft()
                                             .text_color(t.rose)
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
-                                                    this.answer_close_compose(false, cx)
-                                                }),
-                                            ),
-                                        )
-                                        .child(div().flex_1())
-                                        .child(
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.answer_close_compose(false, cx)
+                                            }))
+                                            .into_any_element(),
+                                        ),
+                                        [
                                             button(
                                                 t,
                                                 ButtonKind::Secondary,
@@ -5585,29 +5582,29 @@ impl Nimbra {
                                             )
                                             .id("ask-cancel")
                                             .press_soft()
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
-                                                    this.request_close_compose(cx)
-                                                }),
-                                            ),
-                                        )
-                                        .child(crate::ui::glow(
-                                            button(
-                                                t,
-                                                ButtonKind::Primary,
-                                                &t!("compose-save-draft"),
-                                                Some("↵"),
-                                            )
-                                            .id("ask-save")
-                                            .press_soft()
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.request_close_compose(cx)
+                                            }))
+                                            .into_any_element(),
+                                            crate::ui::glow(
+                                                button(
+                                                    t,
+                                                    ButtonKind::Primary,
+                                                    &t!("compose-save-draft"),
+                                                    Some("↵"),
+                                                )
+                                                .id("ask-save")
+                                                .press_soft()
+                                                .on_click(cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(true, cx)
-                                                }),
-                                            ),
-                                            "ask-save",
-                                            true,
-                                        )),
+                                                })),
+                                                "ask-save",
+                                                true,
+                                            )
+                                            .into_any_element(),
+                                        ],
+                                    )
+                                    .pt(dp(4.)),
                                 ),
                         ),
                 )
