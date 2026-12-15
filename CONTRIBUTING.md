@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1998 of 1998 | 100% |
-| Deutsch (`de`) | 1998 of 1998 | 100% |
-| Français (`fr`) | 1998 of 1998 | 100% |
-| Español (`es`) | 1998 of 1998 | 100% |
-| Italiano (`it`) | 1998 of 1998 | 100% |
-| Português (Brasil) (`pt-BR`) | 1998 of 1998 | 100% |
-| Português (Portugal) (`pt-PT`) | 1998 of 1998 | 100% |
-| Shqip (`sq`) | 1998 of 1998 | 100% |
-| Nederlands (`nl`) | 1998 of 1998 | 100% |
-| Dansk (`da`) | 1998 of 1998 | 100% |
-| Svenska (`sv`) | 1998 of 1998 | 100% |
-| Norsk bokmål (`nb`) | 1998 of 1998 | 100% |
-| Polski (`pl`) | 1998 of 1998 | 100% |
-| Čeština (`cs`) | 1998 of 1998 | 100% |
-| Türkçe (`tr`) | 1998 of 1998 | 100% |
-| Русский (`ru`) | 1998 of 1998 | 100% |
-| Українська (`uk`) | 1998 of 1998 | 100% |
-| 日本語 (`ja`) | 1998 of 1998 | 100% |
-| 한국어 (`ko`) | 1998 of 1998 | 100% |
-| 简体中文 (`zh-Hans`) | 1998 of 1998 | 100% |
-| 繁體中文 (`zh-Hant`) | 1998 of 1998 | 100% |
-| Suomi (`fi`) | 1998 of 1998 | 100% |
-| Magyar (`hu`) | 1998 of 1998 | 100% |
-| Română (`ro`) | 1998 of 1998 | 100% |
-| Ελληνικά (`el`) | 1998 of 1998 | 100% |
+| English (`en-US`) | 2001 of 2001 | 100% |
+| Deutsch (`de`) | 2001 of 2001 | 100% |
+| Français (`fr`) | 2001 of 2001 | 100% |
+| Español (`es`) | 2001 of 2001 | 100% |
+| Italiano (`it`) | 2001 of 2001 | 100% |
+| Português (Brasil) (`pt-BR`) | 2001 of 2001 | 100% |
+| Português (Portugal) (`pt-PT`) | 2001 of 2001 | 100% |
+| Shqip (`sq`) | 2001 of 2001 | 100% |
+| Nederlands (`nl`) | 2001 of 2001 | 100% |
+| Dansk (`da`) | 2001 of 2001 | 100% |
+| Svenska (`sv`) | 2001 of 2001 | 100% |
+| Norsk bokmål (`nb`) | 2001 of 2001 | 100% |
+| Polski (`pl`) | 2001 of 2001 | 100% |
+| Čeština (`cs`) | 2001 of 2001 | 100% |
+| Türkçe (`tr`) | 2001 of 2001 | 100% |
+| Русский (`ru`) | 2001 of 2001 | 100% |
+| Українська (`uk`) | 2001 of 2001 | 100% |
+| 日本語 (`ja`) | 2001 of 2001 | 100% |
+| 한국어 (`ko`) | 2001 of 2001 | 100% |
+| 简体中文 (`zh-Hans`) | 2001 of 2001 | 100% |
+| 繁體中文 (`zh-Hant`) | 2001 of 2001 | 100% |
+| Suomi (`fi`) | 2001 of 2001 | 100% |
+| Magyar (`hu`) | 2001 of 2001 | 100% |
+| Română (`ro`) | 2001 of 2001 | 100% |
+| Ελληνικά (`el`) | 2001 of 2001 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

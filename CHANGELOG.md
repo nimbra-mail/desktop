@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **A separate login for outgoing mail.** For mail sent through another service, an account's outgoing server can now sign in with its own username and password: turn on Use a different username and password under the outgoing server, when adding the account or in Settings › Accounts › Change servers.
+
 ## [0.1.66] - 2026-12-15
 
 ### New

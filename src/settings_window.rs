@@ -1844,7 +1844,7 @@ fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElemen
 }
 
 /// An on/off switch.
-fn switch(t: &Theme, on: bool) -> Div {
+pub(super) fn switch(t: &Theme, on: bool) -> Div {
     div()
         .flex()
         .flex_none()
