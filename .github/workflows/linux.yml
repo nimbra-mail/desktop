@@ -24,9 +24,13 @@ name: Linux
 # `linux-release` environment only, which only v* tags can use and which waits for the
 # maintainer's approval; the build jobs never see them. See docs/releasing.md.
 # See docs/platforms.md.
+#
+# A pull request gets the quick check only: format, lint and test on x86_64 (Linux-only code
+# that the macOS check cannot see). The rest, aarch64, the packages, the AppImages and their
+# checks on other distributions, runs on main after a merge, on release tags and by hand.
 on:
   push:
-    branches: [feat/linux]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -43,12 +47,9 @@ jobs:
     name: Build and test on Linux (${{ matrix.arch }})
     strategy:
       fail-fast: false
+      # A pull request: x86_64 only.
       matrix:
-        include:
-          - runner: blacksmith-4vcpu-ubuntu-2404
-            arch: x86_64
-          - runner: blacksmith-4vcpu-ubuntu-2404-arm
-            arch: aarch64
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -115,6 +116,7 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Build
+        if: github.event_name != 'pull_request'
         run: cargo build --release
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
@@ -130,12 +132,14 @@ jobs:
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, packed as is (no second build, no secrets here).
       - name: Pack the .deb, the .rpm and the tarball
+        if: github.event_name != 'pull_request'
         run: scripts/bundle-linux.sh
         env:
           NIMBRA_BINARY: target/release/nimbra
       # The desktop file and the metainfo are valid, and the .deb's dependencies resolve
       # on Ubuntu 24.04 (with WPE WebKit inside, every library of it too).
       - name: Check the packages
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
@@ -151,6 +155,7 @@ jobs:
           fi
           sudo apt-get remove -y nimbra
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: nimbra-linux-${{ matrix.arch }}
           path: |
@@ -163,6 +168,7 @@ jobs:
   # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too.
   appimage:
     name: Build the AppImage (${{ matrix.arch }})
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -246,6 +252,7 @@ jobs:
 
   check-rpm:
     name: Install the .rpm on Fedora (${{ matrix.arch }})
+    if: github.event_name != 'pull_request'
     needs: build
     strategy:
       fail-fast: false
@@ -279,6 +286,7 @@ jobs:
   # desktop's graphics libraries, every library resolves and Nimbra starts.
   check-appimage:
     name: Run the AppImage on ${{ matrix.image }} (${{ matrix.arch }})
+    if: github.event_name != 'pull_request'
     needs: appimage
     strategy:
       fail-fast: false
