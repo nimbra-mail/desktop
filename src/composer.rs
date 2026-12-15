@@ -4835,6 +4835,8 @@ impl Nimbra {
             ))
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
+                let drawn = self.editor.clone();
+                let editor_focus = self.editor_focus.clone();
                 let origin = self.editor_origin.clone();
                 // While the card moves or is resized, the editor's picture in its place
                 // (`lift_editor`).
@@ -4976,8 +4978,9 @@ impl Nimbra {
                                 }),
                         ),
                 )
-                // The editor is a native web view: this element only reserves its space and
-                // tells it where that space is each frame.
+                // The editor is a web view: this element reserves its space and tells it
+                // where that space is each frame. A native one draws itself there; on Linux
+                // the app draws it (`EditorView::paint`).
                 .child(
                     div()
                         .id("compose-body")
@@ -5030,9 +5033,16 @@ impl Nimbra {
                                             (bottom - top).max(1.),
                                         );
                                         editor.set_notches(&notches);
+                                        editor.prepaint(window)
+                                    } else {
+                                        None
                                     }
                                 },
-                                |_, _, _, _| {},
+                                move |_, hitbox, window, cx| {
+                                    if let Some(editor) = &drawn {
+                                        editor.paint(hitbox, &editor_focus, window, cx);
+                                    }
+                                },
                             )
                             .size_full(),
                         ),
