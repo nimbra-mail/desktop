@@ -263,7 +263,7 @@ fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn nonce() -> Option<String> {
     let mut nonce = [0u8; 18];
-    getrandom::getrandom(&mut nonce).ok()?;
+    getrandom::fill(&mut nonce).ok()?;
     Some(nonce.iter().map(|b| format!("{b:02x}")).collect())
 }
 

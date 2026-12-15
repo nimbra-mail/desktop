@@ -294,7 +294,7 @@ fn key() -> Option<String> {
             }
         }
         let mut bytes = [0u8; 16];
-        getrandom::getrandom(&mut bytes).ok()?;
+        getrandom::fill(&mut bytes).ok()?;
         let made: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         std::fs::create_dir_all(path.parent()?).ok()?;
         std::fs::write(&path, &made).ok()?;

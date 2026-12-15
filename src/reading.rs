@@ -774,7 +774,7 @@ fn previews_in(root: &std::path::Path, account: &str) -> anyhow::Result<std::pat
 
 fn private_folder_in(root: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
     let mut id = [0u8; 8];
-    getrandom::getrandom(&mut id).map_err(|e| anyhow::anyhow!("{e}"))?;
+    getrandom::fill(&mut id).map_err(|e| anyhow::anyhow!("{e}"))?;
     let dir = root.join(id.iter().map(|b| format!("{b:02x}")).collect::<String>());
     private(root)?;
     #[cfg_attr(not(unix), allow(unused_mut))]
@@ -6534,7 +6534,7 @@ mod tests {
     impl Scratch {
         fn new() -> Self {
             let mut id = [0u8; 8];
-            getrandom::getrandom(&mut id).unwrap();
+            getrandom::fill(&mut id).unwrap();
             let dir = std::env::temp_dir().join(format!("nimbra-test-{}", u64::from_le_bytes(id)));
             std::fs::create_dir(&dir).unwrap();
             Scratch(dir)

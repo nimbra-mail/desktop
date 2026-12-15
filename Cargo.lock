@@ -4396,7 +4396,7 @@ dependencies = [
  "fluent-bundle",
  "fluent-syntax",
  "futures",
- "getrandom 0.2.17",
+ "getrandom 0.4.3",
  "gio",
  "glib",
  "gpui",
