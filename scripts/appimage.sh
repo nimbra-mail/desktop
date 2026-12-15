@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 # Packs Nimbra as an AppImage, dist/nimbra-<version>-linux-<arch>.AppImage: one file that
-# runs on most desktops, WebKitGTK, GTK, GLib and libsoup inside it, so the system needs none
-# of them. From the system it takes glibc (the build system's: 2.35 or newer when built on
+# runs on most desktops, its web engine, GTK, GLib and libsoup inside it, so the system needs
+# none of them. The web engine is the one the binary links: WPE WebKit from the folder
+# scripts/wpe-build.sh makes (NIMBRA_WPE_DIR, or else the one linux/wpe.lock pins, from
+# scripts/wpe-fetch.sh), and WebKitGTK
+# from this Ubuntu while the binary still links it. From the system it takes glibc (the build system's: 2.35 or newer when built on
 # Ubuntu 22.04, as CI does, so Ubuntu 22.04, Debian 12, Fedora 36), the graphics drivers (Mesa or NVIDIA's GL, EGL and Vulkan), X11 and Wayland's client
 # libraries, fontconfig and FreeType, and GnuTLS with p11-kit, so TLS uses the system's
 # trusted certificates where each distribution keeps them.
 #
 # linux/AppRun starts it: it points GTK and GIO at their files inside and keeps the host's
 # own values, which the programs Nimbra opens get back (restore_host_environment in GPUI's
-# patch). WebKitGTK starts its helper processes from a path built into the library, which is
-# rewritten (to ././/lib/...) to find them inside, from the folder AppRun starts it in.
+# patch). WPE WebKit finds its helper processes beside its own library (usr/lib/wpe-webkit-2.0,
+# patches/wpewebkit-relocatable.patch); its sandbox runs them with the system's bwrap and
+# xdg-dbus-proxy. WebKitGTK starts its helper processes from a path built into the library,
+# which is rewritten (to ././/lib/...) to find them inside, from the folder AppRun starts it in.
 #
 # The AppImage updates itself (src/update_linux.rs) from latest-appimage-<machine>.json.
 #
 # Run on Ubuntu 22.04 after the build (CI's `appimage` job), with the build's dependencies and
-# patchelf, dpkg-dev, librsvg2-common and glib-networking. NIMBRA_BINARY=<path> packs that
+# patchelf, dpkg-dev, librsvg2-common and glib-networking (for WPE WebKit, also the libraries
+# scripts/wpe-build.sh builds it against: linuxdeploy carries the ones it takes from this
+# Ubuntu, such as GLib and libsoup). NIMBRA_BINARY=<path> packs that
 # binary (default target/release/nimbra). The tools (linuxdeploy and its GTK plugin,
 # appimagetool and the AppImage runtime) are fetched at the versions below and checked
 # by their SHA-256.
@@ -88,18 +95,48 @@ for icon in linux/icons/*/"$APP_ID.png"; do
   install -Dm644 "$icon" "$app/usr/share/icons/hicolor/$size/apps/$APP_ID.png"
 done
 
-# WebKitGTK's helper processes and its injected bundle, where the library looks for them,
-# and GIO's TLS module (remote images in mail).
-webkit="/usr/lib/$TRIPLET/webkit2gtk-4.1"
-mkdir -p "$app$webkit/injected-bundle" "$lib/$TRIPLET/gio/modules"
-cp -a "$webkit/WebKitNetworkProcess" "$webkit/WebKitWebProcess" "$app$webkit/"
-[ ! -e "$webkit/WebKitGPUProcess" ] || cp -a "$webkit/WebKitGPUProcess" "$app$webkit/"
-cp -a "$webkit/injected-bundle/." "$app$webkit/injected-bundle/"
+# The web engines the binary links: WPE WebKit, WebKitGTK, or both while the code moves from
+# one to the other.
+links() { grep -q "NEEDED.*\[$1" < <(readelf -d "$BINARY"); }
+wpe=""
+if links libWPEWebKit-2.0.so; then wpe=1; fi
+gtk_webkit=""
+if links libwebkit2gtk-4.1.so; then gtk_webkit=1; fi
+
+# GIO's TLS module (remote images in mail), for either engine.
+mkdir -p "$lib/$TRIPLET/gio/modules"
 cp -a "/usr/lib/$TRIPLET/gio/modules/libgiognutls.so" "$lib/$TRIPLET/gio/modules/"
 helpers=()
-for file in "$app$webkit"/WebKit* "$app$webkit"/injected-bundle/*.so "$lib/$TRIPLET"/gio/modules/*.so; do
+for file in "$lib/$TRIPLET"/gio/modules/*.so; do
   helpers+=(--deploy-deps-only="$file")
 done
+
+# WPE WebKit: the folder scripts/wpe-build.sh made, as it is, in usr/lib: the library, the
+# libraries it carries, and its helpers and injected bundle in usr/lib/wpe-webkit-2.0, found
+# beside the library. linuxdeploy adds what they take from this Ubuntu (GLib, libsoup).
+if [ -n "$wpe" ]; then
+  wpe_dir="${NIMBRA_WPE_DIR:-$(scripts/wpe-fetch.sh)}"
+  [ -f "$wpe_dir/lib/libWPEWebKit-2.0.so.1" ] || { echo "error: no WPE WebKit in $wpe_dir" >&2; exit 1; }
+  mkdir -p "$lib"
+  (cd "$wpe_dir/lib" && tar --exclude=./pkgconfig -cf - .) | tar -C "$lib" -xf -
+  for file in "$lib"/wpe-webkit-2.0/WPE*Process "$lib"/wpe-webkit-2.0/injected-bundle/*.so; do
+    helpers+=(--deploy-deps-only="$file")
+  done
+  # So linuxdeploy finds the library the binary links.
+  export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+# WebKitGTK's helper processes and its injected bundle, where the library looks for them.
+webkit="/usr/lib/$TRIPLET/webkit2gtk-4.1"
+if [ -n "$gtk_webkit" ]; then
+  mkdir -p "$app$webkit/injected-bundle"
+  cp -a "$webkit/WebKitNetworkProcess" "$webkit/WebKitWebProcess" "$app$webkit/"
+  [ ! -e "$webkit/WebKitGPUProcess" ] || cp -a "$webkit/WebKitGPUProcess" "$app$webkit/"
+  cp -a "$webkit/injected-bundle/." "$app$webkit/injected-bundle/"
+  for file in "$app$webkit"/WebKit* "$app$webkit"/injected-bundle/*.so; do
+    helpers+=(--deploy-deps-only="$file")
+  done
+fi
 
 cp "$tools/linuxdeploy-plugin-gtk.sh" "$scratch/"
 PATH="$scratch:$PATH" DEPLOY_GTK_VERSION=3 "$tools/linuxdeploy-$LINUXDEPLOY-$ARCH.AppImage" \
@@ -123,12 +160,22 @@ for name in libharfbuzz.so.0 libfribidi.so.0 libgpg-error.so.0 libcom_err.so.2; 
   # shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell.
   patchelf --set-rpath '$ORIGIN' "$lib/$name"
 done
-rm -f "$app$webkit/MiniBrowser"
-# The helpers' path, rewritten to the same length: /usr/lib/... -> ././/lib/...
-sed -i "s|/usr/lib/$TRIPLET/webkit2gtk-4.1|././/lib/$TRIPLET/webkit2gtk-4.1|g" \
-  "$lib/libwebkit2gtk-4.1.so.0"
-LC_ALL=C grep -q "././/lib/$TRIPLET/webkit2gtk-4.1" "$lib/libwebkit2gtk-4.1.so.0" ||
-  { echo "error: WebKitGTK's helper path was not rewritten" >&2; exit 1; }
+if [ -n "$gtk_webkit" ]; then
+  rm -f "$app$webkit/MiniBrowser"
+  # The helpers' path, rewritten to the same length: /usr/lib/... -> ././/lib/...
+  sed -i "s|/usr/lib/$TRIPLET/webkit2gtk-4.1|././/lib/$TRIPLET/webkit2gtk-4.1|g" \
+    "$lib/libwebkit2gtk-4.1.so.0"
+  LC_ALL=C grep -q "././/lib/$TRIPLET/webkit2gtk-4.1" "$lib/libwebkit2gtk-4.1.so.0" ||
+    { echo "error: WebKitGTK's helper path was not rewritten" >&2; exit 1; }
+fi
+if [ -n "$wpe" ]; then
+  # linuxdeploy points the helpers' RUNPATH at its own idea of usr/lib: they sit one folder
+  # down, their injected bundle two.
+  # shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell.
+  for file in "$lib"/wpe-webkit-2.0/WPE*Process; do patchelf --set-rpath '$ORIGIN/..' "$file"; done
+  # shellcheck disable=SC2016
+  patchelf --set-rpath '$ORIGIN/../..' "$lib"/wpe-webkit-2.0/injected-bundle/*.so
+fi
 
 mkdir -p "$DIST"
 appimage="$DIST/nimbra-$VERSION-linux-$ARCH.AppImage"

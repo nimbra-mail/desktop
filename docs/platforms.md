@@ -216,20 +216,137 @@ CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (ar
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
 dependencies resolve, and uploads them as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
 `check-rpm` then installs the .rpm in a `fedora:latest` container and checks that every
-library the binary links resolves.
+library the binary links resolves. Both jobs that build take WPE WebKit (below) from its
+release, checked by the SHA-256 in `linux/wpe.lock`; no Linux job builds WebKit.
+
+### WPE WebKit
+
+The web views are moving from WebKitGTK 4.1 to WPE WebKit with the WPE Platform API
+(`wpe-webkit-2.0` and `wpe-platform-2.0` in pkg-config, WPE 2.50 or newer), which Nimbra
+draws itself. Few systems ship it (December 2026):
+
+| System | WPE WebKit | WPE Platform API |
+| --- | --- | --- |
+| Ubuntu 22.04 | 2.36 (`libwpewebkit-1.0-3`, universe) | no |
+| Ubuntu 24.04 and newer | none | no |
+| Debian 12 | 2.38 (`libwpewebkit-1.1-0`) | no |
+| Debian 13 | 2.48 (`libwpewebkit-2.0-1`) | too old |
+| Debian testing and unstable | 2.54 | yes |
+| Fedora | none (the package was retired after Fedora 32) | no |
+| openSUSE Tumbleweed | 2.54 (`libWPEWebKit-2_0-1`) | yes |
+| Arch | 2.54 (`wpewebkit`) | yes |
+| Flathub's GNOME 51 runtime | none (it has WebKitGTK 4.1 and 6.0) | no |
+
+So Nimbra builds it, once per WPE version and machine, and every package carries it.
+`scripts/wpe-build.sh` downloads the release from wpewebkit.org, checks it by its SHA-256
+and by its PGP signature (the keys published at wpewebkit.org/release/verify, in
+`linux/wpewebkit/signing-keys.gpg`), applies `patches/wpewebkit-relocatable.patch`, and
+builds it with the options in `linux/wpewebkit/nimbra.cmake`: the WPE Platform API with its
+headless platform only (Nimbra brings its own display), spell checking (Enchant),
+accessibility (ATK and AT-SPI), AVIF, WOFF2 and color management, and no GStreamer, audio,
+video, WebRTC, gamepads, WebDriver or legacy libwpe. It prints the folder it made:
+
+```
+<folder>/lib/libWPEWebKit-2.0.so.1
+<folder>/lib/wpe-webkit-2.0/WPEWebProcess, WPENetworkProcess, WPEGPUProcess
+<folder>/lib/wpe-webkit-2.0/injected-bundle/libWPEInjectedBundle.so
+<folder>/lib/<libraries named differently across systems>   ICU, libxml2, libjpeg, AVIF and its codecs, WOFF2
+<folder>/lib/libenchant-2.so.2, <folder>/lib/enchant-2/     Enchant and its Hunspell module (with libhunspell)
+<folder>/lib/pkgconfig, <folder>/include                   to build Nimbra against it
+```
+
+The folder moves as a whole. WebKit looks for its helper processes and injected bundle in a
+path fixed when it is built; the patch makes it look beside the library it was loaded from
+first (`<lib>/wpe-webkit-2.0/`), and lets its sandbox see that folder, so the same build works
+in `/usr/lib/nimbra`, in `~/.local/lib/nimbra` and inside an AppImage, with no variables and
+no working-folder tricks (`WEBKIT_EXEC_PATH` only exists in WebKit's developer builds). Every
+file's RUNPATH points inside the folder; what it takes from the system (glibc, GLib, libsoup,
+HarfBuzz, fontconfig, the graphics libraries, ATK, GnuTLS through glib-networking)
+has the same name on every supported system.
+
+Spell checking needs care. A distribution's Enchant looks for its dictionary modules in that
+distribution's own folder (Ubuntu's in `/usr/lib/x86_64-linux-gnu/enchant-2`), so a copy taken
+from Ubuntu finds none on Fedora or Arch and spell checking silently does nothing. The script
+builds Enchant 2.3.2 (Ubuntu 22.04's, pinned by its SHA-256; Enchant signs nothing) with
+its Hunspell module only into the folder, patched (`patches/enchant-relocatable.patch`) to
+look for the module beside itself, and for the dictionaries where the system keeps them
+(`/usr/share/hunspell` and the XDG data folders, which AppRun keeps). The dictionaries are the system's: the .deb recommends
+`hunspell-en-us | hunspell-dictionary` (every Hunspell dictionary provides the latter), the
+.rpm `(hunspell-en-US or myspell-en_US)` (Fedora's and openSUSE's names), the PKGBUILD has
+`hunspell-en_us` as an optional dependency, and the Flatpak takes them from the GNOME
+runtime's Locale extension, which Flatpak installs for the user's languages.
+
+It is built once per version, not on every push (a WebKit build takes hours), and pinned:
+
+- `linux/wpe.lock` names the version, its tarball's SHA-256, a build number (a new one for a
+  change to the options or the patches), and the SHA-256 of the built folder for each machine.
+- `.github/workflows/wpe.yml`, run by hand only (inputs: `version`, the lock's
+  `<version>-<build>`, and `publish`), builds it with `scripts/wpe-build.sh` in an Ubuntu
+  22.04 container pinned by its digest (glibc 2.35, so the AppImage can carry it too) on the
+  x86_64 and the arm64 runner, after freeing their disks, four compile jobs at a time for
+  their memory. It uploads `wpewebkit-<version>-<build>-linux-<arch>.tar.xz` and its
+  `.sha256` as the run's artifacts; with `publish`, it also attaches them, with a build
+  attestation, to this repo's release `wpe-<version>-<build>`: a pre-release, never
+  "latest", so the website and the updaters never take it for Nimbra's. It never replaces a
+  release that exists. GitHub offers a manual workflow only once it is on the default branch.
+- `scripts/wpe-fetch.sh` downloads the one the lock pins for this machine, checks its SHA-256
+  and unpacks it. The Linux workflow, the release, `scripts/bundle-linux.sh` and
+  `scripts/appimage.sh` use it; until the lock pins one, CI builds without WPE WebKit.
+- `scripts/wpe-bump.sh` moves to a new version: `source <version>` checks the tarball's
+  signature and writes the version, its SHA-256 and the build number to the lock (and the
+  Flatpak manifest's source); after that is committed and pushed, `build` runs the workflow
+  on the branch, waits for it, and pins the two SHA-256s (`pin` alone does that last step).
+  Commit the lock again.
+
+The WPE 2.0 API always runs the web and network processes in WebKit's bubblewrap sandbox,
+with the system's `/usr/bin/bwrap` and `/usr/bin/xdg-dbus-proxy`: the packages depend on
+`bubblewrap` and `xdg-dbus-proxy`. bubblewrap needs unprivileged user namespaces; Ubuntu
+24.04 and newer allow them only to programs with an AppArmor profile that says so, so the .deb
+installs `/etc/apparmor.d/nimbra` (unconfined, `userns`, as Ubuntu's own profile for
+Epiphany). Inside Flatpak, WebKit uses `flatpak-spawn` instead.
+
+To build Nimbra against it:
+
+```sh
+wpe="$(scripts/wpe-fetch.sh)"     # the pinned build
+PKG_CONFIG_PATH="$wpe/lib/pkgconfig" LD_LIBRARY_PATH="$wpe/lib" cargo run
+```
+
+To build WPE WebKit itself, as the workflow does, on any machine with Podman or Docker
+(`linux/wpewebkit/build-deps.sh` lists what Ubuntu 22.04 needs for it):
+
+```sh
+podman run --rm -v "$PWD:/src:ro" -v "$PWD/target/wpe:/work" -w /src -e HOME=/work \
+  ubuntu:22.04 bash -c 'linux/wpewebkit/build-deps.sh && scripts/wpe-build.sh /work/wpewebkit'
+```
+
+On Arch or openSUSE Tumbleweed, the system's WPE WebKit (`wpewebkit`, `wpewebkit-devel`)
+builds and runs Nimbra with no script. The packs set the binary's RUNPATH to
+`$ORIGIN/../lib/nimbra` (`patchelf`) when it links WPE WebKit; `NIMBRA_WPE_DIR` names the
+folder (by default the pinned one, from `scripts/wpe-fetch.sh`). To check a change to the
+build script, options or patches, build it in the container as above
+(`NIMBRA_WPE_KEEP_WORK=1` keeps the build folder, `NIMBRA_WPE_RESUME=1` goes on with it after
+a failure, and `NIMBRA_WPE_JOBS` sets the compile jobs).
 
 ### Packages
 
-`scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`:
+`scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`.
+When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` (the folder
+`scripts/wpe-build.sh` makes, without its headers), and the binary's RUNPATH points there.
 
 - `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
   the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
-  and `uninstall.sh`. The installed desktop file runs the binary by its full path. It
-  updates itself (see below).
+  and `uninstall.sh`. The installed desktop file runs the binary by its full path, and WPE
+  WebKit goes to `~/.local/lib/nimbra`. It updates itself (see below).
 - `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
   `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
   xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
-  desktop database and the icon cache.
+  desktop database and the icon cache. With WPE WebKit, `dpkg-shlibdeps` adds what its
+  files take from the system (so the packing machine needs those libraries installed), and
+  the package depends on `bubblewrap`, `xdg-dbus-proxy`, `glib-networking` and what its web
+  process opens at run time (`libegl1`, `libgles2`, `libgl1-mesa-dri`: without Mesa's drivers
+  it aborts), recommends a Hunspell dictionary, and installs the AppArmor profile `/etc/apparmor.d/nimbra` (a conffile,
+  loaded by its `postinst`) that lets bubblewrap make its namespaces on Ubuntu.
 - `nimbra-<version>-1.<arch>.rpm`: the same files in `/usr`, for Fedora (40 or later) and
   openSUSE Tumbleweed, made with `rpmbuild` (apt's `rpm` package on the Ubuntu runner).
   rpmbuild reads its dependencies from the binary, as library names
@@ -240,10 +357,14 @@ library the binary links resolves.
   (`/usr/share/nimbra/nimbra.asc`, a copy of `linux/nimbra-archive-key.asc`), so dnf,
   zypper and GNOME Software bring new versions. dnf imports the key from the repository's
   `gpgkey=` the first time it updates from it; rpm can't import one while it installs a
-  package.
+  package. With WPE WebKit, the libraries in `/usr/lib/nimbra` are neither offered to other
+  packages nor asked of the system (`__provides_exclude_from`, `__requires_exclude`), and it
+  requires `bubblewrap`, `xdg-dbus-proxy`, `glib-networking`, EGL, OpenGL ES and Mesa's
+  drivers (`mesa-dri-drivers` or openSUSE's `Mesa-dri`), and recommends an English Hunspell
+  dictionary.
 
 `scripts/appimage.sh` packs a binary as `nimbra-<version>-linux-<arch>.AppImage`: one file
-that runs on most desktops with WebKitGTK, GTK, GLib and libsoup inside it (with linuxdeploy
+that runs on most desktops with its web engine, GTK, GLib and libsoup inside it (with linuxdeploy
 and its GTK plugin, appimagetool and the AppImage runtime, each pinned to a version and its
 SHA-256). CI's `appimage` job builds that binary again in an Ubuntu 22.04 container and packs
 it there, with 22.04's WebKitGTK (which Ubuntu still updates), so it needs glibc 2.35, not
@@ -256,13 +377,19 @@ attachment's app, the log folder) get those back (`restore_host_environment`, in
 patch), so they never load the AppImage's GTK. Links go through the system's `xdg-open`
 there, not GIO, whose launcher (`gio-launch-desktop`) is not inside. WebKitGTK starts its helper processes from a
 path built into the library; the script rewrites it to `././/lib/…`, which finds them from
-the folder AppRun starts Nimbra in. `check-appimage` (`scripts/check-appimage.sh`) runs it on
-Fedora, Debian 12 and 13, and openSUSE, and on Arch for x86_64, with no WebKitGTK or GTK installed:
-every library resolves, and Nimbra starts with WebKit's processes.
+the folder AppRun starts Nimbra in. WPE WebKit (from `NIMBRA_WPE_DIR`, or the pinned one) goes in
+`usr/lib` as it is and finds its helpers in `usr/lib/wpe-webkit-2.0` by itself; its sandbox
+needs the system's `bwrap` and `xdg-dbus-proxy`. While the binary links both engines, both go
+in. `check-appimage` (`scripts/check-appimage.sh`) runs it on
+Fedora, Debian 12 and 13, and openSUSE, and on Arch for x86_64, with no WebKitGTK, WPE WebKit or
+GTK installed: every library resolves, and Nimbra starts with its web engine's processes. In
+CI's containers bubblewrap can't make namespaces, so there the check runs WPE WebKit without
+its sandbox (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`).
 
 On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
 `scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
-version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package names;
+version on Arch, Manjaro and EndeavourOS, with the tarball's WPE WebKit in `/usr/lib/nimbra`.
+Its dependencies are Arch's package names;
 `openssl-3`, as Arch's `openssl` is OpenSSL 4. The same file goes to the AUR as
 `nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts. The
 same package, built by `scripts/arch-repo.sh`, is in Nimbra's pacman repository
@@ -302,7 +429,10 @@ at a time (a shared concurrency group).
 
 `linux/com.riangle.nimbra.yml` is the Flatpak manifest: GNOME 51 runtime, Rust from
 rust-lang.org (checked by SHA-256, as the SDK's rust-stable extension can trail GPUI's
-minimum), X11 only. Flathub builds offline, so every crate comes from
+minimum), X11 only. The runtime has no WPE WebKit, so its first module builds it from the
+release tarball (checked by SHA-256) with `linux/wpewebkit/nimbra.cmake`, into `/app`, where it
+needs no relocation; inside Flatpak, WebKit sandboxes its processes with `flatpak-spawn`.
+Flathub builds offline, so every crate comes from
 `linux/cargo-sources.json`, which is not in the repo. Make it from Cargo.lock with
 `flatpak-cargo-generator.py` (from github.com/flatpak/flatpak-builder-tools, `cargo/`)
 whenever Cargo.lock changes, then build from the repo's root:
@@ -320,7 +450,8 @@ building, as `sync` does. A build from the checkout carries no sign-in clients o
 
 Flathub builds from its own repo, `flathub/com.riangle.nimbra`, which holds the manifest and
 `cargo-sources.json` for the current release. After each release, make both with
-`scripts/flathub.sh <version> <folder>` and open a pull request there with them; Flathub's
+`scripts/flathub.sh <version> <folder>` (which also copies the tag's
+`wpewebkit/nimbra.cmake` beside the manifest) and open a pull request there with them; Flathub's
 bot builds it, and merging publishes it. The script takes this manifest from the release's
 tag, builds from that tag and commit instead of the checkout, and adds the Google and
 Microsoft sign-in clients from `~/.config/nimbra/oauth.env`. They are public in that repo
