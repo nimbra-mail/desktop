@@ -175,6 +175,8 @@ jobs:
     container: ubuntu:22.04
     defaults:
       run:
+        # A container's default shell is sh, which has no pipefail (Fetch WPE WebKit).
+        shell: bash
         working-directory: desktop
     steps:
       # The build's dependencies as in `build`, git and curl for the GPUI patch and the
