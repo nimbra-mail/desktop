@@ -74,8 +74,8 @@ jobs:
             libdbus-1-dev libzstd-dev rpm \
             libglib2.0-dev libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 \
             libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
-            libatk1.0-0t64 libatk-bridge2.0-0t64 bubblewrap xdg-dbus-proxy glib-networking \
-            patchelf
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libharfbuzz0b libpng16-16t64 libexpat1 \
+            bubblewrap xdg-dbus-proxy glib-networking patchelf
       # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
       # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
       # goes on without it.
@@ -194,7 +194,7 @@ jobs:
             patchelf dpkg-dev librsvg2-common glib-networking \
             libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 libwebpmux3 \
             liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 libatk1.0-0 \
-            libatk-bridge2.0-0
+            libatk-bridge2.0-0 libharfbuzz0b libpng16-16 libexpat1
       - uses: actions/checkout@v5
         with:
           path: desktop
