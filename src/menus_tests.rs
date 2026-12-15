@@ -1,5 +1,6 @@
-//! Menus, as a user does it: a right-click opens one in a window of its own, and the arrow
-//! keys and Return pick from it (`MenuPopup::key_down`).
+//! Menus, as a user does it: a right-click opens one (in a window of its own, or on Linux
+//! drawn in the window that opened it), and the arrow keys and Return pick from it
+//! (`MenuPopup::key_down`).
 
 use super::*;
 use crate::app::app_tests::{asked_of, launched_with, rows, server_with};
@@ -10,37 +11,43 @@ fn right_click(
     nimbra: &Entity<Nimbra>,
     cx: &mut VisualTestContext,
     index: usize,
-) -> gpui::WindowHandle<MenuPopup> {
+) -> gpui::AnyWindowHandle {
     cx.update(|window, cx| {
         nimbra.update(cx, |nimbra, cx| {
             nimbra.open_row_menu(index, gpui::point(px(40.), px(80.)), window, cx)
         })
     });
     cx.run_until_parked();
+    shown(nimbra, cx)
+}
+
+/// The window the open menu takes keys in: its own, or the one it is drawn in
+/// (`menu_inline`, `NOTICES_IN_WINDOW`).
+fn shown(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> gpui::AnyWindowHandle {
     nimbra
-        .read_with(cx, |nimbra, _| nimbra.menu_window)
-        .expect("the menu opens in a window of its own")
+        .read_with(cx, |nimbra, _| {
+            (nimbra.menu_window.map(Into::into)).or(nimbra.menu_inline.as_ref().map(|m| m.2))
+        })
+        .expect("the menu opens")
 }
 
 /// Keys pressed in the menu's window.
-fn keys(menu: gpui::WindowHandle<MenuPopup>, cx: &mut VisualTestContext, keys: &str) {
-    cx.cx.simulate_keystrokes(menu.into(), keys);
+fn keys(menu: gpui::AnyWindowHandle, cx: &mut VisualTestContext, keys: &str) {
+    cx.cx.simulate_keystrokes(menu, keys);
     cx.run_until_parked();
 }
 
 /// The reading toolbar's ⋯ menu, as a click on its button opens it (`app.rs`).
-fn open_more(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> gpui::WindowHandle<MenuPopup> {
+fn open_more(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> gpui::AnyWindowHandle {
     cx.update(|window, cx| {
         nimbra.update(cx, |nimbra, cx| nimbra.toggle_menu(Menu::More, window, cx))
     });
     cx.run_until_parked();
-    nimbra
-        .read_with(cx, |nimbra, _| nimbra.menu_window)
-        .expect("the menu opens in a window of its own")
+    shown(nimbra, cx)
 }
 
 fn menu_open(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> bool {
-    nimbra.read_with(cx, |nimbra, _| nimbra.menu_window.is_some())
+    nimbra.read_with(cx, |nimbra, _| nimbra.menu_open())
 }
 
 #[test]
@@ -106,9 +113,7 @@ fn a_mailboxs_menu_hides_it_from_the_sidebar() {
         })
     });
     cx.run_until_parked();
-    let menu = nimbra
-        .read_with(cx, |nimbra, _| nimbra.menu_window)
-        .expect("the menu opens");
+    let menu = shown(&nimbra, cx);
     keys(menu, cx, "down enter");
     assert!(hidden(cx));
 }
