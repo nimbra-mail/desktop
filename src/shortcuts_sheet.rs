@@ -239,6 +239,8 @@ impl Render for ShortcutsSheet {
         let t = Theme::of(self.dark);
         div()
             .id("shortcuts-sheet")
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.raised))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 this.key(event, window, cx)

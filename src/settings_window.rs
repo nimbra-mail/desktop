@@ -1324,6 +1324,8 @@ impl Render for SettingsWindow {
         let back_stop = self.stops.get("settings-back", cx);
         let sections_stop = self.stops.get("settings-sections-back", cx);
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
             // A click puts the focus ring away until a key moves the focus again.
             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {

@@ -5695,6 +5695,8 @@ impl Render for ComposeWindow {
             window.set_window_title(&title);
         }
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.raised))
             .relative()
             .size_full()
             // The pop-up's colour, so it looks the same in a window of its own.

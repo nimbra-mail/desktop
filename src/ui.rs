@@ -168,6 +168,36 @@ pub fn app_window(
     }
 }
 
+/// The main window's background: blurred on a Mac and on Windows, where the sidebar lets the
+/// desktop through. Opaque on Linux, where the sidebar is solid (`theme::SIDEBAR_ALPHA`) and
+/// nothing shows through, so the compositor is told no pixel of it is see-through.
+pub fn main_window_background() -> gpui::WindowBackgroundAppearance {
+    if cfg!(target_os = "linux") {
+        gpui::WindowBackgroundAppearance::Opaque
+    } else {
+        gpui::WindowBackgroundAppearance::Blurred
+    }
+}
+
+/// Under everything a window draws on Wayland: `color`, a point past its right and bottom
+/// edges. At a fractional scale a window's last row or column of pixels can be half in it
+/// (751 points at 1.5 are 1126.5 pixels, in a buffer of 1127), and what the window draws
+/// covers only that half: the rest was the cleared buffer, a dark line along the edge (or
+/// the desktop through a see-through window). Its first child, behind the rest. Nothing on
+/// X11, a Mac or Windows, where a window is a whole number of pixels.
+pub fn backdrop(color: Hsla) -> Option<gpui::AnyElement> {
+    crate::session::wayland().then(|| {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right(px(-1.))
+            .bottom(px(-1.))
+            .bg(color)
+            .into_any_element()
+    })
+}
+
 /// On Wayland the compositor places a window, and GPUI's bounds keep the place asked for:
 /// asked for at 0, 0, every window's own points are the same as its "screen" ones, so a
 /// pop-up placed by its window's bounds plus a point in it lands on that point

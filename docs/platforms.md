@@ -238,9 +238,9 @@ or an attachment's app Nimbra opens still gets the session's Wayland display. Wh
 | Sidebar that hides itself | the pointer from X (`gtk_loop::pointer_in`), also over an email | the window's own pointer, and whether it is in the window: one that left fast from near the left edge counts as past it (`autohide::left_by`) |
 | A click outside a menu over an email | GPUI sees it, the WPE views being part of the window; read from X for WebKitGTK's | GPUI sees it |
 | Title bar | the desktop's | the desktop's where it draws one (KDE, Hyprland, sway: GPUI asks for it). GNOME draws none, and there each window draws its own frame (`csd`): dragging the top bar moves it once the pointer has gone 4 points (Wayland's move takes the pointer at once, so a click on a button in the bar would have been lost), a double click maximizes it, a right click opens GNOME's window menu, a 6-point band along the edges resizes it (not when maximized or tiled to that edge), and a close button sits at the right of the top bar, named as the menu's Close Window. Settings and the shortcuts, with no bar of their own, take a press along their top as one |
-| Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run |
+| Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run. A window's last row or column of pixels can be half in it (751 points at 1.5 are 1126.5 pixels): each window draws its colour a point past its edges, under the rest (`ui::backdrop`) |
 | Bringing the window forward (a second launch, the tray, a notification) | X11 focus | an xdg-activation request: without a token from what the person clicked, most compositors mark the window as wanting attention rather than raising it |
-| Blur behind the window | none | GPUI's background blur protocol where the compositor has one (KDE; ext-background-effect) |
+| Blur behind the window | none: the windows are opaque, the sidebar solid (`ui::main_window_background`) | the same |
 
 Unchanged on Wayland, through GPUI and D-Bus: the clipboard (and the primary selection),
 the input method (text-input-v3), cursor shapes, files dropped on the window, the file

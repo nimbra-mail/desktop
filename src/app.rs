@@ -4096,6 +4096,8 @@ impl Render for Nimbra {
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
         div()
             .size_full()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(self.theme().surface))
             .child(main)
             .child(crate::glide::layer(window))
             // Its own frame where the desktop draws none (`csd`).

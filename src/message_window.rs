@@ -770,6 +770,8 @@ impl Render for MessageWindow {
                 .into_any_element()
         });
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.surface))
             .relative()
             .flex()
             .flex_col()

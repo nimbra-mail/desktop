@@ -97,8 +97,8 @@ use std::borrow::Cow;
 use crate::ui::to_screen;
 
 use gpui::{
-    App, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, point, prelude::*, px, size,
+    App, AssetSource, Bounds, KeyBinding, SharedString, WindowBounds, WindowOptions, point,
+    prelude::*, px, size,
 };
 
 use app::{
@@ -887,7 +887,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
     let main_window = cx
         .open_window_sync(
             WindowOptions {
-                window_background: WindowBackgroundAppearance::Blurred,
+                window_background: crate::ui::main_window_background(),
                 window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
                 ..crate::ui::app_window(
                     "Nimbra",
