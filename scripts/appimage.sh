@@ -131,8 +131,8 @@ chmod 755 "$app/AppRun"
 rm -f "$lib"/libgnutls.so* "$lib"/libp11-kit.so* "$lib"/libnettle.so* "$lib"/libhogweed.so* \
   "$lib"/libtasn1.so*
 # Libraries linuxdeploy expects every system to have but minimal ones (and some desktops)
-# lack; safe to carry.
-for name in libharfbuzz.so.0 libfribidi.so.0 libgpg-error.so.0 libcom_err.so.2; do
+# lack; safe to carry. graphite2 goes with HarfBuzz, which needs it (GTK used to bring it).
+for name in libharfbuzz.so.0 libgraphite2.so.3 libfribidi.so.0 libgpg-error.so.0 libcom_err.so.2; do
   cp -L "/usr/lib/$TRIPLET/$name" "$lib/$name"
   # shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell.
   patchelf --set-rpath '$ORIGIN' "$lib/$name"
