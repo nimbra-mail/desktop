@@ -142,6 +142,8 @@ winresource = "0.1"
 
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
+# The WPE spike on native Wayland (`examples/wpe_spike.rs`); never for the app.
+wpe-wayland = ["gpui/wayland", "gpui_platform/wayland"]
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 wry = "0.58"
