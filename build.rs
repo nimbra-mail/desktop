@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 fn main() {
     embed_locales();
     wpe_glue();
-    wpe_spike();
     println!("cargo:rerun-if-changed=assets/windows/nimbra.ico");
     // Building for Windows on Windows only: the resource compiler is the Windows SDK's. A
     // check from a Mac (`cargo xwin clippy`) needs no icon.
@@ -194,47 +193,4 @@ fn wpe_glue() {
         }
     }
     println!("cargo:rustc-cfg=nimbra_wpe");
-}
-
-/// The WPE spike's C glue (`examples/wpe_spike.rs`), only with its feature on.
-fn wpe_spike() {
-    println!("cargo:rerun-if-changed=spike/wpe/glue.c");
-    if std::env::var_os("CARGO_FEATURE_WPE_SPIKE").is_none() {
-        return;
-    }
-    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    let pkg = |flag: &str| {
-        let o = std::process::Command::new("pkg-config")
-            .args([flag, "wpe-webkit-2.0", "wpe-platform-2.0"])
-            .output()
-            .unwrap();
-        String::from_utf8(o.stdout).unwrap()
-    };
-    let cflags = pkg("--cflags");
-    let obj = out.join("glue.o");
-    let ok = std::process::Command::new("cc")
-        .args(["-c", "-O2", "-fPIC", "spike/wpe/glue.c", "-o"])
-        .arg(&obj)
-        .args(cflags.split_whitespace())
-        .status()
-        .unwrap();
-    assert!(ok.success());
-    let lib = out.join("libwpespike.a");
-    let _ = std::fs::remove_file(&lib);
-    assert!(
-        std::process::Command::new("ar")
-            .arg("rcs")
-            .arg(&lib)
-            .arg(&obj)
-            .status()
-            .unwrap()
-            .success()
-    );
-    println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib=static=wpespike");
-    for flag in pkg("--libs").split_whitespace() {
-        if let Some(l) = flag.strip_prefix("-l") {
-            println!("cargo:rustc-link-lib={l}");
-        }
-    }
 }

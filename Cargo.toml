@@ -150,16 +150,6 @@ winresource = "0.1"
 
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
-# The WPE spike (`examples/wpe_spike.rs`), which links its own glue; never for the app.
-wpe-spike = []
-# The spike's old name, from when it alone had GPUI's Wayland backend (now in every Linux
-# build); kept so its command still works.
-wpe-wayland = ["wpe-spike"]
-
-# Built only when asked for, so `cargo test` leaves it out.
-[[example]]
-name = "wpe_spike"
-required-features = ["wpe-spike"]
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"
