@@ -92,3 +92,19 @@ compose-editor-signature-add = Přidat podpis
 compose-editor-signature-edited = Upraveno
 compose-editor-quote-tip = Zobrazit citovanou zprávu
 compose-editor-link-placeholder = Vlož nebo napiš odkaz a stiskni Enter
+compose-smime-sign = Podepsat tvým certifikátem
+compose-smime-signed = Podepsáno tvým certifikátem
+compose-smime-encrypt = Šifrovat
+compose-smime-encrypted = Zašifrováno pro příjemce
+compose-smime-no-certificate = Tato zpráva má být podepsaná nebo zašifrovaná, ale tento účet nemá na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } žádný certifikát. Vypni obojí, nebo importuj certifikát v Nastavení.
+compose-smime-missing =
+    { $count ->
+        [one] Pro { $addresses } nelze šifrovat: pro tuto adresu zatím není žádný certifikát. Přinese ho podepsaná zpráva z této adresy.
+        [few] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+        [many] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+       *[other] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+    }

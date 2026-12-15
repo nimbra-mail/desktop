@@ -88,3 +88,12 @@ compose-editor-signature-add = 添加签名
 compose-editor-signature-edited = 已编辑
 compose-editor-quote-tip = 显示引用的邮件
 compose-editor-link-placeholder = 粘贴或输入链接，然后按回车键
+compose-smime-sign = 用你的证书签名
+compose-smime-signed = 已用你的证书签名
+compose-smime-encrypt = 加密
+compose-smime-encrypted = 已为收件人加密
+compose-smime-no-certificate = 这封邮件要求签名或加密，但这个账户在这台{ -device }上没有证书。请关闭这两项，或在设置中导入证书。
+compose-smime-missing =
+    { $count ->
+       *[other] 无法为 { $addresses } 加密：还没有对应的证书。收到来自每个地址的签名邮件后，即可获得证书。
+    }

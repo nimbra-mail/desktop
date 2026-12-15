@@ -88,3 +88,13 @@ compose-editor-signature-add = İmza ekle
 compose-editor-signature-edited = Düzenlendi
 compose-editor-quote-tip = Alıntılanan iletiyi göster
 compose-editor-link-placeholder = Bir bağlantı yapıştırın veya yazın, sonra Return tuşuna basın
+compose-smime-sign = Sertifikanızla imzala
+compose-smime-signed = Sertifikanızla imzalandı
+compose-smime-encrypt = Şifrele
+compose-smime-encrypted = Alıcıları için şifrelendi
+compose-smime-no-certificate = Bu iletinin imzalanması veya şifrelenmesi isteniyor, ancak bu hesabın bu { -device } üzerinde sertifikası yok. İkisini de kapatın ya da sertifikayı Ayarlar’da içe aktarın.
+compose-smime-missing =
+    { $count ->
+        [one] { $addresses } için şifrelenemiyor: bu adres için henüz sertifika yok. Bu adresten gelen imzalı bir ileti sertifikayı getirir.
+       *[other] { $addresses } için şifrelenemiyor: bu adresler için henüz sertifika yok. Her birinden gelen imzalı bir ileti birer sertifika getirir.
+    }

@@ -88,3 +88,13 @@ compose-editor-signature-add = Lägg till signatur
 compose-editor-signature-edited = Redigerad
 compose-editor-quote-tip = Visa det citerade meddelandet
 compose-editor-link-placeholder = Klistra in eller skriv en länk och tryck sedan på returtangenten
+compose-smime-sign = Signera med ditt certifikat
+compose-smime-signed = Signerat med ditt certifikat
+compose-smime-encrypt = Kryptera
+compose-smime-encrypted = Krypterat för mottagarna
+compose-smime-no-certificate = Meddelandet ska signeras eller krypteras, men kontot har inget certifikat på din { -device }. Stäng av båda, eller importera certifikatet i Inställningar.
+compose-smime-missing =
+    { $count ->
+        [one] Kan inte kryptera för { $addresses }: det finns inget certifikat för adressen än. Ett signerat meddelande därifrån ger ett.
+       *[other] Kan inte kryptera för { $addresses }: det finns inga certifikat för adresserna än. Ett signerat meddelande från var och en ger ett.
+    }

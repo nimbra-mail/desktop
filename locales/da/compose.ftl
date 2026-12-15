@@ -88,3 +88,13 @@ compose-editor-signature-add = Tilføj signatur
 compose-editor-signature-edited = Redigeret
 compose-editor-quote-tip = Vis den citerede besked
 compose-editor-link-placeholder = Indsæt eller skriv et link, og tryk på Retur
+compose-smime-sign = Signér med dit certifikat
+compose-smime-signed = Signeret med dit certifikat
+compose-smime-encrypt = Kryptér
+compose-smime-encrypted = Krypteret til modtagerne
+compose-smime-no-certificate = Denne besked skal signeres eller krypteres, men kontoen har intet certifikat på denne { -device }. Slå begge fra, eller importér certifikatet i Indstillinger.
+compose-smime-missing =
+    { $count ->
+        [one] Kan ikke kryptere til { $addresses }: der er endnu intet certifikat for adressen. En signeret besked fra den giver et.
+       *[other] Kan ikke kryptere til { $addresses }: der er endnu ingen certifikater for adresserne. En signeret besked fra hver af dem giver et.
+    }

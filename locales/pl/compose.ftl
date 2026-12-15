@@ -91,3 +91,15 @@ compose-editor-link-placeholder = Wklej lub wpisz link i naciśnij { $os ->
         [macos] Return
        *[other] Enter
     }
+compose-smime-sign = Podpisz swoim certyfikatem
+compose-smime-signed = Podpisano twoim certyfikatem
+compose-smime-encrypt = Zaszyfruj
+compose-smime-encrypted = Zaszyfrowano dla odbiorców
+compose-smime-no-certificate = Ta wiadomość ma być podpisana lub zaszyfrowana, ale to konto nie ma certyfikatu na tym { -device }. Wyłącz obie opcje albo zaimportuj certyfikat w Ustawieniach.
+compose-smime-missing =
+    { $count ->
+        [one] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatu dla tego adresu. Przyniesie go podpisana wiadomość z tego adresu.
+        [few] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+        [many] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+       *[other] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+    }

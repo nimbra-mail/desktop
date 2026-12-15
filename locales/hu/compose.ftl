@@ -88,3 +88,13 @@ compose-editor-signature-add = Aláírás hozzáadása
 compose-editor-signature-edited = Szerkesztve
 compose-editor-quote-tip = Az idézett üzenet mutatása
 compose-editor-link-placeholder = Illesszen be vagy írjon egy hivatkozást, majd nyomja meg az Entert
+compose-smime-sign = Aláírás a tanúsítványával
+compose-smime-signed = Aláírva a tanúsítványával
+compose-smime-encrypt = Titkosítás
+compose-smime-encrypted = Titkosítva a címzetteknek
+compose-smime-no-certificate = Ezt az üzenetet alá kellene írni vagy titkosítani, de ennek a fióknak nincs tanúsítványa ezen a { -device }. Kapcsolja ki mindkettőt, vagy importálja a tanúsítványt a Beállításokban.
+compose-smime-missing =
+    { $count ->
+        [one] Nem lehet titkosítani ehhez: { $addresses }. Ehhez a címhez még nincs tanúsítvány. Egy innen érkező aláírt üzenet hoz egyet.
+       *[other] Nem lehet titkosítani ezekhez: { $addresses }. Ezekhez a címekhez még nincs tanúsítvány. Minden címről egy aláírt üzenet hoz egyet.
+    }

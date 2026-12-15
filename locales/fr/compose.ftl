@@ -88,3 +88,13 @@ compose-editor-signature-add = Ajouter une signature
 compose-editor-signature-edited = Modifiée
 compose-editor-quote-tip = Afficher le message cité
 compose-editor-link-placeholder = Collez ou saisissez un lien, puis appuyez sur Entrée
+compose-smime-sign = Signer avec votre certificat
+compose-smime-signed = Signé avec votre certificat
+compose-smime-encrypt = Chiffrer
+compose-smime-encrypted = Chiffré pour ses destinataires
+compose-smime-no-certificate = Ce message doit être signé ou chiffré, mais ce compte n’a pas de certificat sur votre { -device }. Désactivez les deux, ou importez le certificat dans Réglages.
+compose-smime-missing =
+    { $count ->
+        [one] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificat pour cette adresse. Un message signé de sa part en apporte un.
+       *[other] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificats pour ces adresses. Un message signé de chacune en apporte un.
+    }

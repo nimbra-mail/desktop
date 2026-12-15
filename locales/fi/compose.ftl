@@ -88,3 +88,13 @@ compose-editor-signature-add = Lisää allekirjoitus
 compose-editor-signature-edited = Muokattu
 compose-editor-quote-tip = Näytä lainattu viesti
 compose-editor-link-placeholder = Liitä tai kirjoita linkki ja paina rivinvaihtoa
+compose-smime-sign = Allekirjoita varmenteellasi
+compose-smime-signed = Allekirjoitettu varmenteellasi
+compose-smime-encrypt = Salaa
+compose-smime-encrypted = Salattu vastaanottajille
+compose-smime-no-certificate = Tämä viesti pitäisi allekirjoittaa tai salata, mutta tällä tilillä ei ole varmennetta tässä { -device }. Poista molemmat käytöstä tai tuo varmenne Asetuksissa.
+compose-smime-missing =
+    { $count ->
+        [one] Salaus ei onnistu osoitteelle { $addresses }: sille ei ole vielä varmennetta. Allekirjoitettu viesti siitä osoitteesta tuo sellaisen.
+       *[other] Salaus ei onnistu osoitteille { $addresses }: niille ei ole vielä varmenteita. Allekirjoitettu viesti kustakin osoitteesta tuo sellaisen.
+    }

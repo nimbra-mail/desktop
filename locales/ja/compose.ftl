@@ -91,3 +91,12 @@ compose-editor-link-placeholder = リンクをペーストまたは入力して�
         [macos] return
        *[other] Enter
     }キーを押します
+compose-smime-sign = 証明書で署名
+compose-smime-signed = 証明書で署名済み
+compose-smime-encrypt = 暗号化
+compose-smime-encrypted = 受信者向けに暗号化済み
+compose-smime-no-certificate = このメッセージは署名または暗号化が必要ですが、このアカウントの証明書がこの{ -device }にありません。両方をオフにするか、設定で証明書を読み込んでください。
+compose-smime-missing =
+    { $count ->
+       *[other] { $addresses }宛てには暗号化できません。まだ証明書がありません。各アドレスから署名付きメッセージが届くと、証明書が手に入ります。
+    }

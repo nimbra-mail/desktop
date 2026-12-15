@@ -57,6 +57,8 @@ pub(super) struct Composer {
     pub(super) suggest: Option<Suggest>,
     /// Files picked or dropped in.
     pub(super) files: Vec<mail::OutgoingFile>,
+    /// Signed and/or encrypted with the account's S/MIME certificate.
+    pub(super) protection: crate::smime::Protection,
     /// The attachment row shows every line of chips, not only the first.
     pub(super) files_open: bool,
     pub(super) files_fold: std::rc::Rc<FilesFold>,
@@ -457,6 +459,7 @@ impl Composer {
             from: self.from.clone(),
             // Filled in as it goes (`sent_as`).
             reply_to: None,
+            protection: self.protection,
         }
     }
 
@@ -690,6 +693,7 @@ impl Nimbra {
             chips: Default::default(),
             suggest: None,
             files: Vec::new(),
+            protection: Default::default(),
             files_open: false,
             files_fold: Default::default(),
             kept: Vec::new(),
@@ -750,6 +754,11 @@ impl Nimbra {
             _subscriptions: vec![s1, s2, s3, s4, s5],
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
+        // An answer to mail that came encrypted goes encrypted, as it came.
+        let answers_encrypted = kind != ComposeKind::New
+            && source.as_ref().is_some_and(|source| {
+                source.header.security.encryption == crate::smime::Encryption::Decrypted
+            });
         if kind != ComposeKind::New
             && let Some(source) = source
         {
@@ -854,6 +863,14 @@ impl Nimbra {
             focus = self.editor_focus.clone();
         }
         self.pending_focus = Some(focus);
+        let home = composer
+            .account
+            .clone()
+            .unwrap_or_else(|| self.account_id.clone());
+        composer.protection = self.new_protection(&home);
+        if answers_encrypted && self.certificate_of(&home).is_some() {
+            composer.protection.encrypt = true;
+        }
         self.compose = Some(composer);
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
@@ -2455,6 +2472,9 @@ impl Nimbra {
             .from
             .as_ref()
             .and_then(|from| draft_alias(self.account_ref(&home), from));
+        // As it was saved, even without the certificate here: sending then says so, rather
+        // than letting a message meant to be encrypted go out in the clear.
+        composer.protection = draft.protection;
         composer
             .to
             .update(cx, |input, cx| input.set(draft.to, usize::MAX, cx));
@@ -3960,10 +3980,13 @@ impl Nimbra {
         }
         let old = self.compose_from();
         let old_client = self.client_for(old.as_deref());
+        let protection = self.new_protection(&id);
         let Some(composer) = &mut self.compose else {
             return;
         };
         composer.account = Some(id.clone());
+        // The new account's certificate and what its mail asks for.
+        composer.protection = protection;
         if composer.from != alias {
             composer.from = alias;
             composer.edits += 1;
@@ -5318,6 +5341,7 @@ impl Nimbra {
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            .children(self.protection_switches(t, composer.protection, cx))
                             .child(
                                 div()
                                     .flex_1()

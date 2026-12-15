@@ -88,3 +88,13 @@ compose-editor-signature-add = Adicionar assinatura
 compose-editor-signature-edited = Editada
 compose-editor-quote-tip = Mostrar a mensagem citada
 compose-editor-link-placeholder = Cole ou digite um link e pressione Return
+compose-smime-sign = Assinar com seu certificado
+compose-smime-signed = Assinado com seu certificado
+compose-smime-encrypt = Criptografar
+compose-smime-encrypted = Criptografado para os destinatários
+compose-smime-no-certificate = Esta mensagem pede para ser assinada ou criptografada, mas esta conta não tem certificado neste { -device }. Desative as duas opções ou importe o certificado em Ajustes.
+compose-smime-missing =
+    { $count ->
+        [one] Não é possível criptografar para { $addresses }: ainda não há certificado para este endereço. Uma mensagem assinada vinda dele traz um.
+       *[other] Não é possível criptografar para { $addresses }: ainda não há certificados para estes endereços. Uma mensagem assinada vinda de cada um traz um.
+    }

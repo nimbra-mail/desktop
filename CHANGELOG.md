@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### New
-- **A separate login for outgoing mail.** For mail sent through another service, an account's outgoing server can now sign in with its own username and password: turn on Use a different login for the outgoing server (SMTP), when adding the account or in Settings › Accounts › Change servers.
+- **Sign and encrypt mail with S/MIME.** Import your certificate (a .p12 or .pfx file) on an account's page in Settings, and new messages from it can be signed, encrypted, or both, with switches beside the paperclip and defaults for each account. Signed mail you get shows a seal by the sender, green when its certificate is trusted, with who signed it in its tooltip; mail encrypted for you opens as any other. Nimbra keeps the certificates of people who send you trusted signed mail, so you can encrypt to them. Nothing changes for an account without a certificate.
 
 ### Fixed
 - **Typing with an input method no longer closes Nimbra.** Pressing Backspace after a Chinese, Japanese or Korean input method shortened the text it was composing could crash a text field; the cursor now stays inside the text. Thanks, [zwsn](https://github.com/zwsn).

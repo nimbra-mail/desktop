@@ -20,6 +20,8 @@ mod swipe_settings;
 
 #[path = "settings_backup.rs"]
 mod settings_backup;
+#[path = "settings_smime.rs"]
+mod settings_smime;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -62,6 +64,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts", Tab::Accounts),
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
+    ("settings-smime", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
     ("settings-composing", Tab::Composing),
@@ -325,6 +328,14 @@ pub(super) struct SettingsWindow {
     backup_note: Option<SharedString>,
     /// Backup: a file read and checked, waiting for the dialog's Replace.
     confirm_import: Option<settings_backup::Import>,
+    /// S/MIME: a certificate file picked, waiting for its password (typed in
+    /// `smime_password`, a secure field emptied as soon as it is used).
+    smime_picked: Option<settings_smime::Picked>,
+    smime_password: Entity<TextInput>,
+    /// S/MIME: why the last import did not work, for the account (id) whose page shows it.
+    smime_note: Option<(String, SharedString)>,
+    /// S/MIME: the account whose Remove asks for confirmation.
+    smime_removing: Option<String>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -378,6 +389,17 @@ impl SettingsWindow {
             .then(|| owner.read(cx).settings.accounts.first().cloned())
             .flatten()
             .map(|a| (a.id, a.email));
+        // NIMBRA_SCREEN=settings-smime opens the first account's page, with its S/MIME.
+        let editing_account = (screen == "settings-smime")
+            .then(|| {
+                owner
+                    .read(cx)
+                    .settings
+                    .accounts
+                    .first()
+                    .map(|a| a.id.clone())
+            })
+            .flatten();
         // The HTML and Preview screenshots show the sample's signature in HTML (its second).
         let sig_mode = match screen.as_str() {
             "settings-composing-html" => SigMode::Html,
@@ -399,6 +421,8 @@ impl SettingsWindow {
         let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
         let nickname = field(cx, SharedString::default);
+        let smime_password = field(cx, || t!("settings-smime-password-placeholder"));
+        smime_password.update(cx, |input, _| input.set_secret(true));
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let custom_hex = field(cx, || "#6e5cf6".into());
@@ -442,6 +466,9 @@ impl SettingsWindow {
                 },
             ));
         }
+        subscriptions.push(cx.subscribe(&smime_password, |this, _, event, cx| {
+            this.smime_password_event(event, cx)
+        }));
         subscriptions.push(cx.subscribe(&sig_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.name_changed(cx);
@@ -484,7 +511,7 @@ impl SettingsWindow {
             sig_name_for: None,
             own_name,
             own_name_for: None,
-            editing_account: None,
+            editing_account,
             nickname,
             nickname_for: None,
             sig_source: None,
@@ -586,6 +613,10 @@ impl SettingsWindow {
             diagnostics_note: None,
             backup_note: None,
             confirm_import: None,
+            smime_picked: None,
+            smime_password,
+            smime_note: None,
+            smime_removing: None,
             blocked_page: false,
             activity_page: false,
             _activation: None,
@@ -4992,6 +5023,7 @@ impl SettingsWindow {
         let mut out = vec![
             group(t, None, vec![name_row, color_row]),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
+            self.smime_group(t, &account, cx),
         ];
         out.extend(self.account_storage(t, &account.id, cx));
         out

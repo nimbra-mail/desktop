@@ -1108,6 +1108,16 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        if let Some(problem) = self.protection_problem(&account, &outgoing) {
+            if let Some(composer) = &mut self.compose {
+                composer.error = Some(problem);
+            }
+            cx.notify();
+            return;
+        }
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
         if demo {
             // Sample data: nothing leaves this computer.
             self.compose = None;
@@ -1162,28 +1172,6 @@ impl Nimbra {
 /// Serials of messages assistants send (`mcp`): far from any composer's, which count up
 /// from 0.
 const ASSISTANT_SERIALS: u64 = u64::MAX / 2;
-
-/// A saved draft as it is sent: what it says, as Nimbra just showed it.
-fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
-    let mut body = draft.body.clone();
-    if let Some(quoted) = &draft.quoted {
-        body.push_str("\n\n");
-        body.push_str(quoted);
-    }
-    mail::Outgoing {
-        to: draft.to.clone(),
-        cc: draft.cc.clone(),
-        bcc: draft.bcc.clone(),
-        subject: draft.subject.clone(),
-        body,
-        html: draft.html.clone(),
-        files: Vec::new(),
-        kept: draft.attachments.clone(),
-        reply: draft.reply.clone(),
-        from: draft.from.clone(),
-        reply_to: None,
-    }
-}
 
 /// What the notice says once the connection is back and nothing waits (`CaughtUp`): first
 /// a message not sent by itself (`kept`: its subject, whether it may have arrived, whether
@@ -1376,6 +1364,7 @@ impl Nimbra {
             quoted: d.quoted.clone(),
             html: d.html.clone(),
             reply: d.reply.clone(),
+            protection: d.protection,
         };
         self.edit_draft(draft, Some(send.account.clone()), cx);
     }
@@ -1393,7 +1382,7 @@ impl Nimbra {
         } else {
             self.other_stores.get(&send.account).cloned()
         };
-        let outgoing = outgoing_of_draft(&send.draft);
+        let outgoing = mail::Outgoing::from(&send.draft);
         if let Err(not_ready) = crate::outbox::ready(&outgoing) {
             return answer(match not_ready {
                 crate::outbox::NotReady::Recipients(error) => error.to_string(),
@@ -1620,12 +1609,13 @@ mod tests {
             quoted: quoted.map(Into::into),
             html: None,
             reply: None,
+            protection: Default::default(),
         }
     }
 
     #[test]
     fn a_saved_draft_is_sent_with_its_quote_below_a_blank_line() {
-        let sent = outgoing_of_draft(&draft(Some("> Are you free?")));
+        let sent = mail::Outgoing::from(&draft(Some("> Are you free?")));
         assert_eq!(sent.body, "See you then.\n\n> Are you free?");
         assert_eq!(
             (sent.to.as_str(), sent.cc.as_str(), sent.bcc.as_str()),
@@ -1633,7 +1623,7 @@ mod tests {
         );
         assert_eq!(sent.subject, "Plans");
         assert!(sent.files.is_empty() && sent.reply_to.is_none());
-        assert_eq!(outgoing_of_draft(&draft(None)).body, "See you then.");
+        assert_eq!(mail::Outgoing::from(&draft(None)).body, "See you then.");
     }
 
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {

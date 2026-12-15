@@ -336,7 +336,10 @@ impl Nimbra {
             let (key, email) = (id.clone(), self.email_of(&id).unwrap_or_default());
             Box::new(move || {
                 Ok(gmail::stored_refresh_token(&key)?.map(|token| {
-                    crate::contacts::wrap(gmail::Client::new(config, token, key), &email)
+                    crate::contacts::wrap(
+                        gmail::Client::new(config, token, key).with_address(&email),
+                        &email,
+                    )
                 }))
             })
         };
@@ -506,8 +509,9 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 for (id, token) in found {
                     if id != this.account_id && this.settings.accounts.iter().any(|a| a.id == id) {
-                        let client = gmail::Client::new(config.clone(), token, id.clone());
                         let email = this.email_of(&id).unwrap_or_default();
+                        let client = gmail::Client::new(config.clone(), token, id.clone())
+                            .with_address(&email);
                         this.others
                             .insert(id.clone(), crate::contacts::wrap(client, &email));
                         this.open_other_store(id, cx);
@@ -1538,6 +1542,8 @@ impl Nimbra {
         self.tally.forget(account);
         self.account_counts.remove(account);
         self.inboxes_saved_empty.remove(account);
+        // Signing out or removing it deletes its certificate (`forget_secrets_and_mail`).
+        self.certificates.remove(account);
         self.snoozed_elsewhere
             .retain(|s| s.mail.account.as_deref() != Some(account));
     }

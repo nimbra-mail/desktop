@@ -88,3 +88,12 @@ compose-editor-signature-add = 加入簽名
 compose-editor-signature-edited = 已編輯
 compose-editor-quote-tip = 顯示引用的郵件
 compose-editor-link-placeholder = 貼上或輸入連結，然後按下 Return 鍵
+compose-smime-sign = 用你的憑證簽署
+compose-smime-signed = 已用你的憑證簽署
+compose-smime-encrypt = 加密
+compose-smime-encrypted = 已為收件人加密
+compose-smime-no-certificate = 這封郵件要求簽署或加密，但此帳號在這部{ -device }上沒有憑證。請關閉這兩項，或在設定中輸入憑證。
+compose-smime-missing =
+    { $count ->
+       *[other] 無法為 { $addresses } 加密：尚無對應的憑證。收到來自每個地址的簽署郵件後，即可取得憑證。
+    }

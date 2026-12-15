@@ -88,3 +88,13 @@ compose-editor-signature-add = Add signature
 compose-editor-signature-edited = Edited
 compose-editor-quote-tip = Show the quoted message
 compose-editor-link-placeholder = Paste or type a link, then press Return
+compose-smime-sign = Sign with your certificate
+compose-smime-signed = Signed with your certificate
+compose-smime-encrypt = Encrypt
+compose-smime-encrypted = Encrypted for its recipients
+compose-smime-no-certificate = This message asks to be signed or encrypted, but this account has no certificate on this { -device }. Turn both off, or import the certificate in Settings.
+compose-smime-missing =
+    { $count ->
+        [one] Can’t encrypt for { $addresses }: there is no certificate for them yet. A signed message from them brings one.
+       *[other] Can’t encrypt for { $addresses }: there are no certificates for them yet. A signed message from each brings one.
+    }

@@ -88,3 +88,14 @@ compose-editor-signature-add = Adaugă semnătura
 compose-editor-signature-edited = Editată
 compose-editor-quote-tip = Afișează mesajul citat
 compose-editor-link-placeholder = Lipiți sau scrieți un link, apoi apăsați Enter
+compose-smime-sign = Semnează cu certificatul dvs.
+compose-smime-signed = Semnat cu certificatul dvs.
+compose-smime-encrypt = Criptează
+compose-smime-encrypted = Criptat pentru destinatari
+compose-smime-no-certificate = Acest mesaj trebuie semnat sau criptat, dar contul nu are niciun certificat pe acest { -device }. Dezactivați ambele opțiuni sau importați certificatul în Setări.
+compose-smime-missing =
+    { $count ->
+        [one] Nu se poate cripta pentru { $addresses }: încă nu există un certificat pentru această adresă. Un mesaj semnat de la ea aduce unul.
+        [few] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
+       *[other] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
+    }

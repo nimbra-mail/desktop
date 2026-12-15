@@ -88,3 +88,13 @@ compose-editor-signature-add = Voeg handtekening toe
 compose-editor-signature-edited = Bewerkt
 compose-editor-quote-tip = Toon het geciteerde bericht
 compose-editor-link-placeholder = Plak of typ een link en druk op Return
+compose-smime-sign = Ondertekenen met je certificaat
+compose-smime-signed = Ondertekend met je certificaat
+compose-smime-encrypt = Versleutelen
+compose-smime-encrypted = Versleuteld voor de ontvangers
+compose-smime-no-certificate = Dit bericht moet worden ondertekend of versleuteld, maar dit account heeft geen certificaat op deze { -device }. Zet beide uit, of importeer het certificaat in Instellingen.
+compose-smime-missing =
+    { $count ->
+        [one] Kan niet versleutelen voor { $addresses }: er is nog geen certificaat voor dit adres. Een ondertekend bericht van dit adres levert er een op.
+       *[other] Kan niet versleutelen voor { $addresses }: er zijn nog geen certificaten voor deze adressen. Een ondertekend bericht van elk adres levert er een op.
+    }

@@ -88,3 +88,13 @@ compose-editor-signature-add = Shto nënshkrim
 compose-editor-signature-edited = E ndryshuar
 compose-editor-quote-tip = Shfaq mesazhin e cituar
 compose-editor-link-placeholder = Ngjitni ose shkruani një lidhje, pastaj shtypni Enter
+compose-smime-sign = Nënshkruaje me certifikatën tuaj
+compose-smime-signed = I nënshkruar me certifikatën tuaj
+compose-smime-encrypt = Enkripto
+compose-smime-encrypted = I enkriptuar për marrësit
+compose-smime-no-certificate = Ky mesazh kërkon të nënshkruhet ose të enkriptohet, por kjo llogari nuk ka certifikatë në këtë { -device }. Çaktivizoni të dyja, ose importoni certifikatën te Preferencat.
+compose-smime-missing =
+    { $count ->
+        [one] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikatë për këtë adresë. Një mesazh i nënshkruar prej saj sjell një të tillë.
+       *[other] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikata për këto adresa. Një mesazh i nënshkruar prej secilës sjell një të tillë.
+    }

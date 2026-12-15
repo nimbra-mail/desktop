@@ -88,3 +88,12 @@ compose-editor-signature-add = 서명 추가
 compose-editor-signature-edited = 편집됨
 compose-editor-quote-tip = 인용된 메시지 보기
 compose-editor-link-placeholder = 링크를 붙여넣거나 입력한 다음 Return 키를 누르십시오
+compose-smime-sign = 인증서로 서명
+compose-smime-signed = 인증서로 서명됨
+compose-smime-encrypt = 암호화
+compose-smime-encrypted = 수신자용으로 암호화됨
+compose-smime-no-certificate = 이 메시지는 서명하거나 암호화해야 하지만, 이 { -device }에 이 계정의 인증서가 없습니다. 둘 다 끄거나 설정에서 인증서를 가져오십시오.
+compose-smime-missing =
+    { $count ->
+       *[other] { $addresses }에 대해 암호화할 수 없습니다. 아직 인증서가 없습니다. 각 주소에서 서명된 메시지를 받으면 인증서가 생깁니다.
+    }

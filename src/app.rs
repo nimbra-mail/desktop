@@ -54,6 +54,8 @@ pub(crate) use settings_keys::bindings as settings_key_bindings;
 mod settings_window;
 use settings_window::SettingsWindow;
 
+#[path = "certificates.rs"]
+mod certificates;
 #[path = "composer.rs"]
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
@@ -840,6 +842,9 @@ pub struct Nimbra {
     editor: Option<std::rc::Rc<crate::editor::EditorView>>,
     /// No editor on this system: composers use the plain line fields.
     editor_failed: bool,
+    /// The S/MIME certificate of each account that has one on this device
+    /// (`load_certificates`).
+    certificates: std::collections::HashMap<String, crate::smime::Certificate>,
     /// The editor's page has loaded.
     editor_ready: bool,
     /// The editor page has drawn content since it was made: until then it stays hidden
@@ -1898,6 +1903,7 @@ impl Nimbra {
             move_targets: Vec::new(),
             editor: None,
             editor_failed: false,
+            certificates: Default::default(),
             editor_ready: false,
             editor_painted: false,
             editor_shown: None,
@@ -2326,6 +2332,7 @@ impl Nimbra {
                     quoted: Some("---------- Forwarded message ---------\nFrom: Stripe\nSubject: Billing problem\n\nYour last payment could not be processed.".into()),
                     html: None,
                     reply: None,
+                    protection: Default::default(),
                 },
                 None,
                 cx,
@@ -2506,6 +2513,14 @@ impl Nimbra {
         // NIMBRA_SCREEN=finder: the search panel open (holding NIMBRA_SEARCH, if given).
         if screen == "finder" {
             this.focus_search(cx);
+        }
+        // The sample's account has a certificate; a real one's is in the keychain.
+        if sample {
+            let account = this.account_id.clone();
+            this.certificates
+                .insert(account, crate::data::sample_certificate());
+        } else {
+            this.load_certificates(cx);
         }
         this
     }

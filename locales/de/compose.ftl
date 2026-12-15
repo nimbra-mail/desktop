@@ -88,3 +88,13 @@ compose-editor-signature-add = Signatur hinzufügen
 compose-editor-signature-edited = Bearbeitet
 compose-editor-quote-tip = Zitierte Nachricht zeigen
 compose-editor-link-placeholder = Link einfügen oder eingeben, dann die Eingabetaste drücken
+compose-smime-sign = Mit deinem Zertifikat signieren
+compose-smime-signed = Mit deinem Zertifikat signiert
+compose-smime-encrypt = Verschlüsseln
+compose-smime-encrypted = Für die Empfänger verschlüsselt
+compose-smime-no-certificate = Diese Nachricht soll signiert oder verschlüsselt werden, aber für dieses Konto gibt es auf diesem { -device } kein Zertifikat. Schalte beides aus oder importiere das Zertifikat in den Einstellungen.
+compose-smime-missing =
+    { $count ->
+        [one] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adresse gibt es noch kein Zertifikat. Eine signierte Nachricht von ihr bringt eines mit.
+       *[other] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adressen gibt es noch keine Zertifikate. Eine signierte Nachricht von jeder Adresse bringt eines mit.
+    }
