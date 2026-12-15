@@ -7,6 +7,7 @@
 - **Progress bars take your Custom accent color.** With Colors set to Custom, progress bars such as Downloading mail and an update's download now fill with your accent as one solid color, as they do in Mono, instead of a gradient. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
+- **Page Up and Page Down scroll the message you're reading.** They did nothing in the reading pane; they now page through the message as Space and Shift-Space do (Fn-↓ and Fn-↑ on a Mac laptop).
 - **The Signature menu shows in a reply in its own window on Linux.** In a reply or new message popped out into a window of its own, its menus, such as Signature, opened as an empty box; they show their choices again.
 - **Typing works when you come back to Nimbra on Linux.** Switching back to Nimbra with the keyboard while the pointer rested over an email or the message you were writing, keys went nowhere until you clicked: they now go where you were typing, and shortcuts work.
 - **Shortcuts work after a message in its own window closes.** Closing or discarding a message moved into its own window left the main window's shortcuts doing nothing until you switched away and back.
