@@ -8,6 +8,7 @@ use crate::imap_mail::Credential;
 use crate::settings::AccountRef;
 
 // How an account with its own servers signs in, from the keychain: the engine's.
+#[cfg(not(test))]
 use nimbra_core::accounts::stored_credential;
 
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
@@ -1686,6 +1687,7 @@ fn after_keychain<T>(read: &anyhow::Result<Option<T>>, sign_in: bool) -> Keychai
 /// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
 /// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
 /// Blocking: macOS may ask about the keychain first.
+#[cfg(not(test))]
 pub(super) fn stored_connection(
     account: &AccountRef,
     microsoft: Option<&crate::microsoft::Config>,
@@ -1699,6 +1701,16 @@ pub(super) fn stored_connection(
             stored_credential(&account.id, microsoft)?,
         ),
     })
+}
+
+/// In tests, the sign-in a test saved for the account (`app_tests::launched_with`): a mail
+/// server in memory. No test signs in to a real server.
+#[cfg(test)]
+pub(super) fn stored_connection(
+    account: &AccountRef,
+    _: Option<&crate::microsoft::Config>,
+) -> anyhow::Result<Option<Arc<mail::Client>>> {
+    Ok(super::app_tests::sign_in_of(&account.id))
 }
 
 /// The file the user picked as a picture, read no further than the largest one taken
