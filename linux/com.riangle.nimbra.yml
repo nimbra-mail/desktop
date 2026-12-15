@@ -25,15 +25,15 @@
 # usage counts. scripts/flathub.sh adds the sign-in clients to Flathub's manifest (public
 # there, as every release binary carries them); the usage key never.
 app-id: com.riangle.nimbra
-# GNOME 51 is built on the freedesktop SDK 26.08: it has WebKitGTK 4.1 and GTK 3, and the
-# libraries WPE WebKit (the first module) builds with.
+# GNOME 51 is built on the freedesktop SDK 26.08: it has the libraries WPE WebKit (the first
+# module) builds with.
 runtime: org.gnome.Platform
 runtime-version: "51"
 sdk: org.gnome.Sdk
 command: nimbra
 finish-args:
-  # X11 only, on purpose: GPUI draws through X11 (XWayland in a Wayland session), where
-  # WebKitGTK can be embedded in its window. No --socket=wayland.
+  # X11 only for now (XWayland in a Wayland session): the app runs natively on Wayland
+  # elsewhere, but not yet tried inside Flatpak. No --socket=wayland.
   - --share=ipc
   - --socket=x11
   # GPU drawing (Vulkan).
@@ -60,8 +60,7 @@ build-options:
     CARGO_HOME: /run/build/nimbra/cargo
     CARGO_NET_OFFLINE: "true"
 modules:
-  # WPE WebKit with the WPE Platform API, which the GNOME runtime doesn't have (it has
-  # WebKitGTK): built from its release with the options the other packages use
+  # WPE WebKit with the WPE Platform API, which the GNOME runtime doesn't have: built from its release with the options the other packages use
   # (linux/wpewebkit/nimbra.cmake), into /app, where it finds its helpers without the
   # relocation patch. Inside Flatpak its sandbox is flatpak-spawn's, not bubblewrap's.
   # Spell checking uses the runtime's Enchant and Hunspell, and the dictionaries of the

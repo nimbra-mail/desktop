@@ -73,7 +73,8 @@ else
 fi
 [ -x "$BINARY" ] || { echo "error: no binary at $BINARY" >&2; exit 1; }
 
-# Only a binary that links WPE WebKit takes it along (WebKitGTK comes from the system).
+# Only a binary that links WPE WebKit takes it along (one built without it shows mail in
+# Nimbra's own reader).
 WPE_DIR=""
 links() { grep -q "NEEDED.*\[$1" < <(readelf -d "$BINARY"); }
 if links 'libWPEWebKit-2\.0\.so'; then
@@ -125,10 +126,9 @@ cat >"$tree/install.sh" <<'EOF'
 # WPE WebKit comes inside (lib/nimbra). Its sandbox needs bubblewrap and xdg-dbus-proxy,
 # which most desktops have; on Ubuntu or Debian:
 #   sudo apt install bubblewrap xdg-dbus-proxy libsoup-3.0-0 glib-networking hunspell-en-us \
-#     libxkbcommon-x11-0 libvulkan1
+#     libxkbcommon-x11-0 libvulkan1 libegl1 libgles2 libgl1-mesa-dri
 # Spell checking uses the system's Hunspell dictionaries (/usr/share/hunspell): one per
 # language, such as hunspell-en-us.
-# (while Nimbra still uses WebKitGTK for some views, also libwebkit2gtk-4.1-0 libgtk-3-0)
 set -euo pipefail
 cd "$(dirname "$0")"
 PREFIX="${PREFIX:-$HOME/.local}"
@@ -216,9 +216,6 @@ echo /etc/apt/sources.list.d/nimbra.sources >"$root/DEBIAN/conffiles"
 # 24.04's; each also provides the older name.
 local depends="libc6 (>= 2.39), libxkbcommon0, libxkbcommon-x11-0, libxcb1, libvulkan1, libssl3t64 | libssl3, libfontconfig1, libfreetype6"
 local recommends="mesa-vulkan-drivers, packagekit"
-if links 'libwebkit2gtk-4\.1\.so'; then
-  depends+=", libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0"
-fi
 if [ -n "$WPE_DIR" ]; then
   # What WPE WebKit takes from the system, read from its files by dpkg-shlibdeps (the
   # libraries in lib/nimbra are its own), and what its sandbox runs and its network process
@@ -307,7 +304,7 @@ echo "$deb"
 # gpgkey= the first time it updates from it: rpm cannot import a key while installing a
 # package (its database is locked). openSUSE reads its sources from /etc/zypp/repos.d, so
 # the package writes that one when zypper is there and leaves Fedora's alone. rpmbuild reads
-# the libraries the binary links from the binary itself (libwebkit2gtk-4.1.so.0()(64bit) and
+# the libraries the binary links from the binary itself (libxkbcommon.so.0()(64bit) and
 # so on), so the one package installs on Fedora and openSUSE alike, whatever each names its
 # packages. Vulkan and fontconfig are opened at run time, so they are named here.
 # metadata_expire=1h: dnf reads the source's lists again after an hour, not its default 48

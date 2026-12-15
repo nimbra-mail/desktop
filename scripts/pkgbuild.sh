@@ -39,11 +39,11 @@ license=('MIT')
 # what it takes from the system: its sandbox (bubblewrap, xdg-dbus-proxy), TLS
 # (glib-networking) and screen readers (at-spi2-core). Spell checking (Enchant, inside)
 # reads the system's Hunspell dictionaries.
-depends=('glibc' 'libgcc' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'glib2' 'cairo' 'pango'
-         'gdk-pixbuf2' 'libxkbcommon' 'libxkbcommon-x11' 'libxcb' 'openssl-3' 'freetype2'
-         'fontconfig' 'vulkan-icd-loader' 'hicolor-icon-theme'
-         'bubblewrap' 'xdg-dbus-proxy' 'glib-networking' 'at-spi2-core' 'libepoxy'
-         'libgcrypt' 'libseccomp' 'libwebp' 'lcms2' 'sqlite' 'harfbuzz' 'libpng' 'mesa')
+depends=('glibc' 'libgcc' 'libstdc++' 'glib2' 'libsoup3' 'libxkbcommon' 'libxkbcommon-x11'
+         'libxcb' 'openssl-3' 'freetype2' 'fontconfig' 'vulkan-icd-loader' 'hicolor-icon-theme'
+         'bubblewrap' 'xdg-dbus-proxy' 'glib-networking' 'at-spi2-core' 'libepoxy' 'libdrm'
+         'expat' 'libgcrypt' 'libseccomp' 'libtasn1' 'libwebp' 'lcms2' 'sqlite' 'harfbuzz'
+         'libpng' 'xz' 'zlib' 'mesa')
 optdepends=('vulkan-driver: drawing on the GPU'
             'hunspell-en_us: spell checking in English (or another hunspell-* dictionary)'
             'org.freedesktop.secrets: keeping sign-ins (GNOME Keyring, KWallet)')

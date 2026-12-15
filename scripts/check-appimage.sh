@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Runs the AppImage on a clean distribution with no WebKitGTK, WPE WebKit or GTK, as a
-# desktop has it: only what the AppImage takes from the system (X11, Mesa's GL, EGL, GLES and
+# Runs the AppImage on a clean distribution with no WPE WebKit, as a desktop has it: only what the AppImage takes from the system (X11, Mesa's GL, EGL, GLES and
 # Vulkan, fontconfig, GnuTLS, D-Bus, and bubblewrap and xdg-dbus-proxy for WPE WebKit's
 # sandbox). Every library inside must resolve, and Nimbra must start with its web engine's
 # processes from inside. Run as root in the distribution's container:
@@ -37,11 +36,6 @@ case "$distro" in
       findutils bubblewrap xdg-dbus-proxy >/dev/null ;;
   *) echo "error: unknown distribution $distro" >&2; exit 1 ;;
 esac
-if compgen -G '/usr/lib*/libwebkit2gtk-4.1.so*' >/dev/null ||
-  compgen -G '/usr/lib/*/libwebkit2gtk-4.1.so*' >/dev/null; then
-  echo "error: this $distro has WebKitGTK: the check would prove nothing" >&2
-  exit 1
-fi
 if compgen -G '/usr/lib*/libWPEWebKit-2.0.so*' >/dev/null ||
   compgen -G '/usr/lib/*/libWPEWebKit-2.0.so*' >/dev/null; then
   echo "error: this $distro has WPE WebKit: the check would prove nothing" >&2
@@ -66,17 +60,15 @@ if [ -n "$missing" ]; then
 fi
 echo "Every library resolves on $distro"
 
-# The web engines inside, and the processes each starts.
-engines=()
-[ ! -d "$root/usr/lib/wpe-webkit-2.0" ] || engines+=(wpe-webkit-2.0/WPEWebProcess wpe-webkit-2.0/WPENetworkProcess)
-compgen -G "$root/usr/lib/*/webkit2gtk-4.1" >/dev/null &&
-  engines+=(webkit2gtk-4.1/WebKitWebProcess webkit2gtk-4.1/WebKitNetworkProcess)
-[ "${#engines[@]}" -gt 0 ] || { echo "error: no web engine inside" >&2; exit 1; }
+# The web engine inside, and the processes it starts.
+[ -d "$root/usr/lib/wpe-webkit-2.0" ] || { echo "error: no WPE WebKit inside" >&2; exit 1; }
+engines=(wpe-webkit-2.0/WPEWebProcess wpe-webkit-2.0/WPENetworkProcess)
 
 # WPE WebKit's sandbox: bubblewrap needs user namespaces, which a container started without
-# them (Docker's default seccomp profile, as in CI) refuses. There the sandbox is turned off,
-# as Nimbra does itself when bubblewrap can't run, and the rest is checked.
-if [ -d "$root/usr/lib/wpe-webkit-2.0" ] && ! bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
+# them (Docker's default seccomp profile, as in CI) refuses. Nimbra then keeps its own reader
+# and never turns the sandbox off itself; for the check it is turned off here, which Nimbra
+# honours, and the rest is checked.
+if ! bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
   echo "bubblewrap can't run in this container: WPE WebKit's sandbox is off for the check"
   export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
 fi

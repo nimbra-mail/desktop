@@ -29,8 +29,8 @@ code lives in that module only:
 
 Linux runs natively on Wayland in a Wayland session and on X11 in an X11 one (`NIMBRA_X11=1`
 holds it to X11, through XWayland). The emails are WPE WebKit, rendered offscreen and drawn
-by the app (`src/webview/wpe/`), on both; WebKitGTK (`NIMBRA_WEBVIEW=gtk`) on X11 only. See
-"Building and testing on Linux" and "Wayland" below.
+by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" and
+"Wayland" below.
 
 ## What differs, and where
 
@@ -41,8 +41,8 @@ by the app (`src/webview/wpe/`), on both; WebKitGTK (`NIMBRA_WEBVIEW=gtk`) on X1
 | Words that name the computer | `locales/<id>/platform/` (`src/i18n.rs`) | this Mac, the Keychain, ⌘ | this PC, Credential Manager, Ctrl | this computer, the login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
-| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`); WebKitGTK in an X11 window inside GPUI's with `NIMBRA_WEBVIEW=gtk` (`webkitgtk.rs`) |
-| Message editor | `src/editor.rs` | WKWebView | WebView2 | WPE WebKit, drawn by the app as the emails are (`webview::wpe::editor`); WebKitGTK in an X11 window with `NIMBRA_WEBVIEW=gtk` on X11; the plain editor without either |
+| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`); Nimbra's own reader without it |
+| Message editor | `src/editor.rs` | WKWebView | WebView2 | WPE WebKit, drawn by the app as the emails are (`webview::wpe::editor`); the plain editor without it |
 | System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs` | AppKit | not yet | logind, NetworkManager, the Settings portal; the appearance from GPUI |
 | Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
@@ -78,12 +78,16 @@ by the app (`src/webview/wpe/`), on both; WebKitGTK (`NIMBRA_WEBVIEW=gtk`) on X1
 | Its process going | reported, the view is made again | the same | the same |
 | Right-click | the web view's own menu | the web view's own menu | Nimbra's own menu (`Menu::Email`): Open link, Copy link, Copy, Select all; never WebKit's |
 
-With `NIMBRA_WEBVIEW=gtk` (or when WPE does not load) Linux uses WebKitGTK instead
-(`webkitgtk.rs`): an X11 window inside GPUI's, shaped to its part (X Shape) with holes and
-notches for what the app draws on top, the page handing the wheel to the app, its picture
-standing in while the conversation scrolls. WPE's glue (`wpe/glue.c`) is built into a
-library of its own and opened with `RTLD_LOCAL | RTLD_DEEPBIND`, as both WebKits export the
-same symbols; only one of them is used in a process, as both register the same GObject types.
+WPE's glue (`wpe/glue.c`, and printing's `print_linux/wpe_print.c`) is C, built by
+`build.rs` into a static library linked into the app with WPE WebKit (`wpe-webkit-2.0`,
+`wpe-platform-2.0` and `wpe-platform-headless-2.0` in pkg-config, from `NIMBRA_WPE_DIR`
+first when it is set). A build without WPE WebKit's files still builds, with no web views.
+WPE WebKit always runs its web and network processes in bubblewrap, and ends the app when
+it can't start them: before the first view, Nimbra checks that `/usr/bin/bwrap` and
+`/usr/bin/xdg-dbus-proxy` are there and that bubblewrap runs (`wpe::sandbox`). If not, it
+keeps its own reader and plain editor and says why in the log; it never turns the sandbox
+off (inside Flatpak, or with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS` set by whoever
+started it, there is nothing to check).
 
 ## Notifications on Windows
 
@@ -197,17 +201,16 @@ same way after it is built.
 
 Nimbra on Linux draws through Wayland in a Wayland session and through X11 in an X11 one:
 GPUI is built with both, and connects to `WAYLAND_DISPLAY` when it is set, else to
-`DISPLAY` (`src/session.rs`). The emails are WPE WebKit 2.0's, drawn by the app on both;
-WebKitGTK 4.1 (`NIMBRA_WEBVIEW=gtk`) is embedded in the app's window on X11 only.
-It is built and tested on Ubuntu 24.04. The build needs, from apt:
+`DISPLAY` (`src/session.rs`). The emails are WPE WebKit 2.0's, drawn by the app on both
+(see "WPE WebKit" below for where it comes from). It is built and tested on Ubuntu 24.04.
+The build needs, from apt:
 
 ```sh
 sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
   libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
   libfontconfig-dev libfreetype-dev \
-  libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
-  libdbus-1-dev libzstd-dev
+  libglib2.0-dev libsoup-3.0-dev libdbus-1-dev libzstd-dev
 ```
 
 Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
@@ -232,11 +235,11 @@ or an attachment's app Nimbra opens still gets the session's Wayland display. Wh
 
 | What | X11 (and XWayland) | Wayland |
 | --- | --- | --- |
-| Emails and the editor | the emails and the message editor WPE's, drawn by the app (`webview::wpe`); with `NIMBRA_WEBVIEW=gtk`, WebKitGTK views in X11 windows inside the app's (`gtk_loop`) | the same WPE emails and editor: its input method through text-input-v3 (GPUI's input handler), its copies with their HTML on the Wayland clipboard, its menu an xdg_popup. GTK is not started at all (an X11 window can't go into a Wayland one), which also keeps the app off XWayland: `NIMBRA_WEBVIEW=gtk` is set aside, with a line in the log, for WPE (or Nimbra's own reader when WPE does not load) |
+| Emails and the editor | the emails and the message editor WPE's, drawn by the app (`webview::wpe`) | the same WPE emails and editor: its input method through text-input-v3 (GPUI's input handler), its copies with their HTML on the Wayland clipboard, its menu an xdg_popup. Nothing of the app uses X11, so it stays off XWayland |
 | Where a window opens | where it was, from `window.json` | where the compositor puts it, at the size it was: a Wayland window can't place itself or learn where it is. Every window is opened at 0, 0 (`ui::app_window`), and the place kept from an X11 session is left in `window.json` as it was |
 | Pop-ups (Snooze's menu, text size, address suggestions, Settings' account picker) | windows of their own, placed on the screen | the compositor's pop-ups of the window in front (xdg_popup, `popup::open`), at their place in it, slid back onto the screen at an edge, moving with the window. One that takes the keyboard grabs the pointer as a menu does (a click in another app closes it), and keys pressed in the window under it are passed to it as well, for a desktop that leaves the keyboard there (sway). A click in another of the app's windows closes it (`csd::presses`). The notices and the main menus are drawn in the window, as on X11 |
-| Sidebar that hides itself | the pointer from X (`gtk_loop::pointer_in`), also over an email | the window's own pointer, and whether it is in the window: one that left fast from near the left edge counts as past it (`autohide::left_by`) |
-| A click outside a menu over an email | GPUI sees it, the WPE views being part of the window; read from X for WebKitGTK's | GPUI sees it |
+| Sidebar that hides itself | the pointer from X (`x11::pointer_in`), also past the window's edge | the window's own pointer, and whether it is in the window: one that left fast from near the left edge counts as past it (`autohide::left_by`) |
+| A click outside a menu over an email | GPUI sees it, the WPE views being part of the window | GPUI sees it |
 | Title bar | the desktop's | the desktop's where it draws one (KDE, Hyprland, sway: GPUI asks for it). GNOME draws none, and there each window draws its own frame (`csd`): dragging the top bar moves it once the pointer has gone 4 points (Wayland's move takes the pointer at once, so a click on a button in the bar would have been lost), a double click maximizes it, a right click opens GNOME's window menu, a 6-point band along the edges resizes it (not when maximized or tiled to that edge), and a close button sits at the right of the top bar, named as the menu's Close Window. Settings and the shortcuts, with no bar of their own, take a press along their top as one |
 | Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run. A window's last row or column of pixels can be half in it (751 points at 1.5 are 1126.5 pixels): each window draws its colour a point past its edges, under the rest (`ui::backdrop`) |
 | The print dialog (the desktop portal's) | over the window that asked, by its X11 id | over the window that asked, by a handle exported for it (xdg-foreign, `print_linux::parent`); the main window when that is a pop-up (`popup::anchored_popup`), which can't be exported. On its own where the desktop exports nothing |
@@ -258,9 +261,8 @@ release, checked by the SHA-256 in `linux/wpe.lock`; no Linux job builds WebKit.
 
 ### WPE WebKit
 
-The web views are moving from WebKitGTK 4.1 to WPE WebKit with the WPE Platform API
-(`wpe-webkit-2.0` and `wpe-platform-2.0` in pkg-config, WPE 2.50 or newer), which Nimbra
-draws itself. Few systems ship it (December 2026):
+The web views are WPE WebKit's with the WPE Platform API (`wpe-webkit-2.0` and
+`wpe-platform-2.0` in pkg-config, WPE 2.50 or newer), which Nimbra draws itself. Few systems ship it (December 2026):
 
 | System | WPE WebKit | WPE Platform API |
 | --- | --- | --- |
@@ -376,8 +378,8 @@ When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` 
   and `uninstall.sh`. The installed desktop file runs the binary by its full path, and WPE
   WebKit goes to `~/.local/lib/nimbra`. It updates itself (see below).
 - `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
-  `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
-  xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
+  `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (xkbcommon, xcb, Vulkan,
+  OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
   desktop database and the icon cache. With WPE WebKit, `dpkg-shlibdeps` adds what its
   files take from the system (so the packing machine needs those libraries installed), and
   the package depends on `bubblewrap`, `xdg-dbus-proxy`, `glib-networking` and what its web
@@ -387,7 +389,7 @@ When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` 
 - `nimbra-<version>-1.<arch>.rpm`: the same files in `/usr`, for Fedora (40 or later) and
   openSUSE Tumbleweed, made with `rpmbuild` (apt's `rpm` package on the Ubuntu runner).
   rpmbuild reads its dependencies from the binary, as library names
-  (`libwebkit2gtk-4.1.so.0()(64bit)`), which both distributions resolve to their own
+  (`libxkbcommon.so.0()(64bit)`), which both distributions resolve to their own
   packages; Vulkan and fontconfig, opened at run time, are named in the spec. It installs
   Nimbra's DNF repository (`/etc/yum.repos.d/nimbra.repo`, and on openSUSE the same in
   `/etc/zypp/repos.d`, written by its `%post` and removed with it) and the key
@@ -401,27 +403,24 @@ When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` 
   dictionary.
 
 `scripts/appimage.sh` packs a binary as `nimbra-<version>-linux-<arch>.AppImage`: one file
-that runs on most desktops with its web engine, GTK, GLib and libsoup inside it (with linuxdeploy
-and its GTK plugin, appimagetool and the AppImage runtime, each pinned to a version and its
-SHA-256). CI's `appimage` job builds that binary again in an Ubuntu 22.04 container and packs
-it there, with 22.04's WebKitGTK (which Ubuntu still updates), so it needs glibc 2.35, not
-24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
+that runs on most desktops with its web engine, GLib and libsoup inside it (with linuxdeploy,
+appimagetool and the AppImage runtime, each pinned to a version and its SHA-256). CI's
+`appimage` job builds that binary again in an Ubuntu 22.04 container and packs it there, so
+it needs glibc 2.35, not 24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
 (2.35 or newer), the graphics drivers, X11 and Wayland's client libraries, fontconfig,
 FreeType, and GnuTLS with p11-kit, so TLS finds each distribution's trusted certificates.
-`linux/AppRun` starts it: it points GTK and GIO at the files inside, keeps the host's own
-values as `NIMBRA_HOST_<name>`, and the programs Nimbra opens (a link's browser, an
-attachment's app, the log folder) get those back (`restore_host_environment`, in the GPUI
-patch), so they never load the AppImage's GTK. Links go through the system's `xdg-open`
-there, not GIO, whose launcher (`gio-launch-desktop`) is not inside. WebKitGTK starts its helper processes from a
-path built into the library; the script rewrites it to `././/lib/…`, which finds them from
-the folder AppRun starts Nimbra in. WPE WebKit (from `NIMBRA_WPE_DIR`, or the pinned one) goes in
-`usr/lib` as it is and finds its helpers in `usr/lib/wpe-webkit-2.0` by itself; its sandbox
-needs the system's `bwrap` and `xdg-dbus-proxy`. While the binary links both engines, both go
-in. `check-appimage` (`scripts/check-appimage.sh`) runs it on
-Fedora, Debian 12 and 13, and openSUSE, and on Arch for x86_64, with no WebKitGTK, WPE WebKit or
-GTK installed: every library resolves, and Nimbra starts with its web engine's processes. In
-CI's containers bubblewrap can't make namespaces, so there the check runs WPE WebKit without
-its sandbox (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`).
+`linux/AppRun` starts it: it points GIO at its modules inside, keeps the host's own values
+as `NIMBRA_HOST_<name>`, and the programs Nimbra opens (a link's browser, an attachment's
+app, the log folder) get those back (`restore_host_environment`, in the GPUI patch), so
+they never load the AppImage's libraries. Links go through the system's `xdg-open` there,
+not GIO, whose launcher (`gio-launch-desktop`) is not inside. WPE WebKit (from
+`NIMBRA_WPE_DIR`, or the pinned one) goes in `usr/lib` as it is and finds its helpers in
+`usr/lib/wpe-webkit-2.0` by itself; its sandbox needs the system's `bwrap` and
+`xdg-dbus-proxy`. `check-appimage` (`scripts/check-appimage.sh`) runs it on Fedora, Debian
+12 and 13, and openSUSE, and on Arch for x86_64, with no WPE WebKit installed: every
+library resolves, and Nimbra starts with its web engine's processes. In CI's containers
+bubblewrap can't make namespaces, so there the check turns WPE WebKit's sandbox off
+(`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`), which Nimbra honours but never sets.
 
 On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
 `scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
