@@ -330,6 +330,37 @@ fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
 }
 
 #[test]
+fn a_message_the_busy_server_had_no_room_for_waits_and_goes_at_the_next_try() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    fake.busy.store(true, std::sync::atomic::Ordering::SeqCst);
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let now = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            (
+                nimbra.offline,
+                nimbra.queue.len(),
+                nimbra.compose.is_some(),
+                nimbra.notice.as_ref().map(|notice| notice.to_string()),
+            )
+        })
+    };
+    // Nothing left (`sending.rs` keeps it held): it waits, and the app is not offline.
+    let busy = Some(t!("sending-busy-queued").to_string());
+    assert_eq!(now(cx), (false, 1, false, busy));
+    assert!(sent(&fake).is_empty());
+    fake.busy.store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(sent(&fake), mira());
+    let gone = Some(t!("sending-sent").to_string());
+    assert_eq!(now(cx), (false, 0, false, gone));
+}
+
+#[test]
 fn a_draft_deleted_elsewhere_comes_back_to_be_sent_again_as_a_new_message() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();
