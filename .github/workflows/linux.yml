@@ -45,9 +45,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: blacksmith-4vcpu-ubuntu-2404
             arch: x86_64
-          - runner: ubuntu-24.04-arm
+          - runner: blacksmith-4vcpu-ubuntu-2404-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -167,9 +167,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: blacksmith-4vcpu-ubuntu-2404
             arch: x86_64
-          - runner: ubuntu-24.04-arm
+          - runner: blacksmith-4vcpu-ubuntu-2404-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     container: ubuntu:22.04
@@ -251,9 +251,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: blacksmith-4vcpu-ubuntu-2404
             arch: x86_64
-          - runner: ubuntu-24.04-arm
+          - runner: blacksmith-4vcpu-ubuntu-2404-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     container: fedora:latest
@@ -284,15 +284,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, arch: x86_64, distro: fedora, image: "fedora:latest" }
-          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:trixie" }
-          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:bookworm" }
-          - { runner: ubuntu-24.04, arch: x86_64, distro: opensuse, image: "opensuse/tumbleweed" }
-          - { runner: ubuntu-24.04, arch: x86_64, distro: arch, image: "archlinux:latest" }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: fedora, image: "fedora:latest" }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:trixie" }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:bookworm" }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: opensuse, image: "opensuse/tumbleweed" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: fedora, image: "fedora:latest" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: debian, image: "debian:trixie" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: debian, image: "debian:bookworm" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: opensuse, image: "opensuse/tumbleweed" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: arch, image: "archlinux:latest" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: fedora, image: "fedora:latest" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: debian, image: "debian:trixie" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: debian, image: "debian:bookworm" }
+          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: opensuse, image: "opensuse/tumbleweed" }
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     steps:
@@ -315,7 +315,7 @@ jobs:
   release:
     name: Wait for the macOS release
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The macOS release workflow makes the release once its disk images are notarized, after
     # the maintainer approves it: wait for it here (up to 4 hours), outside the publish job's
     # queue. A publish job that waited inside it held the queue, and the Mac's publish, queued
@@ -338,7 +338,7 @@ jobs:
     name: Publish the Linux release
     needs: [build, appimage, check-rpm, check-appimage, release]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The signing keys are secrets of this environment only: v* tags, the maintainer's approval.
     environment: linux-release
     permissions:

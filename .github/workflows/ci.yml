@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     name: Format, lint and test
-    runs-on: macos-latest
+    runs-on: blacksmith-6vcpu-macos-26
     defaults:
       run:
         working-directory: desktop
