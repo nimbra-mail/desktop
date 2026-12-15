@@ -1510,6 +1510,7 @@ impl Nimbra {
             editor.blur();
         }
         self.editor_shown = None;
+        self.keep_up(cx);
         let detached = std::mem::take(&mut self.compose_detached);
         let Some(host) = self.compose_host.take() else {
             return;

@@ -729,6 +729,7 @@ impl Nimbra {
                         if updates.is_empty() {
                             this.persist(cx);
                             this.prefetch(cx);
+                            this.keep_up(cx);
                             cx.notify();
                             return;
                         }
@@ -740,6 +741,7 @@ impl Nimbra {
                             screen.drop_rows(view, &mut list);
                         }
                         this.install(list, cx);
+                        this.keep_up(cx);
                     }
                     Err(error) if error.is::<mail::HistoryExpired>() => this.fetch_inbox(cx),
                     Err(error) => this.check_failed(shown, error, cx),
@@ -1520,37 +1522,37 @@ impl Nimbra {
             let mut first = true;
             let mut failed = false;
             loop {
-                let ready = this
-                    .update(cx, |this, _| this.connection.is_some())
-                    .unwrap_or(false);
-                let wait = if first && !ready {
-                    Duration::from_secs(3)
-                } else if first && failed {
-                    // Without a pause a first look that fails is made again and again.
-                    Duration::from_secs(15)
-                } else if first {
-                    Duration::ZERO
-                } else {
-                    this.update(cx, |this, _| {
-                        nimbra_core::watching::check_interval(this.settings.check_every)
+                let (ready, interval, cooling) = this
+                    .update(cx, |this, _| {
+                        (
+                            this.connection.is_some(),
+                            nimbra_core::watching::check_interval(this.settings.check_every),
+                            this.cooling_left(&this.account_id),
+                        )
                     })
-                    .unwrap_or(EVERY)
-                };
-                // An account a limit holds back is left alone until its cooldown is over.
-                let wait = wait.max(
-                    this.update(cx, |this, _| this.cooling_left(&this.account_id))
-                        .ok()
-                        .flatten()
-                        .unwrap_or_default(),
-                );
+                    .unwrap_or((false, EVERY, None));
+                let wait = watch_wait(first, ready, failed, interval, cooling);
                 // Until the next look, unless the server says sooner that something changed
-                // (IMAP IDLE). Providers that cannot say return at once: the rest is waited.
-                // In slices of at most half a minute, so that after a switch of account
-                // it is the new account's server that is listened to, soon.
+                // (IMAP IDLE / JMAP push). Providers that cannot say return at once: the rest
+                // is waited. Wall-clock time is checked beside Instant because Instant pauses
+                // during macOS sleep.
                 let began = std::time::Instant::now();
+                let began_wall = std::time::SystemTime::now();
                 let start_gen = this.update(cx, |this, _| this.account_gen).ok();
                 loop {
-                    let left = wait.saturating_sub(began.elapsed());
+                    let current_wait = if !ready || first {
+                        wait
+                    } else {
+                        this.update(cx, |this, _| {
+                            let every =
+                                nimbra_core::watching::check_interval(this.settings.check_every);
+                            every.max(this.cooling_left(&this.account_id).unwrap_or_default())
+                        })
+                        .unwrap_or(wait)
+                    };
+                    let elapsed =
+                        wall_elapsed(began.elapsed(), began_wall.elapsed().ok(), current_wait);
+                    let left = current_wait.saturating_sub(elapsed);
                     if left.is_zero() {
                         break;
                     }
@@ -1576,7 +1578,7 @@ impl Nimbra {
                     if woke {
                         break;
                     }
-                    // Cut short when the Mac wakes or the network is back.
+                    // Cut short when the Mac wakes, the network changes, or accounts switch.
                     if crate::integration::pause(
                         cx.background_executor()
                             .timer(slice.saturating_sub(sliced.elapsed())),
@@ -1595,13 +1597,13 @@ impl Nimbra {
                 };
                 // The account checked, kept for its notifications: another may be shown by then.
                 let Some((client, generation, account)) = client else {
-                    continue; // not signed in
+                    continue; // not signed in or still connecting
                 };
                 // The label list too, now and then: Gmail's change feed does not carry it.
                 this.update(cx, |this, cx| this.refresh_labels(false, cx))
                     .ok();
                 let from = this
-                    .update(cx, |this, _| this.notify_from.clone())
+                    .update(cx, |this, _| this.notify_feeds.get(&account).cloned())
                     .ok()
                     .flatten();
                 // Its own folders looked at for new mail on every check, while it notifies.
@@ -1611,57 +1613,65 @@ impl Nimbra {
                 client.watch_elsewhere(watch);
                 let check = {
                     let client = client.clone();
-                    cx.background_executor()
-                        .spawn(async move {
-                            match from {
-                                // First look: just remember where the feed is now.
-                                None => client.profile().map(|(_, at)| (at, None)),
-                                Some(from) => match client.history(&from) {
-                                    Ok(changes) => Ok((changes.latest.clone(), Some(changes))),
-                                    Err(error) if error.is::<mail::HistoryExpired>() => {
-                                        client.profile().map(|(_, at)| (at, None))
-                                    }
-                                    Err(error) => Err(error),
-                                },
-                            }
-                        })
-                        .await
+                    within(cx.background_executor(), async move {
+                        match from {
+                            // First look: just remember where the feed is now.
+                            None => client.profile().map(|(_, at)| (at, None, false)),
+                            Some(from) => match client.history(&from) {
+                                Ok(changes) => Ok((changes.latest.clone(), Some(changes), false)),
+                                Err(error) if error.is::<mail::HistoryExpired>() => {
+                                    client.profile().map(|(_, at)| (at, None, true))
+                                }
+                                Err(error) => Err(error),
+                            },
+                        }
+                    })
+                    .await
                 };
                 failed = check.is_err();
                 this.update(cx, |this, cx| {
                     this.feed_checked(&account, check.as_ref().err(), cx)
                 })
                 .ok();
-                let Ok((at, changes)) = check else {
-                    continue; // offline or signed out: try again next time
+                let Ok((at, changes, expired)) = check else {
+                    continue; // offline, timed out or signed out: try again next time
                 };
                 first = false;
                 let (fresh, filed, store, notify_filed) = this
                     .update(cx, |this, cx| {
-                        let store = this.store.clone();
                         let notify_filed = this.notifies_filed();
-                        // Switched accounts meanwhile: this feed belongs to the other one.
-                        if this.account_gen != generation {
-                            return (Vec::new(), Vec::new(), store, notify_filed);
+                        // Account removed or signed out meanwhile: nothing to update.
+                        if this.client_for(Some(&account)).is_none() {
+                            return (Vec::new(), Vec::new(), None, notify_filed);
                         }
-                        this.notify_from = Some(at);
+                        let store = this.store_of(&account);
+                        this.notify_feeds.insert(account.clone(), at);
                         // Its own folders' unread, for a badge that counts them.
                         this.count_elsewhere(Some(&account), cx);
                         let changed = changes.as_ref().is_some_and(|c| !c.threads.is_empty());
-                        if changed {
+                        let same_shown = this.account_gen == generation;
+                        if same_shown {
+                            if changed || expired {
+                                this.feed_changes += 1;
+                                this.sync_owed = true;
+                            }
+                            // First look, just after the account was opened: mail that arrived
+                            // while its list was loading is behind this point, and no later look
+                            // would bring it. All inboxes is listed afresh anyway.
+                            if changes.is_none() && !this.mailbox.is_every() {
+                                this.sync_owed = true;
+                            }
+                            this.keep_up(cx);
+                        } else if (changed || expired) && this.mailbox.is_every() {
                             this.feed_changes += 1;
                             this.sync_owed = true;
+                            this.keep_up(cx);
                         }
-                        // First look, just after the account was opened: mail that arrived
-                        // while its list was loading is behind this point, and no later look
-                        // would bring it. All inboxes is listed afresh anyway.
-                        if changes.is_none() && !this.mailbox.is_every() {
-                            this.sync_owed = true;
-                        }
-                        this.keep_up(cx);
                         let Some(changes) = changes else {
-                            // First look: what blocked senders left in the inbox meanwhile.
-                            this.sweep_blocked(this.account_id.clone(), cx);
+                            // First look (or expired): what blocked senders left in the inbox.
+                            if same_shown {
+                                this.sweep_blocked(this.account_id.clone(), cx);
+                            }
                             return (Vec::new(), Vec::new(), store, notify_filed);
                         };
                         // Mail filed in the account's own folders: screened, and with Notify
@@ -1682,26 +1692,28 @@ impl Nimbra {
                     .ok()
                     .flatten();
                 // Blocked senders' mail is moved away first, and never notifies.
-                let (fresh, summaries) = cx
-                    .background_executor()
-                    .spawn(async move {
-                        // Sender and subject for the first few; the rest are summed up.
-                        let news = news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
-                        let rows = arrivals(&*client, &news, &fresh);
-                        let faces = faces_of(&news.named, pictures.as_ref());
-                        (news.fresh, (news.named, rows, faces))
-                    })
-                    .await;
+                let Ok((fresh, summaries)) = within(cx.background_executor(), async move {
+                    // Sender and subject for the first few; the rest are summed up.
+                    let news = news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
+                    let rows = arrivals(&*client, &news, &fresh);
+                    let faces = faces_of(&news.named, pictures.as_ref());
+                    Ok((news.fresh, (news.named, rows, faces)))
+                })
+                .await
+                else {
+                    continue;
+                };
                 if fresh.is_empty() {
                     continue;
                 }
                 let (summaries, rows, faces) = summaries;
                 let extra = fresh.len().saturating_sub(summaries.len());
                 this.update(cx, |this, cx| {
-                    // In the lists first, so the notification opens a thread that is there.
-                    if this.account_gen == generation {
-                        this.arrived(&account, rows, cx);
+                    if this.client_for(Some(&account)).is_none() {
+                        return;
                     }
+                    // In the lists first, so the notification opens a thread that is there.
+                    this.arrived(&account, rows, cx);
                     if !this.settings.notifications {
                         return;
                     }
@@ -1741,11 +1753,14 @@ impl Nimbra {
     pub(super) fn watch_other_accounts(&mut self, cx: &mut Context<Self>) {
         const EVERY: Duration = Duration::from_secs(30);
         cx.spawn(async move |this, cx| {
-            // Where each account's feed was last read, by account id.
-            let mut feeds: HashMap<String, String> = HashMap::new();
+            // Take stock soon after launch so secondary accounts do not sit unmonitored for
+            // a full check interval before establishing their baseline cursors.
+            let mut first = true;
             loop {
-                let wait = this
-                    .update(cx, |this, _| {
+                let wait = if first {
+                    Duration::from_secs(3)
+                } else {
+                    this.update(cx, |this, _| {
                         let every =
                             nimbra_core::watching::check_interval(this.settings.check_every);
                         // Sooner while changes wait there for a connection.
@@ -1756,7 +1771,8 @@ impl Nimbra {
                             every
                         }
                     })
-                    .unwrap_or(EVERY);
+                    .unwrap_or(EVERY)
+                };
                 crate::integration::pause(cx.background_executor().timer(wait)).await;
                 let Ok((others, connected, writes)) = this.update(cx, |this, _| {
                     let others = this
@@ -1773,7 +1789,12 @@ impl Nimbra {
                 }) else {
                     break; // the window is gone
                 };
-                feeds.retain(|id, _| others.iter().any(|(other, _)| other == id));
+                if !others.is_empty() {
+                    first = false;
+                }
+                // Flush queued changes first, then check all secondary accounts concurrently
+                // with a per-account timeout so one slow server never blocks the rest.
+                let mut jobs = Vec::new();
                 for (id, client) in others {
                     if this
                         .update(cx, |this, _| this.cooling_left(&id).is_some())
@@ -1781,35 +1802,31 @@ impl Nimbra {
                     {
                         continue; // held back by a limit: after its cooldown
                     }
-                    // First, so that reading the account does not bring back what was cleared.
                     Self::catch_up_away(&this, cx, &id, &client).await;
-                    let from = feeds.get(&id).cloned();
+                    let setup = this.update(cx, |this, _| {
+                        (
+                            this.notify_feeds.get(&id).cloned(),
+                            this.other_stores.get(&id).cloned(),
+                            this.db_of(&id),
+                            this.account_labels.get(&id).cloned(),
+                            this.tally.stamp(),
+                            this.notification_pictures(),
+                            this.screens_filed(),
+                            this.notifies_filed(),
+                        )
+                    });
+                    let Ok((from, store, db, labels, stamp, pictures, screen_filed, notify_filed)) =
+                        setup
+                    else {
+                        break;
+                    };
+                    client.watch_elsewhere(notify_filed);
                     let account = id.clone();
                     let connected = connected.clone();
                     let writes = writes.clone();
-                    // Opened when it was connected. Opening it here could wait on a question
-                    // from the keychain, and hold up every account's checks with it.
-                    let (store, db, labels) = this
-                        .update(cx, |this, _| {
-                            (
-                                this.other_stores.get(&account).cloned(),
-                                this.db_of(&account),
-                                this.account_labels.get(&account).cloned(),
-                            )
-                        })
-                        .unwrap_or_default();
-                    let stamp = this.update(cx, |this, _| this.tally.stamp()).unwrap_or(0);
-                    let pictures = this
-                        .update(cx, |this, _| this.notification_pictures())
-                        .ok()
-                        .flatten();
-                    let (screen_filed, notify_filed) = this
-                        .update(cx, |this, _| (this.screens_filed(), this.notifies_filed()))
-                        .unwrap_or_default();
-                    client.watch_elsewhere(notify_filed);
-                    let checked = cx
-                        .background_executor()
-                        .spawn(async move {
+                    let executor = cx.background_executor().clone();
+                    jobs.push(async move {
+                        let checked = within(&executor, async move {
                             let swept = from.is_none();
                             let (at, fresh, filed, changed) = match from {
                                 None => (client.profile()?.1, Vec::new(), Vec::new(), false),
@@ -1871,6 +1888,10 @@ impl Nimbra {
                             ))
                         })
                         .await;
+                        (id, stamp, checked)
+                    });
+                }
+                for (id, stamp, checked) in futures::future::join_all(jobs).await {
                     this.update(cx, |this, cx| {
                         this.feed_checked(&id, checked.as_ref().err(), cx)
                     })
@@ -1878,13 +1899,15 @@ impl Nimbra {
                     let Ok((at, summaries, extra, changed, unread, woken, rows, faces, counts)) =
                         checked
                     else {
-                        continue; // offline or signed out: next time
+                        continue; // offline, timed out or signed out: next time
                     };
-                    feeds.insert(id.clone(), at);
                     this.update(cx, |this, cx| {
-                        if !this.others.contains_key(&id) {
+                        // Still apply if the user switched into this account mid-flight, so
+                        // arrivals and cursor progress are never dropped on account switch.
+                        if this.client_for(Some(&id)).is_none() {
                             return;
                         }
+                        this.notify_feeds.insert(id.clone(), at);
                         // Not over a change made here since it was asked.
                         if this.tally.fresh(&id, stamp) {
                             this.account_unread.insert(id.clone(), unread);
@@ -1952,14 +1975,14 @@ impl Nimbra {
                                 );
                             }
                         }
-                        if changed
-                            && this.mailbox.is_every()
-                            && this.mailbox.base() != View::Search
-                            && this.compose.is_none()
-                            && !this.fetching()
+                        if changed && this.mailbox.is_every() && this.mailbox.base() != View::Search
                         {
-                            this.fetch_every(cx);
-                            this.checks.quiet();
+                            if this.compose.is_none() && !this.fetching() {
+                                this.fetch_every(cx);
+                                this.checks.quiet();
+                            } else {
+                                this.sync_owed = true;
+                            }
                         }
                         cx.notify();
                     })
@@ -2533,6 +2556,9 @@ impl Nimbra {
             listing.answered,
             listing.asked
         );
+        if done && !quiet {
+            self.keep_up(cx);
+        }
         !done
     }
 
@@ -3975,6 +4001,36 @@ fn news_of(
     nimbra_core::notifying::new_mail(client, store, inbox.to_vec())
 }
 
+/// Elapsed wait time using both monotonic and wall-clock time: macOS pauses `Instant`
+/// during sleep, so wall-clock time ends the wait right after waking. A clock set back
+/// (`wall == None`) falls back to `fallback` so the check runs instead of stalling.
+fn wall_elapsed(monotonic: Duration, wall: Option<Duration>, fallback: Duration) -> Duration {
+    monotonic.max(wall.unwrap_or(fallback))
+}
+
+/// How long `watch_for_mail` waits before its next look: 3 seconds whenever no connection
+/// is ready yet (including right after an account switch while the keychain connects), 15
+/// seconds after a failed first look, 0 on a ready first look, and otherwise `interval`,
+/// clamped up to any active cooldown.
+fn watch_wait(
+    first: bool,
+    ready: bool,
+    failed: bool,
+    interval: Duration,
+    cooling: Option<Duration>,
+) -> Duration {
+    let base = if !ready {
+        Duration::from_secs(3)
+    } else if first && failed {
+        Duration::from_secs(15)
+    } else if first {
+        Duration::ZERO
+    } else {
+        interval
+    };
+    base.max(cooling.unwrap_or_default())
+}
+
 /// The rows of new mail that go in the lists: those `news` has of the inbox's (`inbox`),
 /// never mail filed in a folder, which is not in the inbox or All inboxes.
 fn arrivals(
@@ -4817,5 +4873,49 @@ mod other_account_tests {
         assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
         // No labels known: nothing to count.
         assert!(catch_up_other(&*client, None, &[], true).is_none());
+    }
+
+    #[test]
+    fn watch_wait_retries_quickly_when_connecting_and_honours_cooldown() {
+        let interval = Duration::from_secs(60);
+        assert_eq!(
+            watch_wait(true, false, false, interval, None),
+            Duration::from_secs(3)
+        );
+        // After an account switch (`first == false`) while the new account connects:
+        assert_eq!(
+            watch_wait(false, false, false, interval, None),
+            Duration::from_secs(3)
+        );
+        assert_eq!(
+            watch_wait(true, true, true, interval, None),
+            Duration::from_secs(15)
+        );
+        assert_eq!(
+            watch_wait(true, true, false, interval, None),
+            Duration::ZERO
+        );
+        assert_eq!(watch_wait(false, true, false, interval, None), interval);
+        assert_eq!(
+            watch_wait(false, true, false, interval, Some(Duration::from_secs(120))),
+            Duration::from_secs(120)
+        );
+    }
+
+    #[test]
+    fn wall_elapsed_catches_sleep_and_clock_rewind() {
+        let wait = Duration::from_secs(60);
+        // Normal ticking: monotonic and wall agree.
+        assert_eq!(
+            wall_elapsed(Duration::from_secs(10), Some(Duration::from_secs(10)), wait),
+            Duration::from_secs(10)
+        );
+        // Slept for 5 minutes: monotonic paused at 5s, wall jumped to 305s.
+        assert_eq!(
+            wall_elapsed(Duration::from_secs(5), Some(Duration::from_secs(305)), wait),
+            Duration::from_secs(305)
+        );
+        // Clock moved backwards (`None`): ends the wait immediately.
+        assert_eq!(wall_elapsed(Duration::from_secs(5), None, wait), wait);
     }
 }

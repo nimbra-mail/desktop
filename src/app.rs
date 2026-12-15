@@ -1243,9 +1243,10 @@ pub struct Nimbra {
     prefetching: bool,
     /// The encrypted on-disk mail store, once opened (real mail only).
     store: Option<Arc<crate::store::Store>>,
-    /// Where the new-mail check reads Gmail's change feed from; `None` until its first
-    /// look, which only takes stock and notifies about nothing.
-    notify_from: Option<String>,
+    /// Per account id: where the new-mail check last read its change feed from. Kept across
+    /// account switches so switching accounts never opens a notification blind window; an
+    /// account is absent only until its first baseline look, or after clearing/signing out.
+    notify_feeds: HashMap<String, String>,
     /// Per mailbox (by store record name): the change-feed point its listing is current
     /// to, so a refresh only fetches what changed since.
     synced_to: HashMap<String, String>,
@@ -1978,7 +1979,7 @@ impl Nimbra {
             display: None,
             pending: Default::default(),
             store: None,
-            notify_from: None,
+            notify_feeds: HashMap::new(),
             synced_to: HashMap::new(),
             counts: HashMap::new(),
             labels: Vec::new(),

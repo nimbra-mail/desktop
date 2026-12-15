@@ -808,7 +808,7 @@ impl Nimbra {
         self.palette = false;
         self.removed_by.clear();
         self.moved.clear();
-        self.notify_from = None;
+        crate::integration::end_pauses();
         self.details = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
@@ -1474,7 +1474,7 @@ impl Nimbra {
     fn mail_cleared(&mut self, cx: &mut Context<Self>) {
         self.cache.clear();
         self.synced_to.clear();
-        self.notify_from = None;
+        self.notify_feeds.remove(&self.account_id);
         self.forget_checked();
         self.notice = Some(t!("accounts-cleared"));
         self.fetch_inbox(cx);
@@ -1531,6 +1531,7 @@ impl Nimbra {
     pub(super) fn detach_account(&mut self, account: &str) {
         self.forget_db(account);
         self.others.remove(account);
+        self.notify_feeds.remove(account);
         self.forget_photo(account);
         self.other_stores.remove(account);
         self.snoozed_away.remove(account);
@@ -1568,6 +1569,7 @@ impl Nimbra {
         self.settings.accounts.retain(|a| a.id != account);
         self.forget_db(&account);
         self.others.remove(&account);
+        self.notify_feeds.remove(&account);
         self.forget_photo(&account);
         self.other_stores.remove(&account);
         self.snoozed_away.remove(&account);

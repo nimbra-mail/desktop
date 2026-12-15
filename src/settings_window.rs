@@ -2209,7 +2209,10 @@ impl SettingsWindow {
                     _ => 3,
                 },
                 cx,
-                |n, i| n.settings.check_every = [10, 30, 60, 300][i],
+                |n, i| {
+                    n.settings.check_every = [10, 30, 60, 300][i];
+                    crate::integration::end_pauses();
+                },
             ),
         );
         // Downloads, the folder chosen (its name; picking it again changes it), or the
