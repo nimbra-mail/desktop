@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     embed_locales();
+    wpe_glue();
     wpe_spike();
     println!("cargo:rerun-if-changed=assets/windows/nimbra.ico");
     // Building for Windows on Windows only: the resource compiler is the Windows SDK's. A
@@ -87,11 +88,75 @@ fn ftl_files(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The WPE spike's C glue (`examples/wpe_spike.rs`), only with NIMBRA_WPE_SPIKE set.
+/// Linux's web views (`src/webview/wpe/`): every C file there built into one shared library,
+/// `OUT_DIR/libnimbra_wpe.so`, which the app embeds and loads at run time (`loader.rs`), as
+/// WebKitGTK exports the same symbols. Without WPE's development files the library is empty
+/// and the app keeps WebKitGTK.
+fn wpe_glue() {
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("cargo's OUT_DIR"));
+    let lib = out.join("libnimbra_wpe.so");
+    println!("cargo:rustc-env=NIMBRA_WPE_LIB={}", lib.display());
+    println!("cargo:rerun-if-changed=src/webview/wpe");
+    let empty = |why: &str| {
+        if !why.is_empty() {
+            println!("cargo:warning=no WPE web views: {why}");
+        }
+        std::fs::write(&lib, []).expect("libnimbra_wpe.so written");
+    };
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        return empty("");
+    }
+    // Printing's renderer (`src/print_linux/`) runs on WebKit's thread too, in the same
+    // library.
+    println!("cargo:rerun-if-changed=src/print_linux");
+    let mut sources: Vec<PathBuf> = ["src/webview/wpe", "src/print_linux"]
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|kind| kind == "c"))
+        .collect();
+    sources.sort();
+    for source in &sources {
+        println!("cargo:rerun-if-changed={}", source.display());
+    }
+    let pkg = |flag: &str| -> Option<String> {
+        let output = std::process::Command::new("pkg-config")
+            .args([
+                flag,
+                "wpe-webkit-2.0",
+                "wpe-platform-2.0",
+                "wpe-platform-headless-2.0",
+            ])
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    let (Some(cflags), Some(libs)) = (pkg("--cflags"), pkg("--libs")) else {
+        return empty("pkg-config finds no wpe-webkit-2.0");
+    };
+    let compiler = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let built = std::process::Command::new(&compiler)
+        .args(["-shared", "-fPIC", "-O2", "-Wall", "-Wno-unused-parameter"])
+        // Every symbol bound inside the library first, then its own WebKit's.
+        .args(["-Wl,-Bsymbolic", "-Wl,-z,now", "-Wl,-z,relro", "-o"])
+        .arg(&lib)
+        .args(&sources)
+        .args(cflags.split_whitespace())
+        .args(libs.split_whitespace())
+        .status();
+    if !built.is_ok_and(|status| status.success()) {
+        panic!("building src/webview/wpe with {compiler} failed");
+    }
+}
+
+/// The WPE spike's C glue (`examples/wpe_spike.rs`), only with its feature on.
 fn wpe_spike() {
-    println!("cargo:rerun-if-env-changed=NIMBRA_WPE_SPIKE");
     println!("cargo:rerun-if-changed=spike/wpe/glue.c");
-    if std::env::var_os("NIMBRA_WPE_SPIKE").is_none() {
+    if std::env::var_os("CARGO_FEATURE_WPE_SPIKE").is_none() {
         return;
     }
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
@@ -113,7 +178,15 @@ fn wpe_spike() {
     assert!(ok.success());
     let lib = out.join("libwpespike.a");
     let _ = std::fs::remove_file(&lib);
-    assert!(std::process::Command::new("ar").arg("rcs").arg(&lib).arg(&obj).status().unwrap().success());
+    assert!(
+        std::process::Command::new("ar")
+            .arg("rcs")
+            .arg(&lib)
+            .arg(&obj)
+            .status()
+            .unwrap()
+            .success()
+    );
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=wpespike");
     for flag in pkg("--libs").split_whitespace() {

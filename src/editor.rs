@@ -364,6 +364,13 @@ mod platform {
         /// Creates the (hidden) editor as a child of the app window. Events from the page
         /// arrive on `events`.
         pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+            // WebKitGTK cannot run beside WPE WebKit in one process (`webview::wpe::chosen`):
+            // with the emails on WPE, messages are written in the plain editor until it moves
+            // to WPE too.
+            #[cfg(target_os = "linux")]
+            if crate::webview::wpe::chosen() {
+                return None;
+            }
             let _wake = Waker;
             let mut nonce = [0u8; 18];
             getrandom::getrandom(&mut nonce).ok()?;

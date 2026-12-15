@@ -142,8 +142,15 @@ winresource = "0.1"
 
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
-# The WPE spike on native Wayland (`examples/wpe_spike.rs`); never for the app.
-wpe-wayland = ["gpui/wayland", "gpui_platform/wayland"]
+# The WPE spike (`examples/wpe_spike.rs`), which links its own glue; never for the app.
+wpe-spike = []
+# The WPE spike on native Wayland; never for the app.
+wpe-wayland = ["wpe-spike", "gpui/wayland", "gpui_platform/wayland"]
+
+# Built only when asked for, so `cargo test` leaves it out.
+[[example]]
+name = "wpe_spike"
+required-features = ["wpe-spike"]
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 wry = "0.58"

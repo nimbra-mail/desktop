@@ -303,6 +303,9 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         // Copies text selected in the reader.
         KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
+        // Selects all of the email that has the keyboard (Linux's WPE views draw in the app).
+        #[cfg(target_os = "linux")]
+        KeyBinding::new("ctrl-a", input::SelectAll, Some("NimbraEmail")),
         KeyBinding::new("escape", Dismiss, None),
         // ⌘+ makes emails' text bigger, as in Mail and Safari; ⌘= too: ⌘+ is ⌘⇧= on most
         // keyboards.
@@ -713,6 +716,9 @@ fn main() {
         // GTK's loop, for the web views (Linux).
         #[cfg(target_os = "linux")]
         gtk_loop::install(cx);
+        // WPE WebKit's, for the emails drawn by the app (Linux).
+        #[cfg(target_os = "linux")]
+        webview::wpe::install(cx);
         integration::install();
         // The icon picked in Settings, back on the Dock.
         app_icon::restore();

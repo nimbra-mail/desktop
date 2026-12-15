@@ -27,8 +27,9 @@ code lives in that module only:
   system (a key's label, a binding) states the expectation per system, or is marked
   `#[cfg(target_os = "macos")]` with a twin for the others.
 
-Linux runs on X11 (XWayland under a Wayland session), with WebKitGTK for the emails and the
-editor; see "Building and testing on Linux" below.
+Linux runs on X11 (XWayland under a Wayland session), with WPE WebKit for the emails (drawn
+by the app, `src/webview/wpe/`) and WebKitGTK for the editor; see "Building and testing on
+Linux" below.
 
 ## What differs, and where
 
@@ -39,8 +40,8 @@ editor; see "Building and testing on Linux" below.
 | Words that name the computer | `locales/<id>/platform/` (`src/i18n.rs`) | this Mac, the Keychain, ⌘ | this PC, Credential Manager, Ctrl | this computer, the login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
-| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WebKitGTK (`linux.rs`), in an X11 window inside GPUI's |
-| Message editor | `src/editor.rs` | WKWebView | WebView2 | WebKitGTK |
+| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`); WebKitGTK in an X11 window inside GPUI's with `NIMBRA_WEBVIEW=gtk` (`webkitgtk.rs`) |
+| Message editor | `src/editor.rs` | WKWebView | WebView2 | WebKitGTK (the plain editor while the emails are WPE's: both WebKits cannot share a process) |
 | System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs` | AppKit | not yet | logind, NetworkManager, the Settings portal; the appearance from GPUI |
 | Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
@@ -58,22 +59,30 @@ editor; see "Building and testing on Linux" below.
 
 `src/webview/mod.rs` lists what every platform's view must do. How each system does it:
 
-| What | macOS (`macos.rs`) | Windows (`windows.rs`) | Linux (`linux.rs`) |
+| What | macOS (`macos.rs`) | Windows (`windows.rs`) | Linux, WPE (`wpe/`) |
 | --- | --- | --- | --- |
-| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) | blocked by the page's policy, and WebKitGTK's page JavaScript off (`enable-javascript-markup`); Nimbra's own scripts still run |
+| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) | blocked by the page's policy, and WPE's page JavaScript off (`enable-javascript-markup`); Nimbra's own scripts still run |
 | Remote content, forms, `<base>`, `<link>` | blocked by the page's policy (shared) | the same | the same |
-| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) | the same (WebKitGTK's navigation type and user gesture) |
+| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) | the same (WebKit's navigation type and user gesture) |
 | Downloads, pop-ups | refused | refused | refused |
-| Shown inside its column | a clipping view around the web view | the view window's region | the view's X11 window shaped to its part (X Shape) |
-| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) | a hole in its shape, rounded row by row |
-| The sidebar sliding over it | the clip stops short of it | the region stops short of it | the shape stops short of it |
-| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) | the same (the page hands the wheel to the app) |
-| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen | as Windows |
-| Theme | the view's appearance | DevTools media emulation, this view only | GTK's prefer-dark setting, which sets `prefers-color-scheme` |
+| Shown inside its column | a clipping view around the web view | the view window's region | drawn by the app as part of its frame, clipped as anything it draws |
+| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) | drawn after the email, over it: no hole |
+| The sidebar sliding over it | the clip stops short of it | the region stops short of it | drawn over it |
+| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) | up and down are GPUI's own scroll, left to the conversation; sideways goes to the page |
+| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen | as Windows, at most 3000 pt (and 8192 pixels) tall; each frame says where its page was scrolled to and is drawn there |
+| Theme | the view's appearance | DevTools media emulation, this view only | WPE's dark-mode setting, which sets `prefers-color-scheme` |
 | Darkening light mail | `dark_mail.js` in its own WebKit world, put in for pages to darken | `dark_mail.js` in every page, acting only on a page carrying this view's random mark | as Windows |
-| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | WebKitGTK snapshot (PNG, through cairo) |
-| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKitGTK's own |
+| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | none needed: the app draws the email in step |
+| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKit's own copy, into the app's clipboard; printing not yet |
 | Its process going | reported, the view is made again | the same | the same |
+| Right-click | the web view's own menu | the web view's own menu | Nimbra's own menu (`Menu::Email`): Open link, Copy link, Copy, Select all; never WebKit's |
+
+With `NIMBRA_WEBVIEW=gtk` (or when WPE does not load) Linux uses WebKitGTK instead
+(`webkitgtk.rs`): an X11 window inside GPUI's, shaped to its part (X Shape) with holes and
+notches for what the app draws on top, the page handing the wheel to the app, its picture
+standing in while the conversation scrolls. WPE's glue (`wpe/glue.c`) is built into a
+library of its own and opened with `RTLD_LOCAL | RTLD_DEEPBIND`, as both WebKits export the
+same symbols; only one of them is used in a process, as both register the same GObject types.
 
 ## Notifications on Windows
 

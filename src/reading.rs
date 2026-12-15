@@ -5795,54 +5795,34 @@ pub(super) fn email_frame(
                         .w_full()
                         .h(px(full))
                 }))
-                .child(
-                    gpui::canvas(
-                        move |bounds, window, _| {
-                            // Its window's scale, which follows the monitor it is on.
-                            slot.view.set_scale(window.scale_factor());
-                            if slot.measure_again() {
-                                window.request_animation_frame();
-                            }
-                            if opening || has_under || letting_go {
-                                window.request_animation_frame();
-                            }
-                            // Its picture is drawn from this frame; the view steps aside
-                            // from the next (`Slot::stand_in`), which is asked for.
-                            let aside = slot.stand_in(stand_in);
-                            if stand_in && !aside {
-                                window.request_animation_frame();
-                            }
-                            if aside {
-                                // Out of sight while its picture stands in for it.
-                                let none = (
-                                    f32::from(bounds.origin.x),
-                                    f32::from(bounds.origin.y),
-                                    0.,
-                                    0.,
-                                );
-                                slot.place(
-                                    (
-                                        f32::from(bounds.origin.x) + lead,
-                                        f32::from(bounds.origin.y),
-                                        f32::from(bounds.size.width) - lead,
-                                        full,
-                                    ),
-                                    none,
-                                );
-                                return;
-                            }
-                            // Under a message opening or folding: where the next frame has it.
-                            let ahead = below
-                                .as_ref()
-                                .and_then(|b| b.get())
-                                .filter(|(bottom, _)| f32::from(bounds.origin.y) >= bottom - 1.)
-                                .map_or(0., |(_, dy)| dy);
-                            let bounds = gpui::Bounds {
-                                origin: gpui::point(bounds.origin.x, bounds.origin.y + px(ahead)),
-                                size: bounds.size,
-                            };
-                            // What of the pane is on screen, and of the email has opened.
-                            let clip = window.content_mask().bounds.intersect(&bounds);
+                .child({
+                    // A view the app draws (Linux's WPE): drawn at the end of the frame, its
+                    // input through the place it is given here.
+                    #[cfg(target_os = "linux")]
+                    let (view, drawn) = (slot.view.clone(), slot.view.clone());
+                    let place = move |bounds: gpui::Bounds<gpui::Pixels>, window: &mut Window| {
+                        // Its window's scale, which follows the monitor it is on.
+                        slot.view.set_scale(window.scale_factor());
+                        if slot.measure_again() {
+                            window.request_animation_frame();
+                        }
+                        if opening || has_under || letting_go {
+                            window.request_animation_frame();
+                        }
+                        // Its picture is drawn from this frame; the view steps aside
+                        // from the next (`Slot::stand_in`), which is asked for.
+                        let aside = slot.stand_in(stand_in);
+                        if stand_in && !aside {
+                            window.request_animation_frame();
+                        }
+                        if aside {
+                            // Out of sight while its picture stands in for it.
+                            let none = (
+                                f32::from(bounds.origin.x),
+                                f32::from(bounds.origin.y),
+                                0.,
+                                0.,
+                            );
                             slot.place(
                                 (
                                     f32::from(bounds.origin.x) + lead,
@@ -5850,21 +5830,53 @@ pub(super) fn email_frame(
                                     f32::from(bounds.size.width) - lead,
                                     full,
                                 ),
-                                (
-                                    f32::from(clip.origin.x) + lead,
-                                    f32::from(clip.origin.y),
-                                    f32::from(clip.size.width) - lead,
-                                    f32::from(clip.size.height),
-                                ),
+                                none,
                             );
+                            return;
+                        }
+                        // Under a message opening or folding: where the next frame has it.
+                        let ahead = below
+                            .as_ref()
+                            .and_then(|b| b.get())
+                            .filter(|(bottom, _)| f32::from(bounds.origin.y) >= bottom - 1.)
+                            .map_or(0., |(_, dy)| dy);
+                        let bounds = gpui::Bounds {
+                            origin: gpui::point(bounds.origin.x, bounds.origin.y + px(ahead)),
+                            size: bounds.size,
+                        };
+                        // What of the pane is on screen, and of the email has opened.
+                        let clip = window.content_mask().bounds.intersect(&bounds);
+                        slot.place(
+                            (
+                                f32::from(bounds.origin.x) + lead,
+                                f32::from(bounds.origin.y),
+                                f32::from(bounds.size.width) - lead,
+                                full,
+                            ),
+                            (
+                                f32::from(clip.origin.x) + lead,
+                                f32::from(clip.origin.y),
+                                f32::from(clip.size.width) - lead,
+                                f32::from(clip.size.height),
+                            ),
+                        );
+                    };
+                    gpui::canvas(
+                        move |bounds, window, _cx| {
+                            place(bounds, window);
+                            #[cfg(target_os = "linux")]
+                            return view.prepaint(bounds, window, _cx);
                         },
-                        |_, _, _, _| {},
+                        move |_, _hitbox, _window, _cx| {
+                            #[cfg(target_os = "linux")]
+                            drawn.paint(_hitbox, _window, _cx);
+                        },
                     )
                     .absolute()
                     .top_0()
                     .left_0()
-                    .size_full(),
-                ),
+                    .size_full()
+                }),
         )
 }
 

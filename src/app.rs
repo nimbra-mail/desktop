@@ -1364,6 +1364,9 @@ pub struct Nimbra {
     menu_dismissed: Option<(Menu, std::time::Instant)>,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
+    /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
+    #[cfg(target_os = "linux")]
+    email_menu: Option<crate::webview::wpe::EmailMenu>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -2032,6 +2035,8 @@ impl Nimbra {
             menu: None,
             menu_dismissed: None,
             copy_from: None,
+            #[cfg(target_os = "linux")]
+            email_menu: None,
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             original: false,
@@ -2299,6 +2304,18 @@ impl Nimbra {
             }
         })
         .detach();
+        // A right-click in an email the app draws opens Nimbra's own menu, in the email's
+        // window (the main one or a message window).
+        #[cfg(target_os = "linux")]
+        {
+            let nimbra = cx.weak_entity();
+            crate::webview::wpe::set_menu_handler(move |menu, cx| {
+                let nimbra = nimbra.clone();
+                let _ = cx.update_window(menu.window, move |_, window, cx| {
+                    nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
+                });
+            });
+        }
         // NIMBRA_SCREEN=draft opens a sample draft in the composer (screenshots).
         if screen == "draft" {
             this.edit_draft(

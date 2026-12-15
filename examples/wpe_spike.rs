@@ -1,7 +1,7 @@
 //! WPE spike: an email rendered by WPE WebKit offscreen and drawn by GPUI as part of its own
 //! frame, with GPUI's mouse and keyboard fed back in. Not part of the app.
 //!
-//! NIMBRA_WPE_SPIKE=1 cargo run --example wpe_spike [page.html]
+//! cargo run --features wpe-spike --example wpe_spike [page.html]
 
 use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
@@ -14,8 +14,8 @@ use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{
     App, Bounds, Context, CursorStyle, FocusHandle, IntoElement, KeyDownEvent, KeyUpEvent,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    Pixels, Render, RenderImage, ScrollDelta, ScrollEvent, Styled as _, Window,
-    WindowOptions, canvas, div, img, prelude::*, px, rgb, size,
+    Pixels, Render, RenderImage, ScrollDelta, ScrollEvent, Styled as _, Window, WindowOptions,
+    canvas, div, img, prelude::*, px, rgb, size,
 };
 
 // ---- The C glue (spike/wpe/glue.c) ------------------------------------------------------
@@ -24,11 +24,26 @@ type FrameCb = extern "C" fn(*mut c_void, *const u8, c_int, c_int, c_int);
 type EventCb = extern "C" fn(*mut c_void, c_int, *const c_char);
 
 unsafe extern "C" {
-    fn spike_new(w: c_int, h: c_int, scale: f64, frame: FrameCb, event: EventCb, ctx: *mut c_void) -> *mut c_void;
+    fn spike_new(
+        w: c_int,
+        h: c_int,
+        scale: f64,
+        frame: FrameCb,
+        event: EventCb,
+        ctx: *mut c_void,
+    ) -> *mut c_void;
     fn spike_load_html(s: *mut c_void, html: *const c_char);
     fn spike_resize(s: *mut c_void, w: c_int, h: c_int);
     fn spike_scale(s: *mut c_void, scale: f64);
-    fn spike_pointer(s: *mut c_void, kind: c_int, x: f64, y: f64, button: c_uint, count: c_uint, mods: c_uint);
+    fn spike_pointer(
+        s: *mut c_void,
+        kind: c_int,
+        x: f64,
+        y: f64,
+        button: c_uint,
+        count: c_uint,
+        mods: c_uint,
+    );
     fn spike_scroll(s: *mut c_void, dx: f64, dy: f64, precise: c_int, x: f64, y: f64, mods: c_uint);
     fn spike_key(s: *mut c_void, down: c_int, keycode: c_uint, keyval: c_uint, mods: c_uint);
     fn spike_focus(s: *mut c_void, focus_in: c_int);
@@ -37,12 +52,21 @@ unsafe extern "C" {
     fn spike_menu_activate(s: *mut c_void, index: c_int);
     fn g_main_loop_new(ctx: *mut c_void, running: c_int) -> *mut c_void;
     fn g_main_loop_run(l: *mut c_void);
-    fn g_main_context_invoke(ctx: *mut c_void, f: extern "C" fn(*mut c_void) -> c_int, data: *mut c_void);
+    fn g_main_context_invoke(
+        ctx: *mut c_void,
+        f: extern "C" fn(*mut c_void) -> c_int,
+        data: *mut c_void,
+    );
 }
 
 /// What the GLib thread sends to GPUI.
 enum Out {
-    Frame { bgra: Vec<u8>, width: u32, height: u32, at: Instant },
+    Frame {
+        bgra: Vec<u8>,
+        width: u32,
+        height: u32,
+        at: Instant,
+    },
     Link(String),
     Cursor(String),
     /// Copied in the page: for the system's clipboard.
@@ -66,18 +90,29 @@ extern "C" fn on_frame(ctx: *mut c_void, data: *const u8, w: c_int, h: c_int, st
     for row in src.chunks_exact(stride) {
         bgra.extend_from_slice(&row[..w * 4]);
     }
-    let _ = ctx.out.unbounded_send(Out::Frame { bgra, width: w as u32, height: h as u32, at: Instant::now() });
+    let _ = ctx.out.unbounded_send(Out::Frame {
+        bgra,
+        width: w as u32,
+        height: h as u32,
+        at: Instant::now(),
+    });
 }
 
 extern "C" fn on_event(ctx: *mut c_void, kind: c_int, text: *const c_char) {
     let ctx = unsafe { &*(ctx as *const Ctx) };
-    let text = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy().into_owned();
+    let text = unsafe { std::ffi::CStr::from_ptr(text) }
+        .to_string_lossy()
+        .into_owned();
     let _ = ctx.out.unbounded_send(match kind {
         1 => Out::Link(text),
         3 => Out::Copied(text),
         4 => {
             let mut lines = text.split('\n');
-            let (x, y) = lines.next().unwrap_or("0,0").split_once(',').unwrap_or(("0", "0"));
+            let (x, y) = lines
+                .next()
+                .unwrap_or("0,0")
+                .split_once(',')
+                .unwrap_or(("0", "0"));
             let items = lines
                 .map(|l| {
                     (l != "-").then(|| {
@@ -87,7 +122,10 @@ extern "C" fn on_event(ctx: *mut c_void, kind: c_int, text: *const c_char) {
                     })
                 })
                 .collect();
-            Out::Menu(gpui::point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.))), items)
+            Out::Menu(
+                gpui::point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.))),
+                items,
+            )
         }
         _ => Out::Cursor(text),
     });
@@ -97,7 +135,13 @@ struct ViewPtr(*mut c_void);
 unsafe impl Send for ViewPtr {}
 
 /// Starts the GLib thread with one view; commands sent run there, on the view.
-fn start(width: i32, height: i32, scale: f64, html: String, out: UnboundedSender<Out>) -> std::sync::mpsc::Sender<Command> {
+fn start(
+    width: i32,
+    height: i32,
+    scale: f64,
+    html: String,
+    out: UnboundedSender<Out>,
+) -> std::sync::mpsc::Sender<Command> {
     let (tx, rx) = std::sync::mpsc::channel::<Command>();
     std::thread::spawn(move || unsafe {
         let ctx = Box::into_raw(Box::new(Ctx { out })) as *mut c_void;
@@ -117,9 +161,16 @@ fn start(width: i32, height: i32, scale: f64, html: String, out: UnboundedSender
             1 // keep it
         }
         unsafe extern "C" {
-            fn g_timeout_add(ms: c_uint, f: extern "C" fn(*mut c_void) -> c_int, data: *mut c_void) -> c_uint;
+            fn g_timeout_add(
+                ms: c_uint,
+                f: extern "C" fn(*mut c_void) -> c_int,
+                data: *mut c_void,
+            ) -> c_uint;
         }
-        let p = Box::into_raw(Box::new(Poll { rx, view: ViewPtr(view) })) as *mut c_void;
+        let p = Box::into_raw(Box::new(Poll {
+            rx,
+            view: ViewPtr(view),
+        })) as *mut c_void;
         g_timeout_add(2, poll, p);
         let _ = g_main_context_invoke;
         g_main_loop_run(g_main_loop_new(std::ptr::null_mut(), 0));
@@ -144,15 +195,26 @@ struct Spike {
     frames: u32,
     last_latency: f32,
     /// The right-click menu shown, until an item is chosen or it is closed.
-    menu: Option<(gpui::Point<Pixels>, Vec<Option<(bool, String)>>)>,
+    menu: Option<Menu>,
 }
+
+/// Where a right-click menu is, and its items (`None` for a separator).
+type Menu = (gpui::Point<Pixels>, Vec<Option<(bool, String)>>);
 
 fn mods(m: &Modifiers, button: Option<MouseButton>) -> u32 {
     let mut v = 0;
-    if m.control { v |= 1 }
-    if m.shift { v |= 2 }
-    if m.alt { v |= 4 }
-    if m.platform { v |= 8 }
+    if m.control {
+        v |= 1
+    }
+    if m.shift {
+        v |= 2
+    }
+    if m.alt {
+        v |= 4
+    }
+    if m.platform {
+        v |= 8
+    }
     match button {
         Some(MouseButton::Left) => v |= 1 << 8,
         Some(MouseButton::Middle) => v |= 1 << 9,
@@ -238,7 +300,10 @@ impl Render for Spike {
         }
         // The view follows the window's size and scale.
         let vp = window.viewport_size();
-        let (w, h) = (f32::from(vp.width) as i32, (f32::from(vp.height) - HEADER) as i32);
+        let (w, h) = (
+            f32::from(vp.width) as i32,
+            (f32::from(vp.height) - HEADER) as i32,
+        );
         let scale = window.scale_factor();
         if (w, h) != (self.given.0, self.given.1) {
             self.given.0 = w;
@@ -271,23 +336,31 @@ impl Render for Spike {
                             .border_color(rgb(0x3d3d47))
                             .shadow_lg()
                             .text_color(rgb(0xeeeeee))
-                            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_menu(None, cx)))
-                            .children(items.into_iter().enumerate().map(|(i, item)| match item {
-                                None => div().my(px(4.)).h(px(1.)).bg(rgb(0x3d3d47)).into_any_element(),
-                                Some((on, title)) => div()
-                                    .id(i)
-                                    .mx(px(5.))
-                                    .px(px(10.))
-                                    .py(px(5.))
-                                    .rounded(px(5.))
-                                    .when(!on, |d| d.text_color(rgb(0x777780)))
-                                    .when(on, |d| {
-                                        d.hover(|d| d.bg(rgb(0x5b5bd6))).on_click(cx.listener(
-                                            move |this, _, _, cx| this.close_menu(Some(i), cx),
-                                        ))
-                                    })
-                                    .child(title)
-                                    .into_any_element(),
+                            .on_mouse_down_out(
+                                cx.listener(|this, _, _, cx| this.close_menu(None, cx)),
+                            )
+                            .children(items.into_iter().enumerate().map(|(i, item)| {
+                                match item {
+                                    None => div()
+                                        .my(px(4.))
+                                        .h(px(1.))
+                                        .bg(rgb(0x3d3d47))
+                                        .into_any_element(),
+                                    Some((on, title)) => div()
+                                        .id(i)
+                                        .mx(px(5.))
+                                        .px(px(10.))
+                                        .py(px(5.))
+                                        .rounded(px(5.))
+                                        .when(!on, |d| d.text_color(rgb(0x777780)))
+                                        .when(on, |d| {
+                                            d.hover(|d| d.bg(rgb(0x5b5bd6))).on_click(cx.listener(
+                                                move |this, _, _, cx| this.close_menu(Some(i), cx),
+                                            ))
+                                        })
+                                        .child(title)
+                                        .into_any_element(),
+                                }
                             })),
                     ),
                 )
@@ -313,32 +386,54 @@ impl Render for Spike {
                     .bg(gpui::white())
                     .cursor(self.cursor)
                     .track_focus(&self.focus)
-                    .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.close_menu(None, cx);
-                        // The menu's Paste reads WebKit's clipboard: the system's text, first.
-                        this.seed_clipboard(cx);
-                        let (x, y) = this.local(e.position);
-                        let m = mods(&e.modifiers, None);
-                        this.run(move |v| unsafe { spike_focus(v, 1); spike_pointer(v, 0, x, y, 3, 1, m) });
-                    }))
-                    .on_mouse_up(MouseButton::Right, cx.listener(|this, e: &MouseUpEvent, _, _| {
-                        let (x, y) = this.local(e.position);
-                        let m = mods(&e.modifiers, None);
-                        this.run(move |v| unsafe { spike_pointer(v, 1, x, y, 3, 0, m) });
-                    }))
-                    .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.close_menu(None, cx);
-                        let (x, y) = this.local(e.position);
-                        let (b, c, m) = (button(e.button), e.click_count as u32, mods(&e.modifiers, None));
-                        this.run(move |v| unsafe { spike_focus(v, 1); spike_pointer(v, 0, x, y, b, c, m) });
-                    }))
-                    .on_mouse_up(MouseButton::Left, cx.listener(|this, e: &MouseUpEvent, _, _| {
-                        let (x, y) = this.local(e.position);
-                        let (b, m) = (button(e.button), mods(&e.modifiers, None));
-                        this.run(move |v| unsafe { spike_pointer(v, 1, x, y, b, 0, m) });
-                    }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                            window.focus(&this.focus, cx);
+                            this.close_menu(None, cx);
+                            // The menu's Paste reads WebKit's clipboard: the system's text, first.
+                            this.seed_clipboard(cx);
+                            let (x, y) = this.local(e.position);
+                            let m = mods(&e.modifiers, None);
+                            this.run(move |v| unsafe {
+                                spike_focus(v, 1);
+                                spike_pointer(v, 0, x, y, 3, 1, m)
+                            });
+                        }),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Right,
+                        cx.listener(|this, e: &MouseUpEvent, _, _| {
+                            let (x, y) = this.local(e.position);
+                            let m = mods(&e.modifiers, None);
+                            this.run(move |v| unsafe { spike_pointer(v, 1, x, y, 3, 0, m) });
+                        }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                            window.focus(&this.focus, cx);
+                            this.close_menu(None, cx);
+                            let (x, y) = this.local(e.position);
+                            let (b, c, m) = (
+                                button(e.button),
+                                e.click_count as u32,
+                                mods(&e.modifiers, None),
+                            );
+                            this.run(move |v| unsafe {
+                                spike_focus(v, 1);
+                                spike_pointer(v, 0, x, y, b, c, m)
+                            });
+                        }),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &MouseUpEvent, _, _| {
+                            let (x, y) = this.local(e.position);
+                            let (b, m) = (button(e.button), mods(&e.modifiers, None));
+                            this.run(move |v| unsafe { spike_pointer(v, 1, x, y, b, 0, m) });
+                        }),
+                    )
                     .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, _| {
                         let (x, y) = this.local(e.position);
                         let m = mods(&e.modifiers, e.pressed_button);
@@ -348,7 +443,9 @@ impl Render for Spike {
                         let (x, y) = this.local(e.position);
                         let m = mods(&e.modifiers, None);
                         let (dx, dy, precise) = match e.delta {
-                            ScrollDelta::Pixels(p) => (f32::from(p.x) as f64, f32::from(p.y) as f64, 1),
+                            ScrollDelta::Pixels(p) => {
+                                (f32::from(p.x) as f64, f32::from(p.y) as f64, 1)
+                            }
                             ScrollDelta::Lines(l) => (l.x as f64, l.y as f64, 0),
                         };
                         this.run(move |v| unsafe { spike_scroll(v, dx, dy, precise, x, y, m) });
@@ -375,10 +472,14 @@ impl Render for Spike {
                             this.run(move |v| unsafe { spike_key(v, 0, 0, kv, m) });
                         }
                     }))
-                    .child(canvas(
-                        move |bounds: Bounds<Pixels>, _, _| origin.set(bounds.origin),
-                        |_, _, _, _| {},
-                    ).absolute().size_full())
+                    .child(
+                        canvas(
+                            move |bounds: Bounds<Pixels>, _, _| origin.set(bounds.origin),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
                     .children(self.image.clone().map(|image| {
                         let s = image.size(0);
                         img(image)
@@ -437,13 +538,20 @@ fn main() {
         let window = cx
             .open_window_sync(
                 WindowOptions {
-                    window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::centered(None, size(px(900.), px(1000.)), cx))),
+                    window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::centered(
+                        None,
+                        size(px(900.), px(1000.)),
+                        cx,
+                    ))),
                     ..Default::default()
                 },
                 |window, cx| {
                     let (out, mut frames) = unbounded();
                     let vp = window.viewport_size();
-                    let (w, h) = (f32::from(vp.width) as i32, (f32::from(vp.height) - HEADER) as i32);
+                    let (w, h) = (
+                        f32::from(vp.width) as i32,
+                        (f32::from(vp.height) - HEADER) as i32,
+                    );
                     let scale = window.scale_factor();
                     let send = start(w, h, scale as f64, page(), out);
                     let view = cx.new(|cx| Spike {
@@ -471,19 +579,36 @@ fn main() {
                                 let ok = weak.update(cx, |this, cx| {
                                     for out in batch {
                                         match out {
-                                            Out::Frame { bgra, width, height, at } => {
-                                                let buf = image::RgbaImage::from_raw(width, height, bgra).unwrap();
-                                                if let Some(old) = this.image.replace(Arc::new(RenderImage::new([image::Frame::new(buf)]))) {
+                                            Out::Frame {
+                                                bgra,
+                                                width,
+                                                height,
+                                                at,
+                                            } => {
+                                                let buf =
+                                                    image::RgbaImage::from_raw(width, height, bgra)
+                                                        .unwrap();
+                                                if let Some(old) = this.image.replace(Arc::new(
+                                                    RenderImage::new([image::Frame::new(buf)]),
+                                                )) {
                                                     this.old.push(old);
                                                 }
                                                 this.frames += 1;
-                                                this.last_latency = at.elapsed().as_secs_f32() * 1000.;
+                                                this.last_latency =
+                                                    at.elapsed().as_secs_f32() * 1000.;
                                             }
-                                            Out::Link(url) => this.status = format!("clicked {url}"),
+                                            Out::Link(url) => {
+                                                this.status = format!("clicked {url}")
+                                            }
                                             Out::Menu(at, items) => this.menu = Some((at, items)),
                                             Out::Copied(text) => {
-                                                this.status = format!("copied {} characters", text.chars().count());
-                                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                                                this.status = format!(
+                                                    "copied {} characters",
+                                                    text.chars().count()
+                                                );
+                                                cx.write_to_clipboard(
+                                                    gpui::ClipboardItem::new_string(text),
+                                                );
                                             }
                                             Out::Cursor(c) => {
                                                 this.cursor = match c.as_str() {
@@ -506,7 +631,9 @@ fn main() {
                 },
             )
             .unwrap();
-        window.update(cx, |_, window, _| window.activate_window()).ok();
+        window
+            .update(cx, |_, window, _| window.activate_window())
+            .ok();
         cx.activate(true);
     });
 }

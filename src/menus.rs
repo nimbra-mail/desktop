@@ -93,6 +93,9 @@ pub(super) enum Menu {
     Signature,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
     Copy,
+    /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
+    /// Select all (`email_menu`).
+    Email,
 }
 
 /// What an item of the signature menu does.
@@ -1797,6 +1800,7 @@ impl Nimbra {
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
+            Menu::Email => self.email_menu_items(&t),
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
                 let current = self
@@ -2168,7 +2172,8 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
             | Menu::Signature
-            | Menu::Copy => (
+            | Menu::Copy
+            | Menu::Email => (
                 self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
                 self.menu_at
                     .1
@@ -2625,6 +2630,14 @@ impl Nimbra {
                     self.copy_picked(place, window, cx);
                 }
             }
+            #[cfg(target_os = "linux")]
+            (Menu::Email, index) => {
+                if let Some(menu) = self.email_menu.take()
+                    && let Some(item) = menu.items.get(index)
+                {
+                    menu.pick(item, cx);
+                }
+            }
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -2668,6 +2681,45 @@ impl Nimbra {
             Some(menu)
         };
         cx.notify();
+    }
+
+    /// Opens the right-click menu of an email the app draws, where it was clicked.
+    #[cfg(target_os = "linux")]
+    pub(super) fn open_email_menu(
+        &mut self,
+        menu: crate::webview::wpe::EmailMenu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu_at = (from_screen(menu.at.x), from_screen(menu.at.y));
+        // A second right-click opens it again, never just closes it.
+        self.menu_dismissed = None;
+        self.email_menu = Some(menu);
+        self.toggle_menu(Menu::Email, window, cx);
+    }
+
+    /// The items of an email's menu (`open_email_menu`), as the menu shows them.
+    fn email_menu_items(&self, t: &Theme) -> Vec<(&'static str, SharedString, Hsla)> {
+        #[cfg(target_os = "linux")]
+        if let Some(menu) = &self.email_menu {
+            use crate::webview::wpe::EmailMenuItem;
+            return menu
+                .items
+                .iter()
+                .map(|item| match item {
+                    EmailMenuItem::OpenLink(_) => {
+                        ("external", t!("actions-menu-open-link"), t.text2)
+                    }
+                    EmailMenuItem::CopyLink(_) => ("link", t!("actions-menu-copy-link"), t.text2),
+                    EmailMenuItem::Copy => ("copy", t!("actions-menu-copy"), t.text2),
+                    EmailMenuItem::SelectAll => {
+                        ("file-text", t!("shortcuts-action-select-all"), t.text2)
+                    }
+                })
+                .collect();
+        }
+        let _ = t;
+        Vec::new()
     }
 
     /// Opens the right-click menu for a row of the list.
@@ -3177,6 +3229,7 @@ impl Nimbra {
             | Menu::From
             | Menu::Signature
             | Menu::Copy
+            | Menu::Email
             | Menu::Mailbox(_)
             | Menu::Hidden(_) => {
                 return None;

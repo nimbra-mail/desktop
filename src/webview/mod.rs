@@ -7,7 +7,8 @@
 //!   colours (on macOS in a WebKit world of its own), and on Windows and Linux a few lines
 //!   that hand scrolling to the app. (WebView2 runs no event listener of a script while
 //!   JavaScript is off, so on Windows it is on and the policy alone stops the mail's. On
-//!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run.)
+//!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run,
+//!   with WPE as with WebKitGTK.)
 //! - A Content-Security-Policy blocks everything remote: no scripts, frames, fonts, media,
 //!   form posts or `<base>` tricks. Remote images load only after the user asks.
 //! - It can never navigate. Clicked links are checked and handed to the system browser;
@@ -24,8 +25,9 @@
 //! navigations may leave (`leaves_app`, `navigation`), how tall the email is (`MEASURE`),
 //! what of it shows (`visible_part`) and where a followed link goes (`follow_link`). Each
 //! platform has one file with an `HtmlView` of the same methods and `SNAPSHOT_FORMAT`:
-//! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WebKitGTK) and `other.rs`
-//! (none: the app keeps its own reader). Every view must:
+//! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WPE WebKit drawn by the app,
+//! `wpe/`, or WebKitGTK, `webkitgtk.rs`) and `other.rs` (none: the app keeps its own reader).
+//! Every view must:
 //! - keep the rules above;
 //! - place the whole email in its column and show only the part inside it, short of what
 //!   the app draws over it from the left, around a hole for what it draws on top, with
@@ -370,10 +372,15 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 type Bounds = (f32, f32, f32, f32);
 
 /// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
-/// around it: on Linux it is an X window, moved at once, while the app's frame is shown
-/// later. Its picture then stands in while the conversation scrolls
-/// (`reading::emails_moving`).
-pub const MOVES_AHEAD_WHILE_SCROLLING: bool = cfg!(target_os = "linux");
+/// around it: on Linux with WebKitGTK it is an X window, moved at once, while the app's
+/// frame is shown later (WPE's is drawn in the app's frame). Its picture then stands in
+/// while the conversation scrolls (`reading::emails_moving`).
+pub fn moves_ahead_while_scrolling() -> bool {
+    #[cfg(target_os = "linux")]
+    return linux::moves_ahead_while_scrolling();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
 
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
 // Mac gets the stand-in.
@@ -391,6 +398,10 @@ pub use windows::{HtmlView, SNAPSHOT_FORMAT};
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
+#[cfg(target_os = "linux")]
+mod webkitgtk;
+#[cfg(target_os = "linux")]
+pub mod wpe;
 
 #[cfg(any(
     all(target_os = "macos", test),
