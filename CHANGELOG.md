@@ -4,9 +4,9 @@
 
 ### New
 - **Nimbra runs natively on Wayland.** On a Wayland desktop such as GNOME, KDE Plasma or Hyprland, Nimbra now draws its own Wayland windows instead of going through XWayland, so text stays sharp at every scale, including fractional ones such as 1.25 and 1.5. On X11 it works as before.
-- **Print an email from the system's print dialog on Linux.** Print now opens your desktop's own print dialog, with its printers, page setup and Print to File, attached to Nimbra's window.
 
 ### Changed
+- **Print an email from the system's print dialog on Linux.** Print now opens your desktop's own print dialog, with its printers, page setup and Print to File, attached to Nimbra's window.
 - **Emails and the composer are drawn by Nimbra itself on Linux.** Emails in their own formatting and the message you write now show through WPE WebKit, drawn inside Nimbra's window like the rest of the app, so they scroll, resize and follow the theme with it, with no separate window lagging behind. Emails still open in WebKit's sandbox; if your system can't run it (bubblewrap missing or blocked), Nimbra shows emails in its own reader and you write in the plain editor instead of opening mail without the sandbox.
 - **Moving Nimbra between screens of different scales is smooth.** Dragging the window from a 4K monitor at 1.5 to a regular one at 1 redraws it at the new scale as it crosses, with no blur, jump or gap at its edges.
 - **Linux packages carry their own WebKit.** The .deb, .rpm, tarball and AppImage now include WPE WebKit, so Nimbra no longer needs WebKitGTK or GTK from your system. The .deb is 68 MB (about 240 MB installed). It needs bubblewrap and xdg-dbus-proxy for the emails' sandbox, and Mesa's OpenGL drivers, which most desktops already have. The tarball's own updates replace Nimbra and its WebKit together.
