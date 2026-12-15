@@ -613,6 +613,8 @@ fn signing_out_shows_the_other_account() {
     nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
+    // Still said once the other account's list is in.
+    assert_eq!(notice(&nimbra, cx), Some(t!("accounts-signed-out-other")));
     assert_eq!(saved_accounts(), [ids[1].clone()]);
 }
 

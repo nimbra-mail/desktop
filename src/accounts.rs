@@ -1584,7 +1584,8 @@ impl Nimbra {
         // Another account is signed in: show that one.
         if let Some(next) = self.settings.accounts.first().map(|a| a.id.clone()) {
             self.switch_account(next, cx);
-            self.notice = Some(t!("accounts-signed-out-other"));
+            // Said until the user moves on: the other account's list arriving keeps it.
+            self.tell(t!("accounts-signed-out-other"));
             return;
         }
         // No switch_account/reset_account follows the last removal. Invalidate
