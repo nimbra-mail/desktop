@@ -278,7 +278,8 @@ mod platform {
     fn disable_app_nap() {
         // NSActivityUserInitiatedAllowingIdleSystemSleep: disables App Nap timer coalescing
         // without preventing the Mac from sleeping on idle.
-        const OPTIONS: u64 = 0x00FF_FFFF;
+        // (NSActivityUserInitiated, 0x00FF_FFFF | 1 << 20, without IdleSystemSleepDisabled, 1 << 20.)
+        const OPTIONS: u64 = 0x00EF_FFFF;
         // SAFETY: main thread; NSProcessInfo lives for the life of the process and the
         // returned activity token is retained for the life of the app.
         unsafe {

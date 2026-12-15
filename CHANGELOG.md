@@ -9,6 +9,7 @@
 ### Fixed
 - **Typing with an input method no longer closes Nimbra.** Pressing Backspace after a Chinese, Japanese or Korean input method shortened the text it was composing could crash a text field; the cursor now stays inside the text. Thanks, [zwsn](https://github.com/zwsn).
 - **Adding an account works from the keyboard.** Return and Space now choose a card and press the links, buttons and switches when adding an account, the arrow keys pick SSL/TLS or STARTTLS, and in Settings Tab goes through the page and on to the sidebar, as on every other page. A switch's knob also sits in its middle at every screen scale.
+- **New mail is noticed reliably in the background.** While Nimbra is hidden, after the computer wakes and when the network or VPN changes, mail checks carry on and push connections reconnect at once, for every account. Thanks, [zwsn](https://github.com/zwsn).
 
 ## [0.1.66] - 2026-12-15
 

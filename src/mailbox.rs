@@ -1521,6 +1521,7 @@ impl Nimbra {
             // of what is already unread; anything arriving after that is announced.
             let mut first = true;
             let mut failed = false;
+            let mut unready_since = None;
             loop {
                 let (ready, interval, cooling) = this
                     .update(cx, |this, _| {
@@ -1531,7 +1532,15 @@ impl Nimbra {
                         )
                     })
                     .unwrap_or((false, EVERY, None));
-                let wait = watch_wait(first, ready, failed, interval, cooling);
+                let waiting = if ready {
+                    unready_since = None;
+                    Duration::ZERO
+                } else {
+                    unready_since
+                        .get_or_insert_with(std::time::Instant::now)
+                        .elapsed()
+                };
+                let wait = watch_wait(first, ready, waiting, failed, interval, cooling);
                 // Until the next look, unless the server says sooner that something changed
                 // (IMAP IDLE / JMAP push). Providers that cannot say return at once: the rest
                 // is waited. Wall-clock time is checked beside Instant because Instant pauses
@@ -1611,6 +1620,7 @@ impl Nimbra {
                     .update(cx, |this, _| this.notifies_filed())
                     .unwrap_or(false);
                 client.watch_elsewhere(watch);
+                let asked = from.clone();
                 let check = {
                     let client = client.clone();
                     within(cx.background_executor(), async move {
@@ -1642,6 +1652,12 @@ impl Nimbra {
                         let notify_filed = this.notifies_filed();
                         // Account removed or signed out meanwhile: nothing to update.
                         if this.client_for(Some(&account)).is_none() {
+                            return (Vec::new(), Vec::new(), None, notify_filed);
+                        }
+                        // Checked meanwhile from the same place by the other accounts' loop
+                        // (around a switch): what came in was told there, and its place is
+                        // as far or further.
+                        if this.notify_feeds.get(&account) != asked.as_ref() {
                             return (Vec::new(), Vec::new(), None, notify_filed);
                         }
                         let store = this.store_of(&account);
@@ -1756,6 +1772,7 @@ impl Nimbra {
             // Take stock soon after launch so secondary accounts do not sit unmonitored for
             // a full check interval before establishing their baseline cursors.
             let mut first = true;
+            let launched = std::time::Instant::now();
             loop {
                 let wait = if first {
                     Duration::from_secs(3)
@@ -1789,7 +1806,9 @@ impl Nimbra {
                 }) else {
                     break; // the window is gone
                 };
-                if !others.is_empty() {
+                // Until they have connected, or a minute after launch: one account alone,
+                // or one that never connects, is not looked for every few seconds.
+                if !others.is_empty() || launched.elapsed() >= Duration::from_secs(60) {
                     first = false;
                 }
                 // Flush queued changes first, then check all secondary accounts concurrently
@@ -1821,6 +1840,7 @@ impl Nimbra {
                         break;
                     };
                     client.watch_elsewhere(notify_filed);
+                    let asked = from.clone();
                     let account = id.clone();
                     let connected = connected.clone();
                     let writes = writes.clone();
@@ -1888,10 +1908,10 @@ impl Nimbra {
                             ))
                         })
                         .await;
-                        (id, stamp, checked)
+                        (id, stamp, asked, checked)
                     });
                 }
-                for (id, stamp, checked) in futures::future::join_all(jobs).await {
+                for (id, stamp, asked, checked) in futures::future::join_all(jobs).await {
                     this.update(cx, |this, cx| {
                         this.feed_checked(&id, checked.as_ref().err(), cx)
                     })
@@ -1907,7 +1927,16 @@ impl Nimbra {
                         if this.client_for(Some(&id)).is_none() {
                             return;
                         }
-                        this.notify_feeds.insert(id.clone(), at);
+                        // Checked meanwhile from the same place by the shown account's loop
+                        // (around a switch): what came in was told there, so it is not told
+                        // twice, and the place it reached is not taken back.
+                        let told = this.notify_feeds.get(&id) != asked.as_ref();
+                        let (summaries, rows, extra) = if told {
+                            (Vec::new(), Default::default(), 0)
+                        } else {
+                            this.notify_feeds.insert(id.clone(), at);
+                            (summaries, rows, extra)
+                        };
                         // Not over a change made here since it was asked.
                         if this.tally.fresh(&id, stamp) {
                             this.account_unread.insert(id.clone(), unread);
@@ -4008,19 +4037,26 @@ fn wall_elapsed(monotonic: Duration, wall: Option<Duration>, fallback: Duration)
     monotonic.max(wall.unwrap_or(fallback))
 }
 
-/// How long `watch_for_mail` waits before its next look: 3 seconds whenever no connection
-/// is ready yet (including right after an account switch while the keychain connects), 15
-/// seconds after a failed first look, 0 on a ready first look, and otherwise `interval`,
-/// clamped up to any active cooldown.
+/// How long the shown account may take to connect (`waiting`) before `watch_wait` stops
+/// looking for it every few seconds: signed out, it is not.
+const CONNECTING: Duration = Duration::from_secs(60);
+
+/// How long `watch_for_mail` waits before its next look: 3 seconds while no connection is
+/// ready yet (at launch, or right after an account switch while the keychain connects) for
+/// up to `CONNECTING`, 15 seconds after a failed first look, 0 on a ready first look, and
+/// otherwise `interval`, clamped up to any active cooldown.
 fn watch_wait(
     first: bool,
     ready: bool,
+    waiting: Duration,
     failed: bool,
     interval: Duration,
     cooling: Option<Duration>,
 ) -> Duration {
-    let base = if !ready {
+    let base = if !ready && waiting < CONNECTING {
         Duration::from_secs(3)
+    } else if !ready {
+        interval
     } else if first && failed {
         Duration::from_secs(15)
     } else if first {
@@ -4878,26 +4914,42 @@ mod other_account_tests {
     #[test]
     fn watch_wait_retries_quickly_when_connecting_and_honours_cooldown() {
         let interval = Duration::from_secs(60);
+        let now = Duration::ZERO;
         assert_eq!(
-            watch_wait(true, false, false, interval, None),
+            watch_wait(true, false, now, false, interval, None),
             Duration::from_secs(3)
         );
         // After an account switch (`first == false`) while the new account connects:
         assert_eq!(
-            watch_wait(false, false, false, interval, None),
+            watch_wait(false, false, now, false, interval, None),
             Duration::from_secs(3)
         );
+        // Still not connected a minute on (signed out): the usual interval, not every 3 s.
         assert_eq!(
-            watch_wait(true, true, true, interval, None),
+            watch_wait(false, false, CONNECTING, false, interval, None),
+            interval
+        );
+        assert_eq!(
+            watch_wait(true, true, now, true, interval, None),
             Duration::from_secs(15)
         );
         assert_eq!(
-            watch_wait(true, true, false, interval, None),
+            watch_wait(true, true, now, false, interval, None),
             Duration::ZERO
         );
-        assert_eq!(watch_wait(false, true, false, interval, None), interval);
         assert_eq!(
-            watch_wait(false, true, false, interval, Some(Duration::from_secs(120))),
+            watch_wait(false, true, now, false, interval, None),
+            interval
+        );
+        assert_eq!(
+            watch_wait(
+                false,
+                true,
+                now,
+                false,
+                interval,
+                Some(Duration::from_secs(120))
+            ),
             Duration::from_secs(120)
         );
     }
