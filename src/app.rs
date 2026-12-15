@@ -4506,7 +4506,9 @@ impl Nimbra {
             )
             .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             .on_action(cx.listener(|this, _: &FocusSearch, _, cx| this.focus_search(cx)))
-            .on_action(cx.listener(|this, _: &ToggleFullCompose, _, cx| this.detach_compose(cx)))
+            .on_action(
+                cx.listener(|this, _: &ToggleFullCompose, _, cx| this.toggle_compose_window(cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleStar, _, cx| {
                 if this.aim(cx) {
                     this.toggle_star(cx)

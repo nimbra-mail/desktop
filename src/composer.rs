@@ -1183,7 +1183,7 @@ impl Nimbra {
                 }
             }
             EditorEvent::Save => self.save_draft(cx),
-            EditorEvent::ToggleFull => self.detach_compose(cx),
+            EditorEvent::ToggleFull => self.toggle_compose_window(cx),
             EditorEvent::Dropped(paths) => self.attach_files(paths, cx),
             // The page asks: it cannot read the clipboard itself.
             EditorEvent::PastePlain => {
@@ -1477,9 +1477,10 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendLaterMenu, window, cx| {
                     this.open_send_later(window, cx)
                 }))
-                .on_action(
-                    cx.listener(|this, _: &ToggleFullCompose, _, cx| this.detach_compose(cx)),
-                )
+                .on_action(cx.listener(|this, _: &ToggleFullCompose, window, cx| {
+                    let here = Some(window.window_handle());
+                    this.on_desk(here, cx, |this, cx| this.toggle_compose_window(cx))
+                }))
                 .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
                     if let Some(composer) = this.compose.as_mut()
                         && composer.suggest.take().is_some()
@@ -1615,15 +1616,34 @@ impl Nimbra {
                     n.on_serial(serial, cx, |n, cx| {
                         n.compose_host = Some(handle);
                         n.compose_detached = true;
+                        let home = n.compose_home;
                         n.move_desk(Some(handle));
                         if let Some(composer) = &n.compose {
                             n.pending_focus = Some(composer.to.read(cx).focus_handle(cx));
+                        }
+                        // The main window it left gives the keyboard back to its own view: its
+                        // focus was in the composer's fields, which live on (a closed draft
+                        // keeps them), so once this window closed its shortcuts matched
+                        // nothing until it lost the keyboard and took it again.
+                        if home.is_none() {
+                            n.on_desk(None, cx, |n, _| {
+                                n.pending_focus = Some(n.focus.clone());
+                            });
                         }
                     });
                     cx.notify();
                 });
             }
         });
+    }
+
+    /// The composer into a window of its own, or back from one (⌘⇧F, the editor's too).
+    pub(super) fn toggle_compose_window(&mut self, cx: &mut Context<Self>) {
+        if self.compose_detached {
+            self.attach_compose(cx);
+        } else {
+            self.detach_compose(cx);
+        }
     }
 
     /// Puts a composer in a window of its own back where it came from (the main window if
@@ -4481,7 +4501,11 @@ impl Nimbra {
                     icon_button(t, "detach")
                         .id("compose-detach")
                         .press(t)
-                        .tooltip(tip(t.dark, t!("compose-open-window"), ""))
+                        .tooltip(tip(
+                            t.dark,
+                            t!("compose-open-window"),
+                            crate::shortcuts::label("full-compose"),
+                        ))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -4516,7 +4540,11 @@ impl Nimbra {
                     icon_button(t, "attach")
                         .id("compose-attach")
                         .press(t)
-                        .tooltip(tip(t.dark, t!("compose-back-into-window"), ""))
+                        .tooltip(tip(
+                            t.dark,
+                            t!("compose-back-into-window"),
+                            crate::shortcuts::label("full-compose"),
+                        ))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {

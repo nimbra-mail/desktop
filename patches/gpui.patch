@@ -59,6 +59,9 @@ A window whose GPU was lost and could not be recovered tries again after 1 s, th
 long each time up to 30 s, instead of on every frame: each try blocks the main thread
 (`recover` waits 350 ms for the driver), so a window that kept failing took no input and
 never drew again.
+A key the input method (XIM) sends back is a key whatever its sent bit (0x80): one the app
+passed on with SendEvent (a key a web view got only for being under the pointer) was dropped,
+so nothing could be typed.
 
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
 while frames come one after another and two once the window is at rest, when it also trims
@@ -1916,6 +1919,22 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..83ce9f6a795c4523a56d86f035adf4fb
                  }
              }
  
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
+index 82b7c96312b3b0bdc95b42fd8acbd7b93acbfb06..e5ffb36cadde76289d06b9a553b4eb12a5f72e3d 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
+@@ -88,7 +88,10 @@ impl<C: Client<XEvent = xproto::KeyPressEvent>> ClientHandler<C> for XimHandler
+         _flag: xim::ForwardEventFlag,
+         xev: C::XEvent,
+     ) -> Result<(), ClientError> {
+-        match xev.response_type {
++        // Nimbra: a key sent by another client (`SendEvent`, as the app passes on a key a
++        // web view got without the keyboard) comes back with the sent bit (0x80) set in its
++        // type; it is a key all the same.
++        match xev.response_type & 0x7f {
+             x11rb::protocol::xproto::KEY_PRESS_EVENT => {
+                 self.last_callback_event = Some(XimCallbackEvent::XimXEvent(Event::KeyPress(xev)));
+             }
 diff --git a/third_party/gpui/gpui_platform_macos/src/platform.rs b/third_party/gpui/gpui_platform_macos/src/platform.rs
 index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c6197a3a11b3 100644
 --- a/third_party/gpui/gpui_platform_macos/src/platform.rs
