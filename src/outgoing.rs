@@ -507,8 +507,10 @@ impl Nimbra {
         let offline = error.is::<mail::Offline>();
         let failed = crate::outbox::failed(&error);
         // Offline, or the server had no room for it (`mail::Busy`): nothing left, and the
-        // engine keeps it to send again.
-        let waits = failed == crate::outbox::Failed::Offline;
+        // engine keeps it to send again. One the busy server had no room for waits only when
+        // it is kept on disk, as one that can't be kept would be lost on quitting; otherwise
+        // it comes back to the composer as before.
+        let waits = failed == crate::outbox::Failed::Offline && (offline || job.kept());
         let unsure = failed == crate::outbox::Failed::Unsure;
         let room = parked.is_some() && self.compose.is_none();
         let signed_out = self.shown_signed_out(&error);

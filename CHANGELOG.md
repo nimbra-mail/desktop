@@ -21,6 +21,7 @@
 - **New mail is noticed reliably in the background.** While Nimbra is hidden, after the computer wakes and when the network or VPN changes, mail checks carry on and push connections reconnect at once, for every account. Thanks, [zwsn](https://github.com/zwsn).
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
 - **Signing out of the account shown keeps saying so.** The notice that you were signed out stayed only until the other account's mail appeared. Thanks, [pincetgore](https://github.com/pincetgore).
+- **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.66] - 2026-12-15
 
