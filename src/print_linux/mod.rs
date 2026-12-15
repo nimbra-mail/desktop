@@ -87,6 +87,73 @@ pub fn print_page(
     }
 }
 
+/// `wpe_print.c`'s functions in the email views' WPE library, while the emails are WPE's
+/// (`webview::wpe::chosen`). Looked up once.
+pub fn wpe_fns() -> Option<&'static Fns> {
+    use crate::webview::wpe::symbol;
+    use render::Done;
+    use std::ffi::{c_char, c_int, c_void};
+    /// The function `$name` in the library, as `$kind` (its C signature, `wpe_print.c`).
+    macro_rules! found {
+        ($name:literal, $kind:ty) => {{
+            let found = symbol($name)?;
+            // SAFETY: the C function of that name has this signature (`wpe_print.c`).
+            unsafe { std::mem::transmute::<*mut c_void, $kind>(found) }
+        }};
+    }
+    static FNS: std::sync::OnceLock<Option<Fns>> = std::sync::OnceLock::new();
+    FNS.get_or_init(|| {
+        Some(Fns {
+            new: found!(
+                c"nimbra_print_new",
+                unsafe extern "C" fn(f64, c_int, c_int) -> *mut c_void
+            ),
+            resize: found!(
+                c"nimbra_print_resize",
+                unsafe extern "C" fn(*mut c_void, c_int, c_int, f64)
+            ),
+            load: found!(
+                c"nimbra_print_load",
+                unsafe extern "C" fn(*mut c_void, *const c_char, Done, *mut c_void)
+            ),
+            eval: found!(
+                c"nimbra_print_eval",
+                unsafe extern "C" fn(*mut c_void, *const c_char, Done, *mut c_void)
+            ),
+            snapshot: found!(
+                c"nimbra_print_snapshot",
+                unsafe extern "C" fn(*mut c_void, Done, *mut c_void)
+            ),
+            wait: found!(
+                c"nimbra_print_wait",
+                unsafe extern "C" fn(*mut c_void, c_int, Done, *mut c_void)
+            ),
+            free: found!(c"nimbra_print_free", unsafe extern "C" fn(*mut c_void)),
+        })
+    })
+    .as_ref()
+}
+
+/// Runs printing's WPE work on the email views' WebKit thread.
+fn on_wpe_thread(work: Box<dyn FnOnce() + Send>) -> bool {
+    crate::webview::wpe::run(work)
+}
+
+/// Prints the print page `page` titled `title` with WPE, over the window `parent`, and
+/// calls `done` with how it ended; false (and nothing done) when the emails are not WPE's.
+pub fn print_with_wpe(
+    page: String,
+    title: String,
+    parent: Option<WindowIdentifier>,
+    done: impl FnOnce(Outcome) + Send + 'static,
+) -> bool {
+    let Some(fns) = wpe_fns() else {
+        return false;
+    };
+    print_page(fns, on_wpe_thread, page, title, parent, done);
+    true
+}
+
 /// Prints the print page: the dialog, then the PDF on the paper it chose.
 pub async fn print(
     fns: &'static Fns,

@@ -46,8 +46,6 @@ mod place;
 mod popup;
 mod print;
 #[cfg(target_os = "linux")]
-// Called by the WPE email view (`webview::wpe`), which is built alongside it.
-#[allow(dead_code)]
 mod print_linux;
 mod quitting;
 mod quoted;

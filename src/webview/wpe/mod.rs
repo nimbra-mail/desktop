@@ -42,7 +42,6 @@ pub fn fns() -> Option<&'static Fns> {
 }
 
 /// Another function of the glue's library by name (printing's), while WPE is in use.
-#[allow(dead_code)] // Printing's (`src/print_linux/`), on its branch.
 pub fn symbol(name: &CStr) -> Option<*mut c_void> {
     chosen().then(|| loader::symbol(name)).flatten()
 }

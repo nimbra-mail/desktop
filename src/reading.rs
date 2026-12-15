@@ -1170,6 +1170,13 @@ impl Nimbra {
             .to_string(),
             images,
         };
+        // With WPE's emails (Linux), a PDF of the page goes to the desktop's print dialog
+        // (`print_linux`), with no web view of the app's.
+        #[cfg(target_os = "linux")]
+        if crate::webview::wpe::chosen() {
+            self.print_with_wpe(print::document(&page), subject.to_string(), cx);
+            return;
+        }
         self.print_pending = Some(print::document(&page));
         self.print_waiting = Some(job);
         cx.notify();
@@ -1186,6 +1193,43 @@ impl Nimbra {
                 }
             })
             .ok();
+        })
+        .detach();
+    }
+
+    /// Prints `page` (`print::document`) through WPE and the desktop's print dialog, over
+    /// the window in front, and shows a notice when it could not.
+    #[cfg(target_os = "linux")]
+    fn print_with_wpe(&mut self, page: String, title: String, cx: &mut Context<Self>) {
+        let (sent, outcome) = futures::channel::oneshot::channel();
+        // After this event, when the window that asked is free to be read.
+        cx.spawn(async move |this, cx| {
+            let started = cx.update(|cx| {
+                let parent = cx
+                    .active_window()
+                    .or_else(|| crate::main_window(cx).map(Into::into))
+                    .and_then(|handle| {
+                        handle
+                            .update(cx, |_, window, _| crate::print_linux::parent(window))
+                            .ok()
+                    })
+                    .flatten();
+                crate::print_linux::print_with_wpe(page, title, parent, move |outcome| {
+                    let _ = sent.send(outcome);
+                })
+            });
+            let notice = if started {
+                outcome.await.ok().and_then(|outcome| outcome.notice())
+            } else {
+                Some(t!("reading-print-failed"))
+            };
+            if let Some(notice) = notice {
+                this.update(cx, |this, cx| {
+                    this.notice = Some(notice);
+                    cx.notify();
+                })
+                .ok();
+            }
         })
         .detach();
     }
