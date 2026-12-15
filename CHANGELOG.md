@@ -4,11 +4,14 @@
 
 ### Changed
 - **Move a message into its own window and back from the keyboard.** ⌘⇧F (Ctrl+Shift+F on Windows and Linux) now also puts a message written in its own window back where it came from, from that window too, and the buttons for it show the shortcut.
+- **Progress bars take your Custom accent color.** With Colors set to Custom, progress bars such as Downloading mail and an update's download now fill with your accent as one solid color, as they do in Mono, instead of a gradient. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
 - **The Signature menu shows in a reply in its own window on Linux.** In a reply or new message popped out into a window of its own, its menus, such as Signature, opened as an empty box; they show their choices again.
 - **Typing works when you come back to Nimbra on Linux.** Switching back to Nimbra with the keyboard while the pointer rested over an email or the message you were writing, keys went nowhere until you clicked: they now go where you were typing, and shortcuts work.
 - **Shortcuts work after a message in its own window closes.** Closing or discarding a message moved into its own window left the main window's shortcuts doing nothing until you switched away and back.
+- **An assistant's message names everyone it goes to.** Before sending a message an AI assistant wrote, Nimbra asks about the people you haven't written to, but it missed an address after a semicolon in To, Cc or Bcc, though the message still went there. Every recipient is now named. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Folders Nimbra makes while it starts can be opened.** While Nimbra opened its connection for AI assistants at launch, a folder made at the same moment could come out with no access, so nothing could be saved in it. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.64] - 2026-12-15
 
