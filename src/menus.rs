@@ -2638,6 +2638,9 @@ impl Nimbra {
                     menu.pick(item, cx);
                 }
             }
+            // Only Linux draws emails itself and opens this menu.
+            #[cfg(not(target_os = "linux"))]
+            (Menu::Email, _) => {}
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
