@@ -103,31 +103,62 @@ pub struct WpeView {
     shared: Rc<Shared>,
 }
 
-/// What a right-click in an email offers: Nimbra shows it in its own menu (`menus.rs`).
+/// What a right-click in an email (or the message editor, `super::editor`) offers: Nimbra
+/// shows it in its own menu (`menus.rs`).
 pub struct EmailMenu {
     /// The window the email is in, and where in it the menu opens (window points).
     pub window: gpui::AnyWindowHandle,
     pub at: gpui::Point<Pixels>,
     pub items: Vec<EmailMenuItem>,
-    view: std::rc::Weak<Shared>,
+    /// Does what an item says, in the view it was opened in.
+    picked: Picked,
 }
+
+/// What picking an item of an `EmailMenu` does.
+type Picked = Box<dyn Fn(&EmailMenuItem, &mut App)>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EmailMenuItem {
     /// The link under the pointer, to the system's browser (or Nimbra's composer).
     OpenLink(String),
     CopyLink(String),
+    /// A spelling suggestion for the word clicked in the editor: its place among the
+    /// suggestions, and the word.
+    Guess(usize, String),
+    /// The editor's: what is selected, and the clipboard.
+    Cut,
     /// What is selected in the email.
     Copy,
+    Paste,
     SelectAll,
 }
 
 impl EmailMenu {
+    /// A menu for the view at `window`, `at`, whose items `picked` does.
+    pub(super) fn new(
+        window: gpui::AnyWindowHandle,
+        at: gpui::Point<Pixels>,
+        items: Vec<EmailMenuItem>,
+        picked: impl Fn(&EmailMenuItem, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            window,
+            at,
+            items,
+            picked: Box::new(picked),
+        }
+    }
+
     /// Does what `item` says, as the user picked it.
     pub fn pick(&self, item: &EmailMenuItem, cx: &mut App) {
-        let Some(view) = self.view.upgrade() else {
-            return;
-        };
+        (self.picked)(item, cx);
+    }
+}
+
+impl Shared {
+    /// Does what an item of its menu says.
+    fn pick(&self, item: &EmailMenuItem, cx: &mut App) {
+        let view = self;
         match item {
             EmailMenuItem::OpenLink(link) => {
                 // A link WebKit said is under the pointer: only one that may leave the app.
@@ -140,6 +171,8 @@ impl EmailMenu {
             }
             EmailMenuItem::Copy => view.editing("Copy"),
             EmailMenuItem::SelectAll => view.editing("SelectAll"),
+            // Only the editor's menu has these.
+            EmailMenuItem::Guess(..) | EmailMenuItem::Cut | EmailMenuItem::Paste => {}
         }
     }
 }
@@ -214,6 +247,7 @@ impl WpeView {
             };
             let sink = Box::into_raw(Box::new(Sink {
                 id,
+                editor: false,
                 loads: Cell::new(0),
                 size: Cell::new((0, 0)),
             }));
@@ -611,15 +645,15 @@ impl WpeView {
         });
         // Keys the app has no use for, while the email has the keyboard.
         let s = self.shared.clone();
-        window.on_key_event(move |event: &KeyDownEvent, phase, _, _| {
+        window.on_key_event(move |event: &KeyDownEvent, phase, window, _| {
             if phase == DispatchPhase::Bubble && s.keyboard.get() {
-                s.key(true, &event.keystroke);
+                s.key(true, &event.keystroke, window.modifiers().shift);
             }
         });
         let s = self.shared.clone();
-        window.on_key_event(move |event: &KeyUpEvent, phase, _, _| {
+        window.on_key_event(move |event: &KeyUpEvent, phase, window, _| {
             if phase == DispatchPhase::Bubble && s.keyboard.get() {
-                s.key(false, &event.keystroke);
+                s.key(false, &event.keystroke, window.modifiers().shift);
             }
         });
         // Ctrl+A in the email selects the email (`main::fixed_bindings`).
@@ -668,18 +702,15 @@ impl Shared {
         )
     }
 
-    fn key(&self, down: bool, keystroke: &gpui::Keystroke) {
-        let Some(fns) = fns() else {
+    /// A key, `shift` whether Shift is held (GPUI leaves it out of symbols' keystrokes).
+    fn key(&self, down: bool, keystroke: &gpui::Keystroke, shift: bool) {
+        let Some(key) = super::keys::wpe_key(keystroke, shift) else {
             return;
         };
-        let keyval = keyval(fns, keystroke);
-        if keyval == 0 {
-            return;
-        }
-        let mods = modifiers(&keystroke.modifiers, 0);
+        let mods = super::keys::modifiers(keystroke, shift);
         // SAFETY: a live view.
         self.send(move |fns, view| unsafe {
-            (fns.nimbra_wpe_view_key)(view, c_int::from(down), 0, keyval, mods)
+            (fns.nimbra_wpe_view_key)(view, c_int::from(down), key.keycode, key.keyval, mods)
         });
     }
 
@@ -731,14 +762,19 @@ impl Shared {
     }
 
     pub(super) fn menu(&self, link: Option<String>, flags: i32) -> EmailMenu {
-        EmailMenu {
-            window: self.window,
-            at: self.right_click.get(),
-            items: menu_items(link, flags),
-            view: VIEWS
-                .with(|views| views.borrow().get(&self.id).cloned())
-                .unwrap_or_default(),
-        }
+        let view = VIEWS
+            .with(|views| views.borrow().get(&self.id).cloned())
+            .unwrap_or_default();
+        EmailMenu::new(
+            self.window,
+            self.right_click.get(),
+            menu_items(link, flags),
+            move |item, cx| {
+                if let Some(view) = view.upgrade() {
+                    view.pick(item, cx);
+                }
+            },
+        )
     }
 }
 
@@ -803,43 +839,6 @@ fn modifiers(modifiers: &Modifiers, pressed: u32) -> u32 {
         bits |= 1 << 3;
     }
     bits
-}
-
-/// The key's keysym, as WPE takes it; 0 for none.
-fn keyval(fns: &super::Fns, keystroke: &gpui::Keystroke) -> u32 {
-    let named = match keystroke.key.as_str() {
-        "backspace" => 0xff08,
-        "tab" => 0xff09,
-        "enter" => 0xff0d,
-        "escape" => 0xff1b,
-        "delete" => 0xffff,
-        "home" => 0xff50,
-        "left" => 0xff51,
-        "up" => 0xff52,
-        "right" => 0xff53,
-        "down" => 0xff54,
-        "pageup" => 0xff55,
-        "pagedown" => 0xff56,
-        "end" => 0xff57,
-        "insert" => 0xff63,
-        "space" => 0x20,
-        _ => 0,
-    };
-    if named != 0 {
-        return named;
-    }
-    let held = keystroke.modifiers.control || keystroke.modifiers.platform;
-    let text = if held {
-        keystroke.key.as_str()
-    } else {
-        keystroke.key_char.as_deref().unwrap_or(&keystroke.key)
-    };
-    let mut chars = text.chars();
-    match (chars.next(), chars.next()) {
-        // SAFETY: a plain function of the glue's.
-        (Some(c), None) => unsafe { (fns.nimbra_wpe_unicode_to_keyval)(c as u32) },
-        _ => 0,
-    }
 }
 
 #[cfg(test)]

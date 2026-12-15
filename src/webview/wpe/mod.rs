@@ -10,6 +10,8 @@
 //! - WebKitGTK stays as a fallback, chosen with `NIMBRA_WEBVIEW=gtk` or when WPE does not
 //!   load (`chosen`). Only one of them is ever used in a process.
 
+mod editor;
+pub mod keys;
 mod loader;
 mod view;
 
@@ -24,6 +26,7 @@ use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::AppContext as _;
 use gtk::glib;
 
+pub use editor::WpeEditor;
 pub use loader::Fns;
 pub use view::{EmailMenu, EmailMenuItem, WpeView};
 
@@ -109,8 +112,19 @@ enum Event {
     Open(u64, String),
     /// A right-click in the page: the link under it, and the glue's flags.
     Menu(u64, Option<String>, i32),
-    /// Text the page copied.
+    /// Text the page copied, and before it its HTML, when it has one.
     Copied(String),
+    CopiedHtml(String),
+    /// A message from the editor's page.
+    Ipc(u64, String),
+    /// Where the editor's caret is (view points: x, y, width, height).
+    Caret(u64, [f32; 4]),
+    /// An editable field in the editor got (`true`) or lost the keyboard.
+    Editable(u64, bool),
+    /// WebKit ended the editor's composition itself.
+    ImReset(u64),
+    /// The spelling suggestions of a right-click in the editor, before its `Menu`.
+    Guesses(u64, Vec<String>),
 }
 
 static EVENTS: OnceLock<UnboundedSender<Event>> = OnceLock::new();
@@ -171,7 +185,14 @@ pub fn set_menu_handler(handler: impl Fn(EmailMenu, &mut gpui::App) + 'static) {
 fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
     let mut redraw: Vec<gpui::AnyWindowHandle> = Vec::new();
     let shared = |id: u64| VIEWS.with(|views| views.borrow().get(&id).and_then(Weak::upgrade));
+    // The HTML of the copy whose text comes next.
+    let mut copied_html = None;
     for event in batch {
+        // The editor's own.
+        let event = match editor::handle(event, &mut redraw, cx) {
+            Some(event) => event,
+            None => continue,
+        };
         match event {
             Event::Frame {
                 id,
@@ -227,7 +248,16 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                     });
                 }
             }
-            Event::Copied(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+            Event::CopiedHtml(html) => copied_html = Some(html),
+            Event::Copied(text) => cx.write_to_clipboard(match copied_html.take() {
+                Some(html) => gpui::ClipboardItem::new_html(text, html),
+                None => gpui::ClipboardItem::new_string(text),
+            }),
+            Event::Ipc(..)
+            | Event::Caret(..)
+            | Event::Editable(..)
+            | Event::ImReset(..)
+            | Event::Guesses(..) => {}
         }
     }
     for (window, image) in ORPHANS.with(|orphans| orphans.take()) {
@@ -243,6 +273,8 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
 /// A view's own, on WebKit's thread: its `ctx` in the glue.
 struct Sink {
     id: u64,
+    /// The message editor's (`editor`): no navigation at all but its own page's load.
+    editor: bool,
     /// Documents handed over that have not started loading (see `super::navigation`).
     loads: std::cell::Cell<u32>,
     /// The size of the last frame, in device pixels: a frame of another sends every tile.
@@ -258,6 +290,12 @@ static HOST: loader::Host = loader::Host {
     decide: on_decide,
     menu: on_menu,
     copied: on_copied,
+    ipc: on_ipc,
+    caret: on_caret,
+    editable: on_editable,
+    im_reset: on_im_reset,
+    copied_html: on_copied_html,
+    guesses: on_guesses,
 };
 
 /// How tall each piece of a frame is, in device pixels: only the pieces a frame changed are
@@ -399,6 +437,15 @@ extern "C" fn on_decide(
     } else {
         0
     };
+    // The editor never goes anywhere, and links in a message being written are not
+    // followed: only its own page loads.
+    if sink.editor {
+        if due == 0 {
+            return 0;
+        }
+        sink.loads.set(due - 1);
+        return 1;
+    }
     match super::navigation(&link, clicked != 0, due) {
         super::Navigation::Load => {
             sink.loads.set(sink.loads.get().saturating_sub(1));
@@ -422,5 +469,54 @@ extern "C" fn on_menu(ctx: *mut c_void, link: *const c_char, flags: c_int) {
 extern "C" fn on_copied(copied: *const c_char) {
     if let Some(copied) = text(copied) {
         tell(Event::Copied(copied));
+    }
+}
+
+extern "C" fn on_ipc(ctx: *mut c_void, message: *const c_char) {
+    // SAFETY: the glue's ctx.
+    if let (Some(sink), Some(message)) = (unsafe { sink(ctx) }, text(message))
+        && sink.editor
+    {
+        tell(Event::Ipc(sink.id, message));
+    }
+}
+
+extern "C" fn on_caret(ctx: *mut c_void, x: c_int, y: c_int, width: c_int, height: c_int) {
+    // SAFETY: the glue's ctx.
+    if let Some(sink) = unsafe { sink(ctx) } {
+        tell(Event::Caret(
+            sink.id,
+            [x as f32, y as f32, width as f32, height as f32],
+        ));
+    }
+}
+
+extern "C" fn on_editable(ctx: *mut c_void, editable: c_int) {
+    // SAFETY: the glue's ctx.
+    if let Some(sink) = unsafe { sink(ctx) } {
+        tell(Event::Editable(sink.id, editable != 0));
+    }
+}
+
+extern "C" fn on_im_reset(ctx: *mut c_void) {
+    // SAFETY: the glue's ctx.
+    if let Some(sink) = unsafe { sink(ctx) } {
+        tell(Event::ImReset(sink.id));
+    }
+}
+
+extern "C" fn on_copied_html(html: *const c_char) {
+    if let Some(html) = text(html) {
+        tell(Event::CopiedHtml(html));
+    }
+}
+
+extern "C" fn on_guesses(ctx: *mut c_void, words: *const c_char) {
+    // SAFETY: the glue's ctx.
+    if let (Some(sink), Some(words)) = (unsafe { sink(ctx) }, text(words)) {
+        tell(Event::Guesses(
+            sink.id,
+            words.lines().map(str::to_string).collect(),
+        ));
     }
 }

@@ -219,6 +219,24 @@ fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
     Some((byte(r), byte(g), byte(b), byte(a * 255.)))
 }
 
+/// A fresh random nonce for the page's script (`page`).
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn nonce() -> Option<String> {
+    let mut nonce = [0u8; 18];
+    getrandom::getrandom(&mut nonce).ok()?;
+    Some(nonce.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// A call of the page's `window.nimbra.<function>`, its arguments as JSON.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn script(function: &str, args: &[serde_json::Value]) -> String {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    format!(
+        "window.nimbra && window.nimbra.{function}({})",
+        args.join(",")
+    )
+}
+
 /// The editor page with a fresh nonce, the bundled fonts and its words in the language
 /// shown.
 fn page(nonce: &str) -> String {
@@ -269,7 +287,7 @@ pub use nimbra_core::composing::{
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod platform {
-    use super::{EditorEvent, UnboundedSender, page, parse};
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
     #[cfg(not(target_os = "linux"))]
     use wry::dpi::{LogicalPosition, LogicalSize};
     use wry::{DragDropEvent, NewWindowResponse, Rect, WebView, WebViewBuilder};
@@ -304,7 +322,7 @@ mod platform {
     #[cfg(not(target_os = "linux"))]
     struct Waker;
 
-    pub struct EditorView {
+    pub struct NativeEditor {
         /// Dropped in `drop`: on Linux, with X errors ignored.
         view: std::mem::ManuallyDrop<WebView>,
         /// GPUI's window and its scale (X11 pixels per point): the view is placed in pixels,
@@ -342,7 +360,7 @@ mod platform {
         aside: std::cell::Cell<bool>,
     }
 
-    impl Drop for EditorView {
+    impl Drop for NativeEditor {
         fn drop(&mut self) {
             let _wake = Waker;
             // Its window may have gone first (a message's own window closed), taking the
@@ -360,21 +378,12 @@ mod platform {
         }
     }
 
-    impl EditorView {
+    impl NativeEditor {
         /// Creates the (hidden) editor as a child of the app window. Events from the page
         /// arrive on `events`.
         pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
-            // WebKitGTK cannot run beside WPE WebKit in one process (`webview::wpe::chosen`):
-            // with the emails on WPE, messages are written in the plain editor until it moves
-            // to WPE too.
-            #[cfg(target_os = "linux")]
-            if crate::webview::wpe::chosen() {
-                return None;
-            }
             let _wake = Waker;
-            let mut nonce = [0u8; 18];
-            getrandom::getrandom(&mut nonce).ok()?;
-            let nonce: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+            let nonce = nonce()?;
             let drops = events.clone();
             // WebView2 starts the page as a data: URL, not about:blank: that first one only.
             #[cfg(target_os = "windows")]
@@ -496,11 +505,7 @@ mod platform {
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {
             let _wake = Waker;
-            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            let _ = self.view.evaluate_script(&format!(
-                "window.nimbra && window.nimbra.{function}({})",
-                args.join(",")
-            ));
+            let _ = self.view.evaluate_script(&script(function, args));
         }
 
         /// Shows composer `session`'s content and the quoted message's block (HTML) below it.
@@ -860,6 +865,19 @@ mod platform {
             #[cfg(not(target_os = "linux"))]
             let _ = aside;
         }
+
+        /// A native view draws itself: nothing for the app to draw (`EditorView::paint`).
+        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            None
+        }
+        pub fn paint(
+            &self,
+            _: Option<gpui::Hitbox>,
+            _: &gpui::FocusHandle,
+            _: &mut gpui::Window,
+            _: &mut gpui::App,
+        ) {
+        }
     }
 
     /// Cairo's picture as GPUI draws it: the same BGRA bytes (premultiplied, and opaque
@@ -900,9 +918,9 @@ mod platform {
     use super::{EditorEvent, UnboundedSender};
 
     /// No web view here; the composer keeps its plain-text editor.
-    pub struct EditorView;
+    pub struct NativeEditor;
 
-    impl EditorView {
+    impl NativeEditor {
         pub fn new(_: &gpui::Window, _: UnboundedSender<EditorEvent>) -> Option<Self> {
             None
         }
@@ -930,10 +948,267 @@ mod platform {
         pub fn shown_size(&self) -> (f32, f32) {
             (0., 0.)
         }
+        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            None
+        }
+        pub fn paint(
+            &self,
+            _: Option<gpui::Hitbox>,
+            _: &gpui::FocusHandle,
+            _: &mut gpui::Window,
+            _: &mut gpui::App,
+        ) {
+        }
     }
 }
 
-pub use platform::EditorView;
+#[cfg(not(target_os = "linux"))]
+pub use platform::NativeEditor as EditorView;
+
+/// Linux's editor: drawn by the app through WPE WebKit (`webview::wpe::WpeEditor`), or with
+/// `NIMBRA_WEBVIEW=gtk` (or without WPE) a WebKitGTK view inside the window. Only one of
+/// them is ever used in a process (`webview::wpe::chosen`).
+#[cfg(target_os = "linux")]
+pub enum EditorView {
+    // Boxed: the WebKitGTK editor is far larger than the drawn one's handle.
+    Native(Box<platform::NativeEditor>),
+    Drawn(drawn::DrawnEditor),
+}
+
+/// Calls the same method of whichever editor it is.
+#[cfg(target_os = "linux")]
+macro_rules! either {
+    ($self:ident, $editor:ident => $call:expr) => {
+        match $self {
+            EditorView::Native($editor) => $call,
+            EditorView::Drawn($editor) => $call,
+        }
+    };
+}
+
+#[cfg(target_os = "linux")]
+impl EditorView {
+    /// Creates the (hidden) editor for the app window. Events from the page arrive on
+    /// `events`.
+    pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+        if crate::webview::wpe::chosen() {
+            drawn::DrawnEditor::new(window, events).map(Self::Drawn)
+        } else {
+            platform::NativeEditor::new(window, events).map(|native| Self::Native(Box::new(native)))
+        }
+    }
+    pub fn load(&self, session: u64, html: &str, quoted: &str, focus: bool) {
+        either!(self, e => e.load(session, html, quoted, focus))
+    }
+    pub fn signature(&self, html: &str, name: &str, edited: bool) {
+        either!(self, e => e.signature(html, name, edited))
+    }
+    pub fn preview(&self, html: &str) {
+        either!(self, e => e.preview(html))
+    }
+    pub fn source(&self, session: u64, text: &str) {
+        either!(self, e => e.source(session, text))
+    }
+    pub fn placeholder(&self, text: &str) {
+        either!(self, e => e.placeholder(text))
+    }
+    pub fn insert_plain(&self, text: &str) {
+        either!(self, e => e.insert_plain(text))
+    }
+    pub fn exec(&self, command: &str) {
+        either!(self, e => e.exec(command))
+    }
+    pub fn tab_leaves(&self) {
+        either!(self, e => e.tab_leaves())
+    }
+    pub fn theme(&self, vars: serde_json::Value) {
+        either!(self, e => e.theme(vars))
+    }
+    pub fn focus(&self) {
+        either!(self, e => e.focus())
+    }
+    pub fn blur(&self) {
+        either!(self, e => e.blur())
+    }
+    pub fn set_scale(&self, scale: f32) {
+        either!(self, e => e.set_scale(scale))
+    }
+    pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+        either!(self, e => e.set_bounds(x, y, width, height))
+    }
+    pub fn set_notches(&self, notches: &[(f32, f32, f32, f32)]) {
+        either!(self, e => e.set_notches(notches))
+    }
+    pub fn set_visible(&self, visible: bool) {
+        either!(self, e => e.set_visible(visible))
+    }
+    pub fn set_opaque(&self, opaque: bool) {
+        either!(self, e => e.set_opaque(opaque))
+    }
+    pub fn picture(
+        &self,
+        answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>) + 'static,
+    ) {
+        either!(self, e => e.picture(answer))
+    }
+    pub fn shown_size(&self) -> (f32, f32) {
+        either!(self, e => e.shown_size())
+    }
+    pub fn set_aside(&self, aside: bool) {
+        either!(self, e => e.set_aside(aside))
+    }
+    /// Where the app takes the editor's mouse, when the app draws it: in the prepaint of
+    /// the element it is placed in (after `set_bounds`), for `paint`.
+    pub fn prepaint(&self, window: &mut gpui::Window) -> Option<gpui::Hitbox> {
+        either!(self, e => e.prepaint(window))
+    }
+    /// Draws the editor, when the app draws it, in the paint of the element it is placed
+    /// in, whose focus handle is `focus`: keys go to the page while it has the focus.
+    pub fn paint(
+        &self,
+        hitbox: Option<gpui::Hitbox>,
+        focus: &gpui::FocusHandle,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) {
+        either!(self, e => e.paint(hitbox, focus, window, cx))
+    }
+}
+
+/// The editor drawn by the app through WPE WebKit, on Linux: the same page, calls and
+/// events as the native one, and the same rules (the module's header).
+#[cfg(target_os = "linux")]
+mod drawn {
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
+    use crate::webview::wpe::WpeEditor;
+
+    pub struct DrawnEditor {
+        view: WpeEditor,
+    }
+
+    impl DrawnEditor {
+        pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+            let page = page(&nonce()?);
+            // Every message is checked before it is used (`parse`).
+            let view = WpeEditor::new(window, &page, move |body| {
+                if let Some(event) = parse(body) {
+                    let _ = events.unbounded_send(event);
+                }
+            })?;
+            Some(Self { view })
+        }
+
+        fn call(&self, function: &str, args: &[serde_json::Value]) {
+            self.view.evaluate(&script(function, args));
+        }
+
+        pub fn load(&self, session: u64, html: &str, quoted: &str, focus: bool) {
+            // The shortcuts in effect, which Settings may have changed since the last load.
+            self.call("keys", &[crate::shortcuts::editor_keys()]);
+            self.call(
+                "load",
+                &[session.into(), html.into(), quoted.into(), focus.into()],
+            );
+            if focus {
+                self.view.focus();
+            }
+        }
+
+        pub fn signature(&self, html: &str, name: &str, edited: bool) {
+            self.call("signature", &[html.into(), name.into(), edited.into()]);
+        }
+
+        pub fn preview(&self, html: &str) {
+            self.call("preview", &[html.into()]);
+        }
+
+        pub fn source(&self, session: u64, text: &str) {
+            self.call("source", &[session.into(), text.into()]);
+        }
+
+        pub fn placeholder(&self, text: &str) {
+            self.call("placeholder", &[text.into()]);
+        }
+
+        pub fn insert_plain(&self, text: &str) {
+            self.call("insertPlain", &[text.into()]);
+        }
+
+        pub fn exec(&self, command: &str) {
+            self.view.focus();
+            self.call("exec", &[command.into()]);
+        }
+
+        pub fn tab_leaves(&self) {
+            self.call("tabLeaves", &[true.into()]);
+        }
+
+        pub fn theme(&self, vars: serde_json::Value) {
+            // WebKit's own colour is the page's (`--bg`), where the page has not drawn.
+            if let Some((r, g, b, _)) = vars["--bg"].as_str().and_then(super::rgba) {
+                self.view.set_background((r, g, b));
+            }
+            self.call("theme", &[vars]);
+        }
+
+        pub fn focus(&self) {
+            self.view.focus();
+            self.call("focus", &[]);
+        }
+
+        pub fn blur(&self) {
+            self.view.blur();
+        }
+
+        pub fn set_scale(&self, scale: f32) {
+            self.view.set_scale(scale);
+        }
+
+        pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+            self.view.set_bounds(x, y, width, height);
+        }
+
+        /// The app draws its notices over the editor itself: nothing to cut out.
+        pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
+
+        pub fn set_visible(&self, visible: bool) {
+            self.view.set_visible(visible);
+        }
+
+        pub fn set_opaque(&self, opaque: bool) {
+            self.view.set_opaque(opaque);
+        }
+
+        /// No picture to stand in while the card moves: the app draws the editor in step
+        /// with it (`composer::lift_editor`).
+        pub fn picture(
+            &self,
+            answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>) + 'static,
+        ) {
+            answer(None);
+        }
+
+        pub fn shown_size(&self) -> (f32, f32) {
+            self.view.shown_size()
+        }
+
+        pub fn set_aside(&self, _: bool) {}
+
+        pub fn prepaint(&self, window: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            self.view.prepaint(window)
+        }
+
+        pub fn paint(
+            &self,
+            hitbox: Option<gpui::Hitbox>,
+            focus: &gpui::FocusHandle,
+            window: &mut gpui::Window,
+            cx: &mut gpui::App,
+        ) {
+            self.view.paint(hitbox, focus, window, cx);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

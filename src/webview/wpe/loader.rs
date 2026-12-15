@@ -43,6 +43,13 @@ pub struct Host {
     ) -> c_int,
     pub menu: extern "C" fn(ctx: *mut c_void, link: *const c_char, flags: c_int),
     pub copied: extern "C" fn(text: *const c_char),
+    // The message editor's (`super::editor`).
+    pub ipc: extern "C" fn(ctx: *mut c_void, message: *const c_char),
+    pub caret: extern "C" fn(ctx: *mut c_void, x: c_int, y: c_int, width: c_int, height: c_int),
+    pub editable: extern "C" fn(ctx: *mut c_void, editable: c_int),
+    pub im_reset: extern "C" fn(ctx: *mut c_void),
+    pub copied_html: extern "C" fn(html: *const c_char),
+    pub guesses: extern "C" fn(ctx: *mut c_void, words: *const c_char),
 }
 
 /// A view of the glue's (`NimbraWpeView`), only ever touched on WebKit's thread.
@@ -85,6 +92,7 @@ functions! {
     nimbra_wpe_init: fn(*const Host) -> c_int;
     nimbra_wpe_set_dark: fn(c_int);
     nimbra_wpe_set_clipboard_text: fn(*const c_char);
+    nimbra_wpe_set_clipboard_rich: fn(*const c_char, *const c_char, *const c_char, *const u8, usize);
     nimbra_wpe_unicode_to_keyval: fn(u32) -> c_uint;
     nimbra_wpe_view_new: fn(*mut c_void, c_int, c_int, c_double) -> View;
     nimbra_wpe_view_free: fn(View);
@@ -103,6 +111,11 @@ functions! {
     nimbra_wpe_view_focus: fn(View, c_int);
     nimbra_wpe_view_editing_command: fn(View, *const c_char);
     nimbra_wpe_view_terminate: fn(View);
+    nimbra_wpe_editor_new: fn(*mut c_void, c_int, c_int, c_double) -> View;
+    nimbra_wpe_view_menu_guess: fn(View, c_int);
+    nimbra_wpe_view_key_ending: fn(View, c_uint, c_uint, c_uint, *const c_char);
+    nimbra_wpe_im_preedit: fn(View, *const c_char, c_uint);
+    nimbra_wpe_im_commit: fn(View, *const c_char);
 }
 
 /// Any other function of the library by name (printing's, `src/print_linux/`), for code

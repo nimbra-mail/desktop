@@ -2711,7 +2711,13 @@ impl Nimbra {
                         ("external", t!("actions-menu-open-link"), t.text2)
                     }
                     EmailMenuItem::CopyLink(_) => ("link", t!("actions-menu-copy-link"), t.text2),
+                    // A spelling suggestion: the word itself.
+                    EmailMenuItem::Guess(_, word) => {
+                        ("done", SharedString::from(word.clone()), t.text)
+                    }
+                    EmailMenuItem::Cut => ("scissors", t!("menu-edit-cut"), t.text2),
                     EmailMenuItem::Copy => ("copy", t!("actions-menu-copy"), t.text2),
+                    EmailMenuItem::Paste => ("clipboard-paste", t!("menu-edit-paste"), t.text2),
                     EmailMenuItem::SelectAll => {
                         ("file-text", t!("shortcuts-action-select-all"), t.text2)
                     }
