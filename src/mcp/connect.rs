@@ -80,10 +80,22 @@ pub enum App {
     Cursor,
 }
 
+/// A folder of the user's that an assistant keeps its settings under (`HOME`, `USERPROFILE`,
+/// `APPDATA`). In tests, one of that name in the tests' folder: drawing Settings ›
+/// Assistants reads these files, and no test reads or writes the user's own.
+#[cfg(not(test))]
+fn user_folder(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from)
+}
+
+#[cfg(test)]
+fn user_folder(name: &str) -> Option<PathBuf> {
+    Some(crate::folders::sandbox().join("home").join(name))
+}
+
 impl App {
     pub fn settings_file(self) -> Option<PathBuf> {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-            .map(PathBuf::from)?;
+        let home = user_folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
         match self {
             App::ClaudeDesktop => {
                 #[cfg(target_os = "macos")]
@@ -91,8 +103,8 @@ impl App {
                     home.join("Library/Application Support/Claude/claude_desktop_config.json"),
                 );
                 #[cfg(target_os = "windows")]
-                return std::env::var_os("APPDATA")
-                    .map(|dir| PathBuf::from(dir).join("Claude/claude_desktop_config.json"));
+                return user_folder("APPDATA")
+                    .map(|dir| dir.join("Claude/claude_desktop_config.json"));
                 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
                 return Some(home.join(".config/Claude/claude_desktop_config.json"));
             }
@@ -198,6 +210,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("settings.json")
+    }
+
+    #[test]
+    fn in_tests_the_assistants_settings_are_in_the_tests_folder() {
+        for app in [App::ClaudeDesktop, App::Cursor] {
+            let file = app.settings_file().expect("a settings file");
+            assert!(file.starts_with(crate::folders::sandbox()), "{file:?}");
+        }
     }
 
     #[test]

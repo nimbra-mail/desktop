@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **AppImage managers can update Nimbra.** The AppImage now says where its updates are and which version it is, and every release publishes a .zsync file beside it, so AppImageUpdate, AppManager and similar tools can find new versions and download only what changed.
 - **Sign and encrypt mail with S/MIME.** Import your certificate (a .p12 or .pfx file) on an account's page in Settings, and new messages from it can be signed, encrypted, or both, with switches beside the paperclip and defaults for each account. Signed mail you get shows a seal by the sender, green when its certificate is trusted, with who signed it in its tooltip; mail encrypted for you opens as any other. Nimbra keeps the certificates of people who send you trusted signed mail, so you can encrypt to them. Nothing changes for an account without a certificate.
 - **A separate login for outgoing mail.** For mail sent through another service, an account's outgoing server can now sign in with its own username and password: turn on Use a different login for the outgoing server (SMTP), when adding the account or in Settings › Accounts › Change servers.
 - **More ways to format what you write.** Font, size, strikethrough, text and background colors, alignment, indents, and Undo and Redo in the composer's toolbar, each button with its shortcut in a tooltip, and a pop-up under a link to open, change or remove it. Thanks, [kwinchester531](https://github.com/kwinchester531).
@@ -20,6 +21,8 @@
 - **Adding an account works from the keyboard.** Return and Space now choose a card and press the links, buttons and switches when adding an account, the arrow keys pick SSL/TLS or STARTTLS, and in Settings Tab goes through the page and on to the sidebar, as on every other page. A switch's knob also sits in its middle at every screen scale.
 - **New mail is noticed reliably in the background.** While Nimbra is hidden, after the computer wakes and when the network or VPN changes, mail checks carry on and push connections reconnect at once, for every account. Thanks, [zwsn](https://github.com/zwsn).
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
+- **Signing out of the account shown keeps saying so.** The notice that you were signed out stayed only until the other account's mail appeared. Thanks, [pincetgore](https://github.com/pincetgore).
+- **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.66] - 2026-12-15
 

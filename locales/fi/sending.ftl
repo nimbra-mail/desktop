@@ -19,6 +19,7 @@ sending-not-sent-error = Ei lähetetty: { $error }
 # Offline
 sending-offline-queued = Olet offline-tilassa. Viesti lähetetään, kun yhteys palaa.
 sending-offline-not-kept = Olet offline-tilassa, eikä viestiä voi säilyttää tässä { -device }. Älä lopeta ennen kuin se on lähetetty.
+sending-busy-queued = Sähköpostipalvelin on kiireinen. Viesti lähetetään hetken päästä.
 sending-when-account-opens = ”{ $subject }” lähetetään, kun seuraavan kerran avaat sen tilin.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2112 of 2112 | 100% |
-| Deutsch (`de`) | 2112 of 2112 | 100% |
-| Français (`fr`) | 2112 of 2112 | 100% |
-| Español (`es`) | 2112 of 2112 | 100% |
-| Italiano (`it`) | 2112 of 2112 | 100% |
-| Português (Brasil) (`pt-BR`) | 2112 of 2112 | 100% |
-| Português (Portugal) (`pt-PT`) | 2112 of 2112 | 100% |
-| Shqip (`sq`) | 2112 of 2112 | 100% |
-| Nederlands (`nl`) | 2112 of 2112 | 100% |
-| Dansk (`da`) | 2112 of 2112 | 100% |
-| Svenska (`sv`) | 2112 of 2112 | 100% |
-| Norsk bokmål (`nb`) | 2112 of 2112 | 100% |
-| Polski (`pl`) | 2112 of 2112 | 100% |
-| Čeština (`cs`) | 2112 of 2112 | 100% |
-| Türkçe (`tr`) | 2112 of 2112 | 100% |
-| Русский (`ru`) | 2112 of 2112 | 100% |
-| Українська (`uk`) | 2112 of 2112 | 100% |
-| 日本語 (`ja`) | 2112 of 2112 | 100% |
-| 한국어 (`ko`) | 2112 of 2112 | 100% |
-| 简体中文 (`zh-Hans`) | 2112 of 2112 | 100% |
-| 繁體中文 (`zh-Hant`) | 2112 of 2112 | 100% |
-| Suomi (`fi`) | 2112 of 2112 | 100% |
-| Magyar (`hu`) | 2112 of 2112 | 100% |
-| Română (`ro`) | 2112 of 2112 | 100% |
-| Ελληνικά (`el`) | 2112 of 2112 | 100% |
+| English (`en-US`) | 2113 of 2113 | 100% |
+| Deutsch (`de`) | 2113 of 2113 | 100% |
+| Français (`fr`) | 2113 of 2113 | 100% |
+| Español (`es`) | 2113 of 2113 | 100% |
+| Italiano (`it`) | 2113 of 2113 | 100% |
+| Português (Brasil) (`pt-BR`) | 2113 of 2113 | 100% |
+| Português (Portugal) (`pt-PT`) | 2113 of 2113 | 100% |
+| Shqip (`sq`) | 2113 of 2113 | 100% |
+| Nederlands (`nl`) | 2113 of 2113 | 100% |
+| Dansk (`da`) | 2113 of 2113 | 100% |
+| Svenska (`sv`) | 2113 of 2113 | 100% |
+| Norsk bokmål (`nb`) | 2113 of 2113 | 100% |
+| Polski (`pl`) | 2113 of 2113 | 100% |
+| Čeština (`cs`) | 2113 of 2113 | 100% |
+| Türkçe (`tr`) | 2113 of 2113 | 100% |
+| Русский (`ru`) | 2113 of 2113 | 100% |
+| Українська (`uk`) | 2113 of 2113 | 100% |
+| 日本語 (`ja`) | 2113 of 2113 | 100% |
+| 한국어 (`ko`) | 2113 of 2113 | 100% |
+| 简体中文 (`zh-Hans`) | 2113 of 2113 | 100% |
+| 繁體中文 (`zh-Hant`) | 2113 of 2113 | 100% |
+| Suomi (`fi`) | 2113 of 2113 | 100% |
+| Magyar (`hu`) | 2113 of 2113 | 100% |
+| Română (`ro`) | 2113 of 2113 | 100% |
+| Ελληνικά (`el`) | 2113 of 2113 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
@@ -180,7 +180,8 @@ cargo test
 ```
 
 `scripts/coverage.sh` shows which lines the tests reach, file by file (`--html` for a page per file; needs
-`cargo install cargo-llvm-cov`).
+`cargo install cargo-llvm-cov`). CI runs the tests this way and puts the share of the app's code they reach on each
+run's page (`scripts/coverage-summary.py`).
 
 The IMAP and SMTP code, with its live tests against local Dovecot and Mailpit servers, is in
 [nimbra-core](https://github.com/nimbra-mail/core); run them there when you change it (its `docs/testing.md` has the

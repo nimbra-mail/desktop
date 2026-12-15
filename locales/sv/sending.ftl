@@ -19,6 +19,7 @@ sending-not-sent-error = Inte skickat: { $error }
 # Offline
 sending-offline-queued = Du är offline. Meddelandet skickas när anslutningen är tillbaka.
 sending-offline-not-kept = Du är offline, och meddelandet kan inte sparas på din { -device }. Avsluta inte förrän det har skickats.
+sending-busy-queued = E-postservern är upptagen. Meddelandet skickas om en stund.
 sending-when-account-opens = ”{ $subject }” skickas nästa gång du öppnar dess konto.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

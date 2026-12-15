@@ -770,6 +770,10 @@ fn split_path(
 }
 
 #[cfg(test)]
+#[path = "palette_tests.rs"]
+mod window_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{PaletteRow, PaletteRun, fuzzy, quick_key, split_path};
 

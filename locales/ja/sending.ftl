@@ -19,6 +19,7 @@ sending-not-sent-error = 送信されませんでした：{ $error }
 # Offline
 sending-offline-queued = オフラインです。接続が戻るとメッセージが送信されます。
 sending-offline-not-kept = オフラインで、メッセージをこの{ -device }に保存できません。送信されるまで終了しないでください。
+sending-busy-queued = メールサーバーが混み合っています。メッセージはまもなく送信されます。
 sending-when-account-opens = 「{ $subject }」は、次にそのアカウントを開いたときに送信されます。
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

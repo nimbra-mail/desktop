@@ -63,6 +63,8 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
 nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.79", features = ["test-support"] }
+# The engine's keychain, routed to memory in tests (`test_keychain.rs`).
+keyring = { version = "3", default-features = false }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 

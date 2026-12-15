@@ -19,6 +19,7 @@ sending-not-sent-error = Non envoyé : { $error }
 # Offline
 sending-offline-queued = Vous êtes hors ligne. Le message sera envoyé au retour de la connexion.
 sending-offline-not-kept = Vous êtes hors ligne et le message ne peut pas être conservé sur votre { -device }. Ne quittez pas Nimbra avant son envoi.
+sending-busy-queued = Le serveur de messagerie est occupé. Le message sera envoyé dans un instant.
 sending-when-account-opens = « { $subject } » sera envoyé à la prochaine ouverture de son compte.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

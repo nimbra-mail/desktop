@@ -1,14 +1,27 @@
-//! The app itself in GPUI's test app: `Nimbra` in a window of its own, on the sample mail,
-//! with its files in the tests' folders (`folders::sandbox`). Nothing reaches the network,
-//! the keychain or the user's own settings.
+//! The app itself in GPUI's test app: `Nimbra` in a window of its own, on the sample mail
+//! or signed in to a mail server in memory (`nimbra_core::testing::Fake`), with its files in
+//! the tests' folders and its secrets in the tests' keychain (`folders::sandbox`). Nothing
+//! reaches the network, the keychain or the user's own settings.
 
 use super::*;
+use nimbra_core::testing::Fake;
+use std::sync::{Mutex, MutexGuard};
+
+/// Held by a test while its app is open: the app's files are the run's (its settings, its
+/// stores), so one app at a time, each on folders as a new install has them.
+pub(super) type OneApp = MutexGuard<'static, ()>;
 
 /// The app's window, as `main` opens it, on the sample mail.
 pub(super) fn open(
     app: &mut gpui::TestAppContext,
-) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
-    crate::folders::sandbox();
+) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let one = one_app();
+    let (nimbra, cx) = window(app);
+    (one, nimbra, cx)
+}
+
+/// The app's window, as `main` opens it on what the tests' folders hold.
+fn window(app: &mut gpui::TestAppContext) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
     app.update(crate::apply_shortcuts);
     let (nimbra, cx) = app.add_window_view(|window, cx| {
         let nimbra = Nimbra::new(cx);
@@ -19,11 +32,144 @@ pub(super) fn open(
     (nimbra, cx)
 }
 
+/// The sign-ins saved for the tests' accounts: what reading an account's sign-in from the
+/// keychain answers in tests (`accounts::stored_connection`).
+static SIGN_INS: Mutex<Vec<(String, Arc<mail::Client>)>> = Mutex::new(Vec::new());
+
+fn sign_ins() -> MutexGuard<'static, Vec<(String, Arc<mail::Client>)>> {
+    SIGN_INS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// `account`'s saved sign-in, if a test saved one.
+pub(super) fn sign_in_of(account: &str) -> Option<Arc<mail::Client>> {
+    let sign_ins = sign_ins();
+    let (_, client) = sign_ins.iter().find(|(id, _)| id == account)?;
+    Some(client.clone())
+}
+
+/// An account of the settings, with `servers` for one with its own (IMAP), or none for
+/// Gmail.
+fn account(
+    id: &str,
+    email: &str,
+    servers: Option<crate::servers::Servers>,
+) -> crate::settings::AccountRef {
+    crate::settings::AccountRef {
+        nickname: String::new(),
+        color: None,
+        id: id.to_string(),
+        email: email.to_string(),
+        name: String::new(),
+        servers,
+        oauth: None,
+        aliases: Vec::new(),
+        jmap: None,
+        own: Default::default(),
+    }
+}
+
+/// The servers of an account that signs in with a password (IMAP and SMTP).
+fn imap_servers(email: &str) -> crate::servers::Servers {
+    use crate::servers::{Security, Server, Servers};
+    Servers {
+        username: email.to_string(),
+        imap: Server::new("imap.example.com", 993, Security::Tls),
+        smtp: Server::new("smtp.example.com", 465, Security::Tls),
+    }
+}
+
+/// The app launched with an account for each of `servers`, as an earlier run saved them:
+/// accounts of their own servers (IMAP), each with its sign-in saved, the first shown. Their
+/// ids, in that order.
+pub(super) fn launched_with<'a>(
+    app: &'a mut gpui::TestAppContext,
+    servers: &[Arc<Fake>],
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let one = one_app();
+    let mut settings = crate::settings::Settings::default();
+    let mut ids = Vec::new();
+    for fake in servers {
+        let id = mail::new_account_id().expect("an account id");
+        settings
+            .accounts
+            .push(account(&id, &fake.email, Some(imap_servers(&fake.email))));
+        sign_ins().push((id.clone(), fake.clone()));
+        ids.push(id);
+    }
+    settings.active = ids.first().cloned().unwrap_or_default();
+    crate::settings::save(&settings).expect("the tests' settings");
+    crate::settings::flush();
+    let (nimbra, cx) = window(app);
+    (one, ids, nimbra, cx)
+}
+
+/// Waits for the app open before (`OneApp`), then empties the tests' folders, once what
+/// it handed over to be written is on disk.
+fn one_app() -> OneApp {
+    static ONE: Mutex<()> = Mutex::new(());
+    let one = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = crate::folders::sandbox();
+    crate::settings::flush();
+    crate::store::flush(std::time::Instant::now() + Duration::from_secs(3));
+    for folder in ["data", "cache"] {
+        let folder = dir.join(folder);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("the tests' folders");
+    }
+    sign_ins().clear();
+    // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
+    crate::shortcuts::set_current(Default::default());
+    one
+}
+
+/// The app's window signed in to `fake`'s account, as it is at launch once the keychain
+/// answered with its sign-in (`connected`).
+pub(super) fn signed_in(
+    app: &mut gpui::TestAppContext,
+    fake: Arc<Fake>,
+) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let (one, nimbra, cx) = open(app);
+    nimbra.update(cx, |nimbra, cx| {
+        let id = mail::new_account_id().expect("an account id");
+        nimbra
+            .settings
+            .accounts
+            .push(account(&id, &fake.email, None));
+        nimbra.reset_account(id.clone(), cx);
+        let generation = nimbra.account_gen;
+        nimbra.connected(
+            generation,
+            &id,
+            Ok(Some(fake as Arc<mail::Client>)),
+            false,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    (one, nimbra, cx)
+}
+
 #[test]
 fn the_app_opens_on_the_sample_mail() {
     let mut app = gpui::TestAppContext::single();
-    let (nimbra, cx) = open(&mut app);
-    let (demo, rows) = nimbra.read_with(cx, |nimbra, _| (nimbra.is_demo(), nimbra.mails.len()));
+    let (_one, nimbra, cx) = open(&mut app);
+    let (demo, rows, accounts) = nimbra.read_with(cx, |nimbra, _| {
+        let accounts = nimbra.settings.accounts.len();
+        (nimbra.is_demo(), nimbra.mails.len(), accounts)
+    });
+    assert_eq!(
+        accounts, 0,
+        "a new install, whatever the app before it signed in to"
+    );
     assert!(demo, "no account in the tests' folders: the sample mail");
     assert!(rows > 0);
 }
@@ -31,7 +177,7 @@ fn the_app_opens_on_the_sample_mail() {
 #[test]
 fn j_and_k_move_through_the_list() {
     let mut app = gpui::TestAppContext::single();
-    let (nimbra, cx) = open(&mut app);
+    let (_one, nimbra, cx) = open(&mut app);
     // The first J opens the top thread; the next ones move.
     cx.simulate_keystrokes("j");
     let first = nimbra.read_with(cx, |nimbra, _| nimbra.selected);
@@ -45,7 +191,7 @@ fn j_and_k_move_through_the_list() {
 #[test]
 fn e_marks_the_open_thread_done() {
     let mut app = gpui::TestAppContext::single();
-    let (nimbra, cx) = open(&mut app);
+    let (_one, nimbra, cx) = open(&mut app);
     let before = nimbra.read_with(cx, |nimbra, _| nimbra.visible().len());
     // Nothing open yet: the first E opens the top thread, to be seen before it goes.
     cx.simulate_keystrokes("e");
@@ -66,7 +212,7 @@ fn e_marks_the_open_thread_done() {
 #[test]
 fn nothing_opens_until_asked() {
     let mut app = gpui::TestAppContext::single();
-    let (nimbra, cx) = open(&mut app);
+    let (_one, nimbra, cx) = open(&mut app);
     let (waits, top) = nimbra.read_with(cx, |nimbra, _| {
         (nimbra.reader_waits(), nimbra.visible().first().copied())
     });
@@ -86,8 +232,521 @@ fn nothing_opens_until_asked() {
 #[test]
 fn c_opens_the_composer() {
     let mut app = gpui::TestAppContext::single();
-    let (nimbra, cx) = open(&mut app);
+    let (_one, nimbra, cx) = open(&mut app);
     cx.simulate_keystrokes("c");
     cx.run_until_parked();
     assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_some()));
+}
+
+#[test]
+fn signed_in_the_inbox_lists_the_accounts_mail() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX", "UNREAD"], 2_000));
+    fake.add(Fake::thread("t2", &["INBOX"], 1_000));
+    fake.add(Fake::thread("t3", &["SENT"], 3_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    let (ready, ids) = nimbra.read_with(cx, |nimbra, _| {
+        let ids: Vec<String> = nimbra
+            .visible()
+            .into_iter()
+            .filter_map(|row| nimbra.mails[row].id.clone())
+            .collect();
+        (matches!(nimbra.status, Status::Ready), ids)
+    });
+    assert!(ready, "signed in, and the inbox listed");
+    assert_eq!(ids, ["t1", "t2"]);
+}
+
+/// A new message, written as a user does: `c`, the address, Tab past the "Cc Bcc" button
+/// to the subject, Tab to the text.
+pub(super) fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &str) {
+    cx.simulate_keystrokes("c");
+    cx.simulate_input(to);
+    cx.simulate_keystrokes("tab tab");
+    cx.simulate_input(subject);
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input(text);
+    cx.run_until_parked();
+}
+
+/// Lets `time` pass on the app's clock, and what it started run.
+pub(super) fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
+    cx.executor().advance_clock(time);
+    cx.run_until_parked();
+}
+
+/// How long a sent message can be taken back (Settings › Composing).
+pub(super) fn undo_time(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Duration {
+    nimbra.read_with(cx, |nimbra, _| {
+        crate::outbox::undo_delay(nimbra.settings.undo_send)
+    })
+}
+
+/// (to, subject, text) of each message the server took.
+pub(super) fn sent(fake: &Fake) -> Vec<(String, String, String)> {
+    fake.sent
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|mail| (mail.to.clone(), mail.subject.clone(), mail.body.clone()))
+        .collect()
+}
+
+fn mira() -> Vec<(String, String, String)> {
+    vec![(
+        "mira@example.com".into(),
+        "Lunch".into(),
+        "See you at noon".into(),
+    )]
+}
+
+#[test]
+fn a_message_sent_reaches_the_server_once_it_can_no_longer_be_taken_back() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+    assert!(sent(&fake).is_empty(), "it can still be taken back");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake), mira());
+}
+
+#[test]
+fn undo_brings_the_message_back_and_nothing_is_sent() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-z");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo * 2);
+    assert!(sent(&fake).is_empty());
+    let subject = nimbra.read_with(cx, |nimbra, cx| {
+        let composer = nimbra.compose.as_ref()?;
+        Some(composer.subject.read(cx).text())
+    });
+    assert_eq!(subject.as_deref(), Some("Lunch"));
+}
+
+#[test]
+fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let (offline, waiting) = nimbra.read_with(cx, |nimbra, _| (nimbra.offline, nimbra.queue.len()));
+    assert!(offline);
+    assert_eq!(waiting, 1, "it waits to be sent");
+    assert!(sent(&fake).is_empty());
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(sent(&fake), mira());
+    let (offline, waiting) = nimbra.read_with(cx, |nimbra, _| (nimbra.offline, nimbra.queue.len()));
+    assert!(!offline);
+    assert_eq!(waiting, 0);
+}
+
+#[test]
+fn a_message_the_busy_server_had_no_room_for_waits_and_goes_at_the_next_try() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    fake.busy.store(true, std::sync::atomic::Ordering::SeqCst);
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let now = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            (
+                nimbra.offline,
+                nimbra.queue.len(),
+                nimbra.compose.is_some(),
+                nimbra.notice.as_ref().map(|notice| notice.to_string()),
+            )
+        })
+    };
+    // Nothing left (`sending.rs` keeps it held): it waits, and the app is not offline.
+    let busy = Some(t!("sending-busy-queued").to_string());
+    assert_eq!(now(cx), (false, 1, false, busy));
+    assert!(sent(&fake).is_empty());
+    fake.busy.store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(sent(&fake), mira());
+    let gone = Some(t!("sending-sent").to_string());
+    assert_eq!(now(cx), (false, 0, false, gone));
+}
+
+#[test]
+fn a_draft_deleted_elsewhere_comes_back_to_be_sent_again_as_a_new_message() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    // Saved as a draft as it is written.
+    wait(cx, Duration::from_secs(5));
+    assert_eq!(fake.drafts.lock().unwrap().len(), 1, "saved as a draft");
+    fake.drafts.lock().unwrap().clear();
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert!(sent(&fake).is_empty());
+    let (error, draft) = nimbra.read_with(cx, |nimbra, _| {
+        let composer = nimbra.compose.as_ref();
+        (
+            composer.and_then(|c| c.error.clone()),
+            composer.and_then(|c| c.draft_id.clone()),
+        )
+    });
+    assert_eq!(error, Some(super::composer::draft_gone_on_send()));
+    assert_eq!(draft, None, "sent again, it goes as a new message");
+}
+
+#[test]
+fn a_message_sent_later_goes_at_the_first_check_once_it_is_due() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    // Due as soon as it is in the list (the schedule is read on the system's clock).
+    let now = chrono::Utc::now().timestamp_millis();
+    nimbra.update(cx, |nimbra, cx| nimbra.schedule_send(now, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+    wait(cx, Duration::from_secs(20));
+    assert_eq!(sent(&fake), mira());
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.scheduled.is_empty()));
+}
+
+/// An inbox of three threads, newest first: t1 read, t2 unread, t3 read; and a label,
+/// Work.
+fn inbox() -> Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], 3_000));
+    fake.add(Fake::thread("t2", &["INBOX", "UNREAD"], 2_000));
+    fake.add(Fake::thread("t3", &["INBOX"], 1_000));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    fake
+}
+
+/// The list's rows, as thread ids, with `*` after an unread one and `+` after a starred one.
+pub(super) fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |nimbra, _| {
+        nimbra
+            .visible()
+            .into_iter()
+            .map(|row| {
+                let mail = &nimbra.mails[row];
+                let mut id = mail.id.clone().unwrap_or_default();
+                if mail.unread {
+                    id.push('*');
+                }
+                if mail.starred {
+                    id.push('+');
+                }
+                id
+            })
+            .collect()
+    })
+}
+
+/// J with nothing open yet: the top thread opens, as it must before a key acts on it.
+pub(super) fn open_the_top(cx: &mut gpui::VisualTestContext) {
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+}
+
+/// What the server was asked to do to thread `id`.
+pub(super) fn asked_of(fake: &Fake, id: &str) -> Vec<String> {
+    fake.asked()
+        .into_iter()
+        .filter(|(thread, _)| thread == id)
+        .map(|(_, change)| change)
+        .collect()
+}
+
+#[test]
+fn moving_to_an_unread_thread_reads_it_here_and_on_the_server() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t2"), ["MarkRead"]);
+    assert!(!fake.labels_of("t2").contains(&"UNREAD".to_string()));
+}
+
+#[test]
+fn e_marks_the_thread_done_and_z_brings_it_back() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(
+        fake.labels_of("t1"),
+        Vec::<String>::new(),
+        "out of the inbox"
+    );
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Archive", "Unarchive"]);
+    assert_eq!(fake.labels_of("t1"), ["INBOX"]);
+}
+
+#[test]
+fn backspace_puts_the_thread_in_the_trash() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("backspace");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Trash"]);
+    assert_eq!(fake.labels_of("t1"), ["TRASH"]);
+}
+
+#[test]
+fn s_stars_the_thread_and_again_takes_the_star_off() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("s");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1+", "t2*", "t3"]);
+    cx.simulate_keystrokes("s");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Star", "Unstar"]);
+}
+
+#[test]
+fn u_marks_a_read_thread_unread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("u");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1*", "t2*", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["MarkUnread"]);
+}
+
+#[test]
+fn bang_reports_the_thread_as_spam() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("!");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Spam"]);
+    assert_eq!(fake.labels_of("t1"), ["SPAM"]);
+}
+
+#[test]
+fn v_moves_the_thread_to_a_label_typed_in_the_palette() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("v");
+    cx.simulate_input("Work");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(
+        asked_of(&fake, "t1"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    assert_eq!(fake.labels_of("t1"), ["Label_9"]);
+}
+
+#[test]
+fn h_snoozes_the_thread_until_the_time_picked() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+    // Its first time.
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    let snoozed: Vec<String> = nimbra.read_with(cx, |nimbra, _| {
+        nimbra.snoozed.iter().map(|s| s.thread_id.clone()).collect()
+    });
+    assert_eq!(snoozed, ["t1"]);
+    assert_eq!(
+        fake.labels_of("t1"),
+        Vec::<String>::new(),
+        "out of the inbox"
+    );
+}
+
+/// An account's server with one thread in its inbox, `id`.
+pub(super) fn server_with(email: &str, id: &str) -> Arc<Fake> {
+    let fake = Fake::new(email);
+    fake.add(Fake::thread(id, &["INBOX"], 1_000));
+    fake
+}
+
+/// The account shown, and its list's rows.
+fn shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (String, Vec<String>) {
+    let account = nimbra.read_with(cx, |nimbra, _| nimbra.account_id.clone());
+    (account, rows(nimbra, cx))
+}
+
+#[test]
+fn launched_with_two_accounts_the_one_shown_last_is_signed_in() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    let ready = nimbra.read_with(cx, |nimbra, _| matches!(nimbra.status, Status::Ready));
+    assert!(ready);
+    assert_eq!(shown(&nimbra, cx), (ids[0].clone(), vec!["w1".to_string()]));
+}
+
+#[test]
+fn choosing_the_other_account_in_the_sidebar_shows_its_mail_and_back() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    // What Return or a click on the account's row in the sidebar does.
+    let go = |id: &str, nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.go_to_row(SidebarRow::Account(id.to_string()), cx)
+        });
+        cx.run_until_parked();
+    };
+    go(&ids[1], &nimbra, cx);
+    assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
+    go(&ids[0], &nimbra, cx);
+    assert_eq!(shown(&nimbra, cx), (ids[0].clone(), vec!["w1".to_string()]));
+}
+
+/// The accounts saved on disk, by id.
+fn saved_accounts() -> Vec<String> {
+    crate::settings::flush();
+    crate::settings::load()
+        .accounts
+        .into_iter()
+        .map(|account| account.id)
+        .collect()
+}
+
+fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+    nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
+}
+
+#[test]
+fn signing_out_shows_the_other_account() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    // Settings › Accounts › Sign out, for the account shown.
+    nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
+    // Still said once the other account's list is in.
+    assert_eq!(notice(&nimbra, cx), Some(t!("accounts-signed-out-other")));
+    assert_eq!(saved_accounts(), [ids[1].clone()]);
+}
+
+#[test]
+fn signing_out_of_the_last_account_leaves_nothing_of_its_mail() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
+    cx.run_until_parked();
+    let signed_out = nimbra.read_with(cx, |nimbra, _| matches!(nimbra.status, Status::SignedOut));
+    assert!(signed_out);
+    assert!(rows(&nimbra, cx).is_empty());
+    assert_eq!(notice(&nimbra, cx), Some(t!("accounts-signed-out")));
+    assert!(saved_accounts().is_empty());
+}
+
+#[test]
+fn removing_another_account_keeps_the_one_shown() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    // Settings › Accounts › Remove, for the account not shown.
+    let home_id = ids[1].clone();
+    nimbra.update(cx, |nimbra, cx| nimbra.remove_account(home_id, cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (ids[0].clone(), vec!["w1".to_string()]));
+    assert_eq!(
+        notice(&nimbra, cx),
+        Some(t!("accounts-removed", email = "me@home.example"))
+    );
+    assert_eq!(saved_accounts(), [ids[0].clone()]);
+}
+
+#[test]
+fn an_account_whose_message_is_on_its_way_signs_out_once_it_is_sent() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home]);
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
+    cx.run_until_parked();
+    assert_eq!(notice(&nimbra, cx), Some(t!("accounts-still-sending")));
+    assert_eq!(saved_accounts(), ids);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&work), mira());
+    nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
+    cx.run_until_parked();
+    assert_eq!(saved_accounts(), [ids[1].clone()]);
 }
