@@ -245,7 +245,8 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
 #[cfg(target_os = "linux")]
 pub fn set_visible(window: &gpui::Window, visible: bool) {
     if visible {
-        window.activate_window();
+        // With the token of what brought it forward, if there is one (`activation`).
+        crate::activation::bring_forward(window);
     }
 }
 

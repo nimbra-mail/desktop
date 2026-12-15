@@ -6,6 +6,7 @@
 #[macro_use]
 mod i18n;
 mod about;
+mod activation;
 mod app;
 mod app_icon;
 #[cfg(target_os = "macos")]
@@ -245,12 +246,18 @@ pub(crate) fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
 
 /// Shows the main window again (Dock icon click while it is hidden).
 pub(crate) fn show_main_window(cx: &mut App) {
-    if tray::bring_back(cx) {
-        return;
-    }
+    let opened = tray::bring_back(cx);
     if let Some(handle) = MAIN_WINDOW.with(|main| main.get()) {
         handle
-            .update(cx, |_, window, _| blur::set_visible(window, true))
+            .update(cx, |_, window, _| {
+                if !opened {
+                    blur::set_visible(window, true);
+                } else if let Some(token) = activation::take() {
+                    // Opened again from the tray (Linux): in front with the token of what
+                    // brought it back, if there is one (`activation`).
+                    window.activate_window_with_token(token);
+                }
+            })
             .ok();
     }
 }

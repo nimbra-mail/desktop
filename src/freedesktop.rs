@@ -473,6 +473,16 @@ pub mod notifications {
                         continue;
                     };
                     match member.as_str() {
+                        // Sent just before the click it is for (the specification's 1.2):
+                        // what lets the window come forward on Wayland (`activation`).
+                        "ActivationToken" => {
+                            if let Ok((server, token)) =
+                                message.body().deserialize::<(u32, String)>()
+                                && ours(server)
+                            {
+                                crate::activation::offer(&token);
+                            }
+                        }
                         "ActionInvoked" => {
                             if let Ok((server, action)) =
                                 message.body().deserialize::<(u32, String)>()
@@ -509,6 +519,12 @@ pub mod notifications {
             thread: about.1,
             action,
         });
+    }
+
+    /// Whether the server's notification `server` is one of Nimbra's.
+    fn ours(server: u32) -> bool {
+        let shown = shown().lock().unwrap_or_else(PoisonError::into_inner);
+        shown.by_server.contains_key(&server)
     }
 
     fn forget(server: u32) {

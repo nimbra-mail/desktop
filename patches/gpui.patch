@@ -63,6 +63,13 @@ A key the input method (XIM) sends back is a key whatever its sent bit (0x80): o
 passed on with SendEvent (a key a web view got only for being under the pointer) was dropped,
 so nothing could be typed.
 
+gpui and gpui_platform_linux (Wayland): Window::activate_window_with_token brings a window
+forward with an xdg-activation token the app was given for what the person acted on (a second
+launch's XDG_ACTIVATION_TOKEN, a notification's ActivationToken, a tray's
+ProvideXdgActivationToken). activate_window can only ask for a token itself, with no recent
+input of its own when the app is in the background, and most compositors then only mark the
+window as wanting attention. PlatformWindow::activate_with_token is activate elsewhere.
+
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
 while frames come one after another and two once the window is at rest, when it also trims
 its pool of instance buffers (at most two pooled, back to the default size).
@@ -144,7 +151,7 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
          keystrokes: &'a str,
          action: Box<dyn Action>,
 diff --git a/third_party/gpui/gpui/src/platform.rs b/third_party/gpui/gpui/src/platform.rs
-index 5607135c957c8cdea4416833bf61834366b82fdf..e62ef19e266520e72d77decad052dcf2c9534e37 100644
+index 5607135c957c8cdea4416833bf61834366b82fdf..569980e15db4e5bd0483c769b9b65159a0db2d9a 100644
 --- a/third_party/gpui/gpui/src/platform.rs
 +++ b/third_party/gpui/gpui/src/platform.rs
 @@ -314,6 +314,30 @@ pub enum WindowingRequest {
@@ -186,6 +193,19 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..e62ef19e266520e72d77decad052dcf2
      }
  
      /// Returns the session's desktop environment, if `XDG_CURRENT_DESKTOP` names one.
+@@ -1334,6 +1359,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+         answers: &[PromptButton],
+     ) -> Option<oneshot::Receiver<usize>>;
+     fn activate(&self);
++    /// Brings the window forward with an activation token from what the user acted on (a
++    /// launch, a notification, a tray icon): xdg-activation's on Wayland, where a window
++    /// asking for itself may only be marked as wanting attention. As `activate` elsewhere.
++    fn activate_with_token(&self, _token: String) {
++        self.activate();
++    }
+     /// Requests that the operating system draw attention to this window.
+     fn request_attention(&self) {}
+     fn is_active(&self) -> bool;
 diff --git a/third_party/gpui/gpui/src/platform/app_menu.rs b/third_party/gpui/gpui/src/platform/app_menu.rs
 index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a70bf21bf1 100644
 --- a/third_party/gpui/gpui/src/platform/app_menu.rs
@@ -237,7 +257,7 @@ index b995508cc3f554e82bf3990708e248671b5c90aa..2e4c8438b5c8a712cb028a761fcb8dcb
                  || component.eq_ignore_ascii_case("super")
                  || component.eq_ignore_ascii_case("win");
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..99b7b39fe24ce89302a0dbc0cb4ed2cadaa5a0ce 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642d770d25a 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
 @@ -3454,17 +3454,24 @@ impl Window {
@@ -268,6 +288,20 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..99b7b39fe24ce89302a0dbc0cb4ed2ca
  
          self.bounds_observers
              .clone()
+@@ -7661,6 +7668,13 @@ impl Window {
+         self.platform_window.activate();
+     }
+ 
++    /// Focus the window and bring it to the foreground with an activation token the system
++    /// gave for what the user acted on (`XDG_ACTIVATION_TOKEN` at a launch, a notification's
++    /// `ActivationToken`). As [`Window::activate_window`] where tokens mean nothing.
++    pub fn activate_window_with_token(&self, token: String) {
++        self.platform_window.activate_with_token(token);
++    }
++
+     /// Requests that the operating system draw attention to this window.
+     pub fn request_attention(&self) {
+         self.platform_window.request_attention();
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f1387ef6c473 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
@@ -421,6 +455,25 @@ index 58286d27e63ce8c3de2c679a4a2631d0fc942797..2e99e51f3567d68c18b4dfffbe0fef4d
      "xkbcommon/x11",
      "xim",
      "open",
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
+index d3df641e19c1717b94cf0fd83d1de8899c7b6546..a83f803caa6e06a869c5effdf6ef8ea5e56c35d5 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
+@@ -1930,6 +1930,14 @@ impl PlatformWindow for WaylandWindow {
+         }
+     }
+ 
++    fn activate_with_token(&self, token: String) {
++        let state = self.borrow();
++        let Some(activation) = state.globals.activation.clone() else {
++            return;
++        };
++        activation.activate(token, &state.surface);
++    }
++
+     fn request_attention(&self) {}
+ 
+     fn is_active(&self) -> bool {
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
 index f9b97273309b4a344a1312cc22bc3c47bc227783..c4e6c4fc8ea3d1112a52467bd2122359f540f4be 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
