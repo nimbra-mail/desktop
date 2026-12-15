@@ -4368,6 +4368,7 @@ name = "nimbra"
 version = "0.1.64"
 dependencies = [
  "anyhow",
+ "ashpd 0.13.13",
  "base64 0.22.1",
  "block",
  "block2 0.6.2",
@@ -4376,6 +4377,7 @@ dependencies = [
  "core-foundation 0.10.0",
  "ed25519-dalek",
  "ego-tree",
+ "flate2",
  "fluent-bundle",
  "fluent-syntax",
  "futures",
