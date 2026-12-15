@@ -279,9 +279,20 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// No split, with no row lit and none picked: no thread is aimed at.
+    /// No thread is aimed at, and none is picked: with no split, no row is lit; beside the
+    /// reader, none has been opened since the mailbox showed (`reader_idle`).
     pub(super) fn aimless(&self) -> bool {
-        self.list_fills() && !self.list_cursor && self.picked.is_empty()
+        self.picked.is_empty()
+            && if self.list_fills() {
+                !self.list_cursor
+            } else {
+                self.reader_idle
+            }
+    }
+
+    /// Beside the list, the reader shows its idle pane: no thread is open in it.
+    pub(super) fn reader_waits(&self) -> bool {
+        !self.list_fills() && self.aimless()
     }
 
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
@@ -292,6 +303,13 @@ impl Nimbra {
         }
         self.list_cursor = true;
         self.reveal_row.set(true);
+        // Beside the reader, the top thread opens, so what a key acts on is seen first.
+        if !self.list_fills()
+            && let Some(top) = self.visible().first().copied()
+        {
+            self.selected = top;
+            self.open_selected(cx);
+        }
         cx.notify();
         false
     }

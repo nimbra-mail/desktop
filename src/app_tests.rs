@@ -32,6 +32,8 @@ fn the_app_opens_on_the_sample_mail() {
 fn j_and_k_move_through_the_list() {
     let mut app = gpui::TestAppContext::single();
     let (nimbra, cx) = open(&mut app);
+    // The first J opens the top thread; the next ones move.
+    cx.simulate_keystrokes("j");
     let first = nimbra.read_with(cx, |nimbra, _| nimbra.selected);
     cx.simulate_keystrokes("j");
     let next = nimbra.read_with(cx, |nimbra, _| nimbra.selected);
@@ -45,12 +47,40 @@ fn e_marks_the_open_thread_done() {
     let mut app = gpui::TestAppContext::single();
     let (nimbra, cx) = open(&mut app);
     let before = nimbra.read_with(cx, |nimbra, _| nimbra.visible().len());
+    // Nothing open yet: the first E opens the top thread, to be seen before it goes.
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(
+        nimbra.read_with(cx, |nimbra, _| nimbra.visible().len()),
+        before
+    );
+    assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
     cx.simulate_keystrokes("e");
     cx.run_until_parked();
     assert_eq!(
         nimbra.read_with(cx, |nimbra, _| nimbra.visible().len()),
         before - 1
     );
+}
+
+#[test]
+fn nothing_opens_until_asked() {
+    let mut app = gpui::TestAppContext::single();
+    let (nimbra, cx) = open(&mut app);
+    let (waits, top) = nimbra.read_with(cx, |nimbra, _| {
+        (nimbra.reader_waits(), nimbra.visible().first().copied())
+    });
+    assert!(waits, "the reader waits until a thread is opened");
+    // J opens the top thread, not the one after it.
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    let (waits, open) = nimbra.read_with(cx, |nimbra, _| (nimbra.reader_waits(), nimbra.selected));
+    assert!(!waits);
+    assert_eq!(Some(open), top);
+    // Esc closes it again.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
 }
 
 #[test]

@@ -973,7 +973,11 @@ impl Nimbra {
                 view.show_page(&doc);
             }
         }
-        let Some(mail) = self.mails.get(self.selected).filter(|_| self.original_on()) else {
+        let Some(mail) = self
+            .mails
+            .get(self.selected)
+            .filter(|_| self.original_on() && !self.reader_waits())
+        else {
             self.mail_views.clear();
             return;
         };
@@ -3187,6 +3191,9 @@ impl Nimbra {
     /// (the latest, in its own formatting) not drawn yet. The line under the reader's
     /// toolbar shows while it is.
     pub(super) fn reader_loading(&self) -> bool {
+        if self.reader_waits() {
+            return false;
+        }
         let Some(m) = self.mails.get(self.selected) else {
             return false;
         };

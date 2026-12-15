@@ -12,6 +12,7 @@
 - **Setting up notifications on a Mac is guided.** If macOS has said no to Nimbra's notifications or banners are off, Settings › Notifications says so, opens System Settings at Nimbra's page and checks again when you come back. **Send test** sends a banner that uses none of your mail, and if you don't see it, Nimbra points you to Focus and the banner style. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Changed
+- **Nothing opens until you choose it.** When Nimbra or a mailbox opens, the reading pane shows the mailbox's name, how many conversations are unread and the keys to start, instead of opening the newest email. Nothing of that email is fetched or shown until you open it, so its images can't tell the sender you read it. J, K, Return or an action key such as E opens the top conversation first, and Esc closes the open one. Inbox Zero shows as before.
 - **Signatures keep their fonts and colors.** The signature editor in Settings has the composer's formatting toolbar, and a signature keeps the fonts, sizes, colors and alignment you give it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
