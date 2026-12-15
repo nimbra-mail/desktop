@@ -23,6 +23,7 @@
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
 - **Signing out of the account shown keeps saying so.** The notice that you were signed out stayed only until the other account's mail appeared. Thanks, [pincetgore](https://github.com/pincetgore).
 - **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Proton Mail Bridge accounts load every folder.** Folders and labels other than the inbox no longer fail with "no such mailbox", one folder the server refuses no longer stops mail from being checked, and messages with an attached email or an attachment without a name are read whole, with their attachments counted.
 - **A draft sent or discarded somewhere else leaves Drafts.** Opening it said "That draft is still saving" every time; now Nimbra checks with the server and the draft goes away.
 
 ## [0.1.66] - 2026-12-15
