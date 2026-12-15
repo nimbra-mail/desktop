@@ -28,11 +28,27 @@ pub use loader::Fns;
 pub use view::{EmailMenu, EmailMenuItem, WpeView};
 
 /// Whether the app's web views are WPE's: unless `NIMBRA_WEBVIEW=gtk` asks for WebKitGTK, or
-/// WPE does not load. Decided once, at the first ask.
+/// WPE does not load. Decided once, at the first ask, after the app has learned which
+/// display server its windows are on (`session::note`): WebKitGTK's views are X11 windows
+/// inside the app's, so with the app's windows on Wayland (where GTK is not started) the ask
+/// for them is set aside, and the emails are WPE's, or Nimbra's own reader without WPE.
 pub fn chosen() -> bool {
     static CHOSEN: OnceLock<bool> = OnceLock::new();
     *CHOSEN.get_or_init(|| {
-        std::env::var("NIMBRA_WEBVIEW").as_deref() != Ok("gtk") && loader::get().is_some()
+        let gtk = std::env::var("NIMBRA_WEBVIEW").as_deref() == Ok("gtk");
+        if gtk && crate::session::wayland() {
+            eprintln!(
+                "nimbra: NIMBRA_WEBVIEW=gtk needs X11 (WebKitGTK can't go into a Wayland \
+                 window; NIMBRA_X11=1 runs the app there): the emails are WPE's"
+            );
+        } else if gtk {
+            return false;
+        }
+        let loaded = loader::get().is_some();
+        if !loaded && crate::session::wayland() {
+            eprintln!("nimbra: no WPE web views on Wayland: the emails are in Nimbra's own reader");
+        }
+        loaded
     })
 }
 
