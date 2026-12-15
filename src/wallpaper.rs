@@ -163,7 +163,7 @@ mod mac {
         if name.is_null() {
             return;
         }
-        let block = block::ConcreteBlock::new(move |_note: *mut Object| act()).copy();
+        let block = block2::RcBlock::new(move |_note: *mut objc2::runtime::AnyObject| act());
         // SAFETY: as `observe`.
         unsafe {
             let center: *mut Object = msg_send![class!(NSNotificationCenter), defaultCenter];
@@ -188,7 +188,7 @@ mod mac {
             if wall.following.is_some() {
                 return;
             }
-            let block = block::ConcreteBlock::new(|_timer: *mut Object| tick()).copy();
+            let block = block2::RcBlock::new(|_timer: *mut objc2::runtime::AnyObject| tick());
             // SAFETY: main thread; the timer copies the block, the run loop keeps the timer
             // until it is invalidated (`tick`), and it is retained here until then.
             unsafe {
@@ -310,7 +310,7 @@ mod mac {
         if name.is_null() {
             return;
         }
-        let block = block::ConcreteBlock::new(|_note: *mut Object| refresh()).copy();
+        let block = block2::RcBlock::new(|_note: *mut objc2::runtime::AnyObject| refresh());
         // SAFETY: the block runs on the main queue; the center copies it, and the
         // observer it returns is kept for the life of the app, as the window is.
         unsafe {

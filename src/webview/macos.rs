@@ -307,11 +307,12 @@ impl HtmlView {
         use wry::WebViewExtMacOS as _;
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut Object;
-        let handler = block::ConcreteBlock::new(move |image: *mut Object, _: *mut Object| {
-            // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
-            answer(unsafe { tiff_of(image) });
-        })
-        .copy();
+        let handler = block2::RcBlock::new(
+            move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
+                // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
+                answer(unsafe { tiff_of(image.cast()) });
+            },
+        );
         let none: *mut Object = std::ptr::null_mut();
         // SAFETY: main thread, a live WKWebView; the block is copied to the heap and
         // WebKit keeps it until it has called it.
@@ -345,11 +346,12 @@ impl HtmlView {
         use wry::WebViewExtMacOS as _;
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut Object;
-        let handler = block::ConcreteBlock::new(move |image: *mut Object, _: *mut Object| {
-            // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
-            answer(unsafe { tiff_of(image) });
-        })
-        .copy();
+        let handler = block2::RcBlock::new(
+            move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
+                // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
+                answer(unsafe { tiff_of(image.cast()) });
+            },
+        );
         // SAFETY: main thread, a live WKWebView; the configuration is released once WebKit
         // has it, and the block is copied to the heap and kept until it is called.
         unsafe {

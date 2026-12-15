@@ -311,15 +311,14 @@ mod platform {
     }
 
     fn observe(name: *mut Object, options: bool) {
-        let block = block::ConcreteBlock::new(move |_note: *mut Object| {
+        let block = block2::RcBlock::new(move |_note: *mut objc2::runtime::AnyObject| {
             if options {
                 super::read_display_options();
                 post(Event::DisplayOptions);
             } else {
                 post(Event::Woke);
             }
-        })
-        .copy();
+        });
         // SAFETY: main thread, and the block runs on the main queue (it reads AppKit). The
         // center copies the block; the observer it returns is retained here and kept for
         // the life of the app, as the observation is.
@@ -403,7 +402,7 @@ mod platform {
         const UNSET: u8 = u8::MAX;
         const ONLINE_BIT: u8 = 1 << 7;
         let last = AtomicU8::new(UNSET);
-        let handler = block::ConcreteBlock::new(move |path: *mut c_void| {
+        let handler = block2::RcBlock::new(move |path: *mut c_void| {
             // SAFETY: Network passes a live path for the duration of the call.
             let state = if !path.is_null()
                 && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_SATISFIED
@@ -422,8 +421,7 @@ mod platform {
             if prev != UNSET && (state & ONLINE_BIT != 0) && state != prev {
                 post(Event::Online);
             }
-        })
-        .copy();
+        });
         // SAFETY: the monitor and its queue live as long as the app and are never released;
         // Network copies the handler block. The label is a static C string.
         unsafe {
@@ -637,7 +635,8 @@ mod platform {
             // Called on a queue of the workspace's choosing. An empty error is the user
             // keeping their current app when macOS asked (NSUserCancelledError).
             const CANCELLED: isize = 3072;
-            let handler = block::ConcreteBlock::new(move |error: *mut Object| {
+            let handler = block2::RcBlock::new(move |error: *mut objc2::runtime::AnyObject| {
+                let error: *mut Object = error.cast();
                 objc::rc::autoreleasepool(|| {
                     finish(if error.is_null() {
                         Ok(())
@@ -651,8 +650,7 @@ mod platform {
                         })
                     });
                 })
-            })
-            .copy();
+            });
             let _: () = msg_send![workspace, setDefaultApplicationAtURL: app
                                                   toOpenURLsWithScheme: ns_string("mailto")
                                                      completionHandler: &*handler];

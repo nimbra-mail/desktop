@@ -260,7 +260,8 @@ pub fn query_settings(log: bool) -> futures::channel::oneshot::Receiver<Access> 
         finish(Access::Unbundled, None);
         return answer;
     }
-    let handler = block::ConcreteBlock::new(move |settings: *mut Object| {
+    let handler = block2::RcBlock::new(move |settings: *mut objc2::runtime::AnyObject| {
+        let settings: *mut Object = settings.cast();
         if settings.is_null() {
             finish(Access::Failed, None);
             return;
@@ -284,8 +285,7 @@ pub fn query_settings(log: bool) -> futures::channel::oneshot::Receiver<Access> 
             Access::from_settings(status, alert, style),
             Some(status != 1 && badge != 1),
         );
-    })
-    .copy();
+    });
     // SAFETY: an app bundle is present and the system retains the copied block.
     unsafe {
         let _: () = msg_send![center(), getNotificationSettingsWithCompletionHandler: &*handler];
@@ -338,7 +338,7 @@ pub fn show_while_active() {
             return;
         }
         // SAFETY: the framework passes a live completion block taking the options.
-        let handler = handler as *mut block::Block<(usize,), ()>;
+        let handler = handler as *mut block2::Block<dyn Fn(usize)>;
         unsafe { (*handler).call((PRESENT,)) };
     }
 
@@ -376,7 +376,7 @@ pub fn show_while_active() {
                 }
             });
             if !handler.is_null() {
-                let handler = handler as *mut block::Block<(), ()>;
+                let handler = handler as *mut block2::Block<dyn Fn()>;
                 (*handler).call(());
             }
         }
@@ -469,7 +469,7 @@ pub fn set_buttons() {
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 pub async fn authorize() -> Option<bool> {
-    use objc::runtime::{BOOL, Object, YES};
+    use objc::runtime::Object;
     use objc::{msg_send, sel, sel_impl};
     match query_settings(false).await.ok()? {
         Access::Ready => return Some(true),
@@ -481,19 +481,21 @@ pub async fn authorize() -> Option<bool> {
     let (done, answer) = futures::channel::oneshot::channel();
     {
         let done = std::cell::Cell::new(Some(done));
-        let handler = block::ConcreteBlock::new(move |granted: BOOL, error: *mut Object| {
-            if let Some(done) = done.take() {
-                let result = if error.is_null() {
-                    Some(granted == YES)
-                } else {
-                    // SAFETY: the authorization callback supplies a live NSError.
-                    unsafe { log_error("authorization", error) };
-                    None
-                };
-                done.send(result).ok();
-            }
-        })
-        .copy();
+        let handler = block2::RcBlock::new(
+            move |granted: objc2::runtime::Bool, error: *mut objc2::runtime::AnyObject| {
+                let error: *mut Object = error.cast();
+                if let Some(done) = done.take() {
+                    let result = if error.is_null() {
+                        Some(granted.as_bool())
+                    } else {
+                        // SAFETY: the authorization callback supplies a live NSError.
+                        unsafe { log_error("authorization", error) };
+                        None
+                    };
+                    done.send(result).ok();
+                }
+            },
+        );
         // SAFETY: main thread, inside an app bundle. The framework copies the
         // completion block and keeps it until the answer arrives.
         unsafe {
@@ -762,7 +764,8 @@ fn submit(
             requestWithIdentifier: ns_string(id) content: shown trigger: nil];
         if !request.is_null() {
             let done = std::cell::Cell::new(done);
-            let handler = block::ConcreteBlock::new(move |error: *mut Object| {
+            let handler = block2::RcBlock::new(move |error: *mut objc2::runtime::AnyObject| {
+                let error: *mut Object = error.cast();
                 if !error.is_null() {
                     // The framework supplies a live NSError for this callback.
                     log_error("submission", error);
@@ -775,8 +778,7 @@ fn submit(
                     };
                     done.send(result).ok();
                 }
-            })
-            .copy();
+            });
             let _: () = msg_send![center(), addNotificationRequest: request withCompletionHandler: &*handler];
         }
         let _: () = msg_send![content, release];

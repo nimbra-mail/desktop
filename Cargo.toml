@@ -70,8 +70,8 @@ gpui = { version = "0.3.0", default-features = false, features = ["test-support"
 # The debug log takes stderr's place (`logging::keep_in_file`).
 libc = "0.2"
 objc = "0.2"
-block = "0.1"
-# Apple Contacts (`system_contacts_macos.rs`), at the versions wry and GPUI already use.
+# Apple Contacts (`system_contacts_macos.rs`) and the blocks handed to AppKit, WebKit and
+# Network, at the versions wry and GPUI already use.
 block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }

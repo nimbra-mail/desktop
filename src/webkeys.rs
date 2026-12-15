@@ -14,7 +14,6 @@
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 mod platform {
-    use block::ConcreteBlock;
     use objc::runtime::{BOOL, NO, Object};
     use objc::{class, msg_send, sel, sel_impl};
 
@@ -65,11 +64,12 @@ mod platform {
     }
 
     pub fn install() {
-        let handler = ConcreteBlock::new(|event: *mut Object| -> *mut Object {
-            // SAFETY: AppKit calls this on the main thread with a live key-down event.
-            unsafe { route(event) }
-        })
-        .copy();
+        let handler = block2::RcBlock::new(
+            |event: *mut objc2::runtime::AnyObject| -> *mut objc2::runtime::AnyObject {
+                // SAFETY: AppKit calls this on the main thread with a live key-down event.
+                unsafe { route(event.cast()) }.cast()
+            },
+        );
         // SAFETY: main thread; the monitor and its block live as long as the app.
         unsafe {
             let monitor: *mut Object = msg_send![
