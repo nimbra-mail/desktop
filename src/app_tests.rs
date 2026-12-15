@@ -126,6 +126,8 @@ fn one_app() -> OneApp {
         std::fs::create_dir_all(&folder).expect("the tests' folders");
     }
     sign_ins().clear();
+    // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
+    crate::shortcuts::set_current(Default::default());
     one
 }
 
@@ -228,7 +230,7 @@ fn signed_in_the_inbox_lists_the_accounts_mail() {
 
 /// A new message, written as a user does: `c`, the address, Tab past the "Cc Bcc" button
 /// to the subject, Tab to the text.
-fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &str) {
+pub(super) fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &str) {
     cx.simulate_keystrokes("c");
     cx.simulate_input(to);
     cx.simulate_keystrokes("tab tab");
@@ -239,20 +241,20 @@ fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &s
 }
 
 /// Lets `time` pass on the app's clock, and what it started run.
-fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
+pub(super) fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
     cx.executor().advance_clock(time);
     cx.run_until_parked();
 }
 
 /// How long a sent message can be taken back (Settings › Composing).
-fn undo_time(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Duration {
+pub(super) fn undo_time(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Duration {
     nimbra.read_with(cx, |nimbra, _| {
         crate::outbox::undo_delay(nimbra.settings.undo_send)
     })
 }
 
 /// (to, subject, text) of each message the server took.
-fn sent(fake: &Fake) -> Vec<(String, String, String)> {
+pub(super) fn sent(fake: &Fake) -> Vec<(String, String, String)> {
     fake.sent
         .lock()
         .unwrap()
