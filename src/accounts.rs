@@ -369,7 +369,7 @@ impl Nimbra {
     }
 
     /// The keychain read for `connect`: signed in (the store opens), or not.
-    fn connected(
+    pub(super) fn connected(
         &mut self,
         generation: u64,
         id: &str,
