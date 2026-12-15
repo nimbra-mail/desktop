@@ -385,7 +385,7 @@ fn inbox() -> Arc<Fake> {
 }
 
 /// The list's rows, as thread ids, with `*` after an unread one and `+` after a starred one.
-fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+pub(super) fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
     nimbra.read_with(cx, |nimbra, _| {
         nimbra
             .visible()
@@ -406,7 +406,7 @@ fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String
 }
 
 /// What the server was asked to do to thread `id`.
-fn asked_of(fake: &Fake, id: &str) -> Vec<String> {
+pub(super) fn asked_of(fake: &Fake, id: &str) -> Vec<String> {
     fake.asked()
         .into_iter()
         .filter(|(thread, _)| thread == id)
