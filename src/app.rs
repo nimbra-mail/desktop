@@ -2583,7 +2583,9 @@ impl Nimbra {
                 View::Label(index) => self
                     .every_labels
                     .get(index)
-                    .map(|label| SharedString::from(label.name.clone()))
+                    .map(|label| {
+                        SharedString::from(self.every_label_shown(&label.name).to_string())
+                    })
                     .unwrap_or_else(|| t!("app-view-label")),
                 base => self.title(base),
             },
@@ -2608,7 +2610,9 @@ impl Nimbra {
             View::Label(index) => self
                 .labels
                 .get(index)
-                .map(|label| SharedString::from(label.name.clone()))
+                .map(|label| {
+                    SharedString::from(self.label_shown(&self.account_id, &label.name).to_string())
+                })
                 .unwrap_or_else(|| t!("app-view-label")),
         }
     }

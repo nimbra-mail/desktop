@@ -4275,7 +4275,10 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(t.border)
                                 .child(div().size(dp(6.)).rounded_full().bg(tint))
-                                .child(meta(short(&label.name, 30), t.text2))
+                                .child(meta(
+                                    short(self.label_shown(&account, &label.name), 30),
+                                    t.text2,
+                                ))
                                 .child(
                                     div()
                                         .id(("remove-label", index))

@@ -14,6 +14,7 @@
 ### Fixed
 - **The hidden sidebar comes in from the window beside Nimbra.** On desktops where the window under the pointer takes the focus, moving onto Nimbra's left edge from the window next to it now brings the sidebar in, as moving there from inside Nimbra does.
 - **Nimbra comes to the front when it should on Wayland.** Clicking a notification or the tray icon, opening a `mailto:` link, or launching Nimbra again now brings Nimbra's window forward, instead of only marking it as wanting attention.
+- **Folders inside the inbox sit under it.** On mail servers that keep your folders inside the inbox (`INBOX/Work`, `INBOX/Receipts`), they now show under the sidebar's Inbox by their own names, and fold away with its arrow, instead of a flat list where each repeated `INBOX/`. Menus, labels on conversations and search name them the same way.
 
 ## [0.1.65] - 2026-12-15
 

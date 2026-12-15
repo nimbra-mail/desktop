@@ -1630,7 +1630,30 @@ impl MenuPopup {
                         } else {
                             0.
                         };
-                    self.row(item, Some(fit(&label.own, room)), arrow, t, cx)
+                    // One inside the inbox, at the top: the inbox after its name, dimmed, as
+                    // the labels one is in show while searching.
+                    let path = label.whole.strip_suffix(&label.own).unwrap_or_default();
+                    let path = path.trim_end_matches('/');
+                    let left = room - text_width(&label.own, 13., crate::theme::SANS, cx) - 4.;
+                    let within = (label.inbox && !path.is_empty() && left > 0.).then(|| {
+                        div()
+                            .text_color(t.text3)
+                            .child(fit(path, left))
+                            .into_any_element()
+                    });
+                    let after = match (arrow, within) {
+                        (Some(arrow), Some(within)) => Some(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(dp(4.))
+                                .child(arrow)
+                                .child(within)
+                                .into_any_element(),
+                        ),
+                        (arrow, within) => arrow.or(within),
+                    };
+                    self.row(item, Some(fit(&label.own, room)), after, t, cx)
                         .pl(dp(10. + sidebar::LABEL_INDENT * label.depth as f32))
                 }
             })
@@ -1743,7 +1766,7 @@ impl Nimbra {
             .collect();
         // Labels and Move to list the labels as the sidebar's tree, each in the colour of
         // the one at the top of its branch, then what is not a label.
-        let tree = pick_tree(&account_labels);
+        let tree = pick_tree(&account_labels, &t!("app-view-inbox"));
         let mut tops: Vec<usize> = (0..account_labels.len()).collect();
         for label in &tree {
             if let Some(&top) = label.above.first() {
@@ -2546,7 +2569,8 @@ impl Nimbra {
                 } else if choice == 1 {
                     self.open_new_label_inside(now, cx);
                 } else {
-                    self.confirm = Some(Ask::DeleteLabel(label.id, label.name));
+                    let shown = self.label_shown(&self.account_id, &label.name).to_string();
+                    self.confirm = Some(Ask::DeleteLabel(label.id, shown));
                     cx.notify();
                 }
             }
@@ -3263,7 +3287,7 @@ impl Nimbra {
                             item(
                                 index,
                                 "tag",
-                                short(&label.name, 28),
+                                short(self.label_shown(&self.account_id, &label.name), 28),
                                 self.label_tint(t, &self.account_id, index),
                             )
                             .on_click(cx.listener(
