@@ -4404,7 +4404,6 @@ dependencies = [
  "gpui_platform_windows",
  "image",
  "jiff 0.2.46",
- "keyring",
  "libc",
  "libsqlite3-sys",
  "log",
@@ -4439,8 +4438,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.79"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.79#ba21085900c05add5150e18f86f925ce8ba4eaa9"
+version = "0.1.80"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.80#ab73749417c043f7eb8f71c25b286f2ed7b32490"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

@@ -70,8 +70,6 @@ mod system_contacts;
 mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
-#[cfg(test)]
-mod test_keychain;
 mod theme;
 mod toast;
 mod tooltip;
