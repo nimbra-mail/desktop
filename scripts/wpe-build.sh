@@ -38,10 +38,10 @@ WPE_SHA256="$(lock source_sha256)"
 # The folder WebKit is built for; never on a user's computer, so it always looks beside
 # itself (patches/wpewebkit-relocatable.patch).
 PREFIX=/opt/nimbra-wpe
-# Enchant, the spell checker WebKit asks, goes inside too, built relocatable: a copy taken
-# from a distribution looks for its dictionary modules in that distribution's own folder
-# (/usr/lib/x86_64-linux-gnu/enchant-2), so spell checking would silently do nothing
-# elsewhere. Only its Hunspell module; the dictionaries are the system's (/usr/share/hunspell
+# Enchant, the spell checker WebKit asks, goes inside too, with patches/enchant-relocatable.patch:
+# a copy taken from a distribution looks for its dictionary modules in that distribution's own
+# folder (/usr/lib/x86_64-linux-gnu/enchant-2), so spell checking would silently do nothing
+# elsewhere; patched, it looks beside itself (<lib>/enchant-2). Only its Hunspell module; the dictionaries are the system's (/usr/share/hunspell
 # and the XDG data folders). The same release as Ubuntu 22.04's (its orig tarball has this
 # SHA-256 too); Enchant publishes no signatures.
 ENCHANT_VERSION=2.3.2
@@ -51,7 +51,7 @@ options=linux/wpewebkit/nimbra.cmake
 # patches/wpewebkit-*.patch, in order: relocatable (above), gcc12 (an assertion GCC 12, the
 # compiler Ubuntu 22.04 has, rejects).
 patches=(patches/wpewebkit-*.patch)
-key="$(cat "$0" linux/wpe.lock "$options" "${patches[@]}" | sed '/_sha256=/{/^source_/!d}' | sha256sum | cut -c1-12)"
+key="$(cat "$0" linux/wpe.lock "$options" "${patches[@]}" patches/enchant-relocatable.patch | sed '/_sha256=/{/^source_/!d}' | sha256sum | cut -c1-12)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/nimbra-wpe"
 out="${1:-${NIMBRA_WPE_DIR:-$cache/$WPE_VERSION-$key-$(uname -m)}}"
 if [ -f "$out/.complete" ] && [ "$(cat "$out/.complete")" = "$WPE_VERSION-$key" ]; then
@@ -108,9 +108,10 @@ DESTDIR="$stage" ninja -C "$work/build" install >/dev/null
 rm -rf "$work/enchant"
 mkdir -p "$work/enchant"
 tar -C "$work/enchant" -xzf "$enchant_tarball"
+patch -d "$work/enchant/enchant-$ENCHANT_VERSION" -p1 --quiet <patches/enchant-relocatable.patch
 (
   cd "$work/enchant/enchant-$ENCHANT_VERSION"
-  ./configure -q --prefix="$PREFIX" --libdir="$PREFIX/lib" --enable-relocatable --disable-static \
+  ./configure -q --prefix="$PREFIX" --libdir="$PREFIX/lib" --disable-static \
     --with-hunspell --with-hunspell-dir=/usr/share/hunspell --without-aspell --without-hspell \
     --without-nuspell --without-voikko >"$work/enchant.log" 2>&1
   make -j "${NIMBRA_WPE_JOBS:-$(nproc)}" >>"$work/enchant.log" 2>&1
@@ -131,23 +132,36 @@ helpers="$lib/wpe-webkit-2.0"
   { echo "error: the install has no Enchant with its Hunspell module" >&2; exit 1; }
 
 # pkg-config files that work wherever the folder is.
-sed -i "s|^prefix=.*|prefix=\${pcfiledir}/../..|" "$lib"/pkgconfig/*.pc
+# (Enchant's are left out: nothing builds against it.)
+rm -rf "$lib/pkgconfig/enchant-2.pc" "$out/include/enchant-2" "$lib/libenchant-2.so"
+sed -i -e "s|^prefix=.*|prefix=\${pcfiledir}/../..|" -e "s|=$PREFIX\(/\)|=\${prefix}\1|" "$lib"/pkgconfig/*.pc
 
 # The libraries it needs that are not the same on every distribution go inside: anything
 # but the ones below, which every supported system has under the same name (and the
 # graphics, X11, fonts, TLS and D-Bus, which must be the system's own). Checked against
 # Ubuntu 22.04 to 26.04, Debian 12 and 13, Fedora 40 and newer, openSUSE and Arch.
-system='^(ld-linux.*|linux-vdso|libc|libm|libdl|librt|libpthread|libresolv|libutil|libstdc\+\+|libgcc_s|libatomic|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libffi|libmount|libblkid|libselinux|libpcre2-8|libz|libpng16|libfontconfig|libfreetype|libharfbuzz|libexpat|libbrotli(common|dec|enc)|libbz2|libEGL|libGL|libGLX|libGLdispatch|libGLESv2|libgbm|libdrm|libX11|libX11-xcb|libxcb.*|libXau|libXdmcp|libXext|libXi|libXfixes|libXtst|libwayland-.*|libxkbcommon|libepoxy|libsqlite3|libgcrypt|libgpg-error|libseccomp|libsystemd|libudev|libdbus-1|libsoup-3\.0|libpsl|libnghttp2|libgssapi_krb5|libkrb5|libk5crypto|libkrb5support|libcom_err|libkeyutils|libidn2|libunistring|libtasn1|libgnutls|libp11-kit|libnettle|libhogweed|libgmp|liblzma|libzstd|libwebp|libwebpdemux|libwebpmux|libsharpyuv|liblcms2|libatk-1\.0|libatk-bridge-2\.0|libatspi|libcap|libgraphite2|liblz4|libgomp)\.so'
+system='^(ld-linux.*|linux-vdso|libc|libm|libdl|librt|libpthread|libresolv|libutil|libstdc\+\+|libgcc_s|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libffi|libmount|libblkid|libuuid|libselinux|libpcre2-8|libz|libpng16|libfontconfig|libfreetype|libharfbuzz|libexpat|libbrotli(common|dec|enc)|libbz2|libEGL|libGL|libGLX|libGLdispatch|libGLESv2|libgbm|libdrm|libX11|libX11-xcb|libxcb.*|libXau|libXdmcp|libXext|libXi|libXfixes|libXtst|libwayland-.*|libxkbcommon|libepoxy|libsqlite3|libgcrypt|libgpg-error|libseccomp|libsystemd|libudev|libdbus-1|libsoup-3\.0|libpsl|libnghttp2|libgssapi_krb5|libkrb5|libk5crypto|libkrb5support|libcom_err|libkeyutils|libidn2|libunistring|libtasn1|libgnutls|libp11-kit|libnettle|libhogweed|libgmp|liblzma|libzstd|libwebp|libwebpdemux|libwebpmux|libsharpyuv|liblcms2|libatk-1\.0|libatk-bridge-2\.0|libatspi|libcap|libgraphite2|liblz4|libgomp)\.so'
+# Only what a file inside names itself (its NEEDED entries), and then what those name: the
+# system's libraries bring their own dependencies on the user's system.
 bundled=0
-while IFS= read -r -d '' file; do
-  while read -r name path; do
-    [ -n "$path" ] && [ -f "$path" ] || continue
+mapfile -d '' queue < <(find "$lib" -maxdepth 3 -type f \( -name '*.so*' -o -name 'WPE*Process' \) -print0)
+while [ "${#queue[@]}" -gt 0 ]; do
+  file="${queue[0]}"
+  queue=("${queue[@]:1}")
+  declare -A where=()
+  while read -r name path; do where[$name]="$path"; done \
+    < <(LD_LIBRARY_PATH="$lib" ldd "$file" 2>/dev/null | awk '$2 == "=>" {print $1, $3}')
+  while read -r name; do
     [[ "$name" =~ $system ]] && continue
     [ -e "$lib/$name" ] && continue
+    path="${where[$name]:-}"
+    [ -n "$path" ] && [ -f "$path" ] || continue
     cp -L "$path" "$lib/$name"
+    queue+=("$lib/$name")
     bundled=$((bundled + 1))
-  done < <(LD_LIBRARY_PATH="$lib" ldd "$file" 2>/dev/null | awk '$2 == "=>" {print $1, $3}')
-done < <(find "$lib" -maxdepth 3 -type f \( -name '*.so*' -o -name 'WPE*Process' \) -print0)
+  done < <(readelf -d "$file" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+  unset where
+done
 
 # Smaller, without the symbols only a debugger reads (before patchelf, which comes last).
 find "$lib" -type f \( -name '*.so*' -o -name 'WPE*Process' \) -exec strip --strip-unneeded {} +

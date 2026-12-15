@@ -93,9 +93,10 @@ jobs:
               rm -f /work/wpewebkit/.complete
               cd /work
               name="wpewebkit-$VERSION-linux-$ARCH.tar.xz"
-              # Owned by root, with no timestamps of this run.
+              # Owned by root, with no timestamps of this run, in one xz stream: the same
+              # folder always makes the same file.
               tar -C wpewebkit --owner=0 --group=0 --numeric-owner --sort=name --mtime=@0 \
-                -cf - . | xz -T0 -9 > "$name"
+                -cf - . | xz -T1 -9 > "$name"
               sha256sum "$name" > "$name.sha256"
               cat "$name.sha256"
               du -sh wpewebkit "$name"'
