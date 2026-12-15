@@ -70,8 +70,14 @@ fn every_section_opens_in_turn() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let settings = open_settings(&nimbra, cx);
     let mut seen = vec![section(settings, cx)];
+    // The next page's key on each system (`settings_keys.rs`).
+    let next = if cfg!(target_os = "macos") {
+        "cmd-]"
+    } else {
+        "ctrl-tab"
+    };
     for _ in 1..Tab::ALL.len() {
-        keys(settings, cx, "cmd-]");
+        keys(settings, cx, next);
         seen.push(section(settings, cx));
     }
     let all: Vec<SharedString> = Tab::ALL.iter().map(|tab| tab.label()).collect();
