@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1994 of 1994 | 100% |
-| Deutsch (`de`) | 1994 of 1994 | 100% |
-| Français (`fr`) | 1994 of 1994 | 100% |
-| Español (`es`) | 1994 of 1994 | 100% |
-| Italiano (`it`) | 1994 of 1994 | 100% |
-| Português (Brasil) (`pt-BR`) | 1994 of 1994 | 100% |
-| Português (Portugal) (`pt-PT`) | 1994 of 1994 | 100% |
-| Shqip (`sq`) | 1994 of 1994 | 100% |
-| Nederlands (`nl`) | 1994 of 1994 | 100% |
-| Dansk (`da`) | 1994 of 1994 | 100% |
-| Svenska (`sv`) | 1994 of 1994 | 100% |
-| Norsk bokmål (`nb`) | 1994 of 1994 | 100% |
-| Polski (`pl`) | 1994 of 1994 | 100% |
-| Čeština (`cs`) | 1994 of 1994 | 100% |
-| Türkçe (`tr`) | 1994 of 1994 | 100% |
-| Русский (`ru`) | 1994 of 1994 | 100% |
-| Українська (`uk`) | 1994 of 1994 | 100% |
-| 日本語 (`ja`) | 1994 of 1994 | 100% |
-| 한국어 (`ko`) | 1994 of 1994 | 100% |
-| 简体中文 (`zh-Hans`) | 1994 of 1994 | 100% |
-| 繁體中文 (`zh-Hant`) | 1994 of 1994 | 100% |
-| Suomi (`fi`) | 1994 of 1994 | 100% |
-| Magyar (`hu`) | 1994 of 1994 | 100% |
-| Română (`ro`) | 1994 of 1994 | 100% |
-| Ελληνικά (`el`) | 1994 of 1994 | 100% |
+| English (`en-US`) | 1996 of 1996 | 100% |
+| Deutsch (`de`) | 1996 of 1996 | 100% |
+| Français (`fr`) | 1996 of 1996 | 100% |
+| Español (`es`) | 1996 of 1996 | 100% |
+| Italiano (`it`) | 1996 of 1996 | 100% |
+| Português (Brasil) (`pt-BR`) | 1996 of 1996 | 100% |
+| Português (Portugal) (`pt-PT`) | 1996 of 1996 | 100% |
+| Shqip (`sq`) | 1996 of 1996 | 100% |
+| Nederlands (`nl`) | 1996 of 1996 | 100% |
+| Dansk (`da`) | 1996 of 1996 | 100% |
+| Svenska (`sv`) | 1996 of 1996 | 100% |
+| Norsk bokmål (`nb`) | 1996 of 1996 | 100% |
+| Polski (`pl`) | 1996 of 1996 | 100% |
+| Čeština (`cs`) | 1996 of 1996 | 100% |
+| Türkçe (`tr`) | 1996 of 1996 | 100% |
+| Русский (`ru`) | 1996 of 1996 | 100% |
+| Українська (`uk`) | 1996 of 1996 | 100% |
+| 日本語 (`ja`) | 1996 of 1996 | 100% |
+| 한국어 (`ko`) | 1996 of 1996 | 100% |
+| 简体中文 (`zh-Hans`) | 1996 of 1996 | 100% |
+| 繁體中文 (`zh-Hant`) | 1996 of 1996 | 100% |
+| Suomi (`fi`) | 1996 of 1996 | 100% |
+| Magyar (`hu`) | 1996 of 1996 | 100% |
+| Română (`ro`) | 1996 of 1996 | 100% |
+| Ελληνικά (`el`) | 1996 of 1996 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
