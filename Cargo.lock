@@ -4385,7 +4385,7 @@ version = "0.1.66"
 dependencies = [
  "anyhow",
  "ashpd 0.13.13",
- "base64 0.22.1",
+ "base64 0.23.1",
  "block",
  "block2 0.6.2",
  "chrono",
