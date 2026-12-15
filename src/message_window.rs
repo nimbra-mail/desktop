@@ -891,5 +891,9 @@ impl Render for MessageWindow {
                     cx.notify();
                 }
             }))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, false, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }

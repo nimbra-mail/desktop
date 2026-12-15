@@ -680,10 +680,12 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
 }
 
 /// Dragging the top strip moves the window; a double click zooms it, as macOS expects.
-/// Not on Linux: the window has the system's title bar there, and X11 starts a move on the
-/// press itself, so a click on a button in the strip would leave the window moving.
-fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
-    if cfg!(target_os = "linux") {
+/// Not on Linux, where the window has the desktop's title bar (X11 starts a move on the
+/// press itself, so a click on a button in the strip would leave the window moving), except
+/// on a Wayland desktop that draws none (GNOME): there the app's frame moves it once the
+/// pointer has gone a little way (`csd`).
+pub(crate) fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
+    if crate::csd::title_press(event, window) || cfg!(target_os = "linux") {
         return;
     }
     if event.click_count == 2 {
@@ -4096,6 +4098,13 @@ impl Render for Nimbra {
             .size_full()
             .child(main)
             .child(crate::glide::layer(window))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(
+                window,
+                &self.theme(),
+                false,
+                crate::close_main_window,
+            ))
     }
 }
 

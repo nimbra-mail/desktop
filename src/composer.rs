@@ -5716,6 +5716,10 @@ impl Render for ComposeWindow {
             // On Linux the composer's menus (Signature, From) are drawn in this window, over
             // everything else; the editor leaves a hole for them (`notches`).
             .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, false, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }
 

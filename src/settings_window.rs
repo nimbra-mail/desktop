@@ -1561,6 +1561,10 @@ impl Render for SettingsWindow {
             .children(dialog)
             // A dragged card lands or flies back over everything once let go (`glide.rs`).
             .child(crate::glide::layer(window))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, true, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }
 

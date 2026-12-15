@@ -153,7 +153,7 @@ pub fn app_window(
     traffic_lights: f32,
 ) -> gpui::WindowOptions {
     gpui::WindowOptions {
-        window_bounds: Some(bounds),
+        window_bounds: Some(on_wayland_at_origin(bounds)),
         display_id,
         titlebar: Some(gpui::TitlebarOptions {
             title: Some(title.into()),
@@ -165,6 +165,23 @@ pub fn app_window(
         // Linux: the window's class, which the dock matches to Nimbra's desktop file.
         app_id: cfg!(target_os = "linux").then(|| "com.riangle.nimbra".to_string()),
         ..Default::default()
+    }
+}
+
+/// On Wayland the compositor places a window, and GPUI's bounds keep the place asked for:
+/// asked for at 0, 0, every window's own points are the same as its "screen" ones, so a
+/// pop-up placed by its window's bounds plus a point in it lands on that point
+/// (`popup::open`). Elsewhere as given.
+fn on_wayland_at_origin(bounds: gpui::WindowBounds) -> gpui::WindowBounds {
+    if !crate::session::wayland() {
+        return bounds;
+    }
+    let at_origin =
+        |b: gpui::Bounds<Pixels>| gpui::Bounds::new(gpui::point(px(0.), px(0.)), b.size);
+    match bounds {
+        gpui::WindowBounds::Windowed(b) => gpui::WindowBounds::Windowed(at_origin(b)),
+        gpui::WindowBounds::Maximized(b) => gpui::WindowBounds::Maximized(at_origin(b)),
+        gpui::WindowBounds::Fullscreen(b) => gpui::WindowBounds::Fullscreen(at_origin(b)),
     }
 }
 

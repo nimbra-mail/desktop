@@ -283,6 +283,10 @@ impl Render for ShortcutsSheet {
             // In a row of its own, so the tab bar is only as wide as its tabs.
             .child(div().flex().child(self.tabs(&t, cx)))
             .child(self.table(&t))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, true, |window, cx| {
+                window.dispatch_action(Box::new(crate::HideWindow), cx)
+            }))
     }
 }
 
