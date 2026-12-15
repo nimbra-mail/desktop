@@ -3288,10 +3288,10 @@ impl Nimbra {
 fn pressed_outside(window: &Window, menu: Bounds4) -> bool {
     #[cfg(target_os = "linux")]
     {
-        let Some((x, y, true)) = crate::gtk_loop::pointer() else {
+        let Some((x, y, true)) = crate::x11::pointer() else {
             return false;
         };
-        let Some((left, top, _, _)) = crate::gtk_loop::frame(window) else {
+        let Some((left, top, _, _)) = crate::x11::frame(window) else {
             return false;
         };
         // X11 pixels to design points.

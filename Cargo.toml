@@ -122,10 +122,10 @@ windows = { version = "0.62", features = [
 # says where an installed one is.
 libsqlite3-sys = { version = "0.40", optional = true }
 
-# What wry does not pass on for WebKitGTK (`src/webview/linux.rs`, `src/gtk_loop.rs`), at the
-# versions wry uses; and D-Bus for notifications, the unread badge and the desktop's settings.
+# Linux's own: GLib for WPE WebKit's thread (`src/webview/wpe/`) and GIO for the default
+# apps (`src/freedesktop.rs`, `src/system.rs`); D-Bus for notifications, the unread badge
+# and the desktop's settings; and X11's pointer (`src/x11.rs`), on the x11rb GPUI uses.
 [target.'cfg(target_os = "linux")'.dependencies]
-cairo-rs = { version = "0.22", features = ["png"] }
 # The print portal (`src/print_linux/`), at the version GPUI already uses for its portals;
 # with the window's handle (`raw_handle`), exported on Wayland (`wayland`: xdg-foreign, on
 # the system libwayland GPUI uses), so the dialog is the window's.
@@ -137,11 +137,10 @@ ashpd = { version = "0.13", default-features = false, features = [
 flate2 = "1"
 # Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
 ed25519-dalek = { version = "3", default-features = false }
-gdkx11 = "0.19"
-gtk = "0.19"
+gio = "0.22"
+glib = "0.22"
 libc = "0.2"
-webkit2gtk = { version = "3", features = ["v2_38"] }
-x11-dl = "2.21"
+x11rb = "0.13"
 zbus = "5"
 
 # The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
@@ -162,7 +161,7 @@ wpe-wayland = ["wpe-spike"]
 name = "wpe_spike"
 required-features = ["wpe-spike"]
 
-[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"
 
 # GPUI 0.3.0 with Nimbra's patch (patches/gpui.patch says what it changes and why): the

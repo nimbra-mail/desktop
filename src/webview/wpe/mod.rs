@@ -1,18 +1,17 @@
 //! WPE WebKit on Linux: emails rendered offscreen and drawn by the app itself, as part of its
 //! own frame (`view.rs`), with the app's mouse and keyboard fed back in.
 //!
-//! - The glue (`glue.c`) is C, built into a library of its own and loaded at run time
-//!   (`loader.rs` says why).
-//! - WebKit runs on a thread of its own ("nimbra-wpe"), with its own GLib main context: the
-//!   main thread's is GTK's (`gtk_loop`), when there is GTK at all. The app hands it work with
-//!   `run`; what WebKit says comes back to the main thread as `Event`s, handled by the task
-//!   `install` starts.
-//! - WebKitGTK stays as a fallback, chosen with `NIMBRA_WEBVIEW=gtk` or when WPE does not
-//!   load (`chosen`). Only one of them is ever used in a process.
+//! - The glue (`glue.c`) is C, built by `build.rs` and linked with WPE WebKit (`loader.rs`).
+//! - WebKit runs on a thread of its own ("nimbra-wpe"), with its own GLib main context. The
+//!   app hands it work with `run`; what WebKit says comes back to the main thread as
+//!   `Event`s, handled by the task `install` starts.
+//! - Without WPE WebKit, or where its sandbox can't run (`chosen`), the app keeps its own
+//!   reader and plain editor.
 
 mod editor;
 pub mod keys;
 mod loader;
+mod sandbox;
 mod view;
 
 use std::cell::RefCell;
@@ -24,45 +23,38 @@ use std::sync::OnceLock;
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::AppContext as _;
-use gtk::glib;
 
 pub use editor::WpeEditor;
 pub use loader::Fns;
 pub use view::{EmailMenu, EmailMenuItem, WpeView};
 
-/// Whether the app's web views are WPE's: unless `NIMBRA_WEBVIEW=gtk` asks for WebKitGTK, or
-/// WPE does not load. Decided once, at the first ask, after the app has learned which
-/// display server its windows are on (`session::note`): WebKitGTK's views are X11 windows
-/// inside the app's, so with the app's windows on Wayland (where GTK is not started) the ask
-/// for them is set aside, and the emails are WPE's, or Nimbra's own reader without WPE.
+/// Whether the app's web views are WPE's: in a build with WPE WebKit (`cfg(nimbra_wpe)`),
+/// where its sandbox can run (`sandbox::check`). Decided once, at the first ask; otherwise
+/// emails show in Nimbra's own reader and messages are written in the plain editor, and
+/// the log says why.
 pub fn chosen() -> bool {
     static CHOSEN: OnceLock<bool> = OnceLock::new();
     *CHOSEN.get_or_init(|| {
-        let gtk = std::env::var("NIMBRA_WEBVIEW").as_deref() == Ok("gtk");
-        if gtk && crate::session::wayland() {
-            eprintln!(
-                "nimbra: NIMBRA_WEBVIEW=gtk needs X11 (WebKitGTK can't go into a Wayland \
-                 window; NIMBRA_X11=1 runs the app there): the emails are WPE's"
-            );
-        } else if gtk {
+        if loader::get().is_none() {
+            eprintln!("nimbra: built without WPE WebKit: emails show in Nimbra's own reader");
             return false;
         }
-        let loaded = loader::get().is_some();
-        if !loaded && crate::session::wayland() {
-            eprintln!("nimbra: no WPE web views on Wayland: the emails are in Nimbra's own reader");
+        match sandbox::check() {
+            Ok(()) => true,
+            Err(why) => {
+                eprintln!(
+                    "nimbra: not using WPE WebKit, as its sandbox can't run: {why}. Emails \
+                     show in Nimbra's own reader and messages use the plain editor"
+                );
+                false
+            }
         }
-        loaded
     })
 }
 
 /// The glue's functions, for code that runs on WebKit's thread (`run`).
 pub fn fns() -> Option<&'static Fns> {
     chosen().then(loader::get).flatten()
-}
-
-/// Another function of the glue's library by name (printing's), while WPE is in use.
-pub fn symbol(name: &CStr) -> Option<*mut c_void> {
-    chosen().then(|| loader::symbol(name)).flatten()
 }
 
 /// Runs `work` on WebKit's thread, after what was handed to it before; false (and `work`

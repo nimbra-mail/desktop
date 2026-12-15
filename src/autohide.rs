@@ -274,9 +274,9 @@ mod platform {
         let height = f32::from(window.viewport_size().height);
         let level = |y: f32| (0. ..=height).contains(&y);
         #[cfg(target_os = "linux")]
-        if let Some((x, y, over_child)) = crate::gtk_loop::pointer_in(window) {
+        if let Some((x, y)) = crate::x11::pointer_in(window) {
             return Some(Pointer {
-                x: left_by(x, y, height, over_child || window.is_window_hovered()),
+                x: left_by(x, y, height, window.is_window_hovered()),
                 level: level(y),
                 pressed: false,
             });

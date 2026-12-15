@@ -227,6 +227,11 @@ extern "C" fn answered(data: *mut c_void, result: *const c_char) {
 }
 
 impl WpeView {
+    /// Creates the (hidden) web view, with `loaded` called each time a page has loaded.
+    pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
+        Self::with_events(window, loaded, || {}, |_| {})
+    }
+
     pub fn with_events(
         window: &gpui::Window,
         loaded: impl Fn() + 'static,

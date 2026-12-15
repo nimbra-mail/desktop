@@ -7,8 +7,7 @@
 //!   colours (on macOS in a WebKit world of its own), and on Windows and Linux a few lines
 //!   that hand scrolling to the app. (WebView2 runs no event listener of a script while
 //!   JavaScript is off, so on Windows it is on and the policy alone stops the mail's. On
-//!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run,
-//!   with WPE as with WebKitGTK.)
+//!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run.)
 //! - A Content-Security-Policy blocks everything remote: no scripts, frames, fonts, media,
 //!   form posts or `<base>` tricks. Remote images load only after the user asks.
 //! - It can never navigate. Clicked links are checked and handed to the system browser;
@@ -26,7 +25,7 @@
 //! what of it shows (`visible_part`) and where a followed link goes (`follow_link`). Each
 //! platform has one file with an `HtmlView` of the same methods and `SNAPSHOT_FORMAT`:
 //! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WPE WebKit drawn by the app,
-//! `wpe/`, or WebKitGTK, `webkitgtk.rs`) and `other.rs` (none: the app keeps its own reader).
+//! `wpe/`) and `other.rs` (none: the app keeps its own reader).
 //! Every view must:
 //! - keep the rules above;
 //! - place the whole email in its column and show only the part inside it, short of what
@@ -221,7 +220,7 @@ fn leaves_app(link: &str, followed: bool) -> bool {
     followed && is_external_link(link)
 }
 
-/// What the web view may do with a navigation (WebView2's and WebKitGTK's).
+/// What the web view may do with a navigation (WebView2's and WPE WebKit's).
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 #[derive(Debug, PartialEq)]
 enum Navigation {
@@ -236,8 +235,8 @@ enum Navigation {
 /// starts each as a navigation to a data URL (or about:blank), or to the app's own page
 /// (`own_page`) for one too large for that, and counts it as the user's own, as it does
 /// everything an app asks of it. So a load is told by its URL and by one being due, never
-/// by the click flag; at any other time those URLs go nowhere. (WebKitGTK starts each as
-/// about:blank; `linux.rs` lets no data: URL count as a load.)
+/// by the click flag; at any other time those URLs go nowhere. (WPE WebKit starts each as
+/// about:blank.)
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
     if loads > 0 && (link == "about:blank" || link.starts_with("data:text/html") || own_page(link))
@@ -372,13 +371,10 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 type Bounds = (f32, f32, f32, f32);
 
 /// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
-/// around it: on Linux with WebKitGTK it is an X window, moved at once, while the app's
-/// frame is shown later (WPE's is drawn in the app's frame). Its picture then stands in
-/// while the conversation scrolls (`reading::emails_moving`).
+/// around it, so its picture stands in while the conversation scrolls
+/// (`reading::emails_moving`). No platform's does now: the Mac's and Windows' views move
+/// with the window's own frame, and Linux's is drawn in it.
 pub fn moves_ahead_while_scrolling() -> bool {
-    #[cfg(target_os = "linux")]
-    return linux::moves_ahead_while_scrolling();
-    #[cfg(not(target_os = "linux"))]
     false
 }
 
@@ -397,9 +393,7 @@ pub use windows::{HtmlView, SNAPSHOT_FORMAT};
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
-#[cfg(target_os = "linux")]
-mod webkitgtk;
+pub use linux::{HtmlView, SNAPSHOT_FORMAT};
 #[cfg(target_os = "linux")]
 pub mod wpe;
 

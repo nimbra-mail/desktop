@@ -26,8 +26,6 @@ mod folders;
 #[cfg(target_os = "linux")]
 mod freedesktop;
 mod glide;
-#[cfg(target_os = "linux")]
-mod gtk_loop;
 mod help;
 mod input;
 mod inspiration;
@@ -86,6 +84,8 @@ mod webkeys;
 mod webview;
 mod when;
 mod window_frame;
+#[cfg(target_os = "linux")]
+mod x11;
 
 // The engine, as it was before it moved to its own crate: `crate::mail` and the like.
 use nimbra_core::{
@@ -688,13 +688,6 @@ fn main() {
             1
         });
     }
-    // WebKitGTK's DMABUF renderer draws the reader black on some setups (NVIDIA's driver,
-    // an XWayland window). Its older renderer draws everywhere. One set by the user stays.
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        // SAFETY: first thing in main, before any other thread exists.
-        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
-    }
     // In a VM with a virtio GPU, Mesa's virgl OpenGL driver passes GPUI's surface check but
     // never presents a frame: the window stays empty. Software OpenGL (llvmpipe) draws. A
     // VM's own Vulkan driver (Venus), when there is one, is still taken before OpenGL. One
@@ -755,9 +748,6 @@ fn main() {
     app.on_open_urls(|urls| integration::post(integration::Event::OpenUrls(urls)));
     app.run(|cx: &mut App| {
         session::note(cx);
-        // GTK's loop, for the web views (Linux).
-        #[cfg(target_os = "linux")]
-        gtk_loop::install(cx);
         // WPE WebKit's, for the emails drawn by the app (Linux).
         #[cfg(target_os = "linux")]
         webview::wpe::install(cx);

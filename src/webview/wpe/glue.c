@@ -1,9 +1,8 @@
 // Nimbra's glue to WPE WebKit: web views rendered offscreen into shared-memory buffers,
 // which the app draws itself (`src/webview/wpe/`), with its input fed back in.
 //
-// The API is the `nimbra_wpe_*` functions below and nothing else: the app loads this file's
-// library with RTLD_LOCAL and RTLD_DEEPBIND (`loader.rs`), because WebKitGTK, which the app
-// may also link, exports the same `webkit_*` symbols. The app never calls WebKit itself.
+// The API is the `nimbra_wpe_*` functions below and nothing else (`loader.rs`, which declares
+// them for the app): the app never calls WebKit itself.
 //
 // Threads: every function runs on the one thread that runs WebKit, with its own GLib main
 // context (`thread.rs`), and every callback in `NimbraWpeHost` is called on it too.

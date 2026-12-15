@@ -891,12 +891,6 @@ pub struct Nimbra {
     /// Where the editor was last placed in its window (its top left), for a menu opened
     /// from inside it.
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
-    /// A picture of the editor, drawn in its place while the card is moved and the editor
-    /// itself is set aside (`composer::lift_editor`).
-    editor_picture: Option<(Arc<gpui::RenderImage>, (f32, f32))>,
-    /// Pictures of the editor let go, for the window to drop at its next frame: GPUI keeps
-    /// a picture it drew until told.
-    editor_pictures_dropped: Vec<Arc<gpui::RenderImage>>,
     /// What each item of the open signature menu does, in order.
     signature_choices: Vec<SignatureChoice>,
     /// The composer's From menu's choices, as it opened (`menus::from_choices`).
@@ -1941,8 +1935,6 @@ impl Nimbra {
             modal_return: None,
             editor_window: None,
             editor_origin: Default::default(),
-            editor_picture: None,
-            editor_pictures_dropped: Vec::new(),
             signature_choices: Vec::new(),
             from_choices: Vec::new(),
             copied: None,
@@ -4221,9 +4213,6 @@ impl Nimbra {
             .composer_place
             .card_in(viewport, COMPOSER_MIN)
             .filter(|_| !self.compose_docked());
-        for picture in self.editor_pictures_dropped.drain(..) {
-            let _ = window.drop_image(picture);
-        }
         let floating = !composing_elsewhere && !self.compose_docked();
         if let Some(composer) = &mut self.compose
             && composer.position.is_none()

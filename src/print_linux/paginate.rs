@@ -2,7 +2,7 @@
 //!
 //! The page is laid out as WebKit lays out a printed page: a quarter wider (in CSS pixels)
 //! than the paper's printable width in points, then shrunk onto it, so 14px text prints
-//! near 11pt as on the Mac and in WebKitGTK (`print::STYLE`). An email wider than that is
+//! near 11pt as on the Mac (`print::STYLE`). An email wider than that is
 //! laid out wider still, up to twice the paper, and shrunk more, as WebKit does.
 
 use serde::Deserialize;

@@ -1170,31 +1170,39 @@ impl Nimbra {
             .to_string(),
             images,
         };
-        // With WPE's emails (Linux), a PDF of the page goes to the desktop's print dialog
-        // (`print_linux`), with no web view of the app's.
+        // On Linux a PDF of the page goes to the desktop's print dialog (`print_linux`), made
+        // by WPE WebKit with no web view of the app's; without WPE nothing can make it.
         #[cfg(target_os = "linux")]
-        if crate::webview::wpe::chosen() {
-            self.print_with_wpe(print::document(&page), subject.to_string(), cx);
-            return;
+        {
+            if crate::webview::wpe::chosen() {
+                self.print_with_wpe(print::document(&page), subject.to_string(), cx);
+            } else {
+                self.notice = Some(t!("reading-print-failed"));
+                cx.notify();
+            }
         }
-        self.print_pending = Some(print::document(&page));
-        self.print_waiting = Some(job);
-        cx.notify();
-        // The page says when it has loaded (`print_event`). One that never does (an image
-        // that never arrives) is printed as it is after a while.
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(8)).await;
-            this.update(cx, |this, _| {
-                if this.print_waiting == Some(job) {
-                    this.print_waiting = None;
-                    if let Some(view) = &this.print_view {
-                        view.print();
+        // Elsewhere the page loads in a web view of its own, which prints it.
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.print_pending = Some(print::document(&page));
+            self.print_waiting = Some(job);
+            cx.notify();
+            // The page says when it has loaded (`print_event`). One that never does (an
+            // image that never arrives) is printed as it is after a while.
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(8)).await;
+                this.update(cx, |this, _| {
+                    if this.print_waiting == Some(job) {
+                        this.print_waiting = None;
+                        if let Some(view) = &this.print_view {
+                            view.print();
+                        }
                     }
-                }
+                })
+                .ok();
             })
-            .ok();
-        })
-        .detach();
+            .detach();
+        }
     }
 
     /// Prints `page` (`print::document`) through WPE and the desktop's print dialog, over

@@ -278,14 +278,6 @@ impl WpeEditor {
         self.shared.opaque.set(opaque);
     }
 
-    /// Its size as last set, in window points.
-    pub fn shown_size(&self) -> (f32, f32) {
-        self.shared
-            .placed
-            .get()
-            .map_or((0., 0.), |(_, _, width, height)| (width, height))
-    }
-
     /// Tells WebKit the view is on screen once it is both shown and placed: until then it
     /// need not draw.
     fn update_visible(&self) {

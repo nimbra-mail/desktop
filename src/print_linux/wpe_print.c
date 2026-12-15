@@ -2,8 +2,8 @@
 // that the print page is loaded into, measured and photographed page by page. It never
 // shows on screen and needs no display.
 //
-// Built into the WPE shared object with the email views' glue, so its `webkit_*` calls bind
-// to WPE and not to WebKitGTK. Every function runs on WPE's GLib thread.
+// Built and linked with the email views' glue (`build.rs`). Every function runs on WPE's
+// GLib thread.
 //
 // The page is untrusted mail, so the view is locked down as the email views are
 // (`src/webview/mod.rs`): the page's own scripts never run (`enable-javascript-markup`

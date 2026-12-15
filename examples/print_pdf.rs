@@ -5,8 +5,7 @@
 //!   $(pkg-config --cflags --libs wpe-webkit-2.0 wpe-platform-2.0 wpe-platform-headless-2.0)
 //! cargo run --example print_pdf -- /tmp/libnimbraprint.so page.html out.pdf [a4|letter]
 //!
-//! The shared object is loaded on its own (`RTLD_DEEPBIND`), as the app loads WPE, so its
-//! `webkit_*` calls never meet WebKitGTK's.
+//! The shared object is opened at run time, so this example builds without WPE WebKit.
 
 #[cfg(target_os = "linux")]
 #[path = "../src/print_linux"]

@@ -90,51 +90,46 @@ pub fn print_page(
     }
 }
 
-/// `wpe_print.c`'s functions in the email views' WPE library, while the emails are WPE's
-/// (`webview::wpe::chosen`). Looked up once.
+/// `wpe_print.c`'s functions, linked with the email views' glue, while the emails are WPE's
+/// (`webview::wpe::chosen`).
 pub fn wpe_fns() -> Option<&'static Fns> {
-    use crate::webview::wpe::symbol;
-    use render::Done;
-    use std::ffi::{c_char, c_int, c_void};
-    /// The function `$name` in the library, as `$kind` (its C signature, `wpe_print.c`).
-    macro_rules! found {
-        ($name:literal, $kind:ty) => {{
-            let found = symbol($name)?;
-            // SAFETY: the C function of that name has this signature (`wpe_print.c`).
-            unsafe { std::mem::transmute::<*mut c_void, $kind>(found) }
-        }};
+    #[cfg(nimbra_wpe)]
+    {
+        use render::Done;
+        use std::ffi::{c_char, c_int, c_void};
+        // The C functions, with their signatures in `wpe_print.c`.
+        unsafe extern "C" {
+            fn nimbra_print_new(scale: f64, width: c_int, height: c_int) -> *mut c_void;
+            fn nimbra_print_resize(data: *mut c_void, width: c_int, height: c_int, scale: f64);
+            fn nimbra_print_load(
+                data: *mut c_void,
+                html: *const c_char,
+                done: Done,
+                ctx: *mut c_void,
+            );
+            fn nimbra_print_eval(
+                data: *mut c_void,
+                script: *const c_char,
+                done: Done,
+                ctx: *mut c_void,
+            );
+            fn nimbra_print_snapshot(data: *mut c_void, done: Done, ctx: *mut c_void);
+            fn nimbra_print_wait(data: *mut c_void, ms: c_int, done: Done, ctx: *mut c_void);
+            fn nimbra_print_free(data: *mut c_void);
+        }
+        static FNS: Fns = Fns {
+            new: nimbra_print_new,
+            resize: nimbra_print_resize,
+            load: nimbra_print_load,
+            eval: nimbra_print_eval,
+            snapshot: nimbra_print_snapshot,
+            wait: nimbra_print_wait,
+            free: nimbra_print_free,
+        };
+        crate::webview::wpe::chosen().then_some(&FNS)
     }
-    static FNS: std::sync::OnceLock<Option<Fns>> = std::sync::OnceLock::new();
-    FNS.get_or_init(|| {
-        Some(Fns {
-            new: found!(
-                c"nimbra_print_new",
-                unsafe extern "C" fn(f64, c_int, c_int) -> *mut c_void
-            ),
-            resize: found!(
-                c"nimbra_print_resize",
-                unsafe extern "C" fn(*mut c_void, c_int, c_int, f64)
-            ),
-            load: found!(
-                c"nimbra_print_load",
-                unsafe extern "C" fn(*mut c_void, *const c_char, Done, *mut c_void)
-            ),
-            eval: found!(
-                c"nimbra_print_eval",
-                unsafe extern "C" fn(*mut c_void, *const c_char, Done, *mut c_void)
-            ),
-            snapshot: found!(
-                c"nimbra_print_snapshot",
-                unsafe extern "C" fn(*mut c_void, Done, *mut c_void)
-            ),
-            wait: found!(
-                c"nimbra_print_wait",
-                unsafe extern "C" fn(*mut c_void, c_int, Done, *mut c_void)
-            ),
-            free: found!(c"nimbra_print_free", unsafe extern "C" fn(*mut c_void)),
-        })
-    })
-    .as_ref()
+    #[cfg(not(nimbra_wpe))]
+    None
 }
 
 /// Runs printing's WPE work on the email views' WebKit thread.
