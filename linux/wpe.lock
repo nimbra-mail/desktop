@@ -1,0 +1,16 @@
+# WPE WebKit, as Nimbra's Linux packages carry it (docs/platforms.md, "WPE WebKit").
+#
+# version, source_sha256: the release tarball from wpewebkit.org that scripts/wpe-build.sh
+#   builds, checked by this SHA-256 and by WebKit's signature (linux/wpewebkit/signing-keys.gpg).
+# build: counts builds of that version (a change to linux/wpewebkit/nimbra.cmake or to
+#   patches/wpewebkit-*.patch needs a new one).
+# <arch>_sha256: the built folder, wpewebkit-<version>-<build>-linux-<arch>.tar.xz, attached to
+#   this repo's release wpe-<version>-<build> by .github/workflows/wpe.yml. CI and the
+#   release download it and check it by these (scripts/wpe-fetch.sh); they never build WebKit.
+#
+# Written by scripts/wpe-bump.sh, never by hand.
+version=2.54.5
+source_sha256=f9b8bad19d2873a5a433b2d69877319ad1d910cb10fce7d35e2ae8ac42f6f77c
+build=1
+x86_64_sha256=
+aarch64_sha256=
