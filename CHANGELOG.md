@@ -7,6 +7,7 @@
 
 ### Fixed
 - **Typing with an input method no longer closes Nimbra.** Pressing Backspace after a Chinese, Japanese or Korean input method shortened the text it was composing could crash a text field; the cursor now stays inside the text. Thanks, [zwsn](https://github.com/zwsn).
+- **Adding an account works from the keyboard.** Return and Space now choose a card and press the links, buttons and switches when adding an account, the arrow keys pick SSL/TLS or STARTTLS, and in Settings Tab goes through the page and on to the sidebar, as on every other page. A switch's knob also sits in its middle at every screen scale.
 
 ## [0.1.66] - 2026-12-15
 

@@ -1850,7 +1850,9 @@ pub(super) fn switch(t: &Theme, on: bool) -> Div {
         .flex_none()
         .w(dp(36.))
         .h(dp(21.))
-        // A border either way, so the knob keeps the same inset on and off.
+        // A border either way, so the knob keeps the same inset on and off; centred by the
+        // layout, not by the insets adding up, which round unevenly at fractional scales.
+        .items_center()
         .p(dp(1.))
         .border_1()
         .rounded_full()
@@ -1866,7 +1868,8 @@ pub(super) fn switch(t: &Theme, on: bool) -> Div {
                 .size(dp(17.))
                 .rounded_full()
                 .bg(gpui::white())
-                .shadow(vec![shadow(c(0x000000, 0.25), 1., 2., 0.)]),
+                // All round, not dropped below it, so it doesn't look set high.
+                .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
 }
 
