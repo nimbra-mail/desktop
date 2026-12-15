@@ -81,7 +81,7 @@ accounts-incoming = 收件（IMAP）
 accounts-outgoing = 发件（SMTP）
 accounts-port = 端口
 accounts-security = 安全性
-accounts-smtp-own-login = 使用不同的用户名和密码
+accounts-smtp-own-login = 发件服务器 (SMTP) 使用不同的登录信息
 accounts-password-hint = 密码或 App 密码
 accounts-username-hint = 通常是你的邮件地址
 # The Gmail form’s app password field.

@@ -101,7 +101,7 @@ accounts-incoming = Příchozí (IMAP)
 accounts-outgoing = Odchozí (SMTP)
 accounts-port = Port
 accounts-security = Zabezpečení
-accounts-smtp-own-login = Použít jiné uživatelské jméno a heslo
+accounts-smtp-own-login = Pro odchozí server (SMTP) použít jiné přihlašovací údaje
 accounts-password-hint = Heslo nebo heslo aplikace
 accounts-username-hint = Obvykle tvá adresa
 # The Gmail form’s app password field.

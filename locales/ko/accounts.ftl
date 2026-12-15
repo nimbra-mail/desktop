@@ -81,7 +81,7 @@ accounts-incoming = 수신(IMAP)
 accounts-outgoing = 발신(SMTP)
 accounts-port = 포트
 accounts-security = 보안
-accounts-smtp-own-login = 다른 사용자 이름과 암호 사용
+accounts-smtp-own-login = 발신 서버(SMTP)에 다른 로그인 정보 사용
 accounts-password-hint = 암호 또는 앱 암호
 accounts-username-hint = 보통 이메일 주소
 # The Gmail form’s app password field.

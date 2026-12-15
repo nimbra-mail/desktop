@@ -81,7 +81,7 @@ accounts-incoming = Inkomend (IMAP)
 accounts-outgoing = Uitgaand (SMTP)
 accounts-port = Poort
 accounts-security = Beveiliging
-accounts-smtp-own-login = Andere gebruikersnaam en ander wachtwoord gebruiken
+accounts-smtp-own-login = Andere inloggegevens gebruiken voor de uitgaande server (SMTP)
 accounts-password-hint = Wachtwoord of appwachtwoord
 accounts-username-hint = Meestal je adres
 # The Gmail form’s app password field.

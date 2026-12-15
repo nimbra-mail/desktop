@@ -81,7 +81,7 @@ accounts-incoming = Εισερχόμενα (IMAP)
 accounts-outgoing = Εξερχόμενα (SMTP)
 accounts-port = Θύρα
 accounts-security = Ασφάλεια
-accounts-smtp-own-login = Χρήση διαφορετικού ονόματος χρήστη και συνθηματικού
+accounts-smtp-own-login = Χρήση διαφορετικών στοιχείων σύνδεσης για τον διακομιστή εξερχομένων (SMTP)
 accounts-password-hint = Συνθηματικό ή συνθηματικό εφαρμογής
 accounts-username-hint = Συνήθως η διεύθυνσή σας
 # The Gmail form’s app password field.

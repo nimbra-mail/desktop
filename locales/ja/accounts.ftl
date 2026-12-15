@@ -81,7 +81,7 @@ accounts-incoming = 受信（IMAP）
 accounts-outgoing = 送信（SMTP）
 accounts-port = ポート
 accounts-security = セキュリティ
-accounts-smtp-own-login = 別のユーザ名とパスワードを使う
+accounts-smtp-own-login = 送信サーバー（SMTP）に別のログイン情報を使う
 accounts-password-hint = パスワードまたはアプリパスワード
 accounts-username-hint = 通常はメールアドレス
 # The Gmail form’s app password field.

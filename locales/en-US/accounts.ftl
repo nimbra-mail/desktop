@@ -81,7 +81,7 @@ accounts-incoming = Incoming (IMAP)
 accounts-outgoing = Outgoing (SMTP)
 accounts-port = Port
 accounts-security = Security
-accounts-smtp-own-login = Use a different username and password
+accounts-smtp-own-login = Use a different login for the outgoing server (SMTP)
 accounts-password-hint = Password or app password
 accounts-username-hint = Usually your address
 # The Gmail form’s app password field.

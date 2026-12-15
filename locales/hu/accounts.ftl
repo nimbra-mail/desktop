@@ -81,7 +81,7 @@ accounts-incoming = Bejövő (IMAP)
 accounts-outgoing = Kimenő (SMTP)
 accounts-port = Port
 accounts-security = Biztonság
-accounts-smtp-own-login = Másik felhasználónév és jelszó használata
+accounts-smtp-own-login = Másik bejelentkezés használata a kimenő (SMTP) szerverhez
 accounts-password-hint = Jelszó vagy alkalmazásjelszó
 accounts-username-hint = Általában az e-mail-cím
 # The Gmail form’s app password field.

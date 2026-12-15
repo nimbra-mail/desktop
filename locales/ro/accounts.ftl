@@ -81,7 +81,7 @@ accounts-incoming = Primire (IMAP)
 accounts-outgoing = Trimitere (SMTP)
 accounts-port = Port
 accounts-security = Securitate
-accounts-smtp-own-login = Folosiți alt nume de utilizator și altă parolă
+accounts-smtp-own-login = Folosiți altă autentificare pentru serverul de trimitere (SMTP)
 accounts-password-hint = Parolă sau parolă de aplicație
 accounts-username-hint = De obicei, adresa dvs.
 # The Gmail form’s app password field.

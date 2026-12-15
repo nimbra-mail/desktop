@@ -46,6 +46,9 @@ static GOOGLE_LOGO: std::sync::LazyLock<Arc<gpui::Image>> = std::sync::LazyLock:
 /// has verified Nimbra.
 pub(super) const GOOGLE_SIGN_IN_FOR_NEW: bool = false;
 
+/// The narrowest a server's host field gets before its port and security wrap under it.
+const SERVER_HOST_MIN_W: f32 = 180.;
+
 /// Fastmail's page for making an API token.
 const FASTMAIL_TOKENS: &str = "https://app.fastmail.com/settings/security/tokens";
 
@@ -1481,17 +1484,34 @@ impl Nimbra {
                           host: &Entity<TextInput>,
                           port: &Entity<TextInput>,
                           secured: AnyElement| {
+            // One line when the sheet is wide enough; on a narrow one the host keeps the
+            // whole width and its port and security go under it, rather than squeezing it.
+            // Side by side the host takes the room (it grows a thousand times faster); on a
+            // line of their own the port takes it.
             div()
                 .flex()
+                .flex_wrap()
                 .gap(dp(8.))
-                .child(div().flex_1().min_w(dp(0.)).child(field(label, host)))
                 .child(
                     div()
-                        .w(dp(76.))
-                        .flex_none()
-                        .child(field(&t!("accounts-port"), port)),
+                        .flex_1()
+                        .flex_grow(1000.)
+                        .min_w(dp(SERVER_HOST_MIN_W))
+                        .child(field(label, host)),
                 )
-                .child(div().w(dp(SWITCH_W)).flex_none().child(secured))
+                .child(
+                    div()
+                        .flex()
+                        .flex_grow(1.)
+                        .gap(dp(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(76.))
+                                .child(field(&t!("accounts-port"), port)),
+                        )
+                        .child(div().w(dp(SWITCH_W)).flex_none().child(secured)),
+                )
         };
         div()
             .flex()
@@ -1660,7 +1680,7 @@ impl Nimbra {
             )
     }
 
-    /// "Use a different username and password", under the outgoing server: a Tab stop,
+    /// "Use a different login for the outgoing server (SMTP)": a Tab stop,
     /// flipped with Space or Return (in the sheet's links' context), or a click.
     fn smtp_login_switch(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let Some(sheet) = &self.account_sheet else {
@@ -1677,14 +1697,18 @@ impl Nimbra {
             .justify_between()
             .gap(dp(12.))
             .cursor_pointer()
+            // The words wrap onto more lines before the switch is pushed out of the sheet.
             .child(
                 div()
+                    .flex_1()
+                    .min_w(dp(0.))
                     .text_size(dp(13.))
                     .text_color(t.text2)
                     .child(t!("accounts-smtp-own-login")),
             )
             .child(
                 super::settings_window::switch(t, sheet.smtp_login)
+                    .flex_none()
                     .track_focus(focus)
                     .focus(move |s| s.shadow(vec![halo.clone()])),
             )

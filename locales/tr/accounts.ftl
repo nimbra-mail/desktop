@@ -81,7 +81,7 @@ accounts-incoming = Gelen (IMAP)
 accounts-outgoing = Giden (SMTP)
 accounts-port = Bağlantı noktası
 accounts-security = Güvenlik
-accounts-smtp-own-login = Farklı bir kullanıcı adı ve parola kullan
+accounts-smtp-own-login = Giden sunucu (SMTP) için farklı bir oturum açma bilgisi kullan
 accounts-password-hint = Parola veya uygulama parolası
 accounts-username-hint = Genellikle adresiniz
 # The Gmail form’s app password field.

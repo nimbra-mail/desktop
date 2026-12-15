@@ -81,7 +81,7 @@ accounts-incoming = Saapuva (IMAP)
 accounts-outgoing = Lähtevä (SMTP)
 accounts-port = Portti
 accounts-security = Suojaus
-accounts-smtp-own-login = Käytä eri käyttäjänimeä ja salasanaa
+accounts-smtp-own-login = Käytä lähtevän postin palvelimelle (SMTP) eri kirjautumistietoja
 accounts-password-hint = Salasana tai sovellussalasana
 accounts-username-hint = Yleensä osoitteesi
 # The Gmail form’s app password field.
