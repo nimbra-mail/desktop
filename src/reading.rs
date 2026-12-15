@@ -5880,11 +5880,15 @@ pub(super) fn toolbar(t: &Theme) -> Div {
         // icons' glyphs sit as far from the edges as Compose does from the list's line
         // (LIST_RIGHT), past their buttons' own 7pt.
         .pl(dp(LIST_RIGHT - 7.))
-        .pr(dp(LIST_RIGHT - 7.))
+        // Clear of the close button where the app draws the window's frame (`csd`).
+        .pr(dp(LIST_RIGHT - 7. + crate::csd::reserve()))
         .h(dp(crate::ui::top_bar()))
         .border_b_1()
         .border_color(t.border)
         .on_mouse_down(MouseButton::Left, drag_or_zoom)
+        .on_mouse_down(MouseButton::Right, |event, window, _| {
+            crate::csd::title_menu(event, window)
+        })
 }
 
 pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {

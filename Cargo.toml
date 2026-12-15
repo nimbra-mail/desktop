@@ -21,12 +21,12 @@ chrono = { version = "0.4.45", features = ["unstable-locales"] }
 ego-tree = "0.11"
 futures = "0.3"
 getrandom = "0.2"
-# Without the default `wayland` feature: on Linux GPUI draws through X11 (XWayland in a
-# Wayland session), where WebKitGTK can be embedded in its window (`src/webview/linux.rs`).
-gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "windows-manifest", "x11"] }
+# On Linux GPUI draws through Wayland in a Wayland session and through X11 in an X11 one
+# (NIMBRA_X11=1 holds it to X11, through XWayland; `src/session.rs`).
+gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "windows-manifest", "wayland", "x11"] }
 # The platform GPUI runs on (`gpui_platform::application()` in `src/main.rs`). Shaders are
 # compiled when the app starts, so building needs no Metal toolchain.
-gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "x11"] }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
 # when they arrive (`pictures::on_white`), and an email's picture is read once, off the
 # main thread (`mail_views::picture`; TIFF on macOS).
@@ -142,8 +142,9 @@ winresource = "0.1"
 
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
-# The WPE spike on native Wayland (`examples/wpe_spike.rs`); never for the app.
-wpe-wayland = ["gpui/wayland", "gpui_platform/wayland"]
+# The WPE spike on native Wayland (`examples/wpe_spike.rs`). GPUI's Wayland backend is now
+# part of every Linux build, so this adds nothing; kept so the spike's command still works.
+wpe-wayland = []
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 wry = "0.58"

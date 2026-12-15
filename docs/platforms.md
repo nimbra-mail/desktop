@@ -27,8 +27,10 @@ code lives in that module only:
   system (a key's label, a binding) states the expectation per system, or is marked
   `#[cfg(target_os = "macos")]` with a twin for the others.
 
-Linux runs on X11 (XWayland under a Wayland session), with WebKitGTK for the emails and the
-editor; see "Building and testing on Linux" below.
+Linux runs natively on Wayland in a Wayland session and on X11 in an X11 one (`NIMBRA_X11=1`
+holds it to X11, through XWayland). The emails and the editor are WebKitGTK views inside the
+X11 window, so on Wayland they show in Nimbra's own reader and plain-text editor until the
+WPE views take their place; see "Building and testing on Linux" and "Wayland" below.
 
 ## What differs, and where
 
@@ -48,7 +50,7 @@ editor; see "Building and testing on Linux" below.
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
 | Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager or Flatpak |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
-| Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
+| Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
 | One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
@@ -185,9 +187,10 @@ same way after it is built.
 
 ## Building and testing on Linux
 
-Nimbra on Linux draws through X11, and through XWayland in a Wayland session: GPUI is built
-without its Wayland feature, so WebKitGTK 4.1 can be embedded in the app's window. It is
-built and tested on Ubuntu 24.04. The build needs, from apt:
+Nimbra on Linux draws through Wayland in a Wayland session and through X11 in an X11 one:
+GPUI is built with both, and connects to `WAYLAND_DISPLAY` when it is set, else to
+`DISPLAY` (`src/session.rs`). WebKitGTK 4.1 is embedded in the app's window on X11 only.
+It is built and tested on Ubuntu 24.04. The build needs, from apt:
 
 ```sh
 sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
@@ -201,7 +204,7 @@ sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
 Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
 Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
 
-The interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
+On X11 the interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
 Under XWayland with neither, it is 1, as for GTK and Qt apps: XWayland gives each monitor's
 physical size, not the scale the desktop was set to (`patches/gpui.patch`).
 
@@ -210,6 +213,30 @@ OpenGL driver passes GPUI's surface check but never presents a frame, so the win
 empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), unless it is
 set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
 first when there is one. Physical hardware never reports that vendor, so nothing changes there.
+
+### Wayland
+
+In a Wayland session the app's windows are Wayland ones (`hyprctl clients` says
+`xwayland: false`, `xprop` can't pick them). `NIMBRA_X11=1` (any value but empty or 0) holds
+GPUI to X11 instead, through XWayland, to compare the two: only GPUI is told, so a browser
+or an attachment's app Nimbra opens still gets the session's Wayland display. What differs:
+
+| What | X11 (and XWayland) | Wayland |
+| --- | --- | --- |
+| Emails and the editor | WebKitGTK views in X11 windows inside the app's (`gtk_loop`) | Nimbra's own reader and plain-text editor: GTK is not started at all (an X11 window can't go into a Wayland one), which also keeps the app off XWayland. The WPE views, drawn by GPUI, are to take their place |
+| Where a window opens | where it was, from `window.json` | where the compositor puts it, at the size it was: a Wayland window can't place itself or learn where it is. Every window is opened at 0, 0 (`ui::app_window`), and the place kept from an X11 session is left in `window.json` as it was |
+| Pop-ups (Snooze's menu, text size, address suggestions, Settings' account picker) | windows of their own, placed on the screen | the compositor's pop-ups of the window in front (xdg_popup, `popup::open`), at their place in it, slid back onto the screen at an edge, moving with the window. One that takes the keyboard grabs the pointer as a menu does (a click in another app closes it), and keys pressed in the window under it are passed to it as well, for a desktop that leaves the keyboard there (sway). A click in another of the app's windows closes it (`csd::presses`). The notices and the main menus are drawn in the window, as on X11 |
+| Sidebar that hides itself | the pointer from X (`gtk_loop::pointer_in`), also over an email | the window's own pointer, and whether it is in the window: one that left fast from near the left edge counts as past it (`autohide::left_by`) |
+| A click outside a menu over an email | read from X | not needed: the WPE views are part of the window, so GPUI sees the click |
+| Title bar | the desktop's | the desktop's where it draws one (KDE, Hyprland, sway: GPUI asks for it). GNOME draws none, and there each window draws its own frame (`csd`): dragging the top bar moves it once the pointer has gone 4 points (Wayland's move takes the pointer at once, so a click on a button in the bar would have been lost), a double click maximizes it, a right click opens GNOME's window menu, a 6-point band along the edges resizes it (not when maximized or tiled to that edge), and a close button sits at the right of the top bar, named as the menu's Close Window. Settings and the shortcuts, with no bar of their own, take a press along their top as one |
+| Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run |
+| Bringing the window forward (a second launch, the tray, a notification) | X11 focus | an xdg-activation request: without a token from what the person clicked, most compositors mark the window as wanting attention rather than raising it |
+| Blur behind the window | none | GPUI's background blur protocol where the compositor has one (KDE; ext-background-effect) |
+
+Unchanged on Wayland, through GPUI and D-Bus: the clipboard (and the primary selection),
+the input method (text-input-v3), cursor shapes, files dropped on the window, the file
+pickers (the desktop portal), the light or dark look (the Settings portal), notifications,
+the tray (StatusNotifierItem), the unread count on the dock, and open at login.
 
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
 (`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the

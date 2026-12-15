@@ -1453,8 +1453,18 @@ impl Nimbra {
                     .border_b_1()
                     .border_color(t.border)
                     .pl(dp(LIST_LEFT))
-                    .pr(dp(LIST_RIGHT))
+                    // At the window's right edge with no reader, clear of the close button
+                    // where the app draws the window's frame (`csd`).
+                    .pr(dp(LIST_RIGHT
+                        + if self.list_fills() {
+                            crate::csd::reserve()
+                        } else {
+                            0.
+                        }))
                     .on_mouse_down(MouseButton::Left, drag_or_zoom)
+                    .on_mouse_down(MouseButton::Right, |event, window, _| {
+                        crate::csd::title_menu(event, window)
+                    })
                     .child(
                         div()
                             .relative()

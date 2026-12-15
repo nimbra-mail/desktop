@@ -36,10 +36,15 @@ thread_local! {
 }
 
 /// Starts GTK and its loop. Main thread, once, when the app has launched. Without a display
-/// GTK can use (or with GTK missing), web views are not made and the app keeps its own reader
-/// and plain-text editor.
+/// GTK can use (or with GTK missing, or the app's windows on Wayland), web views are not made
+/// and the app keeps its own reader and plain-text editor.
 pub fn install(cx: &mut gpui::App) {
     if RUNNING.get() {
+        return;
+    }
+    // A Wayland window can't hold an X11 one, so GTK has nothing to do there: not started,
+    // which also keeps the app off XWayland (GNOME starts it for the first X11 client).
+    if crate::session::wayland() {
         return;
     }
     // GTK's windows are X11 ones, inside GPUI's. Set here rather than with GDK_BACKEND, which
@@ -772,6 +777,10 @@ fn descends(window: c_ulong, ancestor: c_ulong) -> bool {
 /// an X error it did not expect. For a web view dropped after its window: X destroyed the
 /// view's own window with it, and destroying it again is an error.
 pub(crate) fn ignoring_x_errors<T>(f: impl FnOnce() -> T) -> T {
+    // GDK panics when asked for its display before it has started (on Wayland, never).
+    if !running() {
+        return f();
+    }
     let display = gtk::gdk::Display::default()
         .and_then(|display| gtk::prelude::Cast::downcast::<gdkx11::X11Display>(display).ok());
     if let Some(display) = &display {
@@ -860,11 +869,15 @@ pub fn frame(window: &gpui::Window) -> Option<(i32, i32, i32, i32)> {
     .flatten()
 }
 
-/// Runs `act` with Xlib and GDK's X display (the one GTK and the web views use).
+/// Runs `act` with Xlib and GDK's X display (the one GTK and the web views use). None
+/// before GTK runs, and on Wayland, where it never does.
 pub(crate) fn with_xlib<T>(
     act: impl FnOnce(&x11_dl::xlib::Xlib, *mut x11_dl::xlib::Display) -> T,
 ) -> Option<T> {
     use x11_dl::xlib::Xlib;
+    if !running() {
+        return None;
+    }
     static XLIB: std::sync::OnceLock<Option<Xlib>> = std::sync::OnceLock::new();
     let xlib = XLIB.get_or_init(|| Xlib::open().ok()).as_ref()?;
     let display = gtk::gdk::Display::default()?;

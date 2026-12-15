@@ -282,6 +282,17 @@ mod platform {
             });
         }
         let at = window.mouse_position();
+        // Wayland says when the pointer leaves the window and keeps its last place inside,
+        // as XWayland does (no window can see it outside its own).
+        #[cfg(target_os = "linux")]
+        if crate::session::wayland() {
+            let (x, y) = (f32::from(at.x), f32::from(at.y));
+            return Some(Pointer {
+                x: left_by(x, y, height, window.is_window_hovered()),
+                level: level(y),
+                pressed: false,
+            });
+        }
         Some(Pointer {
             x: f32::from(at.x),
             level: level(f32::from(at.y)),
@@ -289,10 +300,11 @@ mod platform {
         })
     }
 
-    /// X11's `x` for the pointer, unless it has gone out of the window (`inside` false)
-    /// from where X still has it, inside: under XWayland a pointer that leaves every X
-    /// window keeps its last place, so a fast move off the left edge (into the desktop's
-    /// gap there) was last seen a little way in, and never reached the edge strip. Gone
+    /// The pointer's `x`, unless it has gone out of the window (`inside` false) from where
+    /// it was last seen, inside: under XWayland a pointer that leaves every X window keeps
+    /// its last place, as one that leaves the window does on Wayland, so a fast move off
+    /// the left edge (into the desktop's gap there) was last seen a little way in, and
+    /// never reached the edge strip. Gone
     /// from near the left edge, it is taken as just past it (`Peek::look`'s fly-past). Not
     /// near a corner (`y` in a window `height` tall): that was a move up or down, to the
     /// desktop's bar, say.
