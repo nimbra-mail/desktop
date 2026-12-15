@@ -2144,7 +2144,8 @@ impl Nimbra {
             sidebar_narrowed: false,
             pick_end: None,
             list_cursor: false,
-            reader_idle: true,
+            // Screenshots (NIMBRA_SCREEN) and NIMBRA_OPEN start on an open thread.
+            reader_idle: screen.is_empty() && std::env::var_os("NIMBRA_OPEN").is_none(),
             reveal_row: Default::default(),
             reveal_cursor: Default::default(),
             shortcuts_window: None,
