@@ -1205,8 +1205,10 @@ impl Nimbra {
         // After this event, when the window that asked is free to be read.
         cx.spawn(async move |this, cx| {
             let started = cx.update(|cx| {
+                // A pop-up (the menu Print was picked in) is no toplevel: the main window.
                 let parent = cx
                     .active_window()
+                    .filter(|handle| !crate::popup::anchored_popup(*handle))
                     .or_else(|| crate::main_window(cx).map(Into::into))
                     .and_then(|handle| {
                         handle

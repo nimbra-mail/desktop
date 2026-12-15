@@ -743,7 +743,8 @@ pub fn open<V: 'static + gpui::Render>(
     build: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>,
 ) -> anyhow::Result<gpui::WindowHandle<V>> {
     let kind = anchored(bounds, focus, cx);
-    let grabs = kind.is_some() && focus;
+    let attached = kind.is_some();
+    let grabs = attached && focus;
     let opened = cx.open_window_sync(
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
@@ -767,13 +768,31 @@ pub fn open<V: 'static + gpui::Render>(
             build(window, cx)
         },
     );
+    if attached && let Ok(handle) = &opened {
+        ANCHORED.with_borrow_mut(|anchored| {
+            anchored.retain(|open| cx.windows().contains(open));
+            anchored.push((*handle).into());
+        });
+    }
     if grabs && let Ok(handle) = &opened {
         keys_to((*handle).into(), cx);
     }
     opened
 }
 
+/// Whether `window` is one of the pop-ups attached to a window on Wayland (an `xdg_popup`,
+/// not a window of its own): what asks for a toplevel (the print dialog's parent) takes
+/// the main window instead. Never elsewhere.
+#[cfg(target_os = "linux")]
+pub fn anchored_popup(window: gpui::AnyWindowHandle) -> bool {
+    ANCHORED.with_borrow(|anchored| anchored.contains(&window))
+}
+
 thread_local! {
+    /// The pop-ups opened attached to a window (Wayland), the closed ones dropped as the
+    /// next opens.
+    static ANCHORED: std::cell::RefCell<Vec<gpui::AnyWindowHandle>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// The keys passed to the pop-up that takes the keyboard on Wayland (`keys_to`).
     static KEYS_TO: std::cell::RefCell<Option<gpui::Subscription>> =
         const { std::cell::RefCell::new(None) };

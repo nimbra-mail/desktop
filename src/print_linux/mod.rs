@@ -49,18 +49,21 @@ impl Outcome {
     }
 }
 
-/// The dialog's parent: the app's window, so the dialog sits over it (X11; a Wayland
-/// window needs an exported handle, so there the dialog is on its own).
+/// The dialog's parent: the app's window, so the dialog sits over it. On X11 its id; on
+/// Wayland a handle exported for it with xdg-foreign, which lasts as long as the
+/// identifier (kept until the print is over). `window` has to be a toplevel: exporting a
+/// pop-up's surface is a protocol error, which ends the app's connection. None where the
+/// desktop exports nothing (the dialog is then on its own).
 pub fn parent(window: &gpui::Window) -> Option<WindowIdentifier> {
-    use raw_window_handle::RawWindowHandle;
-    match raw_window_handle::HasWindowHandle::window_handle(window)
-        .ok()?
-        .as_raw()
-    {
-        RawWindowHandle::Xlib(x) => Some(WindowIdentifier::from_xid(x.window)),
-        RawWindowHandle::Xcb(x) => Some(WindowIdentifier::from_xid(x.window.get().into())),
-        _ => None,
-    }
+    use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+    let handle = HasWindowHandle::window_handle(window).ok()?.as_raw();
+    let display = HasDisplayHandle::display_handle(window)
+        .ok()
+        .map(|display| display.as_raw());
+    // On Wayland, a round trip to the compositor on a queue of ashpd's own, on its thread.
+    // GPUI holds no read on the display while it runs the app's code, so this can't wait
+    // on it.
+    futures::executor::block_on(WindowIdentifier::from_raw_handle(&handle, display.as_ref()))
 }
 
 /// Prints the print page `page` (`print::document`) titled `title`, on a thread of its own,

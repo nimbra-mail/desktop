@@ -126,8 +126,12 @@ libsqlite3-sys = { version = "0.40", optional = true }
 # versions wry uses; and D-Bus for notifications, the unread badge and the desktop's settings.
 [target.'cfg(target_os = "linux")'.dependencies]
 cairo-rs = { version = "0.22", features = ["png"] }
-# The print portal (`src/print_linux/`), at the version GPUI already uses for its portals.
-ashpd = { version = "0.13", default-features = false, features = ["async-io", "print"] }
+# The print portal (`src/print_linux/`), at the version GPUI already uses for its portals;
+# with the window's handle (`raw_handle`), exported on Wayland (`wayland`: xdg-foreign, on
+# the system libwayland GPUI uses), so the dialog is the window's.
+ashpd = { version = "0.13", default-features = false, features = [
+    "async-io", "print", "raw_handle", "wayland",
+] }
 # The printed pages' pictures, compressed in the PDF (`src/print_linux/pdf.rs`); already
 # built for the image crates.
 flate2 = "1"

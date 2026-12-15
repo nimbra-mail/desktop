@@ -74,7 +74,7 @@ by the app (`src/webview/wpe/`), on both; WebKitGTK (`NIMBRA_WEBVIEW=gtk`) on X1
 | Theme | the view's appearance | DevTools media emulation, this view only | WPE's dark-mode setting, which sets `prefers-color-scheme` |
 | Darkening light mail | `dark_mail.js` in its own WebKit world, put in for pages to darken | `dark_mail.js` in every page, acting only on a page carrying this view's random mark | as Windows |
 | Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | none needed: the app draws the email in step |
-| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKit's own copy, into the app's clipboard; printing not yet |
+| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKit's own copy, into the app's clipboard; printing through a PDF and the desktop portal's dialog (`print_linux`) |
 | Its process going | reported, the view is made again | the same | the same |
 | Right-click | the web view's own menu | the web view's own menu | Nimbra's own menu (`Menu::Email`): Open link, Copy link, Copy, Select all; never WebKit's |
 
@@ -239,6 +239,7 @@ or an attachment's app Nimbra opens still gets the session's Wayland display. Wh
 | A click outside a menu over an email | GPUI sees it, the WPE views being part of the window; read from X for WebKitGTK's | GPUI sees it |
 | Title bar | the desktop's | the desktop's where it draws one (KDE, Hyprland, sway: GPUI asks for it). GNOME draws none, and there each window draws its own frame (`csd`): dragging the top bar moves it once the pointer has gone 4 points (Wayland's move takes the pointer at once, so a click on a button in the bar would have been lost), a double click maximizes it, a right click opens GNOME's window menu, a 6-point band along the edges resizes it (not when maximized or tiled to that edge), and a close button sits at the right of the top bar, named as the menu's Close Window. Settings and the shortcuts, with no bar of their own, take a press along their top as one |
 | Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run. A window's last row or column of pixels can be half in it (751 points at 1.5 are 1126.5 pixels): each window draws its colour a point past its edges, under the rest (`ui::backdrop`) |
+| The print dialog (the desktop portal's) | over the window that asked, by its X11 id | over the window that asked, by a handle exported for it (xdg-foreign, `print_linux::parent`); the main window when that is a pop-up (`popup::anchored_popup`), which can't be exported. On its own where the desktop exports nothing |
 | Bringing the window forward (a second launch, the tray, a notification) | X11 focus | an xdg-activation request: without a token from what the person clicked, most compositors mark the window as wanting attention rather than raising it |
 | Blur behind the window | none: the windows are opaque, the sidebar solid (`ui::main_window_background`) | the same |
 
