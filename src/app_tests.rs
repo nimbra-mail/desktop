@@ -148,3 +148,145 @@ fn signed_in_the_inbox_lists_the_accounts_mail() {
     assert!(ready, "signed in, and the inbox listed");
     assert_eq!(ids, ["t1", "t2"]);
 }
+
+/// A new message, written as a user does: `c`, the address, Tab past the "Cc Bcc" button
+/// to the subject, Tab to the text.
+fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &str) {
+    cx.simulate_keystrokes("c");
+    cx.simulate_input(to);
+    cx.simulate_keystrokes("tab tab");
+    cx.simulate_input(subject);
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input(text);
+    cx.run_until_parked();
+}
+
+/// Lets `time` pass on the app's clock, and what it started run.
+fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
+    cx.executor().advance_clock(time);
+    cx.run_until_parked();
+}
+
+/// How long a sent message can be taken back (Settings › Composing).
+fn undo_time(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Duration {
+    nimbra.read_with(cx, |nimbra, _| {
+        crate::outbox::undo_delay(nimbra.settings.undo_send)
+    })
+}
+
+/// (to, subject, text) of each message the server took.
+fn sent(fake: &Fake) -> Vec<(String, String, String)> {
+    fake.sent
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|mail| (mail.to.clone(), mail.subject.clone(), mail.body.clone()))
+        .collect()
+}
+
+fn mira() -> Vec<(String, String, String)> {
+    vec![(
+        "mira@example.com".into(),
+        "Lunch".into(),
+        "See you at noon".into(),
+    )]
+}
+
+#[test]
+fn a_message_sent_reaches_the_server_once_it_can_no_longer_be_taken_back() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+    assert!(sent(&fake).is_empty(), "it can still be taken back");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake), mira());
+}
+
+#[test]
+fn undo_brings_the_message_back_and_nothing_is_sent() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-z");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo * 2);
+    assert!(sent(&fake).is_empty());
+    let subject = nimbra.read_with(cx, |nimbra, cx| {
+        let composer = nimbra.compose.as_ref()?;
+        Some(composer.subject.read(cx).text())
+    });
+    assert_eq!(subject.as_deref(), Some("Lunch"));
+}
+
+#[test]
+fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let (offline, waiting) = nimbra.read_with(cx, |nimbra, _| (nimbra.offline, nimbra.queue.len()));
+    assert!(offline);
+    assert_eq!(waiting, 1, "it waits to be sent");
+    assert!(sent(&fake).is_empty());
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(sent(&fake), mira());
+    let (offline, waiting) = nimbra.read_with(cx, |nimbra, _| (nimbra.offline, nimbra.queue.len()));
+    assert!(!offline);
+    assert_eq!(waiting, 0);
+}
+
+#[test]
+fn a_draft_deleted_elsewhere_comes_back_to_be_sent_again_as_a_new_message() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    // Saved as a draft as it is written.
+    wait(cx, Duration::from_secs(5));
+    assert_eq!(fake.drafts.lock().unwrap().len(), 1, "saved as a draft");
+    fake.drafts.lock().unwrap().clear();
+    cx.simulate_keystrokes("cmd-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert!(sent(&fake).is_empty());
+    let (error, draft) = nimbra.read_with(cx, |nimbra, _| {
+        let composer = nimbra.compose.as_ref();
+        (
+            composer.and_then(|c| c.error.clone()),
+            composer.and_then(|c| c.draft_id.clone()),
+        )
+    });
+    assert_eq!(error, Some(super::composer::draft_gone_on_send()));
+    assert_eq!(draft, None, "sent again, it goes as a new message");
+}
+
+#[test]
+fn a_message_sent_later_goes_at_the_first_check_once_it_is_due() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    // Due as soon as it is in the list (the schedule is read on the system's clock).
+    let now = chrono::Utc::now().timestamp_millis();
+    nimbra.update(cx, |nimbra, cx| nimbra.schedule_send(now, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+    wait(cx, Duration::from_secs(20));
+    assert_eq!(sent(&fake), mira());
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.scheduled.is_empty()));
+}
