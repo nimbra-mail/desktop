@@ -23,6 +23,7 @@
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
 - **Signing out of the account shown keeps saying so.** The notice that you were signed out stayed only until the other account's mail appeared. Thanks, [pincetgore](https://github.com/pincetgore).
 - **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
+- **A draft sent or discarded somewhere else leaves Drafts.** Opening it said "That draft is still saving" every time; now Nimbra checks with the server and the draft goes away.
 
 ## [0.1.66] - 2026-12-15
 

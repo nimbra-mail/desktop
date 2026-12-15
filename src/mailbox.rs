@@ -3013,6 +3013,7 @@ impl Nimbra {
             .row_of(&id, &account)
             .is_some_and(|row| crate::data::has_draft(&self.mails[row]));
         let jmap = self.kind_of(&account) == Some(AccountKind::Jmap);
+        let checker = client.clone();
         cx.spawn(async move |this, cx| {
             let thread_id = id.clone();
             let result = within(cx.background_executor(), async move {
@@ -3100,6 +3101,12 @@ impl Nimbra {
                         cx.notify();
                     }
                     Err(error) => {
+                        // A draft not found twice may have been sent or discarded where the
+                        // change feed did not say: the server is asked whether it still has
+                        // it, and its row goes if not (one still saving stays).
+                        if error.is::<super::composer::StillSaving>() {
+                            this.recheck_kept(&account, checker, id.clone(), cx);
+                        }
                         this.body_failed.insert(key);
                         this.fail(error, cx);
                     }
