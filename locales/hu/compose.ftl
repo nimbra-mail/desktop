@@ -46,6 +46,8 @@ compose-files-fold = Egy sor mutatása
 compose-files-unfold = Összes melléklet mutatása
 compose-no-folders = Mappát nem lehet csatolni. Előbb tömörítse.
 compose-too-large = A mellékletek összesen legfeljebb 25 MB-osak lehetnek.
+compose-paste-picture-failed = A képet nem sikerült beilleszteni.
+compose-paste-file-failed = Egy másolt fájlt nem sikerült beolvasni.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Küldés…

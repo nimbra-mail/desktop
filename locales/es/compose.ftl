@@ -46,6 +46,8 @@ compose-files-fold = Mostrar una línea
 compose-files-unfold = Mostrar todos los adjuntos
 compose-no-folders = No se pueden adjuntar carpetas. Comprímelas primero.
 compose-too-large = Los adjuntos pueden sumar 25 MB en total.
+compose-paste-picture-failed = No se pudo pegar la imagen.
+compose-paste-file-failed = No se pudo leer un archivo copiado.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Enviando…

@@ -73,6 +73,8 @@ compose-files-fold = Show one line
 compose-files-unfold = Show every attachment
 compose-no-folders = Folders can’t be attached. Zip them first.
 compose-too-large = Attachments can be 25 MB in total.
+compose-paste-picture-failed = That picture couldn’t be pasted.
+compose-paste-file-failed = A copied file couldn’t be read.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Sending…

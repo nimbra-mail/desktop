@@ -7,9 +7,9 @@ use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use nimbra_core::mail;
 use nimbra_core::rich::{ImageKind, sniff};
 
 /// Prefix of the lightweight image placeholder kept inside the editor's IPC messages.
@@ -35,24 +35,59 @@ pub enum ClipboardMedia {
     Image(Vec<u8>),
 }
 
-/// Whether `path` has an image file extension that can be inserted inline.
+/// Why a paste failed, shown to the user in their language.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasteError {
+    /// Over Gmail's 25 MB, counting what is already attached and inline.
+    TooLarge,
+    /// A picture that could not be read or converted (corrupt, unsupported, too big to decode).
+    Picture,
+    /// A copied file that could not be opened or read.
+    File,
+}
+
+impl PasteError {
+    /// The message for the composer's error line.
+    pub fn message(self) -> gpui::SharedString {
+        match self {
+            PasteError::TooLarge => t!("compose-too-large"),
+            PasteError::Picture => t!("compose-paste-picture-failed"),
+            PasteError::File => t!("compose-paste-file-failed"),
+        }
+    }
+}
+
+/// What a paste of copied files becomes: pictures to insert, other paths to attach.
+#[derive(Debug, Default)]
+pub struct PastedFiles {
+    pub images: Vec<InlineImage>,
+    /// Handed to `attach_files`, which reads them and reports folders.
+    pub attach: Vec<PathBuf>,
+}
+
+/// At most this many copied files are taken from one paste, as `attach_files` does.
+const MAX_FILES: usize = 20;
+
+/// Whether `path` has an image file extension that can be inserted inline (one the `image`
+/// crate's enabled formats can read).
 pub fn is_image_path(path: &Path) -> bool {
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
         return false;
     };
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "tif" | "tiff" | "bmp"
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "tif" | "tiff"
     )
 }
 
 /// Splits copied paths into image files (to insert inline) and everything else (to attach
-/// as files, or report folders via `attach_files`).
+/// as files, or report folders via `attach_files`). Touches the disk: run it off the UI
+/// thread.
 pub fn split_pasted_paths(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut images = Vec::new();
     let mut files = Vec::new();
-    for path in paths {
-        if path.is_file() && is_image_path(&path) {
+    for path in paths.into_iter().take(MAX_FILES) {
+        if is_image_path(&path) && path.is_file() {
             images.push(path);
         } else {
             files.push(path);
@@ -61,11 +96,78 @@ pub fn split_pasted_paths(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     (images, files)
 }
 
+/// Reads copied files for a paste, with `used` bytes already attached or inline: image
+/// files become inline pictures, the rest is left for `attach_files`. The files to attach
+/// count toward the limit first, so pictures and attachments together stay within it.
+/// Blocking file reads and decoding: run it on the background executor.
+pub fn prepare_pasted_files(paths: Vec<PathBuf>, used: u64) -> Result<PastedFiles, PasteError> {
+    let (image_paths, attach) = split_pasted_paths(paths);
+    let mut total = used;
+    for path in &attach {
+        if let Ok(meta) = std::fs::metadata(path)
+            && meta.is_file()
+        {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    let mut images = Vec::with_capacity(image_paths.len());
+    for path in image_paths {
+        let remaining = mail::ATTACHMENT_LIMIT.saturating_sub(total);
+        let bytes = read_capped(&path, remaining)?;
+        let img = prepare_image(&bytes)?;
+        total = total.saturating_add(img.bytes as u64);
+        if total > mail::ATTACHMENT_LIMIT {
+            return Err(PasteError::TooLarge);
+        }
+        images.push(img);
+    }
+    Ok(PastedFiles { images, attach })
+}
+
+/// Prepares image bytes copied straight to the clipboard, with `used` bytes already
+/// attached or inline. Decoding may be slow: run it on the background executor.
+pub fn prepare_pasted_image(bytes: &[u8], used: u64) -> Result<InlineImage, PasteError> {
+    let img = prepare_image(bytes)?;
+    if used.saturating_add(img.bytes as u64) > mail::ATTACHMENT_LIMIT {
+        return Err(PasteError::TooLarge);
+    }
+    Ok(img)
+}
+
+/// Reads `path` whole, refusing it before reading when it is over `limit` bytes. The read
+/// itself stops past `limit` too, in case the file grows in between.
+fn read_capped(path: &Path, limit: u64) -> Result<Vec<u8>, PasteError> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path).map_err(|_| PasteError::File)?;
+    let len = file.metadata().map_err(|_| PasteError::File)?.len();
+    if len > limit {
+        return Err(PasteError::TooLarge);
+    }
+    let mut bytes = Vec::with_capacity(len as usize);
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| PasteError::File)?;
+    if bytes.len() as u64 > limit {
+        return Err(PasteError::TooLarge);
+    }
+    Ok(bytes)
+}
+
+/// Bounds for decoding a pasted picture that has to be converted (TIFF), so a crafted file
+/// cannot make the decoder allocate without end.
+fn decode_limits() -> image::Limits {
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16_384);
+    limits.max_image_height = Some(16_384);
+    limits.max_alloc = Some(256 * 1024 * 1024);
+    limits
+}
+
 /// Prepares raw image bytes for inline display and sending: PNG, JPEG, GIF and WebP are
-/// kept as-is; other decodable formats (such as macOS TIFF or BMP) are converted to PNG.
-pub fn prepare_image(bytes: &[u8]) -> Result<InlineImage> {
+/// kept as-is; other decodable formats (such as macOS TIFF) are converted to PNG.
+pub fn prepare_image(bytes: &[u8]) -> Result<InlineImage, PasteError> {
     if bytes.is_empty() {
-        bail!("empty image");
+        return Err(PasteError::Picture);
     }
     let (mime, encoded): (&'static str, std::borrow::Cow<'_, [u8]>) = match sniff(bytes) {
         Some(ImageKind::Png) => ("image/png", bytes.into()),
@@ -73,11 +175,15 @@ pub fn prepare_image(bytes: &[u8]) -> Result<InlineImage> {
         Some(ImageKind::Gif) => ("image/gif", bytes.into()),
         Some(ImageKind::Webp) => ("image/webp", bytes.into()),
         None => {
-            let decoded = image::load_from_memory(bytes).context("could not read pasted image")?;
+            let mut reader = image::ImageReader::new(Cursor::new(bytes))
+                .with_guessed_format()
+                .map_err(|_| PasteError::Picture)?;
+            reader.limits(decode_limits());
+            let decoded = reader.decode().map_err(|_| PasteError::Picture)?;
             let mut png = Cursor::new(Vec::new());
             decoded
                 .write_to(&mut png, image::ImageFormat::Png)
-                .context("could not encode pasted image as PNG")?;
+                .map_err(|_| PasteError::Picture)?;
             ("image/png", png.into_inner().into())
         }
     };
@@ -91,14 +197,59 @@ pub fn prepare_image(bytes: &[u8]) -> Result<InlineImage> {
     })
 }
 
+/// A new placeholder id: random, or, if the system's randomness fails, a process-wide
+/// counter with the time and process id, so two images never share one.
 fn new_image_id() -> String {
+    use std::fmt::Write as _;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut raw = [0u8; 8];
-    let _ = getrandom::getrandom(&mut raw);
     let mut id = String::from("img-");
-    for b in raw {
-        id.push_str(&format!("{b:02x}"));
+    if getrandom::getrandom(&mut raw).is_ok() {
+        for b in raw {
+            let _ = write!(id, "{b:02x}");
+        }
+    } else {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let _ = write!(id, "{nanos:x}-{:x}-{n:x}", std::process::id());
     }
     id
+}
+
+/// Whether the `src="` at byte `at` of `html` belongs to an `<img>` tag, not to text. The
+/// editor's HTML escapes `<` in text, so a raw `<img` only ever starts a tag.
+fn in_img_tag(html: &str, at: usize) -> bool {
+    at > 0
+        && html.as_bytes()[at - 1].is_ascii_whitespace()
+        && html[..at]
+            .rfind('<')
+            .is_some_and(|lt| html[lt..at].starts_with("<img") && !html[lt..at].contains('>'))
+}
+
+/// The next `src="nimbra-img:<id>"` of an `<img>` at or after `from`: where the
+/// placeholder (after `src="`) starts, and its id. A placeholder typed as text never
+/// matches.
+fn next_placeholder(html: &str, from: usize) -> Option<(usize, &str)> {
+    const SRC: &str = "src=\"";
+    let needle = format!("{SRC}{REF_PREFIX}");
+    let mut search = from;
+    while let Some(rel) = html[search..].find(&needle) {
+        let at = search + rel;
+        let value = at + SRC.len();
+        let id_start = value + REF_PREFIX.len();
+        let id_len = html[id_start..]
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
+            .count();
+        if id_len > 0 && html[id_start + id_len..].starts_with('"') && in_img_tag(html, at) {
+            return Some((value, &html[id_start..id_start + id_len]));
+        }
+        search = id_start;
+    }
+    None
 }
 
 /// Moves any `src="data:image/<kind>;base64,..."` images in `html` into `store` and
@@ -110,13 +261,20 @@ pub fn ingest_data_images(html: &str, store: &mut HashMap<String, InlineImage>) 
         return html.to_string();
     }
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(at) = rest.find(PREFIX) {
+    let mut pos = 0;
+    let mut search = 0;
+    while let Some(rel) = html[search..].find(PREFIX) {
+        let at = search + rel;
         let value_start = at + "src=\"".len();
-        let Some(len) = rest[value_start..].find('"') else {
+        let Some(len) = html[value_start..].find('"') else {
             break;
         };
-        let url = &rest[value_start..value_start + len];
+        let value_end = value_start + len;
+        search = value_end + 1;
+        if !in_img_tag(html, at) {
+            continue;
+        }
+        let url = &html[value_start..value_end];
         let existing = store
             .values()
             .find(|img| img.data_uri == url)
@@ -135,20 +293,15 @@ pub fn ingest_data_images(html: &str, store: &mut HashMap<String, InlineImage>) 
             );
             Some(id)
         });
-        out.push_str(&rest[..at]);
-        match id {
-            Some(id) => {
-                out.push_str(&format!(
-                    "src=\"{REF_PREFIX}{id}\" data-nimbra-img=\"{id}\""
-                ));
-            }
-            None => {
-                out.push_str(&rest[at..value_start + len + 1]);
-            }
+        if let Some(id) = id {
+            out.push_str(&html[pos..at]);
+            out.push_str(&format!(
+                "src=\"{REF_PREFIX}{id}\" data-nimbra-img=\"{id}\""
+            ));
+            pos = value_end + 1;
         }
-        rest = &rest[value_start + len + 1..];
     }
-    out.push_str(rest);
+    out.push_str(&html[pos..]);
     out
 }
 
@@ -159,47 +312,46 @@ pub fn expand_inline_images(html: &str, store: &HashMap<String, InlineImage>) ->
         return html.to_string();
     }
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(at) = rest.find(REF_PREFIX) {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + REF_PREFIX.len()..];
-        let id_len = after
-            .bytes()
-            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
-            .count();
-        let id = &after[..id_len];
-        match store.get(id) {
-            Some(img) => out.push_str(&img.data_uri),
-            None => {
-                out.push_str(REF_PREFIX);
-                out.push_str(id);
-            }
+    let mut pos = 0;
+    while let Some((value, id)) = next_placeholder(html, pos) {
+        let end = value + REF_PREFIX.len() + id.len();
+        if let Some(img) = store.get(id) {
+            out.push_str(&html[pos..value]);
+            out.push_str(&img.data_uri);
+        } else {
+            out.push_str(&html[pos..end]);
         }
-        rest = &after[id_len..];
+        pos = end;
     }
-    out.push_str(rest);
+    out.push_str(&html[pos..]);
     strip_marker_attrs(&out)
 }
 
+/// Drops the editor-only ` data-nimbra-img="<id>"` attributes of `<img>` tags.
 fn strip_marker_attrs(html: &str) -> String {
     const MARKER: &str = " data-nimbra-img=\"";
     if !html.contains(MARKER) {
         return html.to_string();
     }
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(at) = rest.find(MARKER) {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + MARKER.len()..];
-        if let Some(end) = after.find('"') {
-            rest = &after[end + 1..];
-        } else {
-            out.push_str(MARKER);
-            rest = after;
+    let mut pos = 0;
+    let mut search = 0;
+    while let Some(rel) = html[search..].find(MARKER) {
+        let at = search + rel;
+        let after = at + MARKER.len();
+        let Some(end) = html[after..].find('"') else {
             break;
+        };
+        search = after + end + 1;
+        let in_img = html[..at]
+            .rfind('<')
+            .is_some_and(|lt| html[lt..at].starts_with("<img") && !html[lt..at].contains('>'));
+        if in_img {
+            out.push_str(&html[pos..at]);
+            pos = search;
         }
     }
-    out.push_str(rest);
+    out.push_str(&html[pos..]);
     out
 }
 
@@ -207,27 +359,21 @@ fn strip_marker_attrs(html: &str) -> String {
 pub fn referenced_image_bytes(html: &str, store: &HashMap<String, InlineImage>) -> u64 {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut total = 0u64;
-    let mut rest = html;
-    while let Some(at) = rest.find(REF_PREFIX) {
-        let after = &rest[at + REF_PREFIX.len()..];
-        let id_len = after
-            .bytes()
-            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
-            .count();
-        let id = &after[..id_len];
+    let mut pos = 0;
+    while let Some((value, id)) = next_placeholder(html, pos) {
         if seen.insert(id)
             && let Some(img) = store.get(id)
         {
             total = total.saturating_add(img.bytes as u64);
         }
-        rest = &after[id_len..];
+        pos = value + REF_PREFIX.len() + id.len();
     }
     total
 }
 
 /// Whether `html` contains any inline image placeholder or embedded data image.
 pub fn has_inline_images(html: &str) -> bool {
-    html.contains(REF_PREFIX) || html.contains("src=\"data:image/")
+    next_placeholder(html, 0).is_some() || html.contains("src=\"data:image/")
 }
 
 fn decode_data_uri(url: &str) -> Option<(&'static str, Vec<u8>)> {
@@ -245,7 +391,68 @@ fn decode_data_uri(url: &str) -> Option<(&'static str, Vec<u8>)> {
         })
 }
 
-/// Reads files or raw image bytes from the system clipboard.
+/// Whether a clipboard holding image data is really a copy of text, to paste as text.
+///
+/// Word, Excel, Numbers, Pages and Keynote put a picture of the selection (PNG, TIFF or
+/// PDF) beside its HTML or text, so image data alone does not make a picture paste. A
+/// paste is a picture only when the clipboard has no HTML with visible text and no plain
+/// text other than a lone URL (browsers' "Copy Image" adds the image's address). Copied
+/// files (file URLs, from Finder, Explorer or a file manager) are checked before this and
+/// always win. `editor.html`'s paste handler follows the same rule.
+pub fn is_text_paste(html: Option<&str>, text: Option<&str>) -> bool {
+    html.is_some_and(html_has_text) || text.is_some_and(|t| !t.trim().is_empty() && !is_lone_url(t))
+}
+
+fn is_lone_url(text: &str) -> bool {
+    let text = text.trim();
+    let lower = text.to_ascii_lowercase();
+    ["http://", "https://", "file:", "data:"]
+        .iter()
+        .any(|scheme| lower.starts_with(scheme))
+        && !text.chars().any(char::is_whitespace)
+}
+
+/// Whether `html` shows any text: outside tags, comments and `<style>`, `<script>` and
+/// `<title>` blocks, with `&nbsp;` as a space.
+fn html_has_text(html: &str) -> bool {
+    let lower = html.to_ascii_lowercase();
+    let mut rest = lower.as_str();
+    loop {
+        let Some(lt) = rest.find('<') else {
+            return has_text(rest);
+        };
+        if has_text(&rest[..lt]) {
+            return true;
+        }
+        let tag = &rest[lt..];
+        let skip_to = if tag.starts_with("<!--") {
+            tag.find("-->").map(|e| e + 3)
+        } else if let Some(name) = ["style", "script", "title"]
+            .into_iter()
+            .find(|n| tag[1..].starts_with(n))
+        {
+            let close = format!("</{name}");
+            tag.find(&close)
+                .and_then(|c| tag[c..].find('>').map(|e| c + e + 1))
+        } else {
+            tag.find('>').map(|e| e + 1)
+        };
+        match skip_to {
+            Some(n) => rest = &tag[n..],
+            None => return false,
+        }
+    }
+}
+
+fn has_text(segment: &str) -> bool {
+    segment
+        .replace("&nbsp;", " ")
+        .chars()
+        .any(|c| !c.is_whitespace() && c != '\u{a0}')
+}
+
+/// Reads files or raw image bytes from the system clipboard, or `None` when the paste is
+/// text (see `is_text_paste`) or holds nothing to insert.
 ///
 /// On macOS this reads `NSPasteboard` directly because GPUI's `Pasteboard::read` returns
 /// early when `public.utf8-plain-text` is present, which hides images copied from browsers
@@ -265,6 +472,17 @@ pub fn read_clipboard(cx: &gpui::App) -> Option<ClipboardMedia> {
             {
                 return Some(ClipboardMedia::Files(paths.paths().to_vec()));
             }
+        }
+        let text: String = item
+            .entries()
+            .iter()
+            .filter_map(|entry| match entry {
+                gpui::ClipboardEntry::String(s) => Some(s.text().as_str()),
+                _ => None,
+            })
+            .collect();
+        if is_text_paste(item.html(), Some(&text)) {
+            return None;
         }
         for entry in item.entries() {
             if let gpui::ClipboardEntry::Image(image) = entry
@@ -339,7 +557,22 @@ fn read_macos_pasteboard() -> Option<ClipboardMedia> {
                 }
             }
 
-            // 2. Raw image data (screenshots, browser "Copy Image", image editors).
+            // 2. Text with a picture of it beside (Word, Excel, iWork): pasted as text.
+            let string_for = |uti: &str| -> Option<String> {
+                let s: *mut Object = msg_send![pb, stringForType: ns_string(uti)];
+                if s.is_null() {
+                    return None;
+                }
+                let utf8: *const c_char = msg_send![s, UTF8String];
+                (!utf8.is_null()).then(|| CStr::from_ptr(utf8).to_string_lossy().into_owned())
+            };
+            let html = string_for("public.html");
+            let text = string_for("public.utf8-plain-text");
+            if is_text_paste(html.as_deref(), text.as_deref()) {
+                return None;
+            }
+
+            // 3. Raw image data (screenshots, browser "Copy Image", image editors).
             for uti in [
                 "public.png",
                 "public.jpeg",
@@ -454,8 +687,89 @@ mod tests {
         std::fs::write(&pdf, b"%PDF-1.4").unwrap();
 
         let (images, files) = split_pasted_paths(vec![img.clone(), pdf.clone(), sub.clone()]);
-        assert_eq!(images, vec![img]);
-        assert_eq!(files, vec![pdf, sub]);
+        assert_eq!(images, vec![img.clone()]);
+        assert_eq!(files, vec![pdf.clone(), sub]);
+
+        let pasted = prepare_pasted_files(vec![img.clone(), pdf.clone()], 0).unwrap();
+        assert_eq!(pasted.images.len(), 1);
+        assert_eq!(pasted.attach, vec![pdf]);
+        // Refused before reading when the space left is smaller than the file.
+        let full = mail::ATTACHMENT_LIMIT - 4;
+        assert_eq!(
+            prepare_pasted_files(vec![img.clone()], full).unwrap_err(),
+            PasteError::TooLarge
+        );
         let _ = std::fs::remove_dir_all(&dir);
+        // A file gone since the copy is left for `attach_files`, which reports it.
+        let gone = prepare_pasted_files(vec![img.clone()], 0).unwrap();
+        assert!(gone.images.is_empty());
+        assert_eq!(gone.attach, vec![img]);
+        assert_eq!(
+            read_capped(&dir.join("shot.png"), 100),
+            Err(PasteError::File)
+        );
+    }
+
+    #[test]
+    fn unreadable_pictures_are_a_picture_error() {
+        assert_eq!(prepare_image(b"").unwrap_err(), PasteError::Picture);
+        assert_eq!(
+            prepare_image(b"not an image").unwrap_err(),
+            PasteError::Picture
+        );
+        assert_eq!(
+            prepare_pasted_image(&tiny_png(), mail::ATTACHMENT_LIMIT).unwrap_err(),
+            PasteError::TooLarge
+        );
+    }
+
+    #[test]
+    fn image_ids_are_unique() {
+        let ids: HashSet<String> = (0..100).map(|_| new_image_id()).collect();
+        assert_eq!(ids.len(), 100);
+    }
+
+    #[test]
+    fn placeholders_typed_as_text_are_left_alone() {
+        let png = tiny_png();
+        let mut store = HashMap::new();
+        let compact = ingest_data_images(
+            &format!(
+                "<img src=\"data:image/png;base64,{}\">",
+                STANDARD.encode(&png)
+            ),
+            &mut store,
+        );
+        let id = store.keys().next().unwrap().clone();
+        let typed = format!("<p>src=\"nimbra-img:{id}\" data-nimbra-img=\"{id}\"</p>");
+        assert_eq!(referenced_image_bytes(&typed, &store), 0);
+        assert!(!has_inline_images(&typed));
+        assert_eq!(expand_inline_images(&typed, &store), typed);
+        assert_eq!(ingest_data_images(&typed, &mut store), typed);
+
+        let both = format!("{typed}{compact}");
+        assert_eq!(referenced_image_bytes(&both, &store), png.len() as u64);
+        let expanded = expand_inline_images(&both, &store);
+        assert!(expanded.starts_with(&typed));
+        assert!(expanded.ends_with(&format!("<img src=\"{}\">", store[&id].data_uri)));
+    }
+
+    #[test]
+    fn office_copies_paste_as_text_and_pictures_as_pictures() {
+        // Word or Excel: HTML with text beside the picture of it.
+        let word = "<html><head><style>p { margin: 0 }</style></head><body><!--StartFragment--><p>Q3 numbers</p><!--EndFragment--></body></html>";
+        assert!(is_text_paste(Some(word), Some("Q3 numbers")));
+        // Numbers or Pages: text (and RTF) only.
+        assert!(is_text_paste(None, Some("Total\t42")));
+        // A screenshot: nothing but the picture.
+        assert!(!is_text_paste(None, None));
+        assert!(!is_text_paste(Some(""), Some("  ")));
+        // A browser's "Copy Image": an <img> and its address.
+        assert!(!is_text_paste(
+            Some("<meta charset='utf-8'><img src=\"https://example.com/a.png\" alt=\"\">"),
+            Some("https://example.com/a.png")
+        ));
+        assert!(!is_text_paste(Some("<p>&nbsp;</p>"), None));
+        assert!(is_text_paste(None, Some("see https://example.com")));
     }
 }

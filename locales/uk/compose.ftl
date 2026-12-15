@@ -46,6 +46,8 @@ compose-files-fold = Показати один рядок
 compose-files-unfold = Показати всі вкладення
 compose-no-folders = Папки не можна вкласти. Спершу заархівуйте їх у ZIP.
 compose-too-large = Загальний розмір вкладень не може перевищувати 25 МБ.
+compose-paste-picture-failed = Не вдалося вставити зображення.
+compose-paste-file-failed = Не вдалося прочитати скопійований файл.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Надсилання…

@@ -46,6 +46,8 @@ compose-files-fold = Zobrazit jeden řádek
 compose-files-unfold = Zobrazit všechny přílohy
 compose-no-folders = Složky nelze přiložit. Nejdřív je zabal do ZIP.
 compose-too-large = Přílohy mohou mít celkem 25 MB.
+compose-paste-picture-failed = Obrázek se nepodařilo vložit.
+compose-paste-file-failed = Zkopírovaný soubor se nepodařilo přečíst.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Odesílání…

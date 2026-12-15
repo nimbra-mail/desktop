@@ -8,6 +8,7 @@
 - **More ways to format what you write.** Font, size, strikethrough, text and background colors, alignment, indents, and Undo and Redo in the composer's toolbar, each button with its shortcut in a tooltip, and a pop-up under a link to open, change or remove it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A reminder when an attachment is missing.** Send and Send later ask first when your message mentions an attachment and none is attached. It's on by default; turn it off in Settings › Composing › Attachment reminder. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Send now.** The sending pill can skip the rest of the Undo send delay, and says Sent as soon as the server has the message. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Paste pictures into a message.** Screenshots and copied images go straight into what you write, and copied files are attached. Thanks, [zwsn](https://github.com/zwsn).
 
 ### Changed
 - **Signatures keep their fonts and colors.** The signature editor in Settings has the composer's formatting toolbar, and a signature keeps the fonts, sizes, colors and alignment you give it. Thanks, [kwinchester531](https://github.com/kwinchester531).

@@ -46,6 +46,8 @@ compose-files-fold = 한 줄로 보기
 compose-files-unfold = 모든 첨부 파일 보기
 compose-no-folders = 폴더는 첨부할 수 없습니다. 먼저 압축하십시오.
 compose-too-large = 첨부 파일은 총 25MB까지 가능합니다.
+compose-paste-picture-failed = 이미지를 붙여넣을 수 없습니다.
+compose-paste-file-failed = 복사한 파일을 읽을 수 없습니다.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = 보내는 중…

@@ -46,6 +46,8 @@ compose-files-fold = Pokaż jeden wiersz
 compose-files-unfold = Pokaż wszystkie załączniki
 compose-no-folders = Nie można załączać folderów. Najpierw je spakuj.
 compose-too-large = Załączniki mogą mieć łącznie 25 MB.
+compose-paste-picture-failed = Nie udało się wkleić obrazu.
+compose-paste-file-failed = Nie udało się odczytać skopiowanego pliku.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Wysyłanie…

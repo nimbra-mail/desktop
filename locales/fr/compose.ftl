@@ -46,6 +46,8 @@ compose-files-fold = Afficher une ligne
 compose-files-unfold = Afficher toutes les pièces jointes
 compose-no-folders = Impossible de joindre des dossiers. Compressez-les d’abord.
 compose-too-large = Les pièces jointes sont limitées à 25 Mo au total.
+compose-paste-picture-failed = Impossible de coller cette image.
+compose-paste-file-failed = Impossible de lire un fichier copié.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Envoi…

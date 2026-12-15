@@ -46,6 +46,8 @@ compose-files-fold = Afișează un singur rând
 compose-files-unfold = Afișează toate atașamentele
 compose-no-folders = Dosarele nu pot fi atașate. Arhivați-le mai întâi ca ZIP.
 compose-too-large = Atașamentele pot avea în total 25 MB.
+compose-paste-picture-failed = Imaginea nu a putut fi lipită.
+compose-paste-file-failed = Un fișier copiat nu a putut fi citit.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Se trimite…

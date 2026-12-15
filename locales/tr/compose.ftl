@@ -46,6 +46,8 @@ compose-files-fold = Tek satır göster
 compose-files-unfold = Tüm ekleri göster
 compose-no-folders = Klasörler eklenemez. Önce sıkıştırın.
 compose-too-large = Eklerin toplamı en fazla 25 MB olabilir.
+compose-paste-picture-failed = Resim yapıştırılamadı.
+compose-paste-file-failed = Kopyalanan bir dosya okunamadı.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Gönderiliyor…

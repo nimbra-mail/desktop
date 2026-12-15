@@ -3550,58 +3550,45 @@ impl Nimbra {
         .detach();
     }
 
-    /// Reads picked or dropped files into the composer, within Gmail's 25 MB limit.
-    /// Handles pasting images or files into the composer's editor: images go inline, while
-    /// copied non-image files become attachments.
+    /// A paste the editor handed over because the clipboard holds pictures or files:
+    /// pictures go inline, other copied files are attached. Reading and converting happen
+    /// on the background executor. When the clipboard turns out to hold neither (text with
+    /// a picture of it beside, see `paste_media::is_text_paste`), the editor pastes it as
+    /// it pastes any text.
     fn paste_into_composer(&mut self, session: u64, cx: &mut Context<Self>) {
+        use crate::paste_media::{self as media, ClipboardMedia};
         let Some(composer) = self.compose.as_ref().filter(|c| c.serial == session) else {
             return;
         };
         let used = composer.used_attachment_bytes();
-        match crate::paste_media::read_clipboard(cx) {
-            Some(crate::paste_media::ClipboardMedia::Files(paths)) => {
-                let (image_paths, other_paths) = crate::paste_media::split_pasted_paths(paths);
-                if !other_paths.is_empty() {
-                    self.attach_files(other_paths, cx);
-                }
-                if image_paths.is_empty() {
-                    return;
-                }
+        match media::read_clipboard(cx) {
+            Some(ClipboardMedia::Files(paths)) => {
                 cx.spawn(async move |this, cx| {
                     let prepared = cx
                         .background_executor()
-                        .spawn(async move {
-                            let mut out = Vec::new();
-                            let mut total = used;
-                            for path in image_paths.into_iter().take(20) {
-                                let bytes = std::fs::read(&path)?;
-                                let img = crate::paste_media::prepare_image(&bytes)?;
-                                total = total.saturating_add(img.bytes as u64);
-                                if total > mail::ATTACHMENT_LIMIT {
-                                    anyhow::bail!("{}", t!("compose-too-large"));
-                                }
-                                out.push(img);
-                            }
-                            anyhow::Ok(out)
-                        })
+                        .spawn(async move { media::prepare_pasted_files(paths, used) })
                         .await;
-                    this.update(cx, |this, cx| {
-                        this.apply_pasted_images(session, prepared, cx);
+                    this.update(cx, |this, cx| match prepared {
+                        Ok(pasted) => {
+                            this.apply_pasted_images(session, Ok(pasted.images), cx);
+                            if !pasted.attach.is_empty()
+                                && this.compose.as_ref().is_some_and(|c| c.serial == session)
+                            {
+                                this.attach_files(pasted.attach, cx);
+                            }
+                        }
+                        Err(error) => this.apply_pasted_images(session, Err(error), cx),
                     })
                     .ok();
                 })
                 .detach();
             }
-            Some(crate::paste_media::ClipboardMedia::Image(bytes)) => {
+            Some(ClipboardMedia::Image(bytes)) => {
                 cx.spawn(async move |this, cx| {
                     let prepared = cx
                         .background_executor()
                         .spawn(async move {
-                            let img = crate::paste_media::prepare_image(&bytes)?;
-                            if used.saturating_add(img.bytes as u64) > mail::ATTACHMENT_LIMIT {
-                                anyhow::bail!("{}", t!("compose-too-large"));
-                            }
-                            anyhow::Ok(vec![img])
+                            media::prepare_pasted_image(&bytes, used).map(|img| vec![img])
                         })
                         .await;
                     this.update(cx, |this, cx| {
@@ -3612,19 +3599,18 @@ impl Nimbra {
                 .detach();
             }
             None => {
-                // Fall back to plain text if the clipboard had no readable media.
-                let text = cx.read_from_clipboard().and_then(|item| item.text());
-                if let (Some(text), Some(editor)) = (text, &self.editor) {
-                    editor.insert_plain(&text);
+                if let Some(editor) = &self.editor {
+                    editor.paste_fallback();
                 }
             }
         }
     }
 
+    /// Inserts prepared pictures at the editor's cursor, or shows why they were not.
     fn apply_pasted_images(
         &mut self,
         session: u64,
-        result: anyhow::Result<Vec<crate::paste_media::InlineImage>>,
+        result: Result<Vec<crate::paste_media::InlineImage>, crate::paste_media::PasteError>,
         cx: &mut Context<Self>,
     ) {
         let Some(composer) = self.compose.as_mut().filter(|c| c.serial == session) else {
@@ -3640,13 +3626,12 @@ impl Nimbra {
                     composer.inline_images.insert(img.id.clone(), img);
                 }
             }
-            Err(error) => {
-                composer.error = Some(error.to_string().into());
-            }
+            Err(error) => composer.error = Some(error.message()),
         }
         cx.notify();
     }
 
+    /// Reads picked or dropped files into the composer, within Gmail's 25 MB limit.
     fn attach_files(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
         let Some(composer) = &self.compose else {
             return;

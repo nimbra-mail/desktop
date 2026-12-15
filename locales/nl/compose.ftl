@@ -46,6 +46,8 @@ compose-files-fold = Toon één regel
 compose-files-unfold = Toon alle bijlagen
 compose-no-folders = Mappen kunnen niet worden bijgevoegd. Comprimeer ze eerst.
 compose-too-large = Bijlagen mogen samen 25 MB zijn.
+compose-paste-picture-failed = De afbeelding kon niet worden geplakt.
+compose-paste-file-failed = Een gekopieerd bestand kon niet worden gelezen.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Versturen…

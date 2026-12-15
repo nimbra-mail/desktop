@@ -46,6 +46,8 @@ compose-files-fold = Mostra una riga
 compose-files-unfold = Mostra tutti gli allegati
 compose-no-folders = Non si possono allegare cartelle. Comprimile prima in uno zip.
 compose-too-large = Gli allegati possono essere al massimo 25 MB in totale.
+compose-paste-picture-failed = Impossibile incollare l’immagine.
+compose-paste-file-failed = Impossibile leggere un file copiato.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Invio…

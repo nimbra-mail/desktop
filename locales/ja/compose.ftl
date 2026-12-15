@@ -46,6 +46,8 @@ compose-files-fold = 1行で表示
 compose-files-unfold = すべての添付ファイルを表示
 compose-no-folders = フォルダは添付できません。先にZIPに圧縮してください。
 compose-too-large = 添付ファイルは合計25 MBまでです。
+compose-paste-picture-failed = 画像をペーストできませんでした。
+compose-paste-file-failed = コピーしたファイルを読み込めませんでした。
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = 送信中…

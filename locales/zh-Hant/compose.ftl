@@ -46,6 +46,8 @@ compose-files-fold = 顯示一行
 compose-files-unfold = 顯示所有附件
 compose-no-folders = 無法附加資料夾。請先將其壓縮。
 compose-too-large = 附件總計上限為 25 MB。
+compose-paste-picture-failed = 無法貼上該圖片。
+compose-paste-file-failed = 無法讀取拷貝的檔案。
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = 正在寄出…

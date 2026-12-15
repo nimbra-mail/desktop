@@ -46,6 +46,8 @@ compose-files-fold = Vis én linje
 compose-files-unfold = Vis alle bilag
 compose-no-folders = Mapper kan ikke vedhæftes. Zip dem først.
 compose-too-large = Bilag må i alt fylde 25 MB.
+compose-paste-picture-failed = Billedet kunne ikke sættes ind.
+compose-paste-file-failed = En kopieret fil kunne ikke læses.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Sender…

@@ -492,6 +492,12 @@ mod platform {
             self.call("insertImage", &[id.into(), data_uri.into()]);
         }
 
+        /// Pastes the last paste the page handed over (`EditorEvent::Paste`) as it pastes
+        /// any text, formatting kept: the clipboard held no picture or file after all.
+        pub fn paste_fallback(&self) {
+            self.call("pasteFallback", &[]);
+        }
+
         /// One of the page's formatting commands ("bold", "link", …).
         pub fn exec(&self, command: &str) {
             self.take_keyboard();
@@ -593,6 +599,7 @@ mod platform {
         pub fn clear_images(&self) {}
         pub fn put_image(&self, _: &str, _: &str) {}
         pub fn insert_image(&self, _: &str, _: &str) {}
+        pub fn paste_fallback(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
@@ -701,6 +708,10 @@ mod drawn {
 
         pub fn insert_image(&self, id: &str, data_uri: &str) {
             self.call("insertImage", &[id.into(), data_uri.into()]);
+        }
+
+        pub fn paste_fallback(&self) {
+            self.call("pasteFallback", &[]);
         }
 
         pub fn exec(&self, command: &str) {

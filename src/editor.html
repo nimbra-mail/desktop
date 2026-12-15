@@ -922,6 +922,14 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         images.set(id, src);
       }
     },
+    // The app found no picture or file in a paste it was handed: paste it as text.
+    pasteFallback() {
+      const paste = pending;
+      pending = null;
+      if (!paste) return;
+      restore();
+      pasteContent(paste.html, paste.text);
+    },
     insertImage(id, src) {
       if (!allowImages || typeof id !== 'string' || typeof src !== 'string' || !DATA_IMG.test(src)) return;
       images.set(id, src);
@@ -1104,25 +1112,50 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   document.documentElement.addEventListener('pointerleave', () => point(false));
 
   editor.addEventListener('input', keepCaret);
-  editor.addEventListener('paste', (event) => {
-    event.preventDefault();
-    const data = event.clipboardData;
-    const hasFile = allowImages && data && (
-      (data.files && data.files.length > 0) ||
-      Array.from(data.items || []).some((item) => item.kind === 'file')
-    );
-    if (hasFile) {
-      post({ t: 'paste', s: session });
-      return;
-    }
-    const html = data && data.getData('text/html');
+  // Pastes the clipboard's HTML (cleaned) or, without it, its text.
+  const pasteContent = (html, text) => {
     if (html) {
       const box = document.createElement('div');
       box.appendChild(clean(html));
       document.execCommand('insertHTML', false, box.innerHTML);
     } else {
-      document.execCommand('insertText', false, (data && data.getData('text/plain')) || '');
+      document.execCommand('insertText', false, text || '');
     }
+  };
+  // Whether HTML shows any text (not just an <img>, styles or comments).
+  const htmlHasText = (html) => {
+    const body = new DOMParser().parseFromString(html, 'text/html').body;
+    if (!body) return false;
+    for (const node of body.querySelectorAll('style, script, title')) node.remove();
+    return body.textContent.replace(/ /g, ' ').trim() !== '';
+  };
+  const LONE_URL = /^(https?:\/\/|file:|data:)\S*$/i;
+  // A paste the app handed back (pasteFallback) when it found no picture or file.
+  let pending = null;
+  editor.addEventListener('paste', (event) => {
+    event.preventDefault();
+    const data = event.clipboardData;
+    const html = (data && data.getData('text/html')) || '';
+    const text = (data && data.getData('text/plain')) || '';
+    // The app takes a paste with pictures or files, by the rule paste_media.rs's
+    // is_text_paste follows too: Word, Excel and iWork put a picture of the selection
+    // beside its HTML or text, so a file item alone is not enough. It is a picture or file
+    // paste when there are copied file URLs, or when there is no HTML with visible text and
+    // no plain text other than a lone URL (browsers' "Copy Image" adds the address).
+    const hasFile = allowImages && data && (
+      (data.files && data.files.length > 0) ||
+      Array.from(data.items || []).some((item) => item.kind === 'file')
+    );
+    const fileUrls = (data && data.getData('text/uri-list')) || '';
+    const copiedFiles = fileUrls.split(/\r?\n/).some((line) => /^file:/i.test(line.trim()));
+    const isText = (html && htmlHasText(html)) || (text.trim() !== '' && !LONE_URL.test(text.trim()));
+    if (hasFile && (copiedFiles || !isText)) {
+      pending = { html, text };
+      post({ t: 'paste', s: session });
+      return;
+    }
+    pending = null;
+    pasteContent(html, text);
   });
   // Dropped text or markup goes through the same filter as a paste.
   editor.addEventListener('drop', (event) => {

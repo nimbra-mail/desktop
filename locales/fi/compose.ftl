@@ -46,6 +46,8 @@ compose-files-fold = Näytä yksi rivi
 compose-files-unfold = Näytä kaikki liitteet
 compose-no-folders = Kansioita ei voi liittää. Pakkaa ne ensin zip-tiedostoksi.
 compose-too-large = Liitteiden enimmäiskoko on yhteensä 25 Mt.
+compose-paste-picture-failed = Kuvaa ei voitu sijoittaa.
+compose-paste-file-failed = Kopioitua tiedostoa ei voitu lukea.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Lähetetään…

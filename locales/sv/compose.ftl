@@ -46,6 +46,8 @@ compose-files-fold = Visa en rad
 compose-files-unfold = Visa alla bilagor
 compose-no-folders = Mappar kan inte bifogas. Komprimera dem först.
 compose-too-large = Bilagorna får vara högst 25 MB totalt.
+compose-paste-picture-failed = Bilden kunde inte klistras in.
+compose-paste-file-failed = En kopierad fil kunde inte läsas.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Skickar…

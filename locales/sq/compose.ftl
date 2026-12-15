@@ -46,6 +46,8 @@ compose-files-fold = Shfaq një rresht
 compose-files-unfold = Shfaq të gjitha bashkëngjitjet
 compose-no-folders = Dosjet nuk mund të bashkëngjiten. Ngjeshini fillimisht në ZIP.
 compose-too-large = Bashkëngjitjet mund të jenë gjithsej deri në 25 MB.
+compose-paste-picture-failed = Imazhi nuk mund të ngjitej.
+compose-paste-file-failed = Një skedar i kopjuar nuk mund të lexohej.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Po dërgohet…

@@ -46,6 +46,8 @@ compose-files-fold = Eine Zeile zeigen
 compose-files-unfold = Alle Anhänge zeigen
 compose-no-folders = Ordner können nicht angehängt werden. Komprimiere sie zuerst als ZIP.
 compose-too-large = Anhänge dürfen insgesamt 25 MB groß sein.
+compose-paste-picture-failed = Das Bild konnte nicht eingesetzt werden.
+compose-paste-file-failed = Eine kopierte Datei konnte nicht gelesen werden.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Wird gesendet …

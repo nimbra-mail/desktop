@@ -46,6 +46,8 @@ compose-files-fold = Εμφάνιση μίας γραμμής
 compose-files-unfold = Εμφάνιση όλων των συνημμένων
 compose-no-folders = Δεν μπορείτε να επισυνάψετε φακέλους. Συμπιέστε τους πρώτα σε zip.
 compose-too-large = Τα συνημμένα μπορούν να είναι έως 25 MB συνολικά.
+compose-paste-picture-failed = Δεν ήταν δυνατή η επικόλληση της εικόνας.
+compose-paste-file-failed = Δεν ήταν δυνατή η ανάγνωση ενός αντιγραμμένου αρχείου.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Αποστολή…

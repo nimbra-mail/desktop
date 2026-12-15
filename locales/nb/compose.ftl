@@ -46,6 +46,8 @@ compose-files-fold = Vis én linje
 compose-files-unfold = Vis alle vedlegg
 compose-no-folders = Mapper kan ikke legges ved. Komprimer dem først.
 compose-too-large = Vedlegg kan være på 25 MB til sammen.
+compose-paste-picture-failed = Bildet kunne ikke limes inn.
+compose-paste-file-failed = En kopiert fil kunne ikke leses.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Sender…
