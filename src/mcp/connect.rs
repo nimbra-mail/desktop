@@ -81,6 +81,18 @@ pub enum App {
 }
 
 impl App {
+    /// In tests, in the tests' folder: drawing Settings › Assistants reads these files, and
+    /// no test reads or writes the user's own.
+    #[cfg(test)]
+    pub fn settings_file(self) -> Option<PathBuf> {
+        let home = crate::folders::sandbox().join("home");
+        Some(match self {
+            App::ClaudeDesktop => home.join("Claude/claude_desktop_config.json"),
+            App::Cursor => home.join(".cursor/mcp.json"),
+        })
+    }
+
+    #[cfg(not(test))]
     pub fn settings_file(self) -> Option<PathBuf> {
         let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
             .map(PathBuf::from)?;
@@ -198,6 +210,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("settings.json")
+    }
+
+    #[test]
+    fn in_tests_the_assistants_settings_are_in_the_tests_folder() {
+        for app in [App::ClaudeDesktop, App::Cursor] {
+            let file = app.settings_file().expect("a settings file");
+            assert!(file.starts_with(crate::folders::sandbox()), "{file:?}");
+        }
     }
 
     #[test]
