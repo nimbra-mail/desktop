@@ -5685,6 +5685,9 @@ impl Render for ComposeWindow {
                 });
             }))
             .children(content)
+            // On Linux the composer's menus (Signature, From) are drawn in this window, over
+            // everything else; the editor leaves a hole for them (`notches`).
+            .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
     }
 }
 

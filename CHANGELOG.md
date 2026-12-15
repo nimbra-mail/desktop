@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **The Signature menu shows in a reply in its own window on Linux.** In a reply or new message popped out into a window of its own, its menus, such as Signature, opened as an empty box; they show their choices again.
+
 ## [0.1.64] - 2026-12-15
 
 ### Fixed
