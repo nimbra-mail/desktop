@@ -561,6 +561,10 @@ impl Nimbra {
         } else {
             crate::autohide::pointer(window, right)
         };
+        // Linux desktops can give a window the focus as the pointer comes onto it.
+        if cfg!(target_os = "linux") && !window.is_window_hovered() {
+            self.peek.outside();
+        }
         if self
             .peek
             .look(pointer, right, hold && !self.window_covered())

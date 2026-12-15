@@ -12,6 +12,7 @@
 - **Linux packages carry their own WebKit.** The .deb, .rpm, tarball and AppImage now include WPE WebKit, so Nimbra no longer needs WebKitGTK or GTK from your system. The .deb is 68 MB (about 240 MB installed). It needs bubblewrap and xdg-dbus-proxy for the emails' sandbox, and Mesa's OpenGL drivers, which most desktops already have. The tarball's own updates replace Nimbra and its WebKit together.
 
 ### Fixed
+- **The hidden sidebar comes in from the window beside Nimbra.** On desktops where the window under the pointer takes the focus, moving onto Nimbra's left edge from the window next to it now brings the sidebar in, as moving there from inside Nimbra does.
 - **Nimbra comes to the front when it should on Wayland.** Clicking a notification or the tray icon, opening a `mailto:` link, or launching Nimbra again now brings Nimbra's window forward, instead of only marking it as wanting attention.
 
 ## [0.1.65] - 2026-12-15
