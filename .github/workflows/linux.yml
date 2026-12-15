@@ -239,7 +239,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nimbra-linux-appimage-${{ matrix.arch }}
-          path: desktop/dist/nimbra-*.AppImage
+          path: |
+            desktop/dist/nimbra-*.AppImage
+            desktop/dist/nimbra-*.AppImage.zsync
           if-no-files-found: error
 
   check-rpm:
@@ -392,6 +394,9 @@ jobs:
             "nimbra-${version}-1.aarch64.rpm"
             "nimbra-$version-linux-x86_64.AppImage"
             "nimbra-$version-linux-aarch64.AppImage"
+            # For AppImage managers: the update information inside each AppImage names these.
+            "nimbra-$version-linux-x86_64.AppImage.zsync"
+            "nimbra-$version-linux-aarch64.AppImage.zsync"
           )
           for file in "${files[@]}"; do
             test -f "packages/$file" || { echo "No $file"; ls packages; exit 1; }
