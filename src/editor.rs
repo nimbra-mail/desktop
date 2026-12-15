@@ -53,6 +53,11 @@ pub enum EditorEvent {
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
     PastePlain,
+    /// Paste with image or file items on the clipboard: handled by the app so images go
+    /// inline and non-image files become attachments.
+    Paste {
+        session: u64,
+    },
     /// Files dropped on the editor, to attach (the Mac's and Windows' web views; on Linux
     /// the app takes drops itself).
     #[cfg_attr(target_os = "linux", allow(dead_code))]
@@ -147,6 +152,9 @@ enum Raw {
     Open {
         url: String,
     },
+    Paste {
+        s: u64,
+    },
 }
 
 /// Turns a message from the page into an event; anything unexpected is dropped.
@@ -220,6 +228,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
                 .any(|scheme| lower.starts_with(scheme));
             (web && url.len() <= 8192).then_some(EditorEvent::OpenLink(url))?
         }
+        Raw::Paste { s } => EditorEvent::Paste { session: s },
     })
 }
 
@@ -461,6 +470,28 @@ mod platform {
             self.call("insertPlain", &[text.into()]);
         }
 
+        /// Allows inline `data:` image pasting and loading (true in the composer, false in
+        /// Settings' signature editor).
+        pub fn allow_images(&self, on: bool) {
+            self.call("allowImages", &[on.into()]);
+        }
+
+        /// Drops any previously registered inline images from the page's cache.
+        pub fn clear_images(&self) {
+            self.call("clearImages", &[]);
+        }
+
+        /// Registers an inline image's `data:` URI under `id` before `load` resolves its
+        /// placeholder.
+        pub fn put_image(&self, id: &str, data_uri: &str) {
+            self.call("putImage", &[id.into(), data_uri.into()]);
+        }
+
+        /// Inserts an inline image at the cursor, backed by `id` for lightweight IPC.
+        pub fn insert_image(&self, id: &str, data_uri: &str) {
+            self.call("insertImage", &[id.into(), data_uri.into()]);
+        }
+
         /// One of the page's formatting commands ("bold", "link", …).
         pub fn exec(&self, command: &str) {
             self.take_keyboard();
@@ -558,6 +589,10 @@ mod platform {
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
+        pub fn allow_images(&self, _: bool) {}
+        pub fn clear_images(&self) {}
+        pub fn put_image(&self, _: &str, _: &str) {}
+        pub fn insert_image(&self, _: &str, _: &str) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
@@ -650,6 +685,22 @@ mod drawn {
 
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
+        }
+
+        pub fn allow_images(&self, on: bool) {
+            self.call("allowImages", &[on.into()]);
+        }
+
+        pub fn clear_images(&self) {
+            self.call("clearImages", &[]);
+        }
+
+        pub fn put_image(&self, id: &str, data_uri: &str) {
+            self.call("putImage", &[id.into(), data_uri.into()]);
+        }
+
+        pub fn insert_image(&self, id: &str, data_uri: &str) {
+            self.call("insertImage", &[id.into(), data_uri.into()]);
         }
 
         pub fn exec(&self, command: &str) {
@@ -804,6 +855,10 @@ mod tests {
         assert!(matches!(
             parse(r#"{"t":"quote","s":4,"html":"<div>x</div>","text":"x"}"#),
             Some(EditorEvent::Quoted { session: 4, .. })
+        ));
+        assert!(matches!(
+            parse(r#"{"t":"paste","s":7}"#),
+            Some(EditorEvent::Paste { session: 7 })
         ));
         assert!(parse(r#"{"t":"navigate","to":"https://x"}"#).is_none());
         assert!(parse("not json").is_none());

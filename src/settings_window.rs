@@ -6647,6 +6647,7 @@ impl SettingsWindow {
                     editor.insert_plain(&text);
                 }
             }
+            EditorEvent::Paste { .. } => {}
             EditorEvent::Focused => {
                 self.sig_parked = false;
                 self.pending_focus = Some(self.sig_editor_focus.clone());

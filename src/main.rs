@@ -40,6 +40,7 @@ mod mcp;
 mod memory;
 mod notify;
 mod one_instance;
+mod paste_media;
 mod pending;
 mod place;
 mod popup;

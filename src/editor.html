@@ -20,6 +20,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #editor [data-nimbra-dim], #signature [data-nimbra-dim] { color: var(--text) !important; }
 #editor blockquote:not([style]), #editor blockquote[style*="border-left"] { margin: 0 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); color: var(--dim); }
 #editor ul, #editor ol { padding-left: 24px; margin: 4px 0; }
+#editor img { max-width: 100%; height: auto; border-radius: 4px; vertical-align: middle; }
 #editor .sig { color: var(--dim); }
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #source { display: none; outline: none; min-height: 160px; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
@@ -150,6 +151,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // Tab out of the editor (Settings' signature): at the top level Tab goes to the next
   // control instead of typing a tab.
   let tabLeaves = false;
+  // Inline pasted images are enabled only in the message composer, never in Settings'
+  // signature text editor (which strips non-remote images on save).
+  let allowImages = false;
+  const images = new Map();
+  const DATA_IMG = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+$/i;
+  const REF_IMG = /^nimbra-img:([a-z0-9_-]{1,64})$/i;
   let saved = null;
   // Where the toolbar and the link bar act: the message, or the signature (edited for this
   // message) when the cursor was last there.
@@ -223,6 +230,28 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       for (const node of Array.from(from.childNodes)) {
         if (node.nodeType === 3) {
           into.appendChild(document.createTextNode(node.textContent));
+        } else if (node.nodeType === 1 && node.tagName === 'IMG' && allowImages) {
+          const rawSrc = (node.getAttribute('src') || '').trim();
+          const refMatch = rawSrc.match(REF_IMG);
+          const refId = (node.getAttribute('data-nimbra-img') || (refMatch && refMatch[1]) || '').trim();
+          let resolved = null;
+          let keptId = null;
+          if (refId && images.has(refId)) {
+            resolved = images.get(refId);
+            keptId = refId;
+          } else if (DATA_IMG.test(rawSrc)) {
+            resolved = rawSrc;
+          }
+          if (resolved) {
+            const img = document.createElement('img');
+            img.setAttribute('src', resolved);
+            if (keptId) img.setAttribute('data-nimbra-img', keptId);
+            for (const attr of ['alt', 'width', 'height']) {
+              const val = node.getAttribute(attr);
+              if (val) img.setAttribute(attr, val);
+            }
+            into.appendChild(img);
+          }
         } else if (node.nodeType === 1 && !DROP.has(node.tagName)) {
           const href = node.tagName === 'A' ? safeHref(node.getAttribute('href')) : null;
           // A link to anywhere else keeps its text but stops being a link.
@@ -284,6 +313,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   function written() {
     const copy = document.createElement('div');
     copy.innerHTML = bare(editor);
+    // Pasted pictures go back to their `nimbra-img:<id>` placeholders: the app keeps their
+    // bytes, so typing never sends megabytes of base64 over the bridge on every keystroke.
+    for (const img of copy.querySelectorAll('img[data-nimbra-img]')) {
+      const id = img.getAttribute('data-nimbra-img');
+      if (id) img.setAttribute('src', 'nimbra-img:' + id);
+    }
     return sendable(copy).innerHTML;
   }
   // `copy` (a detached copy of the editor's content) as it is sent or copied.
@@ -386,7 +421,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const before = document.createRange();
     before.selectNodeContents(editor);
     before.setEnd(selection.anchorNode, selection.anchorOffset);
-    return before.toString().length === 0 && !before.cloneContents().querySelector('br, div, p, li');
+    return before.toString().length === 0 && !before.cloneContents().querySelector('br, div, p, li, img');
   }
 
   // A key the editor has nothing to do with goes back to the app, which would type it in as
@@ -876,6 +911,29 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     tabLeaves(on) {
       tabLeaves = !!on;
     },
+    allowImages(on) {
+      allowImages = !!on;
+    },
+    clearImages() {
+      images.clear();
+    },
+    putImage(id, src) {
+      if (typeof id === 'string' && typeof src === 'string' && DATA_IMG.test(src)) {
+        images.set(id, src);
+      }
+    },
+    insertImage(id, src) {
+      if (!allowImages || typeof id !== 'string' || typeof src !== 'string' || !DATA_IMG.test(src)) return;
+      images.set(id, src);
+      restore();
+      const img = document.createElement('img');
+      img.setAttribute('src', src);
+      img.setAttribute('data-nimbra-img', id);
+      document.execCommand('insertHTML', false, img.outerHTML);
+      changed();
+      state();
+      keepCaret();
+    },
     load(id, html, quoted, focus) {
       session = id;
       saved = null;
@@ -1048,13 +1106,22 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   editor.addEventListener('input', keepCaret);
   editor.addEventListener('paste', (event) => {
     event.preventDefault();
-    const html = event.clipboardData.getData('text/html');
+    const data = event.clipboardData;
+    const hasFile = allowImages && data && (
+      (data.files && data.files.length > 0) ||
+      Array.from(data.items || []).some((item) => item.kind === 'file')
+    );
+    if (hasFile) {
+      post({ t: 'paste', s: session });
+      return;
+    }
+    const html = data && data.getData('text/html');
     if (html) {
       const box = document.createElement('div');
       box.appendChild(clean(html));
       document.execCommand('insertHTML', false, box.innerHTML);
     } else {
-      document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+      document.execCommand('insertText', false, (data && data.getData('text/plain')) || '');
     }
   });
   // Dropped text or markup goes through the same filter as a paste.
