@@ -45,7 +45,8 @@ jobs:
         run: scripts/gpui-patch.sh sync
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop
@@ -53,5 +54,9 @@ jobs:
         run: cargo fmt --check
       - name: Lint
         run: cargo clippy --all-targets
+      # The tests, run once and measured: which lines of the app's code they reach.
       - name: Test
-        run: cargo test
+        run: scripts/coverage.sh --lcov --output-path target/lcov.info
+      # On the run's page: the share of the app's code the tests reach, file by file.
+      - name: Coverage
+        run: scripts/coverage-summary.py target/lcov.info >> "$GITHUB_STEP_SUMMARY"

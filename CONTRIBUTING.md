@@ -180,7 +180,8 @@ cargo test
 ```
 
 `scripts/coverage.sh` shows which lines the tests reach, file by file (`--html` for a page per file; needs
-`cargo install cargo-llvm-cov`).
+`cargo install cargo-llvm-cov`). CI runs the tests this way and puts the share of the app's code they reach on each
+run's page (`scripts/coverage-summary.py`).
 
 The IMAP and SMTP code, with its live tests against local Dovecot and Mailpit servers, is in
 [nimbra-core](https://github.com/nimbra-mail/core); run them there when you change it (its `docs/testing.md` has the
