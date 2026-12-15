@@ -290,3 +290,175 @@ fn a_message_sent_later_goes_at_the_first_check_once_it_is_due() {
     assert_eq!(sent(&fake), mira());
     assert!(nimbra.read_with(cx, |nimbra, _| nimbra.scheduled.is_empty()));
 }
+
+/// An inbox of three threads, newest first: t1 read, t2 unread, t3 read; and a label,
+/// Work.
+fn inbox() -> Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], 3_000));
+    fake.add(Fake::thread("t2", &["INBOX", "UNREAD"], 2_000));
+    fake.add(Fake::thread("t3", &["INBOX"], 1_000));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    fake
+}
+
+/// The list's rows, as thread ids, with `*` after an unread one and `+` after a starred one.
+fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |nimbra, _| {
+        nimbra
+            .visible()
+            .into_iter()
+            .map(|row| {
+                let mail = &nimbra.mails[row];
+                let mut id = mail.id.clone().unwrap_or_default();
+                if mail.unread {
+                    id.push('*');
+                }
+                if mail.starred {
+                    id.push('+');
+                }
+                id
+            })
+            .collect()
+    })
+}
+
+/// What the server was asked to do to thread `id`.
+fn asked_of(fake: &Fake, id: &str) -> Vec<String> {
+    fake.asked()
+        .into_iter()
+        .filter(|(thread, _)| thread == id)
+        .map(|(_, change)| change)
+        .collect()
+}
+
+#[test]
+fn moving_to_an_unread_thread_reads_it_here_and_on_the_server() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t2"), ["MarkRead"]);
+    assert!(!fake.labels_of("t2").contains(&"UNREAD".to_string()));
+}
+
+#[test]
+fn e_marks_the_thread_done_and_z_brings_it_back() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(
+        fake.labels_of("t1"),
+        Vec::<String>::new(),
+        "out of the inbox"
+    );
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Archive", "Unarchive"]);
+    assert_eq!(fake.labels_of("t1"), ["INBOX"]);
+}
+
+#[test]
+fn backspace_puts_the_thread_in_the_trash() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("backspace");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Trash"]);
+    assert_eq!(fake.labels_of("t1"), ["TRASH"]);
+}
+
+#[test]
+fn s_stars_the_thread_and_again_takes_the_star_off() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("s");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1+", "t2*", "t3"]);
+    cx.simulate_keystrokes("s");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Star", "Unstar"]);
+}
+
+#[test]
+fn u_marks_a_read_thread_unread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("u");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1*", "t2*", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["MarkUnread"]);
+}
+
+#[test]
+fn bang_reports_the_thread_as_spam() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("!");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(asked_of(&fake, "t1"), ["Spam"]);
+    assert_eq!(fake.labels_of("t1"), ["SPAM"]);
+}
+
+#[test]
+fn v_moves_the_thread_to_a_label_typed_in_the_palette() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("v");
+    cx.simulate_input("Work");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    assert_eq!(
+        asked_of(&fake, "t1"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    assert_eq!(fake.labels_of("t1"), ["Label_9"]);
+}
+
+#[test]
+fn h_snoozes_the_thread_until_the_time_picked() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+    // Its first time.
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    // The next thread opens in its place, and is read.
+    assert_eq!(rows(&nimbra, cx), ["t2", "t3"]);
+    let snoozed: Vec<String> = nimbra.read_with(cx, |nimbra, _| {
+        nimbra.snoozed.iter().map(|s| s.thread_id.clone()).collect()
+    });
+    assert_eq!(snoozed, ["t1"]);
+    assert_eq!(
+        fake.labels_of("t1"),
+        Vec::<String>::new(),
+        "out of the inbox"
+    );
+}
