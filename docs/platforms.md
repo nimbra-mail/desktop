@@ -407,7 +407,7 @@ that runs on most desktops with its web engine, GLib and libsoup inside it (with
 appimagetool and the AppImage runtime, each pinned to a version and its SHA-256). For AppImage
 managers (AppImageUpdate, AppManager) it carries update information
 (`gh-releases-zsync|nimbra-mail|desktop|latest|nimbra-*-linux-<arch>.AppImage.zsync`) and its
-version in its desktop entry; appimagetool's zsyncmake makes the `.zsync` file the release
+version and home page (`X-AppImage-Homepage`) in its desktop entry; appimagetool's zsyncmake makes the `.zsync` file the release
 publishes beside it. Nimbra's own updater stays the signed one (`latest-appimage-<arch>.json`). CI's
 `appimage` job builds that binary again in an Ubuntu 22.04 container and packs it there, so
 it needs glibc 2.35, not 24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
