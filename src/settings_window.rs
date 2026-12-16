@@ -1870,15 +1870,21 @@ fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
 fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElement) -> AnyElement {
     div()
         .flex()
+        // When the text would get narrower than it reads well beside the control (a narrow
+        // window, a wide Select or field), the control goes under it and the text takes the
+        // whole width. Switches and small Selects stay beside it.
+        .flex_wrap()
         .items_center()
-        .gap(dp(16.))
+        .gap_x(dp(16.))
+        .gap_y(dp(10.))
         // One height for every row of a card, whatever its control.
         .min_h(dp(48.))
         .px(dp(16.))
         .py(dp(10.))
         .child(
             div()
-                .flex_1()
+                .flex_grow(1.)
+                .flex_basis(dp(ROW_TEXT_MIN))
                 .min_w(dp(0.))
                 .flex()
                 .flex_col()
@@ -1891,6 +1897,9 @@ fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElemen
         .child(control)
         .into_any_element()
 }
+
+/// The narrowest a row's text gets beside its control before the control goes under it.
+const ROW_TEXT_MIN: f32 = 240.;
 
 /// An on/off switch.
 pub(super) fn switch(t: &Theme, on: bool) -> Div {
