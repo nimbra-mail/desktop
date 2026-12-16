@@ -9112,6 +9112,10 @@ fn preview_block(t: &Theme, block: &Block) -> AnyElement {
 }
 
 #[cfg(test)]
+#[path = "settings_window_tests.rs"]
+mod window_tests;
+
+#[cfg(test)]
 mod provider_tests {
     use super::*;
     use crate::servers::{Security, Server, Servers};

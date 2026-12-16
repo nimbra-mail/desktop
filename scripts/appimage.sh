@@ -15,7 +15,10 @@
 # patches/wpewebkit-relocatable.patch); its sandbox runs them with the system's bwrap and
 # xdg-dbus-proxy.
 #
-# The AppImage updates itself (src/update_linux.rs) from latest-appimage-<machine>.json.
+# The AppImage updates itself (src/update_linux.rs) from latest-appimage-<machine>.json. For
+# AppImage managers (AppImageUpdate, AppManager) it also carries update information pointing
+# at the newest GitHub release's .zsync file, made beside it in dist/ and published with it,
+# and its version and home page in its desktop entry (X-AppImage-Version, X-AppImage-Homepage).
 #
 # Run on Ubuntu 22.04 after the build (CI's `appimage` job), with the build's dependencies and
 # patchelf, dpkg-dev, librsvg2-common and glib-networking (for WPE WebKit, also the libraries
@@ -82,6 +85,9 @@ lib="$app/usr/lib"
 install -Dm755 "$BINARY" "$app/usr/bin/nimbra"
 strip --strip-unneeded "$app/usr/bin/nimbra"
 install -Dm644 "linux/$APP_ID.desktop" "$app/usr/share/applications/$APP_ID.desktop"
+# The web page AppImage managers (AppManager) show for it; appimagetool adds its version.
+sed -i '/^\[Desktop Entry\]$/a X-AppImage-Homepage=https://nimbra.me' \
+  "$app/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "linux/$APP_ID.metainfo.xml" "$app/usr/share/metainfo/$APP_ID.metainfo.xml"
 for icon in linux/icons/*/"$APP_ID.png"; do
   size="$(basename "$(dirname "$icon")")"
@@ -147,7 +153,14 @@ if [ -n "$wpe" ]; then
 fi
 
 mkdir -p "$DIST"
-appimage="$DIST/nimbra-$VERSION-linux-$ARCH.AppImage"
-"$tools/appimagetool-$APPIMAGETOOL-$ARCH.AppImage" --no-appstream --comp zstd \
-  --runtime-file "$tools/runtime-$RUNTIME-$ARCH" "$app" "$appimage"
+name="nimbra-$VERSION-linux-$ARCH.AppImage"
+appimage="$DIST/$name"
+# appimagetool writes the .zsync file (its zsyncmake, with the AppImage's name as its relative
+# URL) into the current folder: moved beside the AppImage below.
+rm -f "$name.zsync"
+VERSION="$VERSION" "$tools/appimagetool-$APPIMAGETOOL-$ARCH.AppImage" --no-appstream --comp zstd \
+  --runtime-file "$tools/runtime-$RUNTIME-$ARCH" \
+  --updateinformation "gh-releases-zsync|nimbra-mail|desktop|latest|nimbra-*-linux-$ARCH.AppImage.zsync" \
+  "$app" "$appimage"
+mv "$name.zsync" "$appimage.zsync"
 echo "$appimage"

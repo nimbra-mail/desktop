@@ -90,6 +90,22 @@ list-empty-scheduled-line = Листи, надіслані пізніше, че�
 list-empty-reminders-line = Натисніть H і виберіть «Нагадати, якщо немає відповіді», щоб дізнатися, коли ніхто не відповість.
 list-empty-line = Тут з’являтимуться ланцюжки.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Непрочитаних немає.
+        [one] { $count } непрочитана розмова.
+        [few] { $count } непрочитані розмови.
+        [many] { $count } непрочитаних розмов.
+       *[other] { $count } непрочитаної розмови.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Навігація
+# Beside the Return key: it opens the conversation.
+list-idle-open = Відкрити
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.

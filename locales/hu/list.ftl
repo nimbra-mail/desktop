@@ -82,6 +82,20 @@ list-empty-scheduled-line = A Küldés később funkcióval küldött üzenetek 
 list-empty-reminders-line = Nyomja meg a H billentyűt, és válassza az „Emlékeztessen, ha nincs válasz” lehetőséget, hogy szóljunk, ha senki sem válaszol.
 list-empty-line = A szálak itt jelennek meg.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Nincs olvasatlan.
+        [one] { $count } olvasatlan beszélgetés.
+       *[other] { $count } olvasatlan beszélgetés.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Lépkedés
+# Beside the Return key: it opens the conversation.
+list-idle-open = Megnyitás
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.

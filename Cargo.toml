@@ -11,7 +11,7 @@ rust-version = "1.100"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.79" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.81" }
 anyhow = "1.0.105"
 base64 = "0.23"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -45,7 +45,7 @@ raw-window-handle = "0.6"
 # The MCP server assistants reach Nimbra through (`src/mcp/`), on its own thread: the
 # official Rust SDK, pinned to a minor version (it moves fast), with no transport but a byte
 # stream, and the runtime it needs.
-rmcp = { version = "~3.13", default-features = false, features = ["server", "macros", "schemars", "transport-async-rw"] }
+rmcp = { version = "~3.15", default-features = false, features = ["server", "macros", "schemars", "transport-async-rw"] }
 schemars = "1.2"
 tokio = { version = "1.54", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 scraper = "0.29.0"
@@ -58,11 +58,11 @@ url = "2.5.9"
 
 [dev-dependencies]
 # An MCP client, to test the assistants' server end to end (`src/mcp/tests.rs`).
-rmcp = { version = "~3.13", default-features = false, features = ["client", "server", "macros", "schemars", "transport-async-rw"] }
+rmcp = { version = "~3.15", default-features = false, features = ["client", "server", "macros", "schemars", "transport-async-rw"] }
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.79", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.81", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -168,4 +168,4 @@ gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
 # imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted and the PREVIEW
 # fetch attribute (RFC 8970) read, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep
 # its tag on nimbra-core's. Drop it once the imap crate uses an imap-proto that does both.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "fe0a8a4e3c3140470e73120d208ce3e48cbae8ff" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "a151255ad02845bd8d750c494a90fb7fbc26e239" }

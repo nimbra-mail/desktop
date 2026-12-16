@@ -19,6 +19,7 @@ sending-not-sent-error = Не отправлено: { $error }
 # Offline
 sending-offline-queued = Нет подключения к сети. Письмо будет отправлено, когда связь вернётся.
 sending-offline-not-kept = Нет подключения к сети, и письмо нельзя сохранить на этом { -device }. Не закрывайте приложение, пока оно не отправится.
+sending-busy-queued = Почтовый сервер сейчас занят. Письмо будет отправлено чуть позже.
 sending-when-account-opens = Письмо «{ $subject }» будет отправлено, когда вы в следующий раз откроете его аккаунт.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

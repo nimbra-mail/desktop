@@ -19,6 +19,7 @@ sending-not-sent-error = Не надіслано: { $error }
 # Offline
 sending-offline-queued = Ви офлайн. Лист буде надіслано, коли з’єднання відновиться.
 sending-offline-not-kept = Ви офлайн, і лист не можна зберегти на цьому { -device }. Не виходьте з програми, доки його не буде надіслано.
+sending-busy-queued = Поштовий сервер зараз зайнятий. Лист буде надіслано трохи згодом.
 sending-when-account-opens = «{ $subject }» буде надіслано, коли ви наступного разу відкриєте його обліковий запис.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

@@ -19,6 +19,7 @@ sending-not-sent-error = Nie wysłano: { $error }
 # Offline
 sending-offline-queued = Jesteś offline. Wiadomość zostanie wysłana, gdy połączenie wróci.
 sending-offline-not-kept = Jesteś offline, a wiadomości nie można zachować na tym { -device }. Nie zamykaj aplikacji, dopóki nie zostanie wysłana.
+sending-busy-queued = Serwer poczty jest teraz zajęty. Wiadomość zostanie wysłana za chwilę.
 sending-when-account-opens = Wiadomość „{ $subject }” zostanie wysłana, gdy następnym razem otworzysz jej konto.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

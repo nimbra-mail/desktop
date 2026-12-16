@@ -86,6 +86,20 @@ list-empty-scheduled-line = As mensagens a enviar mais tarde esperam aqui até p
 list-empty-reminders-line = Prima H e escolha “Lembrar se não houver resposta” para receber um aviso quando ninguém responder.
 list-empty-line = As conversas aparecem aqui.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Nenhuma conversa por ler.
+        [one] { $count } conversa por ler.
+       *[other] { $count } conversas por ler.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Navegar
+# Beside the Return key: it opens the conversation.
+list-idle-open = Abrir
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.

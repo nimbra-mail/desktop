@@ -299,6 +299,82 @@ impl Nimbra {
         more
     }
 
+    /// Beside the list, before a thread is opened: the mailbox, what is unread in it, and
+    /// the keys that open one. Nothing of any thread is shown, so none is read by accident.
+    pub(super) fn idle_pane(&self, t: &Theme) -> impl IntoElement {
+        let unread = self.unread_shown();
+        let line = t!(
+            "list-idle-unread",
+            n = unread,
+            count = crate::i18n::number(unread as u64)
+        );
+        // A key and what it does; a key set to nothing is left out.
+        let hint = |ids: &[&str], what: SharedString| {
+            let keys: Vec<SharedString> = ids
+                .iter()
+                .map(|id| crate::shortcuts::label(id))
+                .filter(|k| !k.is_empty())
+                .collect();
+            (!keys.is_empty()).then(|| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(4.))
+                    .children(keys.iter().map(|k| kbd(t, k)))
+                    .child(div().w(dp(2.)))
+                    .child(meta(what, t.text3))
+            })
+        };
+        div()
+            .flex_1()
+            .min_w(dp(0.))
+            .h_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .px(dp(EMPTY_SIDE))
+            .text_center()
+            .bg(t.surface)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(dp(56.))
+                    .rounded(dp(16.))
+                    .bg(t.raised)
+                    .border_1()
+                    .border_color(t.border)
+                    .shadow(vec![shadow(t.shadow, 6., 18., -4.)])
+                    .child(icon("inbox", 24., t.text2)),
+            )
+            .child(div().h(dp(22.)).flex_none())
+            .child(serif(&self.inbox_name(), 44., t.text))
+            .child(div().h(dp(8.)).flex_none())
+            .child(
+                div()
+                    .text_size(dp(15.))
+                    .line_height(dp(24.))
+                    .text_color(t.text2)
+                    .child(line),
+            )
+            .child(div().h(dp(28.)).flex_none())
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_center()
+                    .items_center()
+                    .gap_x(dp(20.))
+                    .gap_y(dp(10.))
+                    .children(hint(&["next", "prev"], t!("list-idle-move")))
+                    .children(hint(&["full-view"], t!("list-idle-open")))
+                    .children(hint(&["compose"], t!("list-compose"))),
+            )
+    }
+
     /// Several threads picked, beside the list: the first few stacked as cards, and what can
     /// be done to all of them.
     pub(super) fn bulk_pane(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {

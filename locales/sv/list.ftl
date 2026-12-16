@@ -82,6 +82,20 @@ list-empty-scheduled-line = Meddelanden du skickar senare väntar här tills de 
 list-empty-reminders-line = Tryck på H och välj ”Påminn mig om inget svar” för att få veta när ingen svarar.
 list-empty-line = Trådar visas här.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Inget oläst.
+        [one] { $count } oläst konversation.
+       *[other] { $count } olästa konversationer.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Navigera
+# Beside the Return key: it opens the conversation.
+list-idle-open = Öppna
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox zero.
