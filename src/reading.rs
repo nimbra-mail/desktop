@@ -1090,8 +1090,9 @@ impl Nimbra {
         self.reader_scrolled.note(self.reader_scroll.offset());
         let scrolling = self.reader_scrolled.moving();
         if scrolling {
-            // Once it holds still, a frame gives the emails their views back.
-            window.request_animation_frame();
+            // Once it holds still, a frame gives the emails their views back. Only the
+            // reading pane's: the scroll moved nothing else.
+            self.reader_frame(window);
         }
         self.mail_views
             .take_snapshots(self.folds_moving() || scrolling);
@@ -1739,7 +1740,7 @@ impl Nimbra {
         let offset = handle.offset();
         let y = (f32::from(offset.y) + if down { -page } else { page }).clamp(-max, 0.);
         handle.set_offset(gpui::point(offset.x, px(y)));
-        cx.notify();
+        self.notify_reader(cx);
     }
 
     /// One message drawn natively from its blocks. `base` keeps element ids unique when

@@ -140,6 +140,10 @@ use reading::*;
 #[path = "palette.rs"]
 mod palette;
 
+// The sidebar, the list and the reading pane, each a view of its own (`panes.rs`).
+#[path = "panes.rs"]
+mod panes;
+
 #[path = "pictures.rs"]
 mod pictures;
 
@@ -1445,6 +1449,9 @@ pub struct Nimbra {
     /// Keeps `frame` and `display` current as the window moves (set up with the first
     /// frame): a move alone draws nothing, and the notices are placed by them.
     _placement: Option<gpui::Subscription>,
+    /// The sidebar, the list and the reading pane, drawn as views of their own so that a
+    /// scroll in one draws only that one (`panes.rs`). Made with the first frame.
+    panes: Option<panes::Panes>,
     /// The accounts with a picture the user chose (Settings › Accounts, the × on a chosen
     /// picture removes it).
     chosen_photos: HashSet<String>,
@@ -2079,6 +2086,7 @@ impl Nimbra {
             apple_watch: None,
             _activation: None,
             _placement: None,
+            panes: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
             account_hint: None,
@@ -4156,6 +4164,12 @@ impl Nimbra {
                 this.display = display;
             }));
         }
+        // Its panes, as views of their own (`panes.rs`): before anything below asks for a
+        // frame for one of them.
+        let panes = self
+            .panes
+            .get_or_insert_with(|| panes::Panes::new(cx))
+            .clone();
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.fit_panes(window, cx);
@@ -4839,17 +4853,16 @@ impl Nimbra {
                 }
                 Status::Demo | Status::Ready if empty => d.child(self.empty_mailbox(&t, cx)),
                 Status::Demo | Status::Ready => {
-                    d.children(self.list_slot(&t, window, cx)).map(|d| {
-                        if self.list_fills() {
-                            d
-                        } else if self.picked.len() >= 2 {
-                            d.child(self.bulk_pane(&t, cx))
-                        } else if self.reader_waits() {
-                            d.child(self.idle_pane(&t))
-                        } else {
-                            d.child(self.reading(&t, cx))
-                        }
-                    })
+                    d.children(self.list_slot(&panes.list))
+                        .when(!self.list_fills(), |d| {
+                            d.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    .h_full()
+                                    .child(panes::embed(&panes.reader)),
+                            )
+                        })
                 }
                 Status::Loading if self.waiting_for_keychain() => {
                     d.child(self.status_screen(&t, cx))
@@ -4922,7 +4935,7 @@ impl Nimbra {
                                 .top(dp(-place.inset))
                                 .w(dp(self.side_w()))
                                 .h(dp(viewport.1 - place.inset))
-                                .child(self.sidebar(&t, floating, cx)),
+                                .child(panes::embed(&panes.sidebar)),
                         )
                         // Over the contents, so it takes no width from them.
                         .when(floating, |d| {

@@ -494,6 +494,12 @@ impl Nimbra {
         })
     }
 
+    /// Whether the sidebar floats over the content (or is on its way to docking), rather
+    /// than docked beside it.
+    pub(super) fn sidebar_floats(&self) -> bool {
+        self.sidebar_place(0.).is_some_and(|place| place.inset > 0.)
+    }
+
     /// The room the panes leave for the sidebar, following its slide.
     pub(super) fn sidebar_width(&self, ahead: f32) -> f32 {
         let to = if self.sidebar_open { 1. } else { 0. };
