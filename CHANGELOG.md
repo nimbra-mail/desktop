@@ -13,6 +13,7 @@
 - **Background downloads no longer stay paused.** A download that was paused while a page loaded now resumes even if nothing told it to, and the log says when a download stays paused or a step runs long, and why.
 - **Folder counts under All inboxes.** With All inboxes chosen, folders showed no unread count, though they did with their account chosen. A folder there now shows the unread mail in every account's folder by that name. Thanks, [pincetgore](https://github.com/pincetgore).
 - **S and U in a conversation's own window.** In a conversation opened in its own window, S and U did nothing. They now star it and mark it unread, as in the main window. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Reload shows an invitation that failed to load.** A calendar invitation that could not be downloaded (offline, or a server error) showed no card until Nimbra was restarted. Reload now tries it again. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.68] - 2026-12-16
 
