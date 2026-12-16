@@ -4105,10 +4105,12 @@ fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
 
 impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
+        crate::frames::begin();
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
-        div()
+        let root = div()
             .size_full()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(self.theme().surface))
@@ -4121,6 +4123,9 @@ impl Render for Nimbra {
                 false,
                 crate::close_main_window,
             ))
+            .children(crate::frames::marker());
+        crate::frames::built();
+        root
     }
 }
 

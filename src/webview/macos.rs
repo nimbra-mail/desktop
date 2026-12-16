@@ -209,11 +209,8 @@ impl HtmlView {
         self.applied.set(Some(state));
         let (frame, hole) = state;
         // In the view's own coordinates, from its top-left corner.
-        let local = hole.and_then(|(x, y, w, h)| {
-            let (x, y) = (x - frame.0, y - frame.1);
-            (w > 0. && h > 0. && x < frame.2 && y < frame.3 && x + w > 0. && y + h > 0.)
-                .then_some((x as f64, y as f64, w as f64, h as f64))
-        });
+        let local = super::hole_within(frame, hole)
+            .map(|(x, y, w, h)| (x as f64, y as f64, w as f64, h as f64));
         let webview = self.view.webview();
         // SAFETY: main thread, live WKWebView; see `hole::set`.
         unsafe { hole::set(&*webview as *const _ as *mut objc::runtime::Object, local) };

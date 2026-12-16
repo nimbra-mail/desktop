@@ -23,6 +23,7 @@ mod drag_scroll;
 mod editor;
 mod erase;
 mod folders;
+mod frames;
 #[cfg(target_os = "linux")]
 mod freedesktop;
 mod glide;
