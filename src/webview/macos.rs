@@ -71,6 +71,10 @@ pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 /// it, over the toolbar and a docked reply. Its picture stands in instead, drawn in step.
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
 
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as tall
+/// as Metal draws one texture at one pixel per point, since it stands in while scrolling.
+pub const TALLEST_PICTURE: f32 = 16384.;
+
 pub struct HtmlView {
     view: WebView,
     /// The hole asked for (window points), and the one cut now (`apply_hole`): the size of

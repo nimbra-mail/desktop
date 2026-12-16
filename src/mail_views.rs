@@ -1018,7 +1018,6 @@ impl MailViews {
     /// (`pictured`); at one pixel per point (`picture`).
     pub fn take_snapshots(&self, moving: bool) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
-        let scrolls = crate::webview::moves_ahead_while_scrolling();
         if moving || !self.shown {
             return;
         }
@@ -1029,7 +1028,7 @@ impl MailViews {
                 || !slot.loaded.get()
                 || slot.snapping.get()
                 || height <= 0.
-                || !pictured(slot.width.get(), height, scrolls)
+                || !pictured(slot.width.get(), height)
                 || slot.steady_since.get().elapsed() < STEADY
                 || slot.snapshot().is_some()
             {
@@ -1298,21 +1297,12 @@ pub fn history_key(key: &str) -> String {
 }
 
 /// Whether a picture is taken of an email `width` by `height` points (one pixel each,
-/// `picture`). Where it only stands in while a message opens or folds, of short emails
-/// alone (memory). Where it stands in whenever the conversation scrolls (`scrolls`,
-/// `webview::moves_ahead_while_scrolling`), of long ones too, or they would still run
-/// ahead: as tall as one GPU texture can be (Metal's 16384 pixels) and some 24 MB at
-/// most, a newsletter of about 8000 points. A larger one moves itself. (Windows' view is
-/// no taller than its own `TALLEST`: it would need that limit here to say it scrolls ahead.)
-fn pictured(width: f32, height: f32, scrolls: bool) -> bool {
-    const TALLEST: f32 = 1500.;
-    const TALLEST_SCROLLED: f32 = 16384.;
+/// `picture`): no taller than the platform's view can picture
+/// (`webview::TALLEST_PICTURE`), and some 24 MB at most (a newsletter of about 8000
+/// points, where a platform pictures long emails). A larger one moves itself.
+fn pictured(width: f32, height: f32) -> bool {
     const MOST_PIXELS: f32 = 6_000_000.;
-    if scrolls {
-        height <= TALLEST_SCROLLED && width * height <= MOST_PIXELS
-    } else {
-        height <= TALLEST
-    }
+    height <= crate::webview::TALLEST_PICTURE && width * height <= MOST_PIXELS
 }
 
 /// A message's key among the views: its thread's, and its own Message-ID, or else its
@@ -1330,16 +1320,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pictures_are_kept_within_memory_and_one_gpu_texture() {
-        // Only short emails where pictures stand in for opening and folding alone.
-        assert!(pictured(760., 1500., false));
-        assert!(!pictured(760., 1600., false));
-        // Long ones too where they stand in while scrolling, up to some 24 MB.
-        assert!(pictured(760., 7800., true));
-        assert!(!pictured(760., 8000., true));
-        // Never taller than a texture, however narrow.
-        assert!(pictured(300., 16384., true));
-        assert!(!pictured(300., 16400., true));
+    fn pictures_are_kept_within_the_platforms_limit_and_memory() {
+        let tallest = crate::webview::TALLEST_PICTURE;
+        assert!(pictured(300., tallest));
+        assert!(!pictured(300., tallest + 1.));
+        // Some 24 MB at most, however tall the platform pictures: a very wide pane's
+        // email is left out at a height a narrower one's is taken at.
+        assert!(pictured(760., 1500.));
+        assert!(!pictured(4100., 1500.));
     }
 
     #[test]
