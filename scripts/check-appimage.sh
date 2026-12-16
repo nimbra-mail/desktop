@@ -74,9 +74,9 @@ if ! bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
 fi
 
 # Started on a virtual display: Nimbra, and its web engine's processes from inside. On the sample
-# mail (NIMBRA_DEMO), whose open message is a web view: with no account, a release build
-# opens on Welcome, which has none.
-export HOME="$work/home" DISPLAY=:99 NIMBRA_DEMO=1
+# mail (NIMBRA_DEMO) with its first thread open (NIMBRA_OPEN), a web view: with no account, a
+# release build opens on Welcome, which has none, and nothing opens by itself in a mailbox.
+export HOME="$work/home" DISPLAY=:99 NIMBRA_DEMO=1 NIMBRA_OPEN=0
 mkdir -p "$HOME"
 Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
 sleep 2

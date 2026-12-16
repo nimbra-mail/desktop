@@ -86,6 +86,21 @@ list-empty-scheduled-line = Mesajele pe care le trimiteți mai târziu așteapt�
 list-empty-reminders-line = Apăsați H și alegeți „Amintește-mi dacă nu răspunde” pentru a afla când nu răspunde nimeni.
 list-empty-line = Conversațiile vor apărea aici.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Nimic necitit.
+        [one] { $count } conversație necitită.
+        [few] { $count } conversații necitite.
+       *[other] { $count } de conversații necitite.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Navighează
+# Beside the Return key: it opens the conversation.
+list-idle-open = Deschide
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox zero.

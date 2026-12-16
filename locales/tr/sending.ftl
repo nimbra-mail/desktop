@@ -19,6 +19,7 @@ sending-not-sent-error = Gönderilmedi: { $error }
 # Offline
 sending-offline-queued = Çevrimdışısınız. İleti, bağlantı geri geldiğinde gönderilecek.
 sending-offline-not-kept = Çevrimdışısınız ve ileti bu { -device } üzerinde tutulamıyor. Gönderilene kadar uygulamadan çıkmayın.
+sending-busy-queued = Posta sunucusu meşgul. İleti biraz sonra gönderilecek.
 sending-when-account-opens = “{ $subject }”, hesabını bir sonraki açışınızda gönderilecek.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

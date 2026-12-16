@@ -19,6 +19,7 @@ sending-not-sent-error = Netrimis: { $error }
 # Offline
 sending-offline-queued = Sunteți offline. Mesajul va fi trimis când revine conexiunea.
 sending-offline-not-kept = Sunteți offline, iar mesajul nu poate fi păstrat pe acest { -device }. Nu închideți aplicația până nu este trimis.
+sending-busy-queued = Serverul de e-mail este ocupat. Mesajul va fi trimis peste câteva momente.
 sending-when-account-opens = „{ $subject }” va fi trimis data viitoare când deschideți contul lui.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

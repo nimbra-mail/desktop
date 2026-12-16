@@ -19,6 +19,7 @@ sending-not-sent-error = 未寄出：{ $error }
 # Offline
 sending-offline-queued = 你目前離線。連線恢復後就會寄出郵件。
 sending-offline-not-kept = 你目前離線，而且郵件無法保存在這部{ -device }上。在郵件寄出之前，請勿結束 Nimbra。
+sending-busy-queued = 郵件伺服器忙碌中。郵件稍後就會寄出。
 sending-when-account-opens = 「{ $subject }」會在你下次打開其帳號時寄出。
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

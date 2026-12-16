@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2109 of 2109 | 100% |
-| Deutsch (`de`) | 2109 of 2109 | 100% |
-| Français (`fr`) | 2109 of 2109 | 100% |
-| Español (`es`) | 2109 of 2109 | 100% |
-| Italiano (`it`) | 2109 of 2109 | 100% |
-| Português (Brasil) (`pt-BR`) | 2109 of 2109 | 100% |
-| Português (Portugal) (`pt-PT`) | 2109 of 2109 | 100% |
-| Shqip (`sq`) | 2109 of 2109 | 100% |
-| Nederlands (`nl`) | 2109 of 2109 | 100% |
-| Dansk (`da`) | 2109 of 2109 | 100% |
-| Svenska (`sv`) | 2109 of 2109 | 100% |
-| Norsk bokmål (`nb`) | 2109 of 2109 | 100% |
-| Polski (`pl`) | 2109 of 2109 | 100% |
-| Čeština (`cs`) | 2109 of 2109 | 100% |
-| Türkçe (`tr`) | 2109 of 2109 | 100% |
-| Русский (`ru`) | 2109 of 2109 | 100% |
-| Українська (`uk`) | 2109 of 2109 | 100% |
-| 日本語 (`ja`) | 2109 of 2109 | 100% |
-| 한국어 (`ko`) | 2109 of 2109 | 100% |
-| 简体中文 (`zh-Hans`) | 2109 of 2109 | 100% |
-| 繁體中文 (`zh-Hant`) | 2109 of 2109 | 100% |
-| Suomi (`fi`) | 2109 of 2109 | 100% |
-| Magyar (`hu`) | 2109 of 2109 | 100% |
-| Română (`ro`) | 2109 of 2109 | 100% |
-| Ελληνικά (`el`) | 2109 of 2109 | 100% |
+| English (`en-US`) | 2113 of 2113 | 100% |
+| Deutsch (`de`) | 2113 of 2113 | 100% |
+| Français (`fr`) | 2113 of 2113 | 100% |
+| Español (`es`) | 2113 of 2113 | 100% |
+| Italiano (`it`) | 2113 of 2113 | 100% |
+| Português (Brasil) (`pt-BR`) | 2113 of 2113 | 100% |
+| Português (Portugal) (`pt-PT`) | 2113 of 2113 | 100% |
+| Shqip (`sq`) | 2113 of 2113 | 100% |
+| Nederlands (`nl`) | 2113 of 2113 | 100% |
+| Dansk (`da`) | 2113 of 2113 | 100% |
+| Svenska (`sv`) | 2113 of 2113 | 100% |
+| Norsk bokmål (`nb`) | 2113 of 2113 | 100% |
+| Polski (`pl`) | 2113 of 2113 | 100% |
+| Čeština (`cs`) | 2113 of 2113 | 100% |
+| Türkçe (`tr`) | 2113 of 2113 | 100% |
+| Русский (`ru`) | 2113 of 2113 | 100% |
+| Українська (`uk`) | 2113 of 2113 | 100% |
+| 日本語 (`ja`) | 2113 of 2113 | 100% |
+| 한국어 (`ko`) | 2113 of 2113 | 100% |
+| 简体中文 (`zh-Hans`) | 2113 of 2113 | 100% |
+| 繁體中文 (`zh-Hant`) | 2113 of 2113 | 100% |
+| Suomi (`fi`) | 2113 of 2113 | 100% |
+| Magyar (`hu`) | 2113 of 2113 | 100% |
+| Română (`ro`) | 2113 of 2113 | 100% |
+| Ελληνικά (`el`) | 2113 of 2113 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
@@ -180,7 +180,8 @@ cargo test
 ```
 
 `scripts/coverage.sh` shows which lines the tests reach, file by file (`--html` for a page per file; needs
-`cargo install cargo-llvm-cov`).
+`cargo install cargo-llvm-cov`). CI runs the tests this way and puts the share of the app's code they reach on each
+run's page (`scripts/coverage-summary.py`).
 
 The IMAP and SMTP code, with its live tests against local Dovecot and Mailpit servers, is in
 [nimbra-core](https://github.com/nimbra-mail/core); run them there when you change it (its `docs/testing.md` has the
@@ -240,6 +241,10 @@ Leave out real addresses, subjects and message text. Redact screenshots.
   to see still has something to show: the failing test before and the passing one after.
 - **Keep it green and mergeable.** CI (format, clippy, tests, the title check) passes, and the branch rebases cleanly
   on `main`.
+- **When CI runs.** It runs by itself for collaborators and for everyone in
+  [`.github/VOUCHED.td`](.github/VOUCHED.td): people who have had a pull request merged. For anyone else it
+  waits until a maintainer adds the `run-ci` label; you don't need to push again. After your first merged pull
+  request, the maintainer adds you to the list.
 - **Update the docs** a user would read: [the guide](docs/guide.md) or [the keys](docs/keys.md) when behaviour or keys change, and the README only when the front page should say so.
 - We don't owe a review or a merge, and a good pull request can still wait. Sometimes your work lands in a different
   shape; you stay on it as a `Co-authored-by:` trailer.

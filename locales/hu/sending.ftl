@@ -19,6 +19,7 @@ sending-not-sent-error = Nincs elküldve: { $error }
 # Offline
 sending-offline-queued = Offline állapotban van. Az üzenet akkor megy el, amikor visszatér a kapcsolat.
 sending-offline-not-kept = Offline állapotban van, és az üzenetet nem lehet ezen a { -device } tárolni. Ne lépjen ki, amíg el nem ment.
+sending-busy-queued = A levelezőszerver most túlterhelt. Az üzenet egy pillanat múlva elmegy.
 sending-when-account-opens = Akkor megy el, amikor legközelebb megnyitja a fiókját: „{ $subject }”.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
