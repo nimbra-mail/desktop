@@ -24,6 +24,10 @@ jobs:
     needs: vouch
     name: Format, lint and test
     runs-on: blacksmith-6vcpu-macos-26
+    env:
+      # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
+      # a quicker build from scratch.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     defaults:
       run:
         working-directory: desktop
@@ -58,9 +62,12 @@ jobs:
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-llvm-cov@0.9.4
+      # Saved from main only: a pull request's copy served that pull request alone, and
+      # crowded main's out of the cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --check
       - name: Lint
