@@ -1321,3 +1321,192 @@ mod tests {
         assert_eq!(flipped(true, true), ThemeChoice::Light);
     }
 }
+
+/// What reaches the app from the system (`integration`), as `on_system_event` gets it.
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::{asked_of, rows, sent, signed_in, undo_time, wait, write_new};
+    use nimbra_core::testing::Fake;
+
+    fn event(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, event: Event) {
+        nimbra.update(cx, |nimbra, cx| nimbra.on_system_event(event, cx));
+        cx.run_until_parked();
+    }
+
+    fn mailto(link: &str) -> Event {
+        Event::Mailto {
+            link: link.into(),
+            account: None,
+            window: None,
+        }
+    }
+
+    fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+        nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
+    }
+
+    fn inbox() -> std::sync::Arc<Fake> {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("t1", &["INBOX", "UNREAD"], 3_000));
+        fake.add(Fake::thread("t2", &["INBOX"], 2_000));
+        fake.add(Fake::thread("t3", &["INBOX"], 1_000));
+        fake
+    }
+
+    fn note(account: Option<String>, thread: &str, action: NoteAction) -> Event {
+        Event::Notification {
+            account,
+            thread: thread.into(),
+            action,
+        }
+    }
+
+    #[test]
+    fn a_web_link_from_another_app_opens_no_message() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        event(
+            &nimbra,
+            cx,
+            Event::OpenUrls(vec!["https://example.com".into()]),
+        );
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+        assert_eq!(notice(&nimbra, cx), None, "not taken for a mailto link");
+    }
+
+    #[test]
+    fn a_mailto_link_never_goes_into_a_message_being_written() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "ana@example.com", "Plans", "Tomorrow");
+        event(&nimbra, cx, mailto("mailto:mira@example.com?subject=Lunch"));
+        assert_eq!(notice(&nimbra, cx), Some(t!("system-mailto-busy")));
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let plans = (
+            "ana@example.com".to_string(),
+            "Plans".to_string(),
+            "Tomorrow".to_string(),
+        );
+        assert_eq!(sent(&fake), [plans]);
+    }
+
+    #[test]
+    fn a_notification_marks_its_thread_read_archives_or_trashes_it() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        event(&nimbra, cx, note(None, "t1", NoteAction::MarkRead));
+        assert_eq!(asked_of(&fake, "t1"), ["MarkRead"]);
+        assert_eq!(rows(&nimbra, cx)[0], "t1", "read, it stays listed");
+        event(&nimbra, cx, note(None, "t2", NoteAction::Archive));
+        assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+        event(&nimbra, cx, note(None, "t3", NoteAction::Trash));
+        assert_eq!(asked_of(&fake, "t3"), ["Trash"]);
+        // "more" stands for several threads: only opening it means something.
+        event(&nimbra, cx, note(None, "more", NoteAction::Archive));
+        assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn a_notification_for_an_account_not_connected_yet_waits_for_it() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let elsewhere = Some("not-connected".to_string());
+        event(&nimbra, cx, note(elsewhere, "t1", NoteAction::Archive));
+        let waiting = nimbra.read_with(cx, |nimbra, _| nimbra.pending_notes.len());
+        assert_eq!(waiting, 1);
+        assert!(fake.asked().is_empty());
+    }
+
+    #[test]
+    fn a_notification_clicked_opens_its_thread() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        event(&nimbra, cx, note(None, "t3", NoteAction::Open));
+        let open = nimbra.read_with(cx, |nimbra, _| {
+            nimbra.opened.as_ref()?;
+            nimbra.mails.get(nimbra.selected)?.id.clone()
+        });
+        assert_eq!(open.as_deref(), Some("t3"));
+    }
+
+    #[test]
+    fn a_quit_put_off_says_what_would_be_lost() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        event(&nimbra, cx, Event::QuitPutOff);
+        assert_eq!(notice(&nimbra, cx), Some(t!("system-quit-would-lose")));
+    }
+
+    #[test]
+    fn an_assistant_reaches_only_the_accounts_signed_in() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        nimbra.update(cx, |nimbra, _| {
+            let mut away = nimbra.settings.accounts[0].clone();
+            away.id = "not-connected".into();
+            away.email = "away@example.com".into();
+            nimbra.settings.accounts.push(away);
+        });
+        let (tell, mut answer) = futures::channel::oneshot::channel();
+        event(&nimbra, cx, Event::McpAccounts(tell));
+        let linked = answer.try_recv().expect("answered").expect("an answer");
+        let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
+        assert_eq!(emails, ["me@example.com"]);
+    }
+
+    #[test]
+    fn the_assistants_connected_are_listed_until_they_leave() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        for (client, on) in [("claude", true), ("cursor", true), ("claude", false)] {
+            let client = client.to_string();
+            event(&nimbra, cx, Event::McpConnected { client, on });
+        }
+        let connected = nimbra.read_with(cx, |nimbra, _| nimbra.assistants_connected.clone());
+        assert_eq!(connected, ["cursor"]);
+    }
+
+    #[test]
+    fn an_assistant_asking_to_pair_is_asked_about_one_at_a_time() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let asking = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |nimbra, _| match &nimbra.confirm {
+                Some(Ask::AllowAssistant(client, _)) => Some(client.clone()),
+                _ => None,
+            })
+        };
+        let (first, _first_answer) = futures::channel::oneshot::channel();
+        let client = "claude".to_string();
+        event(
+            &nimbra,
+            cx,
+            Event::McpPair {
+                client,
+                answer: first,
+            },
+        );
+        assert_eq!(asking(&nimbra, cx).as_deref(), Some("claude"));
+        let (second, _second_answer) = futures::channel::oneshot::channel();
+        let client = "cursor".to_string();
+        event(
+            &nimbra,
+            cx,
+            Event::McpPair {
+                client,
+                answer: second,
+            },
+        );
+        assert_eq!(
+            asking(&nimbra, cx).as_deref(),
+            Some("claude"),
+            "the second waits"
+        );
+    }
+}
