@@ -78,8 +78,12 @@ input of its own when the app is in the background, and most compositors then on
 window as wanting attention. PlatformWindow::activate_with_token is activate elsewhere.
 
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
-while frames come one after another and two once the window is at rest, when it also trims
-its pool of instance buffers (at most two pooled, back to the default size).
+while the window draws and two once it is at rest (30 refreshes with nothing drawn, or its
+display link paused), when it also trims its pool of instance buffers (at most two pooled,
+back to the default size). The first frame after rest takes the third back at once, so the
+first frames of a scroll never wait in nextDrawable for one of two; a third is only made
+when two are still on their way to the screen, so a window that draws now and then holds no
+more than before.
 
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
@@ -339,7 +343,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
-index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f1387ef6c473 100644
+index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde247ccf4848 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 +++ b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 @@ -62,10 +62,14 @@ pub struct InstanceBufferPool {
@@ -358,7 +362,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
              buffers: Vec::new(),
          }
      }
-@@ -111,12 +115,30 @@ impl InstanceBufferPool {
+@@ -111,12 +115,29 @@ impl InstanceBufferPool {
      }
  
      fn release(&mut self, buffer: InstanceBuffer) {
@@ -378,52 +382,49 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
 +    }
  }
  
-+/// Nimbra: the drawables a window keeps while frames are drawn one after another, and once
-+/// it is at rest: after `REST_FRAMES` refreshes with nothing drawn, or when its display link
-+/// pauses for want of frames.
++/// Nimbra: the drawables a window keeps while it draws, and once it is at rest: after
++/// `REST_FRAMES` refreshes with nothing drawn, or when its display link pauses for want of
++/// frames. A third one is only made when two are still on their way to the screen, so
++/// allowing it costs nothing to a window that draws now and then.
 +const BUSY_DRAWABLES: usize = 3;
 +const RESTING_DRAWABLES: usize = 2;
 +const REST_FRAMES: u32 = 30;
-+/// Nimbra: a frame drawn this soon after the last one is part of a run of them.
-+const RUN_OF_FRAMES: std::time::Duration = std::time::Duration::from_millis(100);
 +
  pub struct MetalRenderer {
      device: Retained<ProtocolObject<dyn MTLDevice>>,
      layer: Option<Retained<CAMetalLayer>>,
-@@ -147,6 +169,13 @@ pub struct MetalRenderer {
+@@ -147,6 +168,12 @@ pub struct MetalRenderer {
      /// rendering headlessly without reading pixels back.
      #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
      headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
 +    /// Nimbra: the drawables the layer keeps now (`BUSY_DRAWABLES` or `RESTING_DRAWABLES`).
 +    drawables: usize,
-+    /// Nimbra: whether a frame was drawn since the window last completed one, the frames
-+    /// completed in a row without drawing, and when one was last drawn.
++    /// Nimbra: whether a frame was drawn since the window last completed one, and the
++    /// frames completed in a row without drawing.
 +    drew: bool,
 +    frames_at_rest: u32,
-+    last_drawn: Option<std::time::Instant>,
  }
  
  impl MetalRenderer {
-@@ -196,7 +225,10 @@ impl MetalRenderer {
+@@ -196,7 +223,10 @@ impl MetalRenderer {
          // Support direct-to-display rendering if the window is not transparent
          // https://developer.apple.com/documentation/metal/managing-your-game-window-for-metal-in-macos
          layer.setOpaque(!transparent);
 -        layer.setMaximumDrawableCount(3);
-+        // Nimbra: three window-sized drawables while frames come one after another (a launch,
-+        // an animation), two once the window is at rest (`completed_frame`, `at_rest`): a
-+        // third only holds memory then, and without it a busy window waits for one.
++        // Nimbra: three window-sized drawables while the window draws (a launch, a scroll, an
++        // animation), two once it is at rest (`completed_frame`, `at_rest`): a third only
++        // holds memory then, and without it a busy window waits for one.
 +        layer.setMaximumDrawableCount(BUSY_DRAWABLES);
          // Allow texture reading for visual tests and UI automation screenshots
          // (captures without ScreenCaptureKit). Only debug builds pay the
          // presentation cost, even when `test-support` is compiled in.
-@@ -412,9 +444,40 @@ impl MetalRenderer {
+@@ -412,9 +442,39 @@ impl MetalRenderer {
              core_video_texture_cache,
              #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
              headless_render_target: None,
 +            drawables: BUSY_DRAWABLES,
 +            drew: false,
 +            frames_at_rest: 0,
-+            last_drawn: None,
          })
      }
  
@@ -457,23 +458,18 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
      pub fn layer(&self) -> Option<&CAMetalLayer> {
          self.layer.as_deref()
      }
-@@ -475,6 +538,19 @@ impl MetalRenderer {
+@@ -475,6 +535,14 @@ impl MetalRenderer {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
          }
-+        // Nimbra: a run of frames, after rest: the third drawable back, before waiting for
-+        // one of two.
-+        let now = std::time::Instant::now();
-+        if self.drawables != BUSY_DRAWABLES
-+            && self
-+                .last_drawn
-+                .is_some_and(|last| now - last < RUN_OF_FRAMES)
-+        {
++        // Nimbra: the first frame after rest takes the third drawable back at once. Waiting
++        // for a second frame to tell a run of them from a lone one, the first frames of a
++        // scroll or an animation waited in `nextDrawable` for one of two.
++        if self.drawables != BUSY_DRAWABLES {
 +            self.drawables = BUSY_DRAWABLES;
 +            layer.setMaximumDrawableCount(BUSY_DRAWABLES);
 +        }
 +        self.drew = true;
-+        self.last_drawn = Some(now);
          let Some(drawable) = layer.nextDrawable() else {
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
