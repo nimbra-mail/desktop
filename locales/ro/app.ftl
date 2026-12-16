@@ -224,6 +224,14 @@ app-kept-filling = { $n ->
         [few] Se completează: { $count } conversații până acum
        *[other] Se completează: { $count } de conversații până acum
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Se listează mesajele: { $count } mesaj până acum
+        [few] Se listează mesajele: { $count } mesaje până acum
+       *[other] Se listează mesajele: { $count } de mesaje până acum
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

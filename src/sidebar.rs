@@ -866,6 +866,13 @@ impl Nimbra {
             .map(|n| n.to_string())
     }
 
+    /// Under All inboxes, the unread of every account's label at `index` (`every_labels`).
+    fn every_label_unread(&self, index: usize) -> Option<String> {
+        let named = self.every_labels.get(index)?;
+        let sum = every_label_unread(named, &self.account_id, &self.counts, &self.account_counts);
+        (sum > 0).then(|| sum.to_string())
+    }
+
     /// The sidebar's labels to draw (`label_rows`): those that show, and those folding or
     /// unfolding now, each with how it moves, its index, and its id (none under All
     /// inboxes, where a label is every account's by name).
@@ -911,7 +918,10 @@ impl Nimbra {
         let label = row.label;
         let view = label.view;
         let own = id.is_some();
-        let count = id.as_deref().and_then(|id| self.label_unread(id));
+        let count = match id.as_deref() {
+            Some(id) => self.label_unread(id),
+            None => self.every_label_unread(index),
+        };
         let selected = self.mailbox == view;
         // Cut with "…" to the room the row has at the sidebar's width now, so a
         // long name shows more as the sidebar is dragged wider, and less as it
@@ -2687,9 +2697,68 @@ pub(super) fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> Stri
     shown(lo)
 }
 
+/// A label's unread under All inboxes: each account's label by its name summed, the shown
+/// account's from `counts` and the others' from `others` (`account_counts`).
+fn every_label_unread(
+    named: &nimbra_core::listing::NamedLabel,
+    shown: &str,
+    counts: &crate::tally::Counts,
+    others: &HashMap<String, crate::tally::Counts>,
+) -> u32 {
+    named
+        .ids
+        .iter()
+        .map(|(account, id)| {
+            let counts = if account == shown {
+                Some(counts)
+            } else {
+                others.get(account)
+            };
+            counts
+                .and_then(|counts| counts.get(id))
+                .map_or(0, |(unread, _)| *unread)
+        })
+        .sum()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::fit_by;
+    use super::{every_label_unread, fit_by};
+    use nimbra_core::listing::NamedLabel;
+    use std::collections::HashMap;
+
+    #[test]
+    fn under_all_inboxes_a_folder_counts_the_unread_of_each_account_by_its_name() {
+        let named = NamedLabel {
+            name: "Social".into(),
+            ids: vec![
+                ("gmail".into(), "Label_7".into()),
+                ("mailru".into(), "Social".into()),
+            ],
+        };
+        let counts = HashMap::from([("Label_7".to_string(), (2, 9))]);
+        let others = HashMap::from([(
+            "mailru".to_string(),
+            HashMap::from([
+                ("Social".to_string(), (21, 40)),
+                ("Receipts".to_string(), (1, 3)),
+            ]),
+        )]);
+        // The shown account's from its own counts, the other's from what was kept of it.
+        assert_eq!(every_label_unread(&named, "gmail", &counts, &others), 23);
+        // Shown the other way round, only the shown account's counts are its own.
+        let mailru_shown = HashMap::from([("Social".to_string(), (21, 40))]);
+        let gmail_kept = HashMap::from([("gmail".to_string(), counts.clone())]);
+        assert_eq!(
+            every_label_unread(&named, "mailru", &mailru_shown, &gmail_kept),
+            23
+        );
+        // An account with nothing counted yet adds nothing.
+        assert_eq!(
+            every_label_unread(&named, "gmail", &counts, &HashMap::new()),
+            2
+        );
+    }
 
     /// Every character 1pt wide, the ellipsis too.
     fn width(s: &str) -> f32 {

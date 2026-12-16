@@ -212,6 +212,12 @@ app-kept-through = { $date }까지 보관됨
 app-kept-filling = { $n ->
        *[other] 채우는 중: 지금까지 대화 { $count }개
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+       *[other] 메시지 목록 만드는 중: 지금까지 메시지 { $count }개
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

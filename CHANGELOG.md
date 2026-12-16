@@ -1,5 +1,18 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **The open folder shows changes made elsewhere right away.** On an IMAP server that can't report every folder's changes in one go, a folder other than the inbox was checked only every five minutes, even while you had it open, so a message read on your phone could stay unread for minutes. The folder you have open is now checked with every check for new mail, and as soon as you open it. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Fixed
+- **Every conversation in a folder far down the list.** On an IMAP account with more than about 60 folders, a folder past them could list only some of its mail, such as conversations with your reply in Sent. It now lists all of it. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Changes made elsewhere always show.** Some IMAP servers leave a read, a star or a delete out of what they report as changed, so it never showed in Nimbra. Every ten minutes Nimbra now checks the newest messages of each folder against the server, so a missed change still shows. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Conversations off: the first download after updating shows its progress, and goes faster.** With Group messages into conversations turned off, Nimbra lists every message once in the background after the update. Settings said "Filling in" with a number that never moved and the sidebar sat at 100% the whole time. Settings now says how many messages are listed so far, and on IMAP accounts that step takes about a tenth of the passes it did. While it runs, the window is no longer redrawn every two seconds when nothing has changed.
+- **Gmail with an app password lists messages at full speed.** With conversations off, listing messages used the slow pace meant only for downloading whole messages (one step a minute), so it could take hours. Downloads keep the slow pace that keeps Gmail's daily limit in reach.
+- **Background downloads no longer stay paused.** A download that was paused while a page loaded now resumes even if nothing told it to, and the log says when a download stays paused or a step runs long, and why.
+- **Folder counts under All inboxes.** With All inboxes chosen, folders showed no unread count, though they did with their account chosen. A folder there now shows the unread mail in every account's folder by that name. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ## [0.1.68] - 2026-12-16
 
 ### New

@@ -10,6 +10,7 @@ mod refresh;
 use super::*;
 use nimbra_core::listing;
 use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, Window};
+use std::time::Instant;
 
 /// How often what is kept is trimmed to the window and the budget while Nimbra runs.
 const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -157,6 +158,18 @@ pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
         }
         return Some(t!("app-kept-through", date = date).to_string());
     }
+    // After the conversations, All Mail's messages one by one (with conversations off):
+    // how many are listed so far.
+    if progress.running && progress.listed && !progress.messages_listed {
+        return Some(
+            t!(
+                "app-kept-listing-messages",
+                n = progress.messages,
+                count = crate::i18n::number(progress.messages)
+            )
+            .to_string(),
+        );
+    }
     if progress.running && progress.listed && progress.without_messages > 0 {
         return Some(
             t!(
@@ -181,12 +194,68 @@ pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
 }
 
 /// How far the messages are downloaded, for a bar: the share of the conversations kept
-/// with their messages. `None` while their rows are still coming (no total yet), and once
-/// it is done or stopped.
+/// with their messages. `None` while rows are still coming (the conversations', or the
+/// messages' one by one: no total yet), and once it is done or stopped.
 pub(super) fn fill_fraction(progress: &mailstore::Progress) -> Option<f32> {
     let total = progress.with_messages + progress.without_messages;
-    (progress.running && !progress.done && progress.listed && total > 0)
+    (progress.running && !progress.done && listed(progress) && total > 0)
         .then(|| progress.with_messages as f32 / total as f32)
+}
+
+/// Every row the fill lists is listed (the conversations', and the messages' one by one
+/// where they are kept): what is left is downloading their messages.
+fn listed(progress: &mailstore::Progress) -> bool {
+    progress.listed && progress.messages_listed
+}
+
+/// How long a fill is paused, or one of its steps runs, before the log says so.
+const FILL_HELD_SAID: Duration = Duration::from_secs(120);
+
+/// What the redraw tick watches of one fill (`watch_fills`), to say in the log what holds
+/// it up: since when it has been paused, and the step it said ran long.
+#[derive(Default)]
+pub(super) struct FillWatch {
+    paused_since: Option<Instant>,
+    paused_said: bool,
+    slow_said: Option<Instant>,
+}
+
+impl FillWatch {
+    /// What to say in the log of a fill as it is `now`, if anything: `why` is what pauses
+    /// it.
+    fn look(&mut self, progress: &mailstore::Progress, now: Instant, why: &str) -> Vec<String> {
+        let mut said = Vec::new();
+        if progress.paused {
+            let since = *self.paused_since.get_or_insert(now);
+            let paused = now.saturating_duration_since(since);
+            if !self.paused_said && paused >= FILL_HELD_SAID {
+                self.paused_said = true;
+                said.push(format!(
+                    "older mail paused for {} s ({why})",
+                    paused.as_secs()
+                ));
+            }
+        } else if let Some(since) = self.paused_since.take()
+            && std::mem::take(&mut self.paused_said)
+        {
+            said.push(format!(
+                "older mail resumed after {} s paused",
+                now.saturating_duration_since(since).as_secs()
+            ));
+        }
+        if let Some(step) = progress.step_since {
+            let running = now.saturating_duration_since(step);
+            if running >= FILL_HELD_SAID && self.slow_said != Some(step) {
+                self.slow_said = Some(step);
+                said.push(format!(
+                    "older mail: a step has run {} s ({})",
+                    running.as_secs(),
+                    progress.stage().unwrap_or("done")
+                ));
+            }
+        }
+        said
+    }
 }
 
 /// One account's next page in every account's mailbox: its rows, and where the page after
@@ -376,7 +445,8 @@ impl Nimbra {
         self.tend_fills(cx);
     }
 
-    /// A Gmail-over-IMAP fill that has listed every row goes on to whole messages, which
+    /// A Gmail-over-IMAP fill that has listed every row (the messages' one by one too, which
+    /// are only rows) goes on to whole messages, which
     /// Gmail's bandwidth limit counts: it is stopped, for `tend_fills` to start it again at
     /// `GMAIL_IMAP_PACE`. Returns whether one was.
     fn repace_fills(&mut self) -> bool {
@@ -385,7 +455,7 @@ impl Nimbra {
             .iter()
             .filter(|(account, fill)| {
                 let now = fill.progress();
-                now.listed
+                listed(&now)
                     && !now.done
                     && !self.paced_fills.contains(*account)
                     && self.gmail_imap(account)
@@ -415,7 +485,7 @@ impl Nimbra {
                 cx.background_executor().timer(FILL_TICK).await;
                 let going = this
                     .update(cx, |this, cx| {
-                        cx.notify();
+                        this.look_at_fills(cx);
                         if this.repace_fills() {
                             this.tend_fills(cx);
                         }
@@ -453,6 +523,63 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// The tick's look at the fills (`watch_fills`): redrawn only when what they show moved
+    /// (a fill can sit on one step for minutes, and the whole window is redrawn), and what
+    /// holds one up said in the log. A fill paused with nothing to hold it is resumed.
+    fn look_at_fills(&mut self, cx: &mut Context<Self>) {
+        let mut now: Vec<(String, mailstore::Progress)> = self
+            .fills
+            .iter()
+            .map(|(account, fill)| {
+                let mut progress = fill.progress();
+                // Set and cleared at every step: nothing shown.
+                progress.step_since = None;
+                (account.clone(), progress)
+            })
+            .collect();
+        now.sort_by(|a, b| a.0.cmp(&b.0));
+        if now != self.fills_drawn {
+            self.fills_drawn = now;
+            cx.notify();
+        }
+        let at = Instant::now();
+        let mut unheld = false;
+        let accounts: Vec<String> = self.fills.keys().cloned().collect();
+        self.fill_watch
+            .retain(|account, _| accounts.contains(account));
+        for account in accounts {
+            let progress = self.fills[&account].progress();
+            let why = self.fill_held_by(&account);
+            unheld |= progress.paused && why.is_none();
+            let said = self.fill_watch.entry(account).or_default().look(
+                &progress,
+                at,
+                why.unwrap_or("nothing holds it"),
+            );
+            for line in said {
+                eprintln!("nimbra: {line}");
+            }
+        }
+        if unheld {
+            eprintln!("nimbra: older mail was paused with nothing to hold it; resuming");
+            self.tend_fills(cx);
+        }
+    }
+
+    /// What pauses an account's fill now (`tend_fills`), in a few words for the log; `None`
+    /// when nothing should.
+    fn fill_held_by(&self, account: &str) -> Option<&'static str> {
+        if self.loading_more {
+            Some("a page is loading")
+        } else if !self.sends.is_empty() {
+            Some("a message is sending")
+        } else if self.cooling_left(account).is_some() {
+            Some("the server asked to slow down")
+        } else {
+            None
+        }
     }
 
     /// A fill under watch has just finished, before the next tick says so (`downloaded`).
@@ -499,7 +626,7 @@ impl Nimbra {
             [(account, _)] => Some((*account).clone()),
             _ => None,
         };
-        let fraction = going.iter().all(|(_, p)| p.listed).then(|| {
+        let fraction = going.iter().all(|(_, p)| listed(p)).then(|| {
             let with: u64 = going.iter().map(|(_, p)| p.with_messages).sum();
             let without: u64 = going.iter().map(|(_, p)| p.without_messages).sum();
             with as f32 / (with + without).max(1) as f32
@@ -680,7 +807,7 @@ impl Nimbra {
                     .fills
                     .values()
                     .map(|fill| fill.progress())
-                    .filter(|p| p.running && p.listed)
+                    .filter(|p| p.running && listed(p))
                     .map(|p| p.without_messages)
                     .sum();
                 let hint = if left > 0 {
@@ -1355,9 +1482,25 @@ mod tests {
             Some("Filling in: 4,120 conversations so far")
         );
         assert_eq!(fill_fraction(&filling), None);
+        // With conversations off, the messages one by one are listed next: how many so
+        // far, with no share yet (nothing is done, though every conversation is).
+        let listing = mailstore::Progress {
+            threads: 27869,
+            listed: true,
+            messages: 12350,
+            with_messages: 27869,
+            running: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            fill_hint(&listing).as_deref(),
+            Some("Listing messages: 12,350 messages so far")
+        );
+        assert_eq!(fill_fraction(&listing), None);
         let downloading = mailstore::Progress {
             threads: 9000,
             listed: true,
+            messages_listed: true,
             with_messages: 7750,
             without_messages: 1250,
             running: true,
@@ -1377,6 +1520,50 @@ mod tests {
         };
         assert_eq!(fill_hint(&done).as_deref(), Some("Kept through March 2025"));
         assert_eq!(fill_hint(&mailstore::Progress::default()), None);
+    }
+
+    #[test]
+    fn what_holds_a_fill_up_is_said_once() {
+        let start = Instant::now();
+        let at = |secs| start + Duration::from_secs(secs);
+        let mut watch = FillWatch::default();
+        let paused = mailstore::Progress {
+            running: true,
+            paused: true,
+            ..Default::default()
+        };
+        // A short pause is not said, a long one once, and its end.
+        assert!(watch.look(&paused, at(0), "a page is loading").is_empty());
+        assert!(watch.look(&paused, at(60), "a page is loading").is_empty());
+        assert_eq!(
+            watch.look(&paused, at(130), "a page is loading"),
+            ["older mail paused for 130 s (a page is loading)"]
+        );
+        assert!(watch.look(&paused, at(400), "a page is loading").is_empty());
+        let going = mailstore::Progress {
+            running: true,
+            listed: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            watch.look(&going, at(410), ""),
+            ["older mail resumed after 410 s paused"]
+        );
+        // A short pause that ended is never said.
+        assert!(watch.look(&paused, at(420), "").is_empty());
+        assert!(watch.look(&going, at(430), "").is_empty());
+        // A step that runs long: said once, then again only for another step.
+        let step = |since| mailstore::Progress {
+            step_since: Some(at(since)),
+            ..going.clone()
+        };
+        assert!(watch.look(&step(500), at(560), "").is_empty());
+        assert_eq!(
+            watch.look(&step(500), at(630), ""),
+            ["older mail: a step has run 130 s (listing messages)"]
+        );
+        assert!(watch.look(&step(500), at(900), "").is_empty());
+        assert_eq!(watch.look(&step(1000), at(1200), "").len(), 1);
     }
 
     #[test]

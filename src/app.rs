@@ -806,6 +806,11 @@ pub struct Nimbra {
     /// The download just finished: the sidebar says so a moment (`false`), then folds the
     /// note away (`true`).
     downloaded: Option<bool>,
+    /// What each fill showed at the last redraw (`watch_fills`): it is redrawn only when
+    /// that moved.
+    fills_drawn: Vec<(String, nimbra_core::mailstore::Progress)>,
+    /// What the redraw tick watches of each fill, to say in the log what holds it up.
+    fill_watch: HashMap<String, kept::FillWatch>,
     /// Page loads in a row that failed (`page_failed`), tried again quietly at first.
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
@@ -1020,7 +1025,7 @@ pub struct Nimbra {
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
     stranded: Vec<Arc<Job>>,
     /// The offline changes of accounts switched away from that had no store to keep them.
-    homeless: HashMap<String, Vec<(String, mail::Change)>>,
+    homeless: HashMap<String, Vec<(String, crate::outbox::Action)>>,
     /// Changes to threads, until they are settled.
     steps: Steps,
     /// Requests about one thread each go out a few at a time (`turns.rs`).
@@ -1789,6 +1794,8 @@ impl Nimbra {
             watching_fills: false,
             bars: HashMap::new(),
             downloaded: None,
+            fills_drawn: Vec::new(),
+            fill_watch: HashMap::new(),
             page_failures: 0,
             check_failures: 0,
             away_waiting: HashSet::new(),
