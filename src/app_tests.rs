@@ -92,6 +92,21 @@ pub(super) fn launched_with<'a>(
     Entity<Nimbra>,
     &'a mut gpui::VisualTestContext,
 ) {
+    launched_after(app, servers, |_| {})
+}
+
+/// The same, with `before` run on the accounts' ids once they are saved and before the app
+/// opens: what an earlier run left besides them (where the window was, say).
+fn launched_after<'a>(
+    app: &'a mut gpui::TestAppContext,
+    servers: &[Arc<Fake>],
+    before: impl FnOnce(&[String]),
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
     let one = one_app();
     let mut settings = crate::settings::Settings::default();
     let mut ids = Vec::new();
@@ -106,6 +121,7 @@ pub(super) fn launched_with<'a>(
     settings.active = ids.first().cloned().unwrap_or_default();
     crate::settings::save(&settings).expect("the tests' settings");
     crate::settings::flush();
+    before(&ids);
     let (nimbra, cx) = window(app);
     (one, ids, nimbra, cx)
 }
@@ -662,6 +678,50 @@ fn choosing_the_other_account_in_the_sidebar_shows_its_mail_and_back() {
     assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
     go(&ids[0], &nimbra, cx);
     assert_eq!(shown(&nimbra, cx), (ids[0].clone(), vec!["w1".to_string()]));
+}
+
+/// Where an earlier run left the window: All inboxes, with `account` shown.
+fn left_on_all_inboxes(account: &str) {
+    let place = crate::place::Place::of(account, View::ALL_INBOXES, None).expect("a place");
+    crate::place::save(place);
+}
+
+#[test]
+fn a_launch_left_on_all_inboxes_opens_there_at_once() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) =
+        launched_after(&mut app, &[work, home], |ids| left_on_all_inboxes(&ids[0]));
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["h1", "w1"]);
+}
+
+#[test]
+fn an_account_that_opens_late_fills_in_all_inboxes() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    // The other account's sign-in is not there yet at launch.
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home.clone()], |ids| {
+        left_on_all_inboxes(&ids[0]);
+        sign_ins().retain(|(id, _)| *id == ids[0]);
+    });
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    // Its sign-in found: its store opens, and its mail joins the list on screen.
+    sign_ins().push((ids[1].clone(), home));
+    nimbra.update(cx, |n, cx| n.connect_others(cx));
+    cx.run_until_parked();
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["h1", "w1"]);
 }
 
 /// The accounts saved on disk, by id.

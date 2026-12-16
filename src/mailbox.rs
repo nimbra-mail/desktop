@@ -1115,16 +1115,15 @@ impl Nimbra {
         }
         // Bring it up to date: only what changed, when the store knows from where.
         self.refresh(cx);
-        self.go_back_to_place(false, cx);
+        self.go_back_to_place(cx);
         cx.notify();
     }
 
     /// Once the account's store is open at launch: the mailbox it was left in, if it was
     /// this account and nothing else was asked for meanwhile (a notification's message).
-    /// Every account's mailbox waits for every account's store (what each kept, to show at
-    /// once), up to `PLACE_WAIT`; `now` is that wait running out.
-    pub(super) fn go_back_to_place(&mut self, now: bool, cx: &mut Context<Self>) {
-        const PLACE_WAIT: Duration = Duration::from_secs(5);
+    /// Every account's mailbox opens at once too, with what the stores open so far keep:
+    /// each other account's fills in as its store opens (`other_store_opened`).
+    fn go_back_to_place(&mut self, cx: &mut Context<Self>) {
         let Some(place) = self.restore_place.as_ref() else {
             return;
         };
@@ -1133,23 +1132,6 @@ impl Nimbra {
         }
         if place.account != self.account_id || self.open_when_listed.is_some() {
             self.restore_place = None;
-            return;
-        }
-        let every = place.every_label.is_some() || place.plain_view().is_some_and(View::is_every);
-        let others_open = self
-            .settings
-            .accounts
-            .iter()
-            .all(|a| a.id == self.account_id || self.other_stores.contains_key(&a.id));
-        if every && !others_open && !now {
-            if !std::mem::replace(&mut self.place_waiting, true) {
-                cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(PLACE_WAIT).await;
-                    this.update(cx, |this, cx| this.go_back_to_place(true, cx))
-                        .ok();
-                })
-                .detach();
-            }
             return;
         }
         let Some(place) = self.restore_place.take() else {
@@ -1173,6 +1155,23 @@ impl Nimbra {
         };
         if let Some(view) = view.filter(|view| *view != self.mailbox) {
             self.select_mailbox(view, cx);
+        }
+    }
+
+    /// Another account's store opened (at launch, or once it signed in): every account's
+    /// mailbox on screen that it takes part in lists again, now with its mail. Listed before
+    /// it was open, that mailbox went without it.
+    pub(super) fn other_store_opened(&mut self, account: &str, cx: &mut Context<Self>) {
+        let view = self.mailbox;
+        if !view.is_every() || view.base() == View::Search || self.status == Status::SignedOut {
+            return;
+        }
+        if self
+            .every_accounts(view)
+            .iter()
+            .any(|(id, ..)| id == account)
+        {
+            self.refresh(cx);
         }
     }
 

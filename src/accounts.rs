@@ -581,9 +581,9 @@ impl Nimbra {
                     // Snoozes kept elsewhere for this account move to its own list.
                     this.refile_snoozes();
                     this.scan_contacts(account.clone(), cx);
+                    // Every account's mailbox on screen lists again, with this one's mail.
+                    this.other_store_opened(&account, cx);
                     this.load_photo(account, cx);
-                    // Every account's mailbox to open again may have waited for this one.
-                    this.go_back_to_place(false, cx);
                 }
             })
             .ok();
