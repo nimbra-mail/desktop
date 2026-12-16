@@ -1020,7 +1020,7 @@ pub struct Nimbra {
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
     stranded: Vec<Arc<Job>>,
     /// The offline changes of accounts switched away from that had no store to keep them.
-    homeless: HashMap<String, Vec<(String, mail::Change)>>,
+    homeless: HashMap<String, Vec<(String, crate::outbox::Action)>>,
     /// Changes to threads, until they are settled.
     steps: Steps,
     /// Requests about one thread each go out a few at a time (`turns.rs`).

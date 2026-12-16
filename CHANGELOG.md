@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Every conversation in a folder far down the list.** On an IMAP account with more than about 60 folders, a folder past them could list only some of its mail, such as conversations with your reply in Sent. It now lists all of it. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Changes made elsewhere always show.** Some IMAP servers leave a read, a star or a delete out of what they report as changed, so it never showed in Nimbra. Every ten minutes Nimbra now checks the newest messages of each folder against the server, so a missed change still shows. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ## [0.1.68] - 2026-12-16
 
 ### New

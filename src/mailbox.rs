@@ -3478,7 +3478,7 @@ impl Nimbra {
         // It follows what waits for the connection, so it waits too.
         if account == self.account_id {
             if self.outbox.changes.iter().any(|(queued, _)| *queued == id) {
-                self.outbox.changes.push((id, change));
+                self.outbox.changes.push((id, change.into()));
                 self.save_outbox();
                 self.went_offline(cx);
                 return;
@@ -3512,7 +3512,7 @@ impl Nimbra {
                 store.update_soon("outbox", move |outbox: &mut Outbox| {
                     let waiting = outbox.changes.iter().any(|(queued, _)| *queued == id);
                     if waiting {
-                        outbox.changes.push((id, change));
+                        outbox.changes.push((id, change.into()));
                     }
                     waiting
                 })
@@ -3669,7 +3669,7 @@ impl Nimbra {
         let waiting: Vec<_> = settled
             .into_iter()
             .filter(|(_, end)| *end == End::Offline)
-            .map(|(step, _)| (step.id.clone(), step.change))
+            .map(|(step, _)| (step.id.clone(), step.change.clone()))
             .collect();
         // An account with no store has nowhere to keep it: undone, and said.
         let mut kept = shown || self.other_stores.contains_key(&account);
