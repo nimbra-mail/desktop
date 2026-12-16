@@ -3420,6 +3420,10 @@ pub(super) fn signature_name(name: &str) -> SharedString {
 }
 
 #[cfg(test)]
+#[path = "menus_tests.rs"]
+mod window_tests;
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn the_bottom_card_stays_when_the_window_only_moves() {

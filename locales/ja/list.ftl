@@ -78,6 +78,19 @@ list-empty-scheduled-line = 「あとで送信」にしたメッセージは、�
 list-empty-reminders-line = Hを押して「返信がなければ通知」を選ぶと、誰も返信しないときに知らせます。
 list-empty-line = スレッドはここに表示されます。
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] 未読はありません。
+       *[other] 未読の会話 { $count }件
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = 移動
+# Beside the Return key: it opens the conversation.
+list-idle-open = 開く
+
 ## Inbox Zero
 
 list-inbox-zero = インボックスゼロ。

@@ -19,6 +19,8 @@ sending-not-sent-error = Not sent: { $error }
 # Offline
 sending-offline-queued = You’re offline. The message will be sent when the connection is back.
 sending-offline-not-kept = You’re offline, and the message can’t be kept on this { -device }. Don’t quit until it has been sent.
+# The server had no room to take the message now; nothing went out, and the app sends it again by itself.
+sending-busy-queued = The mail server is busy. The message will be sent in a moment.
 sending-when-account-opens = “{ $subject }” will be sent when you next open its account.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

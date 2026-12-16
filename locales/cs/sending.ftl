@@ -23,6 +23,7 @@ sending-offline-not-kept = Jsi offline a zprávu nejde uložit na { $os ->
         [windows] tomto PC
        *[linux] tomto počítači
     }. Neukončuj aplikaci, dokud se neodešle.
+sending-busy-queued = Poštovní server je teď zaneprázdněný. Zpráva se odešle za chvíli.
 sending-when-account-opens = Zpráva „{ $subject }“ se odešle, až příště otevřeš její účet.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

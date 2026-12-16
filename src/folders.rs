@@ -6,7 +6,8 @@
 use std::path::PathBuf;
 
 /// The tests' own folders, made once a run, with `data` and `cache` in them; the engine is
-/// told them too. No test reads or writes the user's settings, mail or pictures.
+/// told them too, and keeps its secrets in a keychain in memory (`nimbra_core::testing`).
+/// No test reads or writes the user's settings, mail, pictures or keychain.
 #[cfg(test)]
 pub fn sandbox() -> &'static std::path::Path {
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -16,6 +17,7 @@ pub fn sandbox() -> &'static std::path::Path {
         std::fs::create_dir_all(&data).expect("the tests' data folder");
         std::fs::create_dir_all(&cache).expect("the tests' cache folder");
         nimbra_core::paths::set(&data, &cache).expect("the engine's folders, for the tests");
+        nimbra_core::testing::keychain_in_memory();
         dir
     })
 }
