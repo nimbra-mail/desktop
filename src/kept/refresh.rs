@@ -98,6 +98,8 @@ impl Refresh {
         // the page, and its counts are one request, so JMAP counts with the change feed.
         let after = !self.jmap && listing::counts_due(client, &ids);
         let wanted: &[String] = if after { &[] } else { &ids };
+        // Looked at by this sync and each check after it, while it is open.
+        client.watch_open(Some((self.view, label)));
         if self.relist {
             mailstore::relist_kept(client, db, self.view, label, self.messages)?;
         }
