@@ -3491,7 +3491,10 @@ fn save_credential(
     credential: Credential,
     smtp_password: Option<String>,
 ) -> Result<(Credential, Option<String>), SharedString> {
-    let unsaved = |error: anyhow::Error| SharedString::from(format!("{error:#}"));
+    let unsaved = |error: anyhow::Error| {
+        crate::app::keyring_unavailable(&error)
+            .unwrap_or_else(|| SharedString::from(format!("{error:#}")))
+    };
     match credential {
         Credential::Password(password) => {
             crate::servers::store_password(id, &password).map_err(unsaved)?;

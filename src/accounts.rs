@@ -389,10 +389,14 @@ impl Nimbra {
             Keychain::SignIn => self.sign_in(cx),
             Keychain::SignedOut => self.status = Status::SignedOut,
             Keychain::Refused => {
-                if let Err(error) = &connection {
-                    eprintln!("nimbra: {error:#}");
-                }
-                self.status = Status::Failed(keychain_refused());
+                let why = match &connection {
+                    Err(error) => {
+                        eprintln!("nimbra: {error:#}");
+                        crate::app::keyring_unavailable(error)
+                    }
+                    Ok(_) => None,
+                };
+                self.status = Status::Failed(why.unwrap_or_else(keychain_refused));
             }
         }
         cx.notify();

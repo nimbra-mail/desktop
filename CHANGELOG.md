@@ -32,6 +32,9 @@
 - **The list and conversations scroll smoothly.** Scrolling the list, a conversation or the sidebar drew the whole window again at every step; now only what scrolls is drawn, about half the work for each frame.
 - **Two quick clicks on a toolbar button no longer zoom the window.** Clicking Done, Reply, Delete or another button in a top bar twice quickly also zoomed or restored the window, as a double-click on the title bar does. Double-clicking an empty part of the bar still zooms it.
 - **Drafts show as they will be sent.** A draft with formatting now opens in its own formatting like any other email, so its signature keeps its colors, borders and the row of icons beside each other. Edit draft or O opens it in the editor; Reader view (V) shows it as before, where a click on the text opens it too.
+- **Address suggestions find names with or without their accents.** Typing `eva` suggests Éva, and `éva` suggests Eva, as search already did.
+- **Adding an account on Linux no longer hangs when the keyring doesn't start.** Nimbra waits 20 seconds for the system keyring, then says it didn't start and how to get one (GNOME Keyring, KWallet or KeePassXC), instead of waiting for minutes.
+- **JMAP accounts on more servers load their mail.** Servers that name conversations differently than most (such as Mailflare) no longer fail the Inbox and labels with "unexpected thread id" after the first download.
 
 ## [0.1.66] - 2026-12-15
 

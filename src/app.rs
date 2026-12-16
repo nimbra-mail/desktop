@@ -438,6 +438,13 @@ pub(crate) fn keychain_waiting() -> SharedString {
     t!("app-keychain-waiting")
 }
 
+/// What to say when the keychain failed because the system's keyring never started (on
+/// Linux: `secret_store::Unavailable`), rather than refused: there is nothing to allow,
+/// one has to be installed or started. `None` for any other failure.
+pub(crate) fn keyring_unavailable(error: &anyhow::Error) -> Option<SharedString> {
+    nimbra_core::secret_store::unavailable(error).then(|| t!("app-keyring-unavailable"))
+}
+
 pub(crate) fn store_unavailable() -> SharedString {
     t!("app-store-unavailable")
 }

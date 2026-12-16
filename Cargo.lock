@@ -3577,7 +3577,7 @@ dependencies = [
 [[package]]
 name = "imap-proto"
 version = "0.16.7"
-source = "git+https://github.com/nimbra-mail/core?rev=a151255ad02845bd8d750c494a90fb7fbc26e239#a151255ad02845bd8d750c494a90fb7fbc26e239"
+source = "git+https://github.com/nimbra-mail/core?rev=d251854212034534b0377663eab9e8fb25c72ebe#d251854212034534b0377663eab9e8fb25c72ebe"
 dependencies = [
  "nom 7.1.3",
 ]
@@ -4424,8 +4424,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.81"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.81#a151255ad02845bd8d750c494a90fb7fbc26e239"
+version = "0.1.82"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.82#d251854212034534b0377663eab9e8fb25c72ebe"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4434,6 +4434,8 @@ dependencies = [
  "futures",
  "getrandom 0.2.17",
  "html2text",
+ "icu_normalizer",
+ "icu_properties",
  "imagesize",
  "imap",
  "imap-proto",
