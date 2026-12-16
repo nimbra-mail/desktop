@@ -73,7 +73,7 @@ impl Nimbra {
     pub(super) fn queue_away(
         &mut self,
         account: &str,
-        changes: Vec<(String, mail::Change)>,
+        changes: Vec<(String, crate::outbox::Action)>,
     ) -> bool {
         let Some(store) = self.other_stores.get(account) else {
             return false;

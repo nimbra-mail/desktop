@@ -236,6 +236,15 @@ app-kept-filling = { $n ->
         [many] Заполнение: пока { $count } цепочек
        *[other] Заполнение: пока { $count } цепочки
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Составление списка писем: пока { $count } письмо
+        [few] Составление списка писем: пока { $count } письма
+        [many] Составление списка писем: пока { $count } писем
+       *[other] Составление списка писем: пока { $count } письма
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

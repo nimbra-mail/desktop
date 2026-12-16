@@ -1014,6 +1014,13 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // The keyboard it was given goes to the first plain line instead.
+                if self.editor_focus.is_focused(window)
+                    && let Some(line) = composer.lines.first()
+                {
+                    let line = line.read(cx).focus_handle(cx);
+                    self.apply_focus(&line, window, cx);
+                }
             }
             return;
         };
@@ -6249,6 +6256,15 @@ fn spaced(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_subject_and_gmails_no_subject_are_the_same_subject() {
+        assert!(same_subject("", "(no subject)"));
+        assert!(same_subject("  (No Subject) ", ""));
+        assert!(same_subject(" Lunch ", "Lunch"));
+        assert!(!same_subject("Lunch", "lunch"));
+        assert!(!same_subject("Lunch", ""));
+    }
 
     #[test]
     fn an_attachment_is_noticed_only_when_written_of() {

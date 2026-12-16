@@ -248,6 +248,15 @@ app-kept-filling = { $n ->
         [many] Doplňování: zatím { $count } konverzace
        *[other] Doplňování: zatím { $count } konverzací
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Výpis zpráv: zatím { $count } zpráva
+        [few] Výpis zpráv: zatím { $count } zprávy
+        [many] Výpis zpráv: zatím { $count } zprávy
+       *[other] Výpis zpráv: zatím { $count } zpráv
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

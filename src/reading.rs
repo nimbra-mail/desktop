@@ -1574,7 +1574,9 @@ impl Nimbra {
             } else {
                 crate::editor::text_to_html(&mail.body)
             });
-        } else if let Some(line) = composer.lines.first() {
+        }
+        // In the plain field too, as a draft's is: the editor may turn out not to start.
+        if let Some(line) = composer.lines.first() {
             line.update(cx, |input, cx| {
                 input.set(mail.body.replace('\n', " "), usize::MAX, cx)
             });
@@ -4766,7 +4768,7 @@ impl Nimbra {
 
     /// Reads a calendar invitation's events (`event_cards`), through the account of the
     /// conversation it is in; the sample mail's is made here.
-    fn read_invite(
+    pub(super) fn read_invite(
         &mut self,
         att: mail::Attachment,
         account: Option<String>,
@@ -6153,6 +6155,24 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unsubscribe_message_keeps_the_lists_text_when_the_editor_cannot_start() {
+        use crate::app::app_tests::signed_in;
+        let mut app = gpui::TestAppContext::single();
+        let fake = nimbra_core::testing::Fake::new("me@example.com");
+        let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        let link = "mailto:leave@list.example?subject=unsubscribe&body=Remove%20me";
+        nimbra.update(cx, |nimbra, cx| nimbra.unsubscribe(link, None, None, cx));
+        cx.run_until_parked();
+        let typed = nimbra.update(cx, |nimbra, cx| {
+            let composer = nimbra.compose.as_ref().expect("a message to the list");
+            (composer.rich, composer.typed(cx))
+        });
+        assert_eq!(typed, (false, "Remove me".to_string()));
+    }
 
     fn from(address: &str, authenticity: mail::Authenticity) -> Header {
         Header {

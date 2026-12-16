@@ -216,6 +216,13 @@ app-kept-filling = { $n ->
         [one] Täydennetään: { $count } keskustelu tähän mennessä
        *[other] Täydennetään: { $count } keskustelua tähän mennessä
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Luetteloidaan viestejä: { $count } viesti tähän mennessä
+       *[other] Luetteloidaan viestejä: { $count } viestiä tähän mennessä
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
