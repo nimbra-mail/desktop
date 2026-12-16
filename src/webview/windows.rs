@@ -54,6 +54,11 @@ pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 /// moved at once (`apply`) and the app's frame is presented later.
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
 
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): short
+/// ones only, for memory; never more than the view's own `TALLEST`, or the picture
+/// would not be of the whole email.
+pub const TALLEST_PICTURE: f32 = 1500.;
+
 /// The tallest the view is made (points): taller emails are shown through it, scrolled.
 /// As tall as `mail_views` takes pictures of, so a picture is always of the whole email.
 const TALLEST: f32 = 4000.;

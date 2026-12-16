@@ -68,6 +68,10 @@ pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 /// conversation scrolls (`super::moves_ahead_while_scrolling`).
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
 
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): short
+/// ones only, for memory; a view that runs ahead while scrolling needs taller ones.
+pub const TALLEST_PICTURE: f32 = 1500.;
+
 pub struct HtmlView {
     view: WebView,
     /// Where the view is (window points), and the hole cut in it, as last applied.
