@@ -4766,7 +4766,7 @@ impl Nimbra {
 
     /// Reads a calendar invitation's events (`event_cards`), through the account of the
     /// conversation it is in; the sample mail's is made here.
-    fn read_invite(
+    pub(super) fn read_invite(
         &mut self,
         att: mail::Attachment,
         account: Option<String>,

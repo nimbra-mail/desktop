@@ -376,6 +376,36 @@ fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
 }
 
 #[test]
+fn an_invitation_that_could_not_be_read_is_read_again_on_reload() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let att = mail::Attachment {
+        message_id: "m1".into(),
+        attachment_id: "a1".into(),
+        name: "invite.ics".into(),
+        mime: "text/calendar".into(),
+        size: 4,
+    };
+    let key = ("m1".to_string(), "a1".to_string());
+    let read = |cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| nimbra.read_invite(att.clone(), None, cx));
+        cx.run_until_parked();
+        nimbra.read_with(cx, |nimbra, _| {
+            nimbra.invites.get(&key).map(Option::is_some)
+        })
+    };
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(read(cx), Some(false), "offline, it could not be read");
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    nimbra.update(cx, |nimbra, cx| nimbra.reload(cx));
+    cx.run_until_parked();
+    assert_eq!(read(cx), Some(true), "Reload reads it again");
+}
+
+#[test]
 fn a_message_the_busy_server_had_no_room_for_waits_and_goes_at_the_next_try() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();
