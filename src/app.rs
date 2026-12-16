@@ -1490,6 +1490,10 @@ pub struct Nimbra {
     /// No split: the list lights the row under the keyboard's cursor (`selected`) only once
     /// the keyboard has moved to it; until then no row is lit and nothing is acted on.
     list_cursor: bool,
+    /// Beside the reader: no thread opened since the mailbox showed. The reader shows
+    /// `idle_pane` instead, and nothing of the top thread is fetched or drawn: its remote
+    /// images would tell its sender it was read. Opening one (`open_selected`) ends it.
+    reader_idle: bool,
     /// The next frame scrolls the list to the open thread (or the pick's end), or the
     /// sidebar to its cursor: set when the keyboard moves them.
     reveal_row: std::rc::Rc<std::cell::Cell<bool>>,
@@ -2140,6 +2144,8 @@ impl Nimbra {
             sidebar_narrowed: false,
             pick_end: None,
             list_cursor: false,
+            // Screenshots (NIMBRA_SCREEN) and NIMBRA_OPEN start on an open thread.
+            reader_idle: screen.is_empty() && std::env::var_os("NIMBRA_OPEN").is_none(),
             reveal_row: Default::default(),
             reveal_cursor: Default::default(),
             shortcuts_window: None,
@@ -3486,9 +3492,9 @@ impl Nimbra {
             self.sidebar_cursor = keyboard::step(self.sidebar_cursor, delta, len);
             self.reveal_cursor.set(true);
         } else if delta.abs() == 1 && self.aimless() {
-            // No split, no row lit: the first J or K lights the one it moves from.
-            self.list_cursor = true;
-            self.reveal_row.set(true);
+            // No row lit (no split) or none open (beside the reader): the first J or K
+            // lights, or opens, the one it moves from.
+            self.aim(cx);
         } else {
             self.picked.clear();
             self.pick_end = None;
@@ -4713,6 +4719,10 @@ impl Nimbra {
                     this.request_close_compose(cx);
                 } else if this.no_split() && !this.list_open && !this.palette {
                     this.show_list(true, cx);
+                } else if !this.no_split() && !this.reader_idle && !this.palette {
+                    // Beside the list: the open thread closes, back to the idle pane.
+                    this.reader_idle = true;
+                    cx.notify();
                 } else if this.mailbox.base() == View::Search
                     || !this.search.read(cx).text().is_empty()
                 {
@@ -4733,7 +4743,7 @@ impl Nimbra {
                         this.show_list(false, cx);
                         this.open_selected(cx);
                     }
-                } else {
+                } else if this.aim(cx) {
                     // Return: the open message in full view (and back).
                     this.toggle_full_view(cx);
                 }
@@ -4829,6 +4839,8 @@ impl Nimbra {
                             d
                         } else if self.picked.len() >= 2 {
                             d.child(self.bulk_pane(&t, cx))
+                        } else if self.reader_waits() {
+                            d.child(self.idle_pane(&t))
                         } else {
                             d.child(self.reading(&t, cx))
                         }

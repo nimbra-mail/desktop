@@ -37,7 +37,7 @@ concurrency:
 jobs:
   build:
     name: Build and test on Windows
-    runs-on: windows-latest
+    runs-on: blacksmith-4vcpu-windows-2025
     defaults:
       run:
         working-directory: desktop
@@ -49,7 +49,7 @@ jobs:
       - name: Keep line endings
         run: git config --global core.autocrlf false
         working-directory: .
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: desktop
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
@@ -57,14 +57,15 @@ jobs:
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
         shell: bash
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: clippy
       # OpenSSL for the encrypted store's SQLCipher is built from source (vendored-openssl):
       # it takes the MSVC tools and NASM, and the runner's Perl.
-      - uses: ilammy/msvc-dev-cmd@v1
-      - uses: ilammy/setup-nasm@v1
-      - uses: Swatinem/rust-cache@v2
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
       - name: Lint
@@ -85,7 +86,7 @@ jobs:
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
           NIMBRA_UPDATE_FEED: https://github.com/nimbra-mail/desktop/releases/latest/download/latest-windows.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows
           # The app and the assistants' helper (src/bin/nimbra-mcp.rs).
@@ -116,7 +117,7 @@ jobs:
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\target\installer-input" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows-setup
           path: desktop/target/installer/Nimbra-Setup-*.exe
@@ -125,7 +126,7 @@ jobs:
   release:
     name: Wait for the macOS release
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The macOS release workflow makes the release once its disk images are notarized, after
     # the maintainer approves it: wait for it here (up to 4 hours), outside the publish job's
     # queue. A publish job that waited inside it held the queue, and the Mac's publish, queued
@@ -148,7 +149,7 @@ jobs:
     name: Publish the Windows release
     needs: [build, release]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The update key is a secret of this environment only: v* tags, the maintainer's approval.
     environment: windows-release
     permissions:
@@ -160,7 +161,7 @@ jobs:
       group: release-checksums-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nimbra-windows-setup
           path: setup
@@ -194,7 +195,7 @@ jobs:
           cat latest-windows.json
       # Where it was built: `gh attestation verify Nimbra-Setup-<version>.exe --repo
       # nimbra-mail/desktop` checks it came from this workflow, at this tag.
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: setup/Nimbra-Setup-*.exe
       - name: Attach to the release
@@ -221,7 +222,7 @@ jobs:
     name: Sign for Windows
     needs: build
     if: vars.WINDOWS_SIGNING == 'on'
-    runs-on: windows-latest
+    runs-on: blacksmith-4vcpu-windows-2025
     environment: windows-signing
     # The OIDC token, for this job only: the build, which runs the crates' build scripts,
     # never gets a way into Azure.
@@ -232,18 +233,18 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nimbra-windows
           path: signed
       - name: Sign in to Azure
-        uses: azure/login@v3
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Sign nimbra.exe
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
         with:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
@@ -275,7 +276,7 @@ jobs:
             if ($signature.Status -ne 'Valid') { throw "$file is not validly signed: $($signature.Status)" }
             if (-not $signature.TimeStamperCertificate) { throw "$file has no timestamp" }
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows-signed
           path: |

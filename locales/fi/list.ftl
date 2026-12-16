@@ -82,6 +82,20 @@ list-empty-scheduled-line = Myöhemmin lähetettävät viestit odottavat tääll
 list-empty-reminders-line = Paina H ja valitse ”Muistuta, jos ei vastausta”, niin saat tiedon, kun kukaan ei vastaa.
 list-empty-line = Ketjut näkyvät täällä.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Ei lukemattomia.
+        [one] { $count } lukematon keskustelu.
+       *[other] { $count } lukematonta keskustelua.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Siirry
+# Beside the Return key: it opens the conversation.
+list-idle-open = Avaa
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.

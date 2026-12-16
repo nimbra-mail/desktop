@@ -90,6 +90,22 @@ list-empty-scheduled-line = Письма, отправленные позже, �
 list-empty-reminders-line = Нажмите H и выберите «Напомнить, если нет ответа», чтобы узнать, когда никто не ответит.
 list-empty-line = Здесь появятся цепочки.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Непрочитанных нет.
+        [one] { $count } непрочитанная цепочка.
+        [few] { $count } непрочитанные цепочки.
+        [many] { $count } непрочитанных цепочек.
+       *[other] { $count } непрочитанной цепочки.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Навигация
+# Beside the Return key: it opens the conversation.
+list-idle-open = Открыть
+
 ## Inbox Zero
 
 list-inbox-zero = Входящие пусты.

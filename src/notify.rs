@@ -913,7 +913,7 @@ unsafe fn attach(content: *mut objc::runtime::Object, picture: &[u8]) {
         _ => return,
     };
     let mut name = [0u8; 8];
-    if getrandom::getrandom(&mut name).is_err() {
+    if getrandom::fill(&mut name).is_err() {
         return;
     }
     let name: String = name.iter().map(|b| format!("{b:02x}")).collect();

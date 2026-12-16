@@ -205,7 +205,7 @@ fn new_image_id() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut raw = [0u8; 8];
     let mut id = String::from("img-");
-    if getrandom::getrandom(&mut raw).is_ok() {
+    if getrandom::fill(&mut raw).is_ok() {
         for b in raw {
             let _ = write!(id, "{b:02x}");
         }

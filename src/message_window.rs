@@ -899,3 +899,7 @@ impl Render for MessageWindow {
             }))
     }
 }
+
+#[cfg(test)]
+#[path = "message_window_tests.rs"]
+mod window_tests;

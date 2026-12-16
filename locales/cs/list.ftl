@@ -90,6 +90,22 @@ list-empty-scheduled-line = Zprávy odeslané později tu čekají, než odejdou
 list-empty-reminders-line = Stiskni H a vyber „Připomenout, když nikdo neodpoví“ a dostaneš upozornění, když se nikdo neozve.
 list-empty-line = Vlákna se zobrazí tady.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Nic nepřečteného.
+        [one] { $count } nepřečtená konverzace.
+        [few] { $count } nepřečtené konverzace.
+        [many] { $count } nepřečtené konverzace.
+       *[other] { $count } nepřečtených konverzací.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Procházet
+# Beside the Return key: it opens the conversation.
+list-idle-open = Otevřít
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.
