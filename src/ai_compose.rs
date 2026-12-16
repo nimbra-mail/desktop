@@ -255,7 +255,7 @@ impl Nimbra {
             return;
         }
         // Off means no writing help anywhere: no menu, no card.
-        if !ai_settings::load().on {
+        if !ai_settings::load().ready() {
             return;
         }
         // What is selected now is what it works on, here and in the page.
@@ -447,7 +447,7 @@ impl Nimbra {
             return;
         }
         let settings = ai_settings::load();
-        if !settings.on {
+        if !settings.ready() {
             return;
         }
         let Some(composer) = self.compose.as_ref() else {

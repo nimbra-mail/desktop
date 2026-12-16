@@ -2578,7 +2578,7 @@ impl Nimbra {
         // Writing help on the conversation, where it has been fetched (not a draft's).
         // Only while it's on: off, nothing of it shows.
         if !draft
-            && crate::ai::settings::load().on
+            && crate::ai::settings::load().ready()
             && self.mails.get(self.selected).is_some_and(|m| m.loaded)
         {
             items.push((MoreAction::AiSummarize, "sparkles", t!("ai-menu-summarize")));

@@ -102,6 +102,19 @@ impl SettingsWindow {
             return out;
         }
         let provider = settings.provider;
+        // On, but it can't answer yet: say what's missing. Until it's fixed, none of it shows
+        // in the mail.
+        if let Some(missing) = settings.missing() {
+            out.push(
+                div()
+                    .child(crate::ui::warning_callout(
+                        t,
+                        &crate::i18n::lookup(missing.message_key(), None),
+                        None,
+                    ))
+                    .into_any_element(),
+            );
+        }
         self.fill_ai_fields(&settings, cx);
 
         // Where requests go.
@@ -311,6 +324,10 @@ impl SettingsWindow {
                 this.update(cx, |this, cx| {
                     this.ai.key_busy = false;
                     this.ai.key_saved = Some((provider, saved));
+                    // Menus tell whether a key is saved from the settings, never the keychain.
+                    if ai_settings::load().keys.contains(&provider) != saved {
+                        ai_settings::change(|s| s.set_has_key(provider, saved));
+                    }
                     cx.notify();
                 })
                 .ok();

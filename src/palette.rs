@@ -291,7 +291,7 @@ impl Nimbra {
     fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
         let open = !self.targets().is_empty() && !self.in_scheduled();
         let folders = self.targets_in_folders();
-        let ai_on = crate::ai::settings::load().on;
+        let ai_on = crate::ai::settings::load().ready();
         let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {
             head: None,
             icon,

@@ -20,12 +20,38 @@ use super::providers::codex_cli::{self, CodexCli};
 use super::providers::openai_compat::{self, OpenAiCompat};
 
 const FILE: &str = "ai.json";
+
+/// What keeps writing help from working, while it's on: until it's fixed, none of it shows
+/// in the mail (Settings › AI says what).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// No model chosen (nothing running yet, for a local runtime).
+    Model,
+    /// No API key saved.
+    Key,
+    /// The CLI isn't installed where Nimbra looks (or can't run, in the Flatpak).
+    Program,
+    /// The address isn't one Nimbra will talk to.
+    Address,
+}
+
+impl Missing {
+    /// The key of the warning shown for it on Settings › AI.
+    pub fn message_key(self) -> &'static str {
+        match self {
+            Missing::Model => "settings-ai-missing-model",
+            Missing::Key => "settings-ai-missing-key",
+            Missing::Program => "settings-ai-missing-program",
+            Missing::Address => "settings-ai-missing-address",
+        }
+    }
+}
 pub const OLLAMA: &str = "http://localhost:11434/v1";
 pub const LM_STUDIO: &str = "http://localhost:1234/v1";
 pub const OPENAI: &str = "https://api.openai.com/v1";
 
 /// Where requests go.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Provider {
     /// A model on this machine: Ollama, LM Studio, llama.cpp, Jan (OpenAI-compatible).
@@ -96,6 +122,9 @@ pub struct Settings {
     /// Where the CLIs are, when the user set it; otherwise they are looked for.
     pub claude_path: Option<PathBuf>,
     pub codex_path: Option<PathBuf>,
+    /// The providers with an API key saved: only whether there is one, never the key, so
+    /// menus can tell without the keychain.
+    pub keys: Vec<Provider>,
     /// The providers whose model the user chose themselves. The others get the cheapest
     /// (`cheapest.rs`), picked again when their list changes.
     pub picked: Vec<Provider>,
@@ -120,6 +149,7 @@ impl Default for Settings {
             codex_model: String::new(),
             claude_path: None,
             codex_path: None,
+            keys: Vec::new(),
             picked: Vec::new(),
             acknowledged: Vec::new(),
             last_language: String::new(),
@@ -142,6 +172,53 @@ impl Settings {
     /// Whether the chosen provider's data notice still has to be shown before a request.
     pub fn needs_notice(&self) -> bool {
         !self.stays_local() && !self.acknowledged.contains(&self.provider)
+    }
+
+    /// What keeps the chosen provider from working, if anything. Cheap: no network, no
+    /// keychain; a CLI's lookup is remembered for a little while.
+    pub fn missing(&self) -> Option<Missing> {
+        let model = self.model_name().trim().is_empty();
+        match self.provider {
+            Provider::Local => match http::endpoint(&self.local_base) {
+                Ok(url) if http::is_local(&url) => model.then_some(Missing::Model),
+                _ => Some(Missing::Address),
+            },
+            Provider::Custom => match http::endpoint(&self.custom_base) {
+                Ok(_) => model.then_some(Missing::Model),
+                Err(_) => Some(Missing::Address),
+            },
+            Provider::Anthropic | Provider::OpenAi => {
+                if !self.keys.contains(&self.provider) {
+                    Some(Missing::Key)
+                } else {
+                    model.then_some(Missing::Model)
+                }
+            }
+            Provider::ClaudeCode | Provider::Codex => {
+                (!cli_found(self.provider, self.cli_path())).then_some(Missing::Program)
+            }
+        }
+    }
+
+    /// Whether writing help is on and can answer: only then does any of it show.
+    pub fn ready(&self) -> bool {
+        self.on && self.missing().is_none()
+    }
+
+    fn cli_path(&self) -> Option<PathBuf> {
+        match self.provider {
+            Provider::ClaudeCode => self.claude_path.clone(),
+            Provider::Codex => self.codex_path.clone(),
+            _ => None,
+        }
+    }
+
+    /// Records whether `provider` has a key saved.
+    pub fn set_has_key(&mut self, provider: Provider, has: bool) {
+        self.keys.retain(|p| *p != provider);
+        if has {
+            self.keys.push(provider);
+        }
     }
 
     /// Sets `provider`'s model, without saying the user chose it.
@@ -370,7 +447,37 @@ pub fn set_key(provider: Provider, key: &Key) -> Result<(), AiError> {
     }
     store()?
         .save(&key_record(provider), key)
-        .map_err(|_| AiError::Provider)
+        .map_err(|_| AiError::Provider)?;
+    let has = !key.is_empty();
+    if load().keys.contains(&provider) != has {
+        change(|s| s.set_has_key(provider, has));
+    }
+    Ok(())
+}
+
+/// Whether the CLI for `provider` is installed where Nimbra looks. Remembered for a few
+/// seconds: menus and the composer's toolbar ask while they draw.
+fn cli_found(provider: Provider, set_by_user: Option<PathBuf>) -> bool {
+    use std::collections::HashMap;
+    use std::time::Instant;
+    type Seen = HashMap<(Provider, Option<PathBuf>), (Instant, bool)>;
+    static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
+    const FRESH: Duration = Duration::from_secs(10);
+    let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+    let seen = seen.get_or_insert_with(HashMap::new);
+    let at = (provider, set_by_user);
+    if let Some((when, found)) = seen.get(&at)
+        && when.elapsed() < FRESH
+    {
+        return *found;
+    }
+    let found = match provider {
+        Provider::ClaudeCode => claude_cli::find(at.1.as_deref()).is_some(),
+        Provider::Codex => codex_cli::find(at.1.as_deref()).is_some(),
+        _ => false,
+    };
+    seen.insert(at, (Instant::now(), found));
+    found
 }
 
 /// Which local runtimes answer right now, by their address. Blocking, quick: each is
@@ -436,6 +543,47 @@ mod tests {
             ..s
         };
         assert!(!remote.stays_local());
+    }
+
+    #[test]
+    fn ready_only_when_it_can_answer() {
+        let mut s = Settings {
+            on: true,
+            ..Default::default()
+        };
+        assert_eq!(s.missing(), Some(Missing::Model));
+        s.local_model = "gemma4:e4b".into();
+        assert!(s.ready());
+        s.on = false;
+        assert!(!s.ready(), "off is never ready");
+
+        let mut cloud = Settings {
+            on: true,
+            provider: Provider::Anthropic,
+            anthropic_model: "claude-haiku-5-5".into(),
+            ..Default::default()
+        };
+        assert_eq!(cloud.missing(), Some(Missing::Key));
+        cloud.set_has_key(Provider::Anthropic, true);
+        assert!(cloud.ready());
+        cloud.set_has_key(Provider::Anthropic, false);
+        assert_eq!(cloud.missing(), Some(Missing::Key));
+
+        let remote_local = Settings {
+            on: true,
+            local_base: "https://example.com/v1".into(),
+            local_model: "m".into(),
+            ..Default::default()
+        };
+        assert_eq!(remote_local.missing(), Some(Missing::Address));
+
+        let cli = Settings {
+            on: true,
+            provider: Provider::Codex,
+            codex_path: Some(PathBuf::from("/nowhere/codex")),
+            ..Default::default()
+        };
+        assert_eq!(cli.missing(), Some(Missing::Program));
     }
 
     #[test]

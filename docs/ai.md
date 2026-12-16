@@ -33,6 +33,9 @@ like OpenRouter lists (never a free tier, which may keep what it's sent), and on
 computer the smallest model of 3B parameters or more. Codex keeps its own default. A model
 you choose stays.
 
+Writing help shows in your mail only once it can answer: a model chosen, your key saved, or
+the program installed. Until then, Settings › AI says what's missing.
+
 Good local models for mail, in late 2026: Qwen 3.5 (4B with 8 GB of memory, 9B with 16 GB)
 and Gemma 4 (12B, or 26B with 32 GB). Smaller models are quicker and write plainer text.
 

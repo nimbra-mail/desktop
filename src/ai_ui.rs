@@ -160,7 +160,7 @@ impl Nimbra {
         let newest = newest(mail);
         let settings = ai_settings::load();
         // Off means no writing help anywhere: no card, not even one saying it's off.
-        if !settings.on {
+        if !settings.ready() {
             return;
         }
         let state = if settings.needs_notice() {

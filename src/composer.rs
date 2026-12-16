@@ -4268,7 +4268,7 @@ impl Nimbra {
         } else {
             (None, ai_card)
         };
-        let ai_on = crate::ai::settings::load().on;
+        let ai_on = crate::ai::settings::load().ready();
         let field = |label: &str,
                      input: &Entity<TextInput>,
                      lead: Vec<AnyElement>,
