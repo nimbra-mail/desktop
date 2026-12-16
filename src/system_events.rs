@@ -656,7 +656,9 @@ impl Nimbra {
                 // Above the empty line that `open_compose_from` put there.
                 let rest = composer.load.take().unwrap_or_default();
                 composer.load = Some(format!("{}{rest}", crate::editor::text_to_html(&mail.body)));
-            } else if let Some(line) = composer.lines.first() {
+            }
+            // In the plain field too, as a draft's is: the editor may turn out not to start.
+            if let Some(line) = composer.lines.first() {
                 let text = mail.body.replace('\n', " ");
                 line.update(cx, |input, cx| input.set(text, usize::MAX, cx));
             }
@@ -1360,6 +1362,21 @@ mod window_tests {
             thread: thread.into(),
             action,
         }
+    }
+
+    #[test]
+    fn a_mailto_message_keeps_its_text_when_the_editor_cannot_start() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        let link = "mailto:mira@example.com?subject=Lunch&body=See%20you%20at%20noon";
+        event(&nimbra, cx, mailto(link));
+        let typed = nimbra.update(cx, |nimbra, cx| {
+            let composer = nimbra.compose.as_ref().expect("a new message");
+            (composer.rich, composer.typed(cx))
+        });
+        assert_eq!(typed, (false, "See you at noon".to_string()));
     }
 
     #[test]
