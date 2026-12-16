@@ -274,6 +274,32 @@ impl MessageWindow {
         }
     }
 
+    /// `U`: marks this window's thread unread, or read again, as `star` does a star.
+    fn unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mail = self.mail(cx);
+        let (key, account) = (self.key.clone(), self.account.clone());
+        let listed = {
+            let n = self.owner.read(cx);
+            n.row_of(&key, &account).is_some_and(|i| !n.done[i])
+        };
+        if listed {
+            self.on_thread(window, cx, |n, _, cx| n.toggle_unread(cx));
+            return;
+        }
+        let change = if mail.unread {
+            mail::Change::MarkRead
+        } else {
+            mail::Change::MarkUnread
+        };
+        if self
+            .owner
+            .update(cx, |n, cx| n.change_unlisted(&mail, &account, change, cx))
+        {
+            self.last.unread = !mail.unread;
+            cx.notify();
+        }
+    }
+
     /// One of the main window's thread actions (star, label, move, the More menu), done to
     /// this window's thread: it is made the open one there first, which it usually already
     /// is (double-clicking its row opened this window). Menus open under this window's
@@ -814,6 +840,8 @@ impl Render for MessageWindow {
             .on_action(cx.listener(|this, _: &ForwardMessage, window, cx| {
                 this.reply(ComposeKind::Forward, window, cx)
             }))
+            .on_action(cx.listener(|this, _: &ToggleStar, window, cx| this.star(window, cx)))
+            .on_action(cx.listener(|this, _: &MarkUnread, window, cx| this.unread(window, cx)))
             .on_action(cx.listener(|this, _: &MarkDone, window, cx| {
                 this.act(window, cx, mail::Change::Archive, |n, row, cx| {
                     n.done_thread(row, cx)
