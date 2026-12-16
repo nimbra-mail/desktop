@@ -14,6 +14,9 @@ pub mod cheapest;
 pub mod context;
 pub mod http;
 pub mod locate;
+#[cfg(test)]
+#[path = "loopback_tests.rs"]
+pub mod loopback;
 pub mod model;
 pub mod process;
 pub mod prompt;
