@@ -216,6 +216,13 @@ app-kept-filling = { $n ->
         [one] Fyller på: { $count } samtale så langt
        *[other] Fyller på: { $count } samtaler så langt
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Lister meldinger: { $count } melding så langt
+       *[other] Lister meldinger: { $count } meldinger så langt
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

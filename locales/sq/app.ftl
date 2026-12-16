@@ -216,6 +216,13 @@ app-kept-filling = { $n ->
         [one] Po plotësohet: { $count } bisedë deri tani
        *[other] Po plotësohet: { $count } biseda deri tani
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Po listohen mesazhet: { $count } mesazh deri tani
+       *[other] Po listohen mesazhet: { $count } mesazhe deri tani
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

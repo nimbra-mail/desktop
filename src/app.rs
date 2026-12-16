@@ -806,6 +806,11 @@ pub struct Nimbra {
     /// The download just finished: the sidebar says so a moment (`false`), then folds the
     /// note away (`true`).
     downloaded: Option<bool>,
+    /// What each fill showed at the last redraw (`watch_fills`): it is redrawn only when
+    /// that moved.
+    fills_drawn: Vec<(String, nimbra_core::mailstore::Progress)>,
+    /// What the redraw tick watches of each fill, to say in the log what holds it up.
+    fill_watch: HashMap<String, kept::FillWatch>,
     /// Page loads in a row that failed (`page_failed`), tried again quietly at first.
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
@@ -1789,6 +1794,8 @@ impl Nimbra {
             watching_fills: false,
             bars: HashMap::new(),
             downloaded: None,
+            fills_drawn: Vec::new(),
+            fill_watch: HashMap::new(),
             page_failures: 0,
             check_failures: 0,
             away_waiting: HashSet::new(),
