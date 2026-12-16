@@ -4844,6 +4844,13 @@ fn batches(gathered: Vec<Gathered>) -> Vec<Vec<Gathered>> {
 /// Work that other work waits for (`gather_after`): over when its sender is used or dropped.
 pub(super) type Over = futures::future::Shared<futures::channel::oneshot::Receiver<()>>;
 
+/// A new piece of such work: the sender that ends it, and what waits for it. Dropping the
+/// sender at once makes work that is already over.
+pub(super) fn over() -> (futures::channel::oneshot::Sender<()>, Over) {
+    let (end, over) = futures::channel::oneshot::channel();
+    (end, futures::FutureExt::shared(over))
+}
+
 #[cfg(test)]
 mod batch_tests {
     use super::*;
