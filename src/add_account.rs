@@ -3521,6 +3521,20 @@ mod tests {
     use super::*;
     use crate::imap_mail::ServerSaid;
 
+    #[test]
+    fn with_nothing_found_the_servers_are_guessed_from_the_domain_over_tls() {
+        let guessed = guess("ana@mail.example.org");
+        assert_eq!(guessed.username, "ana@mail.example.org");
+        assert_eq!(
+            guessed.imap,
+            Server::new("imap.mail.example.org", 993, Security::Tls)
+        );
+        assert_eq!(
+            guessed.smtp,
+            Server::new("smtp.mail.example.org", 465, Security::Tls)
+        );
+    }
+
     fn refusal(said: &str) -> anyhow::Error {
         anyhow::anyhow!(mail::SignedOut {
             account: String::new(),

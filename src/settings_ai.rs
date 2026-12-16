@@ -791,3 +791,92 @@ fn field_box(t: &Theme, invalid: bool) -> Div {
             t.border
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ERRORS: [AiError; 14] = [
+        AiError::NotSetUp,
+        AiError::BadEndpoint,
+        AiError::Unreachable,
+        AiError::Unauthorized,
+        AiError::RateLimited,
+        AiError::NoSuchModel,
+        AiError::TooLong,
+        AiError::Provider,
+        AiError::BadAnswer,
+        AiError::CliMissing,
+        AiError::CliSignedOut,
+        AiError::ToolRefused,
+        AiError::TimedOut,
+        AiError::Cancelled,
+    ];
+
+    fn with(provider: Provider, custom_base: &str) -> ai_settings::Settings {
+        ai_settings::Settings {
+            provider,
+            custom_base: custom_base.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_text_says_which_company_or_host_gets_the_request() {
+        for (provider, to) in [
+            (Provider::Anthropic, "Anthropic"),
+            (Provider::ClaudeCode, "Anthropic"),
+            (Provider::OpenAi, "OpenAI"),
+            (Provider::Codex, "OpenAI"),
+        ] {
+            assert_eq!(where_to(&with(provider, "")), to, "{provider:?}");
+        }
+        let custom = with(Provider::Custom, "https://openrouter.ai/api/v1");
+        assert_eq!(where_to(&custom), "openrouter.ai");
+        let unreadable = with(Provider::Custom, "not an address");
+        assert_eq!(where_to(&unreadable), t!("ai-provider-custom").to_string());
+        let local = with(Provider::Local, "");
+        assert_eq!(where_to(&local), t!("ai-provider-local").to_string());
+    }
+
+    #[test]
+    fn each_provider_has_a_name_of_its_own() {
+        let names: std::collections::BTreeSet<_> =
+            Provider::ALL.into_iter().map(provider_name).collect();
+        assert_eq!(names.len(), Provider::ALL.len(), "{names:?}");
+    }
+
+    #[test]
+    fn every_ai_error_has_its_words_in_english() {
+        for error in ERRORS {
+            let key = error.message_key();
+            assert!(
+                crate::i18n::lookup_in(crate::i18n::Language::English, key).is_some(),
+                "no English for {key}"
+            );
+            assert_ne!(error_text(error).as_ref(), key, "{error:?} shows its key");
+        }
+    }
+
+    #[test]
+    fn a_failed_model_list_says_why_in_the_providers_terms() {
+        let local = models_failed(AiError::Unreachable, Provider::Local);
+        assert_eq!(local, t!("settings-ai-models-no-runtime"));
+        let away = models_failed(AiError::Unreachable, Provider::OpenAi);
+        assert_eq!(away, error_text(AiError::Unreachable));
+        let no_key = models_failed(AiError::NotSetUp, Provider::Anthropic);
+        assert_eq!(no_key, t!("settings-ai-models-no-key"));
+        let no_model = models_failed(AiError::NotSetUp, Provider::Local);
+        assert_eq!(no_model, error_text(AiError::NotSetUp));
+        for provider in Provider::ALL {
+            let refused = models_failed(AiError::Unauthorized, provider);
+            assert_eq!(refused, t!("settings-ai-models-refused"), "{provider:?}");
+        }
+    }
+
+    #[test]
+    fn an_alias_is_shown_with_a_capital() {
+        assert_eq!(alias_name("sonnet"), "Sonnet");
+        assert_eq!(alias_name(""), "");
+    }
+}
