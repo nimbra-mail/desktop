@@ -10,6 +10,7 @@
 
 ### Fixed
 - **Typing in Translate to… on the Mac and Windows.** The language search opened from the ⋯ menu now takes what you type.
+- **Notices stay their size on a small Windows screen.** When Nimbra's window reached below the bottom of the screen, the Undo pill and other notices could grow to fill the whole window. They now keep their size and sit just above the taskbar.
 
 ## [0.1.67] - 2026-12-16
 
