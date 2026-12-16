@@ -64,6 +64,10 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
+/// Whether the view reaches the screen ahead of the app's frame around it while the
+/// conversation scrolls (`super::moves_ahead_while_scrolling`).
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
+
 pub struct HtmlView {
     view: WebView,
     /// Where the view is (window points), and the hole cut in it, as last applied.

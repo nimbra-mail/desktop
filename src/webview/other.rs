@@ -7,6 +7,9 @@ pub struct HtmlView;
 /// What `snapshot` answers in (it never does).
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
+/// No view, so nothing to run ahead.
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
+
 impl HtmlView {
     pub fn show(&self, _body: &str, _images: bool, _account: Option<&str>) {}
     pub fn show_page(&self, _page: &str) {}

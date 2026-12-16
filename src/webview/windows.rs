@@ -46,6 +46,10 @@ use super::{
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
+/// Whether the view reaches the screen ahead of the app's frame around it while the
+/// conversation scrolls (`super::moves_ahead_while_scrolling`).
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
+
 /// The tallest the view is made (points): taller emails are shown through it, scrolled.
 /// As tall as `mail_views` takes pictures of, so a picture is always of the whole email.
 const TALLEST: f32 = 4000.;
