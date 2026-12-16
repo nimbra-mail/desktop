@@ -49,7 +49,7 @@ jobs:
       - name: Keep line endings
         run: git config --global core.autocrlf false
         working-directory: .
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: desktop
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
@@ -86,7 +86,7 @@ jobs:
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
           NIMBRA_UPDATE_FEED: https://github.com/nimbra-mail/desktop/releases/latest/download/latest-windows.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows
           # The app and the assistants' helper (src/bin/nimbra-mcp.rs).
@@ -117,7 +117,7 @@ jobs:
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\target\installer-input" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows-setup
           path: desktop/target/installer/Nimbra-Setup-*.exe
@@ -161,7 +161,7 @@ jobs:
       group: release-checksums-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nimbra-windows-setup
           path: setup
@@ -233,7 +233,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nimbra-windows
           path: signed
@@ -276,7 +276,7 @@ jobs:
             if ($signature.Status -ne 'Valid') { throw "$file is not validly signed: $($signature.Status)" }
             if (-not $signature.TimeStamperCertificate) { throw "$file has no timestamp" }
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbra-windows-signed
           path: |
