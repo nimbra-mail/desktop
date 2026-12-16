@@ -1636,7 +1636,7 @@ impl MenuPopup {
                             None,
                         ))
                         // Not a click on the row, which picks it.
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.toggle_open(item, cx)

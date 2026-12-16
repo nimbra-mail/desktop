@@ -1130,7 +1130,7 @@ impl Nimbra {
                         80.,
                         -10.,
                     )])
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(serif(
                         &match (self.label_sheet.edits(), folders) {
                             (true, true) => t!("labels-edit-folder"),

@@ -1439,6 +1439,7 @@ impl Nimbra {
                 .text_size(dp(13.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(color)
+                .own_press()
                 .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
                 .child(icon(name, 16., color))
                 .child(label.to_string())

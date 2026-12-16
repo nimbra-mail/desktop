@@ -2345,7 +2345,7 @@ impl Nimbra {
             .child(
                 panel(t)
                     .id("finder")
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(
                         div()
                             .flex()

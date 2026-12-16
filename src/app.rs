@@ -24,8 +24,8 @@ use crate::settings::AliasSource;
 use crate::theme::{Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
-    ATTACHMENT_PILL_WIDTH, ButtonKind, Press, attachment_pill, avatar, button, dp, from_screen,
-    icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
+    ATTACHMENT_PILL_WIDTH, ButtonKind, OwnPress, Press, attachment_pill, avatar, button, dp,
+    from_screen, icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
 };
 use crate::webview::HtmlView;
 use nimbra_core::accounts::Kind as AccountKind;
@@ -2802,7 +2802,7 @@ impl Nimbra {
                         80.,
                         -10.,
                     )])
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(serif(&title, 28., t.text))
                     .child(div().text_color(t.text2).child(body))
                     .children(picker)

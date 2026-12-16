@@ -1244,7 +1244,7 @@ impl Nimbra {
                         80.,
                         -10.,
                     )])
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(body)
                     .when(sheet.choosing, |d| {
                         d.child(

@@ -815,7 +815,7 @@ impl Nimbra {
                 "",
             ))
             // Not a press on the row (which opens it, or drags it).
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .own_press()
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.toggle_label_fold(&toggled, cx);
@@ -1574,7 +1574,7 @@ impl Nimbra {
                             .hover(move |s| s.bg(hover))
                             .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
                             .child(icon("x", 13., t.text3))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .own_press()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.clear_search(cx);

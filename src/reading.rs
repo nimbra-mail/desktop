@@ -6084,6 +6084,7 @@ pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) ->
         .px(dp(if worded { 9. } else { 7. }))
         .rounded(dp(8.))
         .cursor_pointer()
+        .own_press()
         .text_color(t.text2)
         .hover(move |s| s.bg(hover))
         .child(icon(name, 16., t.text2))
