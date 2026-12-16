@@ -124,6 +124,13 @@ pub(super) fn page_of(
     }
 }
 
+/// Whether `page` (of `page_of`) is of a list of messages the store has just listed from
+/// the server: the account's fill, if it had finished, still has their All Mail to list
+/// (`Nimbra::refill`).
+pub(super) fn refills(page: &mailstore::Page, messages: bool) -> bool {
+    messages && page.fetched
+}
+
 /// A row read from the store, ready to draw (and marked with its account when the list
 /// mixes accounts).
 pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
@@ -182,9 +189,13 @@ pub(super) fn fill_fraction(progress: &mailstore::Progress) -> Option<f32> {
         .then(|| progress.with_messages as f32 / total as f32)
 }
 
+/// One account's next page in every account's mailbox: its rows, and where the page after
+/// starts.
+pub(super) type NextPage = (Vec<Mail>, Option<String>);
+
 /// One account's next page in every account's mailbox: its id, the token it was asked
-/// from, and its rows with where the page after starts.
-pub(super) type MoreOf = (String, String, anyhow::Result<(Vec<Mail>, Option<String>)>);
+/// from, and the page (`NextPage`).
+pub(super) type MoreOf = (String, String, anyhow::Result<NextPage>);
 
 /// The next page of every account in every account's mailbox, put in the list (`pages`:
 /// each account's next-page token, moved on). An answer for a page no longer next is left
@@ -347,6 +358,22 @@ impl Nimbra {
             }
         }
         self.watch_fills(cx);
+    }
+
+    /// `tend_fills`, once lists of messages were just kept for `accounts` (`refills`: the
+    /// first, after conversations were turned off): a fill of theirs that had finished
+    /// still has their messages' All Mail to list, so it is let go and started again.
+    pub(super) fn refill(&mut self, accounts: &[String], cx: &mut Context<Self>) {
+        for account in accounts {
+            if self
+                .fills
+                .get(account)
+                .is_some_and(|fill| !fill.progress().running)
+            {
+                self.fills.remove(account);
+            }
+        }
+        self.tend_fills(cx);
     }
 
     /// A Gmail-over-IMAP fill that has listed every row goes on to whole messages, which
@@ -795,6 +822,7 @@ impl Nimbra {
                 .is_none_or(|at| !at.stands(self.changes_seen()));
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let depth = self.listed().len().clamp(listing::PAGE, 500);
+        let messages = self.messages_in(view);
         // Once shown from the kept mail, checked against the server too, not only the
         // change feed: once a session, and at each reload.
         let relist = !first && self.relisted.insert(view);
@@ -802,7 +830,7 @@ impl Nimbra {
             view,
             relist,
             label,
-            messages: self.messages_in(view),
+            messages,
             depth,
             first,
             jmap,
@@ -814,9 +842,10 @@ impl Nimbra {
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let store = self.store.clone();
+        let stop = self.checks.stop_for(check);
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let result = within(cx.background_executor(), async move {
+            let result = within_unless(cx.background_executor(), stop, move || {
                 let refresh::Refreshed {
                     email,
                     labels,
@@ -826,6 +855,7 @@ impl Nimbra {
                     changed,
                 } = request.load(&*client, &db)?;
                 super::mailbox::screened(store.as_deref(), view, &mut page.rows);
+                let refills = refills(&page, messages);
                 let rows: Vec<Mail> = page
                     .rows
                     .into_iter()
@@ -837,7 +867,7 @@ impl Nimbra {
                     (counts, count_after),
                     rows,
                     next_token(page.more, page.cursor),
-                    changed,
+                    (changed, refills),
                 ))
             })
             .await;
@@ -845,12 +875,17 @@ impl Nimbra {
                 if this.account_gen != generation {
                     return;
                 }
+                // Kept whether or not its answer is still wanted.
+                if let Ok((.., (_, true))) = &result {
+                    let account = this.account_id.clone();
+                    this.refill(std::slice::from_ref(&account), cx);
+                }
                 let shown = this.shows_checking();
                 if !this.finish_check(check, cx) {
                     return;
                 }
                 match result {
-                    Ok((email, labels, (counts, count_after), rows, next, changed)) => {
+                    Ok((email, labels, (counts, count_after), rows, next, (changed, _))) => {
                         this.check_failures = 0;
                         this.checked.insert(this.record_for(view), asked);
                         this.paged.insert(view);
@@ -915,7 +950,7 @@ impl Nimbra {
         let generation = self.account_gen;
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
-            let result = within(cx.background_executor(), async move {
+            let result = within(cx.background_executor(), move || {
                 let mut page = crate::checking::interactive_if(jmap, || {
                     page_of(
                         &*client,
@@ -928,12 +963,13 @@ impl Nimbra {
                     )
                 })?;
                 super::mailbox::screened(store.as_deref(), view, &mut page.rows);
+                let refills = refills(&page, messages);
                 let rows: Vec<Mail> = page
                     .rows
                     .into_iter()
                     .map(|row| kept_mail(row, None))
                     .collect();
-                anyhow::Ok((rows, next_token(page.more, page.cursor)))
+                anyhow::Ok((rows, next_token(page.more, page.cursor), refills))
             })
             .await;
             this.update(cx, |this, cx| {
@@ -941,7 +977,11 @@ impl Nimbra {
                     return;
                 }
                 this.loading_more = false;
-                this.tend_fills(cx);
+                let refilled = match &result {
+                    Ok((_, _, true)) => vec![this.account_id.clone()],
+                    _ => Vec::new(),
+                };
+                this.refill(&refilled, cx);
                 if this.mailbox != view {
                     cx.notify();
                     return;
@@ -951,7 +991,7 @@ impl Nimbra {
                     return;
                 }
                 match result {
-                    Ok((rows, next)) => {
+                    Ok((rows, next, _)) => {
                         this.page_failures = 0;
                         match next {
                             Some(next) => this.next_pages.insert(view, next),

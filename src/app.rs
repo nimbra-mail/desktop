@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use crate::arrival::{Arrival, drop_for};
-use crate::checking::{Asked, Checks, within};
+use crate::checking::{Asked, Checks, within, within_unless};
 use crate::data::{Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
@@ -1596,8 +1596,9 @@ pub struct Nimbra {
     /// When each account's sidebar counts were last changed here: older answers are dropped.
     tally: crate::tally::Tally,
     /// The open mailbox has to be brought up to date from the shown account's change feed,
-    /// and that has not been done yet: it was busy loading, a message was being written, or
-    /// the account was only just opened. Kept until it is done, so no new mail is left out.
+    /// and that has not been done yet: it was busy loading (and asked for again meanwhile:
+    /// `refresh`), a message was being written, or the account was only just opened. Kept
+    /// until it is done, so no new mail is left out.
     sync_owed: bool,
     /// The mailboxes whose next page is known, or known not to exist.
     paged: HashSet<View>,

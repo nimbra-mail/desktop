@@ -999,3 +999,52 @@ fn a_notification_opens_what_it_is_about_in_either_kind_of_list() {
     cx.run_until_parked();
     assert_eq!(opened(&nimbra, cx).as_deref(), Some("solo"));
 }
+
+#[test]
+fn with_conversations_off_a_kept_inbox_follows_the_change_feed_instead_of_listing_again() {
+    let fake = conversation();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group_conversations(&nimbra, cx, false);
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    cx.run_until_parked();
+    let listed = rows(&nimbra, cx);
+    // A message the feed has not told of yet: checks that read the kept mail do not see it,
+    // however many there are.
+    let now = chrono::Utc::now().timestamp_millis();
+    fake.add_message("t", "d", &["INBOX"], now);
+    for _ in 0..3 {
+        nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        rows(&nimbra, cx),
+        listed,
+        "not listed again from the server"
+    );
+    // Told of, its conversation's messages are read again, and the new one is listed.
+    fake.changes.lock().unwrap().threads = vec!["t".to_string()];
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    cx.run_until_parked();
+    let d = mail::message_row_id("t", "d");
+    assert!(rows(&nimbra, cx).contains(&d), "{:?}", rows(&nimbra, cx));
+}
+
+#[test]
+fn checks_asked_for_while_one_is_on_its_way_make_one_more_after_it() {
+    let fake = conversation();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group_conversations(&nimbra, cx, false);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.refresh(cx);
+        // The feed, a timer and the window coming to the front, while it is on its way.
+        for _ in 0..3 {
+            nimbra.refresh(cx);
+        }
+        assert!(nimbra.fetching() && nimbra.sync_owed);
+    });
+    cx.run_until_parked();
+    let (fetching, owed) = nimbra.read_with(cx, |nimbra, _| (nimbra.fetching(), nimbra.sync_owed));
+    assert!(!fetching && !owed, "one more ran, and none is owed");
+}

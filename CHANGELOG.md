@@ -12,6 +12,7 @@
 
 ### Fixed
 - **Opened at login, Nimbra starts hidden on the Mac.** With Open at login on, Nimbra now starts with its window hidden and out of the way, checking for mail, instead of opening its window in front: click its Dock icon to bring the window back. Starting it with `--background` does the same.
+- **Conversations off no longer keeps a core busy.** With Group messages into conversations turned off, a large IMAP account could keep one processor core fully busy for minutes while its mailboxes stayed empty. Lists of single messages now open from the mail kept on your computer and stay current on their own, a mailbox lists only what it shows, and a check that is replaced or runs out of time stops instead of carrying on in the background. Checks asked for while one is running now run once after it, not once each.
 - **Typing in Translate to… on the Mac and Windows.** The language search opened from the ⋯ menu now takes what you type.
 - **Notices stay their size on a small Windows screen.** When Nimbra's window reached below the bottom of the screen, the Undo pill and other notices could grow to fill the whole window. They now keep their size and sit just above the taskbar.
 - **Writing help with OpenAI's newer models.** With your own OpenAI key, writing help and Try it failed with "The provider could not answer this time" on GPT-5 and o-series models, including the nano model Nimbra picks for you. They now answer, with room for the model to think before it writes. Thanks, [zwsn](https://github.com/zwsn).

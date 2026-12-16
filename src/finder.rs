@@ -298,7 +298,7 @@ async fn count_search(
 ) -> Option<(usize, bool)> {
     let counts = futures::future::join_all(asked.into_iter().map(|(_, client)| {
         let q = query.to_string();
-        within(executor, async move { client.search_count(&q) })
+        within(executor, move || client.search_count(&q))
     }))
     .await;
     let counts: Vec<Option<mail::SearchCount>> = counts
@@ -1119,7 +1119,7 @@ impl Nimbra {
                 .cloned()
                 .map(|(account, client)| {
                     let q = query.clone();
-                    let page = within(&executor, async move {
+                    let page = within(&executor, move || {
                         crate::checking::searching(View::Search, || {
                             super::mailbox::list_page(
                                 &*client,

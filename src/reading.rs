@@ -1469,7 +1469,7 @@ impl Nimbra {
             {
                 return;
             }
-            let result = within(cx.background_executor(), async move {
+            let result = within(cx.background_executor(), move || {
                 let bytes = client.download(&att.message_id, &att.attachment_id)?;
                 match target {
                     Target::New(Some(dir)) => save_new(&dir, &name, &bytes),
@@ -4788,7 +4788,7 @@ impl Nimbra {
         self.invites.insert(key.clone(), None);
         cx.spawn(async move |this, cx| {
             // Read off the main thread: the file is anyone's.
-            let events = within(cx.background_executor(), async move {
+            let events = within(cx.background_executor(), move || {
                 client
                     .download(&att.message_id, &att.attachment_id)
                     .map(|bytes| crate::invite::events(&String::from_utf8_lossy(&bytes)))

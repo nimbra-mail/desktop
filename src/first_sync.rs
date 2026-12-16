@@ -107,8 +107,9 @@ impl Nimbra {
         let generation = self.account_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
-            // The try given up on still holds the connection: the next waits for it to
-            // end, rather than queue another behind it (each would keep a thread waiting).
+            // The try given up on was told to stop (`checking::within`), but holds the
+            // connection until its request out ends: the next waits for that, rather than
+            // queue another behind it (each would keep a thread waiting).
             if slow {
                 let longest = std::time::Instant::now() + SLOW_GIVE_UP;
                 while crate::checking::still_going() && std::time::Instant::now() < longest {
