@@ -26,6 +26,9 @@
 - **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Proton Mail Bridge accounts load every folder.** Folders and labels other than the inbox no longer fail with "no such mailbox", one folder the server refuses no longer stops mail from being checked, and messages with an attached email or an attachment without a name are read whole, with their attachments counted.
 - **A draft sent or discarded somewhere else leaves Drafts.** Opening it said "That draft is still saving" every time; now Nimbra checks with the server and the draft goes away.
+- **Moving a conversation to a label labels it first.** Move to a label or to Blocked sent the archive alongside the label, so the server could archive the conversation before it had the label; now it's archived only once the label is on.
+- **Emails scroll smoothly on a Mac.** While a conversation scrolled, an email's body could run a frame or two ahead of the window and slide over the toolbar or a docked reply, and a docked reply was cut out again at every step. A picture of each email now scrolls in step with everything else, newsletters included, and the email itself comes back as soon as you stop.
+- **Emails scroll smoothly on Windows.** While a conversation scrolled, an email's body could run ahead of the window, and its edges were redrawn at every step. A picture of each email now scrolls in step with everything else, and at 125% or 150% scaling the email no longer changes size by a pixel as it moves.
 
 ## [0.1.66] - 2026-12-15
 
