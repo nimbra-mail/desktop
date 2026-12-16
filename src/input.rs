@@ -728,10 +728,9 @@ impl EntityInputHandler for TextInput {
                 point(bounds.left(), bounds.bottom()),
             ));
         }
+        // A layout from before the last edit still answers (offsets are clamped), so an
+        // input method's candidate window stays by the text while it composes.
         let last_layout = self.last_layout.as_ref()?;
-        if last_layout.text != self.shown() {
-            return None;
-        }
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
             point(
@@ -1691,7 +1690,7 @@ mod tests {
         input.update_in(cx, |input, window, cx| {
             input.set("sk-test".into(), 7, cx);
             assert_eq!(input.character_index_for_point(inside, window, cx), None);
-            assert_eq!(input.bounds_for_range(0..7, bounds, window, cx), None);
+            assert!(input.bounds_for_range(0..7, bounds, window, cx).is_some());
             let mouse_idx = input.index_for_mouse_position(far_right);
             assert!(mouse_idx <= "sk-test".len());
             assert!("sk-test".is_char_boundary(mouse_idx));
