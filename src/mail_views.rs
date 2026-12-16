@@ -1014,11 +1014,11 @@ impl MailViews {
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
     /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of very tall emails (memory);
-    /// at one pixel per point (`picture`).
+    /// (`reading::email_frame`). Not while they move, nor of emails taller than the
+    /// platform's view can picture (`webview::TALLEST_PICTURE`); at one pixel per point
+    /// (`picture`).
     pub fn take_snapshots(&self, moving: bool) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
-        const TALLEST: f32 = 1500.;
         if moving || !self.shown {
             return;
         }
@@ -1029,7 +1029,7 @@ impl MailViews {
                 || !slot.loaded.get()
                 || slot.snapping.get()
                 || height <= 0.
-                || height > TALLEST
+                || height > crate::webview::TALLEST_PICTURE
                 || slot.steady_since.get().elapsed() < STEADY
                 || slot.snapshot().is_some()
             {
