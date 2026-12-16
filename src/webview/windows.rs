@@ -54,13 +54,14 @@ pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 /// moved at once (`apply`) and the app's frame is presented later.
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
 
-/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): short
-/// ones only, for memory; never more than the view's own `TALLEST`, or the picture
-/// would not be of the whole email.
-pub const TALLEST_PICTURE: f32 = 1500.;
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as
+/// tall as the view (`TALLEST`), so a picture is always of the whole email and long ones
+/// stand in while the conversation scrolls too. Kept at one pixel per point, the tallest
+/// is about 12 MB at a usual column's width.
+pub const TALLEST_PICTURE: f32 = TALLEST;
 
-/// The tallest the view is made (points): taller emails are shown through it, scrolled.
-/// As tall as `mail_views` takes pictures of, so a picture is always of the whole email.
+/// The tallest the view is made (points): taller emails are shown through it, scrolled,
+/// and have no picture (`TALLEST_PICTURE`).
 const TALLEST: f32 = 4000.;
 
 const WHITE: wry::RGBA = (255, 255, 255, 255);
@@ -524,7 +525,7 @@ impl HtmlView {
     /// A picture of the whole email as it is drawn now (PNG), for `answer`; `None` when
     /// WebView2 made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the screen
-    /// at different times. Only asked of emails no taller than the view (`TALLEST`).
+    /// at different times. Only asked of emails no taller than the view (`TALLEST_PICTURE`).
     pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         let answer = Rc::new(answer);
         let webview = self.view.webview();
