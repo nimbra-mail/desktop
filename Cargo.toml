@@ -11,7 +11,7 @@ rust-version = "1.100"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.82" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.83" }
 anyhow = "1.0.105"
 base64 = "0.23"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -55,7 +55,11 @@ sha2 = "0.11.2"
 unicode-segmentation = "1.13.3"
 # Accent-insensitive search in the menus' pickers (labels, languages).
 unicode-normalization = "0.1.26"
-ureq = { version = "2", features = ["json"] }
+# HTTPS for updates and the launch count (`src/http.rs`), on the engine's TLS settings
+# through ureq's `unversioned` transport API, which may change in a minor release: pinned
+# to one. Without ureq's own TLS; rustls at the version nimbra-core builds.
+ureq = { version = "~3.6", default-features = false, features = ["json", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["std"] }
 url = "2.5.9"
 
 [dev-dependencies]
@@ -64,7 +68,7 @@ rmcp = { version = "~3.15", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.82", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.83", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -122,7 +126,7 @@ windows = { version = "0.62", features = [
 # Windows, where there is no CommonCrypto. `vendored-openssl` builds OpenSSL with it (it
 # needs Perl and the MSVC tools, as on GitHub's Windows runners); without it, OPENSSL_DIR
 # says where an installed one is.
-libsqlite3-sys = { version = "0.40", optional = true }
+libsqlite3-sys = { version = "0.41", optional = true }
 
 # Linux's own: GLib for WPE WebKit's thread (`src/webview/wpe/`) and GIO for the default
 # apps (`src/freedesktop.rs`, `src/system.rs`); D-Bus for notifications, the unread badge
@@ -131,7 +135,7 @@ libsqlite3-sys = { version = "0.40", optional = true }
 # The print portal (`src/print_linux/`), at the version GPUI already uses for its portals;
 # with the window's handle (`raw_handle`), exported on Wayland (`wayland`: xdg-foreign, on
 # the system libwayland GPUI uses), so the dialog is the window's.
-ashpd = { version = "0.13", default-features = false, features = [
+ashpd = { version = "0.14", default-features = false, features = [
     "async-io", "print", "raw_handle", "wayland",
 ] }
 # The printed pages' pictures, compressed in the PDF (`src/print_linux/pdf.rs`); already
@@ -143,7 +147,7 @@ gio = "0.22"
 glib = "0.22"
 libc = "0.2"
 x11rb = "0.13"
-zbus = "5"
+zbus = "6"
 
 # The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
 # resource compiler. Only used when building on Windows.
@@ -170,4 +174,4 @@ gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
 # imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted and the PREVIEW
 # fetch attribute (RFC 8970) read, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep
 # its tag on nimbra-core's. Drop it once the imap crate uses an imap-proto that does both.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "d251854212034534b0377663eab9e8fb25c72ebe" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "b8726b3b51b1b6af5f1230621c23b668a0b05b96" }

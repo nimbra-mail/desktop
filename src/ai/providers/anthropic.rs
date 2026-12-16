@@ -45,12 +45,12 @@ impl Model for Anthropic {
         let url = http::join(&self.base, "v1/messages");
         let response = http::agent()
             .post(url.as_str())
-            .set("x-api-key", self.key.expose())
-            .set("anthropic-version", VERSION)
-            .set("Accept", "text/event-stream")
+            .header("x-api-key", self.key.expose())
+            .header("anthropic-version", VERSION)
+            .header("Accept", "text/event-stream")
             .send_json(self.body(request))
             .map_err(http::failed)?;
-        let mut reader = BufReader::new(response.into_reader());
+        let mut reader = BufReader::new(response.into_body().into_reader());
         let mut done = false;
         stream::lines(&mut reader, cancel, &mut |line| {
             let Some(data) = stream::sse_data(line) else {
@@ -108,11 +108,12 @@ pub fn models(base: &Url, key: &Key) -> Result<Vec<Listed>, AiError> {
     let value: Value = http::agent()
         .get(url.as_str())
         .query("limit", "100")
-        .set("x-api-key", key.expose())
-        .set("anthropic-version", VERSION)
+        .header("x-api-key", key.expose())
+        .header("anthropic-version", VERSION)
         .call()
         .map_err(http::failed)?
-        .into_json()
+        .into_body()
+        .read_json()
         .map_err(|_| AiError::BadAnswer)?;
     Ok(value["data"]
         .as_array()

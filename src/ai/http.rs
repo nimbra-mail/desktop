@@ -63,33 +63,29 @@ pub fn join(base: &Url, tail: &str) -> Url {
     url
 }
 
+/// The AI's agent: the engine's TLS for HTTPS (`crate::http`), plain HTTP allowed (only
+/// ever to this machine, `endpoint`), no redirect followed, and an error status as an error.
 pub fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .tls_config(nimbra_core::tls::https_config())
-        .timeout_connect(CONNECT)
-        .timeout_read(QUIET)
-        .timeout_write(QUIET)
-        .redirects(0)
-        .user_agent(concat!("Nimbra/", env!("CARGO_PKG_VERSION")))
-        .build()
+    crate::http::agent(
+        crate::http::settings()
+            .max_redirects(0)
+            .timeout_connect(Some(CONNECT))
+            .timeout_recv_response(Some(QUIET))
+            .timeout_recv_body(Some(QUIET))
+            .timeout_send_body(Some(QUIET))
+            .user_agent(concat!("Nimbra/", env!("CARGO_PKG_VERSION")))
+            .build(),
+    )
 }
 
 /// A failed call as an `AiError`: the status when the provider answered, or why it didn't.
 pub fn failed(error: ureq::Error) -> AiError {
     match error {
-        ureq::Error::Status(status, _) => AiError::from_status(status),
-        ureq::Error::Transport(t) => match t.kind() {
-            ureq::ErrorKind::Io => {
-                let timed_out = t.to_string().to_ascii_lowercase().contains("timed out");
-                if timed_out {
-                    AiError::TimedOut
-                } else {
-                    AiError::Unreachable
-                }
-            }
-            ureq::ErrorKind::InvalidUrl | ureq::ErrorKind::UnknownScheme => AiError::BadEndpoint,
-            _ => AiError::Unreachable,
-        },
+        ureq::Error::StatusCode(status) => AiError::from_status(status),
+        ureq::Error::Timeout(_) => AiError::TimedOut,
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => AiError::TimedOut,
+        ureq::Error::BadUri(_) | ureq::Error::Http(_) => AiError::BadEndpoint,
+        _ => AiError::Unreachable,
     }
 }
 

@@ -29,6 +29,7 @@ mod frames;
 mod freedesktop;
 mod glide;
 mod help;
+mod http;
 mod input;
 mod inspiration;
 mod integration;

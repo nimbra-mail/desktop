@@ -47,12 +47,12 @@ impl Model for OpenAiCompat {
         let url = http::join(&self.base, "chat/completions");
         let mut call = http::agent()
             .post(url.as_str())
-            .set("Accept", "text/event-stream");
+            .header("Accept", "text/event-stream");
         if let Some(key) = &self.key {
-            call = call.set("Authorization", &format!("Bearer {}", key.expose()));
+            call = call.header("Authorization", &format!("Bearer {}", key.expose()));
         }
         let response = call.send_json(self.body(request)).map_err(http::failed)?;
-        let mut reader = BufReader::new(response.into_reader());
+        let mut reader = BufReader::new(response.into_body().into_reader());
         let mut done = false;
         stream::lines(&mut reader, cancel, &mut |line| {
             let Some(data) = stream::sse_data(line) else {
@@ -112,12 +112,13 @@ pub fn models(base: &Url, key: Option<&Key>) -> Result<Vec<Listed>, AiError> {
     let url = http::join(base, "models");
     let mut call = http::agent().get(url.as_str());
     if let Some(key) = key {
-        call = call.set("Authorization", &format!("Bearer {}", key.expose()));
+        call = call.header("Authorization", &format!("Bearer {}", key.expose()));
     }
     let value: Value = call
         .call()
         .map_err(http::failed)?
-        .into_json()
+        .into_body()
+        .read_json()
         .map_err(|_| AiError::BadAnswer)?;
     let price = |m: &Value, part: &str| {
         m["pricing"][part]

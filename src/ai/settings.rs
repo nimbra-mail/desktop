@@ -483,10 +483,12 @@ fn cli_found(provider: Provider, set_by_user: Option<PathBuf>) -> bool {
 /// Which local runtimes answer right now, by their address. Blocking, quick: each is
 /// given a second.
 pub fn detect_local() -> Vec<&'static str> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(1))
-        .redirects(0)
-        .build();
+    let agent = crate::http::agent(
+        crate::http::settings()
+            .max_redirects(0)
+            .timeout_global(Some(Duration::from_secs(1)))
+            .build(),
+    );
     [OLLAMA, LM_STUDIO]
         .into_iter()
         .filter(|base| agent.get(&format!("{base}/models")).call().is_ok())

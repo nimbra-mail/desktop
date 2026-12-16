@@ -281,16 +281,19 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
         .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))?;
     // The engine's TLS: behind antivirus or a work network that looks inside HTTPS, the
     // certificate it shows is taken when the system trusts its root, as the engine's are.
-    let agent = ureq::AgentBuilder::new()
-        .tls_config(nimbra_core::tls::https_config())
-        .timeout_connect(Duration::from_secs(15))
-        .timeout(Duration::from_secs(600))
-        .build();
+    let agent = crate::http::agent(
+        crate::http::settings()
+            .timeout_connect(Some(Duration::from_secs(15)))
+            .timeout_global(Some(Duration::from_secs(600)))
+            .build(),
+    );
+    // At most ureq's 10 MB, for a manifest of a few hundred bytes.
     let manifest: Manifest = agent
         .get(&feed)
         .call()
         .with_context(|| t!("system-update-error-asking"))?
-        .into_json()
+        .body_mut()
+        .read_json()
         .with_context(|| t!("system-update-error-reading"))?;
     let manifest = checked(manifest)?;
     if !newer(&manifest.version, env!("CARGO_PKG_VERSION")) {
@@ -387,10 +390,12 @@ fn download(agent: &ureq::Agent, manifest: &Manifest, reporter: &Reporter) -> Re
         .with_context(|| t!("system-update-error-downloading"))?;
     // Only for the progress bar: the size limit and the checksum decide what is kept.
     let total = response
-        .header("Content-Length")
+        .headers()
+        .get("Content-Length")
+        .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok())
         .filter(|t| *t <= MAX_DOWNLOAD);
-    let mut reader = response.into_reader().take(MAX_DOWNLOAD + 1);
+    let mut reader = response.into_body().into_reader().take(MAX_DOWNLOAD + 1);
     let mut bytes = Vec::with_capacity(total.unwrap_or(0) as usize);
     let mut chunk = vec![0; 64 * 1024];
     loop {
