@@ -82,6 +82,20 @@ list-empty-scheduled-line = Τα μηνύματα με «Αποστολή αργ
 list-empty-reminders-line = Πατήστε H και επιλέξτε «Υπενθύμιση αν δεν απαντήσουν» για να ενημερωθείτε όταν δεν απαντά κανείς.
 list-empty-line = Οι συζητήσεις θα εμφανίζονται εδώ.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Καμία μη αναγνωσμένη συζήτηση.
+        [one] { $count } μη αναγνωσμένη συζήτηση.
+       *[other] { $count } μη αναγνωσμένες συζητήσεις.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Πλοήγηση
+# Beside the Return key: it opens the conversation.
+list-idle-open = Άνοιγμα
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox Zero.

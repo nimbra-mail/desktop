@@ -82,6 +82,20 @@ list-empty-scheduled-line = Daha sonra gönder ile gönderdiğiniz iletiler gide
 list-empty-reminders-line = Kimse yanıt vermediğinde haber almak için H tuşuna basıp “Yanıt gelmezse hatırlat”ı seçin.
 list-empty-line = Görüşmeler burada görünecek.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Okunmamış görüşme yok.
+        [one] { $count } okunmamış görüşme.
+       *[other] { $count } okunmamış görüşme.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Gezin
+# Beside the Return key: it opens the conversation.
+list-idle-open = Aç
+
 ## Inbox Zero
 
 list-inbox-zero = Gelen kutusu sıfır.

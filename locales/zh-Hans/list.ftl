@@ -78,6 +78,19 @@ list-empty-scheduled-line = 你选择“稍后发送”的邮件会在这里等�
 list-empty-reminders-line = 按 H 并选择“如果无回复则提醒我”，无人回复时你会收到提醒。
 list-empty-line = 对话会显示在这里。
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] 没有未读对话。
+       *[other] { $count } 个未读对话
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = 移动
+# Beside the Return key: it opens the conversation.
+list-idle-open = 打开
+
 ## Inbox Zero
 
 list-inbox-zero = 收件箱已清空。

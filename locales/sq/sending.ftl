@@ -19,6 +19,7 @@ sending-not-sent-error = Nuk u dërgua: { $error }
 # Offline
 sending-offline-queued = Jeni jashtë linje. Mesazhi do të dërgohet kur të kthehet lidhja.
 sending-offline-not-kept = Jeni jashtë linje dhe mesazhi nuk mund të ruhet në këtë { -device }. Mos e mbyllni Nimbra-n derisa të dërgohet.
+sending-busy-queued = Serveri i postës është i zënë. Mesazhi do të dërgohet pas pak.
 sending-when-account-opens = “{ $subject }” do të dërgohet herën tjetër që hapni llogarinë e tij.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone

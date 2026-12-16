@@ -78,6 +78,19 @@ list-empty-scheduled-line = 나중에 보내기로 한 메시지는 발송될 �
 list-empty-reminders-line = 아무도 답장하지 않을 때 알림을 받으려면 H를 누르고 ‘답장이 없으면 알림’을 선택하십시오.
 list-empty-line = 스레드가 여기에 표시됩니다.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] 읽지 않은 대화가 없습니다.
+       *[other] 읽지 않은 대화 { $count }개
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = 이동
+# Beside the Return key: it opens the conversation.
+list-idle-open = 열기
+
 ## Inbox Zero
 
 list-inbox-zero = 받은 편지함을 모두 비웠습니다.

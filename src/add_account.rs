@@ -4000,3 +4000,60 @@ mod live {
         }
     }
 }
+
+/// The sheet in the app's window, in GPUI's test app (`app_tests`): what it checks before
+/// asking anything of a server.
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::{launched_with, server_with};
+
+    /// Opens the sheet to add an account, picks the card for any other address (as a click
+    /// on it does), types `email` and presses Return.
+    fn add(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, email: &str) {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_account_sheet(None, cx);
+            nimbra.choose_account(Choice::Other, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input(email);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+
+    /// What the sheet says is wrong, and whether it is waiting on a server.
+    fn sheet(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (Option<String>, bool) {
+        nimbra.read_with(cx, |nimbra, _| {
+            let sheet = nimbra.account_sheet.as_ref().expect("the sheet is open");
+            (sheet.error.as_ref().map(|e| e.text.to_string()), sheet.busy)
+        })
+    }
+
+    #[test]
+    fn the_sheet_asks_for_a_whole_address() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        add(&nimbra, cx, "mira");
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-whole-address").to_string()), false)
+        );
+        let accounts = nimbra.read_with(cx, |nimbra, _| nimbra.settings.accounts.len());
+        assert_eq!(accounts, ids.len());
+    }
+
+    #[test]
+    fn the_sheet_says_an_account_is_already_here() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        add(&nimbra, cx, "Me@Work.example");
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-already-there").to_string()), false)
+        );
+        let accounts = nimbra.read_with(cx, |nimbra, _| nimbra.settings.accounts.len());
+        assert_eq!(accounts, ids.len());
+    }
+}

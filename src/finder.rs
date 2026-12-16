@@ -2823,6 +2823,10 @@ pub(super) fn topic(subject: &str) -> &str {
 }
 
 #[cfg(test)]
+#[path = "finder_tests.rs"]
+mod window_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

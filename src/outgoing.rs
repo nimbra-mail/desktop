@@ -218,6 +218,15 @@ impl Nimbra {
         self.offline = true;
         // Offline, not held back by a limit: its cooldown card goes.
         self.cooled(&self.account_id.clone(), cx);
+        self.retry_waiting(cx);
+    }
+
+    /// Sends what waits again every `RETRY_EVERY` until all of it is through: offline
+    /// (`went_offline`), or a server that answers but had no room for it (`mail::Busy`).
+    fn retry_waiting(&mut self, cx: &mut Context<Self>) {
+        if self.connection.is_none() {
+            return;
+        }
         cx.notify();
         if self.retrying {
             return;
@@ -225,7 +234,7 @@ impl Nimbra {
         self.retrying = true;
         self.retry_gen += 1;
         let attempt = self.retry_gen;
-        eprintln!("nimbra: offline");
+        eprintln!("nimbra: {}", if self.offline { "offline" } else { "busy" });
         cx.spawn(async move |this, cx| {
             loop {
                 // Sooner when the Mac wakes or the network comes back.
@@ -279,10 +288,14 @@ impl Nimbra {
                     match result {
                         Ok(CaughtUp { changes, set_aside, sent, kept }) => {
                             if this.outbox.changes.is_empty() && this.waiting_mail().next().is_none() {
-                                this.offline = false;
+                                let was_offline = std::mem::take(&mut this.offline);
                                 this.stop_retrying();
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
-                                this.tell(back_online_notice(sent, set_aside, &kept));
+                                if was_offline {
+                                    this.tell(back_online_notice(sent, set_aside, &kept));
+                                } else if let Some(said) = busy_over_notice(sent, set_aside, &kept) {
+                                    this.tell(said);
+                                }
                                 this.refresh(cx);
                                 cx.notify();
                                 return true;
@@ -492,10 +505,16 @@ impl Nimbra {
             self.close_undo(cx);
         }
         let offline = error.is::<mail::Offline>();
-        let unsure = crate::outbox::failed(&error) == crate::outbox::Failed::Unsure;
+        let failed = crate::outbox::failed(&error);
+        // Offline, or the server had no room for it (`mail::Busy`): nothing left, and the
+        // engine keeps it to send again. One the busy server had no room for waits only when
+        // it is kept on disk, as one that can't be kept would be lost on quitting; otherwise
+        // it comes back to the composer as before.
+        let waits = failed == crate::outbox::Failed::Offline && (offline || job.kept());
+        let unsure = failed == crate::outbox::Failed::Unsure;
         let room = parked.is_some() && self.compose.is_none();
         let signed_out = self.shown_signed_out(&error);
-        match (not_sent(signed_out, offline, unsure, shown, room), parked) {
+        match (not_sent(signed_out, waits, unsure, shown, room), parked) {
             (NotSent::SignedOut, _) => {
                 self.compose = None;
                 self.composer_gone(cx);
@@ -507,7 +526,11 @@ impl Nimbra {
                 }
                 let kept = job.kept();
                 self.queue.push(job);
-                if shown {
+                if shown && !offline {
+                    // The server answers: it is not offline, only busy for now.
+                    self.notice = Some(t!("sending-busy-queued"));
+                    self.retry_waiting(cx);
+                } else if shown {
                     if kept {
                         self.notice = Some(t!("sending-offline-queued"));
                     } else {
@@ -1240,12 +1263,46 @@ fn back_online_notice(sent: usize, set_aside: usize, kept: &[(String, bool, bool
     }
 }
 
+/// What the toast says once a server that was busy, not offline, took what waited: the
+/// first message that could not go, else that it went. Changes set aside still say "Back
+/// online" (`set_aside_notice`).
+// shortcut: "Message sent." for several messages too; a plural string if that shows up.
+fn busy_over_notice(
+    sent: usize,
+    set_aside: usize,
+    kept: &[(String, bool, bool)],
+) -> Option<String> {
+    if let Some((subject, unsure, saved)) = kept.first() {
+        let subject = short(subject, 40);
+        let why = if *unsure {
+            t!("sending-maybe-sent", subject = subject)
+        } else {
+            t!("sending-not-sent", subject = subject)
+        }
+        .to_string();
+        Some(
+            if *saved {
+                t!("sending-why-in-drafts", why = why)
+            } else {
+                t!("sending-why-kept", why = why)
+            }
+            .to_string(),
+        )
+    } else if sent > 0 {
+        Some(t!("sending-sent").to_string())
+    } else if set_aside > 0 {
+        Some(set_aside_notice(set_aside))
+    } else {
+        None
+    }
+}
+
 /// What becomes of a message the server did not take (`send_ended`).
 #[derive(Debug, PartialEq)]
 enum NotSent {
     /// The account shown is signed out: the user signs in again.
     SignedOut,
-    /// It waits in the queue for the connection.
+    /// It waits in the queue for the connection, or for the busy server.
     Queued,
     /// Back in its composer, to send again with a keystroke.
     Reopened,
@@ -1253,13 +1310,14 @@ enum NotSent {
     ToDrafts,
 }
 
-/// Where a message goes that was not sent. `offline`: the server could not be reached;
+/// Where a message goes that was not sent. `waits`: nothing left and the engine keeps it to
+/// send again (the server could not be reached, or had no room for it: `outbox::failed`);
 /// `unsure`: it may have arrived all the same, so it is never sent again by itself; `shown`:
 /// its account is on screen; `room`: its composer is parked and none is open in its place.
-fn not_sent(signed_out: bool, offline: bool, unsure: bool, shown: bool, room: bool) -> NotSent {
+fn not_sent(signed_out: bool, waits: bool, unsure: bool, shown: bool, room: bool) -> NotSent {
     if signed_out {
         NotSent::SignedOut
-    } else if offline && !unsure && (shown || !room) {
+    } else if waits && !unsure && (shown || !room) {
         NotSent::Queued
     } else if room && !unsure {
         NotSent::Reopened
@@ -1609,6 +1667,28 @@ mod tests {
         );
         assert_eq!(back_online_notice(0, 2, &[]), set_aside_notice(2));
         assert_eq!(back_online_notice(0, 0, &[]), t!("sending-back-online"));
+    }
+
+    #[test]
+    fn once_the_busy_server_took_what_waited_nothing_says_back_online() {
+        let kept = [("Hi".to_string(), false, true)];
+        let not_sent = t!("sending-not-sent", subject = "Hi").to_string();
+        assert_eq!(
+            busy_over_notice(3, 0, &kept),
+            Some(t!("sending-why-in-drafts", why = not_sent).to_string())
+        );
+        let kept = [("Hi".to_string(), true, false)];
+        let maybe = t!("sending-maybe-sent", subject = "Hi").to_string();
+        assert_eq!(
+            busy_over_notice(0, 0, &kept),
+            Some(t!("sending-why-kept", why = maybe).to_string())
+        );
+        assert_eq!(
+            busy_over_notice(1, 0, &[]),
+            Some(t!("sending-sent").to_string())
+        );
+        assert_eq!(busy_over_notice(0, 2, &[]), Some(set_aside_notice(2)));
+        assert_eq!(busy_over_notice(0, 0, &[]), None);
     }
 
     #[test]

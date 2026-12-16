@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **AppImage managers can update Nimbra.** The AppImage now says where its updates are and which version it is, and every release publishes a .zsync file beside it, so AppImageUpdate, AppManager and similar tools can find new versions and download only what changed.
 - **Sign and encrypt mail with S/MIME.** Import your certificate (a .p12 or .pfx file) on an account's page in Settings, and new messages from it can be signed, encrypted, or both, with switches beside the paperclip and defaults for each account. Signed mail you get shows a seal by the sender, green when its certificate is trusted, with who signed it in its tooltip; mail encrypted for you opens as any other. Nimbra keeps the certificates of people who send you trusted signed mail, so you can encrypt to them. Nothing changes for an account without a certificate.
 - **A separate login for outgoing mail.** For mail sent through another service, an account's outgoing server can now sign in with its own username and password: turn on Use a different login for the outgoing server (SMTP), when adding the account or in Settings › Accounts › Change servers.
 - **More ways to format what you write.** Font, size, strikethrough, text and background colors, alignment, indents, and Undo and Redo in the composer's toolbar, each button with its shortcut in a tooltip, and a pop-up under a link to open, change or remove it. Thanks, [kwinchester531](https://github.com/kwinchester531).
@@ -12,6 +13,7 @@
 - **Setting up notifications on a Mac is guided.** If macOS has said no to Nimbra's notifications or banners are off, Settings › Notifications says so, opens System Settings at Nimbra's page and checks again when you come back. **Send test** sends a banner that uses none of your mail, and if you don't see it, Nimbra points you to Focus and the banner style. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Changed
+- **Nothing opens until you choose it.** When Nimbra or a mailbox opens, the reading pane shows the mailbox's name, how many conversations are unread and the keys to start, instead of opening the newest email. Nothing of that email is fetched or shown until you open it, so its images can't tell the sender you read it. J, K, Return or an action key such as E opens the top conversation first, and Esc closes the open one. Inbox Zero shows as before.
 - **Signatures keep their fonts and colors.** The signature editor in Settings has the composer's formatting toolbar, and a signature keeps the fonts, sizes, colors and alignment you give it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
@@ -19,6 +21,10 @@
 - **Adding an account works from the keyboard.** Return and Space now choose a card and press the links, buttons and switches when adding an account, the arrow keys pick SSL/TLS or STARTTLS, and in Settings Tab goes through the page and on to the sidebar, as on every other page. A switch's knob also sits in its middle at every screen scale.
 - **New mail is noticed reliably in the background.** While Nimbra is hidden, after the computer wakes and when the network or VPN changes, mail checks carry on and push connections reconnect at once, for every account. Thanks, [zwsn](https://github.com/zwsn).
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
+- **Signing out of the account shown keeps saying so.** The notice that you were signed out stayed only until the other account's mail appeared. Thanks, [pincetgore](https://github.com/pincetgore).
+- **A message the mail server was too busy to take waits and goes again.** On Fastmail and other JMAP servers, sending while the server was busy brought the message back with an error; now it waits in the queue and goes a moment later. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Proton Mail Bridge accounts load every folder.** Folders and labels other than the inbox no longer fail with "no such mailbox", one folder the server refuses no longer stops mail from being checked, and messages with an attached email or an attachment without a name are read whole, with their attachments counted.
+- **A draft sent or discarded somewhere else leaves Drafts.** Opening it said "That draft is still saving" every time; now Nimbra checks with the server and the draft goes away.
 
 ## [0.1.66] - 2026-12-15
 

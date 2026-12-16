@@ -82,6 +82,20 @@ list-empty-scheduled-line = Berichten die je later verstuurt, wachten hier tot z
 list-empty-reminders-line = Druk op H en kies “Herinner me bij geen antwoord” om te horen wanneer niemand antwoordt.
 list-empty-line = Gesprekken verschijnen hier.
 
+## Beside the list, before a conversation is opened
+
+# Under the mailbox's name. { $count } is { $n } written with its thousands separator.
+list-idle-unread =
+    { $n ->
+        [0] Niets ongelezen.
+        [one] { $count } ongelezen gesprek.
+       *[other] { $count } ongelezen gesprekken.
+    }
+# Beside the J and K keys: they move through the list.
+list-idle-move = Navigeren
+# Beside the Return key: it opens the conversation.
+list-idle-open = Openen
+
 ## Inbox Zero
 
 list-inbox-zero = Inbox zero.

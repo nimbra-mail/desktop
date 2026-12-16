@@ -19,6 +19,7 @@ sending-not-sent-error = 未发送：{ $error }
 # Offline
 sending-offline-queued = 你已离线。连接恢复后会发送邮件。
 sending-offline-not-kept = 你已离线，且邮件无法保存在这台{ -device }上。发送完成前请勿退出。
+sending-busy-queued = 邮件服务器繁忙。邮件稍后会发送。
 sending-when-account-opens = “{ $subject }”会在你下次打开其账户时发送。
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
