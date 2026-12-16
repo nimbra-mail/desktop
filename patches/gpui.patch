@@ -27,6 +27,11 @@ gpui_platform_windows:
   pop-up keeps DirectComposition (Nimbra turns it off for windows, so WebView2 draws), so
   its clear corners stay see-through, and Windows 11 neither rounds it nor puts its frame's
   shadow around it.
+- Text with CJK characters is laid out in a CJK locale: kana makes a line Japanese, Hangul
+  Korean, and Han alone takes the user's CJK language (their locale, else the first in their
+  Windows language list), else Simplified Chinese. GPUI used the user's locale for every
+  line, so on an English Windows DirectWrite drew Simplified Chinese in Japanese or
+  Traditional glyph forms.
 
 gpui (app_menu.rs) and gpui_platform_macos: Menu::windows_menu marks the menu AppKit makes
 its Window menu (setWindowsMenu), which GPUI found by the English name "Window": Nimbra's
@@ -2242,6 +2247,192 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c7514
      native_views::check_pointer_after_frame(window_state);
  }
  
+diff --git a/third_party/gpui/gpui_platform_windows/src/direct_write.rs b/third_party/gpui/gpui_platform_windows/src/direct_write.rs
+index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b008312f977a7c 100644
+--- a/third_party/gpui/gpui_platform_windows/src/direct_write.rs
++++ b/third_party/gpui/gpui_platform_windows/src/direct_write.rs
+@@ -84,6 +84,7 @@ pub(crate) struct DirectWriteTextSystem {
+ 
+ struct DirectWriteComponents {
+     locale: HSTRING,
++    cjk_locales: CjkLocales,
+     factory: IDWriteFactory5,
+     in_memory_loader: IDWriteInMemoryFontFileLoader,
+     builder: IDWriteFontSetBuilder1,
+@@ -126,6 +127,7 @@ impl DirectWriteTextSystem {
+         let builder = unsafe { factory.CreateFontSetBuilder()? };
+         let mut locale = [0u16; LOCALE_NAME_MAX_LENGTH as usize];
+         unsafe { GetUserDefaultLocaleName(&mut locale) };
++        let cjk_locales = CjkLocales::new(&String::from_utf16_lossy(&locale));
+         let locale = HSTRING::from_wide(&locale);
+         let text_renderer = TextRendererWrapper::new(locale.clone());
+ 
+@@ -133,6 +135,7 @@ impl DirectWriteTextSystem {
+         let system_ui_font_name = get_system_ui_font_name();
+         let components = DirectWriteComponents {
+             locale,
++            cjk_locales,
+             factory,
+             in_memory_loader,
+             builder,
+@@ -614,6 +617,15 @@ impl DirectWriteState {
+                 };
+                 layout.SetTypography(&font_info.features, text_range)?;
+                 utf16_offset += current_text_utf16_length;
++                if let Some(cjk_locale) = components.cjk_locales.for_text(text) {
++                    layout.SetLocaleName(
++                        cjk_locale,
++                        DWRITE_TEXT_RANGE {
++                            startPosition: 0,
++                            length: text_wide.len() as u32,
++                        },
++                    )?;
++                }
+ 
+                 layout
+             };
+@@ -1916,6 +1928,106 @@ fn is_line_separator(character: char) -> bool {
+     matches!(character, '\u{2028}' | '\u{2029}')
+ }
+ 
++/// Which language CJK text is laid out in. DirectWrite picks the fallback font for Han
++/// characters, and their glyph forms, from the text's locale; GPUI gave every line the
++/// user's locale, so on an English Windows Simplified Chinese came out in Japanese or
++/// Traditional forms. A line with kana is Japanese and one with Hangul is Korean; Han
++/// alone takes the user's own CJK language (their locale, else the first one in their
++/// Windows language list), else Simplified Chinese.
++struct CjkLocales {
++    han: HSTRING,
++    japanese: HSTRING,
++    korean: HSTRING,
++}
++
++impl CjkLocales {
++    fn new(user_locale: &str) -> Self {
++        let languages = windows_registry::CURRENT_USER
++            .open(r"Control Panel\International\User Profile")
++            .and_then(|key| key.get_multi_string("Languages"))
++            .unwrap_or_default();
++        let han = std::iter::once(user_locale.trim_end_matches('\0'))
++            .chain(languages.iter().map(String::as_str))
++            .find_map(cjk_locale_for_language)
++            .unwrap_or("zh-CN");
++        Self {
++            han: HSTRING::from(han),
++            japanese: HSTRING::from("ja-JP"),
++            korean: HSTRING::from("ko-KR"),
++        }
++    }
++
++    fn for_text(&self, text: &str) -> Option<&HSTRING> {
++        match cjk_script(text)? {
++            CjkScript::Japanese => Some(&self.japanese),
++            CjkScript::Korean => Some(&self.korean),
++            CjkScript::Han => Some(&self.han),
++        }
++    }
++}
++
++/// The locale Han characters take for a language tag (`zh-Hant-TW`, `ja`), when it is a
++/// CJK language.
++fn cjk_locale_for_language(language: &str) -> Option<&'static str> {
++    let tag = language.to_ascii_lowercase();
++    let mut parts = tag.split(['-', '_']);
++    match parts.next()? {
++        "ja" => Some("ja-JP"),
++        "ko" => Some("ko-KR"),
++        "zh" => {
++            let rest = parts.collect::<Vec<_>>();
++            if rest.contains(&"hk") || rest.contains(&"mo") {
++                Some("zh-HK")
++            } else if rest.contains(&"hant") || rest.contains(&"tw") {
++                Some("zh-TW")
++            } else {
++                Some("zh-CN")
++            }
++        }
++        _ => None,
++    }
++}
++
++#[derive(Debug, PartialEq)]
++enum CjkScript {
++    Japanese,
++    Korean,
++    Han,
++}
++
++fn cjk_script(text: &str) -> Option<CjkScript> {
++    if text.is_ascii() {
++        return None;
++    }
++    let (mut han, mut hangul) = (false, false);
++    for c in text.chars() {
++        match c as u32 {
++            // Hiragana, Katakana, their phonetic extensions, halfwidth Katakana.
++            0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => {
++                return Some(CjkScript::Japanese);
++            }
++            // Hangul syllables and jamo.
++            0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF => hangul = true,
++            // CJK punctuation, ideographs (with extensions and compatibility forms),
++            // fullwidth forms.
++            0x3000..=0x303F
++            | 0x3400..=0x4DBF
++            | 0x4E00..=0x9FFF
++            | 0xF900..=0xFAFF
++            | 0xFF00..=0xFF65
++            | 0x20000..=0x3134F => han = true,
++            _ => {}
++        }
++    }
++    if hangul {
++        Some(CjkScript::Korean)
++    } else if han {
++        Some(CjkScript::Han)
++    } else {
++        None
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::DirectWriteTextSystem;
+@@ -1927,6 +2039,34 @@ mod tests {
+     use std::sync::Arc;
+     use windows::Win32::Graphics::DirectWrite::{DWRITE_FONT_STRETCH_NORMAL, DWRITE_TEXT_METRICS};
+ 
++    #[test]
++    fn cjk_script_follows_the_text() {
++        use super::{CjkScript, cjk_script};
++        assert_eq!(cjk_script("Weekly report"), None);
++        assert_eq!(cjk_script("Café, naïve — ok"), None);
++        assert_eq!(cjk_script("您的订单已发货"), Some(CjkScript::Han));
++        assert_eq!(cjk_script("Re: 会议纪要（第三季度）"), Some(CjkScript::Han));
++        assert_eq!(cjk_script("ご注文の商品を発送しました"), Some(CjkScript::Japanese));
++        assert_eq!(cjk_script("ｶﾀｶﾅ"), Some(CjkScript::Japanese));
++        assert_eq!(cjk_script("주문이 발송되었습니다"), Some(CjkScript::Korean));
++        assert_eq!(cjk_script("𠀀"), Some(CjkScript::Han));
++    }
++
++    #[test]
++    fn cjk_locale_for_language_tags() {
++        use super::cjk_locale_for_language;
++        assert_eq!(cjk_locale_for_language("en-US"), None);
++        assert_eq!(cjk_locale_for_language("zh-Hans-CN"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-CN"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-SG"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-Hant-TW"), Some("zh-TW"));
++        assert_eq!(cjk_locale_for_language("zh-TW"), Some("zh-TW"));
++        assert_eq!(cjk_locale_for_language("zh-Hant-HK"), Some("zh-HK"));
++        assert_eq!(cjk_locale_for_language("zh-MO"), Some("zh-HK"));
++        assert_eq!(cjk_locale_for_language("ja"), Some("ja-JP"));
++        assert_eq!(cjk_locale_for_language("ko-KR"), Some("ko-KR"));
++    }
++
+     #[test]
+     fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
+         let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
 index b28715e329040cff78bad8f03e398da0d3976041..b8c9eed4282ddc959846949b4e4fb1664950c8ac 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
