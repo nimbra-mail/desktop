@@ -4481,7 +4481,7 @@ impl Nimbra {
             };
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
-                frame: self.popup_frame(window.bounds()),
+                frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
                 size: (ready.width, ready.height),
             }
