@@ -1014,6 +1014,13 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // The keyboard it was given goes to the first plain line instead.
+                if self.editor_focus.is_focused(window)
+                    && let Some(line) = composer.lines.first()
+                {
+                    let line = line.read(cx).focus_handle(cx);
+                    self.apply_focus(&line, window, cx);
+                }
             }
             return;
         };

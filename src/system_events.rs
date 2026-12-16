@@ -1380,6 +1380,30 @@ mod window_tests {
     }
 
     #[test]
+    fn the_first_mailto_link_from_another_app_is_written_as_it_asks_and_sent() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let links = vec![
+            "https://example.com/page".to_string(),
+            "mailto:mira@example.com?subject=Lunch&body=See%20you%20at%20noon".to_string(),
+            "mailto:other@example.com".to_string(),
+        ];
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        event(&nimbra, cx, Event::OpenUrls(links));
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let lunch = (
+            "mira@example.com".to_string(),
+            "Lunch".to_string(),
+            "See you at noon".to_string(),
+        );
+        assert_eq!(sent(&fake), [lunch]);
+    }
+
+    #[test]
     fn a_web_link_from_another_app_opens_no_message() {
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
