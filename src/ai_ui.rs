@@ -411,37 +411,24 @@ impl Nimbra {
         let body = match &card.state {
             CardState::Asking => {
                 let settings = ai_settings::load();
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(dp(12.))
-                    .child(body_text(
-                        t!(
-                            "ai-card-notice",
-                            provider = settings_window::settings_ai::where_to(&settings)
-                        ),
-                        t.text2,
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(dp(8.))
-                            .child(
-                                button(t, ButtonKind::Primary, &t!("ai-card-continue"), None)
-                                    .id("ai-card-continue")
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.ai_card_continue(cx)),
-                                    ),
-                            )
-                            .child(
-                                button(t, ButtonKind::Ghost, &t!("ai-card-cancel"), None)
-                                    .id("ai-card-cancel")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.close_ai_card(cx);
-                                    })),
-                            ),
-                    )
+                consent(
+                    t,
+                    "ai-card",
+                    t!(
+                        "ai-card-notice",
+                        provider = settings_window::settings_ai::where_to(&settings)
+                    ),
+                    vec![
+                        button(t, ButtonKind::Primary, &t!("ai-card-continue"), None)
+                            .id("ai-card-continue")
+                            .on_click(cx.listener(|this, _, _, cx| this.ai_card_continue(cx))),
+                        button(t, ButtonKind::Ghost, &t!("ai-card-cancel"), None)
+                            .id("ai-card-cancel")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.close_ai_card(cx);
+                            })),
+                    ],
+                )
             }
             CardState::Running(_) if card.text.trim().is_empty() => {
                 div().child(body_text(t!("ai-card-thinking"), t.text3))
@@ -484,6 +471,119 @@ impl Nimbra {
             .into_any_element(),
         )
     }
+}
+
+/// The one-time notice before mail leaves this computer, in the reader's card and the
+/// composer's: a lock, where it goes, and `answers` (Continue, Cancel) under the words, on
+/// a panel set into the card. The answers sit side by side at their own size, and only
+/// where that doesn't fit, one above the other across the whole width. `key` names the
+/// card, for the room its answers had when last drawn.
+pub(super) fn consent(
+    t: &Theme,
+    key: &'static str,
+    text: SharedString,
+    answers: Vec<gpui::Stateful<Div>>,
+) -> Div {
+    let accent = crate::theme::primary().0;
+    let (room, needs) = ANSWERS_ROOM
+        .with(|rooms| rooms.borrow().get(key).copied())
+        .unwrap_or((f32::INFINITY, 0.));
+    let stacked = needs > room + 0.5;
+    // Notes a width (the room, or what the answers need side by side) and draws again when
+    // it changed.
+    let note = |room: bool| {
+        gpui::canvas(
+            move |bounds, window, _| {
+                let width = from_screen(bounds.size.width);
+                let changed = ANSWERS_ROOM.with(|rooms| {
+                    let mut rooms = rooms.borrow_mut();
+                    let entry = rooms.entry(key).or_insert((f32::INFINITY, 0.));
+                    let slot = if room { &mut entry.0 } else { &mut entry.1 };
+                    let changed = (*slot - width).abs() > 0.5;
+                    *slot = width;
+                    changed
+                });
+                if changed {
+                    window.refresh();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
+    };
+    let answers = if stacked {
+        div().w_full().flex().flex_col().gap(dp(8.)).children(
+            answers
+                .into_iter()
+                .map(|answer| answer.w_full().justify_center()),
+        )
+    } else {
+        // At their own width, measured for when the room gets smaller.
+        div()
+            .relative()
+            .flex()
+            .flex_none()
+            .gap(dp(8.))
+            .children(answers)
+            .child(note(false))
+    };
+    div()
+        .flex()
+        .gap(dp(12.))
+        .p(dp(14.))
+        .rounded(dp(10.))
+        .bg(t.surface)
+        .border_1()
+        .border_color(t.border)
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(32.))
+                .rounded(dp(8.))
+                .bg(c(accent, 0.14))
+                .child(icon("lock", 16., c(accent, 1.))),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w(dp(0.))
+                .gap(dp(12.))
+                // As tall as the badge on one line, so a short notice sits level with it.
+                .child(
+                    div()
+                        .min_h(dp(32.))
+                        .flex()
+                        .items_center()
+                        .text_size(dp(14.))
+                        .line_height(dp(22.))
+                        .text_color(t.text2)
+                        // Its own box, so the words wrap at the panel's width.
+                        .child(div().flex_1().min_w(dp(0.)).child(text)),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        // Side by side at their own width, not stretched to the room.
+                        .items_start()
+                        .child(answers)
+                        .child(note(true)),
+                ),
+        )
+}
+
+thread_local! {
+    /// Each notice's room for its answers, and the width they take side by side, as last
+    /// drawn (`consent`).
+    static ANSWERS_ROOM: std::cell::RefCell<HashMap<&'static str, (f32, f32)>> =
+        Default::default();
 }
 
 /// The answer as plain text: each line its own, more room between paragraphs.
