@@ -241,6 +241,10 @@ Leave out real addresses, subjects and message text. Redact screenshots.
   to see still has something to show: the failing test before and the passing one after.
 - **Keep it green and mergeable.** CI (format, clippy, tests, the title check) passes, and the branch rebases cleanly
   on `main`.
+- **When CI runs.** It runs by itself for collaborators and for everyone in
+  [`.github/VOUCHED.td`](.github/VOUCHED.td): people who have had a pull request merged. For anyone else it
+  waits until a maintainer adds the `run-ci` label; you don't need to push again. After your first merged pull
+  request, the maintainer adds you to the list.
 - **Update the docs** a user would read: [the guide](docs/guide.md) or [the keys](docs/keys.md) when behaviour or keys change, and the README only when the front page should say so.
 - We don't owe a review or a merge, and a good pull request can still wait. Sometimes your work lands in a different
   shape; you stay on it as a `Co-authored-by:` trailer.
