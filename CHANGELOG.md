@@ -31,6 +31,7 @@
 - **Emails scroll smoothly on Windows.** While a conversation scrolled, an email's body could run ahead of the window, and its edges were redrawn at every step. A picture of each email now scrolls in step with everything else, and at 125% or 150% scaling the email no longer changes size by a pixel as it moves.
 - **The list and conversations scroll smoothly.** Scrolling the list, a conversation or the sidebar drew the whole window again at every step; now only what scrolls is drawn, about half the work for each frame.
 - **Two quick clicks on a toolbar button no longer zoom the window.** Clicking Done, Reply, Delete or another button in a top bar twice quickly also zoomed or restored the window, as a double-click on the title bar does. Double-clicking an empty part of the bar still zooms it.
+- **Drafts show as they will be sent.** A draft with formatting now opens in its own formatting like any other email, so its signature keeps its colors, borders and the row of icons beside each other. Edit draft or O opens it in the editor; Reader view (V) shows it as before, where a click on the text opens it too.
 
 ## [0.1.66] - 2026-12-15
 

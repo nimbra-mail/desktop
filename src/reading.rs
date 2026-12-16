@@ -933,11 +933,11 @@ impl Nimbra {
     }
 
     /// Whether the open thread is read in its original formatting (its messages with HTML
-    /// as web views), shown or not.
+    /// as web views), shown or not. A draft too, so its signature shows as it will be sent:
+    /// Edit draft and O open it in the editor.
     pub(super) fn original_on(&self) -> bool {
         self.original
             && matches!(self.status, Status::Demo | Status::Ready)
-            && self.mailbox.base() != View::Drafts
             && self.mails.get(self.selected).is_some_and(Mail::has_html)
     }
 
@@ -2453,8 +2453,6 @@ impl Nimbra {
             .position(|i| *i == self.selected)
             .unwrap_or(0)
             + 1;
-        // Only switch panes when this thread really has HTML to show.
-        // Drafts always use the reader, so a click on the text can open the editor.
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
@@ -2469,7 +2467,7 @@ impl Nimbra {
         let column = widest.map_or(pane_w, |widest| pane_w.min(widest));
         // Until the message has been fetched we cannot know whether it has an original
         // (HTML) version, so show a loader, not the reader view that would flash by first.
-        let loading = self.original && !is_draft && !m.loaded;
+        let loading = self.original && !m.loaded;
 
         // The text blocks drawn this time, for selecting (`selection.rs`).
         self.reader_layouts.borrow_mut().clear();
@@ -2786,7 +2784,8 @@ impl Nimbra {
                                 }
                             }))
                         })
-                        // Clicking a draft's text opens it in the editor.
+                        // Clicking a draft's text opens it in the editor (in the reader: a
+                        // web view keeps its clicks).
                         .when(is_draft, |d| {
                             d.cursor_pointer().on_click(cx.listener(|this, _, _, cx| {
                                 this.open_draft(this.selected, false, cx)
