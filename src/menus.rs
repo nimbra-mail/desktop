@@ -2756,7 +2756,7 @@ impl Nimbra {
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),
                 Some(MoreAction::Block) => self.toggle_block(cx),
-                Some(MoreAction::AiSummarize) => self.ai_summarize(cx),
+                Some(MoreAction::AiSummarize) => self.ai_summarize(self.more_from, cx),
                 Some(MoreAction::AiTranslate) => self.ai_translate_menu_from_more(cx),
                 None => {}
             },
