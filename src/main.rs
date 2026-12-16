@@ -825,16 +825,21 @@ fn main() {
         crate::theme::set_custom(settings.custom_colors.clone());
         // The tray icon first: opened at login (`--background`) with Nimbra kept in the
         // tray, it starts there, checking for mail, with no window (`tray::start_away`).
+        // A Mac has no tray to keep it in but always hides the window: the Dock brings it
+        // back.
         tray::install();
-        let away = tray::launched_at_login() && tray::keeps(cx);
+        let away = tray::launched_at_login() && (cfg!(target_os = "macos") || tray::keeps(cx));
         if !(away && tray::start_away(cx)) {
             open_main_window(cx, None);
             if away {
-                // Windows: hidden at once, as the close button does.
+                // Windows and macOS: hidden at once, as the close button does.
                 if let Some(main) = MAIN_WINDOW.with(|main| main.get()) {
                     main.update(cx, |_, window, cx| tray::put_away(window, cx))
                         .ok();
                 }
+                // And out of the front, so the window that was there keeps the focus.
+                #[cfg(target_os = "macos")]
+                system::hide_app();
             }
         }
         // Quit with the main window. A menu pop-up closing must not end the app.

@@ -9,6 +9,7 @@
 - **A clearer notice before mail goes to a model.** The one-time question before a conversation or a draft is sent to your provider now sits in its own panel, and its buttons stack across the card when it is too narrow for them.
 
 ### Fixed
+- **Opened at login, Nimbra starts hidden on the Mac.** With Open at login on, Nimbra now starts with its window hidden and out of the way, checking for mail, instead of opening its window in front: click its Dock icon to bring the window back. Starting it with `--background` does the same.
 - **Typing in Translate to… on the Mac and Windows.** The language search opened from the ⋯ menu now takes what you type.
 - **Notices stay their size on a small Windows screen.** When Nimbra's window reached below the bottom of the screen, the Undo pill and other notices could grow to fill the whole window. They now keep their size and sit just above the taskbar.
 

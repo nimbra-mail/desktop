@@ -191,8 +191,13 @@ pub fn put_away(window: &mut Window, cx: &mut App) {
 /// The argument the login entries start Nimbra with (`system::set_open_at_login`).
 pub const AT_LOGIN: &str = "--background";
 
-/// Whether Nimbra was opened at login, by its own login entry.
+/// Whether Nimbra was opened at login, by its own login entry: with `AT_LOGIN`, or on the
+/// Mac as a login item (`system::opened_as_login_item`). Asked once, as the app starts.
 pub fn launched_at_login() -> bool {
+    #[cfg(target_os = "macos")]
+    if crate::system::opened_as_login_item() {
+        return true;
+    }
     std::env::args().skip(1).any(|arg| arg == AT_LOGIN)
 }
 
