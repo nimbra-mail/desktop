@@ -97,7 +97,7 @@ pub(super) fn launched_with<'a>(
 
 /// The same, with `before` run on the accounts' ids once they are saved and before the app
 /// opens: what an earlier run left besides them (where the window was, say).
-fn launched_after<'a>(
+pub(super) fn launched_after<'a>(
     app: &'a mut gpui::TestAppContext,
     servers: &[Arc<Fake>],
     before: impl FnOnce(&[String]),
@@ -449,7 +449,7 @@ fn a_message_sent_later_goes_at_the_first_check_once_it_is_due() {
 
 /// An inbox of three threads, newest first: t1 read, t2 unread, t3 read; and a label,
 /// Work.
-fn inbox() -> Arc<Fake> {
+pub(super) fn inbox() -> Arc<Fake> {
     let fake = Fake::new("me@example.com");
     fake.add(Fake::thread("t1", &["INBOX"], 3_000));
     fake.add(Fake::thread("t2", &["INBOX", "UNREAD"], 2_000));
@@ -681,7 +681,7 @@ fn choosing_the_other_account_in_the_sidebar_shows_its_mail_and_back() {
 }
 
 /// Where an earlier run left the window: All inboxes, with `account` shown.
-fn left_on_all_inboxes(account: &str) {
+pub(super) fn left_on_all_inboxes(account: &str) {
     let place = crate::place::Place::of(account, View::ALL_INBOXES, None).expect("a place");
     crate::place::save(place);
 }
