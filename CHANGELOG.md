@@ -9,6 +9,7 @@
 - **A clearer notice before mail goes to a model.** The one-time question before a conversation or a draft is sent to your provider now sits in its own panel, and its buttons stack across the card when it is too narrow for them.
 
 ### Fixed
+- **Opened at login, Nimbra starts hidden on the Mac.** With Open at login on, Nimbra now starts with its window hidden and out of the way, checking for mail, instead of opening its window in front: click its Dock icon to bring the window back. Starting it with `--background` does the same.
 - **Typing in Translate to… on the Mac and Windows.** The language search opened from the ⋯ menu now takes what you type.
 - **Notices stay their size on a small Windows screen.** When Nimbra's window reached below the bottom of the screen, the Undo pill and other notices could grow to fill the whole window. They now keep their size and sit just above the taskbar.
 
@@ -35,6 +36,7 @@
 - **All Inboxes is there when Nimbra opens again.** Quit on All Inboxes and Nimbra now reopens straight into it, instead of showing one account's inbox for up to five seconds first, when clicking anything meanwhile kept you there. An account whose mail is still loading joins the list as soon as it's ready, also while you're already in All Inboxes.
 - **Chinese shows in Chinese glyphs on Windows.** On a Windows set to English or another non-CJK language, Simplified Chinese in the mail list and elsewhere could be drawn with Japanese or Traditional Chinese character forms. Text with Chinese, Japanese or Korean is now drawn in that language's forms: Chinese characters with no kana or Hangul beside them follow the first Chinese, Japanese or Korean language in your Windows settings, or else Simplified Chinese.
 - **Typing with an input method no longer closes Nimbra.** Pressing Backspace after a Chinese, Japanese or Korean input method shortened the text it was composing could crash a text field; the cursor now stays inside the text. Thanks, [zwsn](https://github.com/zwsn).
+- **Clicking an empty field with an input method no longer closes Nimbra.** With a Chinese, Japanese or Korean input method on, clicking an empty text field, such as an account's sign-in fields or the API key after saving it, could crash Nimbra. Thanks, [zwsn](https://github.com/zwsn).
 - **Adding an account works from the keyboard.** Return and Space now choose a card and press the links, buttons and switches when adding an account, the arrow keys pick SSL/TLS or STARTTLS, and in Settings Tab goes through the page and on to the sidebar, as on every other page. A switch's knob also sits in its middle at every screen scale.
 - **New mail is noticed reliably in the background.** While Nimbra is hidden, after the computer wakes and when the network or VPN changes, mail checks carry on and push connections reconnect at once, for every account. Thanks, [zwsn](https://github.com/zwsn).
 - **Undoing a delete on Gmail added with an app password puts the conversation back in the inbox.** It was left in All Mail only.
