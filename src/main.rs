@@ -158,6 +158,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "up",
     "down",
     "sparkles",
+    "languages",
+    "wand-sparkles",
     "clip",
     "grip",
     "play",

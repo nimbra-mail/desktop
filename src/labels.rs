@@ -2305,6 +2305,8 @@ pub(super) struct PickLabel {
     /// Kept inside the inbox, at the top of its branch: the menu says so after its name,
     /// as the inbox is not a label to pick.
     pub(super) inbox: bool,
+    /// Another name the search finds it by (a language's English name); empty for labels.
+    pub(super) also: String,
 }
 
 /// An account's labels as a tree, as the sidebar has them: each parent just before the
@@ -2340,6 +2342,7 @@ pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
             above,
             parent: false,
             inbox: under_inbox.is_some() && depth == 0,
+            also: String::new(),
         });
     }
     tree
@@ -2352,16 +2355,28 @@ pub(super) fn pick_rows<'a>(
     open: &std::collections::HashSet<usize>,
     query: &str,
 ) -> Vec<&'a PickLabel> {
-    let query = query.trim().to_lowercase();
+    let query = search_fold(query);
     tree.iter()
         .filter(|l| {
             if query.is_empty() {
                 l.above.iter().all(|a| open.contains(a))
             } else {
-                l.whole.to_lowercase().contains(&query)
+                search_fold(&l.whole).contains(&query)
+                    || (!l.also.is_empty() && search_fold(&l.also).contains(&query))
             }
         })
         .collect()
+}
+
+/// `text` as the pickers' search compares it: trimmed, lowercase, without accents
+/// ("Français" is found by "francais").
+pub(super) fn search_fold(text: &str) -> String {
+    use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+    text.trim()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 /// `name` once `old` is `new`: itself or a label inside it, moved along; `None` for any

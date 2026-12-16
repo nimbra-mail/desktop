@@ -132,6 +132,11 @@ mod swiping;
 #[path = "desk.rs"]
 mod desk;
 
+// Writing help in the reader: the summary and translation card (`crate::ai`).
+#[path = "ai_compose.rs"]
+mod ai_compose;
+#[path = "ai_ui.rs"]
+mod ai_ui;
 #[path = "reading.rs"]
 pub(crate) mod reading;
 pub(crate) use reading::file_size;
@@ -202,6 +207,14 @@ actions!(
         AttachFiles,
         SendLaterMenu,
         ToggleOriginal,
+        /// A summary of the open conversation from the user's own model (`ai_ui`).
+        AiSummarize,
+        /// The newest message in the app's language (`ai_ui`).
+        AiTranslateMessage,
+        /// The newest message in a language picked from a list (`ai_ui`).
+        AiTranslateTo,
+        /// Writing help's menu in the composer (`ai_compose`).
+        AiCompose,
         /// Turns images in the reader off, or on again (`Settings::reader_images`).
         ToggleReaderImages,
         FocusSearch,
@@ -1224,6 +1237,16 @@ pub struct Nimbra {
     leaving: HashSet<String>,
     /// A question waiting for a yes (delete forever, delete a label).
     confirm: Option<Ask>,
+    /// The writing help's card for the open conversation (`ai_ui`).
+    ai_card: Option<ai_ui::AiCard>,
+    /// What the items of writing help's open menu do, as it showed them (`ai_compose`).
+    ai_choices: Vec<ai_compose::AiChoice>,
+    /// The window writing help's menu last opened in, for its next page.
+    ai_menu_window: Option<gpui::AnyWindowHandle>,
+    /// The sparkles button placed the menu (`menu_at`); ⌘J places it over the message.
+    ai_menu_from_button: bool,
+    /// What was typed in the list of languages' search, for its "Translate to" row.
+    ai_typed: String,
     /// What the label sheet is for.
     label_sheet: LabelSheet,
     /// The New label sheet's name field, while it is open.
@@ -1909,6 +1932,11 @@ impl Nimbra {
             left_label: HashMap::new(),
             leaving: HashSet::new(),
             confirm: None,
+            ai_card: None,
+            ai_choices: Vec::new(),
+            ai_menu_window: None,
+            ai_menu_from_button: false,
+            ai_typed: String::new(),
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
             label_parent: None,
@@ -4122,6 +4150,8 @@ impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
         crate::frames::begin();
+        // A reader card left behind by another thread or a new message stops its request.
+        self.ai_card_follow();
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
@@ -4623,6 +4653,15 @@ impl Nimbra {
                     this.find_related(this.selected, finder::Related::Subject, cx)
                 }
             }))
+            .on_action(cx.listener(|this, _: &AiSummarize, _, cx| this.ai_summarize(cx)))
+            .on_action(
+                cx.listener(|this, _: &AiTranslateMessage, _, cx| this.ai_translate_message(cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &AiTranslateTo, window, cx| {
+                    this.ai_translate_menu(window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
                     this.close_palette(cx);
@@ -4722,6 +4761,7 @@ impl Nimbra {
                     this.close_finder(cx);
                 } else if this.confirm.take().is_some() {
                     cx.notify();
+                } else if this.compose.is_none() && this.close_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
                 } else if this.account_sheet_over_main() {
@@ -4741,6 +4781,8 @@ impl Nimbra {
                     && composer.suggest.take().is_some()
                 {
                     cx.notify();
+                } else if this.review_discard(cx) {
+                    // Writing help's card goes before the message does.
                 } else if this.compose.is_some() {
                     this.request_close_compose(cx);
                 } else if this.no_split() && !this.list_open && !this.palette {

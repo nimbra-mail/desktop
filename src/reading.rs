@@ -2124,77 +2124,58 @@ impl Nimbra {
                 .child(div().flex_1().child(text.to_string()))
                 .child(mono(due.to_string(), t.amber))
         };
-        // GPUI has no gradient strokes, so the border is a 1px gradient frame around the card.
-        div()
-            .p(dp(1.))
-            .rounded(dp(14.))
-            .bg(gradient(
-                100.,
-                c(crate::theme::primary().0, 0.75),
-                c(0xffb86b, 0.3),
-            ))
-            .shadow(vec![shadow(
-                c(crate::theme::primary().0, 0.16),
-                12.,
-                40.,
-                -12.,
-            )])
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(dp(12.))
-                    .px(dp(20.))
-                    .pt(dp(16.))
-                    .pb(dp(18.))
-                    .rounded(dp(13.))
-                    .bg(t.raised)
-                    .child(
+        brief_frame(
+            t,
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(12.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .child(icon("sparkles", 16., t.mint))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t!("reading-brief")),
+                        )
+                        .child(
+                            meta(
+                                match m.thread.as_deref().map(str::parse::<u64>) {
+                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                    Some(Err(_)) => t!(
+                                        "reading-brief-from",
+                                        n = m.thread.as_deref().unwrap_or_default()
+                                    ),
+                                    None => t!("reading-brief-from", n = 1),
+                                },
+                                t.text3,
+                            )
+                            .flex_1(),
+                        )
+                        .child(kbd(t, "⌘"))
+                        .child(kbd(t, "J")),
+                )
+                .child(
+                    div()
+                        .text_size(dp(15.))
+                        .line_height(dp(26.))
+                        .text_color(t.text2)
+                        .child(m.brief.clone()),
+                )
+                .when(m.rich, |d| {
+                    d.child(
                         div()
                             .flex()
-                            .items_center()
+                            .flex_col()
                             .gap(dp(8.))
-                            .child(icon("sparkles", 16., t.mint))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(t!("reading-brief")),
-                            )
-                            .child(
-                                meta(
-                                    match m.thread.as_deref().map(str::parse::<u64>) {
-                                        Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                        Some(Err(_)) => t!(
-                                            "reading-brief-from",
-                                            n = m.thread.as_deref().unwrap_or_default()
-                                        ),
-                                        None => t!("reading-brief-from", n = 1),
-                                    },
-                                    t.text3,
-                                )
-                                .flex_1(),
-                            )
-                            .child(kbd(t, "⌘"))
-                            .child(kbd(t, "J")),
+                            .child(todo("Confirm pricing tiers on slide 14", "Fri"))
+                            .child(todo("Sign off on the press embargo date", "Fri")),
                     )
-                    .child(
-                        div()
-                            .text_size(dp(15.))
-                            .line_height(dp(26.))
-                            .text_color(t.text2)
-                            .child(m.brief.clone()),
-                    )
-                    .when(m.rich, |d| {
-                        d.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(dp(8.))
-                                .child(todo("Confirm pricing tiers on slide 14", "Fri"))
-                                .child(todo("Sign off on the press embargo date", "Fri")),
-                        )
-                    }),
-            )
+                }),
+        )
     }
 
     /// A message folded to one line, as in a thread: avatar, sender, the start of its text,
@@ -2540,9 +2521,15 @@ impl Nimbra {
                     .child(mono(m.time.clone(), t.text3))
                     .into_any_element(),
             );
-            if !m.brief.is_empty() {
+            // The writing help's card takes the Brief's place while it shows.
+            if !self.ai_card_shows(m) && !m.brief.is_empty() {
                 under.push(self.brief(t, m).into_any_element());
             }
+        }
+        // The writing help's card, in either view: an email in its own formatting has it
+        // over its first message as the reader has it under the subject.
+        if let Some(card) = self.ai_card_view(t, m, cx) {
+            under.push(card);
         }
         // In its own formatting, with remote images held back: the button that loads them
         // for this conversation (the next one starts held back again), and the ones that
@@ -5531,6 +5518,29 @@ pub(super) type FoldLead = std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>;
 /// Open earlier messages' heights as last laid out, by thread and place.
 pub(super) type FoldHeights =
     std::cell::RefCell<HashMap<(ThreadKey, usize), std::rc::Rc<std::cell::Cell<f32>>>>;
+
+/// The Brief's card: a 1px gradient frame (GPUI has no gradient strokes) round the raised
+/// card that holds `inner`. The writing help's card has it too (`ai_ui`).
+pub(super) fn brief_frame(t: &Theme, inner: Div) -> Div {
+    div()
+        .p(dp(1.))
+        .rounded(dp(14.))
+        .bg(gradient(
+            100.,
+            c(crate::theme::primary().0, 0.75),
+            c(0xffb86b, 0.3),
+        ))
+        .shadow(vec![shadow(
+            c(crate::theme::primary().0, 0.16),
+            12.,
+            40.,
+            -12.,
+        )])
+        .child(
+            // The same room on every side.
+            div().p(dp(20.)).rounded(dp(13.)).bg(t.raised).child(inner),
+        )
+}
 
 /// A conversation where it is drawn (`Nimbra::conversation`): the main window's reading
 /// pane, or a window of its own.

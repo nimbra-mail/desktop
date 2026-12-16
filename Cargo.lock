@@ -4411,6 +4411,7 @@ dependencies = [
  "sys-locale",
  "tokio",
  "unic-langid",
+ "unicode-normalization",
  "unicode-segmentation",
  "ureq",
  "url",
