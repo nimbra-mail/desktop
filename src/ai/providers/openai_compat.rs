@@ -20,18 +20,83 @@ pub struct OpenAiCompat {
     pub key: Option<Key>,
 }
 
+/// Extra token headroom for models whose `max_completion_tokens` budget covers both
+/// hidden reasoning tokens and the visible answer.
+const REASONING_HEADROOM: u32 = 2048;
+
 impl OpenAiCompat {
     fn body(&self, request: &Request) -> Value {
-        json!({
+        let mut body = json!({
             "model": self.model,
             "stream": true,
-            "max_tokens": request.max_tokens,
             "messages": [
                 { "role": "system", "content": request.system },
                 { "role": "user", "content": request.user },
             ],
-        })
+        });
+        if self.uses_completion_tokens() {
+            let limit = if is_openai_reasoning_family(&self.model) {
+                request.max_tokens.saturating_add(REASONING_HEADROOM)
+            } else {
+                request.max_tokens
+            };
+            body["max_completion_tokens"] = json!(limit);
+        } else {
+            body["max_tokens"] = json!(request.max_tokens);
+        }
+        body
     }
+
+    /// OpenAI accepts `max_completion_tokens` for every chat model and rejects legacy
+    /// `max_tokens` on GPT-5 and o-series models. Remote gateways forwarding those models
+    /// need the same field, while local runtimes still expect `max_tokens`.
+    fn uses_completion_tokens(&self) -> bool {
+        if http::is_local(&self.base) {
+            return false;
+        }
+        is_openai_host(&self.base) || is_openai_reasoning_family(&self.model)
+    }
+}
+
+fn is_openai_host(url: &Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        h.trim_end_matches('.')
+            .eq_ignore_ascii_case("api.openai.com")
+    })
+}
+
+/// Whether `model` is an OpenAI GPT-5+ or o-series model (with or without a gateway
+/// prefix like `openai/` or fine-tune prefix `ft:`).
+fn is_openai_reasoning_family(model: &str) -> bool {
+    let name = model
+        .trim()
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let name = name.strip_prefix("ft:").unwrap_or(&name);
+    if let Some(rest) = name.strip_prefix("gpt-") {
+        return version_at_least(rest, 5);
+    }
+    if let Some(rest) = name.strip_prefix('o') {
+        return version_at_least(rest, 1);
+    }
+    false
+}
+
+fn version_at_least(rest: &str, min_major: u32) -> bool {
+    let digit_len = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digit_len == 0 {
+        return false;
+    }
+    let Ok(major) = rest[..digit_len].parse::<u32>() else {
+        return false;
+    };
+    let boundary = matches!(
+        rest.as_bytes().get(digit_len),
+        None | Some(b'-' | b'.' | b'_' | b':')
+    );
+    major >= min_major && boundary
 }
 
 impl Model for OpenAiCompat {
@@ -185,5 +250,101 @@ mod tests {
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["messages"][1]["content"], "u");
         assert_eq!(body["stream"], true);
+        assert_eq!(body["max_tokens"], 100);
+        assert!(body.get("max_completion_tokens").is_none());
+    }
+
+    #[test]
+    fn openai_uses_max_completion_tokens() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 400,
+        };
+        let nano = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "gpt-5.4-nano".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = nano.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+
+        let o4 = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "o4-mini".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = o4.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+
+        let gpt4o = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "gpt-4o-mini".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = gpt4o.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400);
+    }
+
+    #[test]
+    fn remote_gateways_use_max_completion_tokens_only_for_openai_reasoning_models() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 400,
+        };
+        for model in [
+            "openai/gpt-5.4-nano",
+            "gpt-5-mini",
+            "gpt-5-chat-latest",
+            "openai/o3-mini",
+            "o1",
+            "ft:gpt-5-nano:org::1",
+        ] {
+            let m = OpenAiCompat {
+                base: http::endpoint("https://openrouter.ai/api/v1").unwrap(),
+                model: model.into(),
+                key: Some(Key::new("k")),
+            };
+            let body = m.body(&req);
+            assert!(body.get("max_tokens").is_none(), "{model}");
+            assert_eq!(
+                body["max_completion_tokens"],
+                400 + REASONING_HEADROOM,
+                "{model}"
+            );
+        }
+
+        for model in [
+            "anthropic/claude-haiku-4.5",
+            "openai/gpt-4o-mini",
+            "gpt-4.1-nano",
+            "deepseek/deepseek-chat",
+            "orca-2",
+            "gpt-5b",
+            "o0-test",
+        ] {
+            let m = OpenAiCompat {
+                base: http::endpoint("https://openrouter.ai/api/v1").unwrap(),
+                model: model.into(),
+                key: Some(Key::new("k")),
+            };
+            let body = m.body(&req);
+            assert_eq!(body["max_tokens"], 400, "{model}");
+            assert!(body.get("max_completion_tokens").is_none(), "{model}");
+        }
+
+        // Local runtimes stay on `max_tokens` regardless of model name.
+        let local = OpenAiCompat {
+            base: http::endpoint("http://127.0.0.1:1234/v1").unwrap(),
+            model: "gpt-5".into(),
+            key: None,
+        };
+        let body = local.body(&req);
+        assert_eq!(body["max_tokens"], 400);
+        assert!(body.get("max_completion_tokens").is_none());
     }
 }
