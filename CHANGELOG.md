@@ -11,6 +11,7 @@
 - **Conversations off: the first download after updating shows its progress, and goes faster.** With Group messages into conversations turned off, Nimbra lists every message once in the background after the update. Settings said "Filling in" with a number that never moved and the sidebar sat at 100% the whole time. Settings now says how many messages are listed so far, and on IMAP accounts that step takes about a tenth of the passes it did. While it runs, the window is no longer redrawn every two seconds when nothing has changed.
 - **Gmail with an app password lists messages at full speed.** With conversations off, listing messages used the slow pace meant only for downloading whole messages (one step a minute), so it could take hours. Downloads keep the slow pace that keeps Gmail's daily limit in reach.
 - **Background downloads no longer stay paused.** A download that was paused while a page loaded now resumes even if nothing told it to, and the log says when a download stays paused or a step runs long, and why.
+- **Folder counts under All inboxes.** With All inboxes chosen, folders showed no unread count, though they did with their account chosen. A folder there now shows the unread mail in every account's folder by that name. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.68] - 2026-12-16
 
