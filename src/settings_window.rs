@@ -3337,6 +3337,7 @@ impl SettingsWindow {
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
+        let conversations = n.settings.conversations;
         let (theme, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
             n.settings.theme_colors,
@@ -3626,6 +3627,19 @@ impl SettingsWindow {
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
             )
         });
+        // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
+        let conversations_row = row(
+            t,
+            &t!("settings-conversations"),
+            &t!("settings-conversations-detail"),
+            switch(t, conversations)
+                .id("conversations")
+                .stop(self.stops.get("conversations", cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_conversations(!conversations, cx));
+                })),
+        );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
@@ -3659,7 +3673,14 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-inbox-type")), vec![inbox_tiles]),
             group(t, Some(&t!("settings-reading-pane")), vec![pane_tiles]),
             group(t, Some(&t!("settings-density")), vec![density_tiles]),
-            group(t, None, lines_row.into_iter().chain([order_row]).collect()),
+            group(
+                t,
+                None,
+                lines_row
+                    .into_iter()
+                    .chain([order_row, conversations_row])
+                    .collect(),
+            ),
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])

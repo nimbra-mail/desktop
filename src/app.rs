@@ -518,9 +518,29 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
 
-/// The store record a mailbox is saved under.
-fn record(view: View) -> String {
-    nimbra_core::listing::record(view, None)
+/// The store record a mailbox is saved under: listing messages one by one (`messages`,
+/// conversations off in Settings), its own, beside its conversations'.
+fn record(view: View, messages: bool) -> String {
+    record_of(view, None, messages)
+}
+
+/// `record`, of a label too (by its id).
+pub(crate) fn record_of(view: View, label_id: Option<&str>, messages: bool) -> String {
+    let record = nimbra_core::listing::record(view, label_id);
+    if messages {
+        format!("messages-{record}")
+    } else {
+        record
+    }
+}
+
+/// Whether `view` can list messages one by one: Snoozed, Reminders and Scheduled are lists
+/// of conversations whatever Settings say.
+pub(crate) fn can_list_messages(view: View) -> bool {
+    !matches!(
+        view.base(),
+        View::Snoozed | View::Reminders | View::Scheduled
+    )
 }
 
 /// A thread, wherever it is in a list: its key and its account.
@@ -2529,8 +2549,10 @@ impl Nimbra {
         }
         if this.config.is_some() || (!this.is_demo() && this.own_servers()) {
             this.status = Status::Loading;
-            this.inbox_saved_empty =
-                crate::store::Store::saved_empty(&this.account_id, &record(View::Inbox));
+            this.inbox_saved_empty = crate::store::Store::saved_empty(
+                &this.account_id,
+                &record(View::Inbox, this.messages_in(View::Inbox)),
+            );
             if this.opening_to_zero() && !crate::system::reduces_motion() {
                 this.arrival = Some(Arrival::START);
             }
@@ -2703,7 +2725,13 @@ impl Nimbra {
             View::Label(index) => self.labels.get(index).map(|label| label.id.as_str()),
             _ => None,
         };
-        nimbra_core::listing::record(view, label_id)
+        record_of(view, label_id, self.messages_in(view))
+    }
+
+    /// Whether `view` lists each message on its own (Settings › Appearance, conversations
+    /// off), rather than conversations.
+    pub(super) fn messages_in(&self, view: View) -> bool {
+        !self.settings.conversations && can_list_messages(view)
     }
 
     /// The yes-or-no sheet for permanent actions.

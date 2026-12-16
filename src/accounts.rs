@@ -535,6 +535,7 @@ impl Nimbra {
             return;
         };
         let window = super::kept::window_of(&self.settings, &account);
+        let inbox_record = super::record(View::Inbox, self.messages_in(View::Inbox));
         cx.spawn(async move |this, cx| {
             let key = account.clone();
             let opened = cx
@@ -547,7 +548,7 @@ impl Nimbra {
                         .is_some_and(|outbox| !outbox.changes.is_empty());
                     let snoozed: Vec<Snooze> =
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
-                    let inbox_empty = crate::store::Store::saved_empty(&key, &record(View::Inbox));
+                    let inbox_empty = crate::store::Store::saved_empty(&key, &inbox_record);
                     let db = Self::open_db(&store, window);
                     let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
                     anyhow::Ok((store, waiting, snoozed, inbox_empty, db, tally))
@@ -759,7 +760,10 @@ impl Nimbra {
         // would take it back to that mailbox (its Drafts, say) once its store opens.
         self.restore_place = None;
         let left = self.account_id.clone();
-        self.inbox_saved_empty = crate::store::Store::saved_empty(&id, &record(View::Inbox));
+        self.inbox_saved_empty = crate::store::Store::saved_empty(
+            &id,
+            &record(View::Inbox, self.messages_in(View::Inbox)),
+        );
         self.account_id = id.clone();
         self.settings.active = id;
         self.save_settings(cx);
