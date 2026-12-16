@@ -34,6 +34,9 @@ on:
     tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+    # Nothing it builds or tests reads them. No check is required to merge, so a skipped run
+    # holds nothing up.
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -59,6 +62,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
+    env:
+      # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
+      # a quicker build from scratch. The release build is not affected.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     defaults:
       run:
         working-directory: desktop
@@ -107,10 +114,13 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      # Saved from main only: a pull request's copy served that pull request alone, and
+      # crowded main's out of the cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
           key: ${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --check
       # WPE WebKit's libraries for the linker and the tests only: on the whole job's path,

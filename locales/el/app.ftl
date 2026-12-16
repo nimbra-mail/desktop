@@ -216,6 +216,13 @@ app-kept-filling = { $n ->
         [one] Συμπλήρωση: { $count } συζήτηση μέχρι στιγμής
        *[other] Συμπλήρωση: { $count } συζητήσεις μέχρι στιγμής
     }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Καταγραφή μηνυμάτων: { $count } μήνυμα μέχρι στιγμής
+       *[other] Καταγραφή μηνυμάτων: { $count } μηνύματα μέχρι στιγμής
+    }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->

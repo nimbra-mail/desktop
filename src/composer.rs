@@ -6258,6 +6258,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn no_subject_and_gmails_no_subject_are_the_same_subject() {
+        assert!(same_subject("", "(no subject)"));
+        assert!(same_subject("  (No Subject) ", ""));
+        assert!(same_subject(" Lunch ", "Lunch"));
+        assert!(!same_subject("Lunch", "lunch"));
+        assert!(!same_subject("Lunch", ""));
+    }
+
+    #[test]
     fn an_attachment_is_noticed_only_when_written_of() {
         let found = |text: &str| mentions_attachment(text);
         assert_eq!(found("See attached for the plan."), Some("attached".into()));
