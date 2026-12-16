@@ -34,6 +34,9 @@ on:
     tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+    # Nothing it builds or tests reads them. No check is required to merge, so a skipped run
+    # holds nothing up.
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
