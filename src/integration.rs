@@ -67,6 +67,14 @@ pub enum NoteAction {
     Trash,
 }
 
+impl NoteAction {
+    /// Whether answering a notification this way brings Nimbra forward: only a click on the
+    /// notification itself does. Its buttons act in the background.
+    pub fn brings_forward(self) -> bool {
+        self == NoteAction::Open
+    }
+}
+
 struct Channel {
     sender: mpsc::UnboundedSender<Event>,
     receiver: Mutex<Option<mpsc::UnboundedReceiver<Event>>>,

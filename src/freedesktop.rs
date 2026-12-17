@@ -587,6 +587,11 @@ pub mod notifications {
             return;
         };
         let action = crate::notify::action_of(action);
+        // A button acts in the background: the token the server sent for it must not let
+        // something else bring the window forward in the meantime.
+        if !action.brings_forward() {
+            crate::activation::take();
+        }
         post(Event::Notification {
             account: about.0,
             thread: about.1,

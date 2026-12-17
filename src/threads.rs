@@ -1230,16 +1230,30 @@ impl Nimbra {
             return;
         }
         if inbox_like(self.mailbox.base()) {
-            let open = index == self.selected;
-            self.take_out_row(index, mail::Change::Archive);
-            self.sync(index, mail::Change::Archive, true, cx);
-            if open {
-                self.load_selected(cx);
-            }
+            self.remove_quietly(index, mail::Change::Archive, cx);
         } else {
             self.recount(index, mail::Change::Archive);
             self.mails[index].labels.retain(|l| l != "INBOX");
             self.sync(index, mail::Change::Archive, false, cx);
+            cx.notify();
+        }
+    }
+
+    /// Takes one thread off the list and sends the change, without the Undo pill (⌘Z still
+    /// takes it back): for what was done outside the window, which the pill would bring
+    /// forward (a notice is the main window's child window on a Mac, and a pop-up of its own
+    /// on Windows). The reader moves on if it showed this thread.
+    pub(super) fn remove_quietly(
+        &mut self,
+        index: usize,
+        change: mail::Change,
+        cx: &mut Context<Self>,
+    ) {
+        let open = index == self.selected;
+        self.take_out_row(index, change);
+        self.sync(index, change, true, cx);
+        if open {
+            self.load_selected(cx);
         }
         cx.notify();
     }
