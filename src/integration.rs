@@ -36,7 +36,7 @@ pub enum Event {
     Online,
     /// Reduce Motion, Reduce Transparency or Increase Contrast changed.
     DisplayOptions,
-    /// The Mac switched between light and dark.
+    /// The system switched between light and dark.
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
     BadgeSetting,

@@ -65,6 +65,22 @@ pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     }
 }
 
+/// Whether the system shows dark, whatever Nimbra forces. GPUI reads it from NSApp on the
+/// Mac, Windows' UI settings and Linux's settings portal; but NSApp takes the appearance
+/// Nimbra forces (`set_app_appearance`), so while it does, the Mac's own comes from its
+/// defaults.
+pub(super) fn system_is_dark(cx: &App) -> bool {
+    let forced = APPLIED.with(|applied| applied.get()).flatten().is_some();
+    if cfg!(target_os = "macos") && forced {
+        crate::integration::mac_is_dark()
+    } else {
+        matches!(
+            cx.window_appearance(),
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+        )
+    }
+}
+
 thread_local! {
     /// What `NSApp.appearance` was last set to (None: following the Mac).
     static APPLIED: std::cell::Cell<Option<Option<bool>>> = const { std::cell::Cell::new(None) };
@@ -1083,18 +1099,7 @@ impl Nimbra {
         if APPLIED.with(|applied| applied.replace(Some(forced))) != Some(forced) {
             crate::integration::set_app_appearance(forced);
         }
-        // GPUI reads the Mac's appearance from NSApp, and Linux's from the desktop's
-        // settings portal; on Windows it is not dependable, and System keeps the theme the
-        // app started with.
-        let mac_dark = if cfg!(any(target_os = "macos", target_os = "linux")) {
-            matches!(
-                cx.window_appearance(),
-                gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
-            )
-        } else {
-            self.dark
-        };
-        self.dark = forced.unwrap_or(mac_dark);
+        self.dark = forced.unwrap_or_else(|| system_is_dark(cx));
         crate::theme::set_dark(self.dark);
         crate::integration::set_menu_check(
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
