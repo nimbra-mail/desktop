@@ -337,11 +337,19 @@ impl SnoozeMenu {
         let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         let keys = self.ring.then_some(self.stop);
+        let old = window.window_handle().window_id();
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
                 owner.snooze_keys = keys;
-                owner.open_snooze_window(origin, display, Mode::Calendar(month, hours), purpose, cx)
+                owner.reopen_snooze_window(
+                    old,
+                    origin,
+                    display,
+                    Mode::Calendar(month, hours),
+                    purpose,
+                    cx,
+                )
             })
             .ok();
     }
@@ -429,11 +437,12 @@ impl SnoozeMenu {
         let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         let keys = self.ring.then_some(Stop::Grid);
+        let old = window.window_handle().window_id();
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
                 owner.snooze_keys = keys;
-                owner.open_snooze_window(origin, display, Mode::List, purpose, cx)
+                owner.reopen_snooze_window(old, origin, display, Mode::List, purpose, cx)
             })
             .ok();
     }
@@ -1312,6 +1321,37 @@ impl Nimbra {
         if at > chrono::Utc::now().timestamp_millis() {
             self.schedule_send(at, cx);
         }
+    }
+
+    /// The menu again, in `mode`, once its window `old` has closed. On Wayland a menu holds
+    /// the pointer's grab until its window is gone, and it fades out first: one that grabs
+    /// meanwhile is closed by the desktop with it (Pick a date's calendar flashed and went).
+    fn reopen_snooze_window(
+        &mut self,
+        old: gpui::WindowId,
+        origin: gpui::Point<gpui::Pixels>,
+        display: Option<gpui::DisplayId>,
+        mode: Mode,
+        purpose: Purpose,
+        cx: &mut Context<Self>,
+    ) {
+        // Already going: not faded and removed again (`close_snooze_window`).
+        self.snooze_window = None;
+        let this = cx.weak_entity();
+        self.snooze_reopen = Some(cx.on_window_closed(move |cx, closed| {
+            if closed != old {
+                return;
+            }
+            // After the window's own teardown, which ends its grab.
+            let this = this.clone();
+            cx.defer(move |cx| {
+                this.update(cx, |this, cx| {
+                    this.snooze_reopen = None;
+                    this.open_snooze_window(origin, display, mode, purpose, cx)
+                })
+                .ok();
+            });
+        }));
     }
 
     /// The menu's window, its top-left corner (margin included) at `origin` on screen.

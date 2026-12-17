@@ -7,9 +7,11 @@
 
 ### Changed
 - **No more Calendar, Contacts and Notes folders in Outlook accounts.** Microsoft's mail server also lists its calendars, contacts, notes, tasks, Outbox, Sync Issues and Conversation History as folders, which held no mail you could read. They no longer show in the sidebar or in Move to, in your own mailbox or in shared ones.
+- **A tidier signature toolbar.** Writing help's sparkles now come first, then its Undo, and Refresh images is a single icon next to Delete instead of a word among the buttons.
 - **Shared mailboxes' folders sit under their mailbox.** In the sidebar's Shared section, each shared mailbox's Inbox, Drafts, Sent and other folders are now set in a step under its name, so it is clear which mailbox each belongs to.
 
 ### Fixed
+- **Pick a date in Snooze opens its calendar on Linux.** On Wayland, choosing Pick a date in the Snooze menu (and in Send later and Change time) flashed the calendar for a moment and closed it, so a snooze could only use the quick times. The calendar now stays open, and so do its months, its hours and the way back to the quick times.
 - **A refused Outlook sign-in says why.** When Microsoft's mail server turns down an Outlook or Microsoft 365 sign-in, the message now includes what the server answered, so it is clear whether the account or its access is the problem.
 - **Changes in one account no longer wait on another's.** With more than one account, a slow server in one held back the changes you made in the others (Done, labels, moves), so mail marked done could come back to the inbox for a while before it went out. Each account's changes now go out on their own. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Long emails stay sharp while you scroll on a Retina screen.** Since 0.1.69 short emails stayed sharp as a conversation scrolled, but longer or wider ones, such as newsletters and bank statements, still turned soft until it stopped. On the Mac an email now scrolls itself instead of a picture standing in for it, so every email stays sharp. Thanks, [huwan](https://github.com/huwan).
