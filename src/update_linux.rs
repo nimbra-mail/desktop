@@ -9,13 +9,17 @@
 //!
 //! The tarball's Nimbra (installed by its install.sh into ~/.local, or run where it was
 //! unpacked) updates itself, as Nimbra does on Windows. It reads its own feed, the Linux
-//! release's `latest-linux-<machine>.json`: the newest version, its tarball for this machine,
+//! release's `latest-tarball-<machine>.json`: the newest version, its tarball for this machine,
 //! the tarball's SHA-256, and Nimbra's Ed25519 signature of that machine, version and
 //! checksum (made in `.github/workflows/linux.yml`, checked with the key in `update.rs`). A
 //! tarball that fails either check is never kept. A checked one's binary and its WPE WebKit
 //! (`lib/nimbra`, which the binary's RUNPATH names) are unpacked into ~/.cache/nimbra/update,
 //! and once Nimbra quits both take the old ones' place together (`SWAP_TARBALL`): a step
 //! that fails puts the old pair back, so a binary never runs with another version's WPE.
+//!
+//! Releases no longer publish `latest-linux-<machine>.json`, the feed 0.1.65 and older read:
+//! their updater unpacks only the binary, which since 0.1.66 can't start without its WPE
+//! WebKit. Finding no feed, they keep the version they have.
 //!
 //! The AppImage updates itself the same way, from `latest-appimage-<machine>.json`: the new
 //! AppImage, checked as the tarball is (its signed text names it an AppImage, so neither can
@@ -143,7 +147,7 @@ pub(super) fn by_the_system(install: &Path) -> bool {
 pub(super) fn feed(build: &str, install: &Path) -> String {
     match install_of(install) {
         Some(Install::Tarball) => format!(
-            "{TARBALL_FEEDS}latest-linux-{}.json",
+            "{TARBALL_FEEDS}latest-tarball-{}.json",
             std::env::consts::ARCH
         ),
         Some(Install::AppImage) => format!(
@@ -876,6 +880,21 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("nimbra-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         assert_eq!(install_of(&folder.join("nimbra")), Some(Install::Tarball));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// 0.1.65 and older read `latest-linux-<machine>.json` and unpack only the binary, which
+    /// can't start without its WPE WebKit: the tarball's feed is one they never read, and
+    /// the one releases publish.
+    #[test]
+    fn the_tarball_reads_a_feed_old_updaters_never_do() {
+        let folder = scratch("feed");
+        let feed = feed("https://nimbra.me/latest.json", &folder.join("nimbra"));
+        let name = format!("latest-tarball-{}.json", std::env::consts::ARCH);
+        assert_eq!(feed, format!("{TARBALL_FEEDS}{name}"));
+        let workflow = include_str!("../.github/workflows/linux.yml");
+        assert!(workflow.contains("feed latest-tarball .tar.gz"));
+        assert!(!workflow.contains("latest-linux-x86_64.json"));
         let _ = std::fs::remove_dir_all(&folder);
     }
 

@@ -18,7 +18,7 @@ name: Linux
 # nimbra.me/apt), the DNF repository's (scripts/rpm-repo.sh, nimbra.me/rpm) and the pacman
 # repository (scripts/arch-repo.sh, nimbra.me/arch). The .deb and the .rpm add their source,
 # so the system's updates bring new versions; on Arch, people add it once. Last, the
-# tarball's and the AppImage's signed update feeds (latest-linux-<machine>.json,
+# tarball's and the AppImage's signed update feeds (latest-tarball-<machine>.json,
 # latest-appimage-<machine>.json): both update themselves. The packages' signing key
 # (NIMBRA_APT_SIGNING_KEY) and the update key (NIMBRA_WINDOWS_UPDATE_KEY) are secrets of the
 # `linux-release` environment only, which only v* tags can use and which waits for the
@@ -476,10 +476,12 @@ jobs:
           gh release upload "$TAG" arch/nimbra-bin-* -R "$GITHUB_REPOSITORY" --clobber
           gh release upload "$TAG" arch/arch-* -R "$GITHUB_REPOSITORY" --clobber
       # Last of all: the tarball's and the AppImage's update feeds for each machine
-      # (latest-linux-<machine>.json, latest-appimage-<machine>.json), so they only see a
+      # (latest-tarball-<machine>.json, latest-appimage-<machine>.json), so they only see a
       # version once all of it is up. Signed with the Windows update key, over texts of
       # their own (signed_text and appimage_signed_text in src/update_linux.rs): one can't
-      # pass for the other, nor for Windows'.
+      # pass for the other, nor for Windows'. Never latest-linux-<machine>.json again: the
+      # tarballs of 0.1.65 and older read it and would unpack only the new binary, which
+      # can't start without its WPE WebKit (#657).
       - name: Sign and attach the tarball's and the AppImage's update feeds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -513,10 +515,10 @@ jobs:
               cat "$file-$machine.json"
             done
           }
-          feed latest-linux .tar.gz ''
+          feed latest-tarball .tar.gz ''
           feed latest-appimage .AppImage 'kind=appimage\n'
           rm -f "$key"
           umask 022
-          gh release upload "$TAG" latest-linux-x86_64.json latest-linux-aarch64.json \
+          gh release upload "$TAG" latest-tarball-x86_64.json latest-tarball-aarch64.json \
             latest-appimage-x86_64.json latest-appimage-aarch64.json \
             -R "$GITHUB_REPOSITORY" --clobber
