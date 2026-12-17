@@ -4006,6 +4006,8 @@ impl Nimbra {
     /// Checks for mail. With the sample data, everything that was cleared arrives again.
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
         self.reload_gen += 1;
+        // An invitation that could not be read is read again, the next time it is shown.
+        self.invites.retain(|_, events| events.is_some());
         if !self.is_demo() {
             self.counted = None;
             self.relisted.clear();

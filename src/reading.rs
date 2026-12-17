@@ -1485,8 +1485,9 @@ impl Nimbra {
                     Ok(path) if what == Fetch::Open => cx.open_with_system(&path),
                     Ok(path) => {
                         // The Mac shows a saved file in Finder, as Mail does; elsewhere the
-                        // folder button shows it, and Save only says it is done.
-                        if what == Fetch::Show || cfg!(target_os = "macos") {
+                        // folder button shows it, and Save only says it is done. (GPUI's
+                        // test platform has no Finder to show it in.)
+                        if what == Fetch::Show || cfg!(all(target_os = "macos", not(test))) {
                             cx.reveal_path(&path);
                         }
                         this.attachment_files.insert(key.clone(), path);
@@ -1574,7 +1575,9 @@ impl Nimbra {
             } else {
                 crate::editor::text_to_html(&mail.body)
             });
-        } else if let Some(line) = composer.lines.first() {
+        }
+        // In the plain field too, as a draft's is: the editor may turn out not to start.
+        if let Some(line) = composer.lines.first() {
             line.update(cx, |input, cx| {
                 input.set(mail.body.replace('\n', " "), usize::MAX, cx)
             });
@@ -4766,7 +4769,7 @@ impl Nimbra {
 
     /// Reads a calendar invitation's events (`event_cards`), through the account of the
     /// conversation it is in; the sample mail's is made here.
-    fn read_invite(
+    pub(super) fn read_invite(
         &mut self,
         att: mail::Attachment,
         account: Option<String>,
@@ -6154,6 +6157,24 @@ fn no_content_line(t: &Theme) -> Div {
 mod tests {
     use super::*;
 
+    #[test]
+    fn an_unsubscribe_message_keeps_the_lists_text_when_the_editor_cannot_start() {
+        use crate::app::app_tests::signed_in;
+        let mut app = gpui::TestAppContext::single();
+        let fake = nimbra_core::testing::Fake::new("me@example.com");
+        let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        let link = "mailto:leave@list.example?subject=unsubscribe&body=Remove%20me";
+        nimbra.update(cx, |nimbra, cx| nimbra.unsubscribe(link, None, None, cx));
+        cx.run_until_parked();
+        let typed = nimbra.update(cx, |nimbra, cx| {
+            let composer = nimbra.compose.as_ref().expect("a message to the list");
+            (composer.rich, composer.typed(cx))
+        });
+        assert_eq!(typed, (false, "Remove me".to_string()));
+    }
+
     fn from(address: &str, authenticity: mail::Authenticity) -> Header {
         Header {
             from: mail::Person {
@@ -6709,5 +6730,142 @@ mod tests {
         remove_previews(there);
         assert!(!older.exists() && !earlier_version.exists());
         assert!(since.exists());
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::signed_in;
+    use nimbra_core::testing::Fake;
+
+    /// The attachment `menu.txt` of message `t1` (the fake server gives `file` for any).
+    fn menu() -> mail::Attachment {
+        mail::Attachment {
+            message_id: "t1".into(),
+            attachment_id: "a1".into(),
+            name: "menu.txt".into(),
+            mime: "text/plain".into(),
+            size: 4,
+        }
+    }
+
+    /// Settings › General's folder for attachments, an empty one in the tests' own folder:
+    /// never the user's Downloads.
+    fn saving_in(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        ask: bool,
+    ) -> std::path::PathBuf {
+        let dir = crate::folders::sandbox().join("saved");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the folder to save in");
+        nimbra.update(cx, |n, _| {
+            n.save_to = crate::saving::SaveTo {
+                folder: Some(dir.clone()),
+                ask,
+            }
+        });
+        dir
+    }
+
+    /// Each file in `dir`, by name, with what is in it.
+    fn files_in(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .expect("the folder")
+            .map(|entry| {
+                let path = entry.expect("an entry").path();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                (name, std::fs::read(&path).expect("the file"))
+            })
+            .collect();
+        files.sort();
+        files
+    }
+
+    /// What a click on the attachment's Save button does.
+    fn save(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+        nimbra.update(cx, |n, cx| {
+            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+        });
+        cx.run_until_parked();
+    }
+
+    fn one_thread() -> std::sync::Arc<Fake> {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("t1", &["INBOX"], 1_000));
+        fake
+    }
+
+    fn named(name: &str, bytes: &[u8]) -> (String, Vec<u8>) {
+        (name.to_string(), bytes.to_vec())
+    }
+
+    #[test]
+    fn a_saved_attachment_never_writes_over_a_file_already_there() {
+        let fake = one_thread();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        let dir = saving_in(&nimbra, cx, false);
+        std::fs::write(dir.join("menu.txt"), b"mine").expect("the user's own file");
+        save(&nimbra, cx);
+        save(&nimbra, cx);
+        assert_eq!(
+            files_in(&dir),
+            [
+                named("menu 2.txt", b"file"),
+                named("menu 3.txt", b"file"),
+                named("menu.txt", b"mine"),
+            ]
+        );
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        assert_eq!(notice, None);
+    }
+
+    #[test]
+    fn saved_where_the_save_dialog_says_it_replaces_what_the_user_agreed_to() {
+        let fake = one_thread();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        let dir = saving_in(&nimbra, cx, true);
+        // The dialog asked about replacing it, and the user said yes.
+        std::fs::write(dir.join("lunch.txt"), b"an older menu").expect("a file");
+        nimbra.update(cx, |n, cx| {
+            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+        });
+        cx.run_until_parked();
+        assert!(cx.did_prompt_for_new_path(), "the Save dialog first");
+        cx.simulate_new_path_selection(|_| Some(dir.join("lunch.txt")));
+        cx.run_until_parked();
+        assert_eq!(files_in(&dir), [named("lunch.txt", b"file")]);
+    }
+
+    #[test]
+    fn a_save_dialog_closed_saves_nothing() {
+        let fake = one_thread();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let dir = saving_in(&nimbra, cx, true);
+        nimbra.update(cx, |n, cx| {
+            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+        });
+        cx.run_until_parked();
+        cx.simulate_new_path_selection(|_| None);
+        cx.run_until_parked();
+        assert!(files_in(&dir).is_empty());
+    }
+
+    #[test]
+    fn offline_nothing_is_saved_and_it_says_why() {
+        let fake = one_thread();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let dir = saving_in(&nimbra, cx, false);
+        fake.offline
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        save(&nimbra, cx);
+        assert!(files_in(&dir).is_empty());
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        assert!(notice.is_some(), "it says the download failed");
     }
 }

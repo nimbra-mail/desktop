@@ -214,6 +214,103 @@ pub fn models(base: &Url, key: Option<&Key>) -> Result<Vec<Listed>, AiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::loopback::{Answer, Loopback};
+
+    fn on(server: &Loopback, key: Option<&str>) -> OpenAiCompat {
+        OpenAiCompat {
+            base: http::endpoint(&server.base).unwrap(),
+            model: "small".into(),
+            key: key.map(Key::new),
+        }
+    }
+
+    fn ask(model: &OpenAiCompat) -> (Vec<String>, Result<(), AiError>) {
+        let request = Request {
+            system: "Be brief.".into(),
+            user: "Make this nicer: hi".into(),
+            max_tokens: 64,
+        };
+        let mut parts = Vec::new();
+        let ended = model.run(&request, &Cancel::new(), &mut |text| {
+            parts.push(text.into())
+        });
+        (parts, ended)
+    }
+
+    #[test]
+    fn an_answer_streams_in_parts_from_what_was_asked() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hello".into(), " there.".into()]));
+        let (parts, ended) = ask(&on(&server, Some("sk-test")));
+        assert_eq!(
+            (parts, ended),
+            (vec!["Hello".into(), " there.".into()], Ok(()))
+        );
+        let asked = server.asked();
+        assert_eq!(asked.len(), 1);
+        let (request, body) = (&asked[0], &asked[0].body);
+        assert_eq!(
+            (request.method.as_str(), request.path.as_str()),
+            ("POST", "/v1/chat/completions")
+        );
+        assert_eq!(request.header("authorization"), Some("Bearer sk-test"));
+        assert_eq!(request.header("accept"), Some("text/event-stream"));
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["model"], "small");
+        assert_eq!(body["messages"][0]["content"], "Be brief.");
+        assert_eq!(body["messages"][1]["content"], "Make this nicer: hi");
+    }
+
+    #[test]
+    fn without_a_key_no_authorization_is_sent() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["ok".into()]));
+        ask(&on(&server, None)).1.unwrap();
+        assert_eq!(server.asked()[0].header("authorization"), None);
+    }
+
+    #[test]
+    fn a_refusal_an_error_or_a_cut_answer_is_an_error() {
+        let refused = Loopback::start(|_| Answer::Status(401));
+        assert_eq!(ask(&on(&refused, None)).1, Err(AiError::Unauthorized));
+        let error = r#"data: {"error":{"message":"no such model"}}"#;
+        let failing = Loopback::start(move |_| Answer::Lines(vec![error.into()]));
+        assert_eq!(ask(&on(&failing, None)).1, Err(AiError::Provider));
+        let part = r#"data: {"choices":[{"delta":{"content":"Hel"}}]}"#;
+        let cut = Loopback::start(move |_| Answer::Lines(vec![part.into()]));
+        assert_eq!(
+            ask(&on(&cut, None)),
+            (vec!["Hel".into()], Err(AiError::BadAnswer))
+        );
+    }
+
+    #[test]
+    fn an_answer_ending_with_a_finish_reason_and_no_done_is_whole() {
+        let stop = r#"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
+        let server = Loopback::start(move |_| Answer::Lines(vec![stop.into()]));
+        assert_eq!(ask(&on(&server, None)).1, Ok(()));
+    }
+
+    #[test]
+    fn the_models_are_listed_once_each_in_order_with_their_price() {
+        let list = r#"{"data":[
+            {"id":"zeta"},
+            {"id":"alpha","pricing":{"prompt":"0.001","completion":"0.002"}},
+            {"id":"zeta"},
+            {"name":"no id"}
+        ]}"#;
+        let server = Loopback::start(move |_| Answer::Json(list.into()));
+        let base = http::endpoint(&server.base).unwrap();
+        let listed = models(&base, Some(&Key::new("sk-test"))).unwrap();
+        let ids: Vec<_> = listed.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, ["alpha", "zeta"]);
+        assert!((listed[0].price.unwrap() - 0.003).abs() < 1e-9);
+        assert_eq!(listed[1].price, None);
+        let asked = &server.asked()[0];
+        assert_eq!(
+            (asked.method.as_str(), asked.path.as_str()),
+            ("GET", "/v1/models")
+        );
+        assert_eq!(asked.header("authorization"), Some("Bearer sk-test"));
+    }
 
     #[test]
     fn reads_deltas() {

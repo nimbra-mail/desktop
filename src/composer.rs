@@ -1014,6 +1014,13 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // The keyboard it was given goes to the first plain line instead.
+                if self.editor_focus.is_focused(window)
+                    && let Some(line) = composer.lines.first()
+                {
+                    let line = line.read(cx).focus_handle(cx);
+                    self.apply_focus(&line, window, cx);
+                }
             }
             return;
         };
@@ -6251,6 +6258,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn no_subject_and_gmails_no_subject_are_the_same_subject() {
+        assert!(same_subject("", "(no subject)"));
+        assert!(same_subject("  (No Subject) ", ""));
+        assert!(same_subject(" Lunch ", "Lunch"));
+        assert!(!same_subject("Lunch", "lunch"));
+        assert!(!same_subject("Lunch", ""));
+    }
+
+    #[test]
     fn an_attachment_is_noticed_only_when_written_of() {
         let found = |text: &str| mentions_attachment(text);
         assert_eq!(found("See attached for the plan."), Some("attached".into()));
@@ -6651,5 +6667,252 @@ mod tests {
         take_over(&mut kept, &mut files, vec![read("a")]);
         take_over(&mut kept, &mut files, vec![read("a")]);
         assert_eq!(files.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::{sent, signed_in, undo_time, wait, write_new};
+    use nimbra_core::mail::Provider as _;
+    use nimbra_core::testing::Fake;
+
+    /// ââ« on a Mac, Ctrl+Backspace elsewhere: Don't save, in the composer's question.
+    const DONT_SAVE: &str = if cfg!(target_os = "macos") {
+        "cmd-backspace"
+    } else {
+        "ctrl-backspace"
+    };
+
+    fn asking(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+        nimbra.read_with(cx, |n, _| n.compose_ask)
+    }
+
+    fn open(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+        nimbra.read_with(cx, |n, _| n.compose.is_some())
+    }
+
+    /// (to, subject, text) of each draft on the server.
+    fn drafts(fake: &Fake) -> Vec<(String, String, String)> {
+        fake.drafts
+            .lock()
+            .unwrap()
+            .values()
+            .map(|d| (d.to.clone(), d.subject.clone(), d.body.clone()))
+            .collect()
+    }
+
+    fn lunch() -> Vec<(String, String, String)> {
+        vec![(
+            "mira@example.com".to_string(),
+            "Lunch".to_string(),
+            "See you at noon".to_string(),
+        )]
+    }
+
+    #[test]
+    fn an_empty_composer_closes_on_escape_and_keeps_nothing() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        cx.simulate_keystrokes("c");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert!(!asking(&nimbra, cx));
+        wait(cx, Duration::from_secs(10));
+        assert!(drafts(&fake).is_empty());
+    }
+
+    #[test]
+    fn escape_asks_about_what_was_written_and_return_keeps_it_as_a_draft() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "asked first, not closed");
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(drafts(&fake), lunch());
+        assert!(sent(&fake).is_empty());
+    }
+
+    #[test]
+    fn escape_twice_goes_back_to_writing_with_the_text_kept() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        // Not taken as an answer when it comes at once (macOS's cancel after a click), by
+        // the system's clock.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(asking(&nimbra, cx), "an Esc at once is not an answer");
+        std::thread::sleep(Duration::from_millis(450));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        assert!(!asking(&nimbra, cx));
+        let subject = nimbra.read_with(cx, |n, cx| {
+            n.compose
+                .as_ref()
+                .map(|c| c.subject.read(cx).text().to_string())
+        });
+        assert_eq!(subject.as_deref(), Some("Lunch"));
+    }
+
+    #[test]
+    fn dont_save_throws_away_the_draft_saved_as_it_was_written() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        // Saved as it is written.
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(drafts(&fake), lunch());
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes(DONT_SAVE);
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        // Once it can no longer be undone.
+        wait(cx, Duration::from_secs(30));
+        assert!(drafts(&fake).is_empty());
+        assert!(sent(&fake).is_empty());
+    }
+
+    #[test]
+    fn a_draft_saved_on_another_device_opens_with_what_it_had() {
+        let fake = Fake::new("me@example.com");
+        let saved = fake
+            .save_draft(
+                None,
+                &mail::Outgoing {
+                    to: "mira@example.com".into(),
+                    subject: "Lunch".into(),
+                    body: "See you at noon".into(),
+                    ..Default::default()
+                },
+            )
+            .expect("a draft");
+        let mut row = Fake::thread(&saved.thread_id, &["DRAFT"], 1_000);
+        row.subject = "Lunch".into();
+        fake.add(row);
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| n.open_draft(0, false, cx));
+        cx.run_until_parked();
+        let fields = nimbra.read_with(cx, |n, cx| {
+            n.compose.as_ref().map(|c| {
+                let out = c.outgoing(cx);
+                (out.to, out.subject, out.body, c.draft_id.clone())
+            })
+        });
+        assert_eq!(
+            fields,
+            Some((
+                "mira@example.com".to_string(),
+                "Lunch".to_string(),
+                "See you at noon".to_string(),
+                Some(saved.id.clone())
+            ))
+        );
+    }
+
+    /// A file of `bytes` in the tests' own folder.
+    fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+        let dir = crate::folders::sandbox().join("files");
+        std::fs::create_dir_all(&dir).expect("the files' folder");
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).expect("a file");
+        path
+    }
+
+    /// Paths dropped on the composer (its `on_drop`).
+    fn drop_on(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        paths: Vec<std::path::PathBuf>,
+    ) {
+        nimbra.update(cx, |n, cx| n.attach_files(paths, cx));
+        cx.run_until_parked();
+    }
+
+    fn error(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().and_then(|c| c.error.clone()))
+    }
+
+    #[test]
+    fn files_dropped_on_the_composer_go_with_the_message() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "The menu is attached");
+        drop_on(&nimbra, cx, vec![file("menu.txt", b"soup")]);
+        assert_eq!(error(&nimbra, cx), None);
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let files: Vec<(String, Vec<u8>)> = fake
+            .sent
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|m| m.files.iter().map(|f| (f.name.clone(), f.bytes.clone())))
+            .collect();
+        assert_eq!(files, [("menu.txt".to_string(), b"soup".to_vec())]);
+    }
+
+    #[test]
+    fn a_folder_or_more_than_the_limit_is_not_attached_and_says_why() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        let attached = |cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |n, _| n.compose.as_ref().map_or(0, |c| c.files.len()))
+        };
+        let folder = crate::folders::sandbox().join("a folder");
+        std::fs::create_dir_all(&folder).expect("a folder");
+        drop_on(&nimbra, cx, vec![folder]);
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-no-folders")));
+        assert_eq!(attached(cx), 0);
+        // Only its size is read, so it takes no room on the disk.
+        let big = file("big.bin", b"");
+        std::fs::File::options()
+            .write(true)
+            .open(&big)
+            .and_then(|f| f.set_len(mail::ATTACHMENT_LIMIT + 1))
+            .expect("a big file");
+        drop_on(&nimbra, cx, vec![file("menu.txt", b"soup"), big]);
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-too-large")));
+        assert_eq!(attached(cx), 0, "none of them, not just the big one");
+    }
+
+    #[test]
+    fn a_message_to_something_not_an_address_is_not_sent() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira at example", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("cmd-enter");
+        wait(cx, Duration::from_secs(30));
+        assert!(sent(&fake).is_empty());
+        assert!(open(&nimbra, cx), "left open to put right");
+        assert_eq!(
+            error(&nimbra, cx).as_deref(),
+            Some("“mira at example” is not a valid email address.")
+        );
     }
 }

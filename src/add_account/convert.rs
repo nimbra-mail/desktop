@@ -182,12 +182,7 @@ impl Interrupted {
     /// window's place is.
     fn write(&self) -> std::io::Result<()> {
         let path = Self::path().ok_or_else(|| std::io::Error::other("no data folder"))?;
-        let partial = path.with_extension("json.partial");
-        path.parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| serde_json::to_vec(self).map_err(std::io::Error::other))
-            .and_then(|json| std::fs::write(&partial, json))
-            .and_then(|()| std::fs::rename(&partial, &path))
+        crate::folders::write_whole(&path, &serde_json::to_vec(self)?)
     }
 
     /// Deletes the record, when it is still this switch's: a later switch may have

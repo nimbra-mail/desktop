@@ -98,6 +98,7 @@ pub(super) enum Menu {
     Copy,
     /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
     /// Select all (`email_menu`).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Email,
     /// Writing help: the composer's menu, the tones, or the languages (`ai_compose.rs`).
     Ai(super::ai_compose::AiPage),
