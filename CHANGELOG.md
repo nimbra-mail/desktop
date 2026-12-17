@@ -27,6 +27,7 @@
 - **Open at login works with the AppImage.** Turned on from an AppImage, Open at login pointed at the folder the AppImage unpacks itself into while it runs, which is gone after a restart, so Nimbra never opened at login. It now points at the AppImage file, and an entry made before is fixed the next time Nimbra opens, following the AppImage to wherever you last opened it from.
 - **Animated emails no longer use up memory on Linux.** An email that kept moving, such as one with an animated GIF, held on to every picture of it drawn while the window was hidden, minimized or on another workspace, until Nimbra could take all of the computer's memory and be closed by the system. It now keeps only the newest picture of the email.
 - **Microsoft 365 accounts whose organization turned off SMTP can send.** Sending failed for these accounts, as Nimbra sent only over SMTP. The message now says why, with Sign in again: sign in once more, allow Nimbra to send through Microsoft, and send again. Organizations that allow only apps their admin approved need their admin to approve sending too. Mail from every other account goes as before.
+- **Mail opens on Mailflare's JMAP servers.** Mailflare names a message's file with a `~` in it, which Nimbra refused, so every message failed to open with "unexpected blob id", and drafts and sent mail weren't saved. They now open and save.
 
 ## [0.1.68] - 2026-12-16
 
