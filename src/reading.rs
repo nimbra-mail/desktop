@@ -4471,14 +4471,23 @@ impl Nimbra {
                 .child(d.to_string())
         };
         let copy = if copied {
+            // A secondary button (`ButtonKind::Secondary`'s frame), with the check: 1 less
+            // padding for its border, so it is as tall as Copy code was.
+            let (selected, strong) = (t.selected, t.border_strong);
             div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .gap(dp(6.))
-                .px(dp(14.))
-                .py(dp(6.))
-                .text_color(t.mint)
+                .px(dp(13.))
+                .py(dp(5.))
+                .rounded(dp(9.))
+                .cursor_pointer()
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border_strong)
+                .hover(move |s| s.bg(selected).border_color(strong))
+                .text_color(t.text)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(icon("done", 14., t.mint))
                 .child(t!("reading-copied"))

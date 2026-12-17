@@ -372,24 +372,36 @@ impl Nimbra {
     }
 }
 
-/// How wide this window's toolbar is with Done's, Snooze's and Reply's words: the room left
-/// for the traffic lights and its padding, the three words (`worded_action`), Reply all,
-/// Forward and the five icons on the right, and (for a thread with its own formatting) the line and
-/// the Reader view / Show original button, with the 2pt gaps between them. A narrower
-/// window drops the words, so nothing reaches its edge.
-fn worded_toolbar(original: bool, cx: &App) -> f32 {
+/// How wide this window's toolbar is: the room left for the traffic lights and its
+/// padding, Done, Snooze and Reply (`worded`: with their words, `worded_action`, else
+/// icons), Reply all, Forward and the five icons on the right, and (`view`, for a thread
+/// with its own formatting) the line and Reader view / Show original (`Some(true)`: the
+/// button with its words, else an eye), with the 2pt gaps between them. A narrower window
+/// drops the words, so nothing reaches its edge.
+fn toolbar_width(worded: bool, view: Option<bool>, cx: &App) -> f32 {
+    let action = |label: &str| {
+        if worded {
+            super::reading::worded_action(label, cx)
+        } else {
+            30.
+        }
+    };
     let mut width = 84.
         + 14.
-        + super::reading::worded_action(&t!("reading-done"), cx)
-        + super::reading::worded_action(&t!("reading-snooze"), cx)
-        + super::reading::worded_action(&t!("reading-reply"), cx)
+        + action(&t!("reading-done"))
+        + action(&t!("reading-snooze"))
+        + action(&t!("reading-reply"))
         + 2. * 30.
         + 5. * 30.
         + 10. * 2.;
-    if original {
-        let view = super::reading::button_width(&t!("reading-reader-view"), cx).max(
-            super::reading::button_width(&t!("reading-show-original"), cx),
-        );
+    if let Some(worded_view) = view {
+        let view = if worded_view {
+            super::reading::button_width(&t!("reading-reader-view"), cx).max(
+                super::reading::button_width(&t!("reading-show-original"), cx),
+            )
+        } else {
+            30.
+        };
         width += 1. + 2. * 6. + view + 2. * 2.;
     }
     width
@@ -519,7 +531,10 @@ impl Render for MessageWindow {
         let width = from_screen(window.viewport_size().width);
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
-        let worded = width >= worded_toolbar(m.has_html(), cx);
+        let view = m.has_html().then_some(true);
+        let worded = width >= toolbar_width(true, view, cx);
+        // Narrower still, Reader view / Show original is an eye too.
+        let view_worded = worded || width >= toolbar_width(false, view, cx);
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
         let tool = |name: &'static str, label: SharedString, id: usize| {
@@ -685,24 +700,25 @@ impl Render for MessageWindow {
                 d.child(div().w(dp(1.)).h(dp(16.)).mx(dp(6.)).bg(t.border_strong))
             })
             .when(m.has_html(), |d| {
-                d.child(
-                    button(
-                        &t,
-                        ButtonKind::Ghost,
-                        &if self.original {
-                            t!("reading-reader-view")
-                        } else {
-                            t!("reading-show-original")
-                        },
-                        None,
-                    )
-                    .id("message-window-view")
-                    .press_soft()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.original = !this.original;
-                        cx.notify();
-                    })),
-                )
+                let label = if self.original {
+                    t!("reading-reader-view")
+                } else {
+                    t!("reading-show-original")
+                };
+                let view = if view_worded {
+                    button(&t, ButtonKind::Ghost, &label, None)
+                        .id("message-window-view")
+                        .press_soft()
+                } else {
+                    icon_button(&t, "eye")
+                        .id("message-window-view")
+                        .press(&t)
+                        .tooltip(tip(t.dark, label, ""))
+                };
+                d.child(view.on_click(cx.listener(|this, _, _, cx| {
+                    this.original = !this.original;
+                    cx.notify();
+                })))
             });
 
         let body: AnyElement = if !m.loaded && m.body.is_empty() {
