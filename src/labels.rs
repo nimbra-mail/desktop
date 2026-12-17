@@ -488,6 +488,22 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Whether the sidebar's label at `index` is one of the server's own folders, which it
+    /// refuses to rename or delete (`Label::fixed`, NetEase's Ads or Subscriptions): the
+    /// open account's label (`own`), or under All inboxes, any account's by that name.
+    pub(super) fn label_row_fixed(&self, own: bool, index: usize) -> bool {
+        if own {
+            return self.labels.get(index).is_some_and(|l| l.fixed);
+        }
+        self.every_labels.get(index).is_some_and(|named| {
+            named.ids.iter().any(|(account, id)| {
+                self.labels_of(account)
+                    .iter()
+                    .any(|l| &l.id == id && l.fixed)
+            })
+        })
+    }
+
     /// Whether `account`'s labels are folders holding their mail (a server of its own that
     /// is not Gmail's): deleting one deletes the mail in it.
     pub(super) fn folders_hold_mail(&self, account: &str) -> bool {

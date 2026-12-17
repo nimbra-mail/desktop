@@ -593,3 +593,22 @@ fn each_shared_folder_clicked_lists_its_own_mail() {
         assert_eq!(open(&nimbra, cx, "L9"), Vec::<String>::new());
     }
 }
+
+#[test]
+fn a_folder_the_server_keeps_offers_no_rename_or_delete() {
+    let fake = server_with("me@163.example", "w1");
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("L9", "Work"),
+        mail::Label {
+            fixed: true,
+            ..mail::Label::new("L8", "订阅邮件")
+        },
+    ]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.read_with(cx, |n, _| {
+        let at = |id: &str| n.labels.iter().position(|l| l.id == id).unwrap();
+        assert!(n.label_row_fixed(true, at("L8")));
+        assert!(!n.label_row_fixed(true, at("L9")));
+    });
+}

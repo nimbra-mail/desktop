@@ -1015,8 +1015,8 @@ impl Nimbra {
             .id(("mailbox", view_key(view)))
             .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
             // Right-click: rename or delete the label; under All inboxes, delete it
-            // from the accounts picked.
-            .when(role.is_none(), |d| {
+            // from the accounts picked. Not one the server keeps (`Label::fixed`).
+            .when(role.is_none() && !self.label_row_fixed(own, index), |d| {
                 d.on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
