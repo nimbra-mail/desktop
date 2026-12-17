@@ -103,7 +103,7 @@ write_patch() {
   git -C "$scratch" add -A
   {
     sed '/^diff --git /,$d' "$patch"
-    git -C "$scratch" diff --cached --binary --full-index
+    git -C "$scratch" -c diff.mnemonicPrefix=false -c diff.noprefix=false diff --cached --binary --full-index
   } >"$patch.new"
   mv "$patch.new" "$patch"
   patch_sum >"$tree/$stamp"
