@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Shared mailboxes' folders sit under their mailbox.** In the sidebar's Shared section, each shared mailbox's Inbox, Drafts, Sent and other folders are now set in a step under its name, so it is clear which mailbox each belongs to.
+
 ### Fixed
 - **Changes in one account no longer wait on another's.** With more than one account, a slow server in one held back the changes you made in the others (Done, labels, moves), so mail marked done could come back to the inbox for a while before it went out. Each account's changes now go out on their own. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Long emails stay sharp while you scroll on a Retina screen.** Since 0.1.69 short emails stayed sharp as a conversation scrolled, but longer or wider ones, such as newsletters and bank statements, still turned soft until it stopped. On the Mac an email now scrolls itself instead of a picture standing in for it, so every email stays sharp. Thanks, [huwan](https://github.com/huwan).
