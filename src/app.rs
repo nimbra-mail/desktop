@@ -1418,6 +1418,8 @@ pub struct Nimbra {
     text_size_anchors: text_size::Anchors,
     /// The Snooze menu, while it is open (`snooze_menu.rs`).
     snooze_window: Option<gpui::WindowHandle<SnoozeMenu>>,
+    /// Waits for the menu's old window to close before it opens anew (`reopen_snooze_window`).
+    snooze_reopen: Option<gpui::Subscription>,
     /// Where the reader's Snooze button's menu drops from (its bottom-left), as last drawn.
     snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
     /// The open Snooze menu's "Only if nobody replies" switch (off in each new menu, kept
@@ -2115,6 +2117,7 @@ impl Nimbra {
             text_size_dismissed: None,
             text_size_anchors: Default::default(),
             snooze_window: None,
+            snooze_reopen: None,
             snooze_anchor: Default::default(),
             snooze_alert: false,
             snooze_time: (9, 0),
