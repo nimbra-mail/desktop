@@ -582,6 +582,14 @@ settings-account-token-detail = Hyn me një token API nga Fastmail. Krijoni një
 settings-account-password-detail = Hyn me fjalëkalimin e saj ose një çelës API.
 settings-account-sign-in-microsoft = Hyn me Microsoft, në shfletuesin tuaj.
 settings-account-sign-in-google = Hyn me Google, në shfletuesin tuaj.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Kuti postare të përbashkëta
+settings-account-shared-detail = Kutitë postare ku keni Qasje të Plotë në Microsoft 365, si support@. Shfaqen te Të përbashkëtat në shiritin anësor.
+settings-account-shared-add = Shto
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Po kontrollohet…
+settings-account-shared-remove = Hiq kutinë postare të përbashkët
 # The group title above the account's mail on this device.
 settings-account-storage = Hapësira
 settings-account-storage-here = Në këtë { -device }

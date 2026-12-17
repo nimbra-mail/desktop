@@ -579,6 +579,14 @@ settings-account-token-detail = Loggar in med en API-token från Fastmail. Skapa
 settings-account-password-detail = Loggar in med sitt lösenord eller en API-nyckel.
 settings-account-sign-in-microsoft = Loggar in med Microsoft i din webbläsare.
 settings-account-sign-in-google = Loggar in med Google i din webbläsare.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Gemensamma brevlådor
+settings-account-shared-detail = Brevlådor som du har fullständig åtkomst till i Microsoft 365, som support@. De visas under Gemensamma i sidofältet.
+settings-account-shared-add = Lägg till
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Kontrollerar…
+settings-account-shared-remove = Ta bort gemensam brevlåda
 # The group title above the account's mail on this device.
 settings-account-storage = Lagring
 settings-account-storage-here = På din { -device }

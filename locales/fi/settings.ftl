@@ -579,6 +579,14 @@ settings-account-token-detail = Kirjautuu Fastmailin API-tunnuksella. Luo uusi, 
 settings-account-password-detail = Kirjautuu salasanallaan tai API-avaimella.
 settings-account-sign-in-microsoft = Kirjautuu Microsoftilla selaimessasi.
 settings-account-sign-in-google = Kirjautuu Googlella selaimessasi.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Yhteiset postilaatikot
+settings-account-shared-detail = Postilaatikot, joihin sinulla on täydet käyttöoikeudet Microsoft 365:ssä, kuten support@. Ne näkyvät sivupalkissa kohdassa Yhteiset.
+settings-account-shared-add = Lisää
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Tarkistetaan…
+settings-account-shared-remove = Poista yhteinen postilaatikko
 # The group title above the account's mail on this device.
 settings-account-storage = Tallennustila
 settings-account-storage-here = Tässä { -device }

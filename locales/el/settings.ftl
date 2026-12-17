@@ -579,6 +579,14 @@ settings-account-token-detail = Συνδέεται με διακριτικό API
 settings-account-password-detail = Συνδέεται με τον κωδικό του ή ένα κλειδί API.
 settings-account-sign-in-microsoft = Συνδέεται με τη Microsoft, στο πρόγραμμα περιήγησης.
 settings-account-sign-in-google = Συνδέεται με τη Google, στο πρόγραμμα περιήγησης.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Κοινόχρηστα γραμματοκιβώτια
+settings-account-shared-detail = Γραμματοκιβώτια στα οποία έχετε πλήρη πρόσβαση στο Microsoft 365, όπως το support@. Εμφανίζονται στα Κοινόχρηστα στην πλαϊνή στήλη.
+settings-account-shared-add = Προσθήκη
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Έλεγχος…
+settings-account-shared-remove = Αφαίρεση κοινόχρηστου γραμματοκιβωτίου
 # The group title above the account's mail on this device.
 settings-account-storage = Αποθηκευτικός χώρος
 settings-account-storage-here = Σε αυτόν τον { -device }

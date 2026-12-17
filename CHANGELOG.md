@@ -2,10 +2,15 @@
 
 ## [Unreleased]
 
+### New
+- **Microsoft 365 shared mailboxes.** In Settings › Accounts, a Microsoft account can add shared mailboxes you have Full Access to, such as support@ or billing@. Nimbra checks with Microsoft that it can open each one before adding it. Each shows under Shared in the sidebar with its Inbox, Sent and other folders, and its mail stays out of your own Inbox, All inboxes and notifications.
+
 ### Changed
+- **No more Calendar, Contacts and Notes folders in Outlook accounts.** Microsoft's mail server also lists its calendars, contacts, notes, tasks, Outbox, Sync Issues and Conversation History as folders, which held no mail you could read. They no longer show in the sidebar or in Move to, in your own mailbox or in shared ones.
 - **Shared mailboxes' folders sit under their mailbox.** In the sidebar's Shared section, each shared mailbox's Inbox, Drafts, Sent and other folders are now set in a step under its name, so it is clear which mailbox each belongs to.
 
 ### Fixed
+- **A refused Outlook sign-in says why.** When Microsoft's mail server turns down an Outlook or Microsoft 365 sign-in, the message now includes what the server answered, so it is clear whether the account or its access is the problem.
 - **Changes in one account no longer wait on another's.** With more than one account, a slow server in one held back the changes you made in the others (Done, labels, moves), so mail marked done could come back to the inbox for a while before it went out. Each account's changes now go out on their own. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Long emails stay sharp while you scroll on a Retina screen.** Since 0.1.69 short emails stayed sharp as a conversation scrolled, but longer or wider ones, such as newsletters and bank statements, still turned soft until it stopped. On the Mac an email now scrolls itself instead of a picture standing in for it, so every email stays sharp. Thanks, [huwan](https://github.com/huwan).
 - **Quitting on Linux no longer ends in a crash.** On Wayland, closing Nimbra after opening an email ended with WebKit aborting the app as it exited, so the desktop reported a crash (and kept a core dump) on almost every quit. Nothing was lost, since the app had already finished, but the crash reports were real. Nimbra now quits cleanly.

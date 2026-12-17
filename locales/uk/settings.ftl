@@ -601,6 +601,14 @@ settings-account-token-detail = Входить з API-токеном Fastmail. �
 settings-account-password-detail = Входить з паролем або ключем API.
 settings-account-sign-in-microsoft = Входить через Microsoft у браузері.
 settings-account-sign-in-google = Входить через Google у браузері.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Спільні поштові скриньки
+settings-account-shared-detail = Скриньки, до яких у вас є повний доступ у Microsoft 365, як-от support@. Вони видні на бічній панелі в розділі «Спільні».
+settings-account-shared-add = Додати
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Перевірка…
+settings-account-shared-remove = Вилучити спільну поштову скриньку
 # The group title above the account's mail on this device.
 settings-account-storage = Сховище
 settings-account-storage-here = На цьому { -device }

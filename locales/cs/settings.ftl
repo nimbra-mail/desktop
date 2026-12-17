@@ -639,6 +639,14 @@ settings-account-token-detail = Přihlašuje se tokenem API z Fastmailu. Vytvoř
 settings-account-password-detail = Přihlašuje se svým heslem nebo klíčem API.
 settings-account-sign-in-microsoft = Přihlašuje se přes Microsoft v prohlížeči.
 settings-account-sign-in-google = Přihlašuje se přes Google v prohlížeči.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Sdílené schránky
+settings-account-shared-detail = Schránky, ke kterým máš v Microsoft 365 úplný přístup, třeba support@. Zobrazují se v postranním panelu pod Sdílené.
+settings-account-shared-add = Přidat
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Ověřování…
+settings-account-shared-remove = Odstranit sdílenou schránku
 # The group title above the account's mail on this device.
 settings-account-storage = Úložiště
 settings-account-storage-here = { $os ->

@@ -574,6 +574,14 @@ settings-account-token-detail = 使用 Fastmail 的 API 令牌登录。旧令牌
 settings-account-password-detail = 使用密码或 API 密钥登录。
 settings-account-sign-in-microsoft = 在浏览器中使用 Microsoft 登录。
 settings-account-sign-in-google = 在浏览器中使用 Google 登录。
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 共享邮箱
+settings-account-shared-detail = 你在 Microsoft 365 中拥有完全访问权限的邮箱，例如 support@。它们显示在边栏的“共享”下。
+settings-account-shared-add = 添加
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 正在检查…
+settings-account-shared-remove = 移除共享邮箱
 # The group title above the account's mail on this device.
 settings-account-storage = 存储空间
 settings-account-storage-here = 在这台{ -device }上

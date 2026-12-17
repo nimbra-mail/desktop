@@ -579,6 +579,14 @@ settings-account-token-detail = Logt in met een API-token van Fastmail. Maak een
 settings-account-password-detail = Logt in met zijn wachtwoord of een API-sleutel.
 settings-account-sign-in-microsoft = Logt in bij Microsoft, in je browser.
 settings-account-sign-in-google = Logt in bij Google, in je browser.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Gedeelde mailboxen
+settings-account-shared-detail = Mailboxen waartoe je volledige toegang hebt in Microsoft 365, zoals support@. Ze staan onder Gedeeld in de zijbalk.
+settings-account-shared-add = Voeg toe
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Controleren…
+settings-account-shared-remove = Verwijder gedeelde mailbox
 # The group title above the account's mail on this device.
 settings-account-storage = Opslag
 settings-account-storage-here = Op deze { -device }

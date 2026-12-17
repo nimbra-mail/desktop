@@ -579,6 +579,14 @@ settings-account-token-detail = Fastmail'den bir API belirteciyle oturum açar. 
 settings-account-password-detail = Parolası veya bir API anahtarıyla oturum açar.
 settings-account-sign-in-microsoft = Tarayıcınızda Microsoft ile oturum açar.
 settings-account-sign-in-google = Tarayıcınızda Google ile oturum açar.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Paylaşılan posta kutuları
+settings-account-shared-detail = Microsoft 365’te Tam Erişim izniniz olan posta kutuları, örneğin support@. Kenar çubuğunda Paylaşılan altında görünürler.
+settings-account-shared-add = Ekle
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Denetleniyor…
+settings-account-shared-remove = Paylaşılan posta kutusunu kaldır
 # The group title above the account's mail on this device.
 settings-account-storage = Depolama
 settings-account-storage-here = Bu { -device } üzerinde

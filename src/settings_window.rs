@@ -303,6 +303,13 @@ pub(super) struct SettingsWindow {
     alias_placeholder_for: Option<String>,
     alias_error: Option<crate::settings::AliasRefused>,
     alias_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    /// An account's page › Shared mailboxes (a Microsoft account's): the address field and
+    /// the account it is for, why the last address typed was not added, and the account
+    /// whose check with Microsoft is underway (Add is busy meanwhile).
+    shared_address: Entity<TextInput>,
+    shared_for: Option<String>,
+    shared_error: Option<SharedString>,
+    shared_checking: Option<String>,
     /// Appearance › Colors › Custom: the theme whose colours are edited (None: the one
     /// shown), the colour picked to change (`theme::CUSTOM_ROLES`), and its hex field with
     /// the colour it was last filled with.
@@ -457,6 +464,7 @@ impl SettingsWindow {
         smime_password.update(cx, |input, _| input.set_secret(true));
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
+        let shared_address = field(cx, || "support@example.com".into());
         let custom_hex = field(cx, || "#6e5cf6".into());
         let ai_base = field(cx, || crate::ai::settings::OLLAMA.into());
         let ai_key = field(cx, || t!("settings-ai-key-placeholder"));
@@ -501,6 +509,17 @@ impl SettingsWindow {
                 },
             ));
         }
+        // The same for a shared mailbox's address.
+        subscriptions.push(
+            cx.subscribe(
+                &shared_address,
+                |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::Enter => this.add_shared_mailbox(cx),
+                    InputEvent::Changed if this.shared_error.take().is_some() => cx.notify(),
+                    _ => {}
+                },
+            ),
+        );
         subscriptions.push(cx.subscribe(&smime_password, |this, _, event, cx| {
             this.smime_password_event(event, cx)
         }));
@@ -592,6 +611,10 @@ impl SettingsWindow {
             alias_placeholder_for: None,
             alias_error: None,
             alias_anchor: Default::default(),
+            shared_address,
+            shared_for: None,
+            shared_error: None,
+            shared_checking: None,
             custom_dark: None,
             custom_role: 0,
             custom_hex,
@@ -5198,10 +5221,180 @@ impl SettingsWindow {
                 ],
             ),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
-            self.smime_group(t, &account, cx),
         ];
+        if account.kind() == AccountKind::Microsoft {
+            out.push(self.shared_mailboxes(t, &account, cx));
+        }
+        out.push(self.smime_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
+    }
+
+    /// The address field is for the account shown, with a placeholder at its domain; what
+    /// was typed or refused for another account goes.
+    fn sync_shared(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if self.shared_for.as_deref() == Some(account.id.as_str()) {
+            return;
+        }
+        self.shared_for = Some(account.id.clone());
+        self.shared_error = None;
+        // Its placeholder stays support@example.com: made from the account's own domain,
+        // it could read as one of the mailboxes already listed above it.
+        self.shared_address
+            .update(cx, |input, cx| input.set(String::new(), 0, cx));
+    }
+
+    /// A Microsoft account's page › Shared mailboxes: those it opens, each with Remove,
+    /// and a row to add one, with what they are under it.
+    fn shared_mailboxes(
+        &mut self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.sync_shared(account, cx);
+        let mut rows = Vec::new();
+        for (i, mailbox) in account.shared_mailboxes.iter().enumerate() {
+            let (id, address) = (account.id.clone(), mailbox.address.clone());
+            let label = div()
+                .font_weight(FontWeight::MEDIUM)
+                .truncate()
+                .child(mailbox.address.clone())
+                .into_any_element();
+            let remove = icon_button(t, "trash")
+                .id(("shared-remove", i))
+                .stop(self.stops.get(("shared-remove", i), cx), t)
+                .press(t)
+                .tooltip(tip(t.dark, t!("settings-account-shared-remove"), ""))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let (id, address) = (id.clone(), address.clone());
+                    this.owner
+                        .update(cx, |n, cx| n.remove_shared_mailbox(&id, &address, cx));
+                    cx.notify();
+                }));
+            rows.push(row_with(t, label, "", remove));
+        }
+        let checking = self.shared_checking.as_deref() == Some(account.id.as_str());
+        let error = self.shared_error.clone();
+        let focus = self.shared_address.read(cx).focus_handle(cx);
+        rows.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .px(dp(16.))
+                .py(dp(14.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .child(
+                            div()
+                                .relative()
+                                .flex()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .items_center()
+                                .h(dp(34.))
+                                .px(dp(12.))
+                                .rounded(dp(9.))
+                                .bg(t.hover)
+                                .border_1()
+                                .border_color(if error.is_some() {
+                                    t.rose.opacity(0.4)
+                                } else {
+                                    t.border
+                                })
+                                .child(div().w_full().child(self.shared_address.clone()))
+                                .child(self.stops.reveal_for(&focus)),
+                        )
+                        .child(
+                            button(
+                                t,
+                                ButtonKind::Secondary,
+                                &if checking {
+                                    t!("settings-account-shared-checking")
+                                } else {
+                                    t!("settings-account-shared-add")
+                                },
+                                None,
+                            )
+                            .id("shared-add")
+                            .stop(self.stops.get("shared-add", cx), t)
+                            .h(dp(34.))
+                            .press_soft()
+                            .when(checking, |d| d.opacity(0.6))
+                            .on_click(cx.listener(|this, _, _, cx| this.add_shared_mailbox(cx))),
+                        ),
+                )
+                .children(error.map(|why| meta(why, t.rose)))
+                .child(meta(t!("settings-account-shared-detail"), t.text3))
+                .into_any_element(),
+        );
+        group(t, Some(&t!("settings-account-shared")), rows)
+    }
+
+    /// Checks with Microsoft that the address typed can be opened (in the background; Add
+    /// says so meanwhile), then adds it to the account shown, which connects again with it;
+    /// or says why not, under the field.
+    fn add_shared_mailbox(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.shared_for.clone() else {
+            return;
+        };
+        if self.shared_checking.is_some() {
+            return;
+        }
+        let address = self.shared_address.read(cx).text().trim().to_string();
+        let owner = self.owner.read(cx);
+        let Some(entry) = owner.settings.accounts.iter().find(|a| a.id == account) else {
+            return;
+        };
+        // Refused before Microsoft is asked: not an address, already there…
+        let check = match entry.clone().add_shared_mailbox(&address) {
+            Ok(_) => owner.shared_mailbox_check(&account, address.clone()),
+            Err(refused) => Err(shared_mailbox_refused(refused)),
+        };
+        let check = match check {
+            Ok(check) => check,
+            Err(why) => {
+                self.shared_error = Some(why);
+                cx.notify();
+                return;
+            }
+        };
+        self.shared_error = None;
+        self.shared_checking = Some(account.clone());
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let checked = cx.background_executor().spawn(async move { check() }).await;
+            this.update(cx, |this, cx| {
+                this.shared_checking = None;
+                let added = match checked {
+                    Ok(()) => this
+                        .owner
+                        .update(cx, |n, cx| n.add_shared_mailbox(&account, &address, cx))
+                        .map_err(shared_mailbox_refused),
+                    Err(error) => Err(error_text(&error).into()),
+                };
+                // Said only while the same account's page is shown.
+                if this.shared_for.as_deref() == Some(account.as_str()) {
+                    match added {
+                        Ok(()) => {
+                            this.shared_address
+                                .update(cx, |input, cx| input.set(String::new(), 0, cx));
+                            // Ready for another.
+                            this.pending_focus =
+                                Some(this.shared_address.read(cx).focus_handle(cx));
+                        }
+                        Err(why) => this.shared_error = Some(why),
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Keep mail on this Mac for: the choices right under its name (and `detail`), how far
@@ -9084,9 +9277,14 @@ const GMAIL_SEND_AS: &str = "https://mail.google.com/mail/u/0/#settings/accounts
 
 /// The add row's address placeholder for an account: a name at its domain.
 fn alias_placeholder(email: &str) -> String {
+    address_placeholder("name", email)
+}
+
+/// `local` at the domain of `email`, or at example.com when it has none.
+fn address_placeholder(local: &str, email: &str) -> String {
     match email.rsplit_once('@') {
-        Some((_, domain)) if !domain.trim().is_empty() => format!("name@{}", domain.trim()),
-        _ => "name@example.com".to_string(),
+        Some((_, domain)) if !domain.trim().is_empty() => format!("{local}@{}", domain.trim()),
+        _ => format!("{local}@example.com"),
     }
 }
 
@@ -9353,6 +9551,7 @@ mod provider_tests {
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
+            shared_mailboxes: Vec::new(),
             nickname: String::new(),
             color: None,
             id: "a".into(),

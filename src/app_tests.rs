@@ -57,6 +57,7 @@ fn account(
     servers: Option<crate::servers::Servers>,
 ) -> crate::settings::AccountRef {
     crate::settings::AccountRef {
+        shared_mailboxes: Vec::new(),
         nickname: String::new(),
         color: None,
         id: id.to_string(),
@@ -78,6 +79,38 @@ fn imap_servers(email: &str) -> crate::servers::Servers {
         imap: Server::new("imap.example.com", 993, Security::Tls),
         smtp: Server::new("smtp.example.com", 465, Security::Tls),
     }
+}
+
+/// What Microsoft answers the tests when a shared mailbox is checked (`accounts::
+/// check_shared_mailbox`): it lets the user into every one but those at `noaccess@`.
+pub(super) fn shared_mailbox_answer(address: &str) -> anyhow::Result<()> {
+    if address.starts_with("noaccess@") {
+        return Err(nimbra_core::delegated::Unavailable {
+            address: address.to_string(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
+/// Makes the account shown a Microsoft one (its servers and sign-in Microsoft's, and
+/// Microsoft's sign-in set up here), still connected to the server in memory it was
+/// launched on. Its id.
+pub(super) fn as_microsoft(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.microsoft = crate::microsoft::Config::new(crate::microsoft::Config::PLACEHOLDER);
+        let id = nimbra.account_id.clone();
+        let entry = nimbra
+            .settings
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .expect("the account shown");
+        entry.servers = Some(crate::microsoft::servers(&entry.email));
+        entry.oauth = Some(crate::microsoft::PROVIDER.to_string());
+        nimbra.save_settings(cx);
+        id
+    })
 }
 
 /// The app launched with an account for each of `servers`, as an earlier run saved them:

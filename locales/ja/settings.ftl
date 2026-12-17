@@ -570,6 +570,14 @@ settings-account-token-detail = Fastmail の API トークンでサインイン�
 settings-account-password-detail = パスワードまたは API キーでサインインします。
 settings-account-sign-in-microsoft = ブラウザで Microsoft にサインインします。
 settings-account-sign-in-google = ブラウザで Google にサインインします。
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 共有メールボックス
+settings-account-shared-detail = Microsoft 365 でフル アクセス権を持つメールボックス (support@ など) です。サイドバーの「共有」の下に表示されます。
+settings-account-shared-add = 追加
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 確認中…
+settings-account-shared-remove = 共有メールボックスを削除
 # The group title above the account's mail on this device.
 settings-account-storage = ストレージ
 settings-account-storage-here = この{ -device }上

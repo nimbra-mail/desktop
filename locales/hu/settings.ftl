@@ -579,6 +579,14 @@ settings-account-token-detail = Fastmail API-tokennel jelentkezik be. Hozzon lé
 settings-account-password-detail = A jelszavával vagy API-kulccsal jelentkezik be.
 settings-account-sign-in-microsoft = Microsofttal jelentkezik be, a böngészőben.
 settings-account-sign-in-google = Google-lel jelentkezik be, a böngészőben.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Megosztott postafiókok
+settings-account-shared-detail = Postafiókok, amelyekhez teljes hozzáférése van a Microsoft 365-ben, például support@. Az oldalsávon a Megosztott részben jelennek meg.
+settings-account-shared-add = Hozzáadás
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Ellenőrzés…
+settings-account-shared-remove = Megosztott postafiók eltávolítása
 # The group title above the account's mail on this device.
 settings-account-storage = Tárhely
 settings-account-storage-here = Ezen a { -device }

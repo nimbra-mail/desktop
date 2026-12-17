@@ -598,6 +598,14 @@ settings-account-token-detail = Входит с API-токеном Fastmail. С�
 settings-account-password-detail = Входит с паролем или ключом API.
 settings-account-sign-in-microsoft = Входит через Microsoft в браузере.
 settings-account-sign-in-google = Входит через Google в браузере.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Общие почтовые ящики
+settings-account-shared-detail = Ящики, к которым у вас есть полный доступ в Microsoft 365, например support@. Они видны на боковой панели в разделе «Общие».
+settings-account-shared-add = Добавить
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Проверка…
+settings-account-shared-remove = Удалить общий почтовый ящик
 # The group title above the account's mail on this device.
 settings-account-storage = Хранилище
 settings-account-storage-here = На этом { -device }

@@ -570,6 +570,14 @@ settings-account-token-detail = Fastmail API 토큰으로 로그인합니다. �
 settings-account-password-detail = 암호 또는 API 키로 로그인합니다.
 settings-account-sign-in-microsoft = 브라우저에서 Microsoft로 로그인합니다.
 settings-account-sign-in-google = 브라우저에서 Google로 로그인합니다.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 공유 메일함
+settings-account-shared-detail = Microsoft 365에서 모든 권한이 있는 메일함입니다(예: support@). 사이드바의 공유 아래에 표시됩니다.
+settings-account-shared-add = 추가
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 확인 중…
+settings-account-shared-remove = 공유 메일함 제거
 # The group title above the account's mail on this device.
 settings-account-storage = 저장 공간
 settings-account-storage-here = 이 { -device }

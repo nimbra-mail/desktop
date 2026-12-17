@@ -507,6 +507,13 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-busy")
     } else if own::<mail::OtherMailbox>(error).is_some() {
         t!("errors-other-mailbox")
+    } else if let Some(unavailable) = own::<nimbra_core::delegated::Unavailable>(error) {
+        t!(
+            "errors-shared-mailbox-unavailable",
+            address = unavailable.address.as_str()
+        )
+    } else if let Some(refused) = own::<settings::SharedMailboxRefused>(error) {
+        shared_mailbox_refused(*refused)
     } else if own::<mail::DraftGone>(error).is_some() {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {
@@ -530,6 +537,24 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
     };
     text.to_string()
 }
+/// Why a shared mailbox was not added (`SharedMailboxRefused`'s own words are English).
+pub(crate) fn shared_mailbox_refused(
+    refused: nimbra_core::settings::SharedMailboxRefused,
+) -> SharedString {
+    use nimbra_core::settings::SharedMailboxRefused;
+    match refused {
+        SharedMailboxRefused::NotAnAddress => t!("errors-shared-mailbox-not-an-address"),
+        SharedMailboxRefused::OwnAddress => t!("errors-shared-mailbox-own-address"),
+        SharedMailboxRefused::AlreadyThere => t!("errors-shared-mailbox-already-there"),
+        SharedMailboxRefused::NotMicrosoft => t!("errors-shared-mailbox-not-microsoft"),
+        SharedMailboxRefused::TooMany => t!(
+            "errors-shared-mailbox-too-many",
+            most = nimbra_core::settings::MOST_SHARED_MAILBOXES
+        ),
+        SharedMailboxRefused::NoId => t!("errors-shared-mailbox-no-id"),
+    }
+}
+
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
 

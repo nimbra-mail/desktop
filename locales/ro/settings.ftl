@@ -588,6 +588,14 @@ settings-account-token-detail = Se conectează cu un token API de la Fastmail. C
 settings-account-password-detail = Se conectează cu parola sa sau cu o cheie API.
 settings-account-sign-in-microsoft = Se conectează cu Microsoft, în browser.
 settings-account-sign-in-google = Se conectează cu Google, în browser.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Cutii poștale partajate
+settings-account-shared-detail = Cutiile poștale la care aveți Acces deplin în Microsoft 365, cum ar fi support@. Apar la Partajate în bara laterală.
+settings-account-shared-add = Adaugă
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Se verifică…
+settings-account-shared-remove = Elimină cutia poștală partajată
 # The group title above the account's mail on this device.
 settings-account-storage = Spațiu de stocare
 settings-account-storage-here = Pe acest { -device }

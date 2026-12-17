@@ -579,6 +579,14 @@ settings-account-token-detail = Se connecte avec un jeton d’API de Fastmail. C
 settings-account-password-detail = Se connecte avec son mot de passe ou une clé d’API.
 settings-account-sign-in-microsoft = Se connecte avec Microsoft, dans votre navigateur.
 settings-account-sign-in-google = Se connecte avec Google, dans votre navigateur.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Boîtes aux lettres partagées
+settings-account-shared-detail = Les boîtes aux lettres auxquelles vous avez un accès total dans Microsoft 365, comme support@. Elles apparaissent sous Partagés dans la barre latérale.
+settings-account-shared-add = Ajouter
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Vérification…
+settings-account-shared-remove = Retirer la boîte aux lettres partagée
 # The group title above the account's mail on this device.
 settings-account-storage = Stockage
 settings-account-storage-here = Sur votre { -device }
