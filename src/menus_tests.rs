@@ -146,9 +146,9 @@ fn a_picked_rows_menu_trashes_every_picked_thread() {
     keys(menu, cx, "down down down down enter");
     assert_eq!(asked_of(&fake, "t1"), ["Trash"]);
     assert_eq!(asked_of(&fake, "t3"), ["Trash"]);
-    // The one left opens in their place, and is read, as after E.
-    assert_eq!(asked_of(&fake, "t2"), ["MarkRead"]);
-    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    // Nothing was open, so the one left is neither opened nor read.
+    assert!(asked_of(&fake, "t2").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
 #[test]
@@ -163,7 +163,8 @@ fn the_more_menu_reports_every_picked_thread_as_spam() {
     assert_eq!(asked_of(&fake, "t1"), ["Spam"]);
     assert_eq!(asked_of(&fake, "t3"), ["Spam"]);
     assert_eq!(fake.labels_of("t3"), ["SPAM"]);
-    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    // Nothing was open, so t2 is left unread.
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
 #[test]
@@ -197,7 +198,8 @@ fn move_to_a_label_takes_every_picked_thread_there_and_out_of_the_inbox() {
     assert_eq!(asked_of(&fake, "t1"), moved);
     assert_eq!(asked_of(&fake, "t3"), moved);
     assert_eq!(fake.labels_of("t1"), ["Label_9"]);
-    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    // Nothing was open, so t2 is left unread.
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
 #[test]
@@ -299,7 +301,8 @@ fn h_with_several_picked_snoozes_each_of_them() {
     });
     snoozed.sort();
     assert_eq!(snoozed, ["t1", "t3"]);
-    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    // Nothing was open, so t2 is left unread.
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
 #[test]
