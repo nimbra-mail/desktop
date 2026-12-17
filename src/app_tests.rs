@@ -186,25 +186,200 @@ pub(super) fn signed_in(
     app: &mut gpui::TestAppContext,
     fake: Arc<Fake>,
 ) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let email = fake.email.clone();
+    signed_in_to(app, &email, fake)
+}
+
+/// The same, connected to `client` for `email`'s account.
+pub(super) fn signed_in_to<'a>(
+    app: &'a mut gpui::TestAppContext,
+    email: &str,
+    client: Arc<mail::Client>,
+) -> (OneApp, Entity<Nimbra>, &'a mut gpui::VisualTestContext) {
     let (one, nimbra, cx) = open(app);
     nimbra.update(cx, |nimbra, cx| {
         let id = mail::new_account_id().expect("an account id");
-        nimbra
-            .settings
-            .accounts
-            .push(account(&id, &fake.email, None));
+        nimbra.settings.accounts.push(account(&id, email, None));
         nimbra.reset_account(id.clone(), cx);
         let generation = nimbra.account_gen;
-        nimbra.connected(
-            generation,
-            &id,
-            Ok(Some(fake as Arc<mail::Client>)),
-            false,
-            cx,
-        );
+        nimbra.connected(generation, &id, Ok(Some(client)), false, cx);
     });
     cx.run_until_parked();
     (one, nimbra, cx)
+}
+
+/// `Fake` on a server where the message being forwarded is gone: a draft or a message with
+/// files read from the server (`kept`) is neither saved nor sent, as an IMAP account answers
+/// then (`mail::ForwardedGone`). Everything else is the fake's.
+pub(super) struct ForwardGone(pub(super) Arc<Fake>);
+
+impl ForwardGone {
+    fn refuse(outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        if outgoing.kept.is_empty() {
+            Ok(())
+        } else {
+            Err(mail::ForwardedGone.into())
+        }
+    }
+}
+
+impl mail::Provider for ForwardGone {
+    fn profile(&self) -> anyhow::Result<(String, String)> {
+        self.0.profile()
+    }
+    fn writes(&self) -> u64 {
+        self.0.writes()
+    }
+    fn forget_rows(&self) {
+        self.0.forget_rows()
+    }
+    fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
+        self.0.keep_rows_in(store)
+    }
+    fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
+        self.0.history(start)
+    }
+    fn wait_for_change(&self, timeout: Duration) -> bool {
+        self.0.wait_for_change(timeout)
+    }
+    fn attachment_flags(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        ids: &[String],
+        newest_ms: i64,
+    ) -> anyhow::Result<Vec<Option<bool>>> {
+        self.0.attachment_flags(view, label_id, ids, newest_ms)
+    }
+    fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
+        self.0.search_count(query)
+    }
+    fn threads_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.0.threads_page(view, label_id, limit, page)
+    }
+    fn lists_messages(&self) -> bool {
+        self.0.lists_messages()
+    }
+    fn lists_messages_cheaply(&self) -> bool {
+        self.0.lists_messages_cheaply()
+    }
+    fn fill_page(&self) -> usize {
+        self.0.fill_page()
+    }
+    fn messages_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.0.messages_page(view, label_id, limit, page)
+    }
+    fn message_rows(
+        &self,
+        threads: &[String],
+        recipient: bool,
+    ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
+        self.0.message_rows(threads, recipient)
+    }
+    fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
+        self.0.message(id)
+    }
+    fn page_after(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        count: usize,
+    ) -> anyhow::Result<Option<String>> {
+        self.0.page_after(view, label_id, count)
+    }
+    fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
+        self.0.summary(id, recipient)
+    }
+    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+        self.0.thread(id)
+    }
+    fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        self.0.download(message_id, attachment_id)
+    }
+    fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
+        self.0.change(id, change)
+    }
+    fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
+        self.0.draft_for_thread(thread_id)
+    }
+    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+        self.0.draft(id)
+    }
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        Self::refuse(outgoing)?;
+        self.0.save_draft(id, outgoing)
+    }
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        Self::refuse(outgoing)?;
+        self.0.send_draft(id, outgoing)
+    }
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        Self::refuse(outgoing)?;
+        self.0.keep_as_draft(id, outgoing)
+    }
+    fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.0.send_saved_draft(id)
+    }
+    fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_draft(id)
+    }
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        Self::refuse(outgoing)?;
+        self.0.send_message(outgoing)
+    }
+    fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_thread(id)
+    }
+    fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+        self.0.labels()
+    }
+    fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
+        self.0.create_label(name)
+    }
+    fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
+        self.0.rename_label(id, name)
+    }
+    fn delete_label(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_label(id)
+    }
+    fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.0.add_label(id, label_id)
+    }
+    fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.0.remove_label(id, label_id)
+    }
+    fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
+        self.0.relabel(id, add, remove)
+    }
+    fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
+        self.0.counts(label_ids)
+    }
+    fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
+        self.0.count_clock()
+    }
+    fn unread_elsewhere(&self) -> anyhow::Result<u32> {
+        self.0.unread_elsewhere()
+    }
 }
 
 #[test]

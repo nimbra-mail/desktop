@@ -554,6 +554,21 @@ impl Composer {
         self.edits != self.saved_edits
     }
 
+    /// A save or send failed as the forwarded message is no longer on the server
+    /// (`mail::ForwardedGone`): the files read from there are taken off, all of them, as
+    /// the error does not say which one is gone. Then it saves and sends without them, and
+    /// it says why. False when there were none to take off.
+    pub(super) fn drop_forwarded_files(&mut self) -> bool {
+        if self.kept.is_empty() {
+            return false;
+        }
+        self.kept.clear();
+        self.edits += 1;
+        self.error = Some(t!("compose-forwarded-gone"));
+        self.save_failed = false;
+        true
+    }
+
     /// What was typed, without the signature or the quoted earlier message.
     pub(super) fn typed(&self, cx: &App) -> String {
         if self.rich {
@@ -2857,6 +2872,7 @@ impl Nimbra {
         let mut resaved: Option<String> = None;
         let mut moved: Option<(String, String)> = None;
         let mut elsewhere = false;
+        let mut dropped = false;
         let ok = match result {
             // Its From changed while this was saving: that draft is in the wrong account's
             // Drafts. Delete it there and save again from the account chosen.
@@ -2901,6 +2917,13 @@ impl Nimbra {
                 composer.error = Some(SentElsewhere.to_string().into());
                 composer.save_failed = true;
                 composer.after_save = None;
+                false
+            }
+            // The forwarded message is gone from the server: its files are taken off. It is
+            // saved again without them, or, closing, comes back on screen to say so.
+            Err(error) if error.is::<mail::ForwardedGone>() && composer.drop_forwarded_files() => {
+                composer.after_save = None;
+                dropped = true;
                 false
             }
             Err(error) => {
@@ -2964,7 +2987,14 @@ impl Nimbra {
                     refresh = true;
                 }
             }
-            (Some(Parked::Closing), _) if !ok => self.unpark(serial, cx),
+            // Back on screen with what went wrong. Closing it asks again (Save or Discard),
+            // even for a draft kept before: saving the same way would only fail again.
+            (Some(Parked::Closing), _) if !ok => {
+                if let Some(composer) = self.composer_mut(serial) {
+                    composer.keep_draft = false;
+                }
+                self.unpark(serial, cx)
+            }
             (Some(Parked::Closing), _) if again => self.save_composer(serial, elsewhere, cx),
             (Some(Parked::Closing), _) => {
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
@@ -2980,7 +3010,7 @@ impl Nimbra {
                 }
                 refresh = true;
             }
-            (None, _) if again => self.save_composer(serial, elsewhere, cx),
+            (None, _) if again || dropped => self.save_composer(serial, elsewhere, cx),
             _ => {}
         }
         if let Some((id, account)) = made_up {
@@ -6784,7 +6814,9 @@ mod tests {
 #[cfg(test)]
 mod window_tests {
     use super::*;
-    use crate::app::app_tests::{sent, signed_in, undo_time, wait, write_new};
+    use crate::app::app_tests::{
+        ForwardGone, sent, signed_in, signed_in_to, undo_time, wait, write_new,
+    };
     use nimbra_core::mail::Provider as _;
     use nimbra_core::testing::Fake;
 
@@ -6962,6 +6994,160 @@ mod window_tests {
 
     fn error(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
         nimbra.read_with(cx, |n, _| n.compose.as_ref().and_then(|c| c.error.clone()))
+    }
+
+    /// Signed in to `fake` on a server where the message being forwarded is gone.
+    fn forward_gone(
+        app: &mut gpui::TestAppContext,
+        fake: Arc<Fake>,
+    ) -> (
+        crate::app::app_tests::OneApp,
+        Entity<Nimbra>,
+        &mut gpui::VisualTestContext,
+    ) {
+        let email = fake.email.clone();
+        signed_in_to(app, &email, Arc::new(ForwardGone(fake)))
+    }
+
+    /// The open composer forwards a message's file, read from the server when it is saved
+    /// or sent.
+    fn forwarding(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+        nimbra.update(cx, |n, _| {
+            if let Some(c) = &mut n.compose {
+                c.kept = vec![mail::Attachment {
+                    message_id: "494e424f58.7.145041".into(),
+                    attachment_id: "2".into(),
+                    name: "menu.pdf".into(),
+                    mime: "application/pdf".into(),
+                    size: 4,
+                }];
+            }
+        });
+    }
+
+    fn kept(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<usize> {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.kept.len()))
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_saves_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        // Saved as it is written: that fails, and once its files are off it works.
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        assert_eq!(drafts(&fake), lunch());
+        assert!(
+            fake.drafts
+                .lock()
+                .unwrap()
+                .values()
+                .all(|d| d.kept.is_empty())
+        );
+    }
+
+    #[test]
+    fn closing_a_forward_whose_message_is_gone_brings_it_back_then_saves() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        // Save this draft? Save.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "back on screen, not closed or lost");
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        assert!(drafts(&fake).is_empty());
+        // Asked again, and saved without the files this time.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert_eq!(drafts(&fake), lunch());
+    }
+
+    #[test]
+    fn a_draft_that_fails_to_save_on_close_asks_again_and_can_be_discarded() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        fake.offline
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "back with what went wrong");
+        assert!(error(&nimbra, cx).is_some());
+        // Kept as a draft before, closing still asks: not the same save failing again.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes(DONT_SAVE);
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert!(drafts(&fake).is_empty());
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_comes_back_and_sends_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        assert!(open(&nimbra, cx), "not sent: back in its composer");
+        assert!(sent(&fake).is_empty());
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        cx.simulate_keystrokes("cmd-enter");
+        wait(cx, undo);
+        assert!(!open(&nimbra, cx));
+        assert_eq!(sent(&fake), lunch());
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_goes_to_drafts_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        cx.simulate_keystrokes("cmd-enter");
+        cx.run_until_parked();
+        // Another message is being written when it fails: no room to bring it back.
+        cx.simulate_keystrokes("c");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        assert!(sent(&fake).is_empty());
+        assert_eq!(drafts(&fake), lunch());
+        assert!(
+            fake.drafts
+                .lock()
+                .unwrap()
+                .values()
+                .all(|d| d.kept.is_empty())
+        );
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        let why = t!("sending-forwarded-gone", subject = "Lunch").to_string();
+        assert_eq!(notice, Some(t!("sending-why-in-drafts", why = why)));
     }
 
     #[test]
