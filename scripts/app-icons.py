@@ -57,8 +57,16 @@ GROUPS = [("Flap", ["flap"]), ("Eclipse", ["eclipse"]), ("Light", ["corona", "gl
 # art's flap carries its shading and the rim is a hairline that tapers at its ends, so the
 # flap (flap-mark.svg) and a ring on the rim's circle (eclipse-ring.svg) take their place.
 TINTED = {}
-# The flap's middle line in the art (an end, the point, the other end) and its width.
-FLAP_LINE, FLAP_WIDTH = ((166, 615.4), (510.5, 778), (855, 615.4)), 78
+# The flap's outline, a filled shape, as Figma has it (the Chevron's fill on the square
+# boards, "Icon 1 · Square", node 7799:1020), and where it sits on the 1024 px canvas.
+FLAP_AT = (126.3887, 571.2797)
+FLAP_PATH = (
+    "M51.6713 7.4503L363.8413 148.8803C377.4313 154.9103 393.0213 154.8103 406.4713 148.6603"
+    "L715.4813 3.5903C733.6913 -5.1697 755.6013 2.6603 764.1613 20.9903"
+    "C772.5313 38.9103 765.3513 60.1903 747.7313 69.2703L412.9913 240.3903"
+    "C397.7013 248.2203 379.6513 248.4003 364.1613 240.8803L20.5213 73.8103"
+    "C2.6213 65.0903 -4.9587 43.7903 3.3913 25.6903C11.6813 7.7103 32.7113 -1.1997 51.6713 7.3803Z"
+)
 # The rim's circle in the art (centre, radius), the ring's width and where its ends sit.
 CENTRE, RADIUS, RING, END_Y = (507.5, 510.1), 278.5, 40, 636
 
@@ -110,12 +118,12 @@ def ring_svg():
 
 
 def flap_svg():
-    """The flap Clear and Tinted show: its middle line, FLAP_WIDTH wide, ends rounded."""
-    (x1, y1), (x2, y2), (x3, y3) = FLAP_LINE
+    """The flap Clear and Tinted show: the art's outline, filled. Never a stroke: Icon
+    Composer fills an open stroke as a closed shape, which turns the V into a triangle."""
+    x, y = FLAP_AT
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
             'viewBox="0 0 1024 1024" fill="none">'
-            f'<path d="M{x1} {y1}L{x2} {y2}L{x3} {y3}" stroke="#FFFFFF" '
-            f'stroke-width="{FLAP_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path transform="translate({x} {y})" d="{FLAP_PATH}" fill="#FFFFFF"/>'
             '</svg>\n')
 
 
