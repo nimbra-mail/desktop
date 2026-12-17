@@ -953,7 +953,9 @@ impl Nimbra {
         } else {
             FontWeight::NORMAL
         };
-        let indent = LABEL_INDENT * label.depth as f32;
+        // A shared mailbox's folders sit a step in, under its row (`shared_head`).
+        let under = if section == "shared" { 1. } else { 0. };
+        let indent = LABEL_INDENT * (label.depth as f32 + under);
         let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
         let shown = fit_by(
             &name,
