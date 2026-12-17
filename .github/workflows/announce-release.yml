@@ -88,20 +88,35 @@ jobs:
         if: steps.release.outputs.announce == 'true'
         run: sleep 300
       # The release notes come from the changelog: they stay in release.json and go through
-      # jq, never inline in the script, and allow no mentions.
+      # jq, never inline in the script, and allow no mentions. Discord takes 4,096 characters
+      # in an embed's description: notes longer than that keep each change's bold headline
+      # and its credit, cut at a whole line if even that is too long, and link the full notes.
       - name: Post to Discord
         if: steps.release.outputs.announce == 'true'
         env:
           WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
         run: |
           set -euo pipefail
-          jq '{
+          jq '
+            def fit($max; $tag):
+              if length <= $max then .
+              else
+                [ splits("\n") | sub("^(?<h>- \\*\\*[^*]+\\*\\*).*?(?<c> Thanks, .*)?$"; "\(.h)\(.c // "")") ] as $lines
+                | (reduce $lines[] as $l ({kept: [], len: 0, full: false};
+                    if .full or (.len + ($l | length) + 1) > ($max - 200) then .full = true | .rest += [$l]
+                    else .kept += [$l] | .len += ($l | length) + 1 end)) as $r
+                | ([($r.rest // [])[] | select(startswith("- "))] | length) as $more
+                | ($r.kept | join("\n") | sub("\n+(### [^\n]*\n*)?$"; ""))
+                  + (if $more > 0 then "\n…and \($more) more" else "" end)
+                  + "\n\n**[Read the full release notes](https://nimbra.me/release-notes#\($tag))**"
+              end;
+            {
             username: "Nimbra",
             avatar_url: "https://nimbra.me/icons/android-chrome-512x512.png",
             embeds: [{
               title: "Nimbra \(.tagName) is out",
               url: "https://nimbra.me/release-notes#\(.tagName)",
-              description: .body[0:4000],
+              description: (.tagName as $tag | .body | fit(4000; $tag)),
               color: 9133302
             }],
             allowed_mentions: { parse: [] }
