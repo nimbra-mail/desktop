@@ -24,6 +24,7 @@
 - **Reload shows an invitation that failed to load.** A calendar invitation that could not be downloaded (offline, or a server error) showed no card until Nimbra was restarted. Reload now tries it again. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Messages from links keep their text on Linux without WPE WebKit.** Where the rich editor can't start, the first message opened from a mailto or unsubscribe link lost its text, and typing went nowhere until a click. It now keeps the text, and the keyboard goes to the message. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Open at login works with the AppImage.** Turned on from an AppImage, Open at login pointed at the folder the AppImage unpacks itself into while it runs, which is gone after a restart, so Nimbra never opened at login. It now points at the AppImage file, and an entry made before is fixed the next time Nimbra opens, following the AppImage to wherever you last opened it from.
+- **Animated emails no longer use up memory on Linux.** An email that kept moving, such as one with an animated GIF, held on to every picture of it drawn while the window was hidden, minimized or on another workspace, until Nimbra could take all of the computer's memory and be closed by the system. It now keeps only the newest picture of the email.
 
 ## [0.1.68] - 2026-12-16
 
