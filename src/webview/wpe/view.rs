@@ -392,7 +392,7 @@ impl WpeView {
 
     /// No picture to stand in for the email while things move: the app draws the email
     /// itself, in step with everything else.
-    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
     }
 

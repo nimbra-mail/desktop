@@ -1095,7 +1095,7 @@ impl Nimbra {
             self.reader_frame(window);
         }
         self.mail_views
-            .take_snapshots(self.folds_moving() || scrolling);
+            .take_snapshots(self.folds_moving() || scrolling, window.scale_factor());
     }
 
     /// ⌘P, ⇧⌘P and the More menu: prints the open conversation, or the message being read,

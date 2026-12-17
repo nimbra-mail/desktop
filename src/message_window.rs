@@ -513,7 +513,8 @@ impl Render for MessageWindow {
             // Once it holds still, a frame gives the emails their views back.
             window.request_animation_frame();
         }
-        self.mail_views.take_snapshots(moving || scrolling);
+        self.mail_views
+            .take_snapshots(moving || scrolling, window.scale_factor());
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
