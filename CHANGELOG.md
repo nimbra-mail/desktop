@@ -6,6 +6,7 @@
 - **Changes in one account no longer wait on another's.** With more than one account, a slow server in one held back the changes you made in the others (Done, labels, moves), so mail marked done could come back to the inbox for a while before it went out. Each account's changes now go out on their own. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Long emails stay sharp while you scroll on a Retina screen.** Since 0.1.69 short emails stayed sharp as a conversation scrolled, but longer or wider ones, such as newsletters and bank statements, still turned soft until it stopped. On the Mac an email now scrolls itself instead of a picture standing in for it, so every email stays sharp. Thanks, [huwan](https://github.com/huwan).
 - **Move to and Labels follow One color sidebar icons.** With Settings › Appearance › Sidebar icons set to One color, the Move to and Labels menus still showed every label in its own color. They now match the sidebar. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Bigger and smaller text work from the menu and the keyboard.** View › Bigger Text, Smaller Text and Default Text Size, and ⌘+, ⌘− and ⌘0, did nothing while the main window was in front. They now change the size of your emails' text, as the Aa button does.
 
 ## [0.1.70] - 2026-12-17
 

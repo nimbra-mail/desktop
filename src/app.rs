@@ -4972,6 +4972,9 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.step_zoom(1, cx)))
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.step_zoom(-1, cx)))
             .on_action(cx.listener(|this, _: &ActualSize, _, cx| this.set_interface_zoom(100, cx)))
+            .on_action(cx.listener(|this, _: &TextBigger, _, cx| this.step_text_size(1, cx)))
+            .on_action(cx.listener(|this, _: &TextSmaller, _, cx| this.step_text_size(-1, cx)))
+            .on_action(cx.listener(|this, _: &TextDefault, _, cx| this.default_text_size(cx)))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.open_settings(cx)))
             .on_action(cx.listener(|this, _: &Diagnostics, _, cx| {
                 this.open_settings_on(Some(settings_window::Tab::Diagnostics), None, cx)
