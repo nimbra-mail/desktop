@@ -4,6 +4,7 @@
 
 ### New
 - **See what a bulk action is doing, and stop it.** Done, Move to, Trash, Spam, read and star on many conversations at once now show a pill beside All and Unread with how far the action is. Click it for Actions: cancel what has not gone out yet (the conversations go back where they were, a move's label off again), retry the ones the server refused, or undo the last one. Open an action to see each conversation in it, where it is, and why the server refused one, and cancel any still waiting on its own. The Undo pill follows the action too, with Cancel while it runs. Offline, the pill turns amber and Actions lists what waits to go out, each kind with its own Cancel. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **What waits offline in your other accounts shows too.** With more than one account, Actions now lists the changes waiting to go out in every account, not just the one you have open, each marked with its address and with its own Cancel, and the Offline pill counts them all.
 
 ### Changed
 - **The open folder shows changes made elsewhere right away.** On an IMAP server that can't report every folder's changes in one go, a folder other than the inbox was checked only every five minutes, even while you had it open, so a message read on your phone could stay unread for minutes. The folder you have open is now checked with every check for new mail, and as soon as you open it. Thanks, [kwinchester531](https://github.com/kwinchester531).

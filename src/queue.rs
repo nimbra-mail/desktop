@@ -2,7 +2,8 @@
 //! while the server catches up. The list changes at once; the server is told a batch at a
 //! time (`start_steps`). The list header's pill says how far it is, offline or what could
 //! not move, and opens Actions (`Menu::Queue`), where an action is cancelled, retried or
-//! undone. Offline, what waits to go out is listed there by kind (`waiting_lines`).
+//! undone. Offline, what waits to go out is listed there by kind, for every account
+//! (`Waiting`, `waiting_rows`).
 
 use super::*;
 use crate::outbox;
@@ -776,6 +777,77 @@ fn waiting_kind(
     }
 }
 
+/// An account's offline queue as Actions lists it (`Waiting::of`): kept for each account
+/// not shown (`Nimbra::away_queue`), read again from its store after each change to it, so
+/// it never drifts from what will go out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Waiting {
+    /// How many changes wait, as the Offline pill counts them.
+    pub(super) changes: usize,
+    /// Each kind of change waiting, the latest first, with how many threads it is for.
+    pub(super) kinds: Vec<(outbox::Action, usize)>,
+}
+
+impl Waiting {
+    pub(super) fn of(waiting: &[(String, outbox::Action)]) -> Waiting {
+        let mut kinds: Vec<(&outbox::Action, Vec<&str>)> = Vec::new();
+        for (id, action) in waiting.iter().rev() {
+            match kinds.iter_mut().find(|(kind, _)| *kind == action) {
+                Some((_, ids)) if ids.contains(&id.as_str()) => {}
+                Some((_, ids)) => ids.push(id),
+                None => kinds.push((action, vec![id])),
+            }
+        }
+        Waiting {
+            changes: waiting.len(),
+            kinds: kinds
+                .into_iter()
+                .map(|(action, ids)| (action.clone(), ids.len()))
+                .collect(),
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.changes == 0
+    }
+}
+
+/// Actions' rows for what waits in `account`'s offline queue: one for each kind of change,
+/// as the Offline pill's tooltip listed them. `folders` and `name`: its labels; `whose`:
+/// the account's address, said when more than one account has something waiting;
+/// `catching_up`: it is being sent now, so nothing is taken out of it.
+pub(super) fn waiting_rows(
+    account: &str,
+    waiting: &Waiting,
+    folders: bool,
+    name: impl Fn(&str) -> String,
+    whose: Option<&str>,
+    catching_up: bool,
+) -> Vec<Row> {
+    let note = match whose {
+        // Whose after, so a long address is what an ellipsis cuts.
+        Some(whose) => format!("{} · {whose}", t!("queue-waiting-online")),
+        None => t!("queue-waiting-online").to_string(),
+    };
+    waiting
+        .kinds
+        .iter()
+        .filter_map(|(action, threads)| {
+            let (title, icon) = waiting_kind(action, folders, &name)?;
+            Some(Row {
+                icon,
+                alert: false,
+                title,
+                count: t!("queue-count", done = 0, total = *threads).to_string(),
+                line: Line::Note(note.clone()),
+                press: (!catching_up)
+                    .then(|| Press::CancelWaiting(account.to_string(), action.clone())),
+                job: None,
+            })
+        })
+        .collect()
+}
+
 /// What a row's second line is.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Line {
@@ -790,8 +862,8 @@ pub(super) enum Press {
     Cancel(u64),
     Retry(u64),
     Undo,
-    /// Takes a kind of change out of the offline queue, and puts its threads back.
-    CancelWaiting(outbox::Action),
+    /// Takes a kind of change out of an account's offline queue, and puts its threads back.
+    CancelWaiting(String, outbox::Action),
     CancelAll,
     /// Shows an action's threads in place of the list.
     Open(u64),
@@ -844,18 +916,9 @@ pub(super) struct Rows {
 }
 
 impl Rows {
-    /// `waiting`: the shown account's offline queue, with the names of its labels and
-    /// whether they are folders; `catching_up`: it is being sent now (nothing is taken out
-    /// of it then); `groups`: how many Undo groups there are.
-    pub(super) fn of(
-        jobs: &Jobs,
-        offline: bool,
-        waiting: &[(String, outbox::Action)],
-        folders: bool,
-        name: impl Fn(&str) -> String,
-        catching_up: bool,
-        groups: usize,
-    ) -> Rows {
+    /// `offline`: the shown account is; `waiting`: the rows of what waits offline, every
+    /// account's (`waiting_rows`); `groups`: how many Undo groups there are.
+    pub(super) fn of(jobs: &Jobs, offline: bool, waiting: Vec<Row>, groups: usize) -> Rows {
         let count =
             |done: usize, total: usize| t!("queue-count", done = done, total = total).to_string();
         let mut now: Vec<Row> = Vec::new();
@@ -899,32 +962,8 @@ impl Rows {
                 job: Some(job.id),
             });
         }
-        if offline {
-            // A row for each kind of change waiting, the latest first, as the Offline
-            // pill's tooltip listed them.
-            let mut kinds: Vec<(&outbox::Action, Vec<&str>)> = Vec::new();
-            for (id, action) in waiting.iter().rev() {
-                match kinds.iter_mut().find(|(kind, _)| *kind == action) {
-                    Some((_, ids)) if ids.contains(&id.as_str()) => {}
-                    Some((_, ids)) => ids.push(id),
-                    None => kinds.push((action, vec![id])),
-                }
-            }
-            for (action, ids) in kinds {
-                let Some((title, icon)) = waiting_kind(action, folders, &name) else {
-                    continue;
-                };
-                now.push(Row {
-                    icon,
-                    alert: false,
-                    title,
-                    count: count(0, ids.len()),
-                    line: Line::Note(t!("queue-waiting-online").to_string()),
-                    press: (!catching_up).then(|| Press::CancelWaiting(action.clone())),
-                    job: None,
-                });
-            }
-        }
+        let offline = offline || !waiting.is_empty();
+        now.extend(waiting);
         let undoable = jobs.undoable(groups);
         let done = jobs
             .finished()
@@ -962,7 +1001,7 @@ impl Rows {
         self.now.iter().any(|row| {
             matches!(
                 row.press,
-                Some(Press::Cancel(_) | Press::CancelWaiting(_) | Press::Retry(_))
+                Some(Press::Cancel(_) | Press::CancelWaiting(..) | Press::Retry(_))
             )
         })
     }
@@ -1132,26 +1171,110 @@ impl Nimbra {
     /// What the pill says, if it shows: offline, actions on their way, or threads that
     /// could not move.
     pub(super) fn queue_pill(&self) -> Option<Pill> {
-        Pill::of(&self.jobs, self.offline.then(|| self.offline_label()))
+        let offline = self.offline || self.away_changes() > 0;
+        Pill::of(&self.jobs, offline.then(|| self.offline_label()))
+    }
+
+    /// How many changes wait in the offline queues of the accounts not shown.
+    pub(super) fn away_changes(&self) -> usize {
+        self.away_queue
+            .iter()
+            .filter(|(account, _)| **account != self.account_id)
+            .map(|(_, waiting)| waiting.changes)
+            .sum()
     }
 
     pub(super) fn queue_rows(&self) -> Rows {
-        let labels = self.labels.clone();
-        let name = move |id: &str| {
+        // The accounts not shown with something waiting, in the sidebar's order.
+        let away: Vec<(&str, &str, &Waiting)> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|account| account.id != self.account_id)
+            .filter_map(|account| {
+                let waiting = self.away_queue.get(&account.id)?;
+                (!waiting.is_empty()).then_some((
+                    account.id.as_str(),
+                    account.email.as_str(),
+                    waiting,
+                ))
+            })
+            .collect();
+        let mut waiting = Vec::new();
+        if self.offline {
+            // Said whose only when another account has something waiting too.
+            let whose = (!away.is_empty())
+                .then(|| {
+                    self.settings
+                        .accounts
+                        .iter()
+                        .find(|account| account.id == self.account_id)
+                        .map(|account| account.email.as_str())
+                })
+                .flatten();
+            let shown = Waiting::of(&self.outbox.changes);
+            waiting.extend(self.waiting_rows_of(&self.account_id, &shown, whose));
+        }
+        for (account, email, queued) in away {
+            waiting.extend(self.waiting_rows_of(account, queued, Some(email)));
+        }
+        Rows::of(&self.jobs, self.offline, waiting, self.history_groups.len())
+    }
+
+    fn waiting_rows_of(&self, account: &str, waiting: &Waiting, whose: Option<&str>) -> Vec<Row> {
+        let labels = self.labels_of(account);
+        let name = |id: &str| {
             labels
                 .iter()
                 .find(|l| l.id == id)
                 .map_or_else(|| id.to_string(), |l| l.name.clone())
         };
-        Rows::of(
-            &self.jobs,
-            self.offline,
-            &self.outbox.changes,
-            self.only_folders(&self.account_id),
+        waiting_rows(
+            account,
+            waiting,
+            self.only_folders(account),
             name,
-            self.catching_up.contains(&self.account_id),
-            self.history_groups.len(),
+            whose,
+            self.catching_up.contains(account),
         )
+    }
+
+    /// Reads again what waits in the offline queue of `account`, not shown, after a change
+    /// to it: after what was handed to its store's writer before, so the copy Actions lists
+    /// (`away_queue`) is what will go out.
+    pub(super) fn refresh_away(&mut self, account: &str, cx: &mut Context<Self>) {
+        let Some(store) = self.other_stores.get(account).cloned() else {
+            self.away_queue.remove(account);
+            return;
+        };
+        let read = store.read_soon::<outbox::Outbox>("outbox");
+        let account = account.to_string();
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            this.update(cx, |this, cx| {
+                // Not if it is shown by now, or gone: its store is another's then.
+                let same = this
+                    .other_stores
+                    .get(&account)
+                    .is_some_and(|now| Arc::ptr_eq(now, &store));
+                if !same {
+                    return;
+                }
+                let Ok(read) = read else {
+                    eprintln!("nimbra: could not read another account's offline queue");
+                    return;
+                };
+                let waiting = Waiting::of(&read.map(|outbox| outbox.changes).unwrap_or_default());
+                if waiting.is_empty() {
+                    this.away_queue.remove(&account);
+                } else {
+                    this.away_queue.insert(account, waiting);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// An action on a selection is being made (`gather_after`): one for the queue when it
@@ -1223,7 +1346,7 @@ impl Nimbra {
                 self.close_menu_window(cx);
                 self.undo(cx);
             }
-            Press::CancelWaiting(action) => self.cancel_waiting(&action, cx),
+            Press::CancelWaiting(account, action) => self.cancel_waiting(account, &action, cx),
             Press::Open(job) => self.jobs.open = Some(job),
             Press::Back => self.jobs.open = None,
             Press::CancelThread(job, (account, thread)) => {
@@ -1237,7 +1360,9 @@ impl Nimbra {
                             self.jobs.cancel(job);
                         }
                         Some(Press::Retry(job)) => self.jobs.forget(job),
-                        Some(Press::CancelWaiting(action)) => self.cancel_waiting(&action, cx),
+                        Some(Press::CancelWaiting(account, action)) => {
+                            self.cancel_waiting(account, &action, cx)
+                        }
                         _ => {}
                     }
                 }
@@ -1332,13 +1457,16 @@ impl Nimbra {
         }
     }
 
-    /// Cancel on a kind of change waiting offline: it is taken out of the queue, and its
-    /// threads go back as they were.
-    fn cancel_waiting(&mut self, action: &outbox::Action, cx: &mut Context<Self>) {
-        if self.catching_up.contains(&self.account_id) {
+    /// Cancel on a kind of change waiting offline: it is taken out of its account's queue,
+    /// and its threads go back as they were.
+    fn cancel_waiting(&mut self, account: String, action: &outbox::Action, cx: &mut Context<Self>) {
+        if self.catching_up.contains(&account) {
             return;
         }
-        let account = self.account_id.clone();
+        if account != self.account_id {
+            self.cancel_away(account, action.clone(), cx);
+            return;
+        }
         let mut taken: Vec<String> = Vec::new();
         self.outbox.changes.retain(|(id, waiting)| {
             if waiting == action {
@@ -1352,16 +1480,83 @@ impl Nimbra {
             return;
         }
         self.save_outbox();
+        eprintln!(
+            "nimbra: took {} waiting change(s) out of the offline queue",
+            taken.len()
+        );
+        self.put_back_waiting(&account, taken, action, cx);
+    }
+
+    /// `cancel_waiting` for an account not shown: taken out of its store's queue by the
+    /// store's writer, so nothing queued meanwhile is lost, then its threads put back.
+    fn cancel_away(&mut self, account: String, action: outbox::Action, cx: &mut Context<Self>) {
+        let Some(store) = self.other_stores.get(&account).cloned() else {
+            eprintln!("nimbra: could not cancel: another account's offline queue is not open");
+            return;
+        };
+        let taken = {
+            let action = action.clone();
+            store.update_soon("outbox", move |outbox: &mut outbox::Outbox| {
+                let mut taken = Vec::new();
+                outbox.changes.retain(|(id, waiting)| {
+                    if *waiting == action {
+                        taken.push(id.clone());
+                        false
+                    } else {
+                        true
+                    }
+                });
+                taken
+            })
+        };
+        cx.spawn(async move |this, cx| {
+            let taken = taken.await;
+            this.update(cx, |this, cx| {
+                match taken {
+                    Ok(Ok(taken)) if taken.is_empty() => {}
+                    Ok(Ok(taken)) => {
+                        eprintln!(
+                            "nimbra: took {} waiting change(s) out of another account's offline queue",
+                            taken.len()
+                        );
+                        this.put_back_waiting(&account, taken, &action, cx);
+                    }
+                    // Its writer said why (`Store::update_soon`).
+                    Ok(Err(_)) => eprintln!(
+                        "nimbra: could not take changes out of another account's offline queue"
+                    ),
+                    Err(_) => eprintln!(
+                        "nimbra: another account's offline queue did not answer a cancel"
+                    ),
+                }
+                this.refresh_away(&account, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The threads of changes taken out of `account`'s offline queue, back as they were.
+    fn put_back_waiting(
+        &mut self,
+        account: &str,
+        mut taken: Vec<String>,
+        action: &outbox::Action,
+        cx: &mut Context<Self>,
+    ) {
         taken.dedup();
+        // Moves are kept for the account shown only (`moved`).
+        let shown = account == self.account_id;
         for id in taken {
             match action {
                 outbox::Action::Change(change) => {
-                    self.put_back(&account, &id, *change, removes(*change), cx);
+                    self.put_back(account, &id, *change, removes(*change), cx);
                 }
                 outbox::Action::Relabel { add, remove } => {
                     // Out of the inbox into a label: back in the inbox, the label off.
-                    if let Some(row) = self.row_of(&id, &account) {
-                        if remove.iter().any(|l| l == "INBOX") || self.moved.contains_key(&id) {
+                    if let Some(row) = self.row_of(&id, account) {
+                        let moved = shown && self.moved.contains_key(&id);
+                        if remove.iter().any(|l| l == "INBOX") || moved {
                             self.done[row] = false;
                         }
                         self.mails[row].labels.retain(|l| !add.contains(l));
@@ -1371,7 +1566,9 @@ impl Nimbra {
                             }
                         }
                     }
-                    self.moved.remove(&id);
+                    if shown {
+                        self.moved.remove(&id);
+                    }
                 }
                 outbox::Action::Delete | outbox::Action::Empty(_) => {}
             }
@@ -2303,7 +2500,7 @@ mod tests {
             Outcome::Failed,
             Some("Server timed out".into()),
         );
-        let rows = |jobs: &Jobs| Rows::of(jobs, false, &[], false, |l| l.to_string(), false, 1);
+        let rows = |jobs: &Jobs| Rows::of(jobs, false, Vec::new(), 1);
         assert_eq!(rows(&jobs).detail, None, "the list until a row is opened");
         jobs.open = Some(id);
         let detail = rows(&jobs).detail.unwrap();
@@ -2364,10 +2561,14 @@ mod tests {
         let rows = Rows::of(
             &jobs,
             true,
-            &waiting,
-            false,
-            |_| "Receipts".into(),
-            false,
+            waiting_rows(
+                "",
+                &Waiting::of(&waiting),
+                false,
+                |_| "Receipts".into(),
+                None,
+                false,
+            ),
             0,
         );
         let listed: Vec<(&str, Option<&Press>)> = rows
@@ -2378,13 +2579,52 @@ mod tests {
         assert_eq!(
             listed,
             [
-                ("0 of 1", Some(&Press::CancelWaiting(moved))),
-                ("0 of 2", Some(&Press::CancelWaiting(read))),
+                ("0 of 1", Some(&Press::CancelWaiting(String::new(), moved))),
+                ("0 of 2", Some(&Press::CancelWaiting(String::new(), read))),
             ],
             "Delete forever is not listed: it can't be put back from here"
         );
         assert!(rows.offline);
-        let sending = Rows::of(&jobs, true, &waiting, false, |_| "R".into(), true, 0);
-        assert!(sending.now.iter().all(|row| row.press.is_none()));
+        let sending = waiting_rows(
+            "",
+            &Waiting::of(&waiting),
+            false,
+            |_| "R".into(),
+            None,
+            true,
+        );
+        assert!(sending.iter().all(|row| row.press.is_none()));
+    }
+
+    #[test]
+    fn another_accounts_waiting_rows_say_whose_and_cancel_in_its_queue() {
+        let read: outbox::Action = mail::Change::MarkRead.into();
+        let waiting = Waiting::of(&[
+            ("a".to_string(), read.clone()),
+            ("b".to_string(), read.clone()),
+        ]);
+        assert_eq!(waiting.changes, 2);
+        let rows = waiting_rows(
+            "work",
+            &waiting,
+            false,
+            |l| l.to_string(),
+            Some("me@work.example"),
+            false,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].line,
+            Line::Note(format!("{} · me@work.example", t!("queue-waiting-online")))
+        );
+        assert_eq!(
+            rows[0].press,
+            Some(Press::CancelWaiting("work".into(), read))
+        );
+        // Only another account's queue: Actions says they go out once it is back.
+        let listed = Rows::of(&Jobs::default(), false, rows, 0);
+        assert!(listed.offline);
+        assert!(listed.cancellable());
+        assert!(Waiting::of(&[]).is_empty());
     }
 }

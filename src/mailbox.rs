@@ -3524,7 +3524,9 @@ impl Nimbra {
             cx.spawn(async move |this, cx| {
                 let queued = matches!(queued.await, Ok(Ok(true)));
                 this.update(cx, |this, cx| {
-                    if !queued {
+                    if queued {
+                        this.refresh_away(&account, cx);
+                    } else {
                         this.start_step(client, account, id, change, removed, cx);
                     }
                 })
@@ -3734,7 +3736,7 @@ impl Nimbra {
             self.outbox.changes.extend(changes);
             self.save_outbox();
             self.went_offline(cx);
-        } else if self.queue_away(account, changes) {
+        } else if self.queue_away(account, changes, cx) {
             self.notice = Some(t!("app-mailbox-account-offline"));
             cx.notify();
         } else {

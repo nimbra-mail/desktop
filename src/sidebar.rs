@@ -774,9 +774,10 @@ impl Nimbra {
             )
     }
 
-    /// "Offline", and how much is waiting to go out.
+    /// "Offline", and how much is waiting to go out: the shown account's changes and
+    /// messages, and the changes of every other account.
     pub(super) fn offline_label(&self) -> String {
-        match self.outbox.changes.len() + self.waiting_mail().count() {
+        match self.outbox.changes.len() + self.waiting_mail().count() + self.away_changes() {
             0 => t!("sidebar-offline").to_string(),
             waiting => t!("sidebar-offline-waiting", n = waiting).to_string(),
         }

@@ -546,9 +546,9 @@ impl Nimbra {
                         eprintln!("nimbra: could not queue the changes left on their way");
                     }
                     client.keep_rows_in(&store);
-                    let waiting = store
-                        .load::<Outbox>("outbox")
-                        .is_some_and(|outbox| !outbox.changes.is_empty());
+                    let waiting = super::queue::Waiting::of(
+                        &store.load::<Outbox>("outbox").unwrap_or_default().changes,
+                    );
                     let snoozed: Vec<Snooze> =
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
                     let inbox_empty = crate::store::Store::saved_empty(&key, &inbox_record);
@@ -563,8 +563,10 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 // Not if it was opened or signed out meanwhile.
                 if account != this.account_id && this.others.contains_key(&account) {
-                    if waiting {
+                    if !waiting.is_empty() {
                         this.away_waiting.insert(account.clone());
+                        this.away_queue.insert(account.clone(), waiting);
+                        cx.notify();
                     }
                     this.other_stores.insert(account.clone(), store);
                     // Its counts last known, until its first check: in the sidebar, its
@@ -745,6 +747,10 @@ impl Nimbra {
             if let Some(store) = self.store.take() {
                 if !self.outbox.changes.is_empty() {
                     self.away_waiting.insert(self.account_id.clone());
+                    self.away_queue.insert(
+                        self.account_id.clone(),
+                        super::queue::Waiting::of(&self.outbox.changes),
+                    );
                 }
                 self.other_stores.insert(self.account_id.clone(), store);
                 // Its list as kept here, which is its store's (changes are handed over).
@@ -757,6 +763,7 @@ impl Nimbra {
         self.other_stores.remove(&id);
         self.snoozed_away.remove(&id);
         self.away_waiting.remove(&id);
+        self.away_queue.remove(&id);
         let reading_queue = self.outbox_pending.take().is_some();
         self.opening = None;
         // Another account opens on its Inbox: not on where the window was at launch, which
@@ -799,7 +806,7 @@ impl Nimbra {
             self.homeless.insert(left.clone(), unkept);
         } else if reading_queue && !unkept.is_empty() {
             // Queued while its store's queue was read, so in no store yet: after that one.
-            self.queue_away(&left, unkept);
+            self.queue_away(&left, unkept, cx);
         }
         self.outbox = Outbox {
             changes: self.homeless.remove(&self.account_id).unwrap_or_default(),
@@ -1549,6 +1556,7 @@ impl Nimbra {
         self.snoozed_away.remove(account);
         self.scheduled_away.remove(account);
         self.away_waiting.remove(account);
+        self.away_queue.remove(account);
         self.account_unread.remove(account);
         self.unread_elsewhere.remove(account);
         self.tallies_kept.remove(account);
@@ -1586,6 +1594,7 @@ impl Nimbra {
         self.other_stores.remove(&account);
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
+        self.away_queue.remove(&account);
         self.account_unread.remove(&account);
         self.unread_elsewhere.remove(&account);
         self.tallies_kept.remove(&account);

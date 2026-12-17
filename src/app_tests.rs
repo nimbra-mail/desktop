@@ -1403,3 +1403,93 @@ fn offline_cancel_takes_a_kind_of_change_out_of_the_queue_and_puts_it_back() {
     wait(cx, crate::outbox::RETRY_EVERY);
     assert!(asked_of(&fake, "t1").is_empty(), "nothing goes out");
 }
+
+/// The row Actions lists for what waits in `account`'s offline queue, if any.
+fn waiting_row_of(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    account: &str,
+) -> Option<queue::Row> {
+    nimbra.read_with(cx, |nimbra, _| {
+        nimbra.queue_rows().now.into_iter().find(|row| {
+            matches!(&row.press, Some(queue::Press::CancelWaiting(whose, _)) if whose == account)
+        })
+    })
+}
+
+#[test]
+fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    home.add(Fake::thread("h2", &["INBOX"], 900));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home.clone()], |ids| {
+        left_on_all_inboxes(&ids[0])
+    });
+    cx.run_until_parked();
+    home.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    pick(&nimbra, cx, &["h1", "h2"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.toggle_star(cx));
+    cx.run_until_parked();
+    let row = waiting_row_of(&nimbra, cx, &ids[1]).expect("listed in Actions");
+    assert_eq!(row.count, "0 of 2");
+    assert!(
+        matches!(&row.line, queue::Line::Note(note) if note.ends_with(" · me@home.example")),
+        "says whose: {:?}",
+        row.line
+    );
+    assert!(
+        matches!(queue_pill(&nimbra, cx), Some(queue::Pill::Offline(label)) if label.contains('2')),
+        "the Offline pill counts them"
+    );
+    let press = row.press.expect("it can be cancelled");
+    nimbra.update(cx, |nimbra, cx| nimbra.queue_press(press, cx));
+    cx.run_until_parked();
+    let starred = nimbra.read_with(cx, |nimbra, _| {
+        nimbra.mails.iter().filter(|mail| mail.starred).count()
+    });
+    assert_eq!(starred, 0, "put back");
+    assert!(waiting_row_of(&nimbra, cx, &ids[1]).is_none());
+    assert!(!matches!(
+        queue_pill(&nimbra, cx),
+        Some(queue::Pill::Offline(_))
+    ));
+    home.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY * 2);
+    assert!(asked_of(&home, "h1").is_empty(), "nothing goes out");
+    assert!(asked_of(&home, "h2").is_empty());
+}
+
+#[test]
+fn an_account_left_offline_keeps_its_changes_listed_until_they_go_out() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home]);
+    work.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    pick(&nimbra, cx, &["w1"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.toggle_star(cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.go_to_row(SidebarRow::Account(ids[1].clone()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx).0, ids[1]);
+    let row = waiting_row_of(&nimbra, cx, &ids[0]).expect("still listed, from Home");
+    assert_eq!(row.count, "0 of 1");
+    work.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY * 2);
+    assert_eq!(asked_of(&work, "w1"), ["Star"]);
+    assert!(
+        waiting_row_of(&nimbra, cx, &ids[0]).is_none(),
+        "gone once it went out"
+    );
+}

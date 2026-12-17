@@ -821,6 +821,10 @@ pub struct Nimbra {
     check_failures: u32,
     /// The accounts not shown that have changes waiting for a connection.
     away_waiting: HashSet<String>,
+    /// What waits in their offline queues, as Actions lists it and the Offline pill counts
+    /// it: read again from each store after every change to it (`refresh_away`). Only
+    /// shown: what is sent is decided by the store itself (`catch_up_away`).
+    away_queue: HashMap<String, queue::Waiting>,
     /// Whether each account's saved Inbox is empty, as last saved here.
     inboxes_saved_empty: HashMap<String, bool>,
     /// Reads of the keychain on their way for the account shown.
@@ -1814,6 +1818,7 @@ impl Nimbra {
             page_failures: 0,
             check_failures: 0,
             away_waiting: HashSet::new(),
+            away_queue: HashMap::new(),
             inboxes_saved_empty: HashMap::new(),
             keychain: Underway::default(),
             keychain_slow: false,

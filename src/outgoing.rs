@@ -74,6 +74,7 @@ impl Nimbra {
         &mut self,
         account: &str,
         changes: Vec<(String, outbox::Action)>,
+        cx: &mut Context<Self>,
     ) -> bool {
         let Some(store) = self.other_stores.get(account) else {
             return false;
@@ -83,6 +84,7 @@ impl Nimbra {
         }));
         self.away_waiting.insert(account.to_string());
         self.away_queued += 1;
+        self.refresh_away(account, cx);
         true
     }
 
@@ -131,7 +133,7 @@ impl Nimbra {
             return;
         };
         let left = left.await;
-        this.update(cx, |this, _| {
+        this.update(cx, |this, cx| {
             // Not if something was put in it since, or it is shown (or gone) by now.
             let same = this
                 .other_stores
@@ -140,6 +142,13 @@ impl Nimbra {
             if same && this.away_queued == queued && matches!(left, Ok(Ok(false))) {
                 this.away_waiting.remove(account);
             }
+            if !matches!(left, Ok(Ok(_))) {
+                // Its writer said why (`Store::update_soon`).
+                eprintln!(
+                    "nimbra: could not take what went out of another account's offline queue"
+                );
+            }
+            this.refresh_away(account, cx);
         })
         .ok();
     }
