@@ -70,6 +70,24 @@
           "value": true
         }
       ]
+    },
+    {
+      "name": "Light",
+      "layers": [
+        {
+          "name": "rim-glow",
+          "image-name": "rim-glow.png",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
     }
   ],
   "supported-platforms": {

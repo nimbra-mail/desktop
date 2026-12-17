@@ -75,8 +75,8 @@
       "name": "Light",
       "layers": [
         {
-          "name": "stars",
-          "image-name": "stars.svg",
+          "name": "rim-glow",
+          "image-name": "rim-glow.png",
           "glass": false
         },
         {
@@ -87,6 +87,11 @@
         {
           "name": "glow",
           "image-name": "glow.svg",
+          "glass": false
+        },
+        {
+          "name": "stars",
+          "image-name": "stars.svg",
           "glass": false
         }
       ],

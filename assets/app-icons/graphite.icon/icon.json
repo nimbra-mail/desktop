@@ -75,6 +75,11 @@
       "name": "Light",
       "layers": [
         {
+          "name": "rim-glow",
+          "image-name": "rim-glow.png",
+          "glass": false
+        },
+        {
           "name": "corona",
           "image-name": "corona.svg",
           "glass": false
