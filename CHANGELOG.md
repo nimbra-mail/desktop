@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Assistants can attach files to drafts.** Through Nimbra's MCP server, `create_draft` and `update_draft` now attach files from the same account's mail, or small text files the assistant writes (plain data such as `.csv`, `.md` or `.ics`, up to 1 MB). Files from your computer can't be attached, and the send sheet lists every file before anything goes out.
 - **Microsoft 365 shared mailboxes.** In Settings › Accounts, a Microsoft account can add shared mailboxes you have Full Access to, such as support@ or billing@. Nimbra checks with Microsoft that it can open each one before adding it. Each shows under Shared in the sidebar with its Inbox, Sent and other folders, and its mail stays out of your own Inbox, All inboxes and notifications.
 
 ### Changed

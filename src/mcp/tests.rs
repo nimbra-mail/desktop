@@ -283,6 +283,63 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     assert_eq!(archived["changed"], json!(["t1"]));
     assert!(!mail.labels_of("t1").contains(&"INBOX".to_string()));
 
+    // Files: one it writes goes on the draft; one from mail must be in the thread; never
+    // a path, and never a kind that runs.
+    let with_file = structured(
+        &call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id,
+                "add_attachments": [{"name": "totals.csv", "text": "a,b\n1,2\n"}]}),
+        )
+        .await,
+    );
+    assert_eq!(with_file["attachments"], json!(["totals.csv"]));
+    let id = with_file["draft_id"].as_str().unwrap().to_string();
+    let saved = mail.drafts.lock().unwrap()[&id].files.clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].mime, "text/csv");
+    assert_eq!(saved[0].bytes, b"a,b\n1,2\n");
+    for refused in [
+        json!([{"name": "run.sh", "text": "rm -rf ~"}]),
+        json!([{"name": "/home/me/.ssh/id_rsa.txt", "text": "x"}]),
+        json!([{"thread_id": "t1", "message_id": "t1-1", "attachment_id": "nope"}]),
+        json!([{"thread_id": "t1", "name": "a.txt", "text": "both"}]),
+    ] {
+        let result = call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id, "add_attachments": refused}),
+        )
+        .await;
+        assert_eq!(result.is_error, Some(true), "{refused}");
+    }
+    let missing = call(
+        &writer,
+        "update_draft",
+        json!({"account": "me@example.com", "draft_id": id, "remove_attachments": ["nope.pdf"]}),
+    )
+    .await;
+    assert_eq!(missing.is_error, Some(true));
+    let made_with = structured(
+        &call(
+            &writer,
+            "create_draft",
+            json!({"account": "me@example.com", "to": ["ana@example.com"], "body": "Here",
+                "attachments": [{"name": "notes.md", "text": "# Notes"}]}),
+        )
+        .await,
+    );
+    assert_eq!(made_with["attachments"], json!(["notes.md"]));
+    let other_id = made_with["draft_id"].as_str().unwrap().to_string();
+    let gone = call(
+        &writer,
+        "delete_draft",
+        json!({"account": "me@example.com", "draft_id": other_id}),
+    )
+    .await;
+    assert_ne!(gone.is_error, Some(true));
+
     let deleted = call(
         &writer,
         "delete_draft",

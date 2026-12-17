@@ -81,10 +81,25 @@ Accounts are named by their email address.
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
-| `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it. |
-| `update_draft`     | Drafts | Changes a draft it wrote.                                       |
+| `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
+| `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
+
+## Files
+
+A draft can carry files of two kinds:
+
+- **From your mail:** a file of the same account, named by its thread, message and
+  attachment id (as `list_attachments` gives them). A forward carries its message's files
+  already.
+- **Written by the assistant:** a small text file (up to 1 MB) of plain data only, ending
+  in `.txt .md .csv .tsv .json .xml .yaml .yml .ics` or `.vcf`. Nothing that runs or
+  renders where it's opened (scripts, web pages, programs).
+
+An assistant can't attach a file from your computer: Nimbra never reads your disk for it.
+A call adds at most 10 files, and a draft's files come to at most 25 MB. The send sheet
+lists every file before anything goes out.
 
 Search takes `from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment
 newer_than: older_than:` and words everywhere; `label:`, `in:`, `before:`, `after:` and `OR`
