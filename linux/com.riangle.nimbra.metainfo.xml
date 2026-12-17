@@ -69,9 +69,6 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.1.69" date="2026-12-17">
-      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.69</url>
-    </release>
     <release version="0.1.68" date="2026-12-16">
       <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.68</url>
     </release>

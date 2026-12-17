@@ -3489,7 +3489,7 @@ dependencies = [
 [[package]]
 name = "imap-proto"
 version = "0.16.7"
-source = "git+https://github.com/nimbra-mail/core?rev=2d5b570c31b222f5c39e7e4b4c2ac9352b09e66f#2d5b570c31b222f5c39e7e4b4c2ac9352b09e66f"
+source = "git+https://github.com/nimbra-mail/core?rev=ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0#ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0"
 dependencies = [
  "nom 7.1.3",
 ]
@@ -4257,7 +4257,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimbra"
-version = "0.1.69"
+version = "0.1.68"
 dependencies = [
  "anyhow",
  "ashpd",
@@ -4316,7 +4316,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.88"
-source = "git+https://github.com/nimbra-mail/core?rev=2d5b570c31b222f5c39e7e4b4c2ac9352b09e66f#2d5b570c31b222f5c39e7e4b4c2ac9352b09e66f"
+source = "git+https://github.com/nimbra-mail/core?rev=ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0#ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0"
 dependencies = [
  "anyhow",
  "apple-native-keyring-store",
