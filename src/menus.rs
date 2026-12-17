@@ -1248,7 +1248,8 @@ impl Render for UndoToast {
                             .items_center()
                             .gap(dp(12.))
                             .pl(dp(16.))
-                            .pr(dp(6.))
+                            // The send icon's edge lines up with the countdown bar's.
+                            .pr(dp(if self.send_now { 9. } else { 6. }))
                             .children(queue.as_ref().map(|toast| toast.lead(&t)))
                             .child(
                                 div()
@@ -1299,41 +1300,6 @@ impl Render for UndoToast {
                                         });
                                     })
                             }))
-                            .when(self.send_now, |d| {
-                                let can_undo = self.can_undo;
-                                let owner = self.owner.clone();
-                                d.child(
-                                    button(
-                                        &t,
-                                        ButtonKind::Ghost,
-                                        &t!("actions-menu-send-now"),
-                                        None,
-                                    )
-                                    .id("send-now")
-                                    // Close to Undo: the two go together.
-                                    .mr(dp(-10.))
-                                    .press_soft()
-                                    .when(!can_undo, |b| b.invisible())
-                                    .on_hover(move |hovered, _, _| {
-                                        crate::popup::pointing_cursor(*hovered && can_undo)
-                                    })
-                                    .on_click(
-                                        move |_, _, cx| {
-                                            cx.stop_propagation();
-                                            // After this click: sending changes this pill, whose
-                                            // window can't be changed while it handles it.
-                                            if can_undo {
-                                                let owner = owner.clone();
-                                                cx.defer(move |cx| {
-                                                    owner
-                                                        .update(cx, |owner, cx| owner.send_now(cx))
-                                                        .ok();
-                                                });
-                                            }
-                                        },
-                                    ),
-                                )
-                            })
                             // Kept in place but hidden once Undo can't stop it, so the words don't move.
                             .when(shows_undo, |d| {
                                 d.child({
@@ -1360,6 +1326,38 @@ impl Render for UndoToast {
                                         },
                                     ))
                                 })
+                            })
+                            // Send now: the send icon, beside Undo's shortcut. Hidden with Undo
+                            // once it is on its way.
+                            .when(self.send_now, |d| {
+                                let can_undo = self.can_undo;
+                                let owner = self.owner.clone();
+                                d.child(
+                                    // Centred by eye: the plane's tip pulls it up and right.
+                                    icon_button_nudged(&t, "send", -1., 1.)
+                                        .id("send-now")
+                                        // Against Undo's button but never over it: one hover
+                                        // at a time (the row's gap is 12).
+                                        .ml(dp(-11.))
+                                        .press(&t)
+                                        .when(!can_undo, |b| b.invisible())
+                                        .when(can_undo, |b| {
+                                            b.tooltip(tip(t.dark, t!("actions-menu-send-now"), ""))
+                                        })
+                                        .on_click(move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            // After this click: sending changes this pill, whose
+                                            // window can't be changed while it handles it.
+                                            if can_undo {
+                                                let owner = owner.clone();
+                                                cx.defer(move |cx| {
+                                                    owner
+                                                        .update(cx, |owner, cx| owner.send_now(cx))
+                                                        .ok();
+                                                });
+                                            }
+                                        }),
+                                )
                             }),
                     )
                     // The countdown's bar: a track, and the time gone by filling it.
