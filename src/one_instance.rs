@@ -180,18 +180,13 @@ mod platform {
             .ok();
     }
 
-    /// The socket's path, in a folder of this user's only. Inside Flatpak, the app's own
-    /// folder there, which every copy of the app shares.
+    /// The socket's path, in a folder of this user's only.
     fn socket() -> Option<PathBuf> {
         let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
         if !runtime.is_absolute() {
             return None;
         }
-        let folder = if std::path::Path::new("/.flatpak-info").exists() {
-            runtime.join("app").join(crate::freedesktop::APP_ID)
-        } else {
-            runtime.join(crate::freedesktop::APP_ID)
-        };
+        let folder = runtime.join(crate::freedesktop::APP_ID);
         std::fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)

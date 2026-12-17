@@ -12,18 +12,6 @@ pub const NAME: &str = "nimbra";
 
 /// The program and its arguments that start the helper on this installation.
 pub fn command() -> Option<(String, Vec<String>)> {
-    // Flatpak: the helper is inside the sandbox, started through flatpak.
-    #[cfg(target_os = "linux")]
-    if Path::new("/.flatpak-info").exists() {
-        return Some((
-            "flatpak".into(),
-            vec![
-                "run".into(),
-                "--command=nimbra-mcp".into(),
-                crate::freedesktop::APP_ID.into(),
-            ],
-        ));
-    }
     // An AppImage runs from a folder that moves each launch: its own path stays.
     #[cfg(target_os = "linux")]
     if let Some(image) = crate::program::appimage() {

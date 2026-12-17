@@ -2,7 +2,7 @@
 //! unread count on the launcher icon, opening at login, the default mail app, notifications,
 //! waking from sleep, the network coming back, and the display options (animations,
 //! contrast). Each works on any desktop that follows the freedesktop.org specifications
-//! (GNOME, KDE, Cinnamon, Xfce), and inside Flatpak through its portals.
+//! (GNOME, KDE, Cinnamon, Xfce).
 //!
 //! Every call that goes to D-Bus is made on a thread of its own: a desktop without one of
 //! these services answers late or never, and the app's window never waits for it. zbus's API
@@ -24,12 +24,6 @@ pub const APP_ID: &str = "com.riangle.nimbra";
 
 /// Its desktop file, as the desktop knows it.
 const DESKTOP_FILE: &str = "com.riangle.nimbra.desktop";
-
-/// Whether Nimbra runs inside Flatpak's sandbox, where the portals stand in for files it
-/// cannot write (the autostart folder, the default apps).
-fn in_flatpak() -> bool {
-    std::path::Path::new("/.flatpak-info").exists()
-}
 
 /// Starts listening: sleep, the network, the display options and the answers to
 /// notifications. Once, when the app starts.
@@ -95,8 +89,7 @@ fn send(job: impl FnOnce(&Connection) + Send + 'static) {
 // ---- The unread count ----
 
 /// Shows `count` on the launcher's icon (GNOME's dock, KDE's task manager, Plank), or none
-/// for zero: Unity's LauncherEntry signal, which those docks all read. A signal, so it needs
-/// no permission inside Flatpak either.
+/// for zero: Unity's LauncherEntry signal, which those docks all read.
 pub fn set_badge(count: u32) {
     send(move |bus| {
         let mut properties: HashMap<&str, Variant<'_>> = HashMap::new();
@@ -117,7 +110,7 @@ pub fn set_badge(count: u32) {
 
 // ---- Opening at login ----
 
-/// The autostart entry Nimbra writes (outside Flatpak), per the XDG Autostart specification.
+/// The autostart entry Nimbra writes, per the XDG Autostart specification.
 fn autostart_file() -> Option<PathBuf> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -126,23 +119,11 @@ fn autostart_file() -> Option<PathBuf> {
     Some(config.join("autostart").join(DESKTOP_FILE))
 }
 
-/// Inside Flatpak the portal keeps the entry where Nimbra cannot read it: the last answer
-/// is kept here instead.
-fn login_choice_file() -> Option<PathBuf> {
-    crate::folders::data_file("open-at-login")
-}
-
 pub fn opens_at_login() -> bool {
-    if in_flatpak() {
-        return login_choice_file().is_some_and(|file| file.exists());
-    }
     autostart_file().is_some_and(|file| file.exists())
 }
 
 pub fn set_open_at_login(on: bool) -> Result<(), String> {
-    if in_flatpak() {
-        return set_open_at_login_portal(on);
-    }
     let file =
         autostart_file().ok_or_else(|| t!("system-login-item-no-settings-folder").to_string())?;
     if !on {
@@ -167,7 +148,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
 /// (an AppImage first run from Downloads) opens this one at the next login.
 /// Not from a development build, which would point it at the build folder.
 fn refresh_open_at_login() {
-    if in_flatpak() || cfg!(debug_assertions) {
+    if cfg!(debug_assertions) {
         return;
     }
     let (Some(file), Ok(exe)) = (autostart_file(), crate::program::path()) else {
@@ -232,42 +213,6 @@ fn autostart_exec(exe: &str) -> String {
     format!("Exec={exec} {}", crate::tray::AT_LOGIN)
 }
 
-/// The Background portal adds (or takes away) Nimbra's autostart entry for it.
-fn set_open_at_login_portal(on: bool) -> Result<(), String> {
-    let bus = session().ok_or_else(|| t!("system-login-item-no-desktop").to_string())?;
-    let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
-    options.insert(
-        "reason",
-        Variant::from(t!("system-login-item-reason").to_string()),
-    );
-    options.insert("autostart", Variant::Bool(on));
-    options.insert(
-        "commandline",
-        Variant::from(vec!["nimbra", crate::tray::AT_LOGIN]),
-    );
-    options.insert("dbus-activatable", Variant::Bool(false));
-    zbus::block_on(bus.call_method(
-        Some("org.freedesktop.portal.Desktop"),
-        "/org/freedesktop/portal/desktop",
-        Some("org.freedesktop.portal.Background"),
-        "RequestBackground",
-        &("", options),
-    ))
-    .map_err(|_| t!("system-login-item-refused-desktop").to_string())?;
-    let file =
-        login_choice_file().ok_or_else(|| t!("system-login-item-choice-failed").to_string())?;
-    if on {
-        std::fs::write(file, b"").map_err(|_| t!("system-login-item-choice-failed").to_string())
-    } else {
-        match std::fs::remove_file(file) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(t!("system-login-item-choice-failed").to_string())
-            }
-            _ => Ok(()),
-        }
-    }
-}
-
 // ---- The default mail app ----
 
 /// Whether Nimbra is installed where the desktop finds it (its desktop file), which is what
@@ -300,20 +245,16 @@ pub fn default_mail_app() -> Option<MailApp> {
     })
 }
 
-/// Makes Nimbra the app for `mailto:` links. Inside Flatpak only the system's settings can.
+/// Makes Nimbra the app for `mailto:` links.
 pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(), String>> {
     let (done, answer) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
         use gio::prelude::AppInfoExt;
-        let made = if in_flatpak() {
-            Err(t!("system-mail-app-flatpak").to_string())
-        } else {
-            match ours() {
-                None => Err(t!("system-mail-app-not-installed").to_string()),
-                Some(app) => app
-                    .set_as_default_for_type("x-scheme-handler/mailto")
-                    .map_err(|_| t!("system-mail-app-failed").to_string()),
-            }
+        let made = match ours() {
+            None => Err(t!("system-mail-app-not-installed").to_string()),
+            Some(app) => app
+                .set_as_default_for_type("x-scheme-handler/mailto")
+                .map_err(|_| t!("system-mail-app-failed").to_string()),
         };
         done.send(made).ok();
     });

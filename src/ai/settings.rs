@@ -29,7 +29,7 @@ pub enum Missing {
     Model,
     /// No API key saved.
     Key,
-    /// The CLI isn't installed where Nimbra looks (or can't run, in the Flatpak).
+    /// The CLI isn't installed where Nimbra looks.
     Program,
     /// The address isn't one Nimbra will talk to.
     Address,

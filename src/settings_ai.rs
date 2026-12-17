@@ -7,7 +7,7 @@ use super::*;
 use crate::ai::{
     self, StopOnDrop, Update,
     actions::Action,
-    http, locate,
+    http,
     model::AiError,
     prompt::{self, Job},
     providers::{Key, claude_cli, codex_cli},
@@ -556,9 +556,6 @@ impl SettingsWindow {
                 .min_w(dp(0.))
                 .truncate()
                 .into_any_element(),
-            None if !locate::cli_allowed() => {
-                meta(t!("settings-ai-cli-flatpak"), t.amber).into_any_element()
-            }
             None => meta(t!("settings-ai-cli-missing"), t.amber).into_any_element(),
         };
         // The CLI's own names, which stay right as its models change; Codex has no list

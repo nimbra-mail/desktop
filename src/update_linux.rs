@@ -26,7 +26,7 @@
 //! pass for the other), waits in the update folder and takes the old file's place, under its
 //! name, once Nimbra quits.
 //!
-//! Other copies (Arch's package, which pacman updates, a Flatpak, a build of one's own) are
+//! Other copies (Arch's package, which pacman updates, a build of one's own) are
 //! left to their own way (`bundle`).
 
 use std::path::{Path, PathBuf};
@@ -98,13 +98,11 @@ fn install_of(exe: &Path) -> Option<Install> {
     if exe == Path::new(INSTALLED) {
         return installed_version().is_some().then_some(Install::Package);
     }
-    // Copies a system or a sandbox keeps (Arch's package in /usr, a Flatpak, Nix, a Snap)
-    // are theirs to update.
-    let kept = ["/usr", "/app", "/nix", "/snap"]
+    // Copies a system keeps (Arch's package in /usr, Nix, a Snap) are theirs to update.
+    let kept = ["/usr", "/nix", "/snap"]
         .iter()
         .any(|folder| exe.starts_with(folder));
-    let sandboxed = std::env::var_os("FLATPAK_ID").is_some();
-    (!kept && !sandboxed && exe.parent().is_some_and(can_write)).then_some(Install::Tarball)
+    (!kept && exe.parent().is_some_and(can_write)).then_some(Install::Tarball)
 }
 
 /// Whether this process may write into `folder` (replace a file in it), without writing.
@@ -892,7 +890,6 @@ mod tests {
     fn copies_a_system_keeps_are_not_replaced() {
         for path in [
             "/usr/local/bin/nimbra",
-            "/app/bin/nimbra",
             "/nix/store/abc-nimbra/bin/nimbra",
             "/snap/nimbra/1/bin/nimbra",
         ] {

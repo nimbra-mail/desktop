@@ -43,10 +43,6 @@ Keys are kept encrypted, with the key to them in your system's keychain, never i
 settings file or the log. Nimbra never reads Claude Code's or Codex's sign-in: it runs the
 program you installed, and that program signs in as you.
 
-In the Flatpak, Claude Code and Codex aren't offered: running a program outside the sandbox
-would need a permission that hands Nimbra your whole computer. Models on your computer and
-API keys work there.
-
 ## What it can do
 
 **While writing** (⌘J, or Ctrl+J, in the composer). It works on the text you selected, or

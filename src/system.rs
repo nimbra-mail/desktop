@@ -188,7 +188,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// An XDG autostart entry (the Background portal inside Flatpak).
+/// An XDG autostart entry.
 #[cfg(target_os = "linux")]
 pub fn opens_at_login() -> bool {
     crate::freedesktop::opens_at_login()
@@ -277,8 +277,8 @@ pub fn set_open_at_login(_on: bool) -> Result<(), String> {
     Err(t!("system-login-item-macos-only").to_string())
 }
 
-/// Opens a checked link (web or mail) with the desktop's own app for it, through GIO (the
-/// document portal inside Flatpak). Never through a shell. From the AppImage, through the
+/// Opens a checked link (web or mail) with the desktop's own app for it, through GIO.
+/// Never through a shell. From the AppImage, through the
 /// system's xdg-open with the system's environment instead: the GIO inside would start the
 /// browser with the AppImage's GTK, and needs a helper the AppImage doesn't carry.
 #[cfg(target_os = "linux")]
