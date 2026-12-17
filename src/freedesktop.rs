@@ -43,6 +43,7 @@ pub fn install() {
         .spawn(watch_settings)
         .ok();
     notifications::listen();
+    refresh_open_at_login();
 }
 
 // ---- The session bus, shared ----
@@ -151,8 +152,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
             Err(_) => Err(t!("system-login-item-off-failed").to_string()),
         };
     }
-    let exe =
-        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
+    let exe = crate::program::path().map_err(|_| t!("system-login-item-no-program").to_string())?;
     let entry = autostart_entry(&exe.to_string_lossy());
     let folder = file
         .parent()
@@ -162,9 +162,57 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
         .map_err(|_| t!("system-login-item-save-failed").to_string())
 }
 
-/// The desktop entry that opens Nimbra at login, with `exe` quoted as the Desktop Entry
-/// specification asks for an Exec key, and told it was opened at login (`tray::AT_LOGIN`).
+/// Points an existing autostart entry at the program running now, so one written by an
+/// older Nimbra (an AppImage's mount folder, gone after a reboot) or by a copy since moved
+/// (an AppImage first run from Downloads) opens this one at the next login.
+/// Not from a development build, which would point it at the build folder.
+fn refresh_open_at_login() {
+    if in_flatpak() || cfg!(debug_assertions) {
+        return;
+    }
+    let (Some(file), Ok(exe)) = (autostart_file(), crate::program::path()) else {
+        return;
+    };
+    let Ok(entry) = std::fs::read_to_string(&file) else {
+        return;
+    };
+    if let Some(entry) = with_exec(&entry, &autostart_exec(&exe.to_string_lossy())) {
+        std::fs::write(&file, entry)
+            .map_err(|error| log::info!("the login entry was not updated: {error}"))
+            .ok();
+    }
+}
+
+/// `entry` with its Exec key set to `exec`, if that changes it. The rest stays as the
+/// desktop's settings may have left it (`Hidden`, `X-GNOME-Autostart-enabled`).
+fn with_exec(entry: &str, exec: &str) -> Option<String> {
+    let mut changed = false;
+    let lines: Vec<&str> = entry
+        .lines()
+        .map(|line| {
+            if line.starts_with("Exec=") && line != exec {
+                changed = true;
+                exec
+            } else {
+                line
+            }
+        })
+        .collect();
+    changed.then(|| lines.join("\n") + "\n")
+}
+
+/// The desktop entry that opens Nimbra at login.
 fn autostart_entry(exe: &str) -> String {
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Nimbra\n{}\nIcon={APP_ID}\n\
+         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
+        autostart_exec(exe)
+    )
+}
+
+/// The entry's Exec key: `exe` quoted as the Desktop Entry specification asks, and told
+/// it was opened at login (`tray::AT_LOGIN`).
+fn autostart_exec(exe: &str) -> String {
     let mut quoted = String::from("\"");
     for c in exe.chars() {
         match c {
@@ -181,11 +229,7 @@ fn autostart_entry(exe: &str) -> String {
     quoted.push('"');
     // Escaped once more for the desktop file's own string rules.
     let exec = quoted.replace('\\', "\\\\");
-    format!(
-        "[Desktop Entry]\nType=Application\nName=Nimbra\nExec={exec} {}\nIcon={APP_ID}\n\
-         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
-        crate::tray::AT_LOGIN
-    )
+    format!("Exec={exec} {}", crate::tray::AT_LOGIN)
 }
 
 /// The Background portal adds (or takes away) Nimbra's autostart entry for it.
@@ -724,6 +768,23 @@ mod tests {
         assert!(entry.contains("Exec=\"/opt/My Apps/nimbra\" --background\n"));
         let entry = autostart_entry("/home/a$b/100%/nim\"bra");
         assert!(entry.contains(r#"Exec="/home/a\\$b/100%%/nim\\"bra" --background"#));
+    }
+
+    #[test]
+    fn a_login_entry_follows_the_program_where_it_runs_now() {
+        let old = autostart_entry("/tmp/.mount_NimbraHAndJo/usr/bin/nimbra");
+        let now = autostart_exec("/home/a/Applications/Nimbra.AppImage");
+        assert_eq!(
+            with_exec(&old, &now),
+            Some(autostart_entry("/home/a/Applications/Nimbra.AppImage"))
+        );
+        // Already right: nothing to write.
+        let current = autostart_entry("/home/a/Applications/Nimbra.AppImage");
+        assert_eq!(with_exec(&current, &now), None);
+        // What the desktop changed in it stays.
+        let hidden = old.replace("NoDisplay=true\n", "NoDisplay=true\nHidden=true\n");
+        let fixed = with_exec(&hidden, &now).unwrap();
+        assert!(fixed.contains(&format!("{now}\n")) && fixed.contains("Hidden=true\n"));
     }
 
     #[test]

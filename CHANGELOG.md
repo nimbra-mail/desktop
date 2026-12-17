@@ -21,6 +21,7 @@
 - **S and U in a conversation's own window.** In a conversation opened in its own window, S and U did nothing. They now star it and mark it unread, as in the main window. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Reload shows an invitation that failed to load.** A calendar invitation that could not be downloaded (offline, or a server error) showed no card until Nimbra was restarted. Reload now tries it again. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Messages from links keep their text on Linux without WPE WebKit.** Where the rich editor can't start, the first message opened from a mailto or unsubscribe link lost its text, and typing went nowhere until a click. It now keeps the text, and the keyboard goes to the message. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Open at login works with the AppImage.** Turned on from an AppImage, Open at login pointed at the folder the AppImage unpacks itself into while it runs, which is gone after a restart, so Nimbra never opened at login. It now points at the AppImage file, and an entry made before is fixed the next time Nimbra opens, following the AppImage to wherever you last opened it from.
 
 ## [0.1.68] - 2026-12-16
 

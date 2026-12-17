@@ -50,6 +50,8 @@ mod popup;
 mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;
+#[cfg(not(target_os = "macos"))]
+mod program;
 mod quitting;
 mod quoted;
 mod saving;

@@ -79,20 +79,9 @@ impl Install {
     }
 }
 
-/// The AppImage this process runs from, if it does: its runtime names the file in
-/// `APPIMAGE` and the folder it mounted it at in `APPDIR`, which this binary is inside.
-fn appimage() -> Option<PathBuf> {
-    let file = PathBuf::from(std::env::var_os("APPIMAGE")?);
-    let mounted = PathBuf::from(std::env::var_os("APPDIR")?);
-    let exe = std::env::current_exe().ok()?;
-    (file.is_absolute() && exe.starts_with(&mounted))
-        .then(|| file.canonicalize().ok())
-        .flatten()
-}
-
 /// How the Nimbra at `exe` was installed, if it updates at all.
 fn install_of(exe: &Path) -> Option<Install> {
-    if appimage().is_some_and(|file| file == exe) {
+    if crate::program::appimage().is_some_and(|file| file == exe) {
         return exe
             .parent()
             .is_some_and(can_write)
@@ -123,11 +112,7 @@ fn can_write(folder: &Path) -> bool {
 /// The installed Nimbra this process runs from: the .deb's, the .rpm's, the tarball's, or
 /// the AppImage file.
 pub fn bundle() -> Option<PathBuf> {
-    if let Some(file) = appimage() {
-        return install_of(&file).map(|_| file);
-    }
-    let exe = running_from(&std::env::current_exe().ok()?);
-    let exe = exe.canonicalize().ok()?;
+    let exe = crate::program::path().ok()?.canonicalize().ok()?;
     install_of(&exe).map(|_| exe)
 }
 
@@ -294,13 +279,6 @@ fn staged_binary(install: Install) -> Option<String> {
     }
     let _ = std::fs::remove_dir_all(&work);
     None
-}
-
-/// The file this process was started from. Once an update has replaced it, Linux names the
-/// old one "/usr/bin/nimbra (deleted)": it is still the installed Nimbra.
-fn running_from(exe: &std::path::Path) -> PathBuf {
-    let text = exe.to_string_lossy();
-    PathBuf::from(text.strip_suffix(" (deleted)").unwrap_or(&text))
 }
 
 /// The version that opens with a restart, when it is newer than this one: for the .deb and
@@ -784,16 +762,6 @@ mod tests {
         assert!(lib.join("nimbra/wpe-webkit-2.0/WPEWebProcess").exists());
         assert!(!lib.join("nimbra.new").exists() && !lib.join("nimbra.old").exists());
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_replaced_binary_is_still_the_installed_one() {
-        let path = |p: &str| running_from(std::path::Path::new(p));
-        assert_eq!(
-            path("/usr/bin/nimbra (deleted)"),
-            PathBuf::from("/usr/bin/nimbra")
-        );
-        assert_eq!(path("/usr/bin/nimbra"), PathBuf::from("/usr/bin/nimbra"));
     }
 
     #[test]

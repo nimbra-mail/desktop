@@ -246,8 +246,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
             Err(t!("system-login-item-off-failed").to_string())
         };
     }
-    let exe =
-        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
+    let exe = crate::program::path().map_err(|_| t!("system-login-item-no-program").to_string())?;
     let command = format!("\"{}\" {}", exe.display(), crate::tray::AT_LOGIN);
     let data: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
     // SAFETY: the strings and the data live through the call; the size is in bytes.

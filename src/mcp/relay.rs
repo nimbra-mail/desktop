@@ -140,7 +140,7 @@ fn start_nimbra() -> Result<(), String> {
 #[cfg(not(target_os = "macos"))]
 fn start_nimbra() -> Result<(), String> {
     // In an AppImage, the image itself (`nimbra --mcp` runs from inside it).
-    let image = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from);
+    let image = crate::program::appimage();
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let name = if cfg!(windows) {
         "nimbra.exe"
