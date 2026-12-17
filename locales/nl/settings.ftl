@@ -618,6 +618,20 @@ settings-assistants-read-detail = Assistenten kunnen de e-mail en bijlagen ervan
 settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster geven en e-mail als gelezen of ongelezen markeren.
 settings-assistants-drafts-detail = Ook concepten schrijven. Die worden alleen in Concepten bewaard.
 settings-assistants-send-detail = Ook vragen om een concept te versturen. Nimbra laat je elk bericht zien, en alleen jouw ja verstuurt het.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Bestanden op deze { -device }
+settings-assistants-files-label = Bijvoegen bij concepten
+settings-assistants-files-none = Niets
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Kies map…
+settings-assistants-files-any = Elk bestand
+settings-assistants-files-none-detail = Assistenten kunnen alleen bestanden uit je e-mail bijvoegen en tekstbestanden die ze zelf schrijven.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Bestanden in { $folder } en de mappen erin.
+settings-assistants-files-any-detail = Elk bestand dat je kunt openen, behalve verborgen bestanden en wat het systeem en apps voor zichzelf houden.
+settings-assistants-files-any-warning = Een assistent kan elk van je bestanden bij een concept voegen, ook als een e-mail dat vraagt. Bekijk elk bestand voordat je verstuurt.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Sta toe
 settings-assistants-connect-title = Verbind een assistent
 settings-assistants-claude-code = Voer dit één keer uit in een terminal om Nimbra aan Claude Code toe te voegen.
 settings-assistants-copy = Kopieer

@@ -132,15 +132,17 @@ pub struct CreateIn {
     pub subject: Option<String>,
     /// What to write, as plain text (Nimbra adds the signature and any quote).
     pub body: String,
-    /// Files to attach (at most 10): ones from this account's mail, or small text files you
-    /// write. A forward already carries the forwarded message's files.
+    /// Files to attach (at most 10): ones from this account's mail, small text files you
+    /// write, or files on this computer where the user allows them. A forward already
+    /// carries the forwarded message's files.
     #[serde(default)]
     pub attachments: Option<Vec<FileIn>>,
 }
 
-/// A file to attach: either one already in the account's mail (`thread_id`, `message_id`
-/// and `attachment_id`, as `list_attachments` gives them), or a small text file you write
-/// (`name` and `text`). Never a file from the computer.
+/// A file to attach: one already in the account's mail (`thread_id`, `message_id` and
+/// `attachment_id`, as `list_attachments` gives them), a small text file you write (`name`
+/// and `text`), or a file on this computer (`path`), only where the user allows it in
+/// Nimbra (`local`).
 #[derive(Deserialize, JsonSchema)]
 pub struct FileIn {
     #[serde(default)]
@@ -156,6 +158,12 @@ pub struct FileIn {
     /// A file you write: its whole content, as text (at most 1 MB).
     #[serde(default)]
     pub text: Option<String>,
+    /// A file on this computer: its whole path (such as ~/Documents/report.pdf), of any
+    /// kind (a PDF, a picture…). Only where the user allows it in Nimbra's Settings ›
+    /// Assistants MCP › Files on this computer: one folder, or any file. You get its name
+    /// back, never its content.
+    #[serde(default)]
+    pub path: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -302,8 +310,9 @@ fn written_file(name: &str, text: &str) -> Result<mail::OutgoingFile, String> {
 }
 
 /// Adds the files asked for to `out`: those from the account's mail found in their
-/// threads, those written checked. A file already on it is not added twice. The whole
-/// stays within `MOST_DRAFT_BYTES`.
+/// threads, those written checked, those on this computer where the user allows them
+/// (`local`). A file already on it is not added twice. The whole stays within
+/// `MOST_DRAFT_BYTES`.
 async fn attach(
     linked: &super::Linked,
     out: &mut mail::Outgoing,
@@ -316,8 +325,9 @@ async fn attach(
         std::collections::HashMap::new();
     for file in asked {
         let from_mail = (&file.thread_id, &file.message_id, &file.attachment_id);
-        match (from_mail, &file.name, &file.text) {
-            ((Some(thread_id), Some(message_id), Some(attachment_id)), None, None) => {
+        let written = (&file.name, &file.text);
+        match (from_mail, written, &file.path) {
+            ((Some(thread_id), Some(message_id), Some(attachment_id)), (None, None), None) => {
                 if !threads.contains_key(thread_id) {
                     let client = linked.client.clone();
                     let id = thread_id.clone();
@@ -337,9 +347,27 @@ async fn attach(
                     out.kept.push(attachment.clone());
                 }
             }
-            ((None, None, None), Some(name), Some(text)) => {
+            ((None, None, None), (Some(name), Some(text)), None) => {
                 let file = written_file(name, text)?;
                 if out.files.iter().any(|f| f.name == file.name) {
+                    return Err(format!("{} is attached already", file.name));
+                }
+                out.files.push(file);
+            }
+            ((None, None, None), (None, None), Some(path)) => {
+                // Read where the user allows it, as they allow it now.
+                let files = access::loaded().map(|a| a.files).unwrap_or_default();
+                let path = path.clone();
+                let file = blocking(move || {
+                    let places = super::local::Places::here();
+                    let real = super::local::allowed(&files, &path, &places, MOST_DRAFT_BYTES)
+                        .map_err(anyhow::Error::msg)?;
+                    super::local::read(&real, MOST_DRAFT_BYTES)
+                })
+                .await?;
+                if out.files.iter().any(|f| f.name == file.name)
+                    || out.kept.iter().any(|a| a.name == file.name)
+                {
                     return Err(format!("{} is attached already", file.name));
                 }
                 out.files.push(file);
@@ -347,7 +375,7 @@ async fn attach(
             _ => {
                 return Err(
                     "each file is either thread_id, message_id and attachment_id \
-                    (from mail), or name and text (one you write)"
+                    (from mail), name and text (one you write), or path (on this computer)"
                         .into(),
                 );
             }
@@ -362,6 +390,21 @@ async fn attach(
         ));
     }
     Ok(())
+}
+
+/// The activity log's detail, with the files on this computer a call asked for: which of
+/// the user's files an assistant took is theirs to see (Settings › Assistants MCP).
+fn with_paths(detail: String, files: Option<&[FileIn]>) -> String {
+    let paths: Vec<&str> = files
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|file| file.path.as_deref())
+        .collect();
+    match (detail.is_empty(), paths.is_empty()) {
+        (_, true) => detail,
+        (true, false) => paths.join(" "),
+        (false, false) => format!("{detail} {}", paths.join(" ")),
+    }
 }
 
 /// Takes the files named off `out`; a name it does not carry is an error, so nothing is
@@ -518,7 +561,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Writes a draft (new, reply, reply_all or forward) and saves it in the account's Drafts, with any files asked for: ones from this account's mail, or small text files you write. Nothing is sent. Returns the draft as it will go out.",
+        description = "Writes a draft (new, reply, reply_all or forward) and saves it in the account's Drafts, with any files asked for: ones from this account's mail, small text files you write, or files on this computer where the user allows them. Nothing is sent. Returns the draft as it will go out.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -530,7 +573,10 @@ impl Tools {
         &self,
         Parameters(input): Parameters<CreateIn>,
     ) -> Result<Json<DraftOut>, String> {
-        let detail = input.thread_id.clone().unwrap_or_default();
+        let detail = with_paths(
+            input.thread_id.clone().unwrap_or_default(),
+            input.attachments.as_deref(),
+        );
         let result = async {
             let kind = Kind::parse(input.kind.as_deref())?;
             let linked = self.account(&input.account, Level::Drafts).await?;
@@ -619,7 +665,7 @@ impl Tools {
         &self,
         Parameters(input): Parameters<UpdateIn>,
     ) -> Result<Json<DraftOut>, String> {
-        let detail = input.draft_id.clone();
+        let detail = with_paths(input.draft_id.clone(), input.add_attachments.as_deref());
         let result = async {
             let linked = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)

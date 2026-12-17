@@ -618,6 +618,20 @@ settings-assistants-read-detail = Assistenter kan søge i og læse kontoens mail
 settings-assistants-triage-detail = Kan også arkivere, smide i papirkurven, stjernemarkere og markere mail som læst eller ulæst.
 settings-assistants-drafts-detail = Kan også skrive kladder. De gemmes kun i Kladder.
 settings-assistants-send-detail = Kan også bede om at sende en kladde. Nimbra viser dig hver besked, og kun dit ja sender den.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Filer på denne { -device }
+settings-assistants-files-label = Vedhæft til kladder
+settings-assistants-files-none = Ingenting
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Vælg mappe…
+settings-assistants-files-any = Enhver fil
+settings-assistants-files-none-detail = Assistenter kan kun vedhæfte filer fra din mail og tekstfiler, de selv skriver.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Filer i { $folder } og mapperne i den.
+settings-assistants-files-any-detail = Enhver fil, du kan åbne, undtagen skjulte filer og det, systemet og apps gemmer til sig selv.
+settings-assistants-files-any-warning = En assistent kan vedhæfte enhver af dine filer til en kladde, også når en e-mail beder den om det. Se hver fil igennem, før du sender.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Tillad
 settings-assistants-connect-title = Forbind en assistent
 settings-assistants-claude-code = Kør dette én gang i en terminal for at føje Nimbra til Claude Code.
 settings-assistants-copy = Kopiér

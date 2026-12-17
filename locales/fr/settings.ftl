@@ -618,6 +618,20 @@ settings-assistants-read-detail = Les assistants peuvent rechercher et lire son 
 settings-assistants-triage-detail = Aussi archiver, mettre à la corbeille, suivre et marquer le courrier comme lu ou non lu.
 settings-assistants-drafts-detail = Aussi rédiger des brouillons. Ils sont seulement enregistrés dans Brouillons.
 settings-assistants-send-detail = Aussi demander l’envoi d’un brouillon. Nimbra vous montre chaque message, et seul votre oui l’envoie.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fichiers sur votre { -device }
+settings-assistants-files-label = Joindre aux brouillons
+settings-assistants-files-none = Rien
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Choisir un dossier…
+settings-assistants-files-any = Tout fichier
+settings-assistants-files-none-detail = Les assistants ne peuvent joindre que des fichiers de votre courrier et des fichiers texte qu’ils écrivent.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Les fichiers de { $folder } et des dossiers qu’il contient.
+settings-assistants-files-any-detail = Tout fichier que vous pouvez ouvrir, sauf les fichiers masqués et ce que le système et les apps gardent pour eux.
+settings-assistants-files-any-warning = Un assistant peut joindre n’importe lequel de vos fichiers à un brouillon, même quand un e-mail le lui demande. Vérifiez chaque fichier avant d’envoyer.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Autoriser
 settings-assistants-connect-title = Connecter un assistant
 settings-assistants-claude-code = Exécutez ceci une fois dans un terminal pour ajouter Nimbra à Claude Code.
 settings-assistants-copy = Copier

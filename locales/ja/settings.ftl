@@ -609,6 +609,20 @@ settings-assistants-read-detail = アシスタントはメールと添付ファ�
 settings-assistants-triage-detail = さらに、アーカイブ、ゴミ箱への移動、スターを付ける、既読・未読にする操作もできます。
 settings-assistants-drafts-detail = さらに、下書きも作成できます。下書きは「下書き」に保存されるだけです。
 settings-assistants-send-detail = さらに、下書きの送信を依頼できます。Nimbraがメッセージを1通ずつ表示し、あなたが承認したときだけ送信されます。
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = この{ -device }上のファイル
+settings-assistants-files-label = 下書きへの添付
+settings-assistants-files-none = なし
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = フォルダを選択…
+settings-assistants-files-any = すべてのファイル
+settings-assistants-files-none-detail = アシスタントが添付できるのは、メール内のファイルと、アシスタント自身が書いたテキストファイルだけです。
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } とその中のフォルダにあるファイル。
+settings-assistants-files-any-detail = 開くことができるすべてのファイル。ただし、隠しファイルと、システムやアプリが自分用に保管しているものは除きます。
+settings-assistants-files-any-warning = アシスタントは、メールに指示された場合でも、あなたのどのファイルでも下書きに添付できます。送信する前にすべてのファイルを確認してください。
+# The button of the system's folder picker.
+settings-assistants-files-choose = 許可
 settings-assistants-connect-title = アシスタントを接続
 settings-assistants-claude-code = ターミナルでこれを一度実行すると、Claude CodeにNimbraが追加されます。
 settings-assistants-copy = コピー

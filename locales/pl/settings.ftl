@@ -641,6 +641,20 @@ settings-assistants-read-detail = Asystenci mogą wyszukiwać i czytać jego poc
 settings-assistants-triage-detail = Także archiwizować, przenosić do kosza, oznaczać gwiazdką i oznaczać pocztę jako przeczytaną lub nieprzeczytaną.
 settings-assistants-drafts-detail = Także pisać wersje robocze. Są one tylko zapisywane w Wersjach roboczych.
 settings-assistants-send-detail = Także prosić o wysłanie wersji roboczej. Nimbra pokazuje ci każdą wiadomość i wysyła ją tylko po twoim „tak”.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Pliki na tym { -device }
+settings-assistants-files-label = Dołączanie do wersji roboczych
+settings-assistants-files-none = Nic
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Wybierz folder…
+settings-assistants-files-any = Dowolny plik
+settings-assistants-files-none-detail = Asystenci mogą dołączać tylko pliki z Twojej poczty i pliki tekstowe, które sami napiszą.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Pliki w folderze { $folder } i w folderach w nim.
+settings-assistants-files-any-detail = Dowolny plik, który możesz otworzyć, z wyjątkiem plików ukrytych i tego, co system i aplikacje zachowują dla siebie.
+settings-assistants-files-any-warning = Asystent może dołączyć do wersji roboczej dowolny Twój plik, także gdy każe mu to e-mail. Przed wysłaniem sprawdź każdy plik.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Zezwól
 settings-assistants-connect-title = Połącz asystenta
 settings-assistants-claude-code = Uruchom to raz w terminalu, aby dodać Nimbrę do Claude Code.
 settings-assistants-copy = Kopiuj

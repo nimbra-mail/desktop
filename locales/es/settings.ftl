@@ -618,6 +618,20 @@ settings-assistants-read-detail = Los asistentes pueden buscar y leer su correo 
 settings-assistants-triage-detail = Además, archivar, mover a la papelera, destacar y marcar correo como leído o no leído.
 settings-assistants-drafts-detail = Además, escribir borradores. Solo se guardan en Borradores.
 settings-assistants-send-detail = Además, pedir que se envíe un borrador. Nimbra te muestra cada mensaje, y solo tu sí lo envía.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Archivos en este { -device }
+settings-assistants-files-label = Adjuntar a borradores
+settings-assistants-files-none = Nada
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Elegir carpeta…
+settings-assistants-files-any = Cualquier archivo
+settings-assistants-files-none-detail = Los asistentes solo pueden adjuntar archivos de tu correo y archivos de texto que escriban ellos.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Archivos de { $folder } y de las carpetas que contiene.
+settings-assistants-files-any-detail = Cualquier archivo que puedas abrir, salvo los archivos ocultos y lo que el sistema y las apps guardan para sí.
+settings-assistants-files-any-warning = Un asistente puede adjuntar cualquiera de tus archivos a un borrador, también cuando un correo se lo pide. Revisa cada archivo antes de enviar.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Permitir
 settings-assistants-connect-title = Conectar un asistente
 settings-assistants-claude-code = Ejecuta esto una vez en una terminal para añadir Nimbra a Claude Code.
 settings-assistants-copy = Copiar

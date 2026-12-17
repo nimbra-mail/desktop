@@ -615,6 +615,20 @@ settings-assistants-read-detail = 助理可以搜尋並閱讀此帳號的郵件�
 settings-assistants-triage-detail = 還可以封存、丟到垃圾桶、加上星號，以及標示為已讀或未讀。
 settings-assistants-drafts-detail = 還可以撰寫草稿。草稿只會儲存在「草稿」中。
 settings-assistants-send-detail = 還可以要求寄出草稿。Nimbra 會逐封顯示給你確認，只有你同意才會寄出。
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = 這部{ -device }上的檔案
+settings-assistants-files-label = 附加到草稿
+settings-assistants-files-none = 無
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = 選擇檔案夾…
+settings-assistants-files-any = 任何檔案
+settings-assistants-files-none-detail = 助理只能附加你郵件中的檔案，以及它們自己撰寫的文字檔案。
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } 及其中檔案夾裡的檔案。
+settings-assistants-files-any-detail = 你能打開的任何檔案，但隱藏檔案以及系統和 App 為自己保留的內容除外。
+settings-assistants-files-any-warning = 即使是郵件叫它這樣做，助理也可以把你的任何檔案附加到草稿中。傳送前請檢查每個檔案。
+# The button of the system's folder picker.
+settings-assistants-files-choose = 允許
 settings-assistants-connect-title = 連線助理
 settings-assistants-claude-code = 在終端機中執行一次這個指令，即可將 Nimbra 加入 Claude Code。
 settings-assistants-copy = 拷貝

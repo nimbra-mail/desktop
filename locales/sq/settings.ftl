@@ -621,6 +621,20 @@ settings-assistants-read-detail = Asistentët mund të kërkojnë dhe të lexojn
 settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll dhe të shënojnë postën si të lexuar ose të palexuar.
 settings-assistants-drafts-detail = Edhe të shkruajnë skica. Ato ruhen vetëm te Skicat.
 settings-assistants-send-detail = Edhe të kërkojnë të dërgojnë një skicë. Nimbra jua tregon çdo mesazh dhe vetëm “po”-ja juaj e dërgon.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Skedarë në këtë { -device }
+settings-assistants-files-label = Bashkëngjit te skicat
+settings-assistants-files-none = Asgjë
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Zgjidh dosjen…
+settings-assistants-files-any = Çdo skedar
+settings-assistants-files-none-detail = Asistentët mund të bashkëngjitin vetëm skedarë nga posta jote dhe skedarë teksti që shkruajnë vetë.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Skedarët në { $folder } dhe në dosjet brenda saj.
+settings-assistants-files-any-detail = Çdo skedar që mund të hapësh, përveç skedarëve të fshehur dhe asaj që sistemi dhe aplikacionet mbajnë për vete.
+settings-assistants-files-any-warning = Një asistent mund t’i bashkëngjitë një skice cilindo nga skedarët e tu, edhe kur një email i kërkon ta bëjë. Shiko çdo skedar para se ta dërgosh.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Lejo
 settings-assistants-connect-title = Lidhni një asistent
 settings-assistants-claude-code = Ekzekutojeni këtë një herë në një terminal për të shtuar Nimbra-n te Claude Code.
 settings-assistants-copy = Kopjo

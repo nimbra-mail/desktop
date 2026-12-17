@@ -622,6 +622,20 @@ settings-assistants-read-detail = Assistentes podem buscar e ler os e-mails e an
 settings-assistants-triage-detail = Também arquivar, mover para a lixeira, marcar com estrela e marcar e-mails como lidos ou não lidos.
 settings-assistants-drafts-detail = Também escrever rascunhos. Eles só são salvos em Rascunhos.
 settings-assistants-send-detail = Também pedir para enviar um rascunho. O Nimbra mostra cada mensagem a você, e só o seu sim a envia.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Arquivos neste { -device }
+settings-assistants-files-label = Anexar a rascunhos
+settings-assistants-files-none = Nada
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Escolher pasta…
+settings-assistants-files-any = Qualquer arquivo
+settings-assistants-files-none-detail = Assistentes só podem anexar arquivos dos seus e-mails e arquivos de texto que eles mesmos escrevem.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Arquivos em { $folder } e nas pastas dentro dela.
+settings-assistants-files-any-detail = Qualquer arquivo que você consiga abrir, exceto arquivos ocultos e o que o sistema e os apps guardam para si.
+settings-assistants-files-any-warning = Um assistente pode anexar qualquer arquivo seu a um rascunho, inclusive quando um e-mail pede isso a ele. Confira cada arquivo antes de enviar.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Permitir
 settings-assistants-connect-title = Conectar um assistente
 settings-assistants-claude-code = Execute isto uma vez em um terminal para adicionar o Nimbra ao Claude Code.
 settings-assistants-copy = Copiar

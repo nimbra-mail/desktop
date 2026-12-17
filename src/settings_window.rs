@@ -85,6 +85,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
     ("settings-assistants", Tab::Assistants),
+    ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),

@@ -637,6 +637,20 @@ settings-assistants-read-detail = Ассистенты могут искать �
 settings-assistants-triage-detail = А также архивировать, удалять в корзину, помечать и отмечать письма как прочитанные или непрочитанные.
 settings-assistants-drafts-detail = А также писать черновики. Они только сохраняются в «Черновиках».
 settings-assistants-send-detail = А также просить отправить черновик. Nimbra покажет вам каждое письмо и отправит его, только если вы скажете «да».
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Файлы на этом { -device }
+settings-assistants-files-label = Прикреплять к черновикам
+settings-assistants-files-none = Ничего
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Выбрать папку…
+settings-assistants-files-any = Любой файл
+settings-assistants-files-none-detail = Ассистенты могут прикреплять только файлы из вашей почты и текстовые файлы, которые пишут сами.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Файлы в папке { $folder } и во вложенных в неё папках.
+settings-assistants-files-any-detail = Любой файл, который вы можете открыть, кроме скрытых файлов и того, что система и приложения хранят для себя.
+settings-assistants-files-any-warning = Ассистент может прикрепить к черновику любой ваш файл, даже если об этом просит письмо. Проверяйте каждый файл перед отправкой.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Разрешить
 settings-assistants-connect-title = Подключить ассистента
 settings-assistants-claude-code = Выполните это один раз в терминале, чтобы добавить Nimbra в Claude Code.
 settings-assistants-copy = Скопировать

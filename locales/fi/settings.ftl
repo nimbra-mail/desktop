@@ -618,6 +618,20 @@ settings-assistants-read-detail = Avustajat voivat hakea ja lukea tilin viestej�
 settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden ja merkitä viestejä luetuiksi tai lukemattomiksi.
 settings-assistants-drafts-detail = Lisäksi kirjoittaa luonnoksia. Ne tallennetaan vain Luonnoksiin.
 settings-assistants-send-detail = Lisäksi pyytää lähettämään luonnoksen. Nimbra näyttää sinulle jokaisen viestin, ja vain sinun kyllä-vastauksesi lähettää sen.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Tiedostot tässä { -device }
+settings-assistants-files-label = Liitä luonnoksiin
+settings-assistants-files-none = Ei mitään
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Valitse kansio…
+settings-assistants-files-any = Mikä tahansa tiedosto
+settings-assistants-files-none-detail = Avustajat voivat liittää vain sähköpostisi tiedostoja ja itse kirjoittamiaan tekstitiedostoja.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Kansion { $folder } ja sen alikansioiden tiedostot.
+settings-assistants-files-any-detail = Mikä tahansa tiedosto, jonka voit avata, paitsi piilotiedostot ja se, minkä järjestelmä ja sovellukset pitävät itsellään.
+settings-assistants-files-any-warning = Avustaja voi liittää luonnokseen minkä tahansa tiedostosi, myös silloin kun sähköposti käskee sitä. Katso jokainen tiedosto ennen lähettämistä.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Salli
 settings-assistants-connect-title = Yhdistä avustaja
 settings-assistants-claude-code = Suorita tämä kerran päätteessä, niin Nimbra lisätään Claude Codeen.
 settings-assistants-copy = Kopioi

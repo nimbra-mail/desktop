@@ -618,6 +618,20 @@ settings-assistants-read-detail = Az asszisztensek kereshetnek a fiók leveleibe
 settings-assistants-triage-detail = Emellett archiválhatják, a kukába helyezhetik, csillagozhatják, és olvasottnak vagy olvasatlannak jelölhetik a leveleket.
 settings-assistants-drafts-detail = Emellett piszkozatokat írhatnak. Ezek csak a Piszkozatok közé kerülnek.
 settings-assistants-send-detail = Emellett kérhetik egy piszkozat elküldését. A Nimbra minden üzenetet megmutat Önnek, és csak az Ön igenjére küldi el.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fájlok ezen a { -device }
+settings-assistants-files-label = Csatolás piszkozatokhoz
+settings-assistants-files-none = Semmi
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Mappa kiválasztása…
+settings-assistants-files-any = Bármely fájl
+settings-assistants-files-none-detail = Az asszisztensek csak a leveleidből származó fájlokat és az általuk írt szöveges fájlokat csatolhatják.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = A(z) { $folder } mappa és a benne lévő mappák fájljai.
+settings-assistants-files-any-detail = Bármely fájl, amelyet megnyithatsz, kivéve a rejtett fájlokat és azt, amit a rendszer és az alkalmazások maguknak tartanak.
+settings-assistants-files-any-warning = Egy asszisztens bármelyik fájlodat csatolhatja egy piszkozathoz, akkor is, ha egy e-mail erre utasítja. Küldés előtt nézz meg minden fájlt.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Engedélyezés
 settings-assistants-connect-title = Asszisztens csatlakoztatása
 settings-assistants-claude-code = Futtassa ezt egyszer egy terminálban, hogy hozzáadja a Nimbrát a Claude Code-hoz.
 settings-assistants-copy = Másolás

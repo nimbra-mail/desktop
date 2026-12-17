@@ -618,6 +618,20 @@ settings-assistants-read-detail = Assistenter kan söka i och läsa kontots e-po
 settings-assistants-triage-detail = Kan även arkivera, slänga, stjärnmärka och markera e-post som läst eller oläst.
 settings-assistants-drafts-detail = Kan även skriva utkast. De sparas bara i Utkast.
 settings-assistants-send-detail = Kan även be om att skicka ett utkast. Nimbra visar dig varje meddelande, och bara ditt ja skickar det.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Filer på din { -device }
+settings-assistants-files-label = Bifoga i utkast
+settings-assistants-files-none = Inget
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Välj mapp…
+settings-assistants-files-any = Vilken fil som helst
+settings-assistants-files-none-detail = Assistenter kan bara bifoga filer från din e-post och textfiler som de skriver själva.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Filer i { $folder } och mapparna i den.
+settings-assistants-files-any-detail = Vilken fil som helst som du kan öppna, utom dolda filer och det som systemet och appar har för sig själva.
+settings-assistants-files-any-warning = En assistent kan bifoga vilken av dina filer som helst i ett utkast, även när ett mejl säger åt den att göra det. Titta på varje fil innan du skickar.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Tillåt
 settings-assistants-connect-title = Anslut en assistent
 settings-assistants-claude-code = Kör det här en gång i en terminal för att lägga till Nimbra i Claude Code.
 settings-assistants-copy = Kopiera

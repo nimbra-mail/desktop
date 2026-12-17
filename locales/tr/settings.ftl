@@ -618,6 +618,20 @@ settings-assistants-read-detail = Asistanlar bu hesabın postalarında ve ekleri
 settings-assistants-triage-detail = Ayrıca postaları arşivleyebilir, çöpe atabilir, yıldızlayabilir ve okundu ya da okunmadı olarak işaretleyebilir.
 settings-assistants-drafts-detail = Ayrıca taslak yazabilir. Taslaklar yalnızca Taslaklar’a kaydedilir.
 settings-assistants-send-detail = Ayrıca bir taslağın gönderilmesini isteyebilir. Nimbra her iletiyi size gösterir ve yalnızca siz “evet” derseniz gönderir.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Bu { -device } üzerindeki dosyalar
+settings-assistants-files-label = Taslaklara ekle
+settings-assistants-files-none = Hiçbiri
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Klasör seç…
+settings-assistants-files-any = Herhangi bir dosya
+settings-assistants-files-none-detail = Asistanlar yalnızca postalarınızdaki dosyaları ve kendi yazdıkları metin dosyalarını ekleyebilir.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } klasöründeki ve içindeki klasörlerdeki dosyalar.
+settings-assistants-files-any-detail = Açabildiğiniz herhangi bir dosya; gizli dosyalar ve sistemin ve uygulamaların kendine ayırdıkları hariç.
+settings-assistants-files-any-warning = Bir asistan, bir e-posta ona bunu söylediğinde bile dosyalarınızdan herhangi birini bir taslağa ekleyebilir. Göndermeden önce her dosyaya bakın.
+# The button of the system's folder picker.
+settings-assistants-files-choose = İzin ver
 settings-assistants-connect-title = Bir asistan bağlayın
 settings-assistants-claude-code = Nimbra’yı Claude Code’a eklemek için bunu bir terminalde bir kez çalıştırın.
 settings-assistants-copy = Kopyala

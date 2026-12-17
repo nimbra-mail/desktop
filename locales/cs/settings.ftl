@@ -682,6 +682,24 @@ settings-assistants-read-detail = Asistenti mohou vyhledávat a číst jeho poš
 settings-assistants-triage-detail = Navíc archivovat, přesouvat do koše, označovat hvězdičkou a označovat poštu jako přečtenou či nepřečtenou.
 settings-assistants-drafts-detail = Navíc psát koncepty. Ty se jen uloží do Konceptů.
 settings-assistants-send-detail = Navíc žádat o odeslání konceptu. Nimbra ti každou zprávu ukáže a odešle ji jen po tvém „ano“.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = { $os ->
+        [macos] Soubory na tomto Macu
+        [windows] Soubory na tomto PC
+       *[linux] Soubory na tomto počítači
+    }
+settings-assistants-files-label = Přikládat ke konceptům
+settings-assistants-files-none = Nic
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Vybrat složku…
+settings-assistants-files-any = Jakýkoli soubor
+settings-assistants-files-none-detail = Asistenti mohou přikládat jen soubory z tvé pošty a textové soubory, které sami napíší.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Soubory ve složce { $folder } a ve složkách v ní.
+settings-assistants-files-any-detail = Jakýkoli soubor, který můžeš otevřít, kromě skrytých souborů a toho, co si systém a aplikace nechávají pro sebe.
+settings-assistants-files-any-warning = Asistent může ke konceptu přiložit jakýkoli tvůj soubor, i když mu to e-mail přikáže. Před odesláním si každý soubor prohlédni.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Povolit
 settings-assistants-connect-title = Připojit asistenta
 settings-assistants-claude-code = Spusť tohle jednou v terminálu a přidáš Nimbru do Claude Code.
 settings-assistants-copy = Kopírovat

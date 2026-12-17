@@ -618,6 +618,20 @@ settings-assistants-read-detail = Assistenten können seine E-Mails und Anhänge
 settings-assistants-triage-detail = Außerdem E-Mails archivieren, in den Papierkorb legen, mit Stern markieren und als gelesen oder ungelesen markieren.
 settings-assistants-drafts-detail = Außerdem Entwürfe schreiben. Sie werden nur in den Entwürfen gespeichert.
 settings-assistants-send-detail = Außerdem darum bitten, einen Entwurf zu senden. Nimbra zeigt dir jede Nachricht, und nur dein Ja sendet sie.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Dateien auf diesem { -device }
+settings-assistants-files-label = An Entwürfe anhängen
+settings-assistants-files-none = Ohne
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Ordner auswählen …
+settings-assistants-files-any = Jede Datei
+settings-assistants-files-none-detail = Assistenten können nur Dateien aus deinen E-Mails und Textdateien anhängen, die sie selbst schreiben.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Dateien in { $folder } und den Ordnern darin.
+settings-assistants-files-any-detail = Jede Datei, die du öffnen kannst, außer versteckten Dateien und dem, was System und Apps für sich behalten.
+settings-assistants-files-any-warning = Ein Assistent kann jede deiner Dateien an einen Entwurf anhängen, auch wenn eine E-Mail ihn dazu auffordert. Sieh dir vor dem Senden jede Datei an.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Erlauben
 settings-assistants-connect-title = Assistenten verbinden
 settings-assistants-claude-code = Führe dies einmal in einem Terminal aus, um Nimbra zu Claude Code hinzuzufügen.
 settings-assistants-copy = Kopieren

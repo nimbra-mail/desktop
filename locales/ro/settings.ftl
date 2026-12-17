@@ -627,6 +627,20 @@ settings-assistants-read-detail = Asistenții pot căuta și citi e-mailurile ș
 settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea și marca e-mailuri ca citite sau necitite.
 settings-assistants-drafts-detail = În plus, pot scrie ciorne. Acestea sunt doar salvate în Ciorne.
 settings-assistants-send-detail = În plus, pot cere trimiterea unei ciorne. Nimbra vă arată fiecare mesaj, care pleacă doar dacă spuneți da.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fișiere pe acest { -device }
+settings-assistants-files-label = Atașare la ciorne
+settings-assistants-files-none = Nimic
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Alege dosarul…
+settings-assistants-files-any = Orice fișier
+settings-assistants-files-none-detail = Asistenții pot atașa doar fișiere din e-mailurile tale și fișiere text scrise de ei.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Fișierele din { $folder } și din dosarele din el.
+settings-assistants-files-any-detail = Orice fișier pe care îl poți deschide, cu excepția fișierelor ascunse și a ceea ce sistemul și aplicațiile păstrează pentru ele.
+settings-assistants-files-any-warning = Un asistent poate atașa la o ciornă orice fișier al tău, chiar și atunci când un e-mail îi cere asta. Verifică fiecare fișier înainte de trimitere.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Permite
 settings-assistants-connect-title = Conectați un asistent
 settings-assistants-claude-code = Rulați o dată această comandă într-un terminal pentru a adăuga Nimbra în Claude Code.
 settings-assistants-copy = Copiază

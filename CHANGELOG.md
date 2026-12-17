@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### New
-- **Assistants can attach files to drafts.** Through Nimbra's MCP server, `create_draft` and `update_draft` now attach files from the same account's mail, or small text files the assistant writes (plain data such as `.csv`, `.md` or `.ics`, up to 1 MB). Files from your computer can't be attached, and the send sheet lists every file before anything goes out.
+- **Assistants can attach files to drafts.** Through Nimbra's MCP server, `create_draft` and `update_draft` now attach files from the same account's mail, small text files the assistant writes (plain data such as `.csv`, `.md` or `.ics`, up to 1 MB), and files from your computer where you allow it. Settings › Assistants MCP › Files on this Mac lets assistants take files from one folder you choose, or any file (with a warning), and is off until you choose. Hidden files and what the system and apps keep for themselves are never attached, and the send sheet lists every file before anything goes out.
 - **Microsoft 365 shared mailboxes.** In Settings › Accounts, a Microsoft account can add shared mailboxes you have Full Access to, such as support@ or billing@. Nimbra checks with Microsoft that it can open each one before adding it. Each shows under Shared in the sidebar with its Inbox, Sent and other folders, and its mail stays out of your own Inbox, All inboxes and notifications.
 - **Lines or stripes between messages.** Settings › Appearance › Between messages can set the list's messages apart with a thin line between them or a faint stripe behind every other one. None, the list as it was, stays the default. Thanks, [nils-fl](https://github.com/nils-fl).
 

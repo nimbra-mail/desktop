@@ -631,6 +631,20 @@ settings-assistants-read-detail = Assistants can search and read its mail and at
 settings-assistants-triage-detail = Also archive, trash, star and mark mail read or unread.
 settings-assistants-drafts-detail = Also write drafts. They are only saved in Drafts.
 settings-assistants-send-detail = Also ask to send a draft. Nimbra shows you each message, and only your yes sends it.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Files on this { -device }
+settings-assistants-files-label = Attach to drafts
+settings-assistants-files-none = None
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Choose folder…
+settings-assistants-files-any = Any file
+settings-assistants-files-none-detail = Assistants can attach only files from your mail and text files they write.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Files in { $folder } and the folders in it.
+settings-assistants-files-any-detail = Any file you can open, except hidden files and what the system and apps keep for themselves.
+settings-assistants-files-any-warning = An assistant can attach any of your files to a draft, also when an email tells it to. Look at every file before you send.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Allow
 settings-assistants-connect-title = Connect an assistant
 settings-assistants-claude-code = Run this once in a terminal to add Nimbra to Claude Code.
 settings-assistants-copy = Copy

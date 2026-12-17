@@ -618,6 +618,20 @@ settings-assistants-read-detail = Οι βοηθοί μπορούν να αναζ
 settings-assistants-triage-detail = Επίσης αρχειοθέτηση, μετακίνηση στον κάδο, αστέρι και σήμανση ως αναγνωσμένων ή μη αναγνωσμένων.
 settings-assistants-drafts-detail = Επίσης σύνταξη πρόχειρων. Αποθηκεύονται μόνο στα Πρόχειρα.
 settings-assistants-send-detail = Επίσης αίτημα αποστολής πρόχειρου. Το Nimbra σάς δείχνει κάθε μήνυμα και μόνο το δικό σας «ναι» το στέλνει.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Αρχεία σε αυτόν τον { -device }
+settings-assistants-files-label = Επισύναψη σε πρόχειρα
+settings-assistants-files-none = Τίποτα
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Επιλογή φακέλου…
+settings-assistants-files-any = Οποιοδήποτε αρχείο
+settings-assistants-files-none-detail = Οι βοηθοί μπορούν να επισυνάπτουν μόνο αρχεία από τα μηνύματά σας και αρχεία κειμένου που γράφουν οι ίδιοι.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Αρχεία στον φάκελο { $folder } και στους φακέλους του.
+settings-assistants-files-any-detail = Οποιοδήποτε αρχείο μπορείτε να ανοίξετε, εκτός από κρυφά αρχεία και όσα κρατούν για τον εαυτό τους το σύστημα και οι εφαρμογές.
+settings-assistants-files-any-warning = Ένας βοηθός μπορεί να επισυνάψει οποιοδήποτε αρχείο σας σε ένα πρόχειρο, ακόμη κι όταν του το ζητά ένα μήνυμα. Ελέγξτε κάθε αρχείο πριν από την αποστολή.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Να επιτρέπεται
 settings-assistants-connect-title = Σύνδεση βοηθού
 settings-assistants-claude-code = Εκτελέστε αυτό μία φορά σε ένα τερματικό για να προσθέσετε το Nimbra στο Claude Code.
 settings-assistants-copy = Αντιγραφή

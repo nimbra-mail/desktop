@@ -625,6 +625,20 @@ settings-assistants-read-detail = Gli assistenti possono cercare e leggere la su
 settings-assistants-triage-detail = Anche archiviare, spostare nel cestino, segnare come speciale e segnare la posta come letta o da leggere.
 settings-assistants-drafts-detail = Anche scrivere bozze. Vengono solo salvate in Bozze.
 settings-assistants-send-detail = Anche chiedere di inviare una bozza. Nimbra ti mostra ogni messaggio, e solo il tuo sì lo invia.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = File su questo { -device }
+settings-assistants-files-label = Allega alle bozze
+settings-assistants-files-none = Niente
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Scegli cartella…
+settings-assistants-files-any = Qualsiasi file
+settings-assistants-files-none-detail = Gli assistenti possono allegare solo file della tua posta e file di testo che scrivono loro.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = I file in { $folder } e nelle cartelle al suo interno.
+settings-assistants-files-any-detail = Qualsiasi file che puoi aprire, tranne i file nascosti e ciò che il sistema e le app tengono per sé.
+settings-assistants-files-any-warning = Un assistente può allegare a una bozza qualsiasi tuo file, anche quando un’email glielo chiede. Controlla ogni file prima di inviare.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Consenti
 settings-assistants-connect-title = Collega un assistente
 settings-assistants-claude-code = Esegui questo comando una volta in un terminale per aggiungere Nimbra a Claude Code.
 settings-assistants-copy = Copia
