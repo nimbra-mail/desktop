@@ -112,6 +112,7 @@ fn log(settings: &Settings, action: &Action, started: Instant, outcome: Result<(
         Action::Ask { .. } => "ask",
         Action::Summarize => "summarize",
         Action::TranslateMessage { .. } => "translate-message",
+        Action::Signature { .. } => "signature",
     };
     let how = match outcome {
         Ok(()) => "done",
