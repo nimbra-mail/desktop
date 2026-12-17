@@ -288,6 +288,8 @@ pub(super) struct SettingsWindow {
     /// been drawn once since Composing opened (its width is known from the second frame).
     sig_chips_scroll: gpui::ScrollHandle,
     sig_chips_measured: bool,
+    /// A signature just made, whose chip the row scrolls to when it is next drawn.
+    sig_scroll_to: Option<String>,
     /// A press on the chips that may drag them sideways, and whether the last press did
     /// (then letting go picks nothing).
     sig_drag: Option<crate::drag_scroll::DragScroll>,
@@ -601,6 +603,7 @@ impl SettingsWindow {
             sig_tab: None,
             sig_anchor: Default::default(),
             sig_chips_scroll: gpui::ScrollHandle::new(),
+            sig_scroll_to: None,
             sig_chips_measured: false,
             sig_drag: None,
             sig_dragged: false,
@@ -5948,6 +5951,8 @@ impl SettingsWindow {
         match added {
             Some(id) => {
                 self.sig_mode = SigMode::Text;
+                // Its chip comes last: scrolled to, past the others.
+                self.sig_scroll_to = Some(id.clone());
                 self.pick_signature(SigPick::Signature(id), cx);
                 // Named first: the name field takes the keyboard.
                 self.pending_focus = Some(self.sig_name.read(cx).focus_handle(cx));
@@ -6164,34 +6169,28 @@ impl SettingsWindow {
                 })
         };
         let none_is_default = default_id.is_none();
-        // New signature first, in the accent: a frame and a soft fill of it.
-        let violet = t.violet;
+        // New signature first: a framed button, not a chip, as it makes one rather than
+        // picks one. As tall as the chips, and scrolled with them.
         let mut chips: Vec<AnyElement> = vec![
-            div()
-                .id("sig-new")
-                .stop(self.stops.get("sig-new", cx).pill(), t)
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(dp(28.))
-                .px(dp(11.))
-                .rounded_full()
-                .border_1()
-                .border_color(violet.opacity(0.55))
-                .bg(violet.opacity(0.12))
-                .cursor_pointer()
-                .text_size(dp(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(violet)
-                .hover(move |s| s.bg(violet.opacity(0.2)).border_color(violet.opacity(0.75)))
-                .press_soft()
-                .child(t!("settings-signature-new"))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if !this.sig_dragged {
-                        this.new_signature(cx)
-                    }
-                }))
-                .into_any_element(),
+            button(
+                t,
+                ButtonKind::Secondary,
+                &t!("settings-signature-new"),
+                None,
+            )
+            .id("sig-new")
+            .stop(self.stops.get("sig-new", cx), t)
+            .h(dp(28.))
+            .py(dp(0.))
+            .px(dp(12.))
+            .text_size(dp(12.5))
+            .press_soft()
+            .on_click(cx.listener(|this, _, _, cx| {
+                if !this.sig_dragged {
+                    this.new_signature(cx)
+                }
+            }))
+            .into_any_element(),
             chip(
                 "sig-none".into(),
                 t!("settings-signature-none").to_string(),
@@ -6207,7 +6206,12 @@ impl SettingsWindow {
             }))
             .into_any_element(),
         ];
+        let scroll_to = self.sig_scroll_to.take();
         for (id, name, shared) in &list {
+            if scroll_to.as_ref() == Some(id) {
+                // Its place in the row, after New signature and No signature.
+                self.sig_chips_scroll.scroll_to_item(chips.len());
+            }
             let on = pick == SigPick::Signature(id.clone());
             let default = default_id.as_ref() == Some(id);
             let picked = id.clone();

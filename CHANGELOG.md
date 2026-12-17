@@ -6,6 +6,8 @@
 - **Microsoft 365 shared mailboxes.** In Settings › Accounts, a Microsoft account can add shared mailboxes you have Full Access to, such as support@ or billing@. Nimbra checks with Microsoft that it can open each one before adding it. Each shows under Shared in the sidebar with its Inbox, Sent and other folders, and its mail stays out of your own Inbox, All inboxes and notifications.
 
 ### Changed
+- **New signature is a button.** In Settings › Composing › Signatures, New signature is now a framed button at the start of the row, so it no longer looks like one of your signatures, and a new signature's chip is scrolled into view when the row is too long to show it.
+- **Writing help's field holds its Make button.** The button sits inside the field, and while writing help works on your signature the field is greyed out without a blinking cursor, as it takes nothing until the answer is in. Its "Writing your signature" line now shows three pulsing dots instead of repeating the sparkles from the header.
 - **No more Calendar, Contacts and Notes folders in Outlook accounts.** Microsoft's mail server also lists its calendars, contacts, notes, tasks, Outbox, Sync Issues and Conversation History as folders, which held no mail you could read. They no longer show in the sidebar or in Move to, in your own mailbox or in shared ones.
 - **A tidier signature toolbar.** Writing help's sparkles now come first, then its Undo, and Refresh images is a single icon next to Delete instead of a word among the buttons.
 - **Shared mailboxes' folders sit under their mailbox.** In the sidebar's Shared section, each shared mailbox's Inbox, Drafts, Sent and other folders are now set in a step under its name, so it is clear which mailbox each belongs to.

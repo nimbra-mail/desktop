@@ -443,15 +443,7 @@ impl SettingsWindow {
                     .flex()
                     .items_center()
                     .gap(dp(8.))
-                    .child(
-                        icon("sparkles", 14., t.mint).with_animation(
-                            "sig-ai-thinking",
-                            gpui::Animation::new(std::time::Duration::from_millis(1200))
-                                .repeat()
-                                .with_easing(gpui::pulsating_between(0.35, 1.)),
-                            |icon, delta| icon.opacity(delta),
-                        ),
-                    )
+                    .child(writing_dots(t.mint))
                     .child(meta(t!("settings-signature-ai-writing"), t.text2))
                     .into_any_element(),
             ),
@@ -520,6 +512,9 @@ impl SettingsWindow {
             )
             .id("sig-ai-stop")
             .stop(self.stops.get("sig-ai-stop", cx), t)
+            .py(dp(3.))
+            .px(dp(10.))
+            .text_size(dp(13.))
             .press_soft()
             .on_click(cx.listener(|this, _, _, cx| this.sig_ai_stop(cx)))
         } else {
@@ -532,36 +527,43 @@ impl SettingsWindow {
                 )
                 .id("sig-ai-go")
                 .stop(self.stops.get("sig-ai-go", cx), t)
+                .py(dp(3.))
+                .pl(dp(10.))
+                .pr(dp(6.))
+                .text_size(dp(13.))
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| this.sig_ai_go(cx))),
                 "sig-ai-go",
                 true,
             )
         };
-        let field = div()
-            .flex()
-            .items_center()
-            .gap(dp(8.))
-            .px(dp(12.))
-            .pb(dp(12.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(dp(0.))
-                    .flex()
-                    .items_center()
-                    .h(dp(40.))
-                    .px(dp(12.))
-                    .rounded(dp(10.))
-                    .bg(t.hover)
-                    .border_1()
-                    .border_color(t.border)
-                    .hover(move |s| s.bg(hover))
-                    .text_size(dp(14.))
-                    .when(running, |d| d.opacity(0.6))
-                    .child(div().w_full().child(chat.prompt.clone())),
-            )
-            .child(go);
+        // Off while it writes: no cursor blinking in a field that takes nothing.
+        chat.prompt
+            .update(cx, |prompt, cx| prompt.set_disabled(running, cx));
+        // Make (or Stop) inside the field, at its right end.
+        let field = div().px(dp(12.)).pb(dp(12.)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(8.))
+                .h(dp(40.))
+                .pl(dp(12.))
+                .pr(dp(5.))
+                .rounded(dp(10.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .when(!running, |d| d.hover(move |s| s.bg(hover)))
+                .text_size(dp(14.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .when(running, |d| d.opacity(0.6))
+                        .child(chat.prompt.clone()),
+                )
+                .child(go),
+        );
         div()
             .id("sig-ai")
             .flex()
@@ -574,4 +576,38 @@ impl SettingsWindow {
             .child(field)
             .into_any_element()
     }
+}
+
+/// Three dots that rise and brighten in turn while writing help works: the header already
+/// has the sparkles, so the status has its own sign. Still, when the system asks for less
+/// motion.
+fn writing_dots(color: Hsla) -> AnyElement {
+    let still = crate::system::reduces_motion();
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(3.))
+        .h(dp(14.))
+        .children((0..3usize).map(move |i| {
+            let dot = div().size(dp(5.)).rounded_full().bg(color);
+            if still {
+                return dot.opacity(0.7).into_any_element();
+            }
+            dot.with_animation(
+                ("sig-ai-dot", i),
+                gpui::Animation::new(std::time::Duration::from_millis(1200)).repeat(),
+                move |dot, delta| {
+                    // Each dot a third of a cycle after the one before: up and back once.
+                    let phase = (delta - i as f32 / 6.).rem_euclid(1.);
+                    let level = if phase < 0.5 {
+                        (phase * std::f32::consts::TAU).sin()
+                    } else {
+                        0.
+                    };
+                    dot.opacity(0.35 + 0.65 * level).mt(dp(-3. * level))
+                },
+            )
+            .into_any_element()
+        }))
+        .into_any_element()
 }
