@@ -59,6 +59,10 @@ const TARBALL_FEEDS: &str = "https://github.com/nimbra-mail/desktop/releases/lat
 /// `bin` and `lib`), or the AppImage, and the file with its version.
 const BINARY: &str = "bin/nimbra";
 const WPE: &str = "lib/nimbra";
+/// The app's icons and metainfo, as install.sh puts them under `<prefix>/share`. An update
+/// brings them too, so a new icon reaches the launcher (`SWAP_TARBALL`).
+const ICONS: &str = "share/icons/hicolor";
+const METAINFO: &str = "share/metainfo";
 const APPIMAGE: &str = "nimbra.AppImage";
 const VERSION: &str = "version";
 
@@ -186,7 +190,7 @@ pub(super) fn fetch_and_unpack(
     std::fs::write(&tarball, &bytes).with_context(|| t!("system-update-error-saving"))?;
     // Its binary and its WPE WebKit, checked above with the rest of the tarball; nothing of
     // an update unpacked before.
-    for old in [BINARY, WPE] {
+    for old in [BINARY, WPE, "share"] {
         let _ = std::fs::remove_dir_all(work.join(old));
         let _ = std::fs::remove_file(work.join(old));
     }
@@ -199,16 +203,21 @@ pub(super) fn fetch_and_unpack(
         .stderr(Stdio::null())
         .output()
         .with_context(|| t!("system-update-error-saving"))?;
-    let carries_wpe = String::from_utf8_lossy(&listed.stdout)
-        .lines()
-        .any(|line| line.starts_with(&format!("{top}/{WPE}/")));
-    let paths: &[&str] = if carries_wpe {
-        &[BINARY, WPE]
-    } else {
-        &[BINARY]
+    let listing = String::from_utf8_lossy(&listed.stdout);
+    let carries = |path: &str| {
+        listing
+            .lines()
+            .any(|line| line.starts_with(&format!("{top}/{path}/")))
     };
+    let carries_wpe = carries(WPE);
+    let mut paths = vec![BINARY];
+    if carries_wpe {
+        paths.push(WPE);
+    }
+    // The icons and metainfo are not needed to run: an update without them is still whole.
+    paths.extend([ICONS, METAINFO].into_iter().filter(|path| carries(path)));
     let unpacked = listed.status.success()
-        && untar(&tarball, work, &top, paths).with_context(|| t!("system-update-error-saving"))?;
+        && untar(&tarball, work, &top, &paths).with_context(|| t!("system-update-error-saving"))?;
     let _ = std::fs::remove_file(&tarball);
     let binary = work.join(BINARY);
     if !unpacked || !binary.is_file() || (carries_wpe && !work.join(WPE).is_dir()) {
@@ -385,6 +394,12 @@ exit 0
 /// renames: the old folder aside (`nimbra.old`), the new one in, the new binary over the old.
 /// A rename that fails undoes the ones before it; the old folder goes only once all three
 /// are done.
+///
+/// Once they are, the app's icons and metainfo in the update (`share/...`) replace those
+/// beside the install (`../share`), each copied beside its old one and renamed over it, and
+/// the icon cache is refreshed, as install.sh does: only files already there, so an install
+/// never gets icons it did not have. The desktop file is left alone (install.sh writes its
+/// own, with the binary's path).
 const SWAP_TARBALL: &str = r#"
 pid="$1"; work="$2"; exe="$3"; relaunch="$4"
 while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
@@ -419,7 +434,22 @@ else
     done=1
   fi
 fi
-[ -z "$done" ] || rm -rf "$work/bin" "$work/lib"
+if [ -n "$done" ] && [ -d "$work/share" ]; then
+  share="$(dirname "$(dirname "$exe")")/share"
+  for new in "$work"/share/icons/hicolor/*/apps/com.riangle.nimbra.png \
+    "$work"/share/metainfo/com.riangle.nimbra.metainfo.xml; do
+    [ -f "$new" ] || continue
+    old="$share/${new#"$work/share/"}"
+    [ -f "$old" ] || continue
+    if ! { cp "$new" "$old.new" && chmod 644 "$old.new" && mv -f "$old.new" "$old"; }; then
+      rm -f "$old.new"
+    fi
+  done
+  if [ -d "$share/icons/hicolor" ] && command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache -q -t "$share/icons/hicolor" || true
+  fi
+fi
+[ -z "$done" ] || rm -rf "$work/bin" "$work/lib" "$work/share"
 [ "$relaunch" = 1 ] && exec "$exe"
 exit 0
 "#;
@@ -715,6 +745,30 @@ mod tests {
         assert!(!lib.join("nimbra.old").exists() && !lib.join("nimbra.new").exists());
         assert!(!root.join("install/bin/nimbra.new").exists());
         assert!(!work.join("bin").exists() && !work.join("lib").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_tarball_update_brings_the_new_icons_where_install_put_them() {
+        let root = scratch("icons");
+        let (exe, work) = installed_and_waiting(&root, true);
+        let share = root.join("install/share");
+        let icon = "icons/hicolor/256x256/apps/com.riangle.nimbra.png";
+        let metainfo = "metainfo/com.riangle.nimbra.metainfo.xml";
+        put(&share.join(icon), "old icon");
+        put(&share.join(metainfo), "old metainfo");
+        put(&work.join("share").join(icon), "new icon");
+        put(&work.join("share").join(metainfo), "new metainfo");
+        // A size the install never had is not added.
+        let unknown = "icons/hicolor/1024x1024/apps/com.riangle.nimbra.png";
+        put(&work.join("share").join(unknown), "new big icon");
+        run_swap(&work, &exe);
+        assert_eq!(read(&exe), "new binary");
+        assert_eq!(read(&share.join(icon)), "new icon");
+        assert_eq!(read(&share.join(metainfo)), "new metainfo");
+        assert!(!share.join(unknown).exists());
+        assert!(!share.join(format!("{icon}.new")).exists());
+        assert!(!work.join("share").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 
