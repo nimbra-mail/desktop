@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = Nichts läuft. Starte Ollama oder LM Studio und 
 settings-ai-models-no-key = Speichere zuerst deinen API-Schlüssel.
 settings-ai-models-refused = Der Schlüssel wurde abgelehnt.
 settings-ai-refresh = Aktualisieren
+settings-ai-limit = Maximale Antwortlänge
+settings-ai-limit-detail = So viel darf ein Modell für eine Antwort höchstens schreiben, in Tokens, sein Nachdenken eingeschlossen. Erhöhe sie, wenn Antworten enden, bevor sie fertig sind.
 settings-ai-cli-program = Programm
 settings-ai-cli-missing = Nicht gefunden. Installiere es, melde dich an und öffne dies dann erneut.
 settings-ai-cli-model-detail = Standard ist das Modell, das Claude Code wählt. Die anderen sind immer das neueste ihrer Art.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = Es ist nicht angemeldet. Öffne es in einem Terminal u
 ai-error-tool-refused = Es wollte ein Werkzeug nutzen, deshalb hat Nimbra es gestoppt.
 ai-error-timed-out = Keine Antwort in der vorgesehenen Zeit.
 ai-error-cancelled = Gestoppt.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Die Antwort hat das Limit von { $limit } Tokens erreicht und endete, bevor sie fertig war.
+ai-limit-change = Limit ändern

@@ -36,6 +36,13 @@ you choose stays.
 Writing help shows in your mail only once it can answer: a model chosen, your key saved, or
 the program installed. Until then, Settings › AI says what's missing.
 
+**Answer length limit** caps how much a model may write for one answer, in tokens: 5,000,
+10,000 (the default), 20,000 or 50,000. A model that thinks before it answers (Gemini 3,
+GPT-5, Qwen 3) spends part of it thinking. An answer that reaches the limit shows what came,
+with a warning that it stopped early and Change limit to raise it; a signature cut short is
+not used. A few older models can't write as much as the limit asks for, and refuse the
+request: pick a lower limit for them. Claude Code and Codex answer as their own settings say.
+
 Good local models for mail, in late 2026: Qwen 3.5 (4B with 8 GB of memory, 9B with 16 GB)
 and Gemma 4 (12B, or 26B with 32 GB). Smaller models are quicker and write plainer text.
 

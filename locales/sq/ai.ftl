@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = Asgjë nuk po funksionon. Nisni Ollama ose LM St
 settings-ai-models-no-key = Ruani fillimisht çelësin tuaj API.
 settings-ai-models-refused = Çelësi u refuzua.
 settings-ai-refresh = Rifresko
+settings-ai-limit = Kufiri i gjatësisë së përgjigjes
+settings-ai-limit-detail = Sasia më e madhe që mund të shkruajë një model në një përgjigje, në tokenë, përfshirë të menduarit e tij. Rriteni nëse përgjigjet ndalen para se të mbarojnë.
 settings-ai-cli-program = Programi
 settings-ai-cli-missing = Nuk u gjet. Instalojeni dhe hyni, pastaj hapeni sërish këtë.
 settings-ai-cli-model-detail = I parazgjedhuri është modeli që zgjedh Claude Code. Të tjerët janë gjithmonë më të rinjtë e llojit të tyre.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = Nuk keni hyrë. Hapeni në një terminal dhe hyni fill
 ai-error-tool-refused = Provoi të përdorë një mjet, ndaj Nimbra e ndaloi.
 ai-error-timed-out = Nuk erdhi përgjigje në kohë.
 ai-error-cancelled = U ndal.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Përgjigjja arriti kufirin prej { $limit } tokenësh dhe u ndal para se të mbaronte.
+ai-limit-change = Ndrysho kufirin

@@ -36,6 +36,9 @@ pub(super) enum SigAiState {
     Notice,
     /// Asked; the answer is on its way (stopped when dropped).
     Running(#[allow(dead_code)] StopOnDrop),
+    /// The answer stopped at the limit (Settings › AI) before the signature was finished:
+    /// nothing was changed.
+    Cut,
     Failed(AiError),
 }
 
@@ -249,11 +252,17 @@ impl SettingsWindow {
             use futures::StreamExt as _;
             let mut text = String::new();
             let mut ended = Err(AiError::BadAnswer);
+            let mut cut = false;
             while let Some(update) = running.updates.next().await {
                 match update {
                     Update::Text(more) => text.push_str(&more),
                     Update::Done => {
                         ended = Ok(());
+                        break;
+                    }
+                    // Half a signature's HTML is no signature: none of it is used.
+                    Update::Cut => {
+                        cut = true;
                         break;
                     }
                     Update::Failed(error) => {
@@ -268,6 +277,13 @@ impl SettingsWindow {
                     .as_ref()
                     .is_some_and(|chat| chat.id == id && chat.run == run);
                 if !current {
+                    return;
+                }
+                if cut {
+                    if let Some(chat) = &mut this.sig_ai {
+                        chat.state = SigAiState::Cut;
+                    }
+                    cx.notify();
                     return;
                 }
                 match ended.and_then(|()| prompt::signature_html(&text).ok_or(AiError::BadAnswer)) {
@@ -442,6 +458,20 @@ impl SettingsWindow {
                 crate::ui::ai_working(t, meta(t!("settings-signature-ai-writing"), t.text2))
                     .into_any_element(),
             ),
+            SigAiState::Cut => Some(settings_ai::limit_callout(
+                t,
+                Some(
+                    button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
+                        .id("sig-ai-change-limit")
+                        .stop(self.stops.get("sig-ai-change-limit", cx), t)
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.show(Tab::Ai, None, cx);
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                ),
+            )),
             SigAiState::Failed(error) => Some(crate::ui::error_callout(
                 t,
                 &settings_ai::error_text(*error),

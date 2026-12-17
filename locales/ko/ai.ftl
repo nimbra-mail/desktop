@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = 실행 중인 것이 없습니다. Ollama 또는
 settings-ai-models-no-key = 먼저 API 키를 저장하십시오.
 settings-ai-models-refused = 키가 거부되었습니다.
 settings-ai-refresh = 새로고침
+settings-ai-limit = 답변 길이 제한
+settings-ai-limit-detail = 모델이 한 번의 답변에 쓸 수 있는 최대 분량입니다(토큰 단위, 생각 과정 포함). 답변이 끝나기 전에 멈추면 늘리세요.
 settings-ai-cli-program = 프로그램
 settings-ai-cli-missing = 찾을 수 없습니다. 설치하고 로그인한 다음 이 화면을 다시 여십시오.
 settings-ai-cli-model-detail = 기본은 Claude Code가 고르는 모델입니다. 나머지는 항상 해당 종류의 최신 모델입니다.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = 로그인되어 있지 않습니다. 터미널에서 �
 ai-error-tool-refused = 도구를 사용하려 해서 Nimbra가 중지했습니다.
 ai-error-timed-out = 제한 시간 안에 응답이 없습니다.
 ai-error-cancelled = 중지되었습니다.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = 답변이 제한인 { $limit }토큰에 도달해 끝나기 전에 멈췄습니다.
+ai-limit-change = 제한 변경

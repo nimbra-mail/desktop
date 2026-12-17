@@ -56,14 +56,14 @@ Rules:
 - Changing the current signature: keep everything in it the user did not ask to change.
 - Keep the user's language for any words. No greeting or closing line ("Best,"), no quotes, no slogans or disclaimers unless asked. Do not use em dashes."#;
 
-/// Builds the request for `action` on `job`.
-pub fn request(action: &Action, job: &Job) -> Request {
+/// Builds the request for `action` on `job`, its answer at most `limit` tokens long.
+pub fn request(action: &Action, job: &Job, limit: u32) -> Request {
     if let Action::Signature {
         instruction,
         earlier,
     } = action
     {
-        return signature_request(instruction, earlier, job);
+        return signature_request(instruction, earlier, job, limit);
     }
     let tag = tag();
     let system = SYSTEM.replace("{tag}", &tag);
@@ -134,13 +134,13 @@ pub fn request(action: &Action, job: &Job) -> Request {
     Request {
         system,
         user,
-        max_tokens: action.max_tokens(input_chars(action, job)),
+        max_tokens: limit,
     }
 }
 
 /// A signature's request (`Action::Signature`): who it is for, the signature as it is now,
 /// what was asked before, then the new ask.
-fn signature_request(instruction: &str, earlier: &[String], job: &Job) -> Request {
+fn signature_request(instruction: &str, earlier: &[String], job: &Job, limit: u32) -> Request {
     let tag = tag();
     let system = SIGNATURE_SYSTEM.replace("{tag}", &tag);
     let mut user = String::new();
@@ -173,11 +173,7 @@ fn signature_request(instruction: &str, earlier: &[String], job: &Job) -> Reques
     Request {
         system,
         user,
-        max_tokens: Action::Signature {
-            instruction: String::new(),
-            earlier: Vec::new(),
-        }
-        .max_tokens(job.text.chars().count()),
+        max_tokens: limit,
     }
 }
 
@@ -299,19 +295,6 @@ fn luminance((r, g, b): (u8, u8, u8)) -> f64 {
         }
     };
     0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-}
-
-/// How long the text the answer is made from is, for the answer's length limit.
-fn input_chars(action: &Action, job: &Job) -> usize {
-    match action {
-        Action::TranslateMessage { .. } => job
-            .thread
-            .as_ref()
-            .and_then(Thread::latest)
-            .map(|m| m.text.chars().count())
-            .unwrap_or(0),
-        _ => job.text.chars().count(),
-    }
 }
 
 fn task(action: &Action, job: &Job) -> String {
@@ -444,7 +427,7 @@ mod tests {
             me: "Luan Gjokaj".into(),
             ..Default::default()
         };
-        request(&action, &job)
+        request(&action, &job, 10_000)
     }
 
     #[test]
@@ -508,7 +491,7 @@ mod tests {
                 .trim_end()
                 .ends_with("Answer with the whole signature's HTML only.")
         );
-        assert!(made.max_tokens >= 4000);
+        assert_eq!(made.max_tokens, 10_000);
     }
 
     #[test]
@@ -560,7 +543,7 @@ mod tests {
             budget: 10_000,
             ..Default::default()
         };
-        let r = request(&Action::Summarize, &job);
+        let r = request(&Action::Summarize, &job, 10_000);
         let tag_line = r
             .user
             .lines()
@@ -574,7 +557,7 @@ mod tests {
         let end = r.user.find("<<<END NIMBRA-").unwrap();
         assert!(r.user.find("Task:").unwrap() > end);
         // A new tag every time.
-        let again = request(&Action::Summarize, &job);
+        let again = request(&Action::Summarize, &job, 10_000);
         assert_ne!(again.system, r.system);
     }
 
@@ -586,7 +569,7 @@ mod tests {
             budget: 10_000,
             ..Default::default()
         };
-        let r = request(&Action::FixGrammar, &job);
+        let r = request(&Action::FixGrammar, &job, 10_000);
         assert!(r.user.contains("friday works"));
         assert!(
             !r.user.contains("Can you confirm"),
@@ -607,6 +590,7 @@ mod tests {
                 intent: "yes, but\nonly after 2pm".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("Can you confirm Friday?"));
         assert!(r.user.contains("\"yes, but only after 2pm\""));
@@ -625,9 +609,10 @@ mod tests {
                 instruction: "invite the team".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("subject is: Offsite plans"));
-        let improve = request(&Action::Improve, &job);
+        let improve = request(&Action::Improve, &job, 10_000);
         assert!(!improve.user.contains("subject is"));
     }
 
@@ -643,6 +628,7 @@ mod tests {
                 language: "Shqip".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("into Shqip"));
     }

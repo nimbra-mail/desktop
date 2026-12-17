@@ -40,6 +40,8 @@ pub(super) struct AiPane {
 enum Trying {
     Running(#[allow(dead_code)] StopOnDrop),
     Worked(String),
+    /// It answered, but stopped at the limit before the answer was finished.
+    Cut,
     Failed(AiError),
 }
 
@@ -75,6 +77,14 @@ pub(crate) fn provider_name(provider: Provider) -> SharedString {
 /// An error, as shown.
 pub(crate) fn error_text(error: AiError) -> SharedString {
     crate::i18n::lookup(error.message_key(), None)
+}
+
+/// An answer stopped at the limit before it was finished: said in amber (nothing failed,
+/// there's a setting to change), with `after` under it (Change limit, where Settings isn't
+/// open on it already).
+pub(crate) fn limit_callout(t: &Theme, after: Option<AnyElement>) -> AnyElement {
+    let limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()));
+    crate::ui::warning_callout(t, &t!("ai-limit-reached", limit = limit), after)
 }
 
 impl SettingsWindow {
@@ -159,7 +169,7 @@ impl SettingsWindow {
             ],
         ));
 
-        let rows = match provider {
+        let mut rows = match provider {
             Provider::Local => self.ai_local_rows(t, &settings, cx),
             Provider::Anthropic | Provider::OpenAi => self.ai_key_rows(t, &settings, cx),
             Provider::Custom => {
@@ -169,6 +179,10 @@ impl SettingsWindow {
             }
             Provider::ClaudeCode | Provider::Codex => self.ai_cli_rows(t, &settings, cx),
         };
+        // The CLIs take no limit: they answer as their own settings say.
+        if !provider.is_cli() {
+            rows.push(self.ai_limit_row(t, &settings, cx));
+        }
         let title = provider_name(provider);
         out.push(group(t, Some(&title), rows));
         out.push(self.ai_try_group(t, cx));
@@ -502,6 +516,39 @@ impl SettingsWindow {
         )
     }
 
+    /// The longest answer a model may give, in tokens, its thinking included.
+    fn ai_limit_row(
+        &self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let label = t!("settings-ai-limit");
+        let names: Vec<String> = ai_settings::LIMITS
+            .iter()
+            .map(|n| crate::i18n::number(u64::from(*n)))
+            .collect();
+        let options: Vec<&str> = names.iter().map(String::as_str).collect();
+        let selected = ai_settings::LIMITS
+            .iter()
+            .position(|n| *n == settings.answer_limit())
+            .unwrap_or(0);
+        let choice = self.choice_with(
+            t,
+            "ai-limit",
+            &label,
+            &options,
+            selected,
+            cx,
+            |this, i, cx| {
+                ai_settings::change(|s| s.limit = ai_settings::LIMITS[i]);
+                this.ai.trying = None;
+                cx.notify();
+            },
+        );
+        row(t, &label, &t!("settings-ai-limit-detail"), choice)
+    }
+
     fn ai_list_models(&mut self, cx: &mut Context<Self>) {
         let settings = ai_settings::load();
         let provider = settings.provider;
@@ -620,6 +667,8 @@ impl SettingsWindow {
                 meta(t!("settings-ai-try-worked", answer = text.clone()), t.mint)
                     .into_any_element(),
             ),
+            // The limit is in this tab, just above: no button to it.
+            Some(Trying::Cut) => Some(limit_callout(t, None)),
             Some(Trying::Failed(e)) => Some(crate::ui::error_callout(t, &error_text(*e), None)),
         };
         group(
@@ -671,6 +720,10 @@ impl SettingsWindow {
                     Update::Text(t) => text.push_str(&t),
                     Update::Done => {
                         outcome = Trying::Worked(prompt::tidy(&text));
+                        break;
+                    }
+                    Update::Cut => {
+                        outcome = Trying::Cut;
                         break;
                     }
                     Update::Failed(e) => {

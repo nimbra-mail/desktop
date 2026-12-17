@@ -68,6 +68,8 @@ settings-ai-models-no-runtime = Δεν εκτελείται τίποτα. Ανο
 settings-ai-models-no-key = Αποθηκεύστε πρώτα το κλειδί API σας.
 settings-ai-models-refused = Το κλειδί απορρίφθηκε.
 settings-ai-refresh = Ανανέωση
+settings-ai-limit = Όριο μήκους απάντησης
+settings-ai-limit-detail = Το μέγιστο που μπορεί να γράψει ένα μοντέλο σε μία απάντηση, σε tokens, μαζί με τη σκέψη του. Αυξήστε το αν οι απαντήσεις σταματούν πριν τελειώσουν.
 settings-ai-cli-program = Πρόγραμμα
 settings-ai-cli-missing = Δεν βρέθηκε. Εγκαταστήστε το και συνδεθείτε, και μετά ανοίξτε το ξανά αυτό.
 settings-ai-cli-model-detail = Προεπιλογή είναι το μοντέλο που διαλέγει το Claude Code. Τα άλλα είναι πάντα το νεότερό του σε κάθε είδος.
@@ -160,3 +162,9 @@ ai-error-cli-signed-out = Δεν είναι συνδεδεμένο. Ανοίξτ
 ai-error-tool-refused = Προσπάθησε να χρησιμοποιήσει ένα εργαλείο, οπότε το Nimbra το σταμάτησε.
 ai-error-timed-out = Δεν ήρθε απάντηση εγκαίρως.
 ai-error-cancelled = Διακόπηκε.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Η απάντηση έφτασε το όριο των { $limit } tokens και σταμάτησε πριν ολοκληρωθεί.
+ai-limit-change = Αλλαγή ορίου

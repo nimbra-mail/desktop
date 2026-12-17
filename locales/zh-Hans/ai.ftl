@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = 没有正在运行的服务。启动 Ollama 或 
 settings-ai-models-no-key = 请先存储你的 API 密钥。
 settings-ai-models-refused = 密钥被拒绝。
 settings-ai-refresh = 刷新
+settings-ai-limit = 回答长度上限
+settings-ai-limit-detail = 模型一次回答最多可写的量，以 token 计，包括它的思考。如果回答没写完就停了，请调高。
 settings-ai-cli-program = 程序
 settings-ai-cli-missing = 未找到。请安装并登录，然后重新打开此处。
 settings-ai-cli-model-detail = “默认”是 Claude Code 选择的模型。其他选项始终是该类型的最新模型。
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = 尚未登录。请先在终端中打开它并登录。
 ai-error-tool-refused = 它试图使用工具，因此 Nimbra 已将其停止。
 ai-error-timed-out = 未能及时回答。
 ai-error-cancelled = 已停止。
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = 回答达到了 { $limit } token 的上限，没写完就停了。
+ai-limit-change = 更改上限

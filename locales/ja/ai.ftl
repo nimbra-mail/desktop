@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = 何も実行されていません。Ollamaまた
 settings-ai-models-no-key = 先にAPIキーを保存してください。
 settings-ai-models-refused = キーが拒否されました。
 settings-ai-refresh = 更新
+settings-ai-limit = 回答の長さの上限
+settings-ai-limit-detail = モデルが1回の回答で書ける最大量です（トークン数、思考も含む）。回答が途中で止まる場合は上げてください。
 settings-ai-cli-program = プログラム
 settings-ai-cli-missing = 見つかりません。インストールしてサインインしてから、もう一度開いてください。
 settings-ai-cli-model-detail = 「デフォルト」はClaude Codeが選ぶモデルです。ほかは常にその種類の最新モデルです。
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = サインインしていません。ターミナルで
 ai-error-tool-refused = ツールを使おうとしたため、Nimbraが停止しました。
 ai-error-timed-out = 時間内に応答がありませんでした。
 ai-error-cancelled = 停止しました。
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = 回答が上限の{ $limit }トークンに達し、途中で止まりました。
+ai-limit-change = 上限を変更

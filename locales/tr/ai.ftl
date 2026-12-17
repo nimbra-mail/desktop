@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = Çalışan bir şey yok. Ollama veya LM Studio�
 settings-ai-models-no-key = Önce API anahtarınızı kaydedin.
 settings-ai-models-refused = Anahtar reddedildi.
 settings-ai-refresh = Yenile
+settings-ai-limit = Yanıt uzunluğu sınırı
+settings-ai-limit-detail = Bir modelin tek bir yanıtta yazabileceği en fazla token sayısı, düşünmesi de dahil. Yanıtlar bitmeden duruyorsa artırın.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Bulunamadı. Kurun ve oturum açın, sonra burayı yeniden açın.
 settings-ai-cli-model-detail = Varsayılan, Claude Code’un seçtiği modeldir. Diğerleri her zaman kendi türünün en yeni modelidir.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = Oturum açılmamış. Önce bir terminalde açıp otur
 ai-error-tool-refused = Bir araç kullanmaya çalıştı, bu yüzden Nimbra onu durdurdu.
 ai-error-timed-out = Zamanında yanıt gelmedi.
 ai-error-cancelled = Durduruldu.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Yanıt { $limit } token sınırına ulaştı ve bitmeden durdu.
+ai-limit-change = Sınırı değiştir

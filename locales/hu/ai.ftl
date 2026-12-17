@@ -68,6 +68,8 @@ settings-ai-models-no-runtime = Semmi sem fut. Indítsa el az Ollamát vagy az L
 settings-ai-models-no-key = Előbb mentse el az API-kulcsát.
 settings-ai-models-refused = A kulcsot elutasították.
 settings-ai-refresh = Frissítés
+settings-ai-limit = Válasz hosszkorlátja
+settings-ai-limit-detail = Legfeljebb ennyit írhat egy modell egy válaszba, tokenben mérve, a gondolkodását is beleértve. Emelje meg, ha a válaszok abbamaradnak, mielőtt elkészülnének.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nem található. Telepítse és jelentkezzen be, majd nyissa meg ezt újra.
 settings-ai-cli-model-detail = Az alapértelmezett az a modell, amelyet a Claude Code választ. A többi mindig az adott fajta legújabb modellje.
@@ -160,3 +162,9 @@ ai-error-cli-signed-out = Nincs bejelentkezve. Nyissa meg egy terminálban, és 
 ai-error-tool-refused = Eszközt próbált használni, ezért a Nimbra leállította.
 ai-error-timed-out = Nem érkezett válasz időben.
 ai-error-cancelled = Leállítva.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = A válasz elérte a korlátot ({ $limit } token), és abbamaradt, mielőtt elkészült volna.
+ai-limit-change = Korlát módosítása

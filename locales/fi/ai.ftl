@@ -68,6 +68,8 @@ settings-ai-models-no-runtime = Mikään ei ole käynnissä. Käynnistä Ollama 
 settings-ai-models-no-key = Tallenna ensin API-avaimesi.
 settings-ai-models-refused = Avain hylättiin.
 settings-ai-refresh = Päivitä
+settings-ai-limit = Vastauksen pituusraja
+settings-ai-limit-detail = Enintään näin paljon malli saa kirjoittaa yhteen vastaukseen, tokeneina, ajattelu mukaan lukien. Nosta rajaa, jos vastaukset loppuvat ennen kuin ne ovat valmiita.
 settings-ai-cli-program = Ohjelma
 settings-ai-cli-missing = Ei löytynyt. Asenna se ja kirjaudu sisään, ja avaa tämä sitten uudelleen.
 settings-ai-cli-model-detail = Oletus on malli, jonka Claude Code valitsee. Muut ovat aina lajinsa uusimpia.
@@ -160,3 +162,9 @@ ai-error-cli-signed-out = Siihen ei ole kirjauduttu. Avaa se päätteessä ja ki
 ai-error-tool-refused = Se yritti käyttää työkalua, joten Nimbra pysäytti sen.
 ai-error-timed-out = Vastausta ei tullut ajoissa.
 ai-error-cancelled = Pysäytetty.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Vastaus saavutti { $limit } tokenin rajan ja loppui ennen kuin se oli valmis.
+ai-limit-change = Muuta rajaa

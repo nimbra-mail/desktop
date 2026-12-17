@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = Nu rulează nimic. Porniți Ollama sau LM Studio
 settings-ai-models-no-key = Mai întâi salvați cheia API.
 settings-ai-models-refused = Cheia a fost refuzată.
 settings-ai-refresh = Reîmprospătează
+settings-ai-limit = Limita lungimii răspunsului
+settings-ai-limit-detail = Cât poate scrie cel mult un model într-un răspuns, în tokenuri, inclusiv gândirea sa. Măriți-o dacă răspunsurile se opresc înainte să fie gata.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nu a fost găsit. Instalați-l și conectați-vă, apoi deschideți din nou această pagină.
 settings-ai-cli-model-detail = Implicit este modelul ales de Claude Code. Celelalte sunt mereu cel mai recent model al său de acel tip.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = Nu este conectat. Deschideți-l într-un terminal și 
 ai-error-tool-refused = A încercat să folosească un instrument, așa că Nimbra l-a oprit.
 ai-error-timed-out = Niciun răspuns la timp.
 ai-error-cancelled = Oprit.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Răspunsul a atins limita de { $limit } de tokenuri și s-a oprit înainte să fie gata.
+ai-limit-change = Schimbă limita

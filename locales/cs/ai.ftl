@@ -88,6 +88,8 @@ settings-ai-models-no-runtime = Nic neběží. Spusť Ollamu nebo LM Studio a pa
 settings-ai-models-no-key = Nejdřív ulož svůj klíč API.
 settings-ai-models-refused = Klíč byl odmítnut.
 settings-ai-refresh = Obnovit
+settings-ai-limit = Limit délky odpovědi
+settings-ai-limit-detail = Nejvíc, co model smí napsat v jedné odpovědi, v tokenech, včetně přemýšlení. Zvyš ho, pokud odpovědi končí dřív, než jsou hotové.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nenalezeno. Nainstaluj ho, přihlas se a pak tohle otevři znovu.
 settings-ai-cli-model-detail = Výchozí je model, který zvolí Claude Code. Ostatní jsou vždy jeho nejnovější model daného druhu.
@@ -184,3 +186,9 @@ ai-error-cli-signed-out = Není přihlášený. Otevři ho v terminálu a nejdř
 ai-error-tool-refused = Pokusil se použít nástroj, a tak ho Nimbra zastavila.
 ai-error-timed-out = Odpověď nepřišla včas.
 ai-error-cancelled = Zastaveno.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Odpověď dosáhla limitu { $limit } tokenů a skončila dřív, než byla hotová.
+ai-limit-change = Změnit limit

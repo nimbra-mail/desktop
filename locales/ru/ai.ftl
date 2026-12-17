@@ -68,6 +68,8 @@ settings-ai-models-no-runtime = Ничего не запущено. Запуст
 settings-ai-models-no-key = Сначала сохраните ключ API.
 settings-ai-models-refused = Ключ отклонён.
 settings-ai-refresh = Обновить
+settings-ai-limit = Ограничение длины ответа
+settings-ai-limit-detail = Сколько модель может написать в одном ответе, в токенах, включая её размышления. Увеличьте, если ответы обрываются, не закончившись.
 settings-ai-cli-program = Программа
 settings-ai-cli-missing = Не найдено. Установите программу и войдите в неё, затем откройте это снова.
 settings-ai-cli-model-detail = Стандартная: модель, которую выбирает Claude Code. Остальные всегда его последние модели своего типа.
@@ -160,3 +162,9 @@ ai-error-cli-signed-out = Вход не выполнен. Откройте пр�
 ai-error-tool-refused = Программа попыталась использовать инструмент, поэтому Nimbra её остановила.
 ai-error-timed-out = Ответ не пришёл вовремя.
 ai-error-cancelled = Остановлено.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Ответ достиг ограничения в { $limit } токенов и оборвался, не закончившись.
+ai-limit-change = Изменить ограничение

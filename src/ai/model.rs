@@ -13,8 +13,18 @@ pub struct Request {
     pub system: String,
     /// The user's turn: the framed mail and the task (`prompt::user`).
     pub user: String,
-    /// The longest answer wanted, in tokens.
+    /// The longest answer allowed, in tokens, a thinking model's thinking included: the
+    /// user's limit (Settings › AI).
     pub max_tokens: u32,
+}
+
+/// How an answer that came whole ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// The model said all it had to say.
+    Whole,
+    /// The model was stopped at `max_tokens`: what came is all there is, unfinished.
+    Cut,
 }
 
 /// Set from any thread to stop a request; the provider returns `AiError::Cancelled`.
@@ -110,7 +120,7 @@ pub trait Model: Send + Sync {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError>;
+    ) -> Result<Ending, AiError>;
 }
 
 #[cfg(test)]

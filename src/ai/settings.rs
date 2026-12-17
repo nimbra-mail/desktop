@@ -50,6 +50,12 @@ pub const OLLAMA: &str = "http://localhost:11434/v1";
 pub const LM_STUDIO: &str = "http://localhost:1234/v1";
 pub const OPENAI: &str = "https://api.openai.com/v1";
 
+/// The answer length limits offered in Settings › AI, in tokens.
+pub const LIMITS: [u32; 4] = [5_000, 10_000, 20_000, 50_000];
+/// The limit until the user picks another: room for a thinking model to think (its
+/// thinking counts against it) and still write a long email.
+pub const DEFAULT_LIMIT: u32 = 10_000;
+
 /// Where requests go.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -132,6 +138,9 @@ pub struct Settings {
     pub acknowledged: Vec<Provider>,
     /// The language last translated into, offered first next time.
     pub last_language: String,
+    /// The longest answer a model may give, in tokens, its thinking included
+    /// (`answer_limit`).
+    pub limit: u32,
 }
 
 impl Default for Settings {
@@ -153,6 +162,7 @@ impl Default for Settings {
             picked: Vec::new(),
             acknowledged: Vec::new(),
             last_language: String::new(),
+            limit: DEFAULT_LIMIT,
         }
     }
 }
@@ -284,6 +294,16 @@ impl Settings {
             Provider::Custom => &self.custom_model,
             Provider::ClaudeCode => &self.claude_model,
             Provider::Codex => &self.codex_model,
+        }
+    }
+
+    /// The longest answer to ask for, in tokens: the limit chosen, or the default for one
+    /// that isn't offered (a file from another version, or edited by hand).
+    pub fn answer_limit(&self) -> u32 {
+        if LIMITS.contains(&self.limit) {
+            self.limit
+        } else {
+            DEFAULT_LIMIT
         }
     }
 
@@ -624,6 +644,24 @@ mod tests {
         let listed = vec![Listed::named("qwen3.5:9b"), Listed::named("gemma4:e4b")];
         assert!(s.pick_cheapest(Provider::Local, &listed));
         assert_eq!(s.local_model, "gemma4:e4b");
+    }
+
+    #[test]
+    fn the_limit_starts_at_ten_thousand_and_stays_one_offered() {
+        // A file from before the limit existed gets the default.
+        let old: Settings = serde_json::from_str(r#"{"on":true}"#).unwrap();
+        assert_eq!(old.answer_limit(), DEFAULT_LIMIT);
+        assert_eq!(DEFAULT_LIMIT, 10_000);
+        let chosen = Settings {
+            limit: 50_000,
+            ..Default::default()
+        };
+        assert_eq!(chosen.answer_limit(), 50_000);
+        let odd = Settings {
+            limit: 7,
+            ..Default::default()
+        };
+        assert_eq!(odd.answer_limit(), DEFAULT_LIMIT);
     }
 
     #[test]

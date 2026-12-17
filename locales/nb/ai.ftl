@@ -54,6 +54,8 @@ settings-ai-models-no-runtime = Ingenting kjører. Start Ollama eller LM Studio,
 settings-ai-models-no-key = Lagre API-nøkkelen din først.
 settings-ai-models-refused = Nøkkelen ble avvist.
 settings-ai-refresh = Oppdater
+settings-ai-limit = Grense for svarlengde
+settings-ai-limit-detail = Det meste en modell kan skrive i ett svar, i tokens, med tenkingen inkludert. Øk den hvis svarene stopper før de er ferdige.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Ikke funnet. Installer det og logg på, og åpne dette igjen.
 settings-ai-cli-model-detail = Standard er modellen Claude Code velger. De andre er alltid den nyeste av sitt slag.
@@ -146,3 +148,9 @@ ai-error-cli-signed-out = Det er ikke pålogget. Åpne det i en terminal og logg
 ai-error-tool-refused = Det prøvde å bruke et verktøy, så Nimbra stoppet det.
 ai-error-timed-out = Ikke noe svar i tide.
 ai-error-cancelled = Stoppet.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Svaret nådde grensen på { $limit } tokens og stoppet før det var ferdig.
+ai-limit-change = Endre grense
