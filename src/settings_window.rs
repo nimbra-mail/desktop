@@ -6206,12 +6206,14 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// Make default (or the Default badge) and Delete, for the picked signature.
+    /// Make default (or the Default badge), `refresh` (Refresh images, in Preview) and
+    /// Delete, for the picked signature.
     fn signature_actions(
         &self,
         t: &Theme,
         signature: &crate::settings::Signature,
         default_id: Option<&String>,
+        refresh: Option<Stateful<Div>>,
         cx: &mut Context<Self>,
     ) -> Div {
         let is_default = default_id == Some(&signature.id);
@@ -6239,6 +6241,7 @@ impl SettingsWindow {
                 }))
                 .into_any_element()
             })
+            .children(refresh)
             .child(
                 div()
                     .id("sig-delete")
@@ -6276,7 +6279,6 @@ impl SettingsWindow {
         default_id: Option<&String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let actions = self.signature_actions(t, signature, default_id, cx);
         let mode = self.sig_mode;
         let modes = [
             t!("settings-signature-text"),
@@ -6319,21 +6321,31 @@ impl SettingsWindow {
                 .ok();
             });
         }
+        // An icon, framed as Delete beside it is.
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
-            button(
-                t,
-                ButtonKind::Ghost,
-                &t!("settings-signature-refresh-images"),
-                None,
-            )
-            .id("sig-refresh-images")
-            .stop(self.stops.get("sig-refresh-images", cx), t)
-            .press_soft()
-            .on_click(cx.listener(move |_, _, _, cx| {
-                crate::signature_images::forget(&sources);
-                cx.notify();
-            }))
+            let hover = t.hover;
+            div()
+                .id("sig-refresh-images")
+                .stop(self.stops.get("sig-refresh-images", cx), t)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(32.))
+                .rounded(dp(8.))
+                .border_1()
+                .border_color(t.border)
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .press_soft()
+                .tooltip(tip(t.dark, t!("settings-signature-refresh-images"), ""))
+                .child(icon("reload", 15., t.text2))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::signature_images::forget(&sources);
+                    cx.notify();
+                }))
         });
+        let actions = self.signature_actions(t, signature, default_id, refresh, cx);
         let fits = crate::signature::fits_text_editor(&signature.html);
         let in_view = self.preview_in_view(&signature.html);
         let chat_open = self.sig_ai_open_for(&signature.id);
@@ -6480,10 +6492,10 @@ impl SettingsWindow {
                             .flex_none()
                             .items_center()
                             .gap(dp(12.))
-                            .children(undo)
+                            // Writing help first, then its Undo.
                             .when(ai_here, |d| d.child(self.sig_ai_button(t, cx)))
-                            .children(refresh)
-                            // Make default and Delete, on the switch's line.
+                            .children(undo)
+                            // Make default, Refresh images and Delete, on the switch's line.
                             .child(actions),
                     ),
             )

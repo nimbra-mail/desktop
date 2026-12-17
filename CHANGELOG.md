@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **A tidier signature toolbar.** Writing help's sparkles now come first, then its Undo, and Refresh images is a single icon next to Delete instead of a word among the buttons.
 - **Shared mailboxes' folders sit under their mailbox.** In the sidebar's Shared section, each shared mailbox's Inbox, Drafts, Sent and other folders are now set in a step under its name, so it is clear which mailbox each belongs to.
 
 ### Fixed
