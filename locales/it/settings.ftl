@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = App di posta predefinita
 settings-mail-app-make-default = Imposta come predefinita
+settings-mail-app-windows = Apre le Impostazioni di Windows, dove scegli Nimbra per l’email.
 
 # Settings › Accounts
 

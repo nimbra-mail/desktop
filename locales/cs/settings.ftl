@@ -110,6 +110,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Výchozí poštovní aplikace
 settings-mail-app-make-default = Nastavit jako výchozí
+settings-mail-app-windows = Otevře Nastavení Windows, kde vybereš Nimbru pro e-mail.
 
 # Settings › Accounts
 

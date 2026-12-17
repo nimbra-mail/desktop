@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Varsayılan posta uygulaması
 settings-mail-app-make-default = Varsayılan yap
+settings-mail-app-windows = Windows Ayarlar’ı açar; orada e-posta için Nimbra’yı seçin.
 
 # Settings › Accounts
 

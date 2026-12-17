@@ -105,6 +105,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = 預設郵件應用程式
 settings-mail-app-make-default = 設為預設
+settings-mail-app-windows = 將開啟 Windows 設定，請在其中選擇 Nimbra 作為電子郵件應用程式。
 
 # Settings › Accounts
 

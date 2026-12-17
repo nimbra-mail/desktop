@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = App de e-mail padrão
 settings-mail-app-make-default = Tornar padrão
+settings-mail-app-windows = Abre as Configurações do Windows, onde você escolhe o Nimbra para e-mail.
 
 # Settings › Accounts
 

@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Oletussähköpostisovellus
 settings-mail-app-make-default = Aseta oletukseksi
+settings-mail-app-windows = Avaa Windowsin asetukset, joissa valitset Nimbran sähköpostille.
 
 # Settings › Accounts
 

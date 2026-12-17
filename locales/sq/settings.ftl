@@ -105,6 +105,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Aplikacioni i parazgjedhur i postës
 settings-mail-app-make-default = Bëje të parazgjedhur
+settings-mail-app-windows = Hap Cilësimet e Windows, ku zgjidhni Nimbra-n për email.
 
 # Settings › Accounts
 

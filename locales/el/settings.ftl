@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Προεπιλεγμένη εφαρμογή αλληλογραφίας
 settings-mail-app-make-default = Ορισμός ως προεπιλογής
+settings-mail-app-windows = Ανοίγει τις Ρυθμίσεις των Windows, όπου επιλέγετε το Nimbra για το email.
 
 # Settings › Accounts
 

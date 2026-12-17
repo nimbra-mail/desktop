@@ -102,6 +102,8 @@ settings-auto-update-detail =
     }
 settings-mail-app = Default mail app
 settings-mail-app-make-default = Make default
+# Under Default mail app on Windows, where Make default opens Windows' own Settings.
+settings-mail-app-windows = Opens Windows Settings, where you choose Nimbra for email.
 
 # Settings › Accounts
 

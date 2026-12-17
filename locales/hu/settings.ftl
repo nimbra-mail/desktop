@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Alapértelmezett levelezőalkalmazás
 settings-mail-app-make-default = Legyen alapértelmezett
+settings-mail-app-windows = Megnyitja a Windows Gépházat, ahol a Nimbrát választhatja az e-mailekhez.
 
 # Settings › Accounts
 

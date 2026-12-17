@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Aplicație de e-mail implicită
 settings-mail-app-make-default = Setează ca implicită
+settings-mail-app-windows = Deschide Setările Windows, unde alegeți Nimbra pentru e-mail.
 
 # Settings › Accounts
 

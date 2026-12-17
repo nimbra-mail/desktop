@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Standardmailprogram
 settings-mail-app-make-default = Gør til standard
+settings-mail-app-windows = Åbner Indstillinger i Windows, hvor du vælger Nimbra til e-mail.
 
 # Settings › Accounts
 

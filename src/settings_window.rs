@@ -1103,7 +1103,7 @@ impl SettingsWindow {
         )
     }
 
-    /// Asks macOS which app opens email links, off the main thread.
+    /// Asks the system which app opens email links, off the main thread.
     fn read_mail_app(&mut self, cx: &mut Context<Self>) {
         // A Windows toast permission can change even without a default mail app picker.
         crate::notify::refresh_settings();
@@ -2504,13 +2504,21 @@ impl SettingsWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.make_default_mail_app(cx))),
                 ),
         };
+        // Windows lets only its own Settings make an app the default: the button opens it
+        // on Nimbra's page, and says so.
+        let detail =
+            if cfg!(target_os = "windows") && self.mail_app.as_ref().is_some_and(|app| !app.ours) {
+                t!("settings-mail-app-windows").to_string()
+            } else {
+                String::new()
+            };
         // As tall as the button in every state, so the row keeps its height when it goes.
         let control = div()
             .flex()
             .items_center()
             .h(dp(MAIL_APP_CONTROL))
             .child(control);
-        row(t, &t!("settings-mail-app"), "", control)
+        row(t, &t!("settings-mail-app"), &detail, control)
     }
 
     /// ↑ or ↓ on an account's grip (at `at` of `count`): the account moves a place, and its
@@ -8844,7 +8852,12 @@ fn bundled() -> bool {
     {
         crate::freedesktop::installed()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    // Registered by the installer with Windows' default apps (`mail_app_windows`).
+    #[cfg(target_os = "windows")]
+    {
+        crate::mail_app_windows::installed()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
         false
     }

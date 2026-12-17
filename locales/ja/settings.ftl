@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = デフォルトのメールアプリ
 settings-mail-app-make-default = デフォルトにする
+settings-mail-app-windows = Windowsの設定が開きます。そこでメールにNimbraを選択してください。
 
 # Settings › Accounts
 

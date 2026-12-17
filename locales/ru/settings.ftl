@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Почтовое приложение по умолчанию
 settings-mail-app-make-default = Сделать основным
+settings-mail-app-windows = Открывает «Параметры» Windows, где можно выбрать Nimbra для почты.
 
 # Settings › Accounts
 

@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = App de messagerie par défaut
 settings-mail-app-make-default = Définir par défaut
+settings-mail-app-windows = Ouvre les Paramètres de Windows, où vous choisissez Nimbra pour les e-mails.
 
 # Settings › Accounts
 

@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Domyślna aplikacja pocztowa
 settings-mail-app-make-default = Ustaw jako domyślną
+settings-mail-app-windows = Otwiera Ustawienia systemu Windows, gdzie wybierzesz Nimbrę dla poczty.
 
 # Settings › Accounts
 

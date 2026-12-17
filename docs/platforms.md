@@ -51,7 +51,7 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager or Flatpak |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
-| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
+| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch hands its `nimbra:` or `mailto:` link to the first's message-only window (`WM_COPYDATA`), else brings it forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
 | Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, an .rpm, a tarball, an AppImage and a Flatpak manifest (`scripts/bundle-linux.sh`, `scripts/appimage.sh`, `linux/`) |
@@ -135,8 +135,21 @@ Mail and settings stay in `%APPDATA%\Nimbra` and are kept when Nimbra is uninsta
   WebView2 setup, which CI downloads and checks is signed by Microsoft.
 - A running Nimbra is asked to quit before its files are replaced, so the same installer
   updates it (`/VERYSILENT` for the updater, with `/RELAUNCH=1` to open it again after).
-- Not yet: registering Nimbra as the mail app for `mailto:` links. A link would need to
-  reach a Nimbra already running, not only start one.
+- The installer registers Nimbra, for this user, as a mail app for `mailto:` links
+  (`src/mail_app_windows.rs`): the ProgID `Nimbra.Url.mailto` under
+  `HKCU\Software\Classes` (opening `"nimbra.exe" "%1"`), its Capabilities under
+  `HKCU\Software\Clients\Mail\Nimbra` with `URLAssociations\mailto` set to that ProgID,
+  and the `Nimbra` value under `HKCU\Software\RegisteredApplications` that points at them.
+  Uninstalling takes them away. Windows then lists Nimbra in Settings › Apps › Default apps,
+  but never lets an app make itself the default, so the installer doesn't try: Settings ›
+  General › Default mail app opens `ms-settings:defaultapps?registeredAppUser=Nimbra`, where
+  the user picks it, and reads the choice (`UrlAssociations\mailto\UserChoice`) again when
+  Nimbra is back in front. A copy that wasn't installed leaves the row out.
+- A link starts `nimbra.exe` with it. The first Nimbra opens a composer for it; a second one
+  hands it to the Nimbra already running through the same message-only window a
+  notification's `nimbra:` link takes (`src/notify_windows.rs`, `WM_COPYDATA`), which brings
+  that one forward and opens the composer there. Only `mailto:` links up to 8 KB are taken,
+  from the arguments and from the window both: nothing else a launch carries is acted on.
 
 To build it on a PC: install Inno Setup 6, put `nimbra.exe` and `MicrosoftEdgeWebview2Setup.exe`
 in a folder, then `ISCC /DAppVersion=<version> /DSourceDir=<folder> windows\installer.iss`.

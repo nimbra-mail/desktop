@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Поштова програма за замовчуванням
 settings-mail-app-make-default = Зробити основною
+settings-mail-app-windows = Відкриває «Настройки» Windows, де можна вибрати Nimbra для ел. пошти.
 
 # Settings › Accounts
 

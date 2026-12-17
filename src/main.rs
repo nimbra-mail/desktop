@@ -38,6 +38,9 @@ mod keyboard;
 mod list_look;
 mod listing;
 mod logging;
+// Windows' default mail app; its ProgID checks are tested everywhere.
+#[cfg(any(target_os = "windows", test))]
+mod mail_app_windows;
 mod mail_views;
 mod mcp;
 mod memory;
