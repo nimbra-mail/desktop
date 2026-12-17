@@ -170,6 +170,8 @@ settings-interface-size-detail = Усе у вікнах Nimbra ({ -alt }{ -mod }
 settings-text-size = Розмір тексту листів
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Текст ваших листів: { $size } ({ -mod }+ і { -mod }−)
+settings-scrollbars = Показувати смуги прокрутки
+settings-scrollbars-detail = Смуга біля кожного списку й листа, що прокручується: видно, де ви, і її можна перетягувати.
 settings-app-icon = Іконка програми
 settings-inbox-type = Тип вхідних
 settings-inbox-default = Стандартний

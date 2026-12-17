@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **Scroll bars, if you want them.** Settings › Appearance › Show scroll bars puts a thin bar beside the message list, the conversation, the sidebar and Settings whenever they scroll, so you can see where you are. Drag it, or click along it to jump there. Off unless you turn it on.
+
 ### Fixed
 - **All inboxes stops loading once its mail is there.** Opening All inboxes with a large inbox in any account kept the loading line under the toolbar running for about four minutes, every time, though the list had filled at once, and the accounts were checked again and again meanwhile. The line now goes as soon as the list shows mail.
 - **NetEase's built-in folders can't be deleted by mistake.** On a 163.com, 126.com, yeah.net or 188.com account, Nimbra offered to rename or delete folders the server makes itself, such as 订阅邮件 and 广告邮件, and the server then refused with "can't delete system mailbox". They no longer have that menu.

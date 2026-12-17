@@ -170,6 +170,8 @@ settings-interface-size-detail = Alles in de vensters van Nimbra ({ -alt }{ -mod
 settings-text-size = Tekstgrootte van e-mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = De tekst van je e-mails: { $size } ({ -mod }+ en { -mod }−)
+settings-scrollbars = Schuifbalken tonen
+settings-scrollbars-detail = Een balk naast elke lijst en e-mail die scrolt, om te zien waar je bent en te slepen.
 settings-app-icon = Appsymbool
 settings-inbox-type = Type inbox
 settings-inbox-default = Standaard

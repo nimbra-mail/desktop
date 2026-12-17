@@ -170,6 +170,8 @@ settings-interface-size-detail = Alt i vinduene til Nimbra ({ -alt }{ -mod }+ og
 settings-text-size = Tekststørrelse i e-post
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i e-postene dine: { $size } ({ -mod }+ og { -mod }−)
+settings-scrollbars = Vis rullefelt
+settings-scrollbars-detail = Et felt ved hver liste og e-post som kan rulles, så du ser hvor du er og kan dra for å flytte deg.
 settings-app-icon = Appsymbol
 settings-inbox-type = Innbokstype
 settings-inbox-default = Standard

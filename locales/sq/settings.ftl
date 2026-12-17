@@ -173,6 +173,8 @@ settings-interface-size-detail = Gjithçka në dritaret e Nimbra-s ({ -alt }{ -m
 settings-text-size = Madhësia e tekstit të postës
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksti i mesazheve tuaja: { $size } ({ -mod }+ dhe { -mod }−)
+settings-scrollbars = Shfaq shiritat e lëvizjes
+settings-scrollbars-detail = Një shirit pranë çdo liste dhe mesazhi që lëviz, për të parë ku je dhe për ta tërhequr.
 settings-app-icon = Ikona e aplikacionit
 settings-inbox-type = Lloji i kutisë hyrëse
 settings-inbox-default = E parazgjedhur

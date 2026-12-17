@@ -1655,6 +1655,10 @@ impl Render for SettingsWindow {
                             .children(content),
                     ),
             )
+            // Its scroll bar, over the page's right edge.
+            .when(!listing, |d| {
+                d.child(crate::scrollbars::bar(&t, &self.stops.scroll))
+            })
             .children(dialog)
             // On Linux a right-click in the signature's editor opens the app's menu, drawn
             // in this window over everything else (`open_email_menu`).
@@ -3668,6 +3672,20 @@ impl SettingsWindow {
                         .update(cx, |n, cx| n.set_conversations(!conversations, cx));
                 })),
         );
+        // Every window draws them, or not, from its next frame (`scrollbars.rs`).
+        let scrollbars = crate::scrollbars::shown();
+        let scrollbars_row = row(
+            t,
+            &t!("settings-scrollbars"),
+            &t!("settings-scrollbars-detail"),
+            switch(t, scrollbars)
+                .id("scrollbars")
+                .stop(self.stops.get("scrollbars", cx).round(10.5), t)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::scrollbars::set_shown(!scrollbars);
+                    cx.refresh_windows();
+                })),
+        );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
@@ -3693,7 +3711,7 @@ impl SettingsWindow {
                     )
                     .collect(),
             ),
-            group(t, None, vec![zoom_row, size_row]),
+            group(t, None, vec![zoom_row, size_row, scrollbars_row]),
         ]
         .into_iter()
         .chain(icons)

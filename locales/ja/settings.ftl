@@ -170,6 +170,8 @@ settings-interface-size-detail = Nimbraのウインドウ内のすべて（{ -al
 settings-text-size = メールの文字サイズ
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = メール本文の文字：{ $size }（{ -mod }+と{ -mod }−）
+settings-scrollbars = スクロールバーを表示
+settings-scrollbars-detail = スクロールするリストやメールの横にバーを表示します。位置がわかり、ドラッグして移動できます。
 settings-app-icon = アプリのアイコン
 settings-inbox-type = 受信ボックスの種類
 settings-inbox-default = デフォルト

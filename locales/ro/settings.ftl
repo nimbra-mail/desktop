@@ -170,6 +170,8 @@ settings-interface-size-detail = Tot ce este în ferestrele Nimbra ({ -alt }{ -m
 settings-text-size = Mărimea textului din e-mailuri
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Textul e-mailurilor: { $size } ({ -mod }+ și { -mod }−)
+settings-scrollbars = Afișează barele de derulare
+settings-scrollbars-detail = O bară lângă fiecare listă și e-mail care se derulează, ca să vezi unde ești și s-o tragi.
 settings-app-icon = Pictograma aplicației
 settings-inbox-type = Tip de inbox
 settings-inbox-default = Implicit

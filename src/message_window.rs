@@ -792,14 +792,22 @@ impl Render for MessageWindow {
                 under.splice(0..0, n.ai_card_view(&t, &m, here, cx));
                 n.conversation(&t, &conversation, under, cx)
             });
-            div()
+            let scroll = div()
                 .id("message-window-scroll")
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
                 .when(widest.is_some(), |d| d.flex().flex_col().items_center())
-                .child(content)
+                .child(content);
+            // With its scroll bar beside it, drawn only while the conversation is.
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(dp(0.))
+                .child(scroll)
+                .child(crate::scrollbars::bar(&t, &self.scroll))
                 .into_any_element()
         };
 

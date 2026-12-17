@@ -170,6 +170,8 @@ settings-interface-size-detail = Nimbra 윈도우의 모든 요소({ -alt }{ -mo
 settings-text-size = 메일 텍스트 크기
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 이메일의 텍스트: { $size }({ -mod }+ 및 { -mod }−)
+settings-scrollbars = 스크롤 막대 표시
+settings-scrollbars-detail = 스크롤되는 모든 목록과 이메일 옆에 막대가 표시되어 위치를 보고 드래그해 이동할 수 있습니다.
 settings-app-icon = 앱 아이콘
 settings-inbox-type = 받은 편지함 유형
 settings-inbox-default = 기본

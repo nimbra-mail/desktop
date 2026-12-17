@@ -170,6 +170,8 @@ settings-interface-size-detail = Minden a Nimbra ablakaiban ({ -alt }{ -mod }+ �
 settings-text-size = Levelek betűmérete
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Az e-mailek szövege: { $size } ({ -mod }+ és { -mod }−)
+settings-scrollbars = Görgetősávok megjelenítése
+settings-scrollbars-detail = Sáv minden görgethető lista és e-mail mellett: látod, hol tartasz, és húzással mozoghatsz.
 settings-app-icon = Alkalmazásikon
 settings-inbox-type = Bejövő típusa
 settings-inbox-default = Alapértelmezett

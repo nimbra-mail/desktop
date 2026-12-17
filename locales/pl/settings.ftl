@@ -170,6 +170,8 @@ settings-interface-size-detail = Wszystko w oknach Nimbry ({ -alt }{ -mod }+ i {
 settings-text-size = Rozmiar tekstu poczty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Tekst twoich wiadomości: { $size } ({ -mod }+ i { -mod }−)
+settings-scrollbars = Pokazuj paski przewijania
+settings-scrollbars-detail = Pasek obok każdej przewijanej listy i wiadomości: widać, gdzie jesteś, a przeciągając go, przewijasz.
 settings-app-icon = Ikona aplikacji
 settings-inbox-type = Typ skrzynki
 settings-inbox-default = Domyślny

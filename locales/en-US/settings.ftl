@@ -171,6 +171,8 @@ settings-interface-size-detail = Everything in Nimbra's windows ({ -alt }{ -mod 
 settings-text-size = Mail text size
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = The text of your emails: { $size } ({ -mod }+ and { -mod }−)
+settings-scrollbars = Show scroll bars
+settings-scrollbars-detail = A bar beside every list and email that scrolls, to see where you are and drag to move.
 settings-app-icon = App Icon
 settings-inbox-type = Inbox Type
 settings-inbox-default = Default

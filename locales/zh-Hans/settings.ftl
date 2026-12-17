@@ -170,6 +170,8 @@ settings-interface-size-detail = Nimbra 窗口中的所有内容（{ -alt }{ -mo
 settings-text-size = 邮件文字大小
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 邮件的文字：{ $size }（{ -mod }+ 和 { -mod }−）
+settings-scrollbars = 显示滚动条
+settings-scrollbars-detail = 在每个可滚动的列表和邮件旁显示滚动条，可看到当前位置并拖动浏览。
 settings-app-icon = App 图标
 settings-inbox-type = 收件箱类型
 settings-inbox-default = 默认

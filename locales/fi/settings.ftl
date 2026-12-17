@@ -170,6 +170,8 @@ settings-interface-size-detail = Kaikki Nimbran ikkunoissa ({ -alt }{ -mod }+ ja
 settings-text-size = Viestien tekstin koko
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Viestiesi teksti: { $size } ({ -mod }+ ja { -mod }−)
+settings-scrollbars = Näytä vierityspalkit
+settings-scrollbars-detail = Palkki jokaisen vieritettävän listan ja viestin vieressä: näet, missä olet, ja voit vetää sitä.
 settings-app-icon = Sovelluksen kuvake
 settings-inbox-type = Saapuneiden tyyppi
 settings-inbox-default = Oletus

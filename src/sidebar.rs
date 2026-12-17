@@ -2314,7 +2314,8 @@ impl Nimbra {
                         SIDEBAR_CLEAR,
                         t.sidebar,
                         self.sidebar_scroll.clone(),
-                    )),
+                    ))
+                    .child(crate::scrollbars::bar(t, &self.sidebar_scroll)),
             )
             .child(footer)
     }

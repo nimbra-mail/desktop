@@ -170,6 +170,8 @@ settings-interface-size-detail = Όλα όσα υπάρχουν στα παρά�
 settings-text-size = Μέγεθος κειμένου μηνυμάτων
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Το κείμενο των email σας: { $size } ({ -mod }+ και { -mod }−)
+settings-scrollbars = Εμφάνιση γραμμών κύλισης
+settings-scrollbars-detail = Μια γραμμή δίπλα σε κάθε λίστα και email που κυλά, για να βλέπετε πού βρίσκεστε και να τη σύρετε.
 settings-app-icon = Εικονίδιο εφαρμογής
 settings-inbox-type = Τύπος εισερχομένων
 settings-inbox-default = Προεπιλογή

@@ -170,6 +170,8 @@ settings-interface-size-detail = Alt i Nimbras vinduer ({ -alt }{ -mod }+ og { -
 settings-text-size = Tekststørrelse i mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i dine mails: { $size } ({ -mod }+ og { -mod }−)
+settings-scrollbars = Vis rullepaneler
+settings-scrollbars-detail = En bjælke ved hver liste og mail, der kan rulles, så du kan se, hvor du er, og trække for at flytte dig.
 settings-app-icon = Appsymbol
 settings-inbox-type = Indbakketype
 settings-inbox-default = Standard

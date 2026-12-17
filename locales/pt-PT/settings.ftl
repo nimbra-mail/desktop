@@ -170,6 +170,8 @@ settings-interface-size-detail = Tudo nas janelas do Nimbra ({ -alt }{ -mod }+ e
 settings-text-size = Tamanho do texto do e-mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = O texto dos e-mails: { $size } ({ -mod }+ e { -mod }−)
+settings-scrollbars = Mostrar barras de deslocamento
+settings-scrollbars-detail = Uma barra ao lado de cada lista e e-mail que se desloca, para ver onde está e arrastar.
 settings-app-icon = Ícone da app
 settings-inbox-type = Tipo de caixa de entrada
 settings-inbox-default = Predefinido

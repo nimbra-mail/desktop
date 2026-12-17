@@ -1828,6 +1828,7 @@ impl Nimbra {
             .overflow_hidden()
             .child(rows)
             .children(pinned)
+            .child(crate::scrollbars::bar(t, &self.list_scroll))
     }
 
     /// Whether the list is in sections: Starred first (Settings › Appearance), in an inbox

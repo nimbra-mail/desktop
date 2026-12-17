@@ -59,6 +59,7 @@ mod quitting;
 mod quoted;
 mod saving;
 mod scheduled_box;
+mod scrollbars;
 mod session;
 mod shortcuts;
 mod sidebar_prefs;
@@ -831,6 +832,7 @@ fn main() {
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::theme::set_colors(settings.theme_colors);
         crate::theme::set_custom(settings.custom_colors.clone());
+        crate::scrollbars::init();
         // The tray icon first: opened at login (`--background`) with Nimbra kept in the
         // tray, it starts there, checking for mail, with no window (`tray::start_away`).
         // A Mac has no tray to keep it in but always hides the window: the Dock brings it

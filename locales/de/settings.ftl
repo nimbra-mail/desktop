@@ -170,6 +170,8 @@ settings-interface-size-detail = Alles in Nimbras Fenstern ({ -alt }{ -mod }+ un
 settings-text-size = Textgröße der E-Mails
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Der Text deiner E-Mails: { $size } ({ -mod }+ und { -mod }−)
+settings-scrollbars = Rollbalken anzeigen
+settings-scrollbars-detail = Ein Balken neben jeder Liste und E-Mail, die scrollt: zeigt, wo du bist, und lässt sich ziehen.
 settings-app-icon = App-Symbol
 settings-inbox-type = Posteingangstyp
 settings-inbox-default = Standard

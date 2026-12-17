@@ -170,6 +170,8 @@ settings-interface-size-detail = Nimbra pencerelerindeki her şey ({ -alt }{ -mo
 settings-text-size = Posta metin boyutu
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = E-postalarınızın metni: { $size } ({ -mod }+ ve { -mod }−)
+settings-scrollbars = Kaydırma çubuklarını göster
+settings-scrollbars-detail = Kayan her listenin ve e-postanın yanında, nerede olduğunuzu gösteren ve sürüklenebilen bir çubuk.
 settings-app-icon = Uygulama Simgesi
 settings-inbox-type = Gelen Kutusu Türü
 settings-inbox-default = Varsayılan

@@ -2792,6 +2792,7 @@ impl Nimbra {
                         })
                         .child(self.conversation(t, &conversation, under, cx)),
                 )
+                .child(crate::scrollbars::bar(t, &self.reader_scroll))
             })
             // A reply being written, under the conversation it answers.
             .when(self.compose_docked(), |d| {

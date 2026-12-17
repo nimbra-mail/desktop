@@ -178,6 +178,8 @@ settings-interface-size-detail = Vše v oknech Nimbry ({ -alt }{ -mod }+ a { -al
 settings-text-size = Velikost textu pošty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Text tvých e-mailů: { $size } ({ -mod }+ a { -mod }−)
+settings-scrollbars = Zobrazit posuvníky
+settings-scrollbars-detail = Pruh vedle každého seznamu a e-mailu, který se posouvá: ukáže, kde jsi, a tažením se posuneš.
 settings-app-icon = Ikona aplikace
 settings-inbox-type = Typ doručené pošty
 settings-inbox-default = Výchozí
