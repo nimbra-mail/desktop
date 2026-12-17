@@ -6769,6 +6769,7 @@ mod tests {
             name: name.into(),
             mime: "text/plain".into(),
             size: 3,
+            rfc_message_id: None,
         }
     }
 
@@ -7020,6 +7021,7 @@ mod window_tests {
                     name: "menu.pdf".into(),
                     mime: "application/pdf".into(),
                     size: 4,
+                    rfc_message_id: None,
                 }];
             }
         });

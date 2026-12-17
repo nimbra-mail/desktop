@@ -8,6 +8,7 @@
 ### Fixed
 - **Translations and summaries no longer stop partway.** Models that think before they answer, such as Gemini 3 Flash, could spend most of a translation's small allowance thinking, so only its first lines came back, shown as if that were all. Every answer now gets 10,000 tokens by default.
 - **No more "Gmail" under Settings before you add an account.** With no account yet, the sidebar's Settings row showed a "G" and the word Gmail, as if a Gmail account were there. It now shows Nimbra's icon with Add account under Settings, and opens Settings › Accounts, where you add one.
+- **Forwarding an email that was moved works again.** On IMAP accounts, forwarding an email with attachments after it was archived, moved to another folder or filed by a server rule failed to save or send, as Nimbra looked for it where it had been. It now finds the email where it is.
 - **A forward no longer gets stuck when its message is gone from the server.** Forwarding an email whose original had been moved or deleted on the server left a draft you could not save, send or even close without quitting Nimbra. Its attachments are now taken off with a note saying why, so you can save and send the rest. And when closing a draft fails to save it, Nimbra asks again whether to save or discard it instead of trying the same save each time.
 
 ## [0.1.71] - 2026-12-17

@@ -594,6 +594,7 @@ fn an_invitation_that_could_not_be_read_is_read_again_on_reload() {
         name: "invite.ics".into(),
         mime: "text/calendar".into(),
         size: 4,
+        rfc_message_id: None,
     };
     let key = ("m1".to_string(), "a1".to_string());
     let read = |cx: &mut gpui::VisualTestContext| {

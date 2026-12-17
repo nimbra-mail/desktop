@@ -916,6 +916,7 @@ mod tests {
                 name: "report.pdf".into(),
                 mime: "application/pdf".into(),
                 size: 10,
+                rfc_message_id: None,
             }],
             files: vec![written_file("notes.txt", "hi").unwrap()],
             ..Default::default()

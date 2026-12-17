@@ -6761,6 +6761,7 @@ mod window_tests {
             name: "menu.txt".into(),
             mime: "text/plain".into(),
             size: 4,
+            rfc_message_id: None,
         }
     }
 
