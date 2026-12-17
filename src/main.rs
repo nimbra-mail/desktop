@@ -146,6 +146,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "scissors",
     "clipboard-paste",
     "x",
+    "minus",
+    "square",
     "detach",
     "attach",
     "pop-out",

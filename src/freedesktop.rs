@@ -362,8 +362,13 @@ pub fn display_options() -> DisplayOptions {
 const SETTINGS: &str = "org.freedesktop.portal.Settings";
 const ANIMATIONS: (&str, &str) = ("org.gnome.desktop.interface", "enable-animations");
 const CONTRAST: (&str, &str) = ("org.freedesktop.appearance", "contrast");
+/// Which buttons a window's title bar has, and on which side (`csd::set_layout`).
+const BUTTONS: (&str, &str) = ("org.gnome.desktop.wm.preferences", "button-layout");
+/// The settings read and followed.
+const WATCHED: [(&str, &str); 3] = [ANIMATIONS, CONTRAST, BUTTONS];
 
-/// Reads the display options from the Settings portal, then follows their changes.
+/// Reads the display options and the title bar's buttons from the Settings portal, then
+/// follows their changes.
 fn watch_settings() {
     let Some(bus) = session() else {
         return;
@@ -382,11 +387,10 @@ fn watch_settings() {
                 .ok()?;
             reply.body().deserialize::<OwnedVariant>().ok()
         };
-        if let Some(value) = read(ANIMATIONS).await {
-            apply_setting(ANIMATIONS, &value);
-        }
-        if let Some(value) = read(CONTRAST).await {
-            apply_setting(CONTRAST, &value);
+        for setting in WATCHED {
+            if let Some(value) = read(setting).await {
+                apply_setting(setting, &value);
+            }
         }
         post(Event::DisplayOptions);
         let Ok(rule) = zbus::MatchRule::builder()
@@ -411,7 +415,7 @@ fn watch_settings() {
                 continue;
             };
             let setting = (namespace.as_str(), key.as_str());
-            if (setting == ANIMATIONS || setting == CONTRAST) && apply_setting(setting, &value) {
+            if WATCHED.contains(&setting) && apply_setting(setting, &value) {
                 post(Event::DisplayOptions);
             }
         }
@@ -419,7 +423,7 @@ fn watch_settings() {
 }
 
 /// Takes in one setting's value (the portal's Read wraps it in a second variant). Whether
-/// it changed.
+/// it changed: the windows are then drawn again.
 fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
     let value = match value {
         Variant::Variant(inner) => inner.as_ref(),
@@ -430,6 +434,11 @@ fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
             return false;
         };
         REDUCE_MOTION.swap(!animations, Ordering::Relaxed) != !animations
+    } else if setting == BUTTONS {
+        let Variant::Str(layout) = value else {
+            return false;
+        };
+        crate::csd::set_layout(layout)
     } else {
         // 1: higher contrast.
         let Variant::U32(contrast) = value else {
