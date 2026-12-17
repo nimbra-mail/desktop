@@ -548,6 +548,27 @@ fn backspace_puts_the_thread_in_the_trash() {
 }
 
 #[test]
+fn picked_threads_trashed_with_nothing_open_leave_the_next_unread_and_unopened() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    // Nothing opened: t1 and t3 picked by their checkboxes, then trashed.
+    nimbra.update(cx, |nimbra, cx| {
+        let visible = nimbra.visible();
+        nimbra.toggle_pick(visible[0], cx);
+        nimbra.toggle_pick(visible[2], cx);
+        nimbra.remove_selected(mail::Change::Trash, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(asked_of(&fake, "t1"), ["Trash"]);
+    assert_eq!(asked_of(&fake, "t3"), ["Trash"]);
+    // The one left is neither opened nor read: nobody opened it.
+    assert!(asked_of(&fake, "t2").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
+}
+
+#[test]
 fn s_stars_the_thread_and_again_takes_the_star_off() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();

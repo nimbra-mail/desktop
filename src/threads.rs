@@ -1377,9 +1377,14 @@ impl Nimbra {
 
     /// The thread after one taken out: opened beside the list; with no split, the list
     /// is shown and the next is only under the cursor, as Gmail goes back to its list.
+    /// Beside a reader that had opened nothing (`reader_idle`: threads picked in the list
+    /// and acted on), it stays that way: the next thread is neither opened nor read, as
+    /// nobody opened it.
     fn after_removed(&mut self, cx: &mut Context<Self>) {
         if self.no_split() {
             self.show_list(true, cx);
+            self.load_selected(cx);
+        } else if self.reader_idle {
             self.load_selected(cx);
         } else {
             self.open_selected(cx);
