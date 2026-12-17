@@ -799,9 +799,10 @@ impl Nimbra {
             let outcome = cx
                 .background_executor()
                 .spawn(async move {
-                    let (email, tokens) = pending.finish(&config)?;
+                    let (signed_in, tokens) = pending.finish(&config)?;
                     let tokens = Arc::new(tokens);
-                    let servers = crate::microsoft::servers(&email);
+                    let servers = signed_in.servers();
+                    let email = signed_in.email;
                     crate::imap_mail::check_login(&servers, Credential::Microsoft(tokens.clone()))
                         .map_err(|error| {
                             if error.is::<mail::Offline>() {

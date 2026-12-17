@@ -146,11 +146,11 @@ impl Nimbra {
                     let result = cx
                         .background_executor()
                         .spawn(async move {
-                            let (email, tokens) = pending.finish(&config)?;
+                            let (signed_in, tokens) = pending.finish(&config)?;
                             if let Some(expected) = &expected {
-                                crate::microsoft::check_same_account(expected, &email)?;
+                                crate::microsoft::check_same_account(expected, &signed_in.email)?;
                             }
-                            anyhow::Ok((email, tokens))
+                            anyhow::Ok((signed_in, tokens))
                         })
                         .await;
                     this.update(cx, |this, cx| {
@@ -163,12 +163,12 @@ impl Nimbra {
                             return;
                         }
                         let kept = match result {
-                            Ok((email, tokens)) => this.keep_imap_account(
+                            Ok((signed_in, tokens)) => this.keep_imap_account(
                                 Some(account),
-                                email.clone(),
+                                signed_in.email.clone(),
                                 Credential::Microsoft(Arc::new(tokens)),
                                 None,
-                                crate::microsoft::servers(&email),
+                                signed_in.servers(),
                                 false,
                                 cx,
                             ),
