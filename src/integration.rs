@@ -36,7 +36,7 @@ pub enum Event {
     Online,
     /// Reduce Motion, Reduce Transparency or Increase Contrast changed.
     DisplayOptions,
-    /// The Mac switched between light and dark.
+    /// The system switched between light and dark.
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
     BadgeSetting,
@@ -65,6 +65,14 @@ pub enum NoteAction {
     Archive,
     MarkRead,
     Trash,
+}
+
+impl NoteAction {
+    /// Whether answering a notification this way brings Nimbra forward: only a click on the
+    /// notification itself does. Its buttons act in the background.
+    pub fn brings_forward(self) -> bool {
+        self == NoteAction::Open
+    }
 }
 
 struct Channel {

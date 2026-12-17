@@ -150,3 +150,28 @@ fn write(mut stream: TcpStream, answer: Answer) -> std::io::Result<()> {
         }
     }
 }
+
+/// Writing help on, through `server`; off again when the test ends, passed or not. The
+/// settings are the process's: turned on once the app is open (`OneApp`), so they are
+/// turned off again before another test opens it.
+pub struct LocalAi;
+
+impl LocalAi {
+    pub fn on(server: &Loopback) -> Self {
+        crate::ai::settings::change(|s| {
+            *s = crate::ai::settings::Settings {
+                on: true,
+                local_base: server.base.clone(),
+                local_model: "small".into(),
+                ..Default::default()
+            }
+        });
+        Self
+    }
+}
+
+impl Drop for LocalAi {
+    fn drop(&mut self) {
+        crate::ai::settings::change(|s| *s = Default::default());
+    }
+}

@@ -184,7 +184,7 @@ fn action_icon(action: &Action) -> &'static str {
         Action::Translate { .. } | Action::TranslateMessage { .. } => "languages",
         Action::Write { .. } => "draft",
         Action::Reply { .. } => "reply",
-        Action::Ask { .. } | Action::Summarize => "sparkles",
+        Action::Ask { .. } | Action::Summarize | Action::Signature { .. } => "sparkles",
     }
 }
 
@@ -203,6 +203,7 @@ pub(super) fn action_name(action: &Action) -> SharedString {
         }
         Action::Ask { .. } => t!("ai-action-ask"),
         Action::Summarize => t!("ai-card-summary"),
+        Action::Signature { .. } => t!("ai-card-title"),
     }
 }
 
@@ -1168,34 +1169,9 @@ mod tests {
 #[cfg(test)]
 mod window_tests {
     use super::*;
-    use crate::ai::loopback::{Answer, Loopback};
+    use crate::ai::loopback::{Answer, LocalAi, Loopback};
     use crate::app::app_tests::{signed_in, write_new};
     use nimbra_core::testing::Fake;
-
-    /// Writing help on, through `server`; off again when the test ends, passed or not. The
-    /// settings are the process's: turned on once the app is open (`OneApp`), so they are
-    /// turned off again before another test opens it.
-    struct LocalAi;
-
-    impl LocalAi {
-        fn on(server: &Loopback) -> Self {
-            ai_settings::change(|s| {
-                *s = ai_settings::Settings {
-                    on: true,
-                    local_base: server.base.clone(),
-                    local_model: "small".into(),
-                    ..Default::default()
-                }
-            });
-            Self
-        }
-    }
-
-    impl Drop for LocalAi {
-        fn drop(&mut self) {
-            ai_settings::change(|s| *s = Default::default());
-        }
-    }
 
     /// The card's state and answer so far, once `done` says so (the provider answers on a
     /// thread of its own).

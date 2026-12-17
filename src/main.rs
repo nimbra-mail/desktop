@@ -924,7 +924,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
                 blur::apply(window, 40);
                 // The desktop switching between light and dark (macOS tells the app
                 // through AppKit, `integration`).
-                #[cfg(target_os = "linux")]
+                #[cfg(not(target_os = "macos"))]
                 window
                     .observe_window_appearance(|_, _| {
                         integration::post(integration::Event::Appearance)

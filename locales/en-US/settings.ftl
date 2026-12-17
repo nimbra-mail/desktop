@@ -338,6 +338,23 @@ settings-signature-text-hint = Formatted like a message: { -mod }B, { -mod }I, {
 settings-signature-html-hint = Scripts, forms and unsafe links are taken out as it is saved.
 settings-signature-preview-hint = Images are kept on this { -device }.
 settings-signature-refresh-images = Refresh images
+# Writing help in Settings › Composing: the sparkles in the signature's toolbar turn
+# its body into a chat that makes the signature (a tooltip).
+settings-signature-ai-tip = Make it with writing help
+# The chat's field: before there is a signature, then to change it.
+settings-signature-ai-placeholder = Describe your signature: name, title, phone, links…
+settings-signature-ai-change = Ask for a change: smaller, a link, two columns…
+# Under the chat, before the first ask.
+settings-signature-ai-hint = Say what it should have: your name, title, company, phone, website and colors. For a logo, give its https:// address. Each answer replaces the signature, and Undo brings back the one before.
+# The chat's buttons: ask, and stop while it writes.
+settings-signature-ai-go = Make
+settings-signature-ai-stop = Stop
+settings-signature-ai-writing = Writing your signature…
+# { $provider }: a company ("Anthropic") or a service's address.
+settings-signature-ai-notice = This sends what you ask, and the signature you have, to { $provider }, under its terms. You'll be asked only once.
+# On the signature writing help made: back to the one before (a button and its tooltip).
+settings-signature-ai-undo = Undo
+settings-signature-ai-undo-tip = Back to the signature before writing help changed it
 settings-signature-html-only = This signature has HTML the text editor can't keep. Edit it in HTML.
 settings-signature-edit-html = Edit in HTML
 settings-signature-empty = This signature is empty.

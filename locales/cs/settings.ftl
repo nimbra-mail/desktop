@@ -353,6 +353,16 @@ settings-signature-preview-hint = Obrázky se ukládají na { $os ->
        *[linux] tomto počítači
     }.
 settings-signature-refresh-images = Obnovit obrázky
+settings-signature-ai-tip = Vytvořit s pomocí s psaním
+settings-signature-ai-placeholder = Popište svůj podpis: jméno, pozice, telefon, odkazy…
+settings-signature-ai-change = Požádejte o změnu: menší, odkaz, dva sloupce…
+settings-signature-ai-hint = Řekněte, co má obsahovat: jméno, pozici, firmu, telefon, web a barvy. U loga uveďte jeho adresu https://. Každá odpověď podpis nahradí a Zpět vrátí ten předchozí.
+settings-signature-ai-go = Vytvořit
+settings-signature-ai-stop = Zastavit
+settings-signature-ai-writing = Píšu váš podpis…
+settings-signature-ai-notice = Tím se odešle, o co žádáte, a váš současný podpis do { $provider } podle jeho podmínek. Zeptáme se jen jednou.
+settings-signature-ai-undo = Zpět
+settings-signature-ai-undo-tip = Zpět k podpisu před změnou od pomoci s psaním
 settings-signature-html-only = Tento podpis obsahuje HTML, které textový editor nedokáže zachovat. Uprav ho v HTML.
 settings-signature-edit-html = Upravit v HTML
 settings-signature-empty = Tento podpis je prázdný.

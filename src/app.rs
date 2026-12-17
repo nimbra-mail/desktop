@@ -3262,18 +3262,10 @@ impl Nimbra {
     /// ⌘⇧L and the sun/moon button: the other appearance, or following the Mac again
     /// when that is what it shows (`system_events::flipped`).
     fn toggle_theme(&mut self, cx: &mut Context<Self>) {
-        let mac_dark = if self.settings.theme == crate::settings::ThemeChoice::System {
-            self.dark
-        } else if cfg!(target_os = "linux") {
-            // The desktop's own preference, as GPUI reads it (the settings portal).
-            matches!(
-                cx.window_appearance(),
-                gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
-            )
-        } else {
-            crate::integration::mac_is_dark()
-        };
-        self.set_theme(system_events::flipped(self.dark, mac_dark), cx);
+        self.set_theme(
+            system_events::flipped(self.dark, system_events::system_is_dark(cx)),
+            cx,
+        );
     }
 
     /// The first screen's hello: played once, and remembered so it never plays again.

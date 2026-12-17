@@ -65,6 +65,22 @@ pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     }
 }
 
+/// Whether the system shows dark, whatever Nimbra forces. GPUI reads it from NSApp on the
+/// Mac, Windows' UI settings and Linux's settings portal; but NSApp takes the appearance
+/// Nimbra forces (`set_app_appearance`), so while it does, the Mac's own comes from its
+/// defaults.
+pub(super) fn system_is_dark(cx: &App) -> bool {
+    let forced = APPLIED.with(|applied| applied.get()).flatten().is_some();
+    if cfg!(target_os = "macos") && forced {
+        crate::integration::mac_is_dark()
+    } else {
+        matches!(
+            cx.window_appearance(),
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+        )
+    }
+}
+
 thread_local! {
     /// What `NSApp.appearance` was last set to (None: following the Mac).
     static APPLIED: std::cell::Cell<Option<Option<bool>>> = const { std::cell::Cell::new(None) };
@@ -442,7 +458,7 @@ impl Nimbra {
                     Event::Mailto { window, .. } => this
                         .read_with(cx, |this, cx| this.message_window_of(*window, cx).is_none())
                         .unwrap_or(true),
-                    Event::Notification { action, .. } => *action == NoteAction::Open,
+                    Event::Notification { action, .. } => action.brings_forward(),
                     _ => false,
                 };
                 // The window may be hidden (⌘W): brought back before it is acted in.
@@ -704,8 +720,9 @@ impl Nimbra {
             .filter(|row| !self.done[*row] && self.visible().contains(row))
         {
             match change {
+                // As Done does, but in the background: the window stays where it was.
                 mail::Change::Archive if self.done_change() == Some(mail::Change::Archive) => {
-                    self.done_thread(row, cx);
+                    self.remove_quietly(row, change, cx);
                     return;
                 }
                 mail::Change::MarkRead => {
@@ -1083,18 +1100,7 @@ impl Nimbra {
         if APPLIED.with(|applied| applied.replace(Some(forced))) != Some(forced) {
             crate::integration::set_app_appearance(forced);
         }
-        // GPUI reads the Mac's appearance from NSApp, and Linux's from the desktop's
-        // settings portal; on Windows it is not dependable, and System keeps the theme the
-        // app started with.
-        let mac_dark = if cfg!(any(target_os = "macos", target_os = "linux")) {
-            matches!(
-                cx.window_appearance(),
-                gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
-            )
-        } else {
-            self.dark
-        };
-        self.dark = forced.unwrap_or(mac_dark);
+        self.dark = forced.unwrap_or_else(|| system_is_dark(cx));
         crate::theme::set_dark(self.dark);
         crate::integration::set_menu_check(
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
@@ -1450,6 +1456,35 @@ mod window_tests {
         // "more" stands for several threads: only opening it means something.
         event(&nimbra, cx, note(None, "more", NoteAction::Archive));
         assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn only_a_click_on_a_notification_brings_nimbra_forward() {
+        assert!(NoteAction::Open.brings_forward());
+        for button in [NoteAction::Archive, NoteAction::MarkRead, NoteAction::Trash] {
+            assert!(
+                !button.brings_forward(),
+                "{button:?} acts in the background"
+            );
+        }
+    }
+
+    #[test]
+    fn a_notification_archives_a_listed_thread_without_the_undo_pill() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let listed = |cx: &mut gpui::VisualTestContext| {
+            rows(&nimbra, cx)
+                .iter()
+                .any(|row| row.trim_end_matches(['*', '+']) == "t2")
+        };
+        assert!(listed(cx));
+        event(&nimbra, cx, note(None, "t2", NoteAction::Archive));
+        assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+        assert!(!listed(cx), "gone from the list");
+        // The pill would bring the window forward (a child window of it on a Mac).
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.undo_window.is_none()));
     }
 
     #[test]
