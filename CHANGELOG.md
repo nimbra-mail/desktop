@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **All inboxes stops loading once its mail is there.** Opening All inboxes with a large inbox in any account kept the loading line under the toolbar running for about four minutes, every time, though the list had filled at once, and the accounts were checked again and again meanwhile. The line now goes as soon as the list shows mail.
+
 ## [0.1.69] - 2026-12-17
 
 ### New

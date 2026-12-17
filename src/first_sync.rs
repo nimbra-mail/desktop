@@ -338,7 +338,9 @@ const UNLISTED_TRIES: u32 = 6;
 
 impl Nimbra {
     /// The open mailbox shows nothing, but more of it is out there that could not be
-    /// fetched just now: it keeps loading (the skeleton) while it is asked again.
+    /// fetched just now: it keeps loading (the skeleton) while it is asked again. A list
+    /// with threads in it is not held: All inboxes with an account's next page still to
+    /// come, as a large inbox always has, would keep its loading line on for minutes.
     pub(super) fn holding_unlisted(&self) -> bool {
         !self.is_demo()
             && self.unlisted_tries < UNLISTED_TRIES
@@ -346,6 +348,8 @@ impl Nimbra {
             && (self.inboxes_unlisted()
                 || (self.next_pages.contains_key(&self.mailbox)
                     && self.more_failed.contains(&self.mailbox)))
+            // Last: it goes through the whole list.
+            && !self.any_visible()
     }
 
     /// An inbox or a Split Inbox tab with nothing in it on this Mac (the kept mail lists
