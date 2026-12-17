@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **No more "Gmail" under Settings before you add an account.** With no account yet, the sidebar's Settings row showed a "G" and the word Gmail, as if a Gmail account were there. It now shows Nimbra's icon with Add account under Settings, and opens Settings › Accounts, where you add one.
+
 ## [0.1.71] - 2026-12-17
 
 ### New

@@ -2199,10 +2199,11 @@ impl Nimbra {
             config,
             microsoft,
             connection: None,
+            // The shown account's address once one is added; none yet.
             account: if demo {
                 "Luan Gjokaj".into()
             } else {
-                "Gmail".into()
+                "".into()
             },
             me_initials: if demo { "LG".into() } else { "ME".into() },
             photos: HashMap::new(),
@@ -3380,7 +3381,10 @@ impl Nimbra {
     /// account's signatures and addresses picked), or under All inboxes the Settings window
     /// as ⌘, opens it.
     pub(super) fn open_shown_account_settings(&mut self, cx: &mut Context<Self>) {
-        if self.every_mode() || self.account_id.is_empty() {
+        if self.settings.accounts.is_empty() && !self.is_demo() {
+            // No account yet: where one is added.
+            self.open_settings_on(Some(settings_window::Tab::Accounts), None, cx);
+        } else if self.every_mode() || self.account_id.is_empty() {
             self.open_settings(cx);
         } else {
             let account = self.account_id.clone();

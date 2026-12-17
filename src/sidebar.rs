@@ -2167,6 +2167,8 @@ impl Nimbra {
         // Under All inboxes (or another of every account's mailboxes) the row stands for
         // them all: the app's icon, and how many.
         let every = self.every_mode();
+        // No account yet: the app's icon, and Add account under Settings.
+        let none = !demo && self.settings.accounts.is_empty();
         // The shown account's address from the accounts, so the row changes as soon as
         // another account is picked (its saved mail, with the address, comes a moment later).
         let shown_email: String = self
@@ -2245,8 +2247,8 @@ impl Nimbra {
                         .gap(dp(10.))
                         .child({
                             // The account the sidebar shows; under every account's mailboxes, a
-                            // mark for them all.
-                            if every {
+                            // mark for them all (and with no account yet, the app's).
+                            if every || none {
                                 // In the round frame the profile pictures have.
                                 me_avatar(
                                     Some(if t.dark {
@@ -2288,11 +2290,9 @@ impl Nimbra {
                                     fit_at(
                                         &match (demo, self.settings.accounts.len()) {
                                             (true, _) => t!("sidebar-demo-accounts").to_string(),
+                                            (false, 0) => t!("sidebar-add-account").to_string(),
                                             // The one account's address: nothing else here shows it.
-                                            (false, 0 | 1) if !shown_email.is_empty() => {
-                                                shown_email.clone()
-                                            }
-                                            (false, 0 | 1) => "Gmail".to_string(),
+                                            (false, 1) => shown_email.clone(),
                                             // Several: the shown account's address, or
                                             // under All inboxes how many there are.
                                             (false, n) if every || shown_email.is_empty() => {
