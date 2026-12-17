@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } kërkon këtu një fjalëkalim aplikacioni, jo fjalëkalimin e vetë llogarisë.
     }
 errors-auth-failed = Serveri nuk e pranoi emrin e përdoruesit ose fjalëkalimin.
+errors-smtp-turned-off = Hyni përsëri në Microsoft për të dërguar postën e kësaj llogarie: organizata e saj e ka çaktivizuar dërgimin përmes SMTP-së.
 errors-needs-full-access = Fshirja përgjithmonë kërkon edhe një leje nga Google.
 errors-needs-consent = Hyni përsëri në Microsoft për të shfaqur foton e llogarisë.
 errors-alias-not-an-address = Kjo nuk është adresë emaili.

@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } cere aici o parolă de aplicație, nu parola contului.
     }
 errors-auth-failed = Serverul nu a acceptat numele de utilizator sau parola.
+errors-smtp-turned-off = Conectați-vă din nou la Microsoft pentru a trimite e-mailurile acestui cont: organizația sa a dezactivat trimiterea prin SMTP.
 errors-needs-full-access = Ștergerea definitivă cere încă o permisiune de la Google.
 errors-needs-consent = Conectați-vă din nou la Microsoft pentru a afișa poza contului.
 errors-alias-not-an-address = Aceasta nu este o adresă de e-mail.

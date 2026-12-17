@@ -1145,19 +1145,19 @@ impl Render for NoticeToast {
                             .line_height(dp(toast::LINE))
                             .child(self.toast.text.clone()),
                     )
-                    .children(self.toast.action.map(|action| {
+                    .children(self.toast.action.clone().map(|action| {
                         let owner = owner.clone();
                         button(&t, ButtonKind::Primary, &action.label(), None)
                             .id("notice-action")
                             .justify_center()
                             .flex_none()
-                            .w(dp(toast::ACTION))
+                            .w(dp(self.toast.action_width))
                             .h(dp(toast::DISMISS.1))
                             .mr(dp(toast::ACTION_GAP - toast::GAP))
                             .press_soft()
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 owner
-                                    .update(cx, |owner, cx| owner.notice_acted(action, cx))
+                                    .update(cx, |owner, cx| owner.notice_acted(action.clone(), cx))
                                     .ok();
                             }))
                     }))

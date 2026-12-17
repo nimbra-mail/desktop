@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } kræver en app-adgangskode her, ikke kontoens egen adgangskode.
     }
 errors-auth-failed = Serveren godtog ikke brugernavnet eller adgangskoden.
+errors-smtp-turned-off = Log ind hos Microsoft igen for at sende kontoens mail: dens organisation har slået afsendelse via SMTP fra.
 errors-needs-full-access = Permanent sletning kræver én tilladelse mere fra Google.
 errors-needs-consent = Log ind hos Microsoft igen for at vise kontoens billede.
 errors-alias-not-an-address = Det er ikke en e-mailadresse.

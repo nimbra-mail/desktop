@@ -15,6 +15,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } needs an app password here, not the account’s own password.
     }
 errors-auth-failed = The server did not accept the user name or password.
+errors-smtp-turned-off = Sign in to Microsoft again to send this account’s mail: its organization has turned off sending over SMTP.
 errors-needs-full-access = Deleting permanently needs one more permission from Google.
 errors-needs-consent = Sign in to Microsoft again to show the account's photo.
 errors-alias-not-an-address = That is not an email address.

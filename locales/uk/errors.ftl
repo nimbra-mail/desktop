@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] Тут { $name } потребує пароля застосунку, а не власного пароля облікового запису.
     }
 errors-auth-failed = Сервер не прийняв ім’я користувача або пароль.
+errors-smtp-turned-off = Увійдіть у Microsoft ще раз, щоб надсилати пошту цього облікового запису: його організація вимкнула надсилання через SMTP.
 errors-needs-full-access = Для остаточного видалення потрібен ще один дозвіл від Google.
 errors-needs-consent = Увійдіть у Microsoft ще раз, щоб показати фото облікового запису.
 errors-alias-not-an-address = Це не адреса електронної пошти.

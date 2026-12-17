@@ -308,17 +308,21 @@ type PaletteAfter = Box<dyn FnOnce(&mut Nimbra, &mut Window, &mut Context<Nimbra
 pub struct GoNumber(pub usize);
 
 /// What a notice's button beside Dismiss does.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub enum NoticeAction {
     /// Opens Scheduled (a Send later notice).
     ViewScheduled,
+    /// Signs in to this Microsoft account again, asking to send through Microsoft
+    /// (`smtp::TurnedOff`: its organization turned SMTP off).
+    SignInToSend(String),
 }
 
 impl NoticeAction {
     /// The button's word.
-    pub fn label(self) -> SharedString {
+    pub fn label(&self) -> SharedString {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
+            NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
         }
     }
 }
@@ -504,6 +508,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {
         t!("errors-auth-failed")
+    } else if own::<smtp::TurnedOff>(error).is_some() {
+        t!("errors-smtp-turned-off")
     } else if own::<gmail::NeedsFullAccess>(error).is_some() {
         t!("errors-needs-full-access")
     } else if own::<microsoft::NeedsConsent>(error).is_some() {
@@ -4507,7 +4513,7 @@ impl Nimbra {
                 .notice_action
                 .as_ref()
                 .filter(|(text, _)| notice.as_ref() == Some(text))
-                .map(|(_, action)| *action);
+                .map(|(_, action)| action.clone());
             let toast = notice
                 .as_ref()
                 .map(|text| Toast::with_action(text, action, room, window.text_system()));

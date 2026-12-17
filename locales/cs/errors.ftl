@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } tu vyžaduje heslo aplikace, ne vlastní heslo účtu.
     }
 errors-auth-failed = Server nepřijal uživatelské jméno nebo heslo.
+errors-smtp-turned-off = Přihlas se znovu k Microsoftu, aby šlo odesílat poštu tohoto účtu: jeho organizace vypnula odesílání přes SMTP.
 errors-needs-full-access = Trvalé mazání vyžaduje od Googlu ještě jedno oprávnění.
 errors-needs-consent = Přihlas se znovu k Microsoftu, aby se zobrazila fotka účtu.
 errors-alias-not-an-address = To není e-mailová adresa.

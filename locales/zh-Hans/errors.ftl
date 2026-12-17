@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] 此处 { $name } 需要 App 密码，而不是账户本身的密码。
     }
 errors-auth-failed = 服务器不接受此用户名或密码。
+errors-smtp-turned-off = 请重新登录 Microsoft 以发送此账户的邮件：其组织已关闭通过 SMTP 发送。
 errors-needs-full-access = 永久删除还需要 Google 授予一项权限。
 errors-needs-consent = 请重新登录 Microsoft 以显示账户的照片。
 errors-alias-not-an-address = 这不是一个电子邮件地址。

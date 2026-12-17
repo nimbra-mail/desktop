@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name }では、アカウント自体のパスワードではなく、アプリパスワードが必要です。
     }
 errors-auth-failed = サーバーがユーザ名またはパスワードを受け付けませんでした。
+errors-smtp-turned-off = このアカウントのメールを送信するには、Microsoftにもう一度サインインしてください。組織がSMTPでの送信をオフにしています。
 errors-needs-full-access = 完全に削除するには、Googleの追加の許可が必要です。
 errors-needs-consent = アカウントの写真を表示するには、Microsoftにもう一度サインインしてください。
 errors-alias-not-an-address = メールアドレスではありません。

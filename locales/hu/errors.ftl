@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] Ehhez itt alkalmazásjelszó kell, nem a fiók saját jelszava: { $name }.
     }
 errors-auth-failed = A szerver nem fogadta el a felhasználónevet vagy a jelszót.
+errors-smtp-turned-off = Jelentkezzen be újra a Microsofthoz a fiók leveleinek küldéséhez: a szervezete kikapcsolta az SMTP-n keresztüli küldést.
 errors-needs-full-access = A végleges törléshez még egy engedély kell a Google-tól.
 errors-needs-consent = Jelentkezzen be újra a Microsofthoz a fiók fotójának megjelenítéséhez.
 errors-alias-not-an-address = Ez nem e-mail-cím.

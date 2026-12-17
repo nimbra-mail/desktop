@@ -66,7 +66,7 @@ impl Nimbra {
     /// JMAP account its API token.
     pub(super) fn sign_in(&mut self, cx: &mut Context<Self>) {
         if self.is_microsoft(&self.account_id) {
-            self.sign_in_to_microsoft_again(cx);
+            self.sign_in_to_microsoft_again(false, cx);
             return;
         }
         if matches!(
@@ -122,13 +122,18 @@ impl Nimbra {
 
     /// Sign in again for a Microsoft account whose sign-in ended: Microsoft in the browser,
     /// pointed at its address, which is the only one accepted. Nothing is saved until it
-    /// comes back.
-    fn sign_in_to_microsoft_again(&mut self, cx: &mut Context<Self>) {
-        let Some(config) = self.microsoft.clone() else {
+    /// comes back. `send`: it also asks to send through Microsoft (Mail.Send), for an
+    /// account whose organization turned SMTP off; never asked otherwise, as an
+    /// organization that allows only what its admin approved would refuse the sign-in.
+    fn sign_in_to_microsoft_again(&mut self, send: bool, cx: &mut Context<Self>) {
+        let Some(mut config) = self.microsoft.clone() else {
             self.status = Status::Failed(no_microsoft());
             cx.notify();
             return;
         };
+        if send {
+            config = config.with_send();
+        }
         let login = BrowserLogin::new(self);
         let account = login.id.clone();
         let expected = self.email_of(&account);
@@ -1103,7 +1108,22 @@ impl Nimbra {
         self.photos_asked.remove(&account);
         self.account_hint = Some((account, t!("accounts-continues-in-browser")));
         crate::show_main_window(cx);
-        self.sign_in_to_microsoft_again(cx);
+        self.sign_in_to_microsoft_again(false, cx);
+    }
+
+    /// Sign in again on a failed send's notice, for a Microsoft account whose organization
+    /// turned SMTP off (`smtp::TurnedOff`): Microsoft's sign-in, asking to send through
+    /// Microsoft too, with that account shown. Sending again then goes that way.
+    pub(super) fn sign_in_again_to_send(&mut self, account: String, cx: &mut Context<Self>) {
+        if !self.is_microsoft(&account) {
+            return;
+        }
+        if account != self.account_id {
+            self.switch_account(account.clone(), cx);
+        }
+        self.account_hint = Some((account, t!("accounts-continues-in-browser")));
+        crate::show_main_window(cx);
+        self.sign_in_to_microsoft_again(true, cx);
     }
 
     /// Settings › Accounts › an account › Sign in again: Google's or Microsoft's sign-in

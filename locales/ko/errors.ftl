@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name }에서는 여기에 계정 암호가 아니라 앱 암호가 필요합니다.
     }
 errors-auth-failed = 서버가 사용자 이름 또는 암호를 받아들이지 않았습니다.
+errors-smtp-turned-off = 이 계정의 메일을 보내려면 Microsoft에 다시 로그인하십시오. 조직에서 SMTP를 통한 보내기를 껐습니다.
 errors-needs-full-access = 영구적으로 삭제하려면 Google의 권한이 하나 더 필요합니다.
 errors-needs-consent = 계정 사진을 표시하려면 Microsoft에 다시 로그인하십시오.
 errors-alias-not-an-address = 이메일 주소가 아닙니다.

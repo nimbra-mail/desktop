@@ -13,6 +13,7 @@ errors-needs-app-password = { $provider ->
        *[other] Palvelu { $name } vaatii tässä sovellussalasanan, ei tilin omaa salasanaa.
     }
 errors-auth-failed = Palvelin ei hyväksynyt käyttäjänimeä tai salasanaa.
+errors-smtp-turned-off = Kirjaudu Microsoftiin uudelleen, jotta tilin postia voidaan lähettää: sen organisaatio on poistanut lähettämisen SMTP:n kautta käytöstä.
 errors-needs-full-access = Pysyvä poistaminen vaatii Googlelta vielä yhden luvan.
 errors-needs-consent = Kirjaudu Microsoftiin uudelleen, jotta tilin kuva voidaan näyttää.
 errors-alias-not-an-address = Se ei ole sähköpostiosoite.
