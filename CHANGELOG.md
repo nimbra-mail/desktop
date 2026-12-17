@@ -6,6 +6,7 @@
 - **Changes in one account no longer wait on another's.** With more than one account, a slow server in one held back the changes you made in the others (Done, labels, moves), so mail marked done could come back to the inbox for a while before it went out. Each account's changes now go out on their own. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Long emails stay sharp while you scroll on a Retina screen.** Since 0.1.69 short emails stayed sharp as a conversation scrolled, but longer or wider ones, such as newsletters and bank statements, still turned soft until it stopped. On the Mac an email now scrolls itself instead of a picture standing in for it, so every email stays sharp. Thanks, [huwan](https://github.com/huwan).
 - **Move to and Labels follow One color sidebar icons.** With Settings › Appearance › Sidebar icons set to One color, the Move to and Labels menus still showed every label in its own color. They now match the sidebar. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Settings stays in front when you open a list on Windows.** Opening a list in Settings, such as Language, brought Nimbra's main window up over Settings, leaving the list floating on its own. Settings now stays where it was, with the list over it.
 
 ## [0.1.70] - 2026-12-17
 
