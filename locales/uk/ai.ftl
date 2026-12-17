@@ -9,9 +9,11 @@
 ai-provider-local = На цьому { -device }
 ai-provider-anthropic = API Anthropic
 ai-provider-openai = API OpenAI
+ai-provider-gemini = API Gemini
 ai-provider-custom = Інший сервіс
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = На цьому { -device }
 
@@ -76,6 +78,9 @@ settings-ai-cli-model-detail = Стандартна: модель, яку оби
 settings-ai-codex-model-detail = Модель, яку обирає для вас Codex.
 settings-ai-claude-code-note = Працює через ваш власний Claude Code, за вашим планом Claude та на умовах Anthropic. Nimbra ніколи не читає ваші дані входу й не дає йому жодних інструментів.
 settings-ai-codex-note = Працює через ваш власний Codex, за вашим планом ChatGPT або ключем та на умовах OpenAI. Nimbra ніколи не читає ваші дані входу й зупиняє його, якщо він намагається використати інструмент.
+settings-ai-gemini-note = Отримайте ключ у Google AI Studio, у проєкті Cloud з увімкненою оплатою. На безкоштовному рівні Google надіслане вами може використовуватися для покращення продуктів Google і читатися його рецензентами.
+settings-ai-antigravity-model-detail = Моделі, які пропонує ваш Antigravity. Стандартна: та, яку він обирає сам.
+settings-ai-antigravity-note = Працює через ваш власний Antigravity, з вашим обліковим записом Google або ключем та на умовах Google. Nimbra ніколи не читає ваші дані входу й зупиняє його, якщо він намагається використати інструмент. Потрібна версія 1.5.1 або новіша.
 settings-ai-try = Перевірка
 settings-ai-try-detail = Виправляє коротке речення, щоб перевірити, що модель відповідає.
 settings-ai-try-button = Перевірити
@@ -160,6 +165,8 @@ ai-error-bad-answer = Не вдалося прочитати відповідь.
 ai-error-cli-missing = Програму не встановлено там, де її шукає Nimbra.
 ai-error-cli-signed-out = Вхід не виконано. Відкрийте програму в терміналі й спершу увійдіть.
 ai-error-tool-refused = Програма спробувала використати інструмент, тому Nimbra її зупинила.
+ai-error-cli-outdated = Ця версія застара для Nimbra. Оновіть її та спробуйте знову.
+ai-error-cli-extras = У ньому налаштовано хуки або сервери MCP, які можуть запуститися раніше, ніж Nimbra встигне їх зупинити. Видаліть їх або виберіть іншого постачальника.
 ai-error-timed-out = Відповідь не надійшла вчасно.
 ai-error-cancelled = Зупинено.
 

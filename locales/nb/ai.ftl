@@ -7,9 +7,11 @@
 ai-provider-local = På denne { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Annen tjeneste
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = På denne { -device }
 
@@ -62,6 +64,9 @@ settings-ai-cli-model-detail = Standard er modellen Claude Code velger. De andre
 settings-ai-codex-model-detail = Modellen Codex velger for deg.
 settings-ai-claude-code-note = Kjører gjennom din egen Claude Code, på Claude-abonnementet ditt og på Anthropics vilkår. Nimbra leser aldri påloggingen din og gir det ingen verktøy.
 settings-ai-codex-note = Kjører gjennom din egen Codex, på ChatGPT-abonnementet eller nøkkelen din og på OpenAIs vilkår. Nimbra leser aldri påloggingen din og stopper det hvis det prøver å bruke et verktøy.
+settings-ai-gemini-note = Hent en nøkkel i Google AI Studio, fra et Cloud-prosjekt med fakturering slått på. På Googles gratisnivå kan det du sender, brukes til å forbedre Googles produkter og leses av vurderere.
+settings-ai-antigravity-model-detail = Modellene din Antigravity tilbyr. Standard er den den velger selv.
+settings-ai-antigravity-note = Kjører gjennom din egen Antigravity, på Google-kontoen eller nøkkelen din og på Googles vilkår. Nimbra leser aldri påloggingen din og stopper det hvis det prøver å bruke et verktøy. Krever versjon 1.5.1 eller nyere.
 settings-ai-try = Prøv det
 settings-ai-try-detail = Retter en kort setning for å sjekke at den svarer.
 settings-ai-try-button = Prøv
@@ -146,6 +151,8 @@ ai-error-bad-answer = Svaret kunne ikke leses.
 ai-error-cli-missing = Programmet er ikke installert der Nimbra leter.
 ai-error-cli-signed-out = Det er ikke pålogget. Åpne det i en terminal og logg på først.
 ai-error-tool-refused = Det prøvde å bruke et verktøy, så Nimbra stoppet det.
+ai-error-cli-outdated = Denne versjonen er for gammel for Nimbra. Oppdater den, og prøv igjen.
+ai-error-cli-extras = Den har hooks eller MCP-servere satt opp, som kan kjøre før Nimbra rekker å stoppe dem. Fjern dem, eller velg en annen leverandør.
 ai-error-timed-out = Ikke noe svar i tide.
 ai-error-cancelled = Stoppet.
 

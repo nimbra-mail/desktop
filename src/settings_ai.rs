@@ -10,7 +10,7 @@ use crate::ai::{
     http,
     model::AiError,
     prompt::{self, Job},
-    providers::{Key, claude_cli, codex_cli},
+    providers::{Key, antigravity, claude_cli, codex_cli},
     settings::{self as ai_settings, Provider},
 };
 
@@ -68,9 +68,11 @@ pub(crate) fn provider_name(provider: Provider) -> SharedString {
         Provider::Local => t!("ai-provider-local"),
         Provider::Anthropic => t!("ai-provider-anthropic"),
         Provider::OpenAi => t!("ai-provider-openai"),
+        Provider::Gemini => t!("ai-provider-gemini"),
         Provider::Custom => t!("ai-provider-custom"),
         Provider::ClaudeCode => t!("ai-provider-claude-code"),
         Provider::Codex => t!("ai-provider-codex"),
+        Provider::Antigravity => t!("ai-provider-antigravity"),
     }
 }
 
@@ -172,12 +174,26 @@ impl SettingsWindow {
         let mut rows = match provider {
             Provider::Local => self.ai_local_rows(t, &settings, cx),
             Provider::Anthropic | Provider::OpenAi => self.ai_key_rows(t, &settings, cx),
+            Provider::Gemini => {
+                let mut rows = self.ai_key_rows(t, &settings, cx);
+                // Where a key comes from, and why it should be a billed project's.
+                rows.push(
+                    div()
+                        .px(dp(16.))
+                        .py(dp(12.))
+                        .child(meta(t!("settings-ai-gemini-note"), t.text3))
+                        .into_any_element(),
+                );
+                rows
+            }
             Provider::Custom => {
                 let mut rows = vec![self.ai_base_row(t, &settings.custom_base, false, cx)];
                 rows.extend(self.ai_key_rows(t, &settings, cx));
                 rows
             }
-            Provider::ClaudeCode | Provider::Codex => self.ai_cli_rows(t, &settings, cx),
+            Provider::ClaudeCode | Provider::Codex | Provider::Antigravity => {
+                self.ai_cli_rows(t, &settings, cx)
+            }
         };
         // The CLIs take no limit: they answer as their own settings say.
         if !provider.is_cli() {
@@ -552,7 +568,8 @@ impl SettingsWindow {
     fn ai_list_models(&mut self, cx: &mut Context<Self>) {
         let settings = ai_settings::load();
         let provider = settings.provider;
-        if provider.is_cli() {
+        // Claude Code's aliases are its own; Codex can't list. Antigravity asks itself.
+        if provider.is_cli() && provider != Provider::Antigravity {
             self.ai.models = Some((provider, Ok(Vec::new())));
             return;
         }
@@ -567,7 +584,9 @@ impl SettingsWindow {
                 if ai_settings::load().provider == provider {
                     // Until the user chooses, the cheapest listed (`ai::cheapest`), so a
                     // fresh setup works at once and costs the least.
+                    // A CLI keeps its own default until the user picks.
                     if let Ok(models) = &listed
+                        && !provider.is_cli()
                         && ai_settings::load().pick_cheapest(provider, models)
                     {
                         ai_settings::change(|s| {
@@ -593,6 +612,7 @@ impl SettingsWindow {
         let provider = settings.provider;
         let found = match provider {
             Provider::ClaudeCode => claude_cli::find(settings.claude_path.as_deref()),
+            Provider::Antigravity => antigravity::find(settings.antigravity_path.as_deref()),
             _ => codex_cli::find(settings.codex_path.as_deref()),
         };
         let program = match &found {
@@ -612,6 +632,20 @@ impl SettingsWindow {
         if provider == Provider::ClaudeCode {
             for alias in CLAUDE_ALIASES {
                 options.push((SharedString::from(alias_name(alias)), alias.to_string()));
+            }
+        }
+        // Antigravity says which models the user's account offers.
+        let mut reason = None;
+        if provider == Provider::Antigravity && found.is_some() {
+            match self.ai.models.as_ref().filter(|(p, _)| *p == provider) {
+                None if !self.ai.models_loading => self.ai_list_models(cx),
+                Some((_, Ok(models))) => {
+                    for model in models {
+                        options.push((SharedString::from(model.clone()), model.clone()));
+                    }
+                }
+                Some((_, Err(e))) => reason = Some(models_failed(*e, provider)),
+                None => {}
             }
         }
         let current = settings.model_name().to_string();
@@ -638,12 +672,22 @@ impl SettingsWindow {
         );
         let detail = match provider {
             Provider::ClaudeCode => t!("settings-ai-cli-model-detail"),
+            Provider::Antigravity => t!("settings-ai-antigravity-model-detail"),
             _ => t!("settings-ai-codex-model-detail"),
         };
         let note = match provider {
             Provider::ClaudeCode => t!("settings-ai-claude-code-note"),
+            Provider::Antigravity => t!("settings-ai-antigravity-note"),
             _ => t!("settings-ai-codex-note"),
         };
+        let select = div()
+            .flex()
+            .flex_col()
+            .gap(dp(8.))
+            .w_full()
+            .min_w(dp(0.))
+            .child(select)
+            .when_some(reason, |d, reason| d.child(meta(reason, t.text3)));
         vec![
             stacked_row(t, &t!("settings-ai-cli-program"), "", program),
             stacked_row(t, &t!("settings-ai-model"), &detail, select),
@@ -772,6 +816,7 @@ pub(crate) fn where_to(settings: &ai_settings::Settings) -> String {
     match settings.provider {
         Provider::Anthropic | Provider::ClaudeCode => "Anthropic".into(),
         Provider::OpenAi | Provider::Codex => "OpenAI".into(),
+        Provider::Gemini | Provider::Antigravity => "Google".into(),
         Provider::Custom => http::endpoint(&settings.custom_base)
             .ok()
             .and_then(|u| u.host_str().map(str::to_string))
@@ -881,6 +926,7 @@ mod tests {
             (Provider::ClaudeCode, "Anthropic"),
             (Provider::OpenAi, "OpenAI"),
             (Provider::Codex, "OpenAI"),
+            (Provider::Gemini, "Google"),
         ] {
             assert_eq!(where_to(&with(provider, "")), to, "{provider:?}");
         }

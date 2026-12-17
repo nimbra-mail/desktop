@@ -7,9 +7,11 @@
 ai-provider-local = 在这台{ -device }上
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = 其他服务
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = 在这台{ -device }上
 
@@ -62,6 +64,9 @@ settings-ai-cli-model-detail = “默认”是 Claude Code 选择的模型。其
 settings-ai-codex-model-detail = 由 Codex 为你选择的模型。
 settings-ai-claude-code-note = 通过你自己的 Claude Code 运行，使用你的 Claude 套餐，并适用 Anthropic 的条款。Nimbra 从不读取你的登录信息，也不向它提供任何工具。
 settings-ai-codex-note = 通过你自己的 Codex 运行，使用你的 ChatGPT 套餐或密钥，并适用 OpenAI 的条款。Nimbra 从不读取你的登录信息，如果它试图使用工具，Nimbra 会将其停止。
+settings-ai-gemini-note = 请在 Google AI Studio 中，从已开启结算的 Cloud 项目获取密钥。在 Google 的免费层级，你发送的内容可能被用于改进 Google 的产品，并可能由其审核人员阅读。
+settings-ai-antigravity-model-detail = 你的 Antigravity 提供的模型。“默认”是它自己选择的模型。
+settings-ai-antigravity-note = 通过你自己的 Antigravity 运行，使用你的 Google 账号或密钥，并适用 Google 的条款。Nimbra 从不读取你的登录信息，如果它试图使用工具，Nimbra 会将其停止。需要 1.5.1 或更高版本。
 settings-ai-try = 试一试
 settings-ai-try-detail = 让它修改一个短句，检查它能否回答。
 settings-ai-try-button = 试试
@@ -146,6 +151,8 @@ ai-error-bad-answer = 无法读取回答。
 ai-error-cli-missing = 该程序未安装在 Nimbra 查找的位置。
 ai-error-cli-signed-out = 尚未登录。请先在终端中打开它并登录。
 ai-error-tool-refused = 它试图使用工具，因此 Nimbra 已将其停止。
+ai-error-cli-outdated = 这个版本对 Nimbra 来说太旧了。请更新后再试。
+ai-error-cli-extras = 它设置了钩子或 MCP 服务器，可能在 Nimbra 能停止它们之前就运行。请移除它们，或选择其他提供商。
 ai-error-timed-out = 未能及时回答。
 ai-error-cancelled = 已停止。
 

@@ -7,9 +7,11 @@
 ai-provider-local = Auf diesem { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Anderer Dienst
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Auf diesem { -device }
 
@@ -62,6 +64,9 @@ settings-ai-cli-model-detail = Standard ist das Modell, das Claude Code wählt. 
 settings-ai-codex-model-detail = Das Modell, das Codex für dich wählt.
 settings-ai-claude-code-note = Läuft über dein eigenes Claude Code, mit deinem Claude-Abo und zu den Bedingungen von Anthropic. Nimbra liest deine Anmeldung nie und gibt ihm keine Werkzeuge.
 settings-ai-codex-note = Läuft über dein eigenes Codex, mit deinem ChatGPT-Abo oder Schlüssel und zu den Bedingungen von OpenAI. Nimbra liest deine Anmeldung nie und stoppt es, wenn es ein Werkzeug nutzen will.
+settings-ai-gemini-note = Hol dir einen Schlüssel in Google AI Studio, aus einem Cloud-Projekt mit aktivierter Abrechnung. In Googles kostenloser Stufe kann das, was du sendest, zur Verbesserung von Googles Produkten genutzt und von seinen Prüfern gelesen werden.
+settings-ai-antigravity-model-detail = Die Modelle, die dein Antigravity anbietet. Standard ist das, das es selbst wählt.
+settings-ai-antigravity-note = Läuft über dein eigenes Antigravity, mit deinem Google-Konto oder Schlüssel und zu den Bedingungen von Google. Nimbra liest deine Anmeldung nie und stoppt es, wenn es ein Werkzeug nutzen will. Braucht Version 1.5.1 oder neuer.
 settings-ai-try = Ausprobieren
 settings-ai-try-detail = Korrigiert einen kurzen Satz, um zu prüfen, ob es antwortet.
 settings-ai-try-button = Testen
@@ -146,6 +151,8 @@ ai-error-bad-answer = Die Antwort konnte nicht gelesen werden.
 ai-error-cli-missing = Das Programm ist nicht dort installiert, wo Nimbra sucht.
 ai-error-cli-signed-out = Es ist nicht angemeldet. Öffne es in einem Terminal und melde dich zuerst an.
 ai-error-tool-refused = Es wollte ein Werkzeug nutzen, deshalb hat Nimbra es gestoppt.
+ai-error-cli-outdated = Diese Version ist zu alt für Nimbra. Aktualisiere sie und versuche es dann noch einmal.
+ai-error-cli-extras = Es hat Hooks oder MCP-Server eingerichtet, die laufen könnten, bevor Nimbra sie stoppen kann. Entferne sie oder wähle einen anderen Anbieter.
 ai-error-timed-out = Keine Antwort in der vorgesehenen Zeit.
 ai-error-cancelled = Gestoppt.
 

@@ -7,9 +7,11 @@
 ai-provider-local = 이 { -device }에서
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = 다른 서비스
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = 이 { -device }에서
 
@@ -62,6 +64,9 @@ settings-ai-cli-model-detail = 기본은 Claude Code가 고르는 모델입니�
 settings-ai-codex-model-detail = Codex가 고르는 모델입니다.
 settings-ai-claude-code-note = 사용자의 Claude Code를 통해 Claude 요금제로, Anthropic의 약관에 따라 실행됩니다. Nimbra는 로그인 정보를 읽지 않으며 어떤 도구도 제공하지 않습니다.
 settings-ai-codex-note = 사용자의 Codex를 통해 ChatGPT 요금제나 키로, OpenAI의 약관에 따라 실행됩니다. Nimbra는 로그인 정보를 읽지 않으며, 도구를 사용하려 하면 중지합니다.
+settings-ai-gemini-note = Google AI Studio에서 결제가 켜진 Cloud 프로젝트의 키를 받으세요. Google의 무료 등급에서는 보낸 내용이 Google 제품 개선에 쓰이고 검토자가 읽을 수 있습니다.
+settings-ai-antigravity-model-detail = 사용자의 Antigravity가 제공하는 모델입니다. 기본은 Antigravity가 고르는 모델입니다.
+settings-ai-antigravity-note = 사용자의 Antigravity를 통해 Google 계정이나 키로, Google의 약관에 따라 실행됩니다. Nimbra는 로그인 정보를 읽지 않으며, 도구를 사용하려 하면 중지합니다. 버전 1.5.1 이상이 필요합니다.
 settings-ai-try = 테스트
 settings-ai-try-detail = 짧은 문장을 고치게 해서 응답하는지 확인합니다.
 settings-ai-try-button = 테스트
@@ -146,6 +151,8 @@ ai-error-bad-answer = 답변을 읽을 수 없습니다.
 ai-error-cli-missing = Nimbra가 찾는 위치에 프로그램이 설치되어 있지 않습니다.
 ai-error-cli-signed-out = 로그인되어 있지 않습니다. 터미널에서 열고 먼저 로그인하십시오.
 ai-error-tool-refused = 도구를 사용하려 해서 Nimbra가 중지했습니다.
+ai-error-cli-outdated = 이 버전은 Nimbra에서 쓰기에 너무 오래되었습니다. 업데이트한 다음 다시 시도하세요.
+ai-error-cli-extras = Nimbra가 멈추기 전에 실행될 수 있는 훅이나 MCP 서버가 설정되어 있습니다. 그것들을 제거하거나 다른 제공자를 선택하세요.
 ai-error-timed-out = 제한 시간 안에 응답이 없습니다.
 ai-error-cancelled = 중지되었습니다.
 

@@ -37,6 +37,11 @@ impl OpenAiCompat {
         } else {
             body["max_tokens"] = json!(request.max_tokens);
         }
+        // Gemini thinks at length by default, and mail needs little of it: a little is
+        // quicker and cheaper, and every Gemini model takes `low`.
+        if is_gemini_host(&self.base) {
+            body["reasoning_effort"] = json!("low");
+        }
         body
     }
 
@@ -49,6 +54,14 @@ impl OpenAiCompat {
         }
         is_openai_host(&self.base) || is_openai_reasoning_family(&self.model)
     }
+}
+
+/// Google's Gemini API (`settings::GEMINI`), chosen as itself or as another service.
+fn is_gemini_host(url: &Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        h.trim_end_matches('.')
+            .eq_ignore_ascii_case("generativelanguage.googleapis.com")
+    })
 }
 
 fn is_openai_host(url: &Url) -> bool {
@@ -351,6 +364,32 @@ mod tests {
         assert_eq!(body["stream"], true);
         assert_eq!(body["max_tokens"], 100);
         assert!(body.get("max_completion_tokens").is_none());
+    }
+
+    #[test]
+    fn only_gemini_is_asked_to_think_little() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 10_000,
+        };
+        let gemini = OpenAiCompat {
+            base: http::endpoint(super::super::super::settings::GEMINI).unwrap(),
+            model: "models/gemini-3.5-flash-lite".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = gemini.body(&req);
+        assert_eq!(body["reasoning_effort"], "low");
+        assert_eq!(body["max_tokens"], 10_000);
+        assert!(body.get("max_completion_tokens").is_none());
+        for base in ["https://openrouter.ai/api/v1", "http://localhost:11434/v1"] {
+            let other = OpenAiCompat {
+                base: http::endpoint(base).unwrap(),
+                model: "google/gemini-3.5-flash-lite".into(),
+                key: None,
+            };
+            assert!(other.body(&req).get("reasoning_effort").is_none(), "{base}");
+        }
     }
 
     #[test]

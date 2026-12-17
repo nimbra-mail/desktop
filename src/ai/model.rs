@@ -73,6 +73,10 @@ pub enum AiError {
     CliSignedOut,
     /// The CLI tried to use a tool, which Nimbra never allows; it was stopped.
     ToolRefused,
+    /// The CLI is older than the first version Nimbra can talk with.
+    CliOutdated,
+    /// The CLI has hooks or MCP servers set up, which could run before Nimbra can stop them.
+    CliExtras,
     /// No answer in time.
     TimedOut,
     /// The user stopped it.
@@ -95,6 +99,8 @@ impl AiError {
             Self::CliMissing => "ai-error-cli-missing",
             Self::CliSignedOut => "ai-error-cli-signed-out",
             Self::ToolRefused => "ai-error-tool-refused",
+            Self::CliOutdated => "ai-error-cli-outdated",
+            Self::CliExtras => "ai-error-cli-extras",
             Self::TimedOut => "ai-error-timed-out",
             Self::Cancelled => "ai-error-cancelled",
         }

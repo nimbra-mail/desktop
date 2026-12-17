@@ -15,6 +15,7 @@ use super::http;
 use super::model::{AiError, Model};
 use super::providers::Key;
 use super::providers::anthropic::{self, Anthropic};
+use super::providers::antigravity::{self, Antigravity};
 use super::providers::claude_cli::{self, ClaudeCli};
 use super::providers::codex_cli::{self, CodexCli};
 use super::providers::openai_compat::{self, OpenAiCompat};
@@ -49,6 +50,8 @@ impl Missing {
 pub const OLLAMA: &str = "http://localhost:11434/v1";
 pub const LM_STUDIO: &str = "http://localhost:1234/v1";
 pub const OPENAI: &str = "https://api.openai.com/v1";
+/// Google's OpenAI-compatible address for the Gemini API.
+pub const GEMINI: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 /// The answer length limits offered in Settings › AI, in tokens.
 pub const LIMITS: [u32; 4] = [5_000, 10_000, 20_000, 50_000];
@@ -67,22 +70,28 @@ pub enum Provider {
     Anthropic,
     /// OpenAI's API, with the user's key.
     OpenAi,
+    /// Google's Gemini API, with the user's key (through its OpenAI-compatible address).
+    Gemini,
     /// Any other OpenAI-compatible service, with a key (OpenRouter, a work gateway).
     Custom,
     /// The user's installed Claude Code, on their own Claude plan.
     ClaudeCode,
     /// The user's installed Codex CLI, on their own ChatGPT plan or key.
     Codex,
+    /// The user's installed Antigravity CLI (Google's), on their own Google account or key.
+    Antigravity,
 }
 
 impl Provider {
-    pub const ALL: [Provider; 6] = [
+    pub const ALL: [Provider; 8] = [
         Provider::Local,
         Provider::Anthropic,
         Provider::OpenAi,
+        Provider::Gemini,
         Provider::Custom,
         Provider::ClaudeCode,
         Provider::Codex,
+        Provider::Antigravity,
     ];
 
     /// The id for its message keys (`ai-provider-local`).
@@ -91,21 +100,26 @@ impl Provider {
             Provider::Local => "local",
             Provider::Anthropic => "anthropic",
             Provider::OpenAi => "openai",
+            Provider::Gemini => "gemini",
             Provider::Custom => "custom",
             Provider::ClaudeCode => "claude-code",
             Provider::Codex => "codex",
+            Provider::Antigravity => "antigravity",
         }
     }
 
     pub fn takes_key(self) -> bool {
         matches!(
             self,
-            Provider::Anthropic | Provider::OpenAi | Provider::Custom
+            Provider::Anthropic | Provider::OpenAi | Provider::Gemini | Provider::Custom
         )
     }
 
     pub fn is_cli(self) -> bool {
-        matches!(self, Provider::ClaudeCode | Provider::Codex)
+        matches!(
+            self,
+            Provider::ClaudeCode | Provider::Codex | Provider::Antigravity
+        )
     }
 }
 
@@ -120,14 +134,18 @@ pub struct Settings {
     pub local_model: String,
     pub anthropic_model: String,
     pub openai_model: String,
+    pub gemini_model: String,
     pub custom_base: String,
     pub custom_model: String,
     /// Empty: the CLI's default model.
     pub claude_model: String,
     pub codex_model: String,
+    /// Empty: the model the user's Antigravity has chosen.
+    pub antigravity_model: String,
     /// Where the CLIs are, when the user set it; otherwise they are looked for.
     pub claude_path: Option<PathBuf>,
     pub codex_path: Option<PathBuf>,
+    pub antigravity_path: Option<PathBuf>,
     /// The providers with an API key saved: only whether there is one, never the key, so
     /// menus can tell without the keychain.
     pub keys: Vec<Provider>,
@@ -152,12 +170,15 @@ impl Default for Settings {
             local_model: String::new(),
             anthropic_model: String::new(),
             openai_model: String::new(),
+            gemini_model: String::new(),
             custom_base: String::new(),
             custom_model: String::new(),
             claude_model: String::new(),
             codex_model: String::new(),
+            antigravity_model: String::new(),
             claude_path: None,
             codex_path: None,
+            antigravity_path: None,
             keys: Vec::new(),
             picked: Vec::new(),
             acknowledged: Vec::new(),
@@ -197,14 +218,14 @@ impl Settings {
                 Ok(_) => model.then_some(Missing::Model),
                 Err(_) => Some(Missing::Address),
             },
-            Provider::Anthropic | Provider::OpenAi => {
+            Provider::Anthropic | Provider::OpenAi | Provider::Gemini => {
                 if !self.keys.contains(&self.provider) {
                     Some(Missing::Key)
                 } else {
                     model.then_some(Missing::Model)
                 }
             }
-            Provider::ClaudeCode | Provider::Codex => {
+            Provider::ClaudeCode | Provider::Codex | Provider::Antigravity => {
                 (!cli_found(self.provider, self.cli_path())).then_some(Missing::Program)
             }
         }
@@ -219,6 +240,7 @@ impl Settings {
         match self.provider {
             Provider::ClaudeCode => self.claude_path.clone(),
             Provider::Codex => self.codex_path.clone(),
+            Provider::Antigravity => self.antigravity_path.clone(),
             _ => None,
         }
     }
@@ -237,9 +259,11 @@ impl Settings {
             Provider::Local => self.local_model = model,
             Provider::Anthropic => self.anthropic_model = model,
             Provider::OpenAi => self.openai_model = model,
+            Provider::Gemini => self.gemini_model = model,
             Provider::Custom => self.custom_model = model,
             Provider::ClaudeCode => self.claude_model = model,
             Provider::Codex => self.codex_model = model,
+            Provider::Antigravity => self.antigravity_model = model,
         }
     }
 
@@ -291,9 +315,11 @@ impl Settings {
             Provider::Local => &self.local_model,
             Provider::Anthropic => &self.anthropic_model,
             Provider::OpenAi => &self.openai_model,
+            Provider::Gemini => &self.gemini_model,
             Provider::Custom => &self.custom_model,
             Provider::ClaudeCode => &self.claude_model,
             Provider::Codex => &self.codex_model,
+            Provider::Antigravity => &self.antigravity_model,
         }
     }
 
@@ -347,6 +373,11 @@ impl Settings {
                 model: need(&self.openai_model)?,
                 key: Some(key(Provider::OpenAi)?.ok_or(AiError::NotSetUp)?),
             }),
+            Provider::Gemini => Box::new(OpenAiCompat {
+                base: http::endpoint(GEMINI)?,
+                model: need(&self.gemini_model)?,
+                key: Some(key(Provider::Gemini)?.ok_or(AiError::NotSetUp)?),
+            }),
             Provider::Custom => Box::new(OpenAiCompat {
                 base: http::endpoint(&self.custom_base)?,
                 model: need(&self.custom_model)?,
@@ -360,6 +391,12 @@ impl Settings {
             Provider::Codex => Box::new(CodexCli {
                 program: codex_cli::find(self.codex_path.as_deref()).ok_or(AiError::CliMissing)?,
                 model: self.codex_model.clone(),
+            }),
+            Provider::Antigravity => Box::new(Antigravity {
+                program: antigravity::find(self.antigravity_path.as_deref())
+                    .ok_or(AiError::CliMissing)?,
+                model: self.antigravity_model.clone(),
+                folder: antigravity::folder(),
             }),
         })
     }
@@ -376,11 +413,25 @@ impl Settings {
                 &http::endpoint(OPENAI)?,
                 Some(&key(Provider::OpenAi)?.ok_or(AiError::NotSetUp)?),
             ),
+            Provider::Gemini => openai_compat::models(
+                &http::endpoint(GEMINI)?,
+                Some(&key(Provider::Gemini)?.ok_or(AiError::NotSetUp)?),
+            ),
             Provider::Custom => openai_compat::models(
                 &http::endpoint(&self.custom_base)?,
                 key(Provider::Custom)?.as_ref(),
             ),
             Provider::ClaudeCode | Provider::Codex => Ok(Vec::new()),
+            Provider::Antigravity => {
+                let program = antigravity::find(self.antigravity_path.as_deref())
+                    .ok_or(AiError::CliMissing)?;
+                Ok(
+                    antigravity::models(&program, antigravity::folder().as_deref())?
+                        .iter()
+                        .map(|id| Listed::named(id))
+                        .collect(),
+                )
+            }
         }
     }
 }
@@ -492,6 +543,7 @@ fn cli_found(provider: Provider, set_by_user: Option<PathBuf>) -> bool {
     let found = match provider {
         Provider::ClaudeCode => claude_cli::find(at.1.as_deref()).is_some(),
         Provider::Codex => codex_cli::find(at.1.as_deref()).is_some(),
+        Provider::Antigravity => antigravity::find(at.1.as_deref()).is_some(),
         _ => false,
     };
     seen.insert(at, (Instant::now(), found));

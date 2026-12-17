@@ -9,9 +9,11 @@
 ai-provider-local = Tässä { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Muu palvelu
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Tässä { -device }
 
@@ -76,6 +78,9 @@ settings-ai-cli-model-detail = Oletus on malli, jonka Claude Code valitsee. Muut
 settings-ai-codex-model-detail = Malli, jonka Codex valitsee puolestasi.
 settings-ai-claude-code-note = Toimii oman Claude Codesi kautta, Claude-tilauksellasi ja Anthropicin ehdoin. Nimbra ei koskaan lue kirjautumistasi eikä anna sille työkaluja.
 settings-ai-codex-note = Toimii oman Codexisi kautta, ChatGPT-tilauksellasi tai avaimellasi ja OpenAI:n ehdoin. Nimbra ei koskaan lue kirjautumistasi ja pysäyttää sen, jos se yrittää käyttää työkalua.
+settings-ai-gemini-note = Hanki avain Google AI Studiosta Cloud-projektista, jossa laskutus on käytössä. Googlen ilmaisella tasolla lähettämääsi voidaan käyttää Googlen tuotteiden parantamiseen, ja sen arvioijat voivat lukea sitä.
+settings-ai-antigravity-model-detail = Mallit, joita Antigravitysi tarjoaa. Oletus on se, jonka se itse valitsee.
+settings-ai-antigravity-note = Toimii oman Antigravitysi kautta, Google-tililläsi tai avaimellasi ja Googlen ehdoin. Nimbra ei koskaan lue kirjautumistasi ja pysäyttää sen, jos se yrittää käyttää työkalua. Vaatii version 1.5.1 tai uudemman.
 settings-ai-try = Kokeile
 settings-ai-try-detail = Korjaa lyhyen lauseen, jotta näet, että se vastaa.
 settings-ai-try-button = Kokeile
@@ -160,6 +165,8 @@ ai-error-bad-answer = Vastausta ei voitu lukea.
 ai-error-cli-missing = Ohjelmaa ei ole asennettu sinne, mistä Nimbra etsii.
 ai-error-cli-signed-out = Siihen ei ole kirjauduttu. Avaa se päätteessä ja kirjaudu ensin sisään.
 ai-error-tool-refused = Se yritti käyttää työkalua, joten Nimbra pysäytti sen.
+ai-error-cli-outdated = Tämä versio on liian vanha Nimbralle. Päivitä se ja yritä sitten uudelleen.
+ai-error-cli-extras = Siihen on määritetty koukkuja tai MCP-palvelimia, jotka voisivat käynnistyä ennen kuin Nimbra ehtii pysäyttää ne. Poista ne tai valitse toinen palveluntarjoaja.
 ai-error-timed-out = Vastausta ei tullut ajoissa.
 ai-error-cancelled = Pysäytetty.
 

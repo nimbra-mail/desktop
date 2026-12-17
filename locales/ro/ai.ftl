@@ -7,9 +7,11 @@
 ai-provider-local = Pe acest { -device }
 ai-provider-anthropic = API Anthropic
 ai-provider-openai = API OpenAI
+ai-provider-gemini = API Gemini
 ai-provider-custom = Alt serviciu
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Pe acest { -device }
 
@@ -62,6 +64,9 @@ settings-ai-cli-model-detail = Implicit este modelul ales de Claude Code. Celela
 settings-ai-codex-model-detail = Modelul pe care Codex îl alege pentru dumneavoastră.
 settings-ai-claude-code-note = Rulează prin propriul Claude Code, pe planul dumneavoastră Claude și conform condițiilor Anthropic. Nimbra nu vă citește niciodată datele de conectare și nu îi oferă niciun instrument.
 settings-ai-codex-note = Rulează prin propriul Codex, pe planul dumneavoastră ChatGPT sau cu cheia dumneavoastră și conform condițiilor OpenAI. Nimbra nu vă citește niciodată datele de conectare și îl oprește dacă încearcă să folosească un instrument.
+settings-ai-gemini-note = Obțineți o cheie din Google AI Studio, dintr-un proiect Cloud cu facturarea activată. Pe nivelul gratuit Google, ce trimiteți poate fi folosit pentru a îmbunătăți produsele Google și citit de evaluatorii săi.
+settings-ai-antigravity-model-detail = Modelele pe care le oferă Antigravity-ul dumneavoastră. Implicit este cel pe care îl alege el.
+settings-ai-antigravity-note = Rulează prin propriul Antigravity, cu contul Google sau cheia dumneavoastră și conform condițiilor Google. Nimbra nu vă citește niciodată datele de conectare și îl oprește dacă încearcă să folosească un instrument. Necesită versiunea 1.5.1 sau mai nouă.
 settings-ai-try = Testare
 settings-ai-try-detail = Corectează o propoziție scurtă, pentru a verifica dacă răspunde.
 settings-ai-try-button = Testează
@@ -146,6 +151,8 @@ ai-error-bad-answer = Răspunsul nu a putut fi citit.
 ai-error-cli-missing = Programul nu este instalat unde îl caută Nimbra.
 ai-error-cli-signed-out = Nu este conectat. Deschideți-l într-un terminal și conectați-vă mai întâi.
 ai-error-tool-refused = A încercat să folosească un instrument, așa că Nimbra l-a oprit.
+ai-error-cli-outdated = Această versiune este prea veche pentru Nimbra. Actualizați-o, apoi încercați din nou.
+ai-error-cli-extras = Are configurate hooks sau servere MCP, care ar putea rula înainte ca Nimbra să le poată opri. Eliminați-le sau alegeți alt furnizor.
 ai-error-timed-out = Niciun răspuns la timp.
 ai-error-cancelled = Oprit.
 
