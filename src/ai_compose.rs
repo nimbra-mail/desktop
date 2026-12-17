@@ -898,7 +898,10 @@ impl Nimbra {
                 };
                 let mut column = div().flex().flex_col().gap(dp(10.));
                 if running && text.is_none() {
-                    column = column.child(words(t!("ai-card-thinking"), t.text3));
+                    column = column.child(crate::ui::ai_working(
+                        t,
+                        words(t!("ai-card-thinking"), t.text3),
+                    ));
                 }
                 if let Some(text) = text {
                     column = column.child(
@@ -911,12 +914,12 @@ impl Nimbra {
                 }
                 if let Some(e) = failed {
                     let message = settings_window::settings_ai::error_text(e);
-                    let color = if e == AiError::Cancelled {
-                        t.text3
+                    // Stopped is no error: said plainly. Anything else in the error's box.
+                    column = if e == AiError::Cancelled {
+                        column.child(words(message, t.text3))
                     } else {
-                        t.rose
+                        column.child(crate::ui::error_callout(t, &message, None))
                     };
-                    column = column.child(words(message, color));
                 }
                 let set_up = failed.is_some_and(|e| {
                     matches!(

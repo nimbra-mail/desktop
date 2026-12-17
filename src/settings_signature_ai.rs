@@ -439,17 +439,14 @@ impl SettingsWindow {
             }
             SigAiState::Asking => None,
             SigAiState::Running(_) => Some(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(8.))
-                    .child(writing_dots(t.mint))
-                    .child(meta(t!("settings-signature-ai-writing"), t.text2))
+                crate::ui::ai_working(t, meta(t!("settings-signature-ai-writing"), t.text2))
                     .into_any_element(),
             ),
-            SigAiState::Failed(error) => {
-                Some(meta(settings_ai::error_text(*error), t.rose).into_any_element())
-            }
+            SigAiState::Failed(error) => Some(crate::ui::error_callout(
+                t,
+                &settings_ai::error_text(*error),
+                None,
+            )),
             SigAiState::Notice => {
                 let settings = ai_settings::load();
                 Some(
@@ -576,38 +573,4 @@ impl SettingsWindow {
             .child(field)
             .into_any_element()
     }
-}
-
-/// Three dots that rise and brighten in turn while writing help works: the header already
-/// has the sparkles, so the status has its own sign. Still, when the system asks for less
-/// motion.
-fn writing_dots(color: Hsla) -> AnyElement {
-    let still = crate::system::reduces_motion();
-    div()
-        .flex()
-        .items_center()
-        .gap(dp(3.))
-        .h(dp(14.))
-        .children((0..3usize).map(move |i| {
-            let dot = div().size(dp(5.)).rounded_full().bg(color);
-            if still {
-                return dot.opacity(0.7).into_any_element();
-            }
-            dot.with_animation(
-                ("sig-ai-dot", i),
-                gpui::Animation::new(std::time::Duration::from_millis(1200)).repeat(),
-                move |dot, delta| {
-                    // Each dot a third of a cycle after the one before: up and back once.
-                    let phase = (delta - i as f32 / 6.).rem_euclid(1.);
-                    let level = if phase < 0.5 {
-                        (phase * std::f32::consts::TAU).sin()
-                    } else {
-                        0.
-                    };
-                    dot.opacity(0.35 + 0.65 * level).mt(dp(-3. * level))
-                },
-            )
-            .into_any_element()
-        }))
-        .into_any_element()
 }

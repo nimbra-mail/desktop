@@ -431,7 +431,7 @@ impl Nimbra {
                 )
             }
             CardState::Running(_) if card.text.trim().is_empty() => {
-                div().child(body_text(t!("ai-card-thinking"), t.text3))
+                crate::ui::ai_working(t, body_text(t!("ai-card-thinking"), t.text3))
             }
             CardState::Running(_) | CardState::Done => paragraphs(&card.text, t),
             CardState::Failed(e) => {
@@ -444,23 +444,19 @@ impl Nimbra {
                         | AiError::NoSuchModel
                         | AiError::BadEndpoint
                 );
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(dp(12.))
-                    .child(body_text(
-                        settings_window::settings_ai::error_text(*e),
-                        t.rose,
-                    ))
-                    .when(set_up, |d| {
-                        d.child(
-                            button(t, ButtonKind::Secondary, &t!("ai-card-open-settings"), None)
-                                .id("ai-card-open-settings")
-                                .press_soft()
-                                .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx))),
-                        )
-                    })
+                // What went wrong in the error's own box, with the way to fix it under it.
+                let settings = set_up.then(|| {
+                    button(t, ButtonKind::Secondary, &t!("ai-card-open-settings"), None)
+                        .id("ai-card-open-settings")
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx)))
+                        .into_any_element()
+                });
+                div().child(crate::ui::error_callout(
+                    t,
+                    &settings_window::settings_ai::error_text(*e),
+                    settings,
+                ))
             }
         };
         Some(

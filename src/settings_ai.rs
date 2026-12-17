@@ -612,12 +612,15 @@ impl SettingsWindow {
         let running = matches!(self.ai.trying, Some(Trying::Running(_)));
         let said = match &self.ai.trying {
             None => None,
-            Some(Trying::Running(_)) => Some(meta(t!("settings-ai-try-running"), t.text3)),
-            Some(Trying::Worked(text)) => Some(meta(
-                t!("settings-ai-try-worked", answer = text.clone()),
-                t.mint,
-            )),
-            Some(Trying::Failed(e)) => Some(meta(error_text(*e), t.rose)),
+            Some(Trying::Running(_)) => Some(
+                crate::ui::ai_working(t, meta(t!("settings-ai-try-running"), t.text3))
+                    .into_any_element(),
+            ),
+            Some(Trying::Worked(text)) => Some(
+                meta(t!("settings-ai-try-worked", answer = text.clone()), t.mint)
+                    .into_any_element(),
+            ),
+            Some(Trying::Failed(e)) => Some(crate::ui::error_callout(t, &error_text(*e), None)),
         };
         group(
             t,
