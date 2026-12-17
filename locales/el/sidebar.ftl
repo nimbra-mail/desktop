@@ -31,6 +31,7 @@ sidebar-section-mailbox = ΓΡΑΜΜΑΤΟΚΙΒΩΤΙΟ
 sidebar-section-labels = ΕΤΙΚΕΤΕΣ
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ΦΑΚΕΛΟΙ
+sidebar-section-shared = ΚΟΙΝΟΧΡΗΣΤΑ
 
 ## Rows
 

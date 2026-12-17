@@ -39,6 +39,7 @@ app-view-drafts = Skicat
 app-view-sent = Të dërguarat
 app-view-done = Kryer
 app-view-all-mail = E gjithë posta
+app-view-archive = Arkivi
 app-view-important = Të rëndësishme
 app-view-spam = Spam
 app-view-trash = Koshi

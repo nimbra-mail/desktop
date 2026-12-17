@@ -602,7 +602,8 @@ impl Nimbra {
     }
 
     /// The labels on a thread, of its own account: label ids are each account's own, and
-    /// the same id in another account would be another label.
+    /// the same id in another account would be another label. Not a shared mailbox's
+    /// folders: those are where it is, as a mailbox is.
     pub(super) fn labels_on<'a>(
         &'a self,
         mail: &'a Mail,
@@ -610,7 +611,7 @@ impl Nimbra {
         self.labels_of(self.account_of(mail))
             .iter()
             .enumerate()
-            .filter(move |(_, label)| mail.labels.contains(&label.id))
+            .filter(move |(_, label)| label.shared.is_none() && mail.labels.contains(&label.id))
     }
 
     /// The one account the open or picked threads are from (the one shown when there are
@@ -626,6 +627,29 @@ impl Nimbra {
             return Some(self.account_id.clone());
         };
         accounts.all(|a| a == first).then_some(first)
+    }
+
+    /// The labels of `account` the open or picked threads can be moved to or labelled with
+    /// (`in_scope`): those of the shared mailbox they are in, else the account's own. With
+    /// none, those of the shared mailbox open. A shared mailbox's are named inside it
+    /// (`shared_folder_name`), as the sidebar has them.
+    pub(super) fn target_labels(&self, account: &str) -> Vec<mail::Label> {
+        let labels = self.labels_of(account);
+        let on: Vec<String> = match self.targets().first().and_then(|i| self.mails.get(*i)) {
+            Some(mail) => mail.labels.clone(),
+            None => self
+                .open_label(account)
+                .map(str::to_string)
+                .into_iter()
+                .collect(),
+        };
+        let mut scoped = in_scope(labels, shared_group_of(labels, &on));
+        for label in &mut scoped {
+            if let Some(name) = self.shared_folder_name(label) {
+                label.name = name.to_string();
+            }
+        }
+        scoped
     }
 
     /// They are in one account that keeps folders, where a label would only move them, as
@@ -679,6 +703,33 @@ impl Nimbra {
         self.labels
             .get(index)
             .is_some_and(|label| label.proton == Some(keyboard::Proton::Labels))
+    }
+
+    /// What the shown account's label `view` is for in its shared mailbox, when it is a
+    /// shared mailbox's folder with a role (`mail::Shared::role`).
+    pub(super) fn shared_role(&self, view: View) -> Option<keyboard::Role> {
+        let View::Label(index) = view else {
+            return None;
+        };
+        self.labels.get(index)?.shared.as_ref()?.role
+    }
+
+    /// A shared mailbox's Inbox is open: Done archives, and Move to takes mail out, within
+    /// that mailbox, as the account's own inbox does.
+    pub(super) fn in_shared_inbox(&self) -> bool {
+        self.shared_role(self.mailbox) == Some(keyboard::Role::Inbox)
+    }
+
+    /// A shared mailbox's folder's name inside it: one with a role named as the account's
+    /// own mailbox of that kind (Archive for its archive), the rest by their names inside
+    /// it, as the engine names them. `None` for the account's own labels.
+    pub(super) fn shared_folder_name(&self, label: &mail::Label) -> Option<SharedString> {
+        let shared = label.shared.as_ref()?;
+        Some(match shared.role {
+            Some(keyboard::Role::Archive) => t!("app-view-archive"),
+            Some(role) => self.title(keyboard::role_view(role)),
+            None => label.name.clone().into(),
+        })
     }
 
     /// All inboxes' label by its name as shown (`label_shown`). Every account's are listed
@@ -1501,6 +1552,25 @@ impl Nimbra {
         }
     }
 
+    /// The labels the sheet's "Nest under" offers: All inboxes' by name, or the account's
+    /// own (`in_scope`), never a shared mailbox's folder.
+    pub(super) fn nest_labels(&self) -> Vec<mail::Label> {
+        if matches!(self.label_sheet, LabelSheet::EditEvery(_))
+            || self.label_account == Some(LabelAccounts::Every)
+        {
+            return self
+                .every_labels
+                .iter()
+                .map(|l| mail::Label::new(l.name.clone(), l.name.clone()))
+                .collect();
+        }
+        let labels = match &self.label_account {
+            Some(LabelAccounts::One(account)) => self.labels_of(account),
+            _ => &self.labels,
+        };
+        in_scope(labels, None)
+    }
+
     /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
     /// it can go inside as a tree (not itself, nor one inside it), to pick from.
     fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1513,22 +1583,8 @@ impl Nimbra {
             LabelSheet::EditEvery(name) => Some(name.clone()),
             LabelSheet::New { .. } => None,
         };
-        // All inboxes' labels by name, or the shown account's.
-        let every: Vec<mail::Label>;
-        let labels: &[mail::Label] = if matches!(self.label_sheet, LabelSheet::EditEvery(_))
-            || self.label_account == Some(LabelAccounts::Every)
-        {
-            every = self
-                .every_labels
-                .iter()
-                .map(|l| mail::Label::new(l.name.clone(), l.name.clone()))
-                .collect();
-            &every
-        } else if let Some(LabelAccounts::One(account)) = &self.label_account {
-            self.labels_of(account)
-        } else {
-            &self.labels
-        };
+        let labels = self.nest_labels();
+        let labels = labels.as_slice();
         let (none, glyph) = if self.sheet_folders() {
             (t!("labels-no-parent-folder"), "folder")
         } else {
@@ -1672,7 +1728,7 @@ impl Nimbra {
 
     /// Move to: back to the inbox, into a label (out of the inbox), or to Spam.
     pub(super) fn move_selected(&mut self, target: MoveTarget, cx: &mut Context<Self>) {
-        let leaves = inbox_like(self.mailbox);
+        let leaves = inbox_like(self.mailbox) || self.in_shared_inbox();
         match target {
             MoveTarget::Spam => self.remove_selected(mail::Change::Spam, cx),
             MoveTarget::Inbox => self.move_to_inbox(cx),
@@ -2402,6 +2458,44 @@ pub(super) fn leave_label_now(
 }
 
 /// Labels are each account's own, so one goes on one account's threads at a time.
+/// The shared mailbox a thread with labels `on` is in (`mail::Shared::group`), by its
+/// account's `labels`; `None` for the account's own mail.
+pub(super) fn shared_group_of<'a>(labels: &'a [mail::Label], on: &[String]) -> Option<&'a str> {
+    labels
+        .iter()
+        .filter(|label| on.contains(&label.id))
+        .find_map(|label| label.shared.as_ref())
+        .map(|shared| shared.group.as_str())
+}
+
+/// Those of `labels` mail in the shared mailbox `group` (`shared_group_of`) can be moved to
+/// or labelled with: that mailbox's folders, or for the account's own mail its own labels.
+/// Mail does not move between the account's own and a shared mailbox, nor between two.
+pub(super) fn in_scope(labels: &[mail::Label], group: Option<&str>) -> Vec<mail::Label> {
+    labels
+        .iter()
+        .filter(|label| label.shared.as_ref().map(|s| s.group.as_str()) == group)
+        .cloned()
+        .collect()
+}
+
+/// A shared mailbox's Inbox or Spam: Move to offers it once, as the Inbox and Spam it has
+/// for every mailbox (`MoveTarget::Inbox`, `MoveTarget::Spam`), which act within the
+/// shared mailbox the mail is in.
+pub(super) fn moved_to_as_built_in(label: &mail::Label) -> bool {
+    matches!(
+        label.shared.as_ref().and_then(|shared| shared.role),
+        Some(keyboard::Role::Inbox | keyboard::Role::Spam)
+    )
+}
+
+/// Whether the Labels and Move to menus offer a new label for mail whose labels in reach
+/// are `labels` (`Nimbra::target_labels`): not for a shared mailbox's mail, as a new label
+/// is the account's own, out of its reach.
+pub(super) fn offers_new_label(labels: &[mail::Label]) -> bool {
+    !labels.iter().any(|label| label.shared.is_some())
+}
+
 pub(super) fn one_account() -> SharedString {
     t!("labels-one-account")
 }
@@ -2691,6 +2785,39 @@ mod blocked_tests {
             .enumerate()
             .map(|(i, name)| mail::Label::new(format!("Label_{i}"), *name))
             .collect()
+    }
+
+    #[test]
+    fn mail_moves_and_is_labelled_only_within_its_own_mailbox() {
+        let in_group = |id: &str, name: &str, group: &str, role| mail::Label {
+            shared: Some(mail::Shared {
+                group: group.into(),
+                name: group.into(),
+                role,
+            }),
+            ..mail::Label::new(id, name)
+        };
+        let all = vec![
+            mail::Label::new("L1", "Work"),
+            in_group("S1", "Inbox", "shared/team", Some(keyboard::Role::Inbox)),
+            in_group("S2", "Projects", "shared/team", None),
+            in_group("B1", "INBOX", "Other Users/bob", None),
+            mail::Label::new("L2", "Travel"),
+        ];
+        let ids = |labels: Vec<mail::Label>| -> Vec<String> {
+            labels.into_iter().map(|l| l.id).collect()
+        };
+        let on = |ids: &[&str]| -> Vec<String> { ids.iter().map(|id| id.to_string()).collect() };
+        // The account's own mail: its own labels, none of a shared mailbox's.
+        let own = shared_group_of(&all, &on(&["INBOX", "L1"]));
+        assert_eq!(own, None);
+        assert_eq!(ids(in_scope(&all, own)), ["L1", "L2"]);
+        // A shared mailbox's: that mailbox's folders alone.
+        let team = shared_group_of(&all, &on(&[mail::SHARED, "S1"]));
+        assert_eq!(team, Some("shared/team"));
+        assert_eq!(ids(in_scope(&all, team)), ["S1", "S2"]);
+        let bob = shared_group_of(&all, &on(&[mail::SHARED, "B1"]));
+        assert_eq!(ids(in_scope(&all, bob)), ["B1"]);
     }
 
     #[test]

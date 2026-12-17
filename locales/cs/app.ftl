@@ -47,6 +47,7 @@ app-view-drafts = Koncepty
 app-view-sent = Odeslané
 app-view-done = Hotovo
 app-view-all-mail = Všechny zprávy
+app-view-archive = Archiv
 app-view-important = Důležité
 app-view-spam = Spam
 app-view-trash = Koš

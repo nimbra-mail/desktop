@@ -39,6 +39,7 @@ app-view-drafts = 草稿
 app-view-sent = 寄件備份
 app-view-done = 完成
 app-view-all-mail = 所有郵件
+app-view-archive = 封存
 app-view-important = 重要郵件
 app-view-spam = 垃圾郵件
 app-view-trash = 垃圾桶

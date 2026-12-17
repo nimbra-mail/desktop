@@ -31,6 +31,7 @@ sidebar-section-mailbox = KUTIA POSTARE
 sidebar-section-labels = ETIKETAT
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSJET
+sidebar-section-shared = TË PËRBASHKËTA
 
 ## Rows
 

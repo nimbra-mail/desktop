@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTAFIÓK
 sidebar-section-labels = CÍMKÉK
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPÁK
+sidebar-section-shared = MEGOSZTOTT
 
 ## Rows
 

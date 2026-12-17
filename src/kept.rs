@@ -1183,7 +1183,7 @@ impl Nimbra {
                         let mark = (account != shown).then_some(account.as_str());
                         mails.extend(
                             rows.into_iter()
-                                .filter(|row| anywhere || !hidden_from_search(&row.labels))
+                                .filter(|row| found_by_search(&row.labels, anywhere))
                                 .map(|row| kept_mail(row, mark)),
                         );
                     }
@@ -1400,7 +1400,7 @@ async fn kept_search_rows(
         let mark = (every || account != shown).then_some(account.as_str());
         mails.extend(
             rows.into_iter()
-                .filter(|row| anywhere || !hidden_from_search(&row.labels))
+                .filter(|row| found_by_search(&row.labels, anywhere))
                 .map(|row| kept_mail(row, mark)),
         );
     }
@@ -1409,8 +1409,15 @@ async fn kept_search_rows(
     mails
 }
 
+/// Whether a row with these labels is a search result: never a shared mailbox's
+/// (`mail::SHARED`), which is listed in its own folders alone; one in Trash or Spam only
+/// when the search looks there (`anywhere`, `hidden_from_search`).
+pub(super) fn found_by_search(labels: &[String], anywhere: bool) -> bool {
+    !labels.iter().any(|label| label == mail::SHARED) && (anywhere || !hidden_from_search(labels))
+}
+
 /// What Gmail's search leaves out unless asked: Trash and Spam.
-pub(super) fn hidden_from_search(labels: &[String]) -> bool {
+fn hidden_from_search(labels: &[String]) -> bool {
     labels
         .iter()
         .any(|label| label == "TRASH" || label == "SPAM")
@@ -1670,5 +1677,16 @@ mod tests {
         assert!(hidden_from_search(&["SPAM".into()]));
         assert!(!hidden_from_search(&["INBOX".into(), "UNREAD".into()]));
         assert!(!hidden_from_search(&[]));
+    }
+
+    #[test]
+    fn a_shared_mailboxs_mail_is_never_a_search_result() {
+        let shared: Vec<String> = vec![mail::SHARED.into(), "S1".into()];
+        assert!(!found_by_search(&shared, false));
+        assert!(!found_by_search(&shared, true));
+        assert!(found_by_search(&["INBOX".into()], false));
+        // Trash only when the search looks there.
+        assert!(!found_by_search(&["TRASH".into()], false));
+        assert!(found_by_search(&["TRASH".into()], true));
     }
 }

@@ -39,6 +39,8 @@ app-view-drafts = Drafts
 app-view-sent = Sent
 app-view-done = Done
 app-view-all-mail = All Mail
+# A shared mailbox's archive folder.
+app-view-archive = Archive
 app-view-important = Important
 app-view-spam = Spam
 app-view-trash = Trash

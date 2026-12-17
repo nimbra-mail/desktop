@@ -4,6 +4,7 @@ errors-offline = Sei offline. Nimbra si aggiornerà quando torna la connessione.
 errors-signed-out = Il tuo accesso è scaduto
 errors-rate-limited = Gmail è occupato in questo momento (troppe richieste). Riprova tra un minuto.
 errors-busy = Il server di posta è occupato. Riprova tra un momento.
+errors-other-mailbox = Non è ancora possibile spostare la posta tra una casella condivisa e un’altra casella.
 errors-may-have-arrived = La risposta di Gmail non è arrivata. Controlla la connessione.
 errors-draft-gone = Quella bozza non è più in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

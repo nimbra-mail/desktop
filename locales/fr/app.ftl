@@ -39,6 +39,7 @@ app-view-drafts = Brouillons
 app-view-sent = Envoyés
 app-view-done = Terminés
 app-view-all-mail = Tous les messages
+app-view-archive = Archives
 app-view-important = Important
 app-view-spam = Spam
 app-view-trash = Corbeille

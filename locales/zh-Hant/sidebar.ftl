@@ -27,6 +27,7 @@ sidebar-section-mailbox = 信箱
 sidebar-section-labels = 標籤
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = 資料夾
+sidebar-section-shared = 共用
 
 ## Rows
 

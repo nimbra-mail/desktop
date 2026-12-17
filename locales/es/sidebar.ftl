@@ -31,6 +31,7 @@ sidebar-section-mailbox = BUZÓN
 sidebar-section-labels = ETIQUETAS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = CARPETAS
+sidebar-section-shared = COMPARTIDOS
 
 ## Rows
 

@@ -39,6 +39,7 @@ app-view-drafts = Entwürfe
 app-view-sent = Gesendet
 app-view-done = Erledigt
 app-view-all-mail = Alle E-Mails
+app-view-archive = Archiv
 app-view-important = Wichtig
 app-view-spam = Spam
 app-view-trash = Papierkorb

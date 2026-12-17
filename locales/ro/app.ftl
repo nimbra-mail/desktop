@@ -39,6 +39,7 @@ app-view-drafts = Ciorne
 app-view-sent = Trimise
 app-view-done = Finalizate
 app-view-all-mail = Toate mesajele
+app-view-archive = Arhivă
 app-view-important = Importante
 app-view-spam = Spam
 app-view-trash = Coș de gunoi

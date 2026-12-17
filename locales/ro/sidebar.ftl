@@ -27,6 +27,7 @@ sidebar-section-mailbox = CĂSUȚĂ POȘTALĂ
 sidebar-section-labels = ETICHETE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSARE
+sidebar-section-shared = PARTAJATE
 
 ## Rows
 

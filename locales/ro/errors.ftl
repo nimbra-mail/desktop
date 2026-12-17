@@ -4,6 +4,7 @@ errors-offline = Sunteți offline. Nimbra recuperează când revine conexiunea.
 errors-signed-out = Autentificarea a expirat
 errors-rate-limited = Gmail e ocupat acum (prea multe cereri). Încercați din nou peste un minut.
 errors-busy = Serverul de e-mail este ocupat. Încercați din nou peste câteva momente.
+errors-other-mailbox = Mesajele nu pot fi mutate încă între o cutie poștală partajată și o altă cutie poștală.
 errors-may-have-arrived = Răspunsul de la Gmail nu a sosit. Verificați conexiunea.
 errors-draft-gone = Ciorna nu mai este în Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

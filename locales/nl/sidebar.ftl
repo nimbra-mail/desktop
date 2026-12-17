@@ -31,6 +31,7 @@ sidebar-section-mailbox = POSTBUS
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPEN
+sidebar-section-shared = GEDEELD
 
 ## Rows
 

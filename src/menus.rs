@@ -1879,6 +1879,8 @@ impl Nimbra {
             .iter()
             .map(|l| MoveTarget::Label(l.id.clone()))
             .collect();
+        // Not where the mail is: a shared mailbox's Inbox or Spam is one too.
+        let shared = self.shared_role(self.mailbox);
         if matches!(
             self.mailbox.base(),
             View::Done
@@ -1889,10 +1891,14 @@ impl Nimbra {
                 | View::Important
                 | View::AllMail
                 | View::Search
-        ) {
+        ) && shared != Some(keyboard::Role::Inbox)
+        {
             targets.push(MoveTarget::Inbox);
         }
-        if self.mailbox.base() != View::Spam && !self.is_demo() {
+        if self.mailbox.base() != View::Spam
+            && shared != Some(keyboard::Role::Spam)
+            && !self.is_demo()
+        {
             targets.push(MoveTarget::Spam);
         }
         targets
@@ -1924,14 +1930,20 @@ impl Nimbra {
         // The labels of the threads' own account (in every account's mailboxes, maybe not
         // the one shown), or none when they are from several.
         let targets_account = self.targets_account();
+        // Only those of the shared mailbox they are in, or the account's own (`in_scope`).
         let mut account_labels: Vec<mail::Label> = targets_account
             .as_deref()
-            .map(|account| self.labels_of(account).to_vec())
+            .map(|account| self.target_labels(account))
             .unwrap_or_default();
+        let new_label = offers_new_label(&account_labels);
         // On Proton Mail Bridge, Label lists only its labels: one of its folders would move
         // the mail, as Move to does.
         if menu == Menu::Labels && crate::keyboard::on_bridge(&account_labels) {
             account_labels.retain(|l| l.proton == Some(crate::keyboard::Proton::Labels));
+        }
+        // A shared mailbox's Inbox and Spam are Move to's own Inbox and Spam there.
+        if menu == Menu::MoveTo {
+            account_labels.retain(|l| !moved_to_as_built_in(l));
         }
         self.menu_labels = match menu {
             Menu::Labels => account_labels.clone(),
@@ -1987,11 +1999,7 @@ impl Nimbra {
                 .iter()
                 .enumerate()
                 .map(|(index, label)| label_item("tag", index, &label.name))
-                .chain(std::iter::once((
-                    "tag",
-                    t!("actions-menu-create-new"),
-                    t.text2,
-                )))
+                .chain(new_label.then(|| ("tag", t!("actions-menu-create-new"), t.text2)))
                 .collect(),
             Menu::MoveTo => {
                 let targets = self.move_choices(&account_labels);
@@ -2007,8 +2015,8 @@ impl Nimbra {
                     })
                     .collect::<Vec<_>>();
                 self.move_targets = targets;
-                // Into a label made for it (after `move_targets`).
-                if targets_account.is_some() && !self.is_demo() {
+                // Into a label made for it (after `move_targets`), as `offers_new_label`.
+                if targets_account.is_some() && !self.is_demo() && new_label {
                     items.push(("folder", t!("actions-menu-create-new"), t.text2));
                 }
                 nowhere = items.is_empty();

@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTILAATIKKO
 sidebar-section-labels = TUNNISTEET
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KANSIOT
+sidebar-section-shared = YHTEISET
 
 ## Rows
 

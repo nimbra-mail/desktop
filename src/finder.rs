@@ -679,7 +679,7 @@ pub(super) fn matching(
     let mut found: Vec<usize> = (0..index.len())
         .filter(|&k| {
             let entry = &index[k];
-            if !anywhere && super::kept::hidden_from_search(&entry.facts.labels) {
+            if !super::kept::found_by_search(&entry.facts.labels, anywhere) {
                 return false;
             }
             let account = entry.facts.account.as_deref();

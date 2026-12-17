@@ -39,6 +39,7 @@ app-view-drafts = Luonnokset
 app-view-sent = Lähetetyt
 app-view-done = Valmiit
 app-view-all-mail = Kaikki viestit
+app-view-archive = Arkisto
 app-view-important = Tärkeät
 app-view-spam = Roskaposti
 app-view-trash = Roskakori

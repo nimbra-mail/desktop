@@ -39,6 +39,7 @@ app-view-drafts = Piszkozatok
 app-view-sent = Elküldött
 app-view-done = Kész
 app-view-all-mail = Összes levél
+app-view-archive = Archívum
 app-view-important = Fontos
 app-view-spam = Spam
 app-view-trash = Kuka

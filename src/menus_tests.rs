@@ -327,3 +327,269 @@ fn a_labels_x_in_the_reader_takes_it_off_the_thread_and_on_the_server() {
     assert_eq!(fake.labels_of("t1"), ["INBOX"]);
     assert_eq!(rows(&nimbra, cx), ["t1"]);
 }
+
+/// An account on its own servers that can open a team's shared mailbox: its Inbox (`S1`,
+/// holding `s1`), Projects (`S2`, holding `s2`) and Spam (`S3`), beside the account's own
+/// Work (`L9`).
+fn with_a_shared_mailbox() -> Arc<Fake> {
+    let fake = server_with("me@work.example", "w1");
+    let team = |id: &str, name: &str, role| mail::Label {
+        shared: Some(mail::Shared {
+            group: "shared/team".into(),
+            name: "Team".into(),
+            role,
+        }),
+        ..mail::Label::new(id, name)
+    };
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("L9", "Work"),
+        team("S1", "Inbox", Some(mail::Role::Inbox)),
+        team("S2", "Projects", None),
+        team("S3", "Spam", Some(mail::Role::Spam)),
+    ]);
+    fake.add(Fake::thread("s1", &[mail::SHARED, "S1"], 2_000));
+    fake.add(Fake::thread("s2", &[mail::SHARED, "S2"], 2_000));
+    fake
+}
+
+/// Opens the shared mailbox's Inbox (`with_a_shared_mailbox`) from the sidebar.
+fn open_shared_inbox(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    let at = nimbra
+        .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "S1"))
+        .expect("the shared Inbox in the sidebar");
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(at), cx));
+    cx.run_until_parked();
+}
+
+/// The labels the open Move to menu offers, by id.
+fn move_labels(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        n.move_targets
+            .iter()
+            .filter_map(|target| match target {
+                MoveTarget::Label(id) => Some(id.clone()),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+#[test]
+fn e_in_a_shared_inbox_archives_within_that_mailbox() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    // Never in the account's own inbox.
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    open_shared_inbox(&nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["s1"]);
+    open_the_top(cx);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert!(rows(&nimbra, cx).is_empty());
+    assert_eq!(asked_of(&fake, "s1"), ["Archive"]);
+    // Nor in the account's own Done meanwhile: it is in that mailbox's archive.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Done, cx));
+    cx.run_until_parked();
+    assert!(!rows(&nimbra, cx).contains(&"s1".to_string()));
+}
+
+#[test]
+fn move_to_offers_only_the_folders_of_the_mailbox_the_mail_is_in() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    // The account's own mail: its own folders.
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::MoveTo);
+    assert_eq!(move_labels(&nimbra, cx), ["L9"]);
+    nimbra.update(cx, |n, cx| n.close_menu_window(cx));
+    // A shared mailbox's: that mailbox's.
+    open_shared_inbox(&nimbra, cx);
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::MoveTo);
+    // Its Inbox and Spam are Move to's own (`move_to_in_a_shared_mailbox_...`).
+    assert_eq!(move_labels(&nimbra, cx), ["S2"]);
+    // Nor a new label, in Labels or Move to: it would be the account's own.
+    assert!(!nimbra.read_with(cx, |n, _| offers_new_label(&n.target_labels(&n.account_id))));
+}
+
+#[test]
+fn a_new_label_nests_only_under_the_accounts_own() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |n, cx| {
+        n.open_label_sheet(LabelSheet::New { apply: false }, cx)
+    });
+    cx.run_until_parked();
+    let nest: Vec<String> = nimbra.read_with(cx, |n, _| {
+        n.nest_labels().into_iter().map(|l| l.id).collect()
+    });
+    assert_eq!(nest, ["L9"]);
+}
+
+#[test]
+fn dragged_mail_drops_only_on_the_folders_of_its_own_mailbox() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let label = |id: &str| {
+        nimbra
+            .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == id))
+            .map(View::Label)
+            .expect("in the sidebar")
+    };
+    let (work, inbox, projects) = (label("L9"), label("S1"), label("S2"));
+    // Drags as the sidebar takes them: by the mailbox each label is a folder of.
+    let drop = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, onto: View| {
+        cx.update(|window, cx| {
+            nimbra.update(cx, |n, cx| {
+                let dragged = n.dragged_threads(0, false).expect("a row to drag");
+                n.drop_threads(&dragged, onto, None, window, cx)
+            })
+        });
+        cx.run_until_parked();
+    };
+    let dragged = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.dragged_threads(0, false).and_then(|d| d.shared)
+        })
+    };
+    // The account's own mail: its own folders, none of the shared mailbox's.
+    let own = dragged(&nimbra, cx);
+    assert_eq!(own, None);
+    assert!(crate::app::drag_threads::accepts(
+        work,
+        None,
+        own.as_deref()
+    ));
+    assert!(!crate::app::drag_threads::accepts(
+        projects,
+        Some("shared/team"),
+        own.as_deref()
+    ));
+    drop(&nimbra, cx, projects);
+    assert!(asked_of(&fake, "w1").is_empty());
+    // The shared mailbox's: its own folders alone.
+    nimbra.update(cx, |n, cx| n.select_mailbox(inbox, cx));
+    cx.run_until_parked();
+    let team = dragged(&nimbra, cx);
+    assert_eq!(team.as_deref(), Some("shared/team"));
+    assert!(!crate::app::drag_threads::accepts(
+        work,
+        None,
+        team.as_deref()
+    ));
+    assert!(crate::app::drag_threads::accepts(
+        projects,
+        Some("shared/team"),
+        team.as_deref()
+    ));
+    drop(&nimbra, cx, work);
+    assert!(asked_of(&fake, "s1").is_empty());
+    drop(&nimbra, cx, projects);
+    // Out of its Inbox, as out of the account's own.
+    assert_eq!(asked_of(&fake, "s1"), ["relabel +[\"S2\"] -[]", "Archive"]);
+    assert!(rows(&nimbra, cx).is_empty());
+}
+
+#[test]
+fn move_to_in_a_shared_mailbox_offers_its_inbox_and_spam_once() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let targets = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.move_targets.clone())
+    };
+    let projects = MoveTarget::Label("S2".into());
+    // In its Inbox: its folders, and Spam once, as the built-in one that acts within it.
+    open_shared_inbox(&nimbra, cx);
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::MoveTo);
+    assert_eq!(targets(&nimbra, cx), [projects.clone(), MoveTarget::Spam]);
+    nimbra.update(cx, |n, cx| n.close_menu_window(cx));
+    // In another of its folders: Inbox and Spam once each.
+    let at = nimbra
+        .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "S2"))
+        .expect("Projects in the sidebar");
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(at), cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::MoveTo);
+    assert_eq!(
+        targets(&nimbra, cx),
+        [projects, MoveTarget::Inbox, MoveTarget::Spam]
+    );
+}
+
+#[test]
+fn v_in_a_shared_mailbox_lists_its_inbox_and_spam_once_under_its_name() {
+    let fake = with_a_shared_mailbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_shared_inbox(&nimbra, cx);
+    open_the_top(cx);
+    cx.simulate_keystrokes("v");
+    cx.run_until_parked();
+    let (runs, tag) = nimbra.read_with(cx, |n, _| {
+        let runs: Vec<super::palette::PaletteRun> =
+            n.palette_rows.iter().map(|r| r.run.clone()).collect();
+        (runs, n.palette_rows.first().map(|r| r.hint.clone()))
+    });
+    assert_eq!(
+        runs,
+        [
+            super::palette::PaletteRun::Move(MoveTarget::Label("S2".into())),
+            super::palette::PaletteRun::Move(MoveTarget::Spam),
+        ]
+    );
+    // Tagged with the shared mailbox's name, not the account's address.
+    assert_eq!(tag.as_deref(), Some("Team"));
+}
+
+#[test]
+fn each_shared_folder_clicked_lists_its_own_mail() {
+    let fake = with_a_shared_mailbox();
+    let bob = |id: &str, name: &str, role| mail::Label {
+        shared: Some(mail::Shared {
+            group: "Other Users/bob".into(),
+            name: "Bob".into(),
+            role,
+        }),
+        ..mail::Label::new(id, name)
+    };
+    fake.labels.lock().unwrap().extend([
+        bob("B1", "INBOX", Some(mail::Role::Inbox)),
+        bob("B2", "Archive", Some(mail::Role::Archive)),
+    ]);
+    fake.add(Fake::thread("b1", &[mail::SHARED, "B1"], 3_000));
+    fake.add(Fake::thread("b2", &[mail::SHARED, "B2"], 3_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let open = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str| {
+        let at = nimbra
+            .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == id))
+            .expect("in the sidebar");
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(at), cx));
+        cx.run_until_parked();
+        let open = nimbra.read_with(cx, |n, _| match n.mailbox {
+            View::Label(i) => n.labels.get(i).map(|l| l.id.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            open.as_deref(),
+            Some(id),
+            "the folder clicked is the one open"
+        );
+        rows(nimbra, cx)
+    };
+    for _ in 0..2 {
+        assert_eq!(open(&nimbra, cx, "B2"), ["b2"]);
+        assert_eq!(open(&nimbra, cx, "S1"), ["s1"]);
+        assert_eq!(open(&nimbra, cx, "B1"), ["b1"]);
+        assert_eq!(open(&nimbra, cx, "S2"), ["s2"]);
+        assert!(open(&nimbra, cx, "S3").is_empty());
+        assert_eq!(open(&nimbra, cx, "L9"), Vec::<String>::new());
+    }
+}

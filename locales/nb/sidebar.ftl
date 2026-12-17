@@ -31,6 +31,7 @@ sidebar-section-mailbox = POSTBOKS
 sidebar-section-labels = ETIKETTER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPER
+sidebar-section-shared = FELLES
 
 ## Rows
 

@@ -3415,6 +3415,13 @@ impl Nimbra {
         }
         let pending = &mut self.pending;
         let (into, out_of) = reflected(change);
+        // A shared mailbox's thread is never in the account's own mailboxes: archived,
+        // trashed or marked spam, it goes to that mailbox's folder, listed from the server.
+        let into = if mail.labels.iter().any(|l| l == mail::SHARED) {
+            &[]
+        } else {
+            into
+        };
         for &view in into {
             pending.add(view, account, &now);
         }

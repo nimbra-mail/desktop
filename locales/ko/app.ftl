@@ -39,6 +39,7 @@ app-view-drafts = 임시 보관함
 app-view-sent = 보낸 편지함
 app-view-done = 완료
 app-view-all-mail = 전체 메일
+app-view-archive = 보관함
 app-view-important = 중요
 app-view-spam = 스팸
 app-view-trash = 휴지통

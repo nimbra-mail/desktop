@@ -4,6 +4,7 @@ errors-offline = Jeni jashtë linje. Nimbra do të përditësohet kur të kthehe
 errors-signed-out = Hyrja juaj ka skaduar
 errors-rate-limited = Gmail është i zënë tani (shumë kërkesa). Provoni përsëri pas një minute.
 errors-busy = Serveri i postës është i zënë. Provoni përsëri pas pak.
+errors-other-mailbox = Posta nuk mund të zhvendoset ende mes një kutie postare të përbashkët dhe një kutie tjetër.
 errors-may-have-arrived = Përgjigjja e Gmail nuk mbërriti. Kontrolloni lidhjen.
 errors-draft-gone = Ajo skicë nuk është më në Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

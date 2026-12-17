@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTA KUTUSU
 sidebar-section-labels = ETİKETLER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KLASÖRLER
+sidebar-section-shared = PAYLAŞILAN
 
 ## Rows
 

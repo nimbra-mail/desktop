@@ -31,6 +31,8 @@ sidebar-section-mailbox = MAILBOX
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = FOLDERS
+# The mailboxes an account can open beside its own, such as a team's or another person's.
+sidebar-section-shared = SHARED
 
 ## Rows
 

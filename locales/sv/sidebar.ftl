@@ -31,6 +31,7 @@ sidebar-section-mailbox = BREVLÅDA
 sidebar-section-labels = ETIKETTER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPAR
+sidebar-section-shared = GEMENSAMMA
 
 ## Rows
 

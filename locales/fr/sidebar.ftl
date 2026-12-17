@@ -31,6 +31,7 @@ sidebar-section-mailbox = BOÎTE AUX LETTRES
 sidebar-section-labels = LIBELLÉS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSSIERS
+sidebar-section-shared = PARTAGÉS
 
 ## Rows
 

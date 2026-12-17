@@ -39,6 +39,7 @@ app-view-drafts = Kladder
 app-view-sent = Sendt
 app-view-done = Færdig
 app-view-all-mail = Alle mails
+app-view-archive = Arkiv
 app-view-important = Vigtigt
 app-view-spam = Spam
 app-view-trash = Papirkurv

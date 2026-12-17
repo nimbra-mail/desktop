@@ -39,6 +39,7 @@ app-view-drafts = Taslaklar
 app-view-sent = Gönderilenler
 app-view-done = Bitenler
 app-view-all-mail = Tüm Postalar
+app-view-archive = Arşiv
 app-view-important = Önemli
 app-view-spam = Spam
 app-view-trash = Çöp Kutusu

@@ -39,6 +39,7 @@ app-view-drafts = Borradores
 app-view-sent = Enviados
 app-view-done = Hechos
 app-view-all-mail = Todos
+app-view-archive = Archivo
 app-view-important = Importantes
 app-view-spam = Spam
 app-view-trash = Papelera

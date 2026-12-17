@@ -6,6 +6,8 @@ errors-rate-limited = Gmail is busy right now (too many requests). Try again in 
 # A JMAP request that waited too long for one of the account’s request slots: nothing
 # was changed, and it is tried again by itself where it can be.
 errors-busy = The mail server is busy. Try again in a moment.
+# A move or label between a shared mailbox and the account's own (or another shared one).
+errors-other-mailbox = Mail can’t be moved between a shared mailbox and another mailbox yet.
 errors-may-have-arrived = Gmail’s answer did not arrive. Check your connection.
 errors-draft-gone = That draft is no longer in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

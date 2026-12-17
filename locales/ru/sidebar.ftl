@@ -27,6 +27,7 @@ sidebar-section-mailbox = ПОЧТА
 sidebar-section-labels = ЯРЛЫКИ
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ПАПКИ
+sidebar-section-shared = ОБЩИЕ
 
 ## Rows
 

@@ -39,6 +39,7 @@ app-view-drafts = Utkast
 app-view-sent = Skickat
 app-view-done = Klart
 app-view-all-mail = All post
+app-view-archive = Arkiv
 app-view-important = Viktigt
 app-view-spam = Skräppost
 app-view-trash = Papperskorg

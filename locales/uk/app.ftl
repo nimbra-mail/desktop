@@ -39,6 +39,7 @@ app-view-drafts = Чернетки
 app-view-sent = Надіслані
 app-view-done = Готові
 app-view-all-mail = Уся пошта
+app-view-archive = Архів
 app-view-important = Важливі
 app-view-spam = Спам
 app-view-trash = Кошик

@@ -27,6 +27,7 @@ sidebar-section-mailbox = SKRZYNKA
 sidebar-section-labels = ETYKIETY
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = FOLDERY
+sidebar-section-shared = UDOSTĘPNIONE
 
 ## Rows
 

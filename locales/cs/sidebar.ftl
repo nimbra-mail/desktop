@@ -27,6 +27,7 @@ sidebar-section-mailbox = SCHRÁNKA
 sidebar-section-labels = ŠTÍTKY
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = SLOŽKY
+sidebar-section-shared = SDÍLENÉ
 
 ## Rows
 

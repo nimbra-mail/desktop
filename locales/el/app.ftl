@@ -39,6 +39,7 @@ app-view-drafts = Πρόχειρα
 app-view-sent = Απεσταλμένα
 app-view-done = Ολοκληρωμένα
 app-view-all-mail = Όλα τα μηνύματα
+app-view-archive = Αρχείο
 app-view-important = Σημαντικά
 app-view-spam = Ανεπιθύμητα
 app-view-trash = Κάδος

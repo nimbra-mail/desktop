@@ -504,6 +504,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-rate-limited")
     } else if own::<mail::Busy>(error).is_some() {
         t!("errors-busy")
+    } else if own::<mail::OtherMailbox>(error).is_some() {
+        t!("errors-other-mailbox")
     } else if own::<mail::DraftGone>(error).is_some() {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {
@@ -2770,12 +2772,18 @@ impl Nimbra {
             View::Spam => t!("app-view-spam"),
             View::Trash => t!("app-view-trash"),
             View::Search => t!("app-view-search"),
+            // A shared mailbox's folder after the mailbox's name, as a nested label's path.
             View::Label(index) => self
                 .labels
                 .get(index)
-                .map(|label| {
-                    SharedString::from(self.label_shown(&self.account_id, &label.name).to_string())
-                })
+                .map(
+                    |label| match (&label.shared, self.shared_folder_name(label)) {
+                        (Some(shared), Some(folder)) => format!("{}/{folder}", shared.name).into(),
+                        _ => SharedString::from(
+                            self.label_shown(&self.account_id, &label.name).to_string(),
+                        ),
+                    },
+                )
                 .unwrap_or_else(|| t!("app-view-label")),
         }
     }

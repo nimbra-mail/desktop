@@ -289,6 +289,11 @@ impl Nimbra {
             revealing: &self.revealing,
             scheduled: self.waiting_count() > 0,
             proton: !every && keyboard::on_bridge(&self.labels),
+            label_shared: if every {
+                Vec::new()
+            } else {
+                self.labels.iter().map(|l| l.shared.clone()).collect()
+            },
         }
     }
 
@@ -829,11 +834,13 @@ impl Nimbra {
             .into_any_element()
     }
 
-    /// A label's unread count in the sidebar, from the server's counts.
-    fn label_unread(&self, id: &str) -> Option<String> {
+    /// A label's count in the sidebar, from the server's counts: its unread threads, or
+    /// every thread for a shared mailbox's Drafts (`mail::Label::counts_total`), as the
+    /// account's own Drafts.
+    fn label_count(&self, label: &mail::Label) -> Option<String> {
         self.counts
-            .get(id)
-            .map(|(unread, _)| *unread)
+            .get(&label.id)
+            .map(|(unread, all)| if label.counts_total() { *all } else { *unread })
             .filter(|n| *n > 0)
             .map(|n| n.to_string())
     }
@@ -845,12 +852,11 @@ impl Nimbra {
         (sum > 0).then(|| sum.to_string())
     }
 
-    /// The sidebar's labels to draw (`label_rows`): those that show, and those folding or
-    /// unfolding now, each with how it moves, its index, and its id (none under All
-    /// inboxes, where a label is every account's by name).
-    fn label_lines(&self, bar: &keyboard::Sidebar) -> Vec<LabelLine> {
-        bar.label_rows()
-            .into_iter()
+    /// The sidebar's labels to draw of `rows` (`label_rows`, or a shared mailbox's):
+    /// those that show, and those folding or unfolding now, each with how it moves, its
+    /// index, and its id (none under All inboxes, where a label is every account's by name).
+    fn label_lines(&self, rows: Vec<keyboard::LabelRow>) -> Vec<LabelLine> {
+        rows.into_iter()
             .filter_map(|row| {
                 let moving = self.label_moving(&row);
                 if !row.hidden_by.is_empty() && moving.is_none() {
@@ -872,9 +878,38 @@ impl Nimbra {
             .collect()
     }
 
+    /// A shared mailbox's row in the Shared section (`keyboard::Sidebar::shared_groups`):
+    /// its name, and the arrow that folds its folders away and back, as the inbox's row
+    /// over its labels does. A folded section keeps it while one of its folders is open.
+    fn shared_head(
+        &self,
+        t: &Theme,
+        at: usize,
+        group: &keyboard::SharedGroup,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let key = group.fold_key.clone();
+        let arrow = self.fold_arrow(
+            t,
+            ("shared-fold", at),
+            &group.fold_key,
+            group.folded,
+            true,
+            cx,
+        );
+        let row = nav_in(t, "users", &group.name, None, false, None, 0., Some(arrow))
+            .id(("shared-mailbox", at))
+            .press(t)
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_label_fold(&key, cx)))
+            .into_any_element();
+        self.fold_row("shared", group.kept, 960 + at, row)
+    }
+
     /// A label's row in the sidebar (`label_lines`): in from the label it is under, in the
     /// colour of the top of its branch, with the arrow that folds those under it. In the
-    /// section `section`: the Labels, or the one whose Inbox row it is under.
+    /// section `section`: the Labels, the one whose Inbox row it is under, or Shared. A
+    /// shared mailbox's folder with a role is drawn as the account's own mailbox of that
+    /// kind, and has no menu.
     #[allow(clippy::too_many_arguments)]
     fn label_line(
         &self,
@@ -890,9 +925,24 @@ impl Nimbra {
         let label = row.label;
         let view = label.view;
         let own = id.is_some();
-        let count = match id.as_deref() {
-            Some(id) => self.label_unread(id),
-            None => self.every_label_unread(index),
+        let count = if own {
+            self.labels.get(index).and_then(|l| self.label_count(l))
+        } else {
+            self.every_label_unread(index)
+        };
+        let role = label.role;
+        let icon_name = match role {
+            Some(role) => super::palette::view_icon(keyboard::role_view(role)),
+            None if say_folder => "folder",
+            None => "tag",
+        };
+        let name = match role {
+            Some(_) => self
+                .labels
+                .get(index)
+                .and_then(|l| self.shared_folder_name(l))
+                .map_or(label.name.clone(), |name| name.to_string()),
+            None => label.name.clone(),
         };
         let selected = self.mailbox == view;
         // Cut with "…" to the room the row has at the sidebar's width now, so a
@@ -906,7 +956,7 @@ impl Nimbra {
         let indent = LABEL_INDENT * label.depth as f32;
         let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
         let shown = fit_by(
-            &label.name,
+            &name,
             label_room(self.side_w(), count.as_deref(), cx) - indent - arrow,
             |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
         );
@@ -927,11 +977,14 @@ impl Nimbra {
                 cx,
             )
         });
-        let tint = if own {
-            self.label_tint(t, &self.account_id, top)
-        } else {
-            self.every_label_tint(t, top)
-        };
+        // A shared mailbox's Inbox, Sent and the like are drawn as the account's own are.
+        let tint = role.is_none().then(|| {
+            if own {
+                self.label_tint(t, &self.account_id, top)
+            } else {
+                self.every_label_tint(t, top)
+            }
+        });
         let look: crate::glide::Look = {
             let (dark, shown, count) = (t.dark, shown.clone(), count.clone());
             let open = label.parent.then_some(!label.folded);
@@ -947,55 +1000,58 @@ impl Nimbra {
                 });
                 nav_in(
                     &t,
-                    if say_folder { "folder" } else { "tag" },
+                    icon_name,
                     &shown,
                     count.clone(),
                     selected,
-                    Some(tint),
+                    tint,
                     indent,
                     arrow,
                 )
                 .into_any_element()
             })
         };
-        let row = nav_in(
-            t,
-            if say_folder { "folder" } else { "tag" },
-            &shown,
-            count,
-            selected,
-            Some(tint),
-            indent,
-            fold,
-        )
-        .id(("mailbox", view_key(view)))
-        .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
-        // Right-click: rename or delete the label; under All inboxes, delete it
-        // from the accounts picked.
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
-                this.menu_at = (from_screen(event.position.x), from_screen(event.position.y));
-                this.menu_dismissed = None;
-                let menu = if own {
-                    Menu::Label(index)
-                } else {
-                    Menu::EveryLabel(index)
-                };
-                this.toggle_menu(menu, window, cx);
-            }),
-        )
-        .press(t);
+        let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
+            .id(("mailbox", view_key(view)))
+            .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
+            // Right-click: rename or delete the label; under All inboxes, delete it
+            // from the accounts picked.
+            .when(role.is_none(), |d| {
+                d.on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        this.menu_at =
+                            (from_screen(event.position.x), from_screen(event.position.y));
+                        this.menu_dismissed = None;
+                        let menu = if own {
+                            Menu::Label(index)
+                        } else {
+                            Menu::EveryLabel(index)
+                        };
+                        this.toggle_menu(menu, window, cx);
+                    }),
+                )
+            })
+            .press(t);
         let row = draggable(
             row,
             DraggedView {
                 // Proton Mail Bridge's labels move among themselves, the rest among theirs.
-                section: if section == "tags" { "tags" } else { "labels" },
+                // A shared mailbox's folders keep its order.
+                section: match section {
+                    "tags" | "shared" => section,
+                    _ => "labels",
+                },
                 view,
                 look,
                 dark: t.dark,
             },
             flat,
+            self.labels
+                .get(index)
+                .filter(|_| own)
+                .and_then(|l| l.shared.as_ref())
+                .map(|shared| shared.group.clone()),
             t.hover,
             cx,
         );
@@ -1285,7 +1341,7 @@ impl Nimbra {
         let (inbox_lines, label_lines): (Vec<LabelLine>, Vec<LabelLine>) = if demo {
             Default::default()
         } else {
-            self.label_lines(&bar)
+            self.label_lines(bar.label_rows())
                 .into_iter()
                 .partition(|(row, ..)| holds.is_some() && row.label.inbox)
         };
@@ -1296,6 +1352,15 @@ impl Nimbra {
             .partition(|(row, ..)| !row.label.tag);
         let tags_toggle =
             proton.then(|| self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx));
+        // The shared mailboxes the account can open, in a Shared section of their own after
+        // its labels: each under a row of its own that folds its folders away.
+        let shared = if demo {
+            Vec::new()
+        } else {
+            bar.shared_groups()
+        };
+        let shared_toggle = (!shared.is_empty())
+            .then(|| self.section_toggle(t, "shared", t!("sidebar-section-shared"), cx));
         // An open label inside the inbox keeps the Inbox row with it in a folded section.
         let inbox_kept = inbox_lines.iter().any(|(row, ..)| row.kept);
         let inbox_head = (!demo && holds.is_none() && bar.inbox_has_labels()).then(|| {
@@ -1393,6 +1458,7 @@ impl Nimbra {
                 // As in a tree of labels: the inbox moves with those under it, which a gap
                 // of one row would not show.
                 holds != Some(section),
+                None,
                 hover,
                 cx,
             );
@@ -1823,6 +1889,17 @@ impl Nimbra {
                         self.label_line(t, line, flat, false, &cursor, "tags", cx)
                     }),
                 )
+            })
+            // The shared mailboxes: each one's row, then its folders.
+            .when_some(shared_toggle, |d, toggle| {
+                d.child(toggle)
+                    .children(shared.into_iter().enumerate().flat_map(|(at, group)| {
+                        let head = self.shared_head(t, at, &group, cx);
+                        let folders = self.label_lines(group.rows).into_iter().filter_map(|line| {
+                            self.label_line(t, line, false, true, &cursor, "shared", cx)
+                        });
+                        head.into_iter().chain(folders).collect::<Vec<_>>()
+                    }))
             })
             .child(div().flex_1());
 
@@ -2411,42 +2488,50 @@ fn lifted_row(
 
 /// A sidebar row that can be dragged onto another of its section to take its place (a
 /// click still opens it: a drag starts only once the pointer moves). With `slides`, the
-/// section's rows make room for it as it is dragged past them (`glide::slot`).
+/// section's rows make room for it as it is dragged past them (`glide::slot`). A shared
+/// mailbox's folders (section "shared") keep its order: they are not dragged, only dropped
+/// on, by conversations of that mailbox (`shared`, `drag_threads::accepts`).
 fn draggable(
     row: Stateful<Div>,
     dragged: DraggedView,
     slides: bool,
+    shared: Option<String>,
     hover: Hsla,
     cx: &Context<Nimbra>,
 ) -> Stateful<Div> {
     let (section, onto) = (dragged.section, dragged.view);
     let key = view_key(onto) as u64;
-    crate::glide::slot::<DraggedView>(section, key, row)
-        .rounded(dp(NAV_RADIUS))
-        .on_drag(dragged, move |dragged, grab, window, cx| {
+    let row = crate::glide::slot::<DraggedView>(section, key, row).rounded(dp(NAV_RADIUS));
+    let row = if section == "shared" {
+        row
+    } else {
+        row.on_drag(dragged, move |dragged, grab, window, cx| {
             crate::glide::start_in(section, key, slides, dragged, grab, window, cx)
         })
-        .can_drop(move |value, _, _| {
-            value
-                .downcast_ref::<DraggedView>()
-                .is_some_and(|d| d.section == section)
-                || (value.is::<DraggedThreads>() && drag_threads::accepts(onto))
-        })
-        // Without room made for it, the row it would take the place of shows.
-        .when(!slides, |d| {
-            d.drag_over::<DraggedView>(move |style, _, _, _| style.bg(hover))
-        })
-        .drag_over::<DraggedThreads>(move |style, _, _, _| style.bg(hover))
-        .on_drop(cx.listener(move |this, dragged: &DraggedView, _, cx| {
+    };
+    row.can_drop(move |value, _, _| {
+        value
+            .downcast_ref::<DraggedView>()
+            .is_some_and(|d| d.section == section)
+            || value.downcast_ref::<DraggedThreads>().is_some_and(|d| {
+                drag_threads::accepts(onto, shared.as_deref(), d.shared.as_deref())
+            })
+    })
+    // Without room made for it, the row it would take the place of shows.
+    .when(!slides, |d| {
+        d.drag_over::<DraggedView>(move |style, _, _, _| style.bg(hover))
+    })
+    .drag_over::<DraggedThreads>(move |style, _, _, _| style.bg(hover))
+    .on_drop(cx.listener(move |this, dragged: &DraggedView, _, cx| {
+        crate::glide::landed();
+        this.move_in_sidebar(section, dragged.view, onto, cx);
+    }))
+    .on_drop(
+        cx.listener(move |this, dragged: &DraggedThreads, window, cx| {
             crate::glide::landed();
-            this.move_in_sidebar(section, dragged.view, onto, cx);
-        }))
-        .on_drop(
-            cx.listener(move |this, dragged: &DraggedThreads, window, cx| {
-                crate::glide::landed();
-                this.drop_threads(dragged, onto, None, window, cx);
-            }),
-        )
+            this.drop_threads(dragged, onto, None, window, cx);
+        }),
+    )
 }
 
 pub(super) fn view_key_for_section(key: &str) -> usize {
@@ -2456,6 +2541,8 @@ pub(super) fn view_key_for_section(key: &str) -> usize {
         "labels" => 2,
         // Proton Mail Bridge's labels, under its folders.
         "tags" => 4,
+        // The shared mailboxes, after both.
+        "shared" => 5,
         // Its own: shared with Labels, a click on either title went astray.
         _ => 3,
     }

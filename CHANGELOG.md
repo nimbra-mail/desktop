@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Shared mailboxes.** Mailboxes shared with you on a JMAP or IMAP server, such as a team's or a colleague's, now show under Shared in the sidebar, each with its Inbox, Drafts, Sent and other folders, folding away like a label. Read and reply, mark read, star, archive with E, delete and move mail between its own folders. Its mail stays out of your own Inbox, All inboxes, search, the unread badge and notifications. Moving mail between your own folders and a shared mailbox is not there yet.
+
 ## [0.1.69] - 2026-12-17
 
 ### New

@@ -31,6 +31,7 @@ sidebar-section-mailbox = CASELLA
 sidebar-section-labels = ETICHETTE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = CARTELLE
+sidebar-section-shared = CONDIVISI
 
 ## Rows
 

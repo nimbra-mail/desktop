@@ -31,6 +31,7 @@ sidebar-section-mailbox = POSTFACH
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ORDNER
+sidebar-section-shared = FREIGEGEBEN
 
 ## Rows
 

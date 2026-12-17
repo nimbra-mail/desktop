@@ -31,6 +31,7 @@ sidebar-section-mailbox = CAIXA DE CORREIO
 sidebar-section-labels = MARCADORES
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = PASTAS
+sidebar-section-shared = COMPARTILHADAS
 
 ## Rows
 

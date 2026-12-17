@@ -1299,6 +1299,8 @@ impl Nimbra {
     pub(super) fn done_change(&self) -> Option<mail::Change> {
         Some(match self.mailbox.base() {
             view if inbox_like(view) => mail::Change::Archive,
+            // A shared mailbox's Inbox: archived within that mailbox.
+            _ if self.in_shared_inbox() => mail::Change::Archive,
             View::Done => mail::Change::Unarchive,
             View::Spam => mail::Change::NotSpam,
             View::Trash => mail::Change::Untrash,
