@@ -572,6 +572,8 @@ settings-about-updating = Оновлення…
 settings-about-check = Перевірити оновлення
 settings-about-checking = Перевірка…
 settings-about-website = Відвідати вебсайт
+# Opens the newsletter question again.
+settings-about-news = Новини Nimbra
 settings-about-privacy = Приватність
 settings-about-terms = Умови
 

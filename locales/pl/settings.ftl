@@ -573,6 +573,8 @@ settings-about-updating = Uaktualnianie…
 settings-about-check = Sprawdź uaktualnienia
 settings-about-checking = Sprawdzanie…
 settings-about-website = Odwiedź witrynę
+# Opens the newsletter question again.
+settings-about-news = Otrzymuj nowości o Nimbrze
 settings-about-privacy = Prywatność
 settings-about-terms = Warunki
 

@@ -557,6 +557,8 @@ settings-about-updating = Aggiornamento…
 settings-about-check = Verifica aggiornamenti
 settings-about-checking = Verifica…
 settings-about-website = Visita il sito
+# Opens the newsletter question again.
+settings-about-news = Ricevi le novità di Nimbra
 settings-about-privacy = Privacy
 settings-about-terms = Termini
 

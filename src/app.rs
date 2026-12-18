@@ -114,6 +114,11 @@ use finder::*;
 mod labels;
 use labels::*;
 
+// The newsletter question (`crate::news`).
+#[path = "news_sheet.rs"]
+mod news_sheet;
+use news_sheet::NewsSheet;
+
 #[path = "threads.rs"]
 mod threads;
 use threads::*;
@@ -1339,6 +1344,10 @@ pub struct Nimbra {
     label_sheet: LabelSheet,
     /// The New label sheet's name field, while it is open.
     new_label: Option<Entity<TextInput>>,
+    /// The newsletter question, while it is open (`news_sheet.rs`).
+    news: Option<NewsSheet>,
+    /// How many launches there have been and whether it has asked (`crate::news`).
+    news_prefs: crate::news::NewsPrefs,
     /// The label the sheet's label goes inside (its whole name), or none at the top.
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
@@ -2052,6 +2061,8 @@ impl Nimbra {
             ai_typed: String::new(),
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
+            news: None,
+            news_prefs: crate::news::NewsPrefs::default(),
             label_parent: None,
             label_color: None,
             label_picking: false,
@@ -2628,6 +2639,10 @@ impl Nimbra {
                 ],
             ));
         }
+        // NIMBRA_SCREEN=news: the newsletter question, as it asks by itself.
+        if screen == "news" {
+            this.open_news(true, cx);
+        }
         // NIMBRA_SCREEN=edit-label: the label sheet editing a label, Blue picked (the sample
         // mail has no account, so the sheet opens without one).
         if screen == "edit-label" {
@@ -2665,6 +2680,7 @@ impl Nimbra {
         .detach();
         this.watch_for_updates(cx);
         this.greet_new_version(cx);
+        this.watch_news(cx);
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
         // the window should not freeze (or fail to appear) while that is open.
@@ -2736,7 +2752,10 @@ impl Nimbra {
     /// the message editor, a native view that would draw over it and take the typing, steps
     /// aside (`sync_editor`). When it closes, the keyboard goes back where it was.
     pub(super) fn modal_open(&self) -> bool {
-        self.account_sheet_over_main() || self.confirm.is_some() || self.new_label.is_some()
+        self.account_sheet_over_main()
+            || self.confirm.is_some()
+            || self.new_label.is_some()
+            || self.news.is_some()
     }
 
     /// Follows a sheet or dialog opening and closing over the main window (`modal_open`),
@@ -4969,6 +4988,8 @@ impl Nimbra {
                 } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
+                } else if this.news.is_some() {
+                    this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
                 } else if this.pane == Pane::Sidebar && !this.palette {
@@ -5289,6 +5310,9 @@ impl Nimbra {
             })
             .when(self.confirm.is_some(), |d| {
                 d.child(self.confirm_view(&t, cx))
+            })
+            .when(self.news.is_some(), |d| {
+                d.child(self.news_view(&t, viewport, cx))
             })
             .when(self.finder_open, |d| d.child(self.finder_view(&t, cx)))
             // On Linux the notices at the bottom are drawn here, over everything else

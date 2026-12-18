@@ -606,6 +606,8 @@ settings-about-updating = Aktualizace…
 settings-about-check = Vyhledat aktualizace
 settings-about-checking = Ověřování…
 settings-about-website = Navštívit web
+# Opens the newsletter question again.
+settings-about-news = Odebírat novinky Nimbry
 settings-about-privacy = Soukromí
 settings-about-terms = Podmínky
 

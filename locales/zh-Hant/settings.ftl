@@ -547,6 +547,8 @@ settings-about-updating = 正在更新…
 settings-about-check = 檢查更新項目
 settings-about-checking = 正在檢查…
 settings-about-website = 前往網站
+# Opens the newsletter question again.
+settings-about-news = 取得 Nimbra 消息
 settings-about-privacy = 隱私權
 settings-about-terms = 條款
 

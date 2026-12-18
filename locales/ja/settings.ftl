@@ -541,6 +541,8 @@ settings-about-updating = アップデート中…
 settings-about-check = アップデートを確認
 settings-about-checking = 確認中…
 settings-about-website = Webサイトを見る
+# Opens the newsletter question again.
+settings-about-news = Nimbraのお知らせを受け取る
 settings-about-privacy = プライバシー
 settings-about-terms = 利用規約
 

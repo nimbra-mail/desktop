@@ -550,6 +550,8 @@ settings-about-updating = Frissítés…
 settings-about-check = Frissítések keresése
 settings-about-checking = Ellenőrzés…
 settings-about-website = Weboldal megnyitása
+# Opens the newsletter question again.
+settings-about-news = Feliratkozás a Nimbra híreire
 settings-about-privacy = Adatvédelem
 settings-about-terms = Feltételek
 

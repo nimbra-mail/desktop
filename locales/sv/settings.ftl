@@ -550,6 +550,8 @@ settings-about-updating = Uppdaterar…
 settings-about-check = Sök efter uppdateringar
 settings-about-checking = Söker…
 settings-about-website = Besök webbplatsen
+# Opens the newsletter question again.
+settings-about-news = Få nyheter från Nimbra
 settings-about-privacy = Integritet
 settings-about-terms = Villkor
 

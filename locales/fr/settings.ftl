@@ -550,6 +550,8 @@ settings-about-updating = Mise à jour…
 settings-about-check = Rechercher des mises à jour
 settings-about-checking = Vérification…
 settings-about-website = Visiter le site web
+# Opens the newsletter question again.
+settings-about-news = Recevoir les actualités de Nimbra
 settings-about-privacy = Confidentialité
 settings-about-terms = Conditions
 

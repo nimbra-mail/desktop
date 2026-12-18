@@ -550,6 +550,8 @@ settings-about-updating = Güncelleniyor…
 settings-about-check = Güncellemeleri denetle
 settings-about-checking = Denetleniyor…
 settings-about-website = Web sitesini ziyaret et
+# Opens the newsletter question again.
+settings-about-news = Nimbra haberlerini al
 settings-about-privacy = Gizlilik
 settings-about-terms = Koşullar
 

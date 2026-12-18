@@ -550,6 +550,8 @@ settings-about-updating = Ενημέρωση…
 settings-about-check = Έλεγχος για ενημερώσεις
 settings-about-checking = Έλεγχος…
 settings-about-website = Επίσκεψη ιστότοπου
+# Opens the newsletter question again.
+settings-about-news = Νέα από το Nimbra
 settings-about-privacy = Απόρρητο
 settings-about-terms = Όροι
 

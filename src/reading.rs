@@ -926,6 +926,7 @@ impl Nimbra {
             || self.finder_open
             || self.picked.len() >= 2
             || self.new_label.is_some()
+            || self.news.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
             || self.list_fills();

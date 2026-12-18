@@ -559,6 +559,8 @@ settings-about-updating = Se actualizează…
 settings-about-check = Caută actualizări
 settings-about-checking = Se verifică…
 settings-about-website = Vizitează site-ul
+# Opens the newsletter question again.
+settings-about-news = Primește noutăți Nimbra
 settings-about-privacy = Confidențialitate
 settings-about-terms = Termeni
 

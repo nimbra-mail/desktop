@@ -550,6 +550,8 @@ settings-about-updating = Bijwerken…
 settings-about-check = Zoek naar updates
 settings-about-checking = Zoeken…
 settings-about-website = Bezoek website
+# Opens the newsletter question again.
+settings-about-news = Nimbra-nieuws ontvangen
 settings-about-privacy = Privacy
 settings-about-terms = Voorwaarden
 

@@ -550,6 +550,8 @@ settings-about-updating = Päivitetään…
 settings-about-check = Tarkista päivitykset
 settings-about-checking = Tarkistetaan…
 settings-about-website = Käy verkkosivustolla
+# Opens the newsletter question again.
+settings-about-news = Tilaa Nimbran uutiset
 settings-about-privacy = Tietosuoja
 settings-about-terms = Ehdot
 

@@ -553,6 +553,8 @@ settings-about-updating = Po përditësohet…
 settings-about-check = Kontrollo për përditësime
 settings-about-checking = Po kontrollohet…
 settings-about-website = Vizito faqen
+# Opens the newsletter question again.
+settings-about-news = Merr lajme nga Nimbra
 settings-about-privacy = Privatësia
 settings-about-terms = Kushtet
 

@@ -1614,7 +1614,10 @@ impl Render for SettingsWindow {
                                 // In the middle of the pane, whatever the window's size
                                 // (and scrolling when it is too short).
                                 // (A percentage height does not resolve inside a scroll.)
+                                // It wraps, so it fits any width: no floor to
+                                // scroll sideways past.
                                 Tab::About => d
+                                    .min_w(dp(0.))
                                     .min_h(window.viewport_size().height)
                                     .justify_center()
                                     .py(dp(40.)),
@@ -8561,6 +8564,9 @@ impl SettingsWindow {
         );
         vec![
             div()
+                .w_full()
+                // Room at the sides, so the buttons wrap before they reach the edges.
+                .px(dp(24.))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -8602,9 +8608,13 @@ impl SettingsWindow {
                     },
                     t.text3,
                 ))
+                // A narrow window: the buttons wrap onto more rows, centered.
                 .child(
                     div()
+                        .w_full()
                         .flex()
+                        .flex_wrap()
+                        .justify_center()
                         .gap(dp(8.))
                         .pt(dp(4.))
                         // Check for a new version now, or restart into the one that is ready.
@@ -8676,12 +8686,27 @@ impl SettingsWindow {
                             .stop(self.stops.get("about-homepage", cx), t)
                             .press_soft()
                             .on_click(|_, _, cx| cx.open_url(HOMEPAGE)),
+                        )
+                        // The newsletter question, again (`crate::news`), over the main
+                        // window.
+                        .child(
+                            button(t, ButtonKind::Secondary, &t!("settings-about-news"), None)
+                                .id("about-news")
+                                .stop(self.stops.get("about-news", cx), t)
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::show_main_window(cx);
+                                    this.owner.update(cx, |n, cx| n.open_news(false, cx));
+                                })),
                         ),
                 )
-                // The site's policies, as small links.
+                // The site's policies, as small links (wrapping in a narrow window).
                 .child(
                     div()
+                        .w_full()
                         .flex()
+                        .flex_wrap()
+                        .justify_center()
                         .items_center()
                         .gap(dp(8.))
                         .text_size(dp(12.))
