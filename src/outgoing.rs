@@ -1595,7 +1595,8 @@ impl Nimbra {
         } else {
             self.other_stores.get(&send.account).cloned()
         };
-        let outgoing = mail::Outgoing::from(&send.draft);
+        let outgoing =
+            super::composer::assistant_sent_as(&self.settings.accounts, &send.account, &send.draft);
         if let Err(not_ready) = crate::outbox::ready(&outgoing) {
             return answer(match not_ready {
                 crate::outbox::NotReady::Recipients(error) => error.to_string(),
@@ -1605,7 +1606,7 @@ impl Nimbra {
         }
         let mail = QueuedMail {
             draft_id: Some(send.draft.id.clone()),
-            outgoing: super::composer::sent_as(&self.settings.accounts, &send.account, outgoing),
+            outgoing,
         };
         self.assistant_serial += 1;
         let serial = ASSISTANT_SERIALS + self.assistant_serial;

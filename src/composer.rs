@@ -6335,6 +6335,25 @@ pub(super) fn sent_as(
     out
 }
 
+/// What goes out when the user says yes to an assistant's saved draft (`account` is its
+/// account's id): from the alias it was saved from, else from the account's own address
+/// with the account's name, as a draft reopened here sends (`draft_alias`). A draft saved
+/// from the bare address reads back with it in `from`, which `sent_as` would keep as if it
+/// were an alias, leaving the name out.
+pub(super) fn assistant_sent_as(
+    accounts: &[crate::settings::AccountRef],
+    account: &str,
+    draft: &mail::Draft,
+) -> mail::Outgoing {
+    let entry = accounts.iter().find(|a| a.id == account);
+    let mut out = mail::Outgoing::from(draft);
+    out.from = draft
+        .from
+        .as_ref()
+        .and_then(|from| draft_alias(entry, from));
+    sent_as(accounts, account, out)
+}
+
 /// An alias as From says it: its address and the name it is sent with.
 pub(super) fn alias_person(alias: &crate::settings::Alias) -> mail::Person {
     mail::Person {
@@ -6736,6 +6755,51 @@ mod tests {
         assert_eq!(from_alias.from, Some(person("Team", "team@example.com")));
         let from_own = sent_as(&accounts, "me@example.com", mail::Outgoing::default());
         assert_eq!(from_own.reply_to, None);
+    }
+
+    #[test]
+    fn an_assistants_draft_goes_out_with_the_accounts_name() {
+        let mut account = account_with("me@example.com", &[("team@example.com", "Team")]);
+        account.name = "Jane Doe".into();
+        use crate::servers::{Security, Server, Servers};
+        account.servers = Some(Servers {
+            username: "me".into(),
+            imap: Server::new("mail.example.com", 993, Security::Tls),
+            smtp: Server::new("mail.example.com", 465, Security::Tls),
+        });
+        let accounts = [account];
+        let saved_from = |from: Option<mail::Person>| mail::Draft {
+            id: "d1".into(),
+            thread_id: String::new(),
+            from,
+            to: "ann@example.com".into(),
+            cc: String::new(),
+            bcc: String::new(),
+            attachments: Vec::new(),
+            subject: "Plans".into(),
+            body: "See you then.".into(),
+            quoted: None,
+            html: None,
+            reply: None,
+            protection: Default::default(),
+        };
+        // Saved from the account's bare address, as an assistant's new draft is.
+        let own = assistant_sent_as(
+            &accounts,
+            "me@example.com",
+            &saved_from(Some(person("", "me@example.com"))),
+        );
+        assert_eq!(own.from, Some(person("Jane Doe", "me@example.com")));
+        // Saved from nothing at all: the same.
+        let none = assistant_sent_as(&accounts, "me@example.com", &saved_from(None));
+        assert_eq!(none.from, Some(person("Jane Doe", "me@example.com")));
+        // Saved from an alias: the alias, with its name.
+        let alias = assistant_sent_as(
+            &accounts,
+            "me@example.com",
+            &saved_from(Some(person("", "team@example.com"))),
+        );
+        assert_eq!(alias.from, Some(person("Team", "team@example.com")));
     }
 
     #[test]
