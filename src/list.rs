@@ -937,6 +937,30 @@ impl Nimbra {
         i == self.selected && self.picked.len() < 2 && !self.aimless()
     }
 
+    /// The colour at the left of a row in a list of several accounts: the one chosen for
+    /// that account, or else one of the palette's that no account chose (`stripe_hex`).
+    /// Only with account colours on (Settings › Appearance).
+    fn account_stripe(&self, mail: &Mail) -> Option<Hsla> {
+        if !self.look.account_colors || !self.mailbox.is_every() || self.settings.accounts.len() < 2
+        {
+            return None;
+        }
+        let id = self.account_of(mail);
+        let chosen: Vec<Option<&str>> = self
+            .settings
+            .accounts
+            .iter()
+            .map(|account| account.color.as_deref())
+            .collect();
+        let index = self
+            .settings
+            .accounts
+            .iter()
+            .position(|account| account.id == id)?;
+        let hex = stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)?;
+        crate::theme::hex_color(hex)
+    }
+
     /// Row `i`, `striped` when it is every other one of a striped list.
     fn row(&self, t: &Theme, i: usize, striped: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let m = &self.mails[i];
@@ -1042,10 +1066,12 @@ impl Nimbra {
         // A search's words, lit in its rows; the preview starts where they are found.
         let found: &[String] = if search { &self.search_words } else { &[] };
         let sender = m.shown_sender(self.mailbox.base() == View::Drafts);
-        // On a line of its own the start of the email has the whole line; beside the
+        // On lines of its own the start of the email wraps to two lines; beside the
         // subject, what the subject leaves.
         // On one line, a dash between them takes two characters more.
-        let snippet_max = if text.own_lines {
+        let snippet_max = if text.two_line_preview {
+            line.saturating_mul(2)
+        } else if text.own_lines {
             line
         } else {
             let dash = if text.one_line { 2 } else { 0 };
@@ -1087,11 +1113,15 @@ impl Nimbra {
         });
         let snippet_empty = snippet.is_empty();
         let snippet = div()
-            .flex_1()
             .min_w(dp(0.))
-            .whitespace_nowrap()
             .overflow_hidden()
             .text_color(t.text3)
+            .when(!text.two_line_preview, |d| d.flex_1().whitespace_nowrap())
+            .when(text.two_line_preview, |d| {
+                d.whitespace_normal()
+                    .line_height(dp(text.preview_line()))
+                    .line_clamp(2)
+            })
             .child(lit(t, snippet, found));
         // On one line, between the sender's column and the time; else the lines under it.
         let line_of = |height: f32| div().flex().items_center().h(dp(height)).gap(dp(6.));
@@ -1111,7 +1141,16 @@ impl Nimbra {
             )
         } else if text.own_lines {
             let first = line_of(text.second).child(subject).children(files);
-            (None, vec![first, line_of(text.second).child(snippet)])
+            let preview = if text.two_line_preview {
+                div()
+                    .mt(dp(PREVIEW_GAP - LINE_GAP))
+                    .h(dp(2. * text.preview_line()))
+                    .min_w(dp(0.))
+                    .child(snippet)
+            } else {
+                line_of(text.second).child(snippet)
+            };
+            (None, vec![first, preview])
         } else {
             let words = line_of(text.second).child(subject).children(files);
             (None, vec![words.child(snippet)])
@@ -1861,12 +1900,28 @@ impl Nimbra {
                             }
                             _ => None,
                         };
+                        // A row's account colour, flush with the list's left edge and up
+                        // through the gap, so one account's rows read as a single bar. It
+                        // stays put while the row is swiped, and closes with a leaving row.
+                        let stripe = match *slot {
+                            Slot::Row(i) => self.account_stripe(&self.mails[i]).map(|color| {
+                                div()
+                                    .absolute()
+                                    .left(dp(-LIST_LEFT))
+                                    .top_0()
+                                    .bottom_0()
+                                    .w(dp(ACCOUNT_STRIPE))
+                                    .bg(color)
+                            }),
+                            _ => None,
+                        };
                         let el = div()
                             .relative()
                             .flex_none()
                             .pt(dp(gap))
                             .child(el)
                             .children(line)
+                            .children(stripe)
                             .into_any_element();
                         // A section folding or unfolding: its rows shrink or grow as they fade.
                         match section
@@ -2000,6 +2055,7 @@ impl Nimbra {
     pub(super) fn row_text_at(&self, wide: bool) -> RowText {
         RowText::of(crate::settings::TextSize::Default)
             .with_own_lines(self.settings.subject_own_line)
+            .with_two_line_preview(self.look.two_line_preview)
             .with_density(self.look.density, wide)
     }
 
@@ -2515,6 +2571,8 @@ pub(super) const ROW_PAD: f32 = 14.;
 /// The list header's margins: All / Unread and Compose sit this far from the lines either
 /// side, as far as the reading toolbar's first icon does from its edge.
 pub(super) const LIST_LEFT: f32 = 18.;
+/// The account colour at the left edge of a list of several accounts.
+const ACCOUNT_STRIPE: f32 = 4.;
 
 pub(super) const LIST_RIGHT: f32 = 18.;
 
@@ -2661,6 +2719,43 @@ const ROW_H: f32 = 12. + 22. + LINE_GAP + 18. + 12.;
 /// Between a row's two lines: with the room above the subject's letters, as much as a
 /// label on the first line has beside it (8).
 pub(super) const LINE_GAP: f32 = 5.;
+/// Between the subject and a two-line preview under it (`RowText::two_line_preview`).
+pub(super) const PREVIEW_GAP: f32 = 3.;
+/// The least room above and below a row's lines, however large its text.
+const TIGHT_PAD: f32 = 5.;
+/// The account colour (as hex) of the account at `index`, given every account's chosen
+/// colour in sidebar order: its own, or else the `palette`'s colours no account chose, in
+/// turn for the accounts that chose none, so no two bars look alike while colours last.
+fn stripe_hex<'a>(
+    chosen: &[Option<&'a str>],
+    index: usize,
+    palette: &[(&'a str, &'a str)],
+) -> Option<&'a str> {
+    let valid = |hex: &str| crate::theme::hex_color(hex).is_some();
+    if let Some(own) = chosen.get(index)?.filter(|hex| valid(hex)) {
+        return Some(own);
+    }
+    let taken = |hex: &str| {
+        chosen
+            .iter()
+            .flatten()
+            .any(|own| own.eq_ignore_ascii_case(hex))
+    };
+    let free = palette.iter().filter(|(_, hex)| !taken(hex)).count();
+    let nth = chosen[..index]
+        .iter()
+        .filter(|own| !own.is_some_and(valid))
+        .count();
+    if free == 0 {
+        return palette.get(nth % palette.len().max(1)).map(|(_, hex)| *hex);
+    }
+    palette
+        .iter()
+        .filter(|(_, hex)| !taken(hex))
+        .nth(nth % free)
+        .map(|(_, hex)| *hex)
+}
+
 /// The sender's column on one-line rows, in a list `width` wide, so subjects line up.
 pub(super) fn sender_column(width: f32) -> f32 {
     ((width - 120.) * 0.3).clamp(90., 220.)
@@ -2692,8 +2787,11 @@ pub(super) struct RowText {
     pub(super) first: f32,
     pub(super) second: f32,
     /// The subject and the start of the email on lines of their own (Settings ›
-    /// Appearance): a third line, as tall as the second.
+    /// Appearance).
     pub(super) own_lines: bool,
+    /// With own lines at the default density: the start of the email on two lines, in the
+    /// height one took (`with_two_line_preview`).
+    pub(super) two_line_preview: bool,
     /// Comfortable and Compact density: the subject beside the sender, on one line.
     pub(super) one_line: bool,
     /// The room above and below its lines.
@@ -2716,6 +2814,7 @@ impl RowText {
             first,
             second,
             own_lines: false,
+            two_line_preview: false,
             one_line: false,
             pad: 12.,
             avatar: 28.,
@@ -2725,6 +2824,31 @@ impl RowText {
     /// The same with the subject and the start of the email on lines of their own.
     pub(super) fn with_own_lines(self, own_lines: bool) -> Self {
         RowText { own_lines, ..self }
+    }
+
+    /// The same with the start of the email on two lines under the subject (Settings ›
+    /// Appearance), in the room one line had: the padding gives up what the second line
+    /// needs, so the row stays as tall and as many rows fit. Beside the subject there is no
+    /// line of its own to take two.
+    pub(super) fn with_two_line_preview(self, on: bool) -> Self {
+        if !on || !self.own_lines {
+            return self;
+        }
+        let text = RowText {
+            two_line_preview: true,
+            ..self
+        };
+        let one = LINE_GAP + self.second;
+        let two = PREVIEW_GAP + 2. * text.preview_line();
+        RowText {
+            pad: (self.pad - (two - one) / 2.).max(TIGHT_PAD),
+            ..text
+        }
+    }
+
+    /// Each line of a two-line preview: closer than the lines above, as one paragraph.
+    pub(super) fn preview_line(self) -> f32 {
+        self.line - 2.
     }
 
     /// The same at a density (Settings › Appearance). Across the window (`wide`, no
@@ -2741,6 +2865,7 @@ impl RowText {
         RowText {
             one_line,
             own_lines: self.own_lines && !one_line,
+            two_line_preview: false,
             pad,
             avatar,
             ..self
@@ -2758,7 +2883,9 @@ impl RowText {
 
     /// The row's height: its padding, its lines and the gaps between them.
     pub(super) fn height(self) -> f32 {
-        let third = if self.own_lines {
+        let third = if self.two_line_preview {
+            PREVIEW_GAP + 2. * self.preview_line()
+        } else if self.own_lines {
             LINE_GAP + self.second
         } else {
             0.
@@ -3516,6 +3643,19 @@ mod tests {
         // The subject and the start of the email on lines of their own: one line more.
         let own = RowText::of(TextSize::Default).with_own_lines(true);
         assert_eq!(own.height(), ROW_H + LINE_GAP + own.second);
+        assert!(!own.two_line_preview);
+        // The start of the email on two lines under the subject (Settings › Appearance): as
+        // tall as with one, so as many rows fit.
+        for size in [TextSize::Small, TextSize::Default, TextSize::Large] {
+            let one = RowText::of(size).with_own_lines(true);
+            let two = one.with_two_line_preview(true);
+            assert!(two.two_line_preview && two.pad >= TIGHT_PAD);
+            assert_eq!(two.height(), one.height());
+            assert_eq!(one.with_two_line_preview(false), one);
+        }
+        // Beside the subject there is no line of its own to take two.
+        let beside = RowText::of(TextSize::Default);
+        assert_eq!(beside.with_two_line_preview(true), beside);
         let sizes = [
             TextSize::Small,
             TextSize::Default,
@@ -3537,6 +3677,11 @@ mod tests {
         for density in [Density::Comfortable, Density::Compact] {
             let beside = text.with_density(density, false);
             assert!(!beside.one_line && beside.own_lines);
+            // Closer together, the start of the email keeps to one line.
+            let two = text
+                .with_two_line_preview(true)
+                .with_density(density, false);
+            assert!(!two.two_line_preview);
             assert!(beside.height() < text.height());
             let wide = text.with_density(density, true);
             assert!(wide.one_line && !wide.own_lines);
@@ -3625,5 +3770,37 @@ mod tests {
         assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
         assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
         assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
+    }
+
+    #[test]
+    fn account_bars_use_the_chosen_colour_else_a_free_one() {
+        let palette = [
+            ("red", "#aa0000"),
+            ("green", "#00aa00"),
+            ("blue", "#0000aa"),
+        ];
+        // Its own colour first.
+        assert_eq!(
+            stripe_hex(&[Some("#123456"), None], 0, &palette),
+            Some("#123456")
+        );
+        // Accounts without one take the palette's in turn, skipping colours others chose.
+        let chosen = [None, Some("#AA0000"), None];
+        assert_eq!(stripe_hex(&chosen, 0, &palette), Some("#00aa00"));
+        assert_eq!(stripe_hex(&chosen, 2, &palette), Some("#0000aa"));
+        // A colour that can't be read counts as none.
+        assert_eq!(
+            stripe_hex(&[Some("pink"), None], 0, &palette),
+            Some("#aa0000")
+        );
+        assert_eq!(
+            stripe_hex(&[Some("pink"), None], 1, &palette),
+            Some("#00aa00")
+        );
+        // Every palette colour taken: they repeat rather than leave a row bare.
+        let all = [Some("#aa0000"), Some("#00aa00"), Some("#0000aa"), None];
+        assert_eq!(stripe_hex(&all, 3, &palette), Some("#aa0000"));
+        // No such account: no bar.
+        assert_eq!(stripe_hex(&[None], 4, &palette), None);
     }
 }

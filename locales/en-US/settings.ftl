@@ -190,6 +190,10 @@ settings-separation-lines = Lines
 settings-separation-stripes = Stripes
 settings-subject-own-line = Subject on its own line
 settings-subject-own-line-detail = In the message list, the start of the email goes under the subject.
+settings-two-line-preview = Preview on two lines
+settings-two-line-preview-detail = Under the subject, the start of the email takes two lines, in the space of one.
+settings-account-colors = Account colors
+settings-account-colors-detail = In a list of several accounts, such as All inboxes, a thin bar in each account’s color runs down the left of its emails.
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
 settings-row-button-done = Mark done

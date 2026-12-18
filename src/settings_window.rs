@@ -2043,6 +2043,35 @@ impl SettingsWindow {
         )
     }
 
+    /// A switch row that flips part of the list's look (`ListLook`), saved with it.
+    #[allow(clippy::too_many_arguments)]
+    fn look_toggle(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        label: &str,
+        detail: &str,
+        on: bool,
+        cx: &mut Context<Self>,
+        flip: fn(&mut ListLook),
+    ) -> AnyElement {
+        row(
+            t,
+            label,
+            detail,
+            switch(t, on)
+                .id(id)
+                .stop(self.stops.get(id, cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner.update(cx, |n, cx| {
+                        let mut next = n.look;
+                        flip(&mut next);
+                        n.set_look(next, cx);
+                    });
+                })),
+        )
+    }
+
     /// A segmented choice of a preference; `pick` receives the index chosen and the
     /// preference is saved.
     #[allow(clippy::too_many_arguments)]
@@ -3408,6 +3437,7 @@ impl SettingsWindow {
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
+        let several_accounts = n.settings.accounts.len() > 1;
         let (theme, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
             n.settings.theme_colors,
@@ -3719,6 +3749,31 @@ impl SettingsWindow {
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
             )
         });
+        // Two lines take the room of one only at the default density, under a subject on its
+        // own line (`RowText::with_two_line_preview`).
+        let preview_row = (look.density == Density::Default && subject_own_line).then(|| {
+            self.look_toggle(
+                t,
+                "two-line-preview",
+                &t!("settings-two-line-preview"),
+                &t!("settings-two-line-preview-detail"),
+                look.two_line_preview,
+                cx,
+                |look| look.two_line_preview = !look.two_line_preview,
+            )
+        });
+        // Only a list of several accounts has rows to tell apart.
+        let account_colors_row = several_accounts.then(|| {
+            self.look_toggle(
+                t,
+                "account-colors",
+                &t!("settings-account-colors"),
+                &t!("settings-account-colors-detail"),
+                look.account_colors,
+                cx,
+                |look| look.account_colors = !look.account_colors,
+            )
+        });
         // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
         let conversations_row = row(
             t,
@@ -3785,6 +3840,8 @@ impl SettingsWindow {
                 None,
                 lines_row
                     .into_iter()
+                    .chain(preview_row)
+                    .chain(account_colors_row)
                     .chain([order_row, conversations_row])
                     .collect(),
             ),
@@ -9012,6 +9069,7 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
         density,
         separation,
         starred_first,
+        ..
     } = look;
     // Beside the reading pane rows stay stacked, only closer together (`RowText`).
     let (lines, pad) = match density {
