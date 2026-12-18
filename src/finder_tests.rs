@@ -197,3 +197,33 @@ fn a_search_of_every_account_keeps_what_this_mac_found_while_a_server_fails() {
     listed.sort();
     assert_eq!(listed, ["h1", "w1"], "what this Mac found stays listed");
 }
+
+#[test]
+fn with_conversations_off_the_panel_finds_kept_messages_older_than_the_list() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@work.example");
+    // Older than a page of the inbox, so not in the list or in memory: only the mail
+    // kept on this Mac has it.
+    fake.add_message("zoo", "zebra", &["INBOX"], now - 100_000);
+    for n in 0..listing::PAGE + 5 {
+        fake.add_message(
+            &format!("t{n}"),
+            &format!("m{n}"),
+            &["INBOX"],
+            now - n as i64 * 1_000,
+        );
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[fake]);
+    nimbra.update(cx, |nimbra, cx| nimbra.set_conversations(false, cx));
+    wait(cx, Duration::from_secs(2));
+    let zebra = nimbra_core::mail::message_row_id("zoo", "zebra");
+    let shown = nimbra.read_with(cx, |n, _| {
+        n.mails.iter().any(|m| m.id.as_ref() == Some(&zebra))
+    });
+    assert!(!shown, "the message is past the first page");
+    // A word only in its text: the servers' search (by subject) does not find it, as a slow
+    // server has found nothing yet.
+    search(cx, "zebra");
+    assert_eq!(hits(&nimbra, cx), [zebra.as_str()]);
+}

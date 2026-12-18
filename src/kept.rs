@@ -1211,11 +1211,16 @@ impl Nimbra {
 
     /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
     /// what was kept months ago is found offline too.
+    /// Whether the kept mail answers a search of `view` with its messages kept one by one: a
+    /// list of messages, beside the servers' messages. Offline, the kept conversations stand
+    /// in for them, as more of the mail is kept so.
+    fn kept_messages(&self, view: View) -> bool {
+        self.messages_in(view) && !self.offline
+    }
+
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
-        // As `search_kept_first`: conversations, so not beside the servers' messages.
-        if self.messages_in(View::Search) && !self.offline {
-            return;
-        }
+        // As `search_kept_first`: messages beside the servers' messages, never conversations.
+        let messages = self.kept_messages(View::Search);
         let Some(query) = finder::read_query(query).filter(mailstore::can_search) else {
             return;
         };
@@ -1242,7 +1247,12 @@ impl Nimbra {
                     let mut mails: Vec<Mail> = Vec::new();
                     for (account, db) in asked {
                         let label = |name: &str| labels.id(Some(&account), name);
-                        let Ok(rows) = db.search(&query, FINDER_HITS, label) else {
+                        let rows = if messages {
+                            db.search_messages(&query, FINDER_HITS, label)
+                        } else {
+                            db.search(&query, FINDER_HITS, label)
+                        };
+                        let Ok(rows) = rows else {
                             continue;
                         };
                         let mark = (account != shown).then_some(account.as_str());
@@ -1341,6 +1351,7 @@ impl Nimbra {
                     labels,
                     view.is_every(),
                     shown,
+                    false,
                 ))
                 .await;
             this.update(cx, |this, cx| {
@@ -1375,11 +1386,9 @@ impl Nimbra {
     /// Only what the kept mail surely finds (`MailStore::search`).
     /// Nothing when no account searched keeps mail.
     pub(super) fn search_kept_first(&mut self, check: u64, cx: &mut Context<Self>) {
-        // The kept mail finds conversations, never mixed with a list of messages: only
-        // offline, when the servers cannot answer, does it stand in for them.
-        if self.messages_in(self.mailbox) && !self.offline {
-            return;
-        }
+        // A list of messages is answered with the messages kept one by one, never mixed
+        // with conversations (`kept_messages`).
+        let messages = self.kept_messages(self.mailbox);
         let query = self.query.clone();
         let Some(request) = finder::read_query(&query).filter(mailstore::can_search) else {
             return;
@@ -1410,6 +1419,7 @@ impl Nimbra {
                     labels,
                     view.is_every(),
                     shown,
+                    messages,
                 ))
                 .await;
             this.update(cx, |this, cx| {
@@ -1466,7 +1476,8 @@ impl Nimbra {
     }
 }
 
-/// The kept mail's answer to a search, newest first: each account's threads (`asked`),
+/// The kept mail's answer to a search, newest first: each account's threads (`asked`), or
+/// its messages kept one by one with `messages` (`MailStore::search_messages`),
 /// marked with their account's when `every` account is searched or it is not the one shown.
 /// Trash and Spam only when the search says to look there (`in:`), as the servers.
 async fn kept_search_rows(
@@ -1475,15 +1486,18 @@ async fn kept_search_rows(
     labels: LabelIds,
     every: bool,
     shown: String,
+    messages: bool,
 ) -> Vec<Mail> {
     let anywhere = request.has_place();
     let mut mails: Vec<Mail> = Vec::new();
     for (account, db) in asked {
-        let rows = db
-            .search(&request, listing::PAGE, |name| {
-                labels.id(Some(&account), name)
-            })
-            .unwrap_or_default();
+        let label = |name: &str| labels.id(Some(&account), name);
+        let rows = if messages {
+            db.search_messages(&request, listing::PAGE, label)
+        } else {
+            db.search(&request, listing::PAGE, label)
+        }
+        .unwrap_or_default();
         let mark = (every || account != shown).then_some(account.as_str());
         mails.extend(
             rows.into_iter()

@@ -15,6 +15,7 @@
 
 ### Fixed
 - **Settings › About fits a narrow window.** Its buttons and links now wrap onto more rows, centered, instead of running off both sides when the Settings window is narrow.
+- **Search finds the mail on this Mac with conversations off.** With Settings › Appearance › Group messages into conversations turned off, a search waited for every account's server, as only conversations were looked up on this Mac. It now finds the messages kept on this Mac at once, so a slow server no longer keeps them from you.
 - **Pick a date always shows its buttons.** On a short window or screen, the calendar for snoozing or reminders ran off the bottom and hid its Snooze and Quick times buttons. The month and hours now scroll, fading out at the edges, with the buttons always under them.
 - **A search of every account keeps what this Mac already found.** When one account's server is slow to search (an IMAP server searches each folder on its own) or fails, its matches from the mail kept on this Mac vanished as soon as the faster accounts answered, and stayed gone. They now show at once and stay until that account's server answers with its own results. Thanks, [wbonis](https://github.com/wbonis).
 - **Translations and summaries no longer stop partway.** Models that think before they answer, such as Gemini 3 Flash, could spend most of a translation's small allowance thinking, so only its first lines came back, shown as if that were all. Every answer now gets 10,000 tokens by default.
