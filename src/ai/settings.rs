@@ -4,7 +4,7 @@
 //! the main thread.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 use nimbra_core::store::Store;
@@ -482,17 +482,30 @@ fn save(settings: &Settings) -> std::io::Result<()> {
 /// The store keys are kept in, opened once. Blocking (the keychain may ask): never on the
 /// main thread.
 fn store() -> Result<Arc<Store>, AiError> {
-    static STORE: OnceLock<Arc<Store>> = OnceLock::new();
-    static OPENING: Mutex<()> = Mutex::new(());
-    if let Some(store) = STORE.get() {
-        return Ok(store.clone());
-    }
-    let _opening = OPENING.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(store) = STORE.get() {
+    let mut opened = opened_store()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(store) = &*opened {
         return Ok(store.clone());
     }
     let store = Arc::new(Store::open_shared("ai").map_err(|_| AiError::NotSetUp)?);
-    Ok(STORE.get_or_init(|| store).clone())
+    *opened = Some(store.clone());
+    Ok(store)
+}
+
+/// The store once opened. Held while opening, so it is opened once.
+fn opened_store() -> &'static Mutex<Option<Arc<Store>>> {
+    static OPENED: Mutex<Option<Arc<Store>>> = Mutex::new(None);
+    &OPENED
+}
+
+/// Lets go of the opened store, for the tests that empty its folder: the next use opens it
+/// again, making its folder anew.
+#[cfg(test)]
+pub fn forget_store() {
+    *opened_store()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = None;
 }
 
 fn key_record(provider: Provider) -> String {

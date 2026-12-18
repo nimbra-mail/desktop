@@ -174,6 +174,8 @@ fn one_app() -> OneApp {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("the tests' folders");
     }
+    // The AI keys' store was in the folder just emptied: opened again when next used.
+    crate::ai::settings::forget_store();
     sign_ins().clear();
     // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
     crate::shortcuts::set_current(Default::default());
