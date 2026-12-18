@@ -131,8 +131,9 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       # The tests need no display. A test binary that crashes leaves a core dump in /tmp/cores,
-      # which the next step reads.
+      # which the next step reads. Main only: a pull request is formatted and linted, quickly.
       - name: Test
+        if: github.event_name != 'pull_request'
         run: |
           sudo mkdir -p /tmp/cores && sudo chmod 1777 /tmp/cores
           echo '/tmp/cores/core.%p' | sudo tee /proc/sys/kernel/core_pattern >/dev/null
