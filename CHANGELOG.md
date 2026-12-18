@@ -12,6 +12,7 @@
 - **Refresh in Settings › AI looks like the other buttons there.** The button that lists a provider's models again is now a secondary button, like the rest of Settings, instead of plain text.
 
 ### Fixed
+- **Pick a date always shows its buttons.** On a short window or screen, the calendar for snoozing or reminders ran off the bottom and hid its Snooze and Quick times buttons. The month and hours now scroll, fading out at the edges, with the buttons always under them.
 - **Translations and summaries no longer stop partway.** Models that think before they answer, such as Gemini 3 Flash, could spend most of a translation's small allowance thinking, so only its first lines came back, shown as if that were all. Every answer now gets 10,000 tokens by default.
 - **No more "Gmail" under Settings before you add an account.** With no account yet, the sidebar's Settings row showed a "G" and the word Gmail, as if a Gmail account were there. It now shows Nimbra's icon with Add account under Settings, and opens Settings › Accounts, where you add one.
 - **Forwarding an email that was moved works again.** On IMAP accounts, forwarding an email with attachments after it was archived, moved to another folder or filed by a server rule failed to save or send, as Nimbra looked for it where it had been. It now finds the email where it is.

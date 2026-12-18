@@ -18,6 +18,8 @@ const CAL_HEAD: f32 = 36.;
 const CAL_DAYS: f32 = 22.;
 /// The footer with Quick times and the Snooze button.
 const CAL_FOOT: f32 = 44.;
+/// How tall the fade is where the calendar scrolls past its top or bottom.
+const FADE: f32 = 24.;
 /// The height of the footer's two buttons.
 const FOOT_BUTTON: f32 = 30.;
 /// The field to type any time in, above the hours.
@@ -303,6 +305,8 @@ pub(super) struct SnoozeMenu {
     ring: bool,
     /// The hour the keyboard is on while the hours are the stop.
     chip: u32,
+    /// The calendar's month, time and hours, when they scroll (a short window).
+    scroll: gpui::ScrollHandle,
     dark: bool,
     focus: gpui::FocusHandle,
     was_active: bool,
@@ -855,9 +859,15 @@ impl SnoozeMenu {
             }
             cell
         });
-        div()
+        // The month, the time and the hours scroll when the window is too short for them;
+        // the buttons under them always show.
+        let days = div()
+            .id("snooze-calendar")
             .flex()
             .flex_col()
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
             .child(
                 div()
                     .flex_none()
@@ -1010,7 +1020,23 @@ impl SnoozeMenu {
                                 }))
                         })),
                 )
-            })
+            });
+        // What scrolls fades out at the edge it runs past, as the sidebar's list does.
+        let fade = |edge| crate::erase::fade_at(edge, FADE, FADE, t.raised, self.scroll.clone());
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h(dp(0.))
+                    .child(days)
+                    .child(fade(crate::erase::Edge::Top))
+                    .child(fade(crate::erase::Edge::Bottom)),
+            )
             .child(
                 div()
                     .flex_none()
@@ -1365,7 +1391,12 @@ impl Nimbra {
     ) {
         self.close_snooze_window(cx);
         let choices = purpose.times();
-        let height = mode.height(choices.len(), purpose.has_switch());
+        let mut height = mode.height(choices.len(), purpose.has_switch());
+        // Never taller than its screen (less a little room): what doesn't fit scrolls.
+        if let Some(screen) = display.and_then(|id| cx.find_display(id)) {
+            let room = crate::ui::from_screen(screen.bounds().size.height) - 16.;
+            height = height.min(room - 2. * MENU_MARGIN).max(0.);
+        }
         let bounds = gpui::Bounds::new(
             origin,
             gpui::size(
@@ -1459,6 +1490,7 @@ impl Nimbra {
                     typed,
                     typed_bad: false,
                     _typing,
+                    scroll: gpui::ScrollHandle::new(),
                     // Back from the calendar with the keys: on Pick a date.
                     sel,
                     stop,
