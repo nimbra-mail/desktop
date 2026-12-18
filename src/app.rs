@@ -1336,8 +1336,9 @@ pub struct Nimbra {
     leaving: HashSet<ThreadKey>,
     /// A question waiting for a yes (delete forever, delete a label).
     confirm: Option<Ask>,
-    /// The writing help's card for the open conversation (`ai_ui`).
-    ai_card: Option<ai_ui::AiCard>,
+    /// Writing help's cards for the open conversation (`ai_ui`): one for the whole of it and
+    /// one for each message asked about from its own ⋯, each until it is closed.
+    ai_cards: Vec<ai_ui::AiCard>,
     /// What the items of writing help's open menu do, as it showed them (`ai_compose`).
     ai_choices: Vec<ai_compose::AiChoice>,
     /// The window writing help's menu last opened in, for its next page.
@@ -2073,7 +2074,7 @@ impl Nimbra {
             left_folder: HashMap::new(),
             leaving: HashSet::new(),
             confirm: None,
-            ai_card: None,
+            ai_cards: Vec::new(),
             ai_choices: Vec::new(),
             ai_menu_window: None,
             ai_menu_from_button: false,
