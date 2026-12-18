@@ -1209,8 +1209,6 @@ impl Nimbra {
         true
     }
 
-    /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
-    /// what was kept months ago is found offline too.
     /// Whether the kept mail answers a search of `view` with its messages kept one by one: a
     /// list of messages, beside the servers' messages. Offline, the kept conversations stand
     /// in for them, as more of the mail is kept so.
@@ -1218,6 +1216,8 @@ impl Nimbra {
         self.messages_in(view) && !self.offline
     }
 
+    /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
+    /// what was kept months ago is found offline too.
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
         // As `search_kept_first`: messages beside the servers' messages, never conversations.
         let messages = self.kept_messages(View::Search);
