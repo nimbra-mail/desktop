@@ -447,6 +447,25 @@ impl Nimbra {
         .detach();
     }
 
+    /// The conversation a message was just sent in, read again where it is open (beside
+    /// the list or in a message window): a copy of its draft read while it waited to go
+    /// gives way to the message as it went.
+    fn reload_sent_in(&mut self, account: &str, thread: &str, cx: &mut Context<Self>) {
+        let shown = self.account_id.clone();
+        let open = self
+            .mails
+            .iter()
+            .chain(self.cache.values().flatten())
+            .any(|m| {
+                m.loaded
+                    && m.id.as_deref() == Some(thread)
+                    && m.account.as_deref().unwrap_or(&shown) == account
+            });
+        if open {
+            self.load_body(thread.to_string(), account.to_string(), cx);
+        }
+    }
+
     /// Gmail answered a send, or could not be reached. Its account may not be the one
     /// shown, and may not have been when it was sent.
     fn send_ended(
@@ -467,9 +486,11 @@ impl Nimbra {
             Ok(()) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
                 let mut answered = None;
+                let mut conversation = None;
                 if let Some(at) = parked {
                     let (_, composer) = self.parked.remove(at);
                     answered = composer.answers.clone();
+                    conversation = composer.draft_thread();
                     // Sent from a draft: it is out of Drafts, as is its count.
                     if composer.draft_id.is_some()
                         && let Some(id) = composer.listed_as.clone()
@@ -484,6 +505,9 @@ impl Nimbra {
                 }
                 // A count asked for while it was on its way may still have its draft.
                 self.tally.touch(&job.account);
+                if let Some(thread) = conversation {
+                    self.reload_sent_in(&job.account, &thread, cx);
+                }
                 match serial {
                     // Its sending pill said it already, when the server took it.
                     Some(_) if said => {}

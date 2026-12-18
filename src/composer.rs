@@ -122,6 +122,11 @@ pub(super) struct Composer {
     /// The thread its last save put it in, as Gmail answered (`SavedDraft`): what Drafts
     /// lists it under from then on.
     pub(super) saved_thread: Option<String>,
+    /// The messages its saves made, by the provider's id (`SavedDraft::message_id`): its
+    /// conversation leaves them out while it is open, waits to be sent or is on its way, so
+    /// a copy saved before the last edits never shows as if it were the message
+    /// (`Nimbra::leave_out_own_drafts`).
+    pub(super) saved_messages: Vec<String>,
     /// When it was last known to be in Drafts, in milliseconds since 1970 (opened, or saved
     /// here): a draft gone since then that was sent at or after it went out elsewhere.
     pub(super) in_drafts_at: i64,
@@ -459,7 +464,7 @@ impl Composer {
 
     /// The thread its draft is in, as far as it knows: where a message sent from it
     /// elsewhere shows up.
-    fn draft_thread(&self) -> Option<String> {
+    pub(super) fn draft_thread(&self) -> Option<String> {
         self.saved_thread
             .clone()
             .or_else(|| self.listed_as.clone().filter(|_| !self.listed_new))
@@ -823,6 +828,7 @@ impl Nimbra {
             listed_as: None,
             listed_new: false,
             saved_thread: None,
+            saved_messages: Vec::new(),
             in_drafts_at: now_ms(),
             checked_at: 0,
             save_failed: false,
@@ -2220,6 +2226,23 @@ impl Nimbra {
             .and_then(|m| m.id.clone())
     }
 
+    /// Takes out of a conversation just read the drafts saved by a message still being
+    /// written, waiting out Undo or on its way (`Composer::saved_messages`): Gmail keeps a
+    /// draft in its conversation, and a copy saved before the last edits (a signature taken
+    /// off, say) would show there as if it were the message. A conversation that is nothing
+    /// but such a draft keeps it.
+    pub(super) fn leave_out_own_drafts(&self, messages: &mut Vec<mail::Message>) {
+        let saved: HashSet<&str> = self
+            .composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .flat_map(|c| c.saved_messages.iter().map(String::as_str))
+            .collect();
+        let own = |m: &mail::Message| m.own_copy && saved.contains(m.key.as_str());
+        if messages.iter().any(|m| !own(m)) {
+            messages.retain(|m| !own(m));
+        }
+    }
+
     /// Hides (or shows again) a discarded draft's row in Drafts while its delete waits out
     /// the undo delay; the listing after the delete has it gone for good.
     pub(super) fn show_draft_row(
@@ -2901,6 +2924,11 @@ impl Nimbra {
                     {
                         moved = Some((old, saved.thread_id.clone()));
                     }
+                }
+                if !saved.message_id.is_empty()
+                    && !composer.saved_messages.contains(&saved.message_id)
+                {
+                    composer.saved_messages.push(saved.message_id.clone());
                 }
                 resaved = Some(saved.id.clone());
                 composer.draft_id = Some(saved.id);

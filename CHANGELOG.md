@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **A reply you just sent shows as it went.** Sending a reply right after a change, such as taking its signature off, could show the draft saved before that change in the conversation, as if it were the message, until you opened it again. The email itself went out as you wrote it. The conversation now leaves your draft out while the reply waits to go and shows the sent message as soon as it's sent.
+
 ## [0.1.72] - 2026-12-18
 
 ### New

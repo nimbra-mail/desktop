@@ -2005,3 +2005,85 @@ fn a_folder_the_server_does_not_move_stays_where_it_was() {
         assert!(nimbra.undo_nested.is_none());
     });
 }
+
+/// A reply to t1 (one message, m1), opened beside the list and saved as a draft as it is
+/// written, then sent: it waits out Undo. Gmail keeps the draft in its conversation, so
+/// the fake lists it there too, by the id its save gave (`Composer::saved_messages`).
+fn reply_waiting_to_go(
+    fake: &Arc<Fake>,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> (String, String) {
+    let account = nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+        account
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Nah all good. Thanks.");
+    wait(cx, Duration::from_secs(5));
+    let draft = nimbra.read_with(cx, |n, _| {
+        let composer = n.compose.as_ref().expect("the reply");
+        composer
+            .saved_messages
+            .last()
+            .cloned()
+            .expect("saved as a draft")
+    });
+    fake.add_message("t1", &draft, &["DRAFT"], 2_000);
+    cx.simulate_keystrokes("cmd-enter");
+    cx.run_until_parked();
+    assert!(
+        nimbra.read_with(cx, |n, _| n.compose.is_none()),
+        "on its way"
+    );
+    (account, draft)
+}
+
+/// The keys of t1's messages, as its conversation shows them.
+fn shown_in_t1(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        n.mails[row]
+            .messages()
+            .into_iter()
+            .map(|m| m.header.key)
+            .collect()
+    })
+}
+
+#[test]
+fn a_reply_s_own_draft_does_not_show_in_its_conversation_while_it_waits_to_go() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (account, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    // Read again while Undo can still take it back (the change feed, a window opened).
+    nimbra.update(cx, |n, cx| n.load_body("t1".into(), account, cx));
+    cx.run_until_parked();
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(shown.contains(&"m1".to_string()), "{shown:?}");
+    assert!(
+        !shown.contains(&draft),
+        "the saved draft is left out: {shown:?}"
+    );
+}
+
+#[test]
+fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    // Gmail sends the draft's message: it is in Sent from then on.
+    fake.add_message("t1", &draft, &["SENT"], 2_000);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake).len(), 1);
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(shown.contains(&draft), "the sent message shows: {shown:?}");
+}
