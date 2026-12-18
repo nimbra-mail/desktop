@@ -61,10 +61,10 @@ pub struct Theme {
     pub scrim: Hsla,
 }
 
-/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS
-/// and Windows (acrylic). Linux compositors give the window no blur, so the desktop would
-/// show sharp behind the sidebar: there it is solid.
-const SIDEBAR_ALPHA: f32 = if cfg!(target_os = "linux") { 1. } else { 0.88 };
+/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS.
+/// Elsewhere the main window is opaque (`ui::main_window_background`): Linux compositors
+/// give it no blur, and Windows draws its content opaque. There the sidebar is solid.
+const SIDEBAR_ALPHA: f32 = if cfg!(target_os = "macos") { 0.88 } else { 1. };
 
 /// A set of colours, each with a light and a dark version (Settings › Appearance › Colors),
 /// kept in core's settings beside the theme.

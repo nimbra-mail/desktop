@@ -168,14 +168,19 @@ pub fn app_window(
     }
 }
 
-/// The main window's background: blurred on a Mac and on Windows, where the sidebar lets the
-/// desktop through. Opaque on Linux, where the sidebar is solid (`theme::SIDEBAR_ALPHA`) and
-/// nothing shows through, so the compositor is told no pixel of it is see-through.
+/// The main window's background: blurred on a Mac, where the sidebar lets the desktop
+/// through. Opaque elsewhere, where the sidebar is solid (`theme::SIDEBAR_ALPHA`) and nothing
+/// shows through, so the system is told no pixel of it is see-through.
+///
+/// Windows draws the window without DirectComposition (`GPUI_DISABLE_DIRECT_COMPOSITION`,
+/// for WebView2), so its content is opaque whatever this says: blurred, only the system's
+/// title bar took the acrylic, and over a light desktop it turned pale under the white
+/// buttons dark mode gives it, which then could not be seen.
 pub fn main_window_background() -> gpui::WindowBackgroundAppearance {
-    if cfg!(target_os = "linux") {
-        gpui::WindowBackgroundAppearance::Opaque
-    } else {
+    if cfg!(target_os = "macos") {
         gpui::WindowBackgroundAppearance::Blurred
+    } else {
+        gpui::WindowBackgroundAppearance::Opaque
     }
 }
 
