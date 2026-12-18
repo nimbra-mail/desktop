@@ -973,6 +973,9 @@ impl Nimbra {
         );
         let picked = self.picked.contains(&i);
         let selected = self.row_selected(i);
+        // Make unread mail stand out (Settings › Appearance): unread rows bold, read rows
+        // quieter, the unread dot larger.
+        let stand_out = self.look.unread_stand_out;
         // Every row has them under the pointer, each acting on its own row: the open one,
         // and the others too (they are not opened for it). Not while several are picked,
         // whose actions are the toolbar's, nor on a scheduled message.
@@ -1090,14 +1093,17 @@ impl Nimbra {
             .whitespace_nowrap()
             .overflow_hidden()
             // Unread: bold and as bright as the sender, so it stands out from read mail at a
-            // glance.
-            .font_weight(if m.unread {
-                FontWeight::SEMIBOLD
-            } else {
-                FontWeight::NORMAL
+            // glance; standing out, bolder still, and read mail quieter (the open row stays
+            // bright).
+            .font_weight(match (m.unread, stand_out) {
+                (true, true) => FontWeight::BOLD,
+                (true, false) => FontWeight::SEMIBOLD,
+                (false, _) => FontWeight::NORMAL,
             })
             .text_color(if selected || m.unread {
                 t.text
+            } else if stand_out {
+                t.text3
             } else {
                 t.text2
             })
@@ -1233,14 +1239,19 @@ impl Nimbra {
             ))
             // The unread dot sits in the padding, so the avatar has the same space either side.
             .when(m.unread, |d| {
+                let dot = if stand_out {
+                    UNREAD_DOT_LARGE
+                } else {
+                    UNREAD_DOT
+                };
                 d.child(
                     div()
                         .absolute()
-                        .left(dp((ROW_PAD - 6.) / 2.))
+                        .left(dp((ROW_PAD - dot) / 2.))
                         // Level with the avatar's middle: the row's padding, then half of
                         // the lines it is beside.
-                        .top(dp(text.pad + text.beside() / 2. - 3.))
-                        .size(dp(6.))
+                        .top(dp(text.pad + text.beside() / 2. - dot / 2.))
+                        .size(dp(dot))
                         .rounded_full()
                         .bg(t.violet),
                 )
@@ -1270,10 +1281,14 @@ impl Nimbra {
                             .h(dp(text.first))
                             .map(|d| {
                                 let name = div()
-                                    .font_weight(if m.unread {
-                                        FontWeight::SEMIBOLD
-                                    } else {
-                                        FontWeight::MEDIUM
+                                    .font_weight(match (m.unread, stand_out) {
+                                        (true, true) => FontWeight::BOLD,
+                                        (true, false) => FontWeight::SEMIBOLD,
+                                        (false, true) => FontWeight::NORMAL,
+                                        (false, false) => FontWeight::MEDIUM,
+                                    })
+                                    .when(stand_out && !m.unread && !selected, |d| {
+                                        d.text_color(t.text3)
                                     })
                                     .min_w(dp(0.))
                                     .whitespace_nowrap()
@@ -1351,7 +1366,14 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        d.child(mono(m.time.clone(), t.text3))
+                                        d.child(mono(
+                                            m.time.clone(),
+                                            if stand_out && m.unread {
+                                                t.text2
+                                            } else {
+                                                t.text3
+                                            },
+                                        ))
                                     })
                                     .when(quick, |d| d.group_hover("row", |s| s.invisible())),
                             )
@@ -2567,6 +2589,10 @@ pub(super) struct ZeroInputs {
 
 /// The space either side of a row's avatar, and at the row's right.
 pub(super) const ROW_PAD: f32 = 14.;
+/// The unread mark left of the avatar.
+const UNREAD_DOT: f32 = 6.;
+/// The same when unread mail stands out (Settings › Appearance).
+const UNREAD_DOT_LARGE: f32 = 8.;
 
 /// The list header's margins: All / Unread and Compose sit this far from the lines either
 /// side, as far as the reading toolbar's first icon does from its edge.

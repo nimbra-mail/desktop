@@ -3762,6 +3762,15 @@ impl SettingsWindow {
                 |look| look.two_line_preview = !look.two_line_preview,
             )
         });
+        let unread_row = self.look_toggle(
+            t,
+            "unread-stand-out",
+            &t!("settings-unread-stand-out"),
+            &t!("settings-unread-stand-out-detail"),
+            look.unread_stand_out,
+            cx,
+            |look| look.unread_stand_out = !look.unread_stand_out,
+        );
         // Only a list of several accounts has rows to tell apart.
         let account_colors_row = several_accounts.then(|| {
             self.look_toggle(
@@ -3841,6 +3850,7 @@ impl SettingsWindow {
                 lines_row
                     .into_iter()
                     .chain(preview_row)
+                    .chain([unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row])
                     .collect(),

@@ -46,6 +46,8 @@ pub struct ListLook {
     pub starred_first: bool,
     /// In a list of several accounts, each row marked with its account's colour.
     pub account_colors: bool,
+    /// Unread mail bolder, read mail quieter and the unread dot larger.
+    pub unread_stand_out: bool,
     /// With the subject on its own line, the start of the email on two lines under it, in
     /// the height one took (`RowText::with_two_line_preview`).
     pub two_line_preview: bool,
@@ -100,9 +102,9 @@ mod tests {
         assert!(kept.two_line_preview && !kept.account_colors);
         let kept: ListLook = serde_json::from_str(r#"{"account_colors":true}"#).unwrap();
         assert!(kept.account_colors && !kept.two_line_preview);
-        // A file from a build that had the unread switch still reads.
+        assert!(!none.unread_stand_out);
         let kept: ListLook =
             serde_json::from_str(r#"{"unread_stand_out":true,"account_colors":true}"#).unwrap();
-        assert!(kept.account_colors);
+        assert!(kept.account_colors && kept.unread_stand_out && !kept.two_line_preview);
     }
 }

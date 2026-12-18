@@ -4,6 +4,7 @@
 
 ### New
 - **Two new list options in Settings › Appearance.** Preview on two lines shows the start of an email on two lines under its subject, in the room one line took, so as many emails fit (with Subject on its own line, at the Default density). Account colors runs a thin bar in each account's color down the left of its emails in All inboxes, so you can tell them apart at a glance; an account without a color of its own gets one no other account uses. Thanks, [wbonis](https://github.com/wbonis).
+- **Make unread mail stand out.** A switch in Settings › Appearance makes unread mail bold, read mail quieter and the unread dot larger. Thanks, [wbonis](https://github.com/wbonis).
 
 ### Changed
 - **Unread mail stands out in the list.** An unread email's sender and subject are now bolder than a read one's, and its subject as bright as the sender, so new mail shows at a glance. On one-line rows, a faint dash separates the subject from the start of the email. Thanks, [kwinchester531](https://github.com/kwinchester531).
