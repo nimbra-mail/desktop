@@ -775,10 +775,14 @@ impl Nimbra {
         // would take it back to that mailbox (its Drafts, say) once its store opens.
         self.restore_place = None;
         let left = self.account_id.clone();
-        self.inbox_saved_empty = crate::store::Store::saved_empty(
-            &id,
-            &record(View::Inbox, self.messages_in(View::Inbox)),
-        );
+        // Its record can say empty from before mail came while another account was shown
+        // (it is written while its Inbox is listed): mail known here goes first, or the
+        // switch flashes Inbox zero until its store opens.
+        self.inbox_saved_empty = !self.inbox_known_full(&id)
+            && crate::store::Store::saved_empty(
+                &id,
+                &record(View::Inbox, self.messages_in(View::Inbox)),
+            );
         self.account_id = id.clone();
         self.settings.active = id;
         self.save_settings(cx);
@@ -859,6 +863,17 @@ impl Nimbra {
         }
         self.pending_focus = Some(self.focus.clone());
         cx.notify();
+    }
+
+    /// Whether `id`'s Inbox is known to hold mail without asking its store: unread counted
+    /// for it, or its threads in All inboxes.
+    fn inbox_known_full(&self, id: &str) -> bool {
+        let unread = self.account_unread.get(id).is_some_and(|n| *n > 0);
+        let listed = self
+            .cache
+            .get(&View::ALL_INBOXES)
+            .is_some_and(|mails| mails.iter().any(|mail| mail.account.as_deref() == Some(id)));
+        unread || listed
     }
 
     /// Remembers the account shown in the account list (once its address is known). Signing
