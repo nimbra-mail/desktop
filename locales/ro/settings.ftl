@@ -359,6 +359,31 @@ settings-signature-html-only = Această semnătură conține HTML pe care editor
 settings-signature-edit-html = Editează în HTML
 settings-signature-empty = Această semnătură este goală.
 settings-signature-placeholder = Scrieți semnătura…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Imagine
+settings-signature-picture-detail = Un logo sau o fotografie: PNG, JPEG, GIF sau WebP. Este inclusă în fiecare mesaj, nu ca atașament.
+settings-signature-picture-add = Adaugă imagine…
+settings-signature-picture-change = Schimbă…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Se adaugă…
+settings-signature-picture-remove = Elimină imaginea
+# The Open dialog's button.
+settings-signature-picture-prompt = Alege
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Poziție
+settings-signature-picture-beside = Lângă text
+settings-signature-picture-above = Deasupra textului
+settings-signature-picture-size = Dimensiune
+settings-signature-picture-small = Mică
+settings-signature-picture-medium = Medie
+settings-signature-picture-large = Mare
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Fișierul nu a putut fi citit.
+settings-signature-picture-too-large = Fișierul depășește 10 MB. Alegeți unul mai mic.
+settings-signature-picture-not-picture = Nimbra nu poate folosi acest fișier. Alegeți o imagine PNG, JPEG, GIF sau WebP.
+settings-signature-picture-too-detailed = Imaginea are prea multe detalii pentru o semnătură. Un logo mai simplu funcționează cel mai bine.
+settings-signature-picture-not-saved = Imaginea nu a putut fi salvată pe acest { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Ștergeți „{ $name }”?

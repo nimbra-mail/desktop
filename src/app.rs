@@ -1769,6 +1769,8 @@ impl Nimbra {
         // A switch to JMAP that a quit or crash cut short: the account it left behind goes.
         if !sample {
             add_account::finish_interrupted_switch(&settings);
+            // Signature pictures taken out or changed in an earlier run.
+            settings.forget_unused_pictures();
         }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);

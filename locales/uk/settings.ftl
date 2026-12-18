@@ -360,6 +360,31 @@ settings-signature-html-only = Цей підпис містить HTML, який
 settings-signature-edit-html = Редагувати в HTML
 settings-signature-empty = Цей підпис порожній.
 settings-signature-placeholder = Напишіть свій підпис…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Зображення
+settings-signature-picture-detail = Логотип або фото: PNG, JPEG, GIF чи WebP. Воно вбудовується в кожен лист, а не додається вкладенням.
+settings-signature-picture-add = Додати зображення…
+settings-signature-picture-change = Змінити…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Додавання…
+settings-signature-picture-remove = Вилучити зображення
+# The Open dialog's button.
+settings-signature-picture-prompt = Вибрати
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Розташування
+settings-signature-picture-beside = Поруч із текстом
+settings-signature-picture-above = Над текстом
+settings-signature-picture-size = Розмір
+settings-signature-picture-small = Малий
+settings-signature-picture-medium = Середній
+settings-signature-picture-large = Великий
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Не вдалося прочитати файл.
+settings-signature-picture-too-large = Цей файл більший за 10 МБ. Виберіть менший.
+settings-signature-picture-not-picture = Nimbra не може використати цей файл. Виберіть зображення PNG, JPEG, GIF чи WebP.
+settings-signature-picture-too-detailed = Це зображення надто деталізоване для підпису. Найкраще підійде простіший логотип.
+settings-signature-picture-not-saved = Не вдалося зберегти зображення на цьому { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Видалити «{ $name }»?

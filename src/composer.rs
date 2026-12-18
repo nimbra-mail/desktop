@@ -1304,6 +1304,8 @@ impl Nimbra {
                 }
             }
             EditorEvent::Ai => self.ai_menu_from_editor(cx),
+            // The message's own scroll is the page's: nothing around it scrolls.
+            EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
             // The menu opens in the window, which this event does not come with.
@@ -1351,8 +1353,8 @@ impl Nimbra {
     ) -> Option<(String, String)> {
         self.settings
             .default_signature_from(account, from.map(|p| p.address.as_str()))
-            .filter(|s| !s.html.trim().is_empty())
-            .map(|s| (s.id.clone(), s.html.clone()))
+            .map(|s| (s.id.clone(), s.full_html()))
+            .filter(|(_, html)| !html.trim().is_empty())
     }
 
     /// Who a new message from `account` is from: the alias Gmail starts new mail from, or
@@ -1388,7 +1390,7 @@ impl Nimbra {
         let signature = id.and_then(|id| {
             self.settings
                 .signature(&id)
-                .map(|s| (s.id.clone(), s.html.clone()))
+                .map(|s| (s.id.clone(), s.full_html()))
         });
         let Some(composer) = &mut self.compose else {
             return;
@@ -2662,11 +2664,12 @@ impl Nimbra {
             .default_signature_for(&from, composer.from.as_ref())
             .map(|(id, _)| id);
         composer.signature = signature.map(|html| {
-            let html = crate::signature::clean(&html);
+            // Its picture is a `data:` image again: the kept one it was.
+            let html = crate::signature::from_message(&html);
             let id = self
                 .settings
                 .signatures_of(&from)
-                .find(|s| s.html == html)
+                .find(|s| s.full_html() == html)
                 .map(|s| s.id.clone())
                 .or(fallback)
                 .unwrap_or_default();
@@ -4181,7 +4184,7 @@ impl Nimbra {
             .is_some_and(|(id, html)| {
                 self.settings
                     .signature(id)
-                    .is_some_and(|saved| &saved.html != html)
+                    .is_some_and(|saved| &saved.full_html() != html)
             })
     }
 
@@ -6345,7 +6348,8 @@ fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<
             html = html.replace(&data, &url);
         }
     }
-    crate::signature::clean(&html)
+    // The signature's own pictures are shown as `data:` images too: the kept ones again.
+    crate::signature::from_message(&html)
 }
 
 /// The first of the words that say a file comes with a message (the language's, then
@@ -6480,6 +6484,47 @@ mod tests {
         let sneaky =
             edited_signature_with(r#"<p onclick="x()">Hi</p><script>x()</script>"#, kept, copy);
         assert!(!sneaky.contains("onclick") && !sneaky.contains("script"));
+    }
+
+    #[test]
+    fn a_signature_picture_stays_through_edits_and_drafts() {
+        crate::folders::sandbox();
+        let logo = image::RgbaImage::from_pixel(120, 60, image::Rgba([120, 80, 230, 255]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(logo)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let kept = nimbra_core::signature_pictures::add(png.get_ref()).unwrap();
+        let src = nimbra_core::signature_pictures::src(&kept.id);
+        let signature = crate::settings::Signature {
+            id: "s".into(),
+            account: String::new(),
+            name: "Work".into(),
+            html: "<div><b>Ana</b></div><div>ana@example.com</div>".into(),
+            shared: false,
+            picture: Some(crate::settings::SignaturePicture {
+                id: kept.id.clone(),
+                width: kept.width,
+                height: kept.height,
+                alt: "Logo".into(),
+                placement: crate::settings::PicturePlacement::Beside,
+                size: crate::settings::PictureSize::Medium,
+            }),
+        };
+        let full = signature.full_html();
+        // The composer shows the picture itself, and an edit there keeps it as kept.
+        let shown = crate::signature::for_display(&full);
+        assert!(shown.contains("src=\"data:image/png;base64,"), "{shown}");
+        let edited = edited_signature(&shown.replace("ana@example.com", "ana@example.org"), &full);
+        assert!(
+            edited.contains(&src) && edited.contains("ana@example.org"),
+            "{edited}"
+        );
+        // A draft comes back with the picture as a `data:` image: the same signature again.
+        let data = nimbra_core::signature_pictures::data_uri(&src).unwrap();
+        let saved = crate::editor::message_html("<p>Hi</p>", Some(&full), None);
+        let (_, from_server) = crate::editor::split_signature(&saved.replace(&src, &data));
+        assert_eq!(crate::signature::from_message(&from_server.unwrap()), full);
     }
 
     #[test]

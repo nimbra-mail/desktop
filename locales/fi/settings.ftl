@@ -358,6 +358,31 @@ settings-signature-html-only = Tässä allekirjoituksessa on HTML:ää, jota tek
 settings-signature-edit-html = Muokkaa HTML-muodossa
 settings-signature-empty = Tämä allekirjoitus on tyhjä.
 settings-signature-placeholder = Kirjoita allekirjoituksesi…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Kuva
+settings-signature-picture-detail = Logo tai valokuva: PNG, JPEG, GIF tai WebP. Se on jokaisen viestin sisällä, ei liitteenä.
+settings-signature-picture-add = Lisää kuva…
+settings-signature-picture-change = Vaihda…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Lisätään…
+settings-signature-picture-remove = Poista kuva
+# The Open dialog's button.
+settings-signature-picture-prompt = Valitse
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Sijainti
+settings-signature-picture-beside = Tekstin vieressä
+settings-signature-picture-above = Tekstin yläpuolella
+settings-signature-picture-size = Koko
+settings-signature-picture-small = Pieni
+settings-signature-picture-medium = Keskikoko
+settings-signature-picture-large = Suuri
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Tiedostoa ei voitu lukea.
+settings-signature-picture-too-large = Tiedosto on yli 10 Mt. Valitse pienempi.
+settings-signature-picture-not-picture = Nimbra ei voi käyttää tätä tiedostoa. Valitse PNG-, JPEG-, GIF- tai WebP-kuva.
+settings-signature-picture-too-detailed = Kuva on liian yksityiskohtainen allekirjoitukseen. Yksinkertaisempi logo toimii parhaiten.
+settings-signature-picture-not-saved = Kuvaa ei voitu tallentaa tässä { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Poistetaanko ”{ $name }”?

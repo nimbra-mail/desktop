@@ -358,6 +358,31 @@ settings-signature-html-only = Denne signatur har HTML, som teksteditoren ikke k
 settings-signature-edit-html = Rediger i HTML
 settings-signature-empty = Denne signatur er tom.
 settings-signature-placeholder = Skriv din signatur…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Billede
+settings-signature-picture-detail = Et logo eller foto: PNG, JPEG, GIF eller WebP. Det ligger i hver besked, ikke som bilag.
+settings-signature-picture-add = Tilføj billede…
+settings-signature-picture-change = Skift…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Tilføjer…
+settings-signature-picture-remove = Fjern billede
+# The Open dialog's button.
+settings-signature-picture-prompt = Vælg
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Placering
+settings-signature-picture-beside = Ved siden af tekst
+settings-signature-picture-above = Over tekst
+settings-signature-picture-size = Størrelse
+settings-signature-picture-small = Lille
+settings-signature-picture-medium = Mellem
+settings-signature-picture-large = Stor
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Filen kunne ikke læses.
+settings-signature-picture-too-large = Filen er over 10 MB. Vælg en mindre.
+settings-signature-picture-not-picture = Nimbra kan ikke bruge den fil. Vælg et PNG-, JPEG-, GIF- eller WebP-billede.
+settings-signature-picture-too-detailed = Billedet er for detaljeret til en signatur. Et enklere logo fungerer bedst.
+settings-signature-picture-not-saved = Billedet kunne ikke gemmes på denne { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Slet “{ $name }”?

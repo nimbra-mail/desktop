@@ -360,6 +360,31 @@ settings-signature-html-only = 此簽名包含文字編輯器無法保留的 HTM
 settings-signature-edit-html = 以 HTML 編輯
 settings-signature-empty = 此簽名是空的。
 settings-signature-placeholder = 撰寫你的簽名…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 圖片
+settings-signature-picture-detail = 標誌或照片：PNG、JPEG、GIF 或 WebP。它會放在每封郵件裡，而不是作為附件。
+settings-signature-picture-add = 加入圖片…
+settings-signature-picture-change = 更換…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 正在加入…
+settings-signature-picture-remove = 移除圖片
+# The Open dialog's button.
+settings-signature-picture-prompt = 選擇
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 位置
+settings-signature-picture-beside = 在文字旁邊
+settings-signature-picture-above = 在文字上方
+settings-signature-picture-size = 大小
+settings-signature-picture-small = 小
+settings-signature-picture-medium = 中
+settings-signature-picture-large = 大
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = 無法讀取該檔案。
+settings-signature-picture-too-large = 該檔案超過 10 MB。請選擇較小的檔案。
+settings-signature-picture-not-picture = Nimbra 無法使用該檔案。請選擇 PNG、JPEG、GIF 或 WebP 圖片。
+settings-signature-picture-too-detailed = 這張圖片用於簽名太過複雜。簡單一點的標誌效果最好。
+settings-signature-picture-not-saved = 無法將圖片保存到這部{ -device }上。
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = 要刪除「{ $name }」嗎？

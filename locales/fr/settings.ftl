@@ -358,6 +358,31 @@ settings-signature-html-only = Cette signature contient du HTML que l’éditeur
 settings-signature-edit-html = Modifier en HTML
 settings-signature-empty = Cette signature est vide.
 settings-signature-placeholder = Écrivez votre signature…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Image
+settings-signature-picture-detail = Un logo ou une photo : PNG, JPEG, GIF ou WebP. L’image est intégrée à chaque message, pas en pièce jointe.
+settings-signature-picture-add = Ajouter une image…
+settings-signature-picture-change = Changer…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Ajout…
+settings-signature-picture-remove = Retirer l’image
+# The Open dialog's button.
+settings-signature-picture-prompt = Choisir
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Position
+settings-signature-picture-beside = À côté du texte
+settings-signature-picture-above = Au-dessus du texte
+settings-signature-picture-size = Taille
+settings-signature-picture-small = Petite
+settings-signature-picture-medium = Moyenne
+settings-signature-picture-large = Grande
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Le fichier n’a pas pu être lu.
+settings-signature-picture-too-large = Ce fichier dépasse 10 Mo. Choisissez-en un plus petit.
+settings-signature-picture-not-picture = Nimbra ne peut pas utiliser ce fichier. Choisissez une image PNG, JPEG, GIF ou WebP.
+settings-signature-picture-too-detailed = Cette image est trop détaillée pour une signature. Un logo plus simple convient mieux.
+settings-signature-picture-not-saved = L’image n’a pas pu être enregistrée sur votre { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Supprimer « { $name } » ?

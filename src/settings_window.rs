@@ -35,6 +35,8 @@ pub(super) mod settings_ai;
 // Settings › Composing: a signature made by writing help (`Action::Signature`).
 #[path = "settings_signature_ai.rs"]
 mod settings_signature_ai;
+#[path = "settings_signature_picture.rs"]
+mod settings_signature_picture;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
@@ -289,6 +291,10 @@ pub(super) struct SettingsWindow {
     /// been drawn once since Composing opened (its width is known from the second frame).
     sig_chips_scroll: gpui::ScrollHandle,
     sig_chips_measured: bool,
+    /// The signature (id) whose picture is being read and prepared.
+    sig_picture_busy: Option<String>,
+    /// Why the last picture chosen could not be used, for the signature (id) it was for.
+    sig_picture_note: Option<(String, SharedString)>,
     /// A signature just made, whose chip the row scrolls to when it is next drawn.
     sig_scroll_to: Option<String>,
     /// A press on the chips that may drag them sideways, and whether the last press did
@@ -604,6 +610,8 @@ impl SettingsWindow {
             sig_tab: None,
             sig_anchor: Default::default(),
             sig_chips_scroll: gpui::ScrollHandle::new(),
+            sig_picture_busy: None,
+            sig_picture_note: None,
             sig_scroll_to: None,
             sig_chips_measured: false,
             sig_drag: None,
@@ -6391,6 +6399,7 @@ impl SettingsWindow {
                     ));
                 }
                 rows.push(self.signature_editor(t, signature, default_id.as_ref(), cx));
+                rows.extend(self.signature_picture_rows(t, signature, cx));
             }
         }
         rows
@@ -6571,7 +6580,9 @@ impl SettingsWindow {
         });
         let actions = self.signature_actions(t, signature, default_id, refresh, cx);
         let fits = crate::signature::fits_text_editor(&signature.html);
-        let in_view = self.preview_in_view(&signature.html);
+        // The Preview shows it as it is sent: with its picture.
+        let full = signature.full_html();
+        let in_view = self.preview_in_view(&full);
         let chat_open = self.sig_ai_open_for(&signature.id);
         // Writing help's sparkles is in the Text toolbar; elsewhere on the switch's line.
         let ai_here = !(mode == SigMode::Text && fits) && !chat_open && Self::sig_ai_available();
@@ -6691,7 +6702,7 @@ impl SettingsWindow {
                     })),
                 )
                 .into_any_element(),
-            SigMode::Html | SigMode::Preview => self.signature_preview(t, &signature.html),
+            SigMode::Html | SigMode::Preview => self.signature_preview(t, &full),
         };
         div()
             .flex()
@@ -6915,7 +6926,7 @@ impl SettingsWindow {
         let shown = match self.sig_mode {
             SigMode::Html => true,
             SigMode::Text => crate::signature::fits_text_editor(&signature.html),
-            SigMode::Preview => self.preview_in_view(&signature.html),
+            SigMode::Preview => self.preview_in_view(&signature.full_html()),
         };
         shown.then_some((signature.id, self.sig_mode))
     }
@@ -7015,12 +7026,12 @@ impl SettingsWindow {
             self.sig_editor_dark = Some(dark);
         }
         if self.sig_loaded.as_ref() != Some(&wanted) {
-            let html = self
+            let (html, full) = self
                 .owner
                 .read(cx)
                 .settings
                 .signature(&wanted.0)
-                .map(|s| s.html.clone())
+                .map(|s| (s.html.clone(), s.full_html()))
                 .unwrap_or_default();
             self.sig_session += 1;
             match wanted.1 {
@@ -7031,7 +7042,7 @@ impl SettingsWindow {
                     };
                     editor.source(self.sig_session, &text);
                 }
-                SigMode::Preview => editor.preview(&crate::signature::for_display(&html)),
+                SigMode::Preview => editor.preview(&crate::signature::for_display(&full)),
                 SigMode::Text => editor.load(self.sig_session, &html, "", false),
             }
             if std::mem::take(&mut self.sig_reveal) {
@@ -7082,6 +7093,12 @@ impl SettingsWindow {
             } if session == self.sig_session => {
                 if let Some((id, SigMode::Text)) = loaded {
                     let html = crate::signature::clean_simple(&html);
+                    // Empty lines alone are no signature: messages get none.
+                    let html = if crate::signature::to_text(&html).trim().is_empty() {
+                        String::new()
+                    } else {
+                        html
+                    };
                     self.sig_ai_edited(&id);
                     self.change_signature(&id, cx, |s| s.html = html);
                 }
@@ -7114,6 +7131,15 @@ impl SettingsWindow {
                 }
                 self.sig_parked = true;
                 crate::ui::set_keyboard_focus(true);
+            }
+            // The editor had nothing more to scroll that way: the page scrolls.
+            EditorEvent::Overscroll(dy) => {
+                let page = &self.stops.scroll;
+                let mut offset = page.offset();
+                let bottom = -page.max_offset().y.abs();
+                offset.y = (offset.y - px(dy)).clamp(bottom, px(0.));
+                page.set_offset(offset);
+                cx.notify();
             }
             EditorEvent::Up => self.sig_tab = Some(true),
             EditorEvent::Down => self.sig_tab = Some(false),

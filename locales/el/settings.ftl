@@ -358,6 +358,31 @@ settings-signature-html-only = Αυτή η υπογραφή έχει HTML που
 settings-signature-edit-html = Επεξεργασία σε HTML
 settings-signature-empty = Αυτή η υπογραφή είναι κενή.
 settings-signature-placeholder = Γράψτε την υπογραφή σας…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Εικόνα
+settings-signature-picture-detail = Ένα λογότυπο ή μια φωτογραφία: PNG, JPEG, GIF ή WebP. Μπαίνει μέσα σε κάθε μήνυμα, όχι ως συνημμένο.
+settings-signature-picture-add = Προσθήκη εικόνας…
+settings-signature-picture-change = Αλλαγή…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Προσθήκη…
+settings-signature-picture-remove = Αφαίρεση εικόνας
+# The Open dialog's button.
+settings-signature-picture-prompt = Επιλογή
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Θέση
+settings-signature-picture-beside = Δίπλα στο κείμενο
+settings-signature-picture-above = Πάνω από το κείμενο
+settings-signature-picture-size = Μέγεθος
+settings-signature-picture-small = Μικρό
+settings-signature-picture-medium = Μεσαίο
+settings-signature-picture-large = Μεγάλο
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Δεν ήταν δυνατή η ανάγνωση του αρχείου.
+settings-signature-picture-too-large = Αυτό το αρχείο ξεπερνά τα 10 MB. Επιλέξτε ένα μικρότερο.
+settings-signature-picture-not-picture = Το Nimbra δεν μπορεί να χρησιμοποιήσει αυτό το αρχείο. Επιλέξτε μια εικόνα PNG, JPEG, GIF ή WebP.
+settings-signature-picture-too-detailed = Αυτή η εικόνα έχει πολλές λεπτομέρειες για υπογραφή. Ένα πιο απλό λογότυπο ταιριάζει καλύτερα.
+settings-signature-picture-not-saved = Δεν ήταν δυνατή η αποθήκευση της εικόνας σε αυτόν τον { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Διαγραφή «{ $name }»;

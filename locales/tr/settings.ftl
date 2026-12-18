@@ -358,6 +358,31 @@ settings-signature-html-only = Bu imzada metin düzenleyicinin koruyamayacağı 
 settings-signature-edit-html = HTML olarak düzenle
 settings-signature-empty = Bu imza boş.
 settings-signature-placeholder = İmzanızı yazın…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Resim
+settings-signature-picture-detail = Bir logo veya fotoğraf: PNG, JPEG, GIF ya da WebP. Ek olarak değil, her iletinin içinde gönderilir.
+settings-signature-picture-add = Resim ekle…
+settings-signature-picture-change = Değiştir…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Ekleniyor…
+settings-signature-picture-remove = Resmi kaldır
+# The Open dialog's button.
+settings-signature-picture-prompt = Seç
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Konum
+settings-signature-picture-beside = Metnin yanında
+settings-signature-picture-above = Metnin üstünde
+settings-signature-picture-size = Boyut
+settings-signature-picture-small = Küçük
+settings-signature-picture-medium = Orta
+settings-signature-picture-large = Büyük
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Dosya okunamadı.
+settings-signature-picture-too-large = Bu dosya 10 MB’tan büyük. Daha küçük bir dosya seçin.
+settings-signature-picture-not-picture = Nimbra bu dosyayı kullanamıyor. PNG, JPEG, GIF veya WebP biçiminde bir resim seçin.
+settings-signature-picture-too-detailed = Bu resim bir imza için fazla ayrıntılı. En iyisi daha sade bir logo.
+settings-signature-picture-not-saved = Resim bu { -device } üzerine kaydedilemedi.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = “{ $name }” silinsin mi?

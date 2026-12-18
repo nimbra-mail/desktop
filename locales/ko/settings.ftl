@@ -357,6 +357,31 @@ settings-signature-html-only = 이 서명에는 텍스트 편집기에서 유지
 settings-signature-edit-html = HTML에서 편집
 settings-signature-empty = 이 서명은 비어 있습니다.
 settings-signature-placeholder = 서명 작성…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 이미지
+settings-signature-picture-detail = 로고나 사진: PNG, JPEG, GIF 또는 WebP. 첨부 파일이 아니라 각 메시지 안에 들어갑니다.
+settings-signature-picture-add = 이미지 추가…
+settings-signature-picture-change = 변경…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 추가 중…
+settings-signature-picture-remove = 이미지 삭제
+# The Open dialog's button.
+settings-signature-picture-prompt = 선택
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 위치
+settings-signature-picture-beside = 텍스트 옆
+settings-signature-picture-above = 텍스트 위
+settings-signature-picture-size = 크기
+settings-signature-picture-small = 작게
+settings-signature-picture-medium = 보통
+settings-signature-picture-large = 크게
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = 파일을 읽을 수 없습니다.
+settings-signature-picture-too-large = 이 파일은 10MB를 넘습니다. 더 작은 파일을 선택하세요.
+settings-signature-picture-not-picture = Nimbra에서 이 파일을 사용할 수 없습니다. PNG, JPEG, GIF 또는 WebP 이미지를 선택하세요.
+settings-signature-picture-too-detailed = 이 이미지는 서명에 쓰기에 너무 세밀합니다. 더 단순한 로고가 가장 좋습니다.
+settings-signature-picture-not-saved = 이미지를 이 { -device }에 저장할 수 없습니다.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = “{ $name }”을(를) 삭제하겠습니까?

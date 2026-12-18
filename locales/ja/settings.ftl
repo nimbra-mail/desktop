@@ -357,6 +357,31 @@ settings-signature-html-only = この署名には、テキストエディタで�
 settings-signature-edit-html = HTMLで編集
 settings-signature-empty = この署名は空です。
 settings-signature-placeholder = 署名を入力…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 画像
+settings-signature-picture-detail = ロゴや写真：PNG、JPEG、GIF、WebP。添付ファイルではなく、各メッセージの中に入ります。
+settings-signature-picture-add = 画像を追加…
+settings-signature-picture-change = 変更…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 追加中…
+settings-signature-picture-remove = 画像を削除
+# The Open dialog's button.
+settings-signature-picture-prompt = 選択
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 配置
+settings-signature-picture-beside = テキストの横
+settings-signature-picture-above = テキストの上
+settings-signature-picture-size = サイズ
+settings-signature-picture-small = 小
+settings-signature-picture-medium = 中
+settings-signature-picture-large = 大
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = ファイルを読み込めませんでした。
+settings-signature-picture-too-large = このファイルは10 MBを超えています。もっと小さいファイルを選んでください。
+settings-signature-picture-not-picture = Nimbraはこのファイルを使用できません。PNG、JPEG、GIF、WebPの画像を選んでください。
+settings-signature-picture-too-detailed = この画像は署名には細かすぎます。シンプルなロゴがおすすめです。
+settings-signature-picture-not-saved = 画像をこの{ -device }に保存できませんでした。
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = 「{ $name }」を削除しますか？

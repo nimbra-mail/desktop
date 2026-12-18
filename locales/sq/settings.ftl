@@ -361,6 +361,31 @@ settings-signature-html-only = Ky nënshkrim ka HTML që redaktuesi i tekstit nu
 settings-signature-edit-html = Redakto në HTML
 settings-signature-empty = Ky nënshkrim është bosh.
 settings-signature-placeholder = Shkruani nënshkrimin tuaj…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Figura
+settings-signature-picture-detail = Një logo ose foto: PNG, JPEG, GIF ose WebP. Vendoset brenda çdo mesazhi, jo si bashkëngjitje.
+settings-signature-picture-add = Shto figurë…
+settings-signature-picture-change = Ndrysho…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Po shtohet…
+settings-signature-picture-remove = Hiq figurën
+# The Open dialog's button.
+settings-signature-picture-prompt = Zgjidh
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Vendosja
+settings-signature-picture-beside = Pranë tekstit
+settings-signature-picture-above = Mbi tekst
+settings-signature-picture-size = Madhësia
+settings-signature-picture-small = E vogël
+settings-signature-picture-medium = Mesatare
+settings-signature-picture-large = E madhe
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Skedari nuk u lexua dot.
+settings-signature-picture-too-large = Ky skedar është mbi 10 MB. Zgjidhni një më të vogël.
+settings-signature-picture-not-picture = Nimbra nuk mund ta përdorë këtë skedar. Zgjidhni një figurë PNG, JPEG, GIF ose WebP.
+settings-signature-picture-too-detailed = Kjo figurë ka shumë detaje për një nënshkrim. Një logo më e thjeshtë funksionon më mirë.
+settings-signature-picture-not-saved = Figura nuk u ruajt dot në këtë { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Të fshihet “{ $name }”?

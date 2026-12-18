@@ -358,6 +358,31 @@ settings-signature-html-only = Ebben az aláírásban olyan HTML van, amelyet a 
 settings-signature-edit-html = Szerkesztés HTML-ben
 settings-signature-empty = Ez az aláírás üres.
 settings-signature-placeholder = Írja meg az aláírását…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Kép
+settings-signature-picture-detail = Logó vagy fénykép: PNG, JPEG, GIF vagy WebP. Minden üzenetbe bekerül, nem mellékletként.
+settings-signature-picture-add = Kép hozzáadása…
+settings-signature-picture-change = Csere…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Hozzáadás…
+settings-signature-picture-remove = Kép eltávolítása
+# The Open dialog's button.
+settings-signature-picture-prompt = Kiválasztás
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Elhelyezés
+settings-signature-picture-beside = A szöveg mellett
+settings-signature-picture-above = A szöveg fölött
+settings-signature-picture-size = Méret
+settings-signature-picture-small = Kicsi
+settings-signature-picture-medium = Közepes
+settings-signature-picture-large = Nagy
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = A fájlt nem sikerült beolvasni.
+settings-signature-picture-too-large = Ez a fájl nagyobb 10 MB-nál. Válasszon kisebbet.
+settings-signature-picture-not-picture = A Nimbra nem tudja használni ezt a fájlt. Válasszon PNG, JPEG, GIF vagy WebP képet.
+settings-signature-picture-too-detailed = Ez a kép túl részletes egy aláíráshoz. Egy egyszerűbb logó működik a legjobban.
+settings-signature-picture-not-saved = A képet nem sikerült menteni ezen a { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Törli ezt: „{ $name }”?
