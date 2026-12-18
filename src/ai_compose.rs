@@ -1059,14 +1059,15 @@ fn review_frame(t: &Theme, inner: Div) -> Div {
         )
 }
 
-/// The answer as plain text: each line its own, more room between paragraphs.
+/// The answer as plain text: each line its own, more room between paragraphs. At the size
+/// of the message it goes into (`editor.html`: 15px, 1.6 lines).
 fn answer_text(text: &str, t: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(dp(6.))
-        .text_size(dp(14.))
-        .line_height(dp(22.))
+        .text_size(dp(15.))
+        .line_height(dp(24.))
         .text_color(t.text)
         .children(
             text.split("\n\n")

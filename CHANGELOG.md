@@ -8,6 +8,7 @@
 - **Choose how long writing help's answers may be.** Settings › AI › Answer length limit sets the most a model may write for one answer: 5,000, 10,000 (the default), 20,000 or 50,000 tokens, its thinking included. When an answer reaches the limit, it's no longer passed off as finished: a warning under it says it stopped early, with Change limit to raise it.
 
 ### Changed
+- **Writing help's answers are the size of your mail.** A translation or summary above an email now uses the text size you chose for reading (Aa), and a suggestion in the composer the size of what you write, instead of a smaller size of their own. A signature made with writing help leaves its text unsized, so it shows at the size of the email it ends.
 - **Refresh in Settings › AI looks like the other buttons there.** The button that lists a provider's models again is now a secondary button, like the rest of Settings, instead of plain text.
 
 ### Fixed

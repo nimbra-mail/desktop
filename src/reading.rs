@@ -2165,10 +2165,11 @@ impl Nimbra {
                         .child(kbd(t, "⌘"))
                         .child(kbd(t, "J")),
                 )
+                // At the reader's text size, as the email under it is.
                 .child(
                     div()
-                        .text_size(dp(15.))
-                        .line_height(dp(26.))
+                        .text_size(dp(self.settings.reader_text.metrics().0))
+                        .line_height(dp(self.settings.reader_text.metrics().1))
                         .text_color(t.text2)
                         .child(m.brief.clone()),
                 )

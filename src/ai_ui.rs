@@ -443,7 +443,7 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
-                .child(paragraphs(&card.text, t))
+                .child(paragraphs(&card.text, self.settings.reader_text, t))
                 .child(settings_window::settings_ai::limit_callout(
                     t,
                     Some(
@@ -454,7 +454,9 @@ impl Nimbra {
                             .into_any_element(),
                     ),
                 )),
-            CardState::Running(_) | CardState::Done => paragraphs(&card.text, t),
+            CardState::Running(_) | CardState::Done => {
+                paragraphs(&card.text, self.settings.reader_text, t)
+            }
             CardState::Failed(e) => {
                 let set_up = matches!(
                     e,
@@ -603,14 +605,16 @@ thread_local! {
         Default::default();
 }
 
-/// The answer as plain text: each line its own, more room between paragraphs.
-fn paragraphs(text: &str, t: &Theme) -> Div {
+/// The answer as plain text: each line its own, more room between paragraphs. At the
+/// reader's text size, as the email under it is.
+fn paragraphs(text: &str, size: crate::settings::TextSize, t: &Theme) -> Div {
+    let (text_size, line_height) = size.metrics();
     div()
         .flex()
         .flex_col()
         .gap(dp(8.))
-        .text_size(dp(15.))
-        .line_height(dp(26.))
+        .text_size(dp(text_size))
+        .line_height(dp(line_height))
         .text_color(t.text2)
         .children(
             text.split("\n\n")
