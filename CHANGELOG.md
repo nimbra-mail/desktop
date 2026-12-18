@@ -7,6 +7,9 @@
 - **Writing help through your own Antigravity.** If Google's Antigravity CLI (1.5.1 or newer) is installed and signed in, choose Antigravity in Settings › AI to use the Gemini models of your Google account, as Claude Code and Codex already work. Nimbra never reads your sign-in and gives it nothing to work with but the text you ask about: any tool it tries ends the answer, and nothing of the session is kept.
 - **Choose how long writing help's answers may be.** Settings › AI › Answer length limit sets the most a model may write for one answer: 5,000, 10,000 (the default), 20,000 or 50,000 tokens, its thinking included. When an answer reaches the limit, it's no longer passed off as finished: a warning under it says it stopped early, with Change limit to raise it.
 
+### Changed
+- **Refresh in Settings › AI looks like the other buttons there.** The button that lists a provider's models again is now a secondary button, like the rest of Settings, instead of plain text.
+
 ### Fixed
 - **Translations and summaries no longer stop partway.** Models that think before they answer, such as Gemini 3 Flash, could spend most of a translation's small allowance thinking, so only its first lines came back, shown as if that were all. Every answer now gets 10,000 tokens by default.
 - **No more "Gmail" under Settings before you add an account.** With no account yet, the sidebar's Settings row showed a "G" and the word Gmail, as if a Gmail account were there. It now shows Nimbra's icon with Add account under Settings, and opens Settings › Accounts, where you add one.

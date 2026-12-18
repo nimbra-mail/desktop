@@ -503,7 +503,7 @@ impl SettingsWindow {
             Some(Err(e)) => Some(models_failed(*e, provider)),
             _ => None,
         };
-        let refresh = button(t, ButtonKind::Ghost, &t!("settings-ai-refresh"), None)
+        let refresh = button(t, ButtonKind::Secondary, &t!("settings-ai-refresh"), None)
             .id("ai-refresh")
             .stop(self.stops.get("ai-refresh", cx), t)
             .h(dp(30.))
@@ -680,9 +680,12 @@ impl SettingsWindow {
             Provider::Antigravity => t!("settings-ai-antigravity-note"),
             _ => t!("settings-ai-codex-note"),
         };
+        // A column for the list and, under it, why Antigravity's models couldn't be read; its
+        // items keep their own width, as the list has everywhere else.
         let select = div()
             .flex()
             .flex_col()
+            .items_start()
             .gap(dp(8.))
             .w_full()
             .min_w(dp(0.))
