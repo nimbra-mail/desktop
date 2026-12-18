@@ -1440,6 +1440,11 @@ impl Nimbra {
                             waiting.len()
                         );
                         this.insert_late_rows(waiting, &HashSet::new(), cx);
+                        // Every server failed, but this Mac has matches: they show, not the
+                        // error.
+                        if matches!(this.status, Status::Failed(_)) {
+                            this.status = Status::Ready;
+                        }
                         cx.notify();
                     }
                     return;

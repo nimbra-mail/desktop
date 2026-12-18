@@ -2599,7 +2599,9 @@ impl Nimbra {
             self.keep_tally(&id);
         }
         let search = view.base() == View::Search;
-        if search {
+        // Only the latest search's answers say who has been heard from: a late answer to a
+        // search since replaced must not take the place of the current one's.
+        if search && self.checks.is_latest(listing.check) {
             match &mut self.search_heard {
                 Some((check, heard)) if *check == listing.check => heard.extend(fresh.clone()),
                 _ => self.search_heard = Some((listing.check, fresh.clone())),
