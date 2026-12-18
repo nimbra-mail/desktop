@@ -17,6 +17,7 @@
 ### Fixed
 - **Switching accounts no longer flashes Inbox zero.** Opening an account whose Inbox was empty when you last looked, and got mail since, showed Inbox zero for a moment before its mail appeared. It now opens straight onto its mail.
 - **Backspace takes away an empty first line.** In a message or a signature, an empty line at the very top stayed however often you pressed Backspace on it. It now goes, and the line under it moves up. Undo brings it back.
+- **Scrolling over the signature editor scrolls Settings.** In Settings › Composing, turning the wheel over the signature editor scrolled nothing when the editor had nothing more to show. The editor still scrolls while it has more to show; after that, the page does.
 - **Settings › About fits a narrow window.** Its buttons and links now wrap onto more rows, centered, instead of running off both sides when the Settings window is narrow.
 - **Search finds the mail on this Mac with conversations off.** With Settings › Appearance › Group messages into conversations turned off, a search waited for every account's server, as only conversations were looked up on this Mac. It now finds the messages kept on this Mac at once, so a slow server no longer keeps them from you. Thanks, [wbonis](https://github.com/wbonis).
 - **Pick a date always shows its buttons.** On a short window or screen, the calendar for snoozing or reminders ran off the bottom and hid its Snooze and Quick times buttons. The month and hours now scroll, fading out at the edges, with the buttons always under them.
