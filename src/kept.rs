@@ -1414,17 +1414,34 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 // The servers answered first, or the search changed: their answer stands.
-                // Every account's check runs until the last account answers: there the
-                // first answer to be listed ends the wait.
+                // Every account's check runs until the last account answers; it may be over
+                // before the kept mail answers (a server that failed or ran out of time),
+                // and its hits of accounts not heard from are still wanted.
+                let wanted = this.checks.is_current(check, view, &query)
+                    || (view.is_every() && this.checks.is_latest(check));
                 if this.account_gen != generation
                     || this.mailbox != view
                     || this.query != query
-                    || !this.checks.is_current(check, view, &query)
-                    || (view.is_every() && this.status != Status::Loading)
+                    || !wanted
+                    || mails.is_empty()
                 {
                     return;
                 }
-                if mails.is_empty() {
+                // Some accounts' servers have answered already: the hits of those still to
+                // answer go in at their dates, and stay until their servers answer.
+                if view.is_every() && this.status != Status::Loading {
+                    let waiting: Vec<Mail> = mails
+                        .into_iter()
+                        .filter(|m| !this.search_heard_from(check, this.account_of(m)))
+                        .collect();
+                    if !waiting.is_empty() {
+                        eprintln!(
+                            "nimbra: Search from the kept mail, waiting accounts ({} threads)",
+                            waiting.len()
+                        );
+                        this.insert_late_rows(waiting, &HashSet::new(), cx);
+                        cx.notify();
+                    }
                     return;
                 }
                 // Count only; never the words searched for.

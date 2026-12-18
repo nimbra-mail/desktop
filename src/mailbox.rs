@@ -2598,6 +2598,13 @@ impl Nimbra {
         for id in counted {
             self.keep_tally(&id);
         }
+        let search = view.base() == View::Search;
+        if search {
+            match &mut self.search_heard {
+                Some((check, heard)) if *check == listing.check => heard.extend(fresh.clone()),
+                _ => self.search_heard = Some((listing.check, fresh.clone())),
+            }
+        }
         // Kept whether or not this answer is still wanted.
         if !refilled.is_empty() {
             self.refill(&refilled, cx);
@@ -2682,13 +2689,22 @@ impl Nimbra {
         }
         if !listing.listed {
             let mut rows = rows;
-            if !done && view.base() != View::Search {
+            if search || !done {
                 // Some accounts are still to answer: their rows from before stay on screen
-                // until they do, rather than leaving the list for a moment.
+                // until they do, rather than leaving the list for a moment. In a search,
+                // the kept mail's hits of an account stay until its server has answered.
                 let waiting: Vec<Mail> = self
                     .listed()
                     .into_iter()
-                    .filter(|m| !answering.contains(self.account_of(m)))
+                    .filter(|m| {
+                        let id = self.account_of(m);
+                        crate::listing::earlier_rows_stay(
+                            search,
+                            done,
+                            answering.contains(id),
+                            self.search_heard_from(listing.check, id),
+                        )
+                    })
                     .collect();
                 listing.carried = waiting
                     .iter()
@@ -2704,8 +2720,14 @@ impl Nimbra {
             self.install(rows, cx);
             listing.listed = true;
         } else {
-            // A carried account's rows from before give way to what it answered.
-            let replaced: HashSet<String> = listing.carried.intersection(&fresh).cloned().collect();
+            // A carried account's rows from before give way to what it answered. In a search
+            // every account's rows on screen are the kept mail's hits, carried or put in
+            // later (`search_kept_first`): its server's answer takes their place.
+            let replaced: HashSet<String> = if search {
+                fresh.clone()
+            } else {
+                listing.carried.intersection(&fresh).cloned().collect()
+            };
             listing.carried.retain(|id| !replaced.contains(id));
             if !rows.is_empty() || !replaced.is_empty() {
                 // Late rows: in at their dates.
@@ -2738,11 +2760,18 @@ impl Nimbra {
         !done
     }
 
+    /// Whether `account`'s server has answered every account's search of `check`.
+    pub(super) fn search_heard_from(&self, check: u64, account: &str) -> bool {
+        self.search_heard
+            .as_ref()
+            .is_some_and(|(of, heard)| *of == check && heard.contains(account))
+    }
+
     /// A slower account's rows, put in at their dates (`fetch_every`), in place of its rows
     /// from before when it is one of `replaced`; the open thread, the
     /// picked ones and the undo history follow their threads, and the thread held in place
     /// (`list_anchor`) stays where it is on screen.
-    fn insert_late_rows(
+    pub(super) fn insert_late_rows(
         &mut self,
         rows: Vec<Mail>,
         replaced: &HashSet<String>,

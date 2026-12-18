@@ -1186,6 +1186,10 @@ pub struct Nimbra {
     /// The search the servers are asked for even though the kept mail could answer it
     /// (`search_kept_only`): it filled a page.
     server_search: Option<String>,
+    /// The accounts whose servers have answered every account's search, for its check
+    /// (`Checks::start`): the kept mail's hits of the others stay on screen until they do
+    /// (`listing::earlier_rows_stay`).
+    search_heard: Option<(u64, HashSet<String>)>,
     /// The words of the search listed, lit in its rows (`finder::found_words`).
     search_words: Vec<String>,
     /// The mail on this Mac, ready to search, while the search panel is open.
@@ -1883,6 +1887,7 @@ impl Nimbra {
             finder_place: None,
             search_total: None,
             server_search: None,
+            search_heard: None,
             search_words: Vec::new(),
             finder_index: None,
             finder_sel: 0,
