@@ -41,6 +41,7 @@
 - **Done works on your own mail that comes back to the inbox on Proton Mail Bridge.** On Proton Mail Bridge, and other servers that keep each email in one folder, Done did nothing on a message of your own that came back to the inbox, such as a reply also sent to an address that forwards to you. Thanks, [chrisonline](https://github.com/chrisonline).
 - **A sent message's draft leaves Drafts on Proton Mail Bridge.** The draft of a message you sent could stay in Drafts. It's now deleted once the message goes. Thanks, [chrisonline](https://github.com/chrisonline).
 - **Linux: no more crash as Nimbra quits.** Nimbra could crash on the way out while it was still saving mail.
+- **Each conversation opens at its top.** After you scrolled down an email and then opened another, especially the next one after Done, it could open part-way down, where the last one was. Every conversation now opens at its top.
 
 ## [0.1.72] - 2026-12-18
 

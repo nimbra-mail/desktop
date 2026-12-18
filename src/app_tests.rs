@@ -2429,3 +2429,47 @@ fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
     let shown = shown_in_t1(&nimbra, cx);
     assert!(shown.contains(&draft), "the sent message shows: {shown:?}");
 }
+
+#[test]
+fn another_conversation_opens_at_its_top_not_where_the_last_was_scrolled() {
+    // Two conversations of many messages each, both taller than the reader.
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    for (thread, newest) in [("long", now - 10_000), ("next", now - 600_000)] {
+        for k in 0..40 {
+            let message = format!("{thread}{k}");
+            fake.add_message(thread, &message, &["INBOX"], newest - 1_000 * (40 - k));
+        }
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_the_top(cx);
+    let offset = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| f32::from(nimbra.reader_scroll.offset().y))
+    };
+    // A short window, so each is taller than the reader.
+    cx.simulate_resize(gpui::size(px(1280.), px(360.)));
+    cx.run_until_parked();
+    // Scrolled part-way down the first.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra
+            .reader_scroll
+            .set_offset(gpui::point(px(0.), px(-100.)));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        offset(&nimbra, cx),
+        -100.,
+        "the first stays where it was scrolled"
+    );
+
+    // The next one, as Done opens it after the last: at its top.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.selected = 1;
+        nimbra.open_selected(cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.mails[1].loaded));
+    assert_eq!(offset(&nimbra, cx), 0., "opens at its top");
+}

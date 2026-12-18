@@ -1786,6 +1786,19 @@ impl Nimbra {
             ))
     }
 
+    /// The reader's scroll is one for every conversation: when another is shown, it goes
+    /// back to the top. Most of the time the new one's first, short drawing (loading, its
+    /// emails not yet measured) brought it there anyway, but one already loaded (the next
+    /// after Done) was drawn at once at its full height, part-way down. Before the drawing,
+    /// so a search still brings its found word into view after (`found_mark`).
+    pub(super) fn reader_follow(&mut self) {
+        let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        if open != self.reader_scrolled_for {
+            self.reader_scroll.set_offset(gpui::point(px(0.), px(0.)));
+            self.reader_scrolled_for = open;
+        }
+    }
+
     /// Space and Shift-Space: the conversation a page further or back.
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {

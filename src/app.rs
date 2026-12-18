@@ -1661,6 +1661,9 @@ pub struct Nimbra {
     reader_scroll: gpui::ScrollHandle,
     /// Whether it is scrolling, for its emails (`mail_views::Scrolled`).
     reader_scrolled: crate::mail_views::Scrolled,
+    /// The conversation `reader_scroll` is scrolled in: another one opens at its top
+    /// (`reader_follow`).
+    reader_scrolled_for: Option<ThreadKey>,
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
@@ -2347,6 +2350,7 @@ impl Nimbra {
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
             reader_scrolled: Default::default(),
+            reader_scrolled_for: None,
             found_scroll: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),
@@ -4378,6 +4382,8 @@ impl Render for Nimbra {
         crate::frames::begin();
         // A reader card left behind by another thread or a new message stops its request.
         self.ai_card_follow(cx);
+        // Another conversation opens at its top, not where the last one was scrolled to.
+        self.reader_follow();
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
