@@ -58,9 +58,10 @@ jobs:
     name: Build and test on Linux (${{ matrix.arch }})
     strategy:
       fail-fast: false
-      # A pull request: x86_64 only.
+      # A pull request: x86_64 only, on GitHub's own runner (free for a public repository);
+      # main and releases on Blacksmith.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"ubuntu-24.04","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
       # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
@@ -114,13 +115,13 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-      # Saved from main only: a pull request's copy served that pull request alone, and
-      # crowded main's out of the cache.
+      # Main saves to Blacksmith's cache and pull requests, on GitHub's runners, to GitHub's:
+      # each reads only its own, so a pull request keeps one for its next push.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
           key: ${{ matrix.arch }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
       - name: Format
         run: cargo fmt --check
       # WPE WebKit's libraries for the linker and the tests only: on the whole job's path,
