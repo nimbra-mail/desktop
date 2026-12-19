@@ -21,6 +21,7 @@
 - **Turkish reads the same everywhere.** Turkish now uses one word for a conversation and one for a reminder throughout the app, with the same apostrophes everywhere, and its README covers themes and every way to install on Linux. Thanks, [alkank](https://github.com/alkank).
 - **Gmail accounts over IMAP no longer get stuck offline.** An email with a label Gmail sends in a form Nimbra could not read was skipped, after a slow reconnect each time, and a few of them in the Inbox made it time out and the account show as offline with its changes waiting. Nimbra now reads those labels, and an email it still cannot read in full loads without its labels instead of being skipped.
 - **The keyboard keeps working after you click in an email, on Linux too.** After clicking in an email, moving to the next conversation with the arrows or J and K still worked only once on Linux, then no key did anything until you clicked the sidebar. The keys now go back to the list as the next conversation opens.
+- **Forget works from the keyboard in Settings › Assistants.** Tab now reaches each assistant's Forget button, and Space or Return presses it, as with the other buttons. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ## [0.1.74] - 2026-12-19
 
