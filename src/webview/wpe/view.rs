@@ -444,6 +444,11 @@ impl WpeView {
     pub fn set_visible(&self, visible: bool) {
         if !visible {
             self.blur();
+            // A hidden email holds the window's keyboard no more: an email left is kept
+            // (`mail_views::KEEP_LEFT`), and with its handle alive the window would still
+            // send keys to it, so the app could not take them back (`Nimbra::render`).
+            // Its next paint makes another.
+            self.shared.focus.borrow_mut().take();
         }
         self.shared.shown.set(visible);
         self.update_visible();
