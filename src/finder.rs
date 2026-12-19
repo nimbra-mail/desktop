@@ -1392,9 +1392,9 @@ impl Nimbra {
                         && !this.mails[at].loaded
                     {
                         // Not `loaded`: only what the preview needs.
-                        this.mails[at].body = row.body.clone();
-                        this.mails[at].earlier = row.earlier.clone();
-                        this.mails[at].html = row.html.clone();
+                        this.mails[at].body = row.body;
+                        this.mails[at].earlier = row.earlier;
+                        this.mails[at].html = row.html;
                     }
                 }
                 cx.notify();
