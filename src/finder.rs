@@ -15,8 +15,14 @@ static SMALL_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
 static SMALL_ICON_DARK: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
     std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-dark-36.png")));
 
-/// The search panel's width.
+/// The search panel's and the command palette's width, where the window has room for it.
 const FINDER_WIDTH: f32 = 680.;
+
+/// The least room the panels keep from the window's sides and bottom.
+const PANEL_SIDE: f32 = 16.;
+
+/// The narrowest panel that still shows Trash and Spam's name beside its icon.
+const ANYWHERE_NAMED: f32 = 520.;
 
 /// The space around the results inside their scrolling list, kept in view when the arrow
 /// keys move to the first or last row (`reveal_finder_row`).
@@ -27,9 +33,12 @@ const ROW_PAD: f32 = 12.;
 const ROW_AVATAR: f32 = 28.;
 const ROW_GAP: f32 = 12.;
 
-/// The room for a result's subject and preview lines: the panel, less its 1pt border on
-/// each side, the list's padding, the row's padding, the avatar and the gap after it.
-const HIT_TEXT: f32 = FINDER_WIDTH - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP;
+/// The room for a result's subject and preview lines in a panel `width` wide: less its 1pt
+/// border on each side, the list's padding, the row's padding, the avatar and the gap after
+/// it.
+fn hit_text(width: f32) -> f32 {
+    width - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP
+}
 /// The space between a result's subject and its paperclip (`attachment_pill`).
 const HIT_PILL_GAP: f32 = 6.;
 
@@ -1870,6 +1879,7 @@ impl Nimbra {
     pub(super) fn finder_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.finder.read(cx).text().trim().to_string();
         let empty = query.is_empty();
+        let panel_w = self.panel_width();
         // What Return and the rows run: the chip's place and the dates read.
         let searched = self.searched(&query);
         let hover = t.hover;
@@ -1968,25 +1978,42 @@ impl Nimbra {
                 );
             }
             rows.push(section(&t!("search-tips")).into_any_element());
-            for (k, (tip, what)) in SEARCH_TIPS.iter().enumerate() {
+            for (k, (typed, what)) in SEARCH_TIPS.iter().enumerate() {
                 let i = recent.len() + k;
+                // What it does on one line, cut with "…" to what the row leaves it (the
+                // panel less its border and padding, the row's padding, the icon, the tip
+                // and their gaps); the whole of it in the tooltip when cut.
+                let what = crate::i18n::lookup(what, None);
+                let room = panel_w
+                    - 2.
+                    - 2. * FINDER_PAD
+                    - 2. * ROW_PAD
+                    - 15.
+                    - 2. * ROW_GAP
+                    - text_width(typed, 12.5, crate::theme::MONO, cx);
+                let shown = super::sidebar::fit_at(&what, room, 13., cx);
+                let cut = shown != what;
                 rows.push(
                     row_base(i, self.finder_sel == i)
                         .child(icon("zap", 15., t.text3))
                         .child(
                             div()
+                                .flex_none()
                                 .font_family(crate::theme::MONO)
                                 .text_size(dp(12.5))
-                                .child(*tip),
+                                .child(*typed),
                         )
                         .child(
                             div()
                                 .flex_1()
                                 .min_w(dp(0.))
+                                .whitespace_nowrap()
+                                .overflow_hidden()
                                 .text_color(t.text3)
-                                .child(crate::i18n::lookup(what, None)),
+                                .child(shown),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(tip, cx)))
+                        .when(cut, |d| d.tooltip(tip(t.dark, what.clone(), "")))
+                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(typed, cx)))
                         .into_any_element(),
                 );
             }
@@ -2244,7 +2271,7 @@ impl Nimbra {
                                                         t,
                                                         fit_at(
                                                             &hit.subject,
-                                                            HIT_TEXT - room,
+                                                            hit_text(panel_w) - room,
                                                             13.,
                                                             cx,
                                                         ),
@@ -2278,7 +2305,7 @@ impl Nimbra {
                                                 t,
                                                 fit_at(
                                                     &found_preview(&hit.mail, &found),
-                                                    HIT_TEXT,
+                                                    hit_text(panel_w),
                                                     12.,
                                                     cx,
                                                 ),
@@ -2367,7 +2394,6 @@ impl Nimbra {
                 cx,
             ))
         });
-        let hint = |keys: &[&str], label: &str| panel_hint(t, keys, label);
         div()
             .id("finder-scrim")
             .absolute()
@@ -2383,7 +2409,7 @@ impl Nimbra {
                 cx.listener(|this, _, _, cx| this.close_finder(cx)),
             )
             .child(
-                panel(t)
+                panel(t, panel_w)
                     .id("finder")
                     .own_press()
                     .child(
@@ -2429,7 +2455,7 @@ impl Nimbra {
                                         .child(meta(t!("search-searching"), t.text3)),
                                 )
                             })
-                            .child(self.anywhere_pill(t, cx))
+                            .child(self.anywhere_pill(t, panel_w >= ANYWHERE_NAMED, cx))
                             // Something typed: ✕ empties the field, keeping it ready to type.
                             .when(!empty, |d| {
                                 d.child(
@@ -2467,27 +2493,31 @@ impl Nimbra {
                             .id("finder-rows")
                             .flex()
                             .flex_col()
-                            .max_h(dp(420.))
+                            .max_h(dp(self.panel_rows_height(if several { 38. } else { 0. })))
                             .overflow_y_scroll()
                             .track_scroll(&self.finder_scroll)
                             .p(dp(FINDER_PAD))
                             .children(rows),
                     )
-                    .child(
-                        panel_footer(t)
-                            .child(hint(&["↑", "↓"], &t!("search-hint-navigate")))
-                            .child(hint(&["↵"], &t!("search-hint-open")))
-                            .when(several, |d| {
-                                d.child(hint(&["tab"], &t!("search-hint-account")))
-                            })
-                            .child(hint(
-                                &[&crate::shortcuts::shown(ANYWHERE_KEY)],
-                                &t!("search-trash-and-spam"),
-                            ))
-                            .child(hint(&["esc"], &t!("search-hint-close")))
-                            .child(div().flex_1())
-                            .child(panel_brand(t)),
-                    ),
+                    .child({
+                        let anywhere = crate::shortcuts::shown(ANYWHERE_KEY);
+                        let (navigate, open, account, trash, close) = (
+                            t!("search-hint-navigate"),
+                            t!("search-hint-open"),
+                            t!("search-hint-account"),
+                            t!("search-trash-and-spam"),
+                            t!("search-hint-close"),
+                        );
+                        let mut hints: Vec<(&[&str], &str)> =
+                            vec![(&["↑", "↓"], &navigate), (&["↵"], &open)];
+                        if several {
+                            hints.push((&["tab"], &account));
+                        }
+                        let anywhere = [anywhere.as_str()];
+                        hints.push((&anywhere, &trash));
+                        hints.push((&["esc"], &close));
+                        panel_footer(t, panel_w, &hints, cx)
+                    }),
             )
     }
 
@@ -2593,7 +2623,9 @@ impl Nimbra {
     }
 
     /// The search panel's "Trash and Spam" switch: on, the search looks there too.
-    fn anywhere_pill(&self, t: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// `named`: with its name beside the icon (a narrow panel shows the icon alone, its
+    /// name in the tooltip).
+    fn anywhere_pill(&self, t: &Theme, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let face = div()
             .flex()
             .flex_none()
@@ -2607,7 +2639,11 @@ impl Nimbra {
             "finder-anywhere",
             self.search_anywhere,
             face,
-            t!("search-trash-and-spam"),
+            if named {
+                t!("search-trash-and-spam")
+            } else {
+                SharedString::default()
+            },
         )
         .tooltip(tip(t.dark, t!("search-trash-and-spam-tip"), ANYWHERE_KEY))
         .on_click(cx.listener(|this, _, _, cx| {
@@ -2682,11 +2718,32 @@ pub(super) fn reveal_row(scroll: &gpui::ScrollHandle, child: usize, pad: f32) {
 /// How far below the window's top the search panel and the command palette open.
 pub(super) const PANEL_TOP: f32 = 140.;
 
+impl Nimbra {
+    /// The panels' width: `FINDER_WIDTH`, or the window's less its sides where it is
+    /// narrower.
+    pub(super) fn panel_width(&self) -> f32 {
+        self.frame.map_or(FINDER_WIDTH, |f| {
+            (from_screen(f.size.width) - 2. * PANEL_SIDE).min(FINDER_WIDTH)
+        })
+    }
+
+    /// The most a panel's list of rows may take: 420 pt, or what the window leaves under
+    /// the panel's top, its field and whatever else is `above` the rows, and its footer.
+    pub(super) fn panel_rows_height(&self, above: f32) -> f32 {
+        const FIELD: f32 = 60.;
+        const FOOTER: f32 = 46.;
+        self.frame.map_or(420., |f| {
+            (from_screen(f.size.height) - PANEL_TOP - FIELD - above - FOOTER - PANEL_SIDE)
+                .clamp(120., 420.)
+        })
+    }
+}
+
 /// The search panel's and the command palette's card: the same size, place and look, so the
-/// two read as one kind of thing.
-pub(super) fn panel(t: &Theme) -> gpui::Div {
+/// two read as one kind of thing. `width` from `panel_width`.
+pub(super) fn panel(t: &Theme, width: f32) -> gpui::Div {
     div()
-        .w(dp(FINDER_WIDTH))
+        .w(dp(width))
         .flex()
         .flex_col()
         .overflow_hidden()
@@ -2710,8 +2767,42 @@ pub(super) fn panel_hint(t: &Theme, keys: &[&str], label: &str) -> gpui::Div {
         .child(meta(label.to_string(), t.text3))
 }
 
-/// A panel's footer: its key hints, then the app's icon and name at the right.
-pub(super) fn panel_footer(t: &Theme) -> gpui::Div {
+/// A panel's footer `width` wide: its key hints (keys, then what they do), as many as fit
+/// in their order, then the app's icon at the right.
+pub(super) fn panel_footer(
+    t: &Theme,
+    width: f32,
+    hints: &[(&[&str], &str)],
+    cx: &App,
+) -> gpui::Div {
+    // The footer's padding, the icon and the gap before it.
+    let mut room = width - 2. - 2. * 20. - 18. - 16.;
+    let mut shown = Vec::new();
+    for (keys, label) in hints {
+        let need = hint_width(keys, label, cx);
+        if need > room {
+            break;
+        }
+        room -= need + 16.;
+        shown.push(panel_hint(t, keys, label));
+    }
+    panel_footer_frame(t)
+        .children(shown)
+        .child(div().flex_1())
+        .child(panel_brand(t))
+}
+
+/// How wide `panel_hint` draws: its keys (each at least 18 pt, its label in 11 pt mono and
+/// 5 pt padding a side, in a 1 pt border), the gaps, and what they do in 12 pt.
+fn hint_width(keys: &[&str], label: &str, cx: &App) -> f32 {
+    let keys: f32 = keys
+        .iter()
+        .map(|k| (text_width(k, 11., crate::theme::MONO, cx) + 10.).max(18.) + 2. + 5.)
+        .sum();
+    keys + text_width(label, 12., crate::theme::SANS, cx)
+}
+
+fn panel_footer_frame(t: &Theme) -> gpui::Div {
     div()
         .flex()
         .items_center()

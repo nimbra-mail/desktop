@@ -455,7 +455,8 @@ pub(super) fn account_pill(
         .gap(dp(6.))
         .h(dp(26.))
         .pl(dp(4.))
-        .pr(dp(10.))
+        // Without a label, the face alone, as far from either side.
+        .pr(dp(if label.is_empty() { 4. } else { 10. }))
         .rounded_full()
         .border_1()
         .cursor_pointer()
@@ -465,13 +466,15 @@ pub(super) fn account_pill(
         })
         .press(t)
         .child(face)
-        .child(
-            div()
-                .text_size(dp(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if on { t.text } else { t.text2 })
-                .child(label),
-        )
+        .when(!label.is_empty(), |d| {
+            d.child(
+                div()
+                    .text_size(dp(12.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if on { t.text } else { t.text2 })
+                    .child(label),
+            )
+        })
 }
 
 impl Nimbra {

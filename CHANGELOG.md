@@ -27,6 +27,7 @@
 
 ### Fixed
 - **Settings points to the right place to block someone and switch the view.** Settings › Privacy & Security now says to block someone from Block in their message's ⋯ menu, where it moved, and Settings › Reading that ⇧V, not V, switches one message between its original formatting and the reader view.
+- **Search and the command palette fit a narrow window.** In a window narrower than the panel, both now fit inside it, their lists stop above its bottom edge, the key hints at the bottom show only as many as fit, and Trash and Spam shows its icon alone.
 - **Keep emails light in the dark theme, on Linux and Windows too.** Darken emails in dark theme, which leaves emails as their senders made them when it's off, was only shown on the Mac, so on Linux and Windows emails were always darkened. It's now in Settings › Appearance, under Theme, on every platform.
 - **The keyboard keeps working after you click in an email.** With the keyboard in an email you'd clicked, moving to the next conversation with the arrows or J and K worked once, then no key did anything until you clicked the sidebar. The keys now go back to the list as the next conversation opens.
 - **Long sender names stay inside an email's details.** In the details under a sender (From, To, Cc, Reply-To), a name too long for the card now ends in "…" instead of running past its edge; the address gives way first, and clicking still copies it.
