@@ -51,6 +51,29 @@ mod settling {
     }
 }
 
+/// Shapes glibc's heap so that freed memory can go back at all: `malloc_trim` returns only
+/// whole free pages, and the holes that short large blocks leave inside the heap stay.
+/// - Blocks of 512 KiB and up (an email's HTML, a decoded picture) get a mapping of their
+///   own, which goes back to the system when freed. glibc otherwise raises this threshold
+///   to 32 MiB after the first large free, and puts such blocks in the heap from then on.
+/// - Two heaps (arenas) for every thread, not up to eight per core, each keeping the holes
+///   of its own thread's blocks. One heap would make threads that allocate together wait on
+///   each other's lock.
+///
+/// Call it first in `main`, before other threads allocate.
+pub fn shape_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt only sets glibc's own parameters, under its own lock.
+    unsafe {
+        if libc::mallopt(libc::M_MMAP_THRESHOLD, 512 * 1024) == 0 {
+            eprintln!("nimbra: the heap's mmap threshold could not be set");
+        }
+        if libc::mallopt(libc::M_ARENA_MAX, 2) == 0 {
+            eprintln!("nimbra: the heap's arena count could not be set");
+        }
+    }
+}
+
 /// Starts the thread that hands freed memory back after activity (`settle`).
 pub fn install() {
     #[cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))]

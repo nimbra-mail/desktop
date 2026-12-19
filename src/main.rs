@@ -707,6 +707,7 @@ fn virtio_gpu() -> bool {
 }
 
 fn main() {
+    memory::shape_heap();
     // Started by an assistant as its MCP helper (an AppImage's one program): relay, and
     // nothing of the app.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
