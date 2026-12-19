@@ -351,7 +351,7 @@ impl Nimbra {
                     .child(icon("inbox", 24., t.text2)),
             )
             .child(div().h(dp(22.)).flex_none())
-            .child(serif(&self.inbox_name(), 44., t.text))
+            .child(title_text(&self.inbox_name(), 28., t.text))
             .child(div().h(dp(8.)).flex_none())
             .child(
                 div()
@@ -462,7 +462,7 @@ impl Nimbra {
                     ),
             )
             .child(
-                serif(&t!("list-bulk-selected", n = count), 44., t.text)
+                title_text(&t!("list-bulk-selected", n = count), 28., t.text)
                     .px(dp(EMPTY_SIDE))
                     .text_center(),
             )
@@ -2238,7 +2238,7 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(serif(&title, 56., t.text))
+            .child(title_text(&title, 34., t.text))
             .child(
                 div()
                     .text_size(dp(15.))
@@ -2306,18 +2306,23 @@ impl Nimbra {
         let ink = c(0xf5f3ef, 1.);
         let soft = c(0xffffff, 0.7);
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
-        // "Inbox zero." on one line: 120 pt, or smaller where the words are longer than the
+        // "Inbox zero." on one line: 72 pt, or smaller where the words are longer than the
         // pane is wide (as in some languages), within its sides.
         let headline = t!("list-inbox-zero");
         let headline_size = {
-            const MOST: f32 = 120.;
+            const MOST: f32 = 72.;
             let room = self.frame.map_or(0., |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
                 - 2. * EMPTY_SIDE;
-            let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
+            let wide = text_width_in(
+                &headline,
+                MOST,
+                crate::theme::SANS,
+                FontWeight::SEMIBOLD,
+                cx,
+            );
             if room > 0. && wide > room {
-                // A little under, for the italic word, which runs wider than it measures.
-                (MOST * room / wide * 0.94).floor().max(40.)
+                (MOST * room / wide).floor().max(28.)
             } else {
                 MOST
             }
@@ -2413,10 +2418,8 @@ impl Nimbra {
                     div()
                         .max_w(dp(620.))
                         .text_center()
-                        .font_family(crate::theme::serif())
-                        .when(crate::theme::serif_italic(), |d| d.italic())
-                        .text_size(dp(28.))
-                        .line_height(dp(34.))
+                        .text_size(dp(22.))
+                        .line_height(dp(30.))
                         .text_color(soft)
                         .child(line.to_string()),
                 )
@@ -2454,7 +2457,7 @@ impl Nimbra {
                         .child(settle(overline(today, c(0xffffff, 0.55)), arrival.date()))
                         .child(div().h(dp(18.)).flex_none())
                         .child(settle(
-                            serif(&headline, headline_size, ink)
+                            title_text(&headline, headline_size, ink)
                                 .px(dp(EMPTY_SIDE))
                                 .text_center(),
                             arrival.headline(),

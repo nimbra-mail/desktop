@@ -1341,14 +1341,14 @@ impl Nimbra {
                         -10.,
                     )])
                     .own_press()
-                    .child(serif(
+                    .child(title_text(
                         &match (self.label_sheet.edits(), folders) {
                             (true, true) => t!("labels-edit-folder"),
                             (true, false) => t!("labels-edit-label"),
                             (false, true) => t!("labels-new-folder"),
                             (false, false) => t!("labels-new-label"),
                         },
-                        28.,
+                        20.,
                         t.text,
                     ))
                     .child(

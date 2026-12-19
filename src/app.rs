@@ -3084,7 +3084,7 @@ impl Nimbra {
                         -10.,
                     )])
                     .own_press()
-                    .child(serif(&title, 28., t.text))
+                    .child(title_text(&title, 20., t.text))
                     .child(div().text_color(t.text2).child(body))
                     .children(picker)
                     .child(
@@ -3971,25 +3971,15 @@ fn subject_line(size: f32) -> f32 {
 /// The room at either side of a big centred title on an empty pane, when it wraps.
 pub(crate) const EMPTY_SIDE: f32 = 48.;
 
-fn serif(text: &str, size: f32, color: Hsla) -> Div {
-    // The tail of the title (after the last comma, or the last word) is set in italic,
-    // where the script has an italic.
-    let start = text
-        .rfind(", ")
-        .map(|i| i + 2)
-        .or(text.rfind(' ').map(|i| i + 1))
-        .filter(|_| crate::theme::serif_italic())
-        .unwrap_or(text.len());
-    let italic = HighlightStyle {
-        font_style: Some(FontStyle::Italic),
-        ..Default::default()
-    };
+/// A big title: a page's, a sheet's or an empty pane's, in Geist semibold at `size`.
+fn title_text(text: &str, size: f32, color: Hsla) -> Div {
     div()
-        .font_family(crate::theme::serif())
+        .font_family(crate::theme::SANS)
+        .font_weight(FontWeight::SEMIBOLD)
         .text_size(dp(size))
-        .line_height(dp((size * 1.14).round()))
+        .line_height(dp((size * 1.25).round()))
         .text_color(color)
-        .child(StyledText::new(text.to_string()).with_highlights([(start..text.len(), italic)]))
+        .child(text.to_string())
 }
 
 /// Shortens text to `max` characters with an ellipsis.
@@ -4305,7 +4295,7 @@ impl Nimbra {
             .text_center()
             .bg(t.surface)
             .children(icon)
-            .child(enter(1, serif(&title, 56., t.text).into_any_element()))
+            .child(enter(1, title_text(&title, 34., t.text).into_any_element()))
             .child(enter(
                 2,
                 div()

@@ -262,7 +262,7 @@ impl Render for ShortcutsSheet {
                     .flex()
                     .flex_col()
                     .gap(dp(6.))
-                    .child(serif(&t!("shortcuts-sheet-title"), 34., t.text))
+                    .child(title_text(&t!("shortcuts-sheet-title"), 22., t.text))
                     .child(
                         div()
                             .flex()

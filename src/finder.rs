@@ -2726,25 +2726,15 @@ pub(super) fn panel_footer(t: &Theme) -> gpui::Div {
         .rounded_b(dp(17.))
 }
 
-/// The app's icon beside its name, in the theme's appearance, at the right of a footer.
-pub(super) fn panel_brand(t: &Theme) -> gpui::Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(dp(6.))
-        .child(
-            gpui::img(if t.dark {
-                SMALL_ICON_DARK.clone()
-            } else {
-                SMALL_ICON.clone()
-            })
-            .flex_none()
-            .size(dp(18.))
-            // Centred on the wordmark's capitals, not its line box: the serif sits low in
-            // its line.
-            .mb(dp(1.5)),
-        )
-        .child(serif("Nimbra", 18., t.text2))
+/// The app's icon, in the theme's appearance, at the right of a footer.
+pub(super) fn panel_brand(t: &Theme) -> gpui::Img {
+    gpui::img(if t.dark {
+        SMALL_ICON_DARK.clone()
+    } else {
+        SMALL_ICON.clone()
+    })
+    .flex_none()
+    .size(dp(18.))
 }
 
 /// What a thread's related mail is found by (Outlook's Find Related).

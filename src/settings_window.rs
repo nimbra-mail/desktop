@@ -1695,9 +1695,9 @@ impl Render for SettingsWindow {
                                 )
                             })
                             .when(tab != Tab::About, |d| {
-                                d.child(serif(
+                                d.child(title_text(
                                     &subpage.map_or(tab.label(), |(_, title)| title),
-                                    34.,
+                                    22.,
                                     t.text,
                                 ))
                             })
@@ -8747,7 +8747,7 @@ impl SettingsWindow {
                             .size_full(),
                         ),
                 )
-                .child(serif("Nimbra", 44., t.text))
+                .child(crate::ui::wordmark(t.text))
                 .child(meta(
                     // The version, and what the last check for a new one found.
                     match &update_status {

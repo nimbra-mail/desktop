@@ -1184,7 +1184,7 @@ impl Nimbra {
                         .gap(dp(12.))
                         .pt(dp(10.))
                         .child(div().pb(dp(12.)).child(provider_fan(t)))
-                        .child(serif(&title, 32., t.text))
+                        .child(title_text(&title, 22., t.text))
                         .child(
                             div()
                                 .max_w(dp(330.))
@@ -1210,7 +1210,7 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(14.))
-                .child(serif(
+                .child(title_text(
                     &match () {
                         _ if asking_again => t!("app-status-sign-in-again"),
                         _ if sheet.gmail => "Gmail".into(),
@@ -1218,7 +1218,7 @@ impl Nimbra {
                         _ if sheet.jmap => "JMAP".into(),
                         _ => t!("accounts-another-address"),
                     },
-                    28.,
+                    20.,
                     t.text,
                 ))
                 // Signing in again to a JMAP account still says where a new token is made.

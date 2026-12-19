@@ -245,6 +245,17 @@ pub fn apply_zoom(window: &mut Window) {
 
 use crate::theme::{MONO, Theme, Tone, c, gradient};
 
+/// Nimbra's name as its logo: Instrument Serif's letters, outlined (so the font is not
+/// shipped for it), as the About page shows it.
+pub fn wordmark(color: Hsla) -> Svg {
+    svg()
+        .path("icons/wordmark.svg")
+        .w(dp(114.))
+        .h(dp(33.))
+        .flex_none()
+        .text_color(color)
+}
+
 pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
     svg()
         .path(SharedString::from(format!("icons/{name}.svg")))

@@ -6184,7 +6184,7 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(t.border)
                                 .shadow(vec![shadow(c(0x000000, 0.35), 18., 50., -8.)])
-                                .child(serif(&t!("compose-save-title"), 24., t.text))
+                                .child(title_text(&t!("compose-save-title"), 18., t.text))
                                 .child(meta(t!("compose-save-detail"), t.text2))
                                 .child(
                                     crate::ui::dialog_buttons(
