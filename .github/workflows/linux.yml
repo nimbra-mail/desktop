@@ -63,10 +63,6 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"ubuntu-24.04","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
-    env:
-      # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
-      # a quicker build from scratch. The release build is not affected.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     defaults:
       run:
         working-directory: desktop

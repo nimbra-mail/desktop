@@ -160,6 +160,11 @@ vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"
 
+# Line numbers for backtraces, without the rest of the debug info: a smaller target folder
+# and quicker links. The release build is not affected.
+[profile.dev]
+debug = "line-tables-only"
+
 # GPUI 0.3.0 with Nimbra's patch (patches/gpui.patch says what it changes and why): the
 # crates it changes come from third_party/gpui, which is not in the repo:
 # `scripts/gpui-patch.sh sync` makes it from the published crates and the patch (run-dev.sh,

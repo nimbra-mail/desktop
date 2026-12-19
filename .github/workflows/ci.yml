@@ -18,10 +18,6 @@ jobs:
   check:
     name: Format, lint and test
     runs-on: blacksmith-6vcpu-macos-26
-    env:
-      # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
-      # a quicker build from scratch.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     defaults:
       run:
         working-directory: desktop
