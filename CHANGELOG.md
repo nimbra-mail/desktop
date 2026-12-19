@@ -10,6 +10,7 @@
 ### Changed
 - **Windows stand out from each other on GNOME.** On GNOME, where Nimbra draws its own window frame, every window now has a soft shadow and a thin border, so Settings or a message window over the main window no longer blends into it. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the idea.
 - **One word for a conversation, in every language.** Nimbra now says "conversation" everywhere it said "thread", in keyboard shortcuts, the list, the reading toolbar and Actions, and each language uses one word for it throughout instead of two or three.
+- **Nimbra hands freed memory back on Linux.** Large blocks of memory are now returned to the system as soon as they're freed, and fewer memory pools are kept, so Nimbra holds on to less memory over a long session on Linux. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ### Fixed
 - **Settings backups keep every setting.** Export in Settings › General › Backup now also saves the message list's layout (reading pane, density, what sets messages apart, starred first, account colors, unread mail standing out, two-line previews), Inbox Zero, scroll bars, keeping Nimbra in the tray or menu bar, where attachments are saved, and your AI choices, and Import brings them back. AI keys stay in your keychain and are never in the file, and a computer you import on asks you again before mail goes to an AI provider. Settings for what assistants may do stay out on purpose.
