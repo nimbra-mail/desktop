@@ -1319,7 +1319,7 @@ impl Nimbra {
         let (outcome, reason) = match result {
             Ok(()) => (Outcome::Through, None),
             Err(error) if error.is::<Cancelled>() => (Outcome::Cancelled, None),
-            Err(error) if error.is::<mail::Offline>() && kept => (Outcome::Kept, None),
+            Err(error) if mail::retry_later(error) && kept => (Outcome::Kept, None),
             Err(error) if mail::is_gone(error) => (Outcome::Through, None),
             Err(error) => (Outcome::Failed, Some(error_text(error))),
         };

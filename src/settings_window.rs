@@ -5392,7 +5392,9 @@ impl SettingsWindow {
             ),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
-        if account.kind() == AccountKind::Microsoft {
+        if account.kind() == AccountKind::Microsoft
+            && account.oauth.as_deref() != Some(crate::microsoft::GRAPH_PROVIDER)
+        {
             out.push(self.shared_mailboxes(t, &account, cx));
         }
         out.push(self.smime_group(t, &account, cx));
@@ -9437,6 +9439,9 @@ fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
         return (Provider::Gmail, "Gmail".into());
     };
     let host = servers.imap.host.to_lowercase();
+    if account.oauth.as_deref() == Some(crate::microsoft::GRAPH_PROVIDER) {
+        return (Provider::Microsoft, "Microsoft · Graph".into());
+    }
     if account.oauth.as_deref() == Some("microsoft")
         || host.ends_with("outlook.com")
         || host.ends_with("office365.com")

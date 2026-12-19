@@ -123,16 +123,20 @@ impl Nimbra {
 
     /// Sign in again for a Microsoft account whose sign-in ended: Microsoft in the browser,
     /// pointed at its address, which is the only one accepted. Nothing is saved until it
-    /// comes back. `send`: it also asks to send through Microsoft (Mail.Send), for an
-    /// account whose organization turned SMTP off; never asked otherwise, as an
-    /// organization that allows only what its admin approved would refuse the sign-in.
+    /// comes back. Accounts without shared mailboxes sign in for Graph mail. For legacy
+    /// accounts with shared mailboxes, `send` also asks for Mail.Send when SMTP is off.
     fn sign_in_to_microsoft_again(&mut self, send: bool, cx: &mut Context<Self>) {
         let Some(mut config) = self.microsoft.clone() else {
             self.status = Status::Failed(no_microsoft());
             cx.notify();
             return;
         };
-        if send {
+        if self
+            .account_ref(&self.account_id)
+            .is_some_and(|a| a.shared_mailboxes.is_empty())
+        {
+            config = config.with_graph_mail();
+        } else if send {
             config = config.with_send();
         }
         let login = BrowserLogin::new(self);
@@ -150,6 +154,9 @@ impl Nimbra {
                             let (signed_in, tokens) = pending.finish(&config)?;
                             if let Some(expected) = &expected {
                                 crate::microsoft::check_same_account(expected, &signed_in.email)?;
+                            }
+                            if tokens.uses_graph() {
+                                nimbra_core::graph::check_mail_login(&tokens)?;
                             }
                             anyhow::Ok((signed_in, tokens))
                         })

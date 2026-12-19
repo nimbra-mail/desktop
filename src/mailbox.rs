@@ -3901,7 +3901,7 @@ impl Nimbra {
         error: Option<&anyhow::Error>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let offline = error.is_some_and(|error| error.is::<mail::Offline>());
+        let offline = error.is_some_and(mail::retry_later);
         let kept = offline && self.keep_for_later(&going.account, going.made.clone(), cx);
         if let Some(store) = &going.store {
             outbox::settled(store, going.made);
@@ -3976,7 +3976,7 @@ impl Nimbra {
         let Err(error) = result else {
             return;
         };
-        if kept && error.is::<mail::Offline>() {
+        if kept && mail::retry_later(&error) {
             return;
         }
         // Taken out of a list but no longer there at all (deleted elsewhere): it stays

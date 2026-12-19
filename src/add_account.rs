@@ -766,7 +766,7 @@ impl Nimbra {
     }
 
     /// Continue with Microsoft: signs in in the browser (to the address typed, if any),
-    /// checks that the mailbox lets Nimbra in over IMAP, and keeps the account. The sheet
+    /// checks that the mailbox lets Nimbra in, and keeps the account. The sheet
     /// stays open, saying what it waits for; closing it drops the sign-in.
     pub(super) fn continue_with_microsoft(&mut self, cx: &mut Context<Self>) {
         let Some(config) = self.microsoft.clone() else {
@@ -782,6 +782,16 @@ impl Nimbra {
         }
         let typed = sheet.email.read(cx).text().trim().to_string();
         let hint = mail::is_address(&typed).then_some(typed);
+        let config = if sheet
+            .for_account
+            .as_ref()
+            .and_then(|id| self.settings.accounts.iter().find(|a| &a.id == id))
+            .is_some_and(|a| !a.shared_mailboxes.is_empty())
+        {
+            config
+        } else {
+            config.with_graph_mail()
+        };
         let (pending, url) = match crate::microsoft::SignIn::start(&config, hint.as_deref()) {
             Ok(started) => started,
             Err(error) => {
@@ -805,14 +815,21 @@ impl Nimbra {
                     let tokens = Arc::new(tokens);
                     let servers = signed_in.servers();
                     let email = signed_in.email;
-                    crate::imap_mail::check_login(&servers, Credential::Microsoft(tokens.clone()))
-                        .map_err(|error| {
-                            if error.is::<mail::Offline>() {
-                                anyhow::anyhow!(t!("accounts-microsoft-unreachable").to_string())
-                            } else {
-                                error
-                            }
-                        })?;
+                    let checked = if tokens.uses_graph() {
+                        nimbra_core::graph::check_mail_login(&tokens)
+                    } else {
+                        crate::imap_mail::check_login(
+                            &servers,
+                            Credential::Microsoft(tokens.clone()),
+                        )
+                    };
+                    checked.map_err(|error| {
+                        if error.is::<mail::Offline>() {
+                            anyhow::anyhow!(t!("accounts-microsoft-unreachable").to_string())
+                        } else {
+                            error
+                        }
+                    })?;
                     anyhow::Ok((email, tokens, servers))
                 })
                 .await;
@@ -955,6 +972,12 @@ impl Nimbra {
         servers: Servers,
         cx: &mut Context<Self>,
     ) {
+        let protocol_changed = self
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .is_some_and(|entry| entry.oauth != oauth);
         match self.settings.accounts.iter_mut().find(|a| a.id == id) {
             Some(entry) => {
                 entry.email = email.clone();
@@ -986,7 +1009,8 @@ impl Nimbra {
         self.close_account_sheet(cx);
         // A connection to it from before (the old password or sign-in) goes.
         self.others.remove(&id);
-        if self.account_id != id
+        if protocol_changed
+            || self.account_id != id
             || self.connection.is_none()
             || matches!(self.status, Status::SignedOut | Status::SigningIn)
         {
@@ -3555,11 +3579,16 @@ fn save_credential(
             Ok((Credential::Password(password), None))
         }
         Credential::Microsoft(tokens) => {
+            let provider = if tokens.uses_graph() {
+                crate::microsoft::GRAPH_PROVIDER
+            } else {
+                crate::microsoft::PROVIDER
+            };
             let saved = tokens.saved_as(id).map_err(unsaved)?;
             crate::servers::forget_password(id);
             Ok((
                 Credential::Microsoft(Arc::new(saved)),
-                Some(crate::microsoft::PROVIDER.to_string()),
+                Some(provider.to_string()),
             ))
         }
     }

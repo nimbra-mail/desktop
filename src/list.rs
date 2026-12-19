@@ -1073,7 +1073,7 @@ impl Nimbra {
         let files = files_beside_subject(attached, line, text.char_w()).filter(|_| !clip);
         let subject_max = line - files.unwrap_or(0);
         let subject = m.shown_subject();
-        let subject = short(&subject, subject_max);
+        let subject = short(&mail::one_line(&subject), subject_max);
         // A search's words, lit in its rows; the preview starts where they are found.
         let found: &[String] = if search { &self.search_words } else { &[] };
         let sender = m.shown_sender(self.mailbox.base() == View::Drafts);
@@ -1089,7 +1089,7 @@ impl Nimbra {
             line.saturating_sub(subject.chars().count() + 2 + dash + files.unwrap_or(0))
         };
         let snippet = if snippet_max >= 8 {
-            short(&found_preview(m, found), snippet_max)
+            short(&mail::one_line(&found_preview(m, found)), snippet_max)
         } else {
             SharedString::default()
         };
@@ -1138,7 +1138,14 @@ impl Nimbra {
             })
             .child(lit(t, snippet, found));
         // On one line, between the sender's column and the time; else the lines under it.
-        let line_of = |height: f32| div().flex().items_center().h(dp(height)).gap(dp(6.));
+        let line_of = |height: f32| {
+            div()
+                .flex()
+                .items_center()
+                .h(dp(height))
+                .gap(dp(6.))
+                .overflow_hidden()
+        };
         let (beside, under) = if text.one_line {
             let words = line_of(text.first).flex_1().min_w(dp(0.));
             // A dash between the subject and the start of the email, which share a line.
@@ -1301,7 +1308,11 @@ impl Nimbra {
                                     .min_w(dp(0.))
                                     .whitespace_nowrap()
                                     .overflow_hidden()
-                                    .child(lit(t, short(&sender, sender_max), found));
+                                    .child(lit(
+                                        t,
+                                        short(&mail::one_line(&sender), sender_max),
+                                        found,
+                                    ));
                                 let count = m.thread.clone().map(|n| mono(n, t.text3));
                                 if text.one_line {
                                     d.child(

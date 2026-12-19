@@ -59,7 +59,9 @@ Mailboxes shared with you, such as a team's or a colleague's that you were given
 
 An IMAP account signed in with a password can switch to JMAP when its server offers it. Open the account in **Settings › Accounts** (its pencil) and select **Check for JMAP** in Sign-in: Nimbra asks the server only then, never on its own. If the server has JMAP, select **Switch to JMAP** to open the sign-in form; otherwise the row says so, and you can check again. Finish queued work, scheduled sends and snoozes first. Sign in to switch: the account keeps its place, aliases and signatures, the IMAP sign-in and the mail kept for it are removed from this device, and Nimbra downloads the mail again. If you use Assistants, grant access again for the switched account.
 
-Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (the **Microsoft** card in Add account). That needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`; the sign-in is kept in the keychain, and IMAP and SMTP use it (XOAUTH2).
+Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (the **Microsoft** card in Add account). New accounts use Microsoft Graph to read and send mail, with delegated `Mail.ReadWrite` and `Mail.Send` permissions. Existing Microsoft accounts without shared mailboxes switch to Graph when signed in again; accounts with shared mailboxes keep using IMAP and SMTP. The sign-in is kept in the keychain.
+
+A development build needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`. Release builds carry their own client ID. Graph accounts currently show messages individually, and shared mailboxes and the large-attachment upload flow are not supported.
 
 ## Apple Contacts
 
