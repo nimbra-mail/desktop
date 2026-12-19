@@ -134,14 +134,22 @@ impl Tools {
     }
 }
 
-/// The level a tool needs.
+/// The level a tool needs. A tool not named here (a new one, forgotten) needs the highest,
+/// so it is never offered above what an account allows.
 fn level_of(tool: &str) -> Level {
-    match tool {
+    named_level(tool).unwrap_or(Level::Send)
+}
+
+/// The level of each tool there is.
+fn named_level(tool: &str) -> Option<Level> {
+    Some(match tool {
+        "list_accounts" | "list_mailboxes" | "list_threads" | "search_threads" | "read_thread"
+        | "read_link" | "list_attachments" | "get_attachment" => Level::Read,
         "change_threads" | "change_messages" => Level::Triage,
         "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
         "send_draft" => Level::Send,
-        _ => Level::Read,
-    }
+        _ => return None,
+    })
 }
 
 /// Runs a blocking engine call off the async threads.
@@ -815,6 +823,26 @@ mod tests {
         assert_eq!(level_of("read_thread"), Level::Read);
         assert_eq!(level_of("create_draft"), Level::Drafts);
         assert_eq!(level_of("send_draft"), Level::Send);
+        // One not named is offered only where an account allows everything.
+        assert_eq!(level_of("a_tool_added_later"), Level::Send);
+    }
+
+    #[test]
+    fn every_tool_has_its_level_named() {
+        let tools = Tools::tool_router() + Tools::write_router();
+        let unnamed: Vec<String> = tools
+            .list_all()
+            .into_iter()
+            .map(|tool| tool.name.to_string())
+            .filter(|name| named_level(name).is_none())
+            .collect();
+        assert!(unnamed.is_empty(), "no level named for {unnamed:?}");
+        assert!(
+            tools
+                .list_all()
+                .iter()
+                .any(|tool| tool.name == "send_draft")
+        );
     }
 
     #[test]
