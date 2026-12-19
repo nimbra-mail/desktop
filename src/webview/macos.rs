@@ -593,6 +593,7 @@ mod click {
     /// # Safety
     /// Main thread only, with a live WKWebView built by wry.
     pub(super) unsafe fn watch(view: *mut Object) {
+        // SAFETY: main thread and a live WKWebView built by wry, as the caller promises.
         unsafe {
             let delegate: *mut Object = msg_send![view, navigationDelegate];
             if delegate.is_null() {
@@ -689,6 +690,7 @@ mod hover {
     /// # Safety
     /// Main thread only, with a live WKWebView built by wry.
     pub(super) unsafe fn watch(view: *mut Object, heard: Heard) {
+        // SAFETY: main thread and a live WKWebView built by wry, as the caller promises.
         unsafe {
             let delegate: *mut Object = msg_send![view, UIDelegate];
             if delegate.is_null() {
@@ -745,6 +747,7 @@ mod restyle {
     /// # Safety
     /// Main thread only, with the live WKUserContentController of a view that shows mail.
     pub(super) unsafe fn install(manager: *mut Object, on: bool) -> bool {
+        // SAFETY: main thread and a live WKUserContentController, as the caller promises.
         unsafe {
             // This also drops wry's message stub, which the mail view has no use for.
             let _: () = msg_send![manager, removeAllUserScripts];
@@ -851,6 +854,7 @@ mod clip {
     /// # Safety
     /// Main thread only, with a live WKWebView built by wry.
     unsafe fn take_scrolls(webview: *mut Object) {
+        // SAFETY: main thread and a live WKWebView built by wry, as the caller promises.
         unsafe {
             // What `class` answers is the class itself, also under key-value observing.
             let own: *const Class = msg_send![webview, class];
@@ -869,6 +873,7 @@ mod clip {
     /// # Safety
     /// Main thread only, with a live WKWebView inside the app's view.
     pub(super) unsafe fn wrap(webview: *mut Object) -> Option<*mut Object> {
+        // SAFETY: main thread and a live WKWebView inside the app's view, as the caller promises.
         unsafe {
             let parent: *mut Object = msg_send![webview, superview];
             if parent.is_null() {
@@ -916,6 +921,7 @@ mod clip {
         full: (f32, f32, f32, f32),
         seen: (f32, f32, f32, f32),
     ) {
+        // SAFETY: main thread, the container `wrap` made and its web view, as the caller promises.
         unsafe {
             let parent: *mut Object = msg_send![container, superview];
             if parent.is_null() {
@@ -954,6 +960,7 @@ mod clip {
     /// # Safety
     /// Main thread only, with the container `wrap` made.
     pub(super) unsafe fn show(container: *mut Object, shown: bool) {
+        // SAFETY: main thread and the container `wrap` made, as the caller promises.
         unsafe {
             let _: () = msg_send![container, setHidden: !shown];
         }
@@ -964,6 +971,7 @@ mod clip {
     /// # Safety
     /// Main thread only, with the container `wrap` made.
     pub(super) unsafe fn remove(container: *mut Object) {
+        // SAFETY: main thread and the container `wrap` made, as the caller promises.
         unsafe {
             let _: () = msg_send![container, removeFromSuperview];
         }
@@ -1049,6 +1057,8 @@ mod hole {
     /// Main thread only.
     pub(super) unsafe fn remove(container: *mut Object) {
         if let Some(shield) = SHIELDS.with(|s| s.borrow_mut().remove(&(container as usize))) {
+            // SAFETY: main thread; the shield is a subview the live container retains, and
+            // `Drop` takes it out before the container goes (`clip::remove`).
             unsafe {
                 let _: () = msg_send![shield as *mut Object, removeFromSuperview];
             }
@@ -1060,6 +1070,7 @@ mod hole {
     /// # Safety
     /// Main thread only, with the live container `clip::wrap` made.
     pub(super) unsafe fn set(container: *mut Object, hole: Option<(f64, f64, f64, f64)>) {
+        // SAFETY: main thread and the live container `clip::wrap` made, as the caller promises.
         unsafe {
             let key = container as usize;
             let _: () = msg_send![container, setWantsLayer: true];
@@ -1191,6 +1202,7 @@ unsafe fn tiff_of(image: *mut objc::runtime::Object) -> Option<Vec<u8>> {
     if image.is_null() {
         return None;
     }
+    // SAFETY: main thread and an NSImage (nil is returned above), as the caller promises.
     unsafe {
         let data: *mut Object = msg_send![image, TIFFRepresentation];
         if data.is_null() {

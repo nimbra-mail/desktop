@@ -417,6 +417,8 @@ mod platform {
             {
                 let mut mask = ONLINE_BIT;
                 for kind in 0..=4 {
+                    // SAFETY: as above, a live path; `kind` is one of nw_interface_type_t's
+                    // values (0 to 4).
                     if unsafe { nw_path_uses_interface_type(path, kind) } {
                         mask |= 1 << kind;
                     }

@@ -337,8 +337,8 @@ pub fn show_while_active() {
         if handler.is_null() {
             return;
         }
-        // SAFETY: the framework passes a live completion block taking the options.
         let handler = handler as *mut block2::Block<dyn Fn(usize)>;
+        // SAFETY: the framework passes a live completion block taking the options.
         unsafe { (*handler).call((PRESENT,)) };
     }
 
