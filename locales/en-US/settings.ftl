@@ -268,6 +268,8 @@ settings-mark-read-after =
        *[other] After { $n } seconds
     }
 settings-mark-read-manually = Manually
+settings-space-next-unread = Space opens the next unread
+settings-space-next-unread-detail = At the end of a message, Space moves on to the next unread conversation.
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images

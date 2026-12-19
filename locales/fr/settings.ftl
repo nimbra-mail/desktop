@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Après { $n } secondes
     }
 settings-mark-read-manually = Manuellement
+settings-space-next-unread = Espace ouvre le prochain non lu
+settings-space-next-unread-detail = À la fin d'un message, Espace passe à la prochaine conversation non lue.
 settings-original = Afficher la mise en forme d’origine
 settings-original-detail = Appuyez sur ⇧V pour changer un seul message.
 settings-images = Charger les images distantes

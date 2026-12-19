@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Efter { $n } sekunder
     }
 settings-mark-read-manually = Manuelt
+settings-space-next-unread = Mellemrum åbner den næste ulæste
+settings-space-next-unread-detail = I slutningen af en besked går mellemrum videre til den næste ulæste samtale.
 settings-original = Vis original formatering
 settings-original-detail = Tryk på ⇧V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder

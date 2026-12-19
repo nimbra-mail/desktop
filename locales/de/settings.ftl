@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Nach { $n } Sekunden
     }
 settings-mark-read-manually = Manuell
+settings-space-next-unread = Leertaste öffnet die nächste ungelesene
+settings-space-next-unread-detail = Am Ende einer Nachricht springt die Leertaste zur nächsten ungelesenen Unterhaltung.
 settings-original = Originalformatierung zeigen
 settings-original-detail = Drücke ⇧V, um eine Nachricht umzuschalten.
 settings-images = Externe Bilder laden

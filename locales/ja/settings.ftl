@@ -265,6 +265,8 @@ settings-mark-read-after =
        *[other] { $n }秒後
     }
 settings-mark-read-manually = 手動
+settings-space-next-unread = スペースキーで次の未読を開く
+settings-space-next-unread-detail = メッセージの最後でスペースキーを押すと、次の未読の会話に移動します。
 settings-original = オリジナルのフォーマットで表示
 settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む

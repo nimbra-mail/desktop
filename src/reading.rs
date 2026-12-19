@@ -1808,7 +1808,9 @@ impl Nimbra {
         }
     }
 
-    /// Space and Shift-Space: the conversation a page further or back.
+    /// Space and Shift-Space: the conversation a page further or back. With Space opens the
+    /// next unread on (`Settings::space_next_unread`), Space at the bottom opens the next
+    /// unread conversation instead.
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
             return;
@@ -1817,6 +1819,12 @@ impl Nimbra {
         let page = f32::from(handle.bounds().size.height) * 0.9;
         let max = f32::from(handle.max_offset().y);
         let offset = handle.offset();
+        // Already at the bottom before this press (so the press that reaches it never
+        // also jumps), with the setting on: on to the next unread conversation.
+        if down && self.settings.space_next_unread && at_the_bottom(f32::from(offset.y), max) {
+            self.open_next_unread(cx);
+            return;
+        }
         let y = (f32::from(offset.y) + if down { -page } else { page }).clamp(-max, 0.);
         handle.set_offset(gpui::point(offset.x, px(y)));
         self.notify_reader(cx);
@@ -7098,5 +7106,32 @@ mod window_tests {
         assert!(files_in(&dir).is_empty());
         let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
         assert!(notice.is_some(), "it says the download failed");
+    }
+}
+
+/// Whether the reader, scrolled to `offset` (zero at the top, down to `-max`), shows the
+/// end of the conversation. A conversation that fits the pane (`max` zero) is at its end.
+fn at_the_bottom(offset: f32, max: f32) -> bool {
+    offset <= -max + 1.
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::at_the_bottom;
+
+    #[test]
+    fn the_press_that_reaches_the_bottom_is_not_at_it_before() {
+        let (max, page): (f32, f32) = (1000., 900.);
+        // Space from the top: not at the bottom, so it pages, and lands at the bottom.
+        assert!(!at_the_bottom(0., max));
+        let landed = (0_f32 - page).clamp(-max, 0.);
+        assert!(!at_the_bottom(landed, max));
+        let landed = (landed - page).clamp(-max, 0.);
+        assert!(at_the_bottom(landed, max), "the press after that moves on");
+    }
+
+    #[test]
+    fn a_short_conversation_is_at_its_bottom() {
+        assert!(at_the_bottom(0., 0.));
     }
 }

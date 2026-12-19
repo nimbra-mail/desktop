@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Após { $n } segundos
     }
 settings-mark-read-manually = Manualmente
+settings-space-next-unread = Espaço abre a próxima não lida
+settings-space-next-unread-detail = No fim de uma mensagem, a barra de espaço passa para a próxima conversa não lida.
 settings-original = Mostrar formatação original
 settings-original-detail = Prima ⇧V para alternar numa mensagem.
 settings-images = Carregar imagens remotas

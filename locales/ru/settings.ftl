@@ -268,6 +268,8 @@ settings-mark-read-after =
        *[other] Через { $n } секунды
     }
 settings-mark-read-manually = Вручную
+settings-space-next-unread = Пробел открывает следующее непрочитанное
+settings-space-next-unread-detail = В конце письма пробел переходит к следующей непрочитанной переписке.
 settings-original = Показывать исходное форматирование
 settings-original-detail = Нажмите ⇧V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения

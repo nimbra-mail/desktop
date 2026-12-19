@@ -265,6 +265,8 @@ settings-mark-read-after =
        *[other] { $n }초 후
     }
 settings-mark-read-manually = 수동으로
+settings-space-next-unread = 스페이스바로 다음 읽지 않은 항목 열기
+settings-space-next-unread-detail = 메시지 끝에서 스페이스바를 누르면 다음 읽지 않은 대화로 이동합니다.
 settings-original = 원본 서식 보기
 settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기

@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Tras { $n } segundos
     }
 settings-mark-read-manually = Manualmente
+settings-space-next-unread = La barra espaciadora abre el siguiente sin leer
+settings-space-next-unread-detail = Al final de un mensaje, la barra espaciadora pasa a la siguiente conversación sin leer.
 settings-original = Mostrar el formato original
 settings-original-detail = Pulsa ⇧V para cambiar un solo mensaje.
 settings-images = Cargar imágenes remotas

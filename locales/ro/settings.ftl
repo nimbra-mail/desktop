@@ -267,6 +267,8 @@ settings-mark-read-after =
        *[other] După { $n } de secunde
     }
 settings-mark-read-manually = Manual
+settings-space-next-unread = Spațiul deschide următorul necitit
+settings-space-next-unread-detail = La sfârșitul unui mesaj, tasta spațiu trece la următoarea conversație necitită.
 settings-original = Afișează formatarea originală
 settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe

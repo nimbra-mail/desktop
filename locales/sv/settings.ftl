@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Efter { $n } sekunder
     }
 settings-mark-read-manually = Manuellt
+settings-space-next-unread = Mellanslag öppnar nästa olästa
+settings-space-next-unread-detail = I slutet av ett meddelande går mellanslag vidare till nästa olästa konversation.
 settings-original = Visa originalformat
 settings-original-detail = Tryck på ⇧V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder

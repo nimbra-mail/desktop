@@ -268,6 +268,8 @@ settings-mark-read-after =
        *[other] Po { $n } sekundy
     }
 settings-mark-read-manually = Ręcznie
+settings-space-next-unread = Spacja otwiera następną nieprzeczytaną
+settings-space-next-unread-detail = Na końcu wiadomości spacja przechodzi do następnej nieprzeczytanej konwersacji.
 settings-original = Pokazuj oryginalne formatowanie
 settings-original-detail = Naciśnij ⇧V, aby przełączyć jedną wiadomość.
 settings-images = Wczytuj zdalne obrazy

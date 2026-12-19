@@ -2832,3 +2832,78 @@ fn a_thread_made_up_for_a_new_draft_keeps_its_text_for_trash() {
         assert!(trash[0].html.is_some() && trash[0].loaded);
     });
 }
+
+/// Opens the first thread, with the switch `on` and exactly the rows in `unread` unread.
+fn space_setup(
+    cx: &mut gpui::VisualTestContext,
+    nimbra: &Entity<Nimbra>,
+    on: bool,
+    unread: &[usize],
+) -> Vec<usize> {
+    cx.simulate_keystrokes("j");
+    nimbra.update(cx, |n, cx| {
+        n.settings.space_next_unread = on;
+        let rows = n.visible();
+        let open = n.selected;
+        for &row in &rows {
+            n.mails[row].unread =
+                row != open && unread.contains(&rows.iter().position(|r| *r == row).unwrap());
+        }
+        cx.notify();
+        rows
+    })
+}
+
+#[test]
+fn space_at_the_bottom_opens_the_next_unread() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The reader has nothing to scroll in a test, so it is at its bottom.
+    let rows = space_setup(cx, &nimbra, true, &[3]);
+    let first = nimbra.read_with(cx, |n, _| n.selected);
+    assert_eq!(first, rows[0]);
+    cx.simulate_keystrokes("space");
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.selected),
+        rows[3],
+        "skips read ones"
+    );
+}
+
+#[test]
+fn space_with_the_switch_off_opens_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_setup(cx, &nimbra, false, &[1]);
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[0]);
+}
+
+#[test]
+fn space_with_no_unread_below_stays_and_does_not_wrap() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The only unread one is above the open one.
+    let rows = space_setup(cx, &nimbra, true, &[]);
+    nimbra.update(cx, |n, cx| {
+        n.open(rows[2]);
+        n.mails[rows[0]].unread = true;
+        cx.notify();
+    });
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[2]);
+}
+
+#[test]
+fn space_with_several_picked_opens_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_setup(cx, &nimbra, true, &[2]);
+    nimbra.update(cx, |n, cx| {
+        n.picked.insert(rows[0]);
+        n.picked.insert(rows[1]);
+        cx.notify();
+    });
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[0]);
+}

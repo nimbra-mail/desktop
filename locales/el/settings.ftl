@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Μετά από { $n } δευτερόλεπτα
     }
 settings-mark-read-manually = Χειροκίνητα
+settings-space-next-unread = Το διάστημα ανοίγει το επόμενο μη αναγνωσμένο
+settings-space-next-unread-detail = Στο τέλος ενός μηνύματος, το πλήκτρο διαστήματος μεταβαίνει στην επόμενη μη αναγνωσμένη συνομιλία.
 settings-original = Εμφάνιση αρχικής μορφοποίησης
 settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
