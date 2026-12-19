@@ -36,7 +36,7 @@ fn section(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) -
 fn press(
     settings: WindowHandle<SettingsWindow>,
     cx: &mut VisualTestContext,
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     key: &'static str,
 ) {
     settings
@@ -689,4 +689,27 @@ fn files_for_assistants_are_none_a_folder_picked_or_any() {
     cx.run_until_parked();
     press(settings, cx, "mcp-files", "left");
     assert_eq!(access_now().files, Files::Off);
+}
+
+#[test]
+fn an_assistant_answered_for_is_forgotten_from_the_keyboard() {
+    let mut access = crate::mcp::access::Access::default();
+    access.clients.push(crate::mcp::access::Client {
+        name: "Claude".into(),
+        allowed: true,
+        answered_ms: 1,
+        seen_ms: 0,
+    });
+    let _on = AssistantsOn::with(access);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    // Its Forget, with Space: asked again the next time it connects.
+    press(settings, cx, ("mcp-forget", 0usize), "space");
+    assert!(
+        access_now().clients.is_empty(),
+        "{:?}",
+        access_now().clients
+    );
 }
