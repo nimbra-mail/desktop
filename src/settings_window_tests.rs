@@ -162,9 +162,10 @@ fn a_backup_exported_and_imported_brings_the_settings_back() {
             .to_string()
         )
     );
-    // A setting changed since.
+    // Settings changed since, the tray's among them (#890).
     press(settings, cx, "every", "right");
     assert_eq!(every(cx), 60);
+    crate::tray::set_kept_in_tray(false);
     // Import…, the file picked in the Open dialog, and Return in "Replace your settings?".
     press(settings, cx, "backup-import", "space");
     let picked = file.clone();
@@ -176,6 +177,7 @@ fn a_backup_exported_and_imported_brings_the_settings_back() {
     assert!(asked, "the import asks first");
     keys(settings, cx, "enter");
     assert_eq!((every(cx), saved().check_every), (30, 30));
+    assert!(crate::tray::kept_in_tray(), "the tray's setting comes back");
     assert!(
         backup_note(settings, cx).is_some(),
         "it says what was imported"
