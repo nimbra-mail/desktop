@@ -28,6 +28,10 @@ impl Wanted {
     }
 }
 
+/// How long after a draft went away its account's Drafts count is asked for again: Gmail's
+/// count catches up within seconds; the second ask is for one slower than that.
+const DRAFTS_SETTLE: [Duration; 2] = [Duration::from_secs(6), Duration::from_secs(30)];
+
 /// Gmail's inbox tabs (Split Inbox), each of which takes a thread by its labels.
 const SPLIT_TABS: [View; 4] = [View::Primary, View::Updates, View::Promotions, View::Social];
 
@@ -2818,6 +2822,57 @@ impl Nimbra {
         self.count_listed();
     }
 
+    /// Asks `account`'s Drafts count again a little after one of its drafts went away
+    /// (sent, discarded or deleted): Gmail's own count is a few seconds behind, so the one
+    /// asked for as the change came in can still have the draft, and nothing else asks
+    /// again until the account changes or its counts are due (`listing::COUNT_EVERY`).
+    /// Asked twice, for a server slower than the first wait.
+    pub(super) fn recount_drafts_soon(&mut self, account: &str, cx: &mut Context<Self>) {
+        let Some(client) = self.client_for(Some(account)) else {
+            return;
+        };
+        if self.is_demo() {
+            return;
+        }
+        let account = account.to_string();
+        cx.spawn(async move |this, cx| {
+            for wait in DRAFTS_SETTLE {
+                cx.background_executor().timer(wait).await;
+                let Ok(stamp) = this.update(cx, |this, _| this.tally.stamp()) else {
+                    return;
+                };
+                let client = client.clone();
+                let counts = cx
+                    .background_executor()
+                    .spawn(async move { client.counts(&["DRAFT".to_string()]) })
+                    .await;
+                let taken = this.update(cx, |this, cx| {
+                    // Gone, or not over a change made here since it was asked.
+                    let known =
+                        account == this.account_id || this.account_counts.contains_key(&account);
+                    if counts.is_empty() || !known || !this.tally.fresh(&account, stamp) {
+                        return;
+                    }
+                    crate::tally::keep(
+                        &this.account_id,
+                        &account,
+                        counts,
+                        &mut this.counts,
+                        &mut this.account_counts,
+                    );
+                    // A mailbox on screen listed whole says better than the server.
+                    this.count_listed();
+                    this.keep_tally(&account);
+                    cx.notify();
+                });
+                if taken.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
     /// Counts the shown account's labels `ids` for the sidebar in the background, once its
     /// list is on screen (`kept::Refreshed::count_after`): what this connection has not
     /// counted yet, or not for `listing::COUNT_EVERY`. On IMAP each folder is asked on its
@@ -3398,6 +3453,7 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 this.tally.touch(&account);
+                this.recount_drafts_soon(&account, cx);
                 if let Err(error) = result
                     && !mail::is_gone(&error)
                     && !error.is::<mail::DraftGone>()

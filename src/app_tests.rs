@@ -2584,6 +2584,27 @@ fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
 }
 
 #[test]
+fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    fake.add_message("t1", &draft, &["SENT"], 2_000);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake).len(), 1);
+    // Gmail's count, asked for as the reply went, is a few seconds behind: it still has
+    // the draft, and nothing else on the account changes to ask again.
+    nimbra.update(cx, |n, _| {
+        n.counts.insert("DRAFT".into(), (0, 1));
+    });
+    wait(cx, Duration::from_secs(7));
+    let drafts = nimbra.read_with(cx, |n, _| n.counts.get("DRAFT").copied());
+    assert_eq!(drafts, Some((0, 0)), "asked again once Gmail caught up");
+}
+
+#[test]
 fn another_conversation_opens_at_its_top_not_where_the_last_was_scrolled() {
     // Two conversations of many messages each, both taller than the reader.
     let now = chrono::Utc::now().timestamp_millis();

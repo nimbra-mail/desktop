@@ -492,10 +492,12 @@ impl Nimbra {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
                 let mut answered = None;
                 let mut conversation = None;
+                let mut had_draft = false;
                 if let Some(at) = parked {
                     let (_, composer) = self.parked.remove(at);
                     answered = composer.answers.clone();
                     conversation = composer.draft_thread();
+                    had_draft = composer.draft_id.is_some();
                     // Sent from a draft: it is out of Drafts, as is its count.
                     if composer.draft_id.is_some()
                         && let Some(id) = composer.listed_as.clone()
@@ -508,8 +510,12 @@ impl Nimbra {
                         }
                     }
                 }
-                // A count asked for while it was on its way may still have its draft.
+                // A count asked for while it was on its way may still have its draft, and
+                // one asked for as it went can too: asked again once the server caught up.
                 self.tally.touch(&job.account);
+                if had_draft {
+                    self.recount_drafts_soon(&job.account, cx);
+                }
                 if let Some(thread) = conversation {
                     self.reload_sent_in(&job.account, &thread, cx);
                 }

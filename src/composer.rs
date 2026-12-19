@@ -3506,6 +3506,7 @@ impl Nimbra {
                             // A count asked for while it was on its way may still have it.
                             let whose = account.clone().unwrap_or_else(|| this.account_id.clone());
                             this.tally.touch(&whose);
+                            this.recount_drafts_soon(&whose, cx);
                             // Already gone from the server: deleted all the same.
                             let result = match result {
                                 Err(error) if mail::is_gone(&error) => Ok(()),

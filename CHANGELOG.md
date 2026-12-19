@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Drafts no longer shows a draft that isn't there.** After sending a reply or discarding a draft, Drafts in the sidebar could keep showing 1 until you opened it, because Gmail's own count of drafts takes a few seconds to catch up. Nimbra now checks that count again shortly after a draft goes away.
+
 ## [0.1.74] - 2026-12-19
 
 ### Changed
