@@ -161,9 +161,16 @@ fn xdg(variable: &str, fallback: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// A file in a folder of these tests' own: not in `data()`, which the app's tests empty
+    /// between them (`app_tests`), maybe while one of these is between its write and its
+    /// read.
+    fn own_file(name: &str) -> std::path::PathBuf {
+        super::sandbox().join("folders-tests").join(name)
+    }
+
     #[test]
     fn a_file_is_written_whole_in_its_new_folder_and_written_over_again() {
-        let path = super::data_file("written-whole/one.json").expect("the tests' data folder");
+        let path = own_file("written-whole/one.json");
         super::write_whole(&path, b"first").expect("written");
         super::write_whole(&path, b"second").expect("written over");
         assert_eq!(std::fs::read(&path).expect("read back"), b"second");
@@ -175,7 +182,7 @@ mod tests {
 
     #[test]
     fn a_save_that_runs_late_still_writes_the_last_change() {
-        let path = super::data_file("latest/one.json").expect("the tests' data folder");
+        let path = own_file("latest/one.json");
         let latest = super::Latest::new();
         let encode = |v: &&str| Ok(v.as_bytes().to_vec());
         latest.set("first");
@@ -191,7 +198,7 @@ mod tests {
     fn a_save_held_up_with_an_older_change_does_not_write_over_a_newer_one() {
         use std::sync::mpsc::channel;
         static LATEST: super::Latest<&str> = super::Latest::new();
-        let path = super::data_file("latest/two.json").expect("the tests' data folder");
+        let path = own_file("latest/two.json");
         LATEST.set("first");
         let (reading, read) = channel();
         let (release, released) = channel::<()>();
