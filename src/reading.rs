@@ -19,6 +19,15 @@ pub(super) fn long_date(timestamp_ms: i64) -> String {
     crate::when::millis(timestamp_ms, crate::when::LONG)
 }
 
+/// "Fri, Nov 21, 2026 at 9:41:07 PM": a message's exact date, to the second, for its
+/// details, where two emails from the same minute can be told apart. Empty when unknown.
+pub(super) fn exact_date(timestamp_ms: i64) -> String {
+    if timestamp_ms <= 0 {
+        return String::new();
+    }
+    crate::when::millis(timestamp_ms, crate::when::LONG_SECONDS)
+}
+
 fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
     crate::folders::downloads().ok_or_else(|| anyhow::anyhow!("no home folder"))
 }
@@ -4088,7 +4097,7 @@ impl Nimbra {
         if let Some(p) = &header.reply_to {
             all.push(t!("reading-copied-reply-to", value = person(p)).to_string());
         }
-        let date = (header.date_ms > 0).then(|| long_date(header.date_ms));
+        let date = (header.date_ms > 0).then(|| exact_date(header.date_ms));
         if let Some(date) = &date {
             all.push(t!("reading-copied-date", value = date).to_string());
         }

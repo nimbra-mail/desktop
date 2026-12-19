@@ -26,3 +26,4 @@ date-format-weekday-day-time = %a %-d.%-m. klo %H.%M
 date-format-full-day = %A %-d.%-m.
 date-format-month-year = %B %Y
 date-format-long = %a %-d.%-m.%Y klo %H.%M
+date-format-long-seconds = %a %-d.%-m.%Y klo %H.%M.%S

@@ -81,6 +81,11 @@ pub const LONG: Pattern = Pattern {
     template: "EEEMMMdyjmm",
     fallback: "date-format-long",
 };
+/// "Fri, Nov 21, 2026 at 9:41:07 PM": a message's exact date, in its details.
+pub const LONG_SECONDS: Pattern = Pattern {
+    template: "EEEMMMdyjmmss",
+    fallback: "date-format-long-seconds",
+};
 
 /// A moment, in the Mac's time zone.
 pub fn local(when: DateTime<Local>, pattern: Pattern) -> String {
@@ -483,10 +488,21 @@ mod tests {
             FULL_DAY,
             MONTH_YEAR,
             LONG,
+            LONG_SECONDS,
         ] {
             assert!(!local(when, pattern).trim().is_empty());
         }
         assert_eq!(millis(i64::MAX, TIME), "");
+    }
+
+    #[test]
+    fn only_the_exact_date_shows_seconds() {
+        let at = Local.with_ymd_and_hms(2026, 12, 5, 21, 41, 37).unwrap();
+        let exact = local(at, LONG_SECONDS);
+        assert!(exact.contains("37"), "{exact}");
+        assert!(exact.contains("2026"), "{exact}");
+        assert!(!local(at, LONG).contains("37"));
+        assert!(!local(at, TIME).contains("37"));
     }
 
     #[test]
