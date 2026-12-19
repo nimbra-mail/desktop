@@ -597,3 +597,96 @@ fn a_shared_mailbox_removed_is_saved_without_it() {
     let left = vec!["billing@work.example".to_string()];
     assert_eq!(shared(&nimbra, cx), (left.clone(), left));
 }
+
+/// Assistants turned on, what they may do kept in memory (`mcp::access` in tests), for
+/// one test at a time: the MCP tests share both. Turned off again however the test ends.
+struct AssistantsOn(#[allow(dead_code)] tokio::sync::MutexGuard<'static, ()>);
+
+impl AssistantsOn {
+    fn with(access: crate::mcp::access::Access) -> Self {
+        let serial = futures::executor::block_on(crate::mcp::tests_serial());
+        crate::mcp::access::set_loaded(access);
+        crate::mcp::access::TEST_ON.store(true, std::sync::atomic::Ordering::SeqCst);
+        AssistantsOn(serial)
+    }
+}
+
+impl Drop for AssistantsOn {
+    fn drop(&mut self) {
+        crate::mcp::access::TEST_ON.store(false, std::sync::atomic::Ordering::SeqCst);
+        crate::mcp::access::set_loaded(Default::default());
+    }
+}
+
+/// What assistants may do, as the MCP server reads it.
+fn access_now() -> crate::mcp::access::Access {
+    crate::mcp::access::loaded().expect("the record, set by the test")
+}
+
+#[test]
+fn an_accounts_level_for_assistants_is_what_they_are_allowed() {
+    use crate::mcp::access::Level;
+    let _on = AssistantsOn::with(Default::default());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let id = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    assert_eq!(section(settings, cx), Tab::Assistants.label());
+    assert_eq!(access_now().level(&id), Level::Off);
+    // The account's level: from Off to Read, then Triage.
+    press(settings, cx, "mcp-level-0", "right");
+    assert_eq!(access_now().level(&id), Level::Read);
+    press(settings, cx, "mcp-level-0", "right");
+    assert_eq!(access_now().level(&id), Level::Triage);
+    // Back to Off: the account is gone from the record, not kept at Off.
+    press(settings, cx, "mcp-level-0", "left");
+    press(settings, cx, "mcp-level-0", "left");
+    assert!(
+        !access_now().levels.contains_key(&id),
+        "{:?}",
+        access_now().levels
+    );
+}
+
+#[test]
+fn files_for_assistants_are_none_a_folder_picked_or_any() {
+    use crate::mcp::local::Files;
+    let _on = AssistantsOn::with(Default::default());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    assert_eq!(access_now().files, Files::Off);
+    let folder = crate::folders::data().expect("the tests' folder");
+    let file = folder.join("not-a-folder.txt");
+    std::fs::write(&file, "x").expect("a file in the tests' folder");
+    // A folder: the picker cancelled keeps none, a file picked is no folder.
+    press(settings, cx, "mcp-files", "right");
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Off);
+    press(settings, cx, "mcp-files", "right");
+    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Off);
+    // The folder picked is the one assistants may attach from.
+    press(settings, cx, "mcp-files", "right");
+    let picked = folder.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Folder(folder.clone()));
+    // Any file; back to a folder, the picker cancelled keeps any file; then none.
+    press(settings, cx, "mcp-files", "right");
+    assert_eq!(access_now().files, Files::Any);
+    press(settings, cx, "mcp-files", "left");
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Any);
+    press(settings, cx, "mcp-files", "left");
+    let picked = folder.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+    cx.run_until_parked();
+    press(settings, cx, "mcp-files", "left");
+    assert_eq!(access_now().files, Files::Off);
+}
