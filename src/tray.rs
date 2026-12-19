@@ -138,7 +138,8 @@ pub fn available() -> bool {
 }
 
 fn show_icon() {
-    if SHOWN.with(Cell::get) {
+    // Tests run off the main thread, where AppKit throws on a status item and aborts the run.
+    if cfg!(test) || SHOWN.with(Cell::get) {
         return;
     }
     let shown = platform::install(platform::Labels {
