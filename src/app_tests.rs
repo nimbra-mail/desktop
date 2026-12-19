@@ -2605,6 +2605,47 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
 }
 
 #[test]
+fn a_sidebar_drag_that_ends_unheard_lets_its_rows_back_into_their_places() {
+    use gpui::{Modifiers, MouseButton, point};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, cx) = open(&mut app);
+    cx.run_until_parked();
+    // A row of the sidebar picked up and dragged down past others, so they slide.
+    let none = Modifiers::none();
+    let x = px(90.);
+    let mut y = px(120.);
+    loop {
+        assert!(y < px(700.), "a row to drag");
+        cx.simulate_mouse_down(point(x, y), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(x, y + px(6.)), MouseButton::Left, none);
+        if cx.update(|_, cx| cx.has_active_drag()) {
+            break;
+        }
+        cx.simulate_mouse_up(point(x, y), MouseButton::Left, none);
+        y += px(10.);
+    }
+    for step in 1..=6 {
+        cx.simulate_mouse_move(point(x, y + px(15. * step as f32)), MouseButton::Left, none);
+        frames(cx, 1);
+    }
+    assert!(
+        !crate::glide::live_lists().is_empty(),
+        "its rows slide aside"
+    );
+    // The drag ends where this window never hears the button come up (on Wayland, over a
+    // pop-up of the app's under the pointer).
+    cx.update(|window, cx| {
+        cx.stop_active_drag(window);
+    });
+    frames(cx, 4);
+    assert_eq!(
+        crate::glide::live_lists(),
+        Vec::<&str>::new(),
+        "no list goes on sliding its rows over their new order"
+    );
+}
+
+#[test]
 fn another_conversation_opens_at_its_top_not_where_the_last_was_scrolled() {
     // Two conversations of many messages each, both taller than the reader.
     let now = chrono::Utc::now().timestamp_millis();

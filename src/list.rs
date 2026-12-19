@@ -1820,7 +1820,7 @@ impl Nimbra {
             - lead;
         // The window bounds the list's height, so this holds even before the first layout
         // or right after a resize, when the list's own bounds are a frame old.
-        let tallest = from_screen(window.viewport_size().height);
+        let tallest = from_screen(crate::csd::content_size(window).height);
         let (range, above, below) =
             window_of(slots, scroll - OVERDRAW, scroll + tallest + OVERDRAW, row_h);
         let lines = self.look.separation == Separation::Lines;

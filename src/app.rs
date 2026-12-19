@@ -4440,7 +4440,7 @@ impl Render for Nimbra {
             ))
             .children(crate::frames::marker());
         crate::frames::built();
-        root
+        crate::csd::window(window, &self.theme(), root)
     }
 }
 
@@ -4461,7 +4461,7 @@ impl Nimbra {
         // another screen.
         if self._placement.is_none() {
             self._placement = Some(cx.observe_window_bounds(window, |this, window, cx| {
-                this.frame = Some(window.bounds());
+                this.frame = Some(crate::csd::content_bounds(window));
                 let display = crate::popup::display_of(window, cx);
                 if display != this.display {
                     crate::ui::note_main_display(display);
@@ -4574,7 +4574,7 @@ impl Nimbra {
             cx.defer_in(window, move |this, window, cx| after(this, window, cx));
         }
         let t = self.theme();
-        let viewport = window.viewport_size();
+        let viewport = crate::csd::content_size(window);
         let viewport = (from_screen(viewport.width), from_screen(viewport.height));
         // The floating composer needs a concrete position before it can be dragged: where
         // the last one was left (`composer_place.rs`), or centred near the top. Docked, the
@@ -4719,7 +4719,7 @@ impl Nimbra {
         {
             window.request_animation_frame();
         }
-        self.frame = Some(window.bounds());
+        self.frame = Some(crate::csd::content_bounds(window));
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
         // window for a moment, and the card would close under the pointer, then reopen.

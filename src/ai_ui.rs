@@ -130,7 +130,7 @@ impl Nimbra {
         if !self.mails.get(self.selected).is_some_and(|m| m.loaded) {
             return;
         }
-        let width = from_screen(window.viewport_size().width);
+        let width = from_screen(crate::csd::content_size(window).width);
         let anchored = under.and_then(|menu| {
             self.menu_anchors
                 .borrow()

@@ -5,7 +5,11 @@
 ### New
 - **File a conversation from its right-click menu.** Right-click a conversation in the list and point at Move to or Add a label (or press → or Return on it) to move or label it without opening it; with several picked, it files them all, and what you're reading stays open. In the Labels and Move to lists, → and ← now show and fold away the labels inside a label. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
+### Changed
+- **Windows stand out from each other on GNOME.** On GNOME, where Nimbra draws its own window frame, every window now has a soft shadow and a thin border, so Settings or a message window over the main window no longer blends into it. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the idea.
+
 ### Fixed
+- **Sidebar rows no longer overlap after dragging them.** On Linux, reordering mailboxes or labels in the sidebar could sometimes leave two rows on top of each other and an empty gap below, until the next drag. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the report.
 - **Drafts no longer shows a draft that isn't there.** After sending a reply or discarding a draft, Drafts in the sidebar could keep showing 1 until you opened it, because Gmail's own count of drafts takes a few seconds to catch up. Nimbra now checks that count again shortly after a draft goes away.
 - **Quoted emails stay dark in a reply on the dark theme.** In the dark theme, the email quoted under a reply no longer shows white boxes where the original sat on a white table, as many Outlook signatures do: they take the page's colour, as when you read the email. What is sent is unchanged. Thanks, [kwinchester531](https://github.com/kwinchester531).
 

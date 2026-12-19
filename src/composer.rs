@@ -1534,7 +1534,7 @@ impl Nimbra {
         if self.compose.is_none() || self.compose_host != Some(window.window_handle()) {
             return None;
         }
-        let size = window.viewport_size();
+        let size = crate::csd::content_size(window);
         let viewport = (from_screen(size.width), from_screen(size.height));
         let detached = self.compose_detached;
         let docked = self.compose_docked();
@@ -1619,7 +1619,7 @@ impl Nimbra {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<f32> {
-        let viewport = from_screen(window.viewport_size().height);
+        let viewport = from_screen(crate::csd::content_size(window).height);
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
             let composer = this.compose.as_ref().filter(|_| this.compose_docked())?;
             Some(dock_height(composer.size.1, viewport))
@@ -6296,7 +6296,7 @@ impl Render for ComposeWindow {
         } else if let Some(title) = owner.update(cx, |n, cx| n.hosted_title(window, cx)) {
             window.set_window_title(&title);
         }
-        div()
+        let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
             .relative()
@@ -6323,7 +6323,8 @@ impl Render for ComposeWindow {
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, false, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
-            }))
+            }));
+        crate::csd::window(window, &t, root)
     }
 }
 

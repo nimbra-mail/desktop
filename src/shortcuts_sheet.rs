@@ -237,7 +237,7 @@ impl Render for ShortcutsSheet {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
-        div()
+        let root = div()
             .id("shortcuts-sheet")
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
@@ -288,7 +288,8 @@ impl Render for ShortcutsSheet {
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, true, |window, cx| {
                 window.dispatch_action(Box::new(crate::HideWindow), cx)
-            }))
+            }));
+        crate::csd::window(window, &t, root)
     }
 }
 

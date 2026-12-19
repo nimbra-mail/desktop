@@ -1419,7 +1419,7 @@ impl Render for SettingsWindow {
         let tab = self.tab;
         // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
-        let width = from_screen(window.viewport_size().width);
+        let width = from_screen(crate::csd::content_size(window).width);
         self.single = width < SECTIONS_W + PAGE_MIN;
         let (single, listing) = (self.single, self.single && self.listing);
         let pane = if single { width } else { width - SECTIONS_W }.max(PAGE_FLOOR);
@@ -1464,7 +1464,7 @@ impl Render for SettingsWindow {
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
         let sections_stop = self.stops.get("settings-sections-back", cx);
-        div()
+        let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
@@ -1637,7 +1637,7 @@ impl Render for SettingsWindow {
                                 // scroll sideways past.
                                 Tab::About => d
                                     .min_w(dp(0.))
-                                    .min_h(window.viewport_size().height)
+                                    .min_h(crate::csd::content_size(window).height)
                                     .justify_center()
                                     .py(dp(40.)),
                                 // A definite width rather than a maximum: text wrapped
@@ -1720,7 +1720,8 @@ impl Render for SettingsWindow {
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, true, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
-            }))
+            }));
+        crate::csd::window(window, &t, root)
     }
 }
 

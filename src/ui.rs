@@ -164,6 +164,7 @@ pub fn app_window(
         }),
         // Linux: the window's class, which the dock matches to Nimbra's desktop file.
         app_id: cfg!(target_os = "linux").then(|| "com.riangle.nimbra".to_string()),
+        window_decorations: crate::csd::requested(),
         ..Default::default()
     }
 }
