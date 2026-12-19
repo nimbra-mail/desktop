@@ -85,10 +85,10 @@ list-empty-unlisted-title = Тут ще не все
 list-empty-unlisted-line = Решту не вдалося перевірити. Оновіть, щоб спробувати ще раз.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = У «{ $mailbox }» порожньо
-list-empty-snoozed-line = Натисніть H на ланцюжку, щоб відкласти його на потім.
+list-empty-snoozed-line = Натисніть H на розмові, щоб відкласти її на потім.
 list-empty-scheduled-line = Листи, надіслані пізніше, чекають тут, доки не підуть.
 list-empty-reminders-line = Натисніть H і виберіть «Нагадати, якщо немає відповіді», щоб дізнатися, коли ніхто не відповість.
-list-empty-line = Тут з’являтимуться ланцюжки.
+list-empty-line = Тут з’являтимуться розмови.
 
 ## Beside the list, before a conversation is opened
 

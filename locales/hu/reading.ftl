@@ -19,8 +19,8 @@ reading-back-to-list = Vissza a listához
 reading-toggle-list = Üzenetlista megjelenítése vagy elrejtése
 reading-edit-draft = Piszkozat szerkesztése
 reading-edit-draft-tip = A piszkozat megnyitása a szerkesztőben
-reading-previous-thread = Előző szál
-reading-next-thread = Következő szál
+reading-previous-thread = Előző beszélgetés
+reading-next-thread = Következő beszélgetés
 
 ## A message's header
 

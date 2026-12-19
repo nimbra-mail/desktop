@@ -19,8 +19,8 @@ reading-back-to-list = Назад до списку
 reading-toggle-list = Показати або сховати список листів
 reading-edit-draft = Редагувати чернетку
 reading-edit-draft-tip = Відкрити цю чернетку в редакторі
-reading-previous-thread = Попередній ланцюжок
-reading-next-thread = Наступний ланцюжок
+reading-previous-thread = Попередня розмова
+reading-next-thread = Наступна розмова
 
 ## A message's header
 

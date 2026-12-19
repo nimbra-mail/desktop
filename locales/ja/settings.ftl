@@ -686,11 +686,11 @@ settings-assistants-clear-armed = もう一度クリックして消去
 # { $name } is the assistant, such as "Claude".
 settings-assistants-did-accounts = { $name }がアカウントを確認しました
 settings-assistants-did-mailboxes = { $name }がメールボックスを一覧表示しました
-settings-assistants-did-list = { $name }がスレッドを一覧表示しました
+settings-assistants-did-list = { $name }が会話を一覧表示しました
 settings-assistants-did-search = { $name }がメールを検索しました
-settings-assistants-did-read = { $name }がスレッドを読みました
+settings-assistants-did-read = { $name }が会話を読みました
 settings-assistants-did-attachments = { $name }が添付ファイルを確認しました
-settings-assistants-did-change = { $name }がスレッドを整理しました
+settings-assistants-did-change = { $name }が会話を整理しました
 settings-assistants-did-draft = { $name }が下書きを作成しました
 settings-assistants-did-edit-draft = { $name }が下書きを編集しました
 settings-assistants-did-delete-draft = { $name }が下書きを削除しました

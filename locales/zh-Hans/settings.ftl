@@ -205,7 +205,7 @@ settings-inbox-zero = 收件箱清空
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 太阳和月亮
 settings-inbox-zero-classic = 经典
-settings-row-buttons = 会话上的按钮，最多四个
+settings-row-buttons = 对话上的按钮，最多四个
 settings-row-button-done = 标记为已完成
 settings-row-button-snooze = 稍后提醒
 settings-row-button-remind = 无回复时提醒我

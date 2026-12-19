@@ -19,8 +19,8 @@ reading-back-to-list = Takaisin listaan
 reading-toggle-list = Näytä tai piilota viestilista
 reading-edit-draft = Muokkaa luonnosta
 reading-edit-draft-tip = Avaa tämä luonnos editoriin
-reading-previous-thread = Edellinen ketju
-reading-next-thread = Seuraava ketju
+reading-previous-thread = Edellinen keskustelu
+reading-next-thread = Seuraava keskustelu
 
 ## A message's header
 

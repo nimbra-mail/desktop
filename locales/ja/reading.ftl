@@ -19,8 +19,8 @@ reading-back-to-list = リストに戻る
 reading-toggle-list = メッセージリストを表示/非表示
 reading-edit-draft = 下書きを編集
 reading-edit-draft-tip = この下書きをエディタで開く
-reading-previous-thread = 前のスレッド
-reading-next-thread = 次のスレッド
+reading-previous-thread = 前の会話
+reading-next-thread = 次の会話
 
 ## A message's header
 

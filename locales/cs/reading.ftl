@@ -19,8 +19,8 @@ reading-back-to-list = Zpět na seznam
 reading-toggle-list = Zobrazit nebo skrýt seznam zpráv
 reading-edit-draft = Upravit koncept
 reading-edit-draft-tip = Otevřít tento koncept v editoru
-reading-previous-thread = Předchozí vlákno
-reading-next-thread = Další vlákno
+reading-previous-thread = Předchozí konverzace
+reading-next-thread = Další konverzace
 
 ## A message's header
 

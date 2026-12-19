@@ -19,8 +19,8 @@ reading-back-to-list = 목록으로 돌아가기
 reading-toggle-list = 메시지 목록 보기 또는 가리기
 reading-edit-draft = 임시 저장 메일 편집
 reading-edit-draft-tip = 이 임시 저장 메일을 편집기에서 열기
-reading-previous-thread = 이전 스레드
-reading-next-thread = 다음 스레드
+reading-previous-thread = 이전 대화
+reading-next-thread = 다음 대화
 
 ## A message's header
 

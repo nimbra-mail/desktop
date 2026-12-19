@@ -77,10 +77,10 @@ list-empty-unlisted-title = Kaikki eivät ole vielä täällä
 list-empty-unlisted-line = Loppuja ei voitu tarkistaa. Lataa uudelleen yrittääksesi taas.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox } on tyhjä
-list-empty-snoozed-line = Paina H ketjun kohdalla siirtääksesi sen syrjään myöhemmäksi.
+list-empty-snoozed-line = Paina H keskustelun kohdalla siirtääksesi sen syrjään myöhemmäksi.
 list-empty-scheduled-line = Myöhemmin lähetettävät viestit odottavat täällä lähtöään.
 list-empty-reminders-line = Paina H ja valitse ”Muistuta, jos ei vastausta”, niin saat tiedon, kun kukaan ei vastaa.
-list-empty-line = Ketjut näkyvät täällä.
+list-empty-line = Keskustelut näkyvät täällä.
 
 ## Beside the list, before a conversation is opened
 

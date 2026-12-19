@@ -19,8 +19,8 @@ reading-back-to-list = Tilbake til listen
 reading-toggle-list = Vis eller skjul meldingslisten
 reading-edit-draft = Rediger utkast
 reading-edit-draft-tip = Åpne dette utkastet i redigeringsprogrammet
-reading-previous-thread = Forrige tråd
-reading-next-thread = Neste tråd
+reading-previous-thread = Forrige samtale
+reading-next-thread = Neste samtale
 
 ## A message's header
 

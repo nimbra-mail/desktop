@@ -73,10 +73,10 @@ list-empty-unlisted-title = まだすべて揃っていません
 list-empty-unlisted-line = 残りを確認できませんでした。再読み込みしてもう一度お試しください。
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox }には何もありません
-list-empty-snoozed-line = スレッドでHを押すと、あとまで片付けておけます。
+list-empty-snoozed-line = 会話でHを押すと、あとまで片付けておけます。
 list-empty-scheduled-line = 「あとで送信」にしたメッセージは、送信されるまでここで待機します。
 list-empty-reminders-line = Hを押して「返信がなければ通知」を選ぶと、誰も返信しないときに知らせます。
-list-empty-line = スレッドはここに表示されます。
+list-empty-line = 会話はここに表示されます。
 
 ## Beside the list, before a conversation is opened
 

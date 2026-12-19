@@ -77,10 +77,10 @@ list-empty-unlisted-title = Ikke alt er her endnu
 list-empty-unlisted-line = Resten kunne ikke tjekkes. Genindlæs for at prøve igen.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Intet i { $mailbox }
-list-empty-snoozed-line = Tryk på H på en tråd for at lægge den væk til senere.
+list-empty-snoozed-line = Tryk på H på en samtale for at lægge den væk til senere.
 list-empty-scheduled-line = Beskeder, du sender senere, venter her, indtil de sendes.
 list-empty-reminders-line = Tryk på H, og vælg “Påmind mig, hvis intet svar” for at få besked, når ingen svarer.
-list-empty-line = Tråde vises her.
+list-empty-line = Samtaler vises her.
 
 ## Beside the list, before a conversation is opened
 

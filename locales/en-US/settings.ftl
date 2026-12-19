@@ -709,11 +709,11 @@ settings-assistants-clear-armed = Click again to clear
 # { $name } is the assistant, such as "Claude".
 settings-assistants-did-accounts = { $name } looked at your accounts
 settings-assistants-did-mailboxes = { $name } listed mailboxes
-settings-assistants-did-list = { $name } listed threads
+settings-assistants-did-list = { $name } listed conversations
 settings-assistants-did-search = { $name } searched your mail
-settings-assistants-did-read = { $name } read a thread
+settings-assistants-did-read = { $name } read a conversation
 settings-assistants-did-attachments = { $name } looked at attachments
-settings-assistants-did-change = { $name } organised threads
+settings-assistants-did-change = { $name } organised conversations
 settings-assistants-did-draft = { $name } wrote a draft
 settings-assistants-did-edit-draft = { $name } edited a draft
 settings-assistants-did-delete-draft = { $name } deleted a draft

@@ -205,7 +205,7 @@ settings-inbox-zero = Пустые входящие
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Солнце и луна
 settings-inbox-zero-classic = Классический
-settings-row-buttons = Кнопки у беседы, не больше четырёх
+settings-row-buttons = Кнопки у цепочки, не больше четырёх
 settings-row-button-done = Отметить как готовое
 settings-row-button-snooze = Отложить
 settings-row-button-remind = Напомнить, если нет ответа

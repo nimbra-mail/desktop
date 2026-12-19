@@ -77,10 +77,10 @@ list-empty-unlisted-title = Allt är inte här än
 list-empty-unlisted-line = Resten kunde inte kontrolleras. Läs in igen för att försöka på nytt.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Inget i { $mailbox }
-list-empty-snoozed-line = Tryck på H på en tråd för att lägga undan den till senare.
+list-empty-snoozed-line = Tryck på H på en konversation för att lägga undan den till senare.
 list-empty-scheduled-line = Meddelanden du skickar senare väntar här tills de går iväg.
 list-empty-reminders-line = Tryck på H och välj ”Påminn mig om inget svar” för att få veta när ingen svarar.
-list-empty-line = Trådar visas här.
+list-empty-line = Konversationer visas här.
 
 ## Beside the list, before a conversation is opened
 

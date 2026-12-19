@@ -85,10 +85,10 @@ list-empty-unlisted-title = Ještě tu není vše
 list-empty-unlisted-line = Zbytek nešlo zkontrolovat. Načti znovu a zkus to ještě jednou.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Ve schránce { $mailbox } nic není
-list-empty-snoozed-line = Stiskni H na vláknu a odlož ho na později.
+list-empty-snoozed-line = Stiskni H na konverzaci a odlož ji na později.
 list-empty-scheduled-line = Zprávy odeslané později tu čekají, než odejdou.
 list-empty-reminders-line = Stiskni H a vyber „Připomenout, když nikdo neodpoví“ a dostaneš upozornění, když se nikdo neozve.
-list-empty-line = Vlákna se zobrazí tady.
+list-empty-line = Konverzace se zobrazí tady.
 
 ## Beside the list, before a conversation is opened
 
