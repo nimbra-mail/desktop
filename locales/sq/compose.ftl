@@ -8,6 +8,7 @@ compose-pill-draft = Skicë
 # Fields
 compose-from = Nga
 compose-from-tip = Dërgo nga një adresë tjetër
+compose-add-account = Shto llogari
 compose-to = Për
 compose-cc = Cc
 compose-bcc = Bcc

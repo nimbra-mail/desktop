@@ -8,6 +8,7 @@ compose-pill-draft = Bozza
 # Fields
 compose-from = Da
 compose-from-tip = Invia da un altro indirizzo
+compose-add-account = Aggiungi account
 compose-to = A
 compose-cc = Cc
 compose-bcc = Ccn

@@ -8,6 +8,7 @@ compose-pill-draft = Utkast
 # Fields
 compose-from = Fra
 compose-from-tip = Send fra en annen adresse
+compose-add-account = Legg til konto
 compose-to = Til
 compose-cc = Kopi
 compose-bcc = Blindkopi

@@ -8,6 +8,7 @@ compose-pill-draft = Concept
 # Fields
 compose-from = Van
 compose-from-tip = Verstuur vanaf een ander adres
+compose-add-account = Voeg account toe
 compose-to = Aan
 compose-cc = Cc
 compose-bcc = Bcc

@@ -8,6 +8,7 @@ compose-pill-draft = Ciornă
 # Fields
 compose-from = De la
 compose-from-tip = Trimite de la altă adresă
+compose-add-account = Adaugă un cont
 compose-to = Către
 compose-cc = Cc
 compose-bcc = Bcc

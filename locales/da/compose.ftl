@@ -8,6 +8,7 @@ compose-pill-draft = Kladde
 # Fields
 compose-from = Fra
 compose-from-tip = Send fra en anden adresse
+compose-add-account = Tilføj konto
 compose-to = Til
 compose-cc = Cc
 compose-bcc = Bcc

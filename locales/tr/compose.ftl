@@ -8,6 +8,7 @@ compose-pill-draft = Taslak
 # Fields
 compose-from = Kimden
 compose-from-tip = Başka bir adresten gönder
+compose-add-account = Hesap ekle
 compose-to = Kime
 compose-cc = Bilgi
 compose-bcc = Gizli

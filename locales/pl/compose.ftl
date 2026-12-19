@@ -8,6 +8,7 @@ compose-pill-draft = Wersja robocza
 # Fields
 compose-from = Od
 compose-from-tip = Wyślij z innego adresu
+compose-add-account = Dodaj konto
 compose-to = Do
 compose-cc = DW
 compose-bcc = UDW

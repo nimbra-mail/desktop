@@ -8,6 +8,7 @@ compose-pill-draft = Πρόχειρο
 # Fields
 compose-from = Από
 compose-from-tip = Αποστολή από άλλη διεύθυνση
+compose-add-account = Προσθήκη λογαριασμού
 compose-to = Προς
 compose-cc = Κοιν.
 compose-bcc = Κρυφή κοιν.

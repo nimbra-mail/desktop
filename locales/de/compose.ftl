@@ -8,6 +8,7 @@ compose-pill-draft = Entwurf
 # Fields
 compose-from = Von
 compose-from-tip = Von einer anderen Adresse senden
+compose-add-account = Konto hinzufügen
 compose-to = An
 compose-cc = Cc
 compose-bcc = Bcc

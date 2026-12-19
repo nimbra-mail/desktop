@@ -8,6 +8,7 @@ compose-pill-draft = 임시 저장
 # Fields
 compose-from = 보낸 사람
 compose-from-tip = 다른 주소에서 보내기
+compose-add-account = 계정 추가
 compose-to = 받는 사람
 compose-cc = 참조
 compose-bcc = 숨은 참조

@@ -8,6 +8,7 @@ compose-pill-draft = Piszkozat
 # Fields
 compose-from = Feladó
 compose-from-tip = Küldés másik címről
+compose-add-account = Fiók hozzáadása
 compose-to = Címzett
 compose-cc = Másolat
 compose-bcc = Titkos másolat

@@ -8,6 +8,7 @@ compose-pill-draft = Brouillon
 # Fields
 compose-from = De
 compose-from-tip = Envoyer depuis une autre adresse
+compose-add-account = Ajouter un compte
 compose-to = À
 compose-cc = Cc
 compose-bcc = Cci

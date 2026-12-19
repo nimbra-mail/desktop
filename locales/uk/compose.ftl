@@ -8,6 +8,7 @@ compose-pill-draft = Чернетка
 # Fields
 compose-from = Від
 compose-from-tip = Надіслати з іншої адреси
+compose-add-account = Додати обліковий запис
 compose-to = Кому
 compose-cc = Копія
 compose-bcc = Прихована копія

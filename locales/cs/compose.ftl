@@ -8,6 +8,7 @@ compose-pill-draft = Koncept
 # Fields
 compose-from = Od
 compose-from-tip = Odeslat z jiné adresy
+compose-add-account = Přidat účet
 compose-to = Komu
 compose-cc = Kopie
 compose-bcc = Skrytá kopie

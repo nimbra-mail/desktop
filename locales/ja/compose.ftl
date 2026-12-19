@@ -8,6 +8,7 @@ compose-pill-draft = 下書き
 # Fields
 compose-from = 差出人
 compose-from-tip = 別のアドレスから送信
+compose-add-account = アカウントを追加
 compose-to = 宛先
 compose-cc = Cc
 compose-bcc = Bcc

@@ -8,6 +8,7 @@ compose-pill-draft = Черновик
 # Fields
 compose-from = От
 compose-from-tip = Отправить с другого адреса
+compose-add-account = Добавить аккаунт
 compose-to = Кому
 compose-cc = Копия
 compose-bcc = Скрытая

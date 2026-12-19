@@ -8,6 +8,7 @@ compose-pill-draft = Luonnos
 # Fields
 compose-from = Lähettäjä
 compose-from-tip = Lähetä toisesta osoitteesta
+compose-add-account = Lisää tili
 compose-to = Vastaanottaja
 compose-cc = Kopio
 compose-bcc = Piilokopio

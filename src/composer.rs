@@ -4985,6 +4985,39 @@ impl Nimbra {
                                     .py(dp(8.))
                                     // A new message: who it is from, and a menu to change it.
                                     .when(self.shows_from(), |d| {
+                                        let label = div()
+                                            .w(dp(56.))
+                                            .flex_none()
+                                            .text_color(t.text3)
+                                            .child(t!("compose-from"));
+                                        // No account yet: nothing to send from, so a way to add
+                                        // one (Settings › Accounts, as the sidebar's row goes).
+                                        if self.settings.accounts.is_empty() && !self.is_demo() {
+                                            let hover = t.hover;
+                                            return d.child(label).child(
+                                                div()
+                                                    .id("compose-add-account")
+                                                    .flex()
+                                                    .items_center()
+                                                    .px(dp(7.))
+                                                    .py(dp(2.))
+                                                    .rounded(dp(7.))
+                                                    .border_1()
+                                                    .border_color(t.border)
+                                                    .text_size(dp(14.))
+                                                    .text_color(t.text2)
+                                                    .cursor_pointer()
+                                                    .hover(move |s| s.bg(hover))
+                                                    .child(t!("compose-add-account"))
+                                                    .on_mouse_down(
+                                                        MouseButton::Left,
+                                                        cx.listener(|this, _, _, cx| {
+                                                            cx.stop_propagation();
+                                                            this.open_shown_account_settings(cx)
+                                                        }),
+                                                    ),
+                                            );
+                                        }
                                         // The account it is changing to shows at once, with what
                                         // it is waiting for.
                                         let moving = composer.moving_to.is_some();
@@ -5030,137 +5063,131 @@ impl Nimbra {
                                         // row's gap is 8, and the button's padding takes the other 4
                                         // and 3 more: the photo and the address sit as a recipient's
                                         // do in their chip below.
-                                        d.child(
-                                            div()
-                                                .w(dp(56.))
-                                                .flex_none()
-                                                .text_color(t.text3)
-                                                .child(t!("compose-from")),
-                                        )
-                                        .child(
-                                            div()
-                                                .id("compose-from")
-                                                .flex()
-                                                .items_center()
-                                                .relative()
-                                                // A chip's: its gap and its photo's margin.
-                                                .gap(dp(5.))
-                                                .min_w(dp(0.))
-                                                // A clear border, for the focus ring; the padding is
-                                                // 1 less to keep the photo where it was.
-                                                .pl(dp(menus::FROM_PHOTO_INSET - 1.))
-                                                .pr(dp(7.))
-                                                .py(dp(2.))
-                                                .rounded(dp(7.))
-                                                .border_1()
-                                                .border_color(gpui::transparent_black())
-                                                .child(face)
-                                                .child(
-                                                    div()
-                                                        .min_w(dp(0.))
-                                                        .truncate()
-                                                        .text_size(dp(14.))
-                                                        .text_color(t.text2)
-                                                        .child(email),
-                                                )
-                                                // One account: the address only, nothing to open.
-                                                .when(changes, |d| {
-                                                    // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
-                                                    d.key_context("ComposeFrom")
-                                                        .track_focus(&from_focus)
-                                                        .focus(move |s| s.border_color(ring))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillOpen, window, cx| {
-                                                                if !this.menu_open() {
-                                                                    this.toggle_menu(
-                                                                        Menu::From,
-                                                                        window,
+                                        d.child(label)
+                                            .child(
+                                                div()
+                                                    .id("compose-from")
+                                                    .flex()
+                                                    .items_center()
+                                                    .relative()
+                                                    // A chip's: its gap and its photo's margin.
+                                                    .gap(dp(5.))
+                                                    .min_w(dp(0.))
+                                                    // A clear border, for the focus ring; the padding is
+                                                    // 1 less to keep the photo where it was.
+                                                    .pl(dp(menus::FROM_PHOTO_INSET - 1.))
+                                                    .pr(dp(7.))
+                                                    .py(dp(2.))
+                                                    .rounded(dp(7.))
+                                                    .border_1()
+                                                    .border_color(gpui::transparent_black())
+                                                    .child(face)
+                                                    .child(
+                                                        div()
+                                                            .min_w(dp(0.))
+                                                            .truncate()
+                                                            .text_size(dp(14.))
+                                                            .text_color(t.text2)
+                                                            .child(email),
+                                                    )
+                                                    // One account: the address only, nothing to open.
+                                                    .when(changes, |d| {
+                                                        // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
+                                                        d.key_context("ComposeFrom")
+                                                            .track_focus(&from_focus)
+                                                            .focus(move |s| s.border_color(ring))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillOpen, window, cx| {
+                                                                    if !this.menu_open() {
+                                                                        this.toggle_menu(
+                                                                            Menu::From,
+                                                                            window,
+                                                                            cx,
+                                                                        )
+                                                                    }
+                                                                },
+                                                            ))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillNext, _, cx| {
+                                                                    this.step_stop(
+                                                                        Stop::From,
+                                                                        1,
+                                                                        true,
                                                                         cx,
                                                                     )
-                                                                }
-                                                            },
-                                                        ))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillNext, _, cx| {
-                                                                this.step_stop(
-                                                                    Stop::From,
-                                                                    1,
-                                                                    true,
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        ))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillPrev, _, cx| {
-                                                                this.step_stop(
-                                                                    Stop::From,
-                                                                    -1,
-                                                                    true,
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        ))
-                                                        .cursor_pointer()
-                                                        .hover(move |s| s.bg(hover))
-                                                        .when(self.menu == Some(Menu::From), |d| {
-                                                            d.bg(t.selected)
-                                                        })
-                                                        .tooltip(tip(
-                                                            t.dark,
-                                                            t!("compose-from-tip"),
-                                                            "",
-                                                        ))
-                                                        .child(icon("down", 12., t.text3))
-                                                        // Where it is, for its menu to open under it.
-                                                        .child(
-                                                            gpui::canvas(
-                                                                move |bounds, _, _| {
-                                                                    anchor.set((
-                                                                        from_screen(
-                                                                            bounds.origin.x,
-                                                                        ),
-                                                                        from_screen(
-                                                                            bounds.origin.y
-                                                                                + bounds
-                                                                                    .size
-                                                                                    .height,
-                                                                        ),
-                                                                    ));
                                                                 },
-                                                                |_, _, _, _| {},
+                                                            ))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillPrev, _, cx| {
+                                                                    this.step_stop(
+                                                                        Stop::From,
+                                                                        -1,
+                                                                        true,
+                                                                        cx,
+                                                                    )
+                                                                },
+                                                            ))
+                                                            .cursor_pointer()
+                                                            .hover(move |s| s.bg(hover))
+                                                            .when(
+                                                                self.menu == Some(Menu::From),
+                                                                |d| d.bg(t.selected),
                                                             )
-                                                            // Over the border too: the button's
-                                                            // outer edge, as before it had one.
-                                                            .absolute()
-                                                            .top(dp(-1.))
-                                                            .left(dp(-1.))
-                                                            .right(dp(-1.))
-                                                            .bottom(dp(-1.)),
-                                                        )
-                                                        // On press, as the header's other buttons (it
-                                                        // is also where the card is dragged from).
-                                                        .on_mouse_down(
-                                                            MouseButton::Left,
-                                                            cx.listener(|this, _, window, cx| {
-                                                                cx.stop_propagation();
-                                                                this.toggle_menu(
-                                                                    Menu::From,
-                                                                    window,
-                                                                    cx,
+                                                            .tooltip(tip(
+                                                                t.dark,
+                                                                t!("compose-from-tip"),
+                                                                "",
+                                                            ))
+                                                            .child(icon("down", 12., t.text3))
+                                                            // Where it is, for its menu to open under it.
+                                                            .child(
+                                                                gpui::canvas(
+                                                                    move |bounds, _, _| {
+                                                                        anchor.set((
+                                                                            from_screen(
+                                                                                bounds.origin.x,
+                                                                            ),
+                                                                            from_screen(
+                                                                                bounds.origin.y
+                                                                                    + bounds
+                                                                                        .size
+                                                                                        .height,
+                                                                            ),
+                                                                        ));
+                                                                    },
+                                                                    |_, _, _, _| {},
                                                                 )
-                                                            }),
-                                                        )
-                                                }),
-                                        )
-                                        .when(
-                                            moving,
-                                            |d| {
+                                                                // Over the border too: the button's
+                                                                // outer edge, as before it had one.
+                                                                .absolute()
+                                                                .top(dp(-1.))
+                                                                .left(dp(-1.))
+                                                                .right(dp(-1.))
+                                                                .bottom(dp(-1.)),
+                                                            )
+                                                            // On press, as the header's other buttons (it
+                                                            // is also where the card is dragged from).
+                                                            .on_mouse_down(
+                                                                MouseButton::Left,
+                                                                cx.listener(
+                                                                    |this, _, window, cx| {
+                                                                        cx.stop_propagation();
+                                                                        this.toggle_menu(
+                                                                            Menu::From,
+                                                                            window,
+                                                                            cx,
+                                                                        )
+                                                                    },
+                                                                ),
+                                                            )
+                                                    }),
+                                            )
+                                            .when(moving, |d| {
                                                 d.child(meta(
                                                     t!("compose-moving-attachments"),
                                                     t.text3,
                                                 ))
-                                            },
-                                        )
+                                            })
                                     })
                                     .child(div().flex_1())
                                     // They end where the fields' text does (Cc Bcc): an icon button's

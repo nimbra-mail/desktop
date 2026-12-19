@@ -8,6 +8,7 @@ compose-pill-draft = 草稿
 # Fields
 compose-from = 寄件人
 compose-from-tip = 從其他地址寄出
+compose-add-account = 加入帳號
 compose-to = 收件人
 compose-cc = 副本
 compose-bcc = 密件副本
