@@ -46,7 +46,7 @@ settings-diagnostics-refresh = Obnovit
 
 settings-blocked = Blokovaní odesílatelé
 settings-blocked-what = Jejich pošta jde rovnou pod štítek Blokované, označená jako přečtená, a nikdy neupozorní.
-settings-blocked-how = Chceš-li někoho zablokovat, otevři jeho zprávu a v nabídce ⋯ vyber Blokovat odesílatele.
+settings-blocked-how = Chceš-li někoho zablokovat, otevři jeho zprávu a v nabídce ⋯ u této zprávy vyber Blokovat.
 settings-blocked-none = Nikdo není blokovaný
 settings-blocked-unblock = Odblokovat
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -277,7 +277,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Ručně
 settings-original = Zobrazit původní formátování
-settings-original-detail = Klávesou V přepneš jednu zprávu.
+settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
 settings-images-detail = Obrázky mohou odesílatelům prozradit, že byla jejich pošta otevřena.
 settings-images-from = Vždy načítat obrázky od

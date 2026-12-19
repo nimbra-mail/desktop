@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Yenile
 
 settings-blocked = Engellenen gönderenler
 settings-blocked-what = Postaları doğrudan Engellenenler etiketine gider, okundu olarak işaretlenir ve hiç bildirim göndermez.
-settings-blocked-how = Birini engellemek için iletisini açın ve ⋯ menüsünden Göndereni engelle’yi seçin.
+settings-blocked-how = Birini engellemek için iletisini açın ve o iletinin ⋯ menüsünden Engelle’yi seçin.
 settings-blocked-none = Engellenen kimse yok
 settings-blocked-unblock = Engeli kaldır
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Elle
 settings-original = Özgün biçimi göster
-settings-original-detail = Tek bir iletide geçiş yapmak için V tuşuna basın.
+settings-original-detail = Tek bir iletide geçiş yapmak için ⇧V tuşuna basın.
 settings-images = Uzak resimleri yükle
 settings-images-detail = Resimler, postalarını açtığınızı gönderenlere bildirebilir.
 settings-images-from = Resimleri her zaman yükle

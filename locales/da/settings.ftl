@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Opdater
 
 settings-blocked = Blokerede afsendere
 settings-blocked-what = Deres mail går direkte til etiketten Blokeret, markeres som læst og giver aldrig notifikationer.
-settings-blocked-how = For at blokere nogen skal du åbne deres besked og vælge Bloker afsender i menuen ⋯.
+settings-blocked-how = For at blokere nogen skal du åbne deres besked og vælge Bloker i beskedens ⋯-menu.
 settings-blocked-none = Ingen er blokeret
 settings-blocked-unblock = Fjern blokering
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manuelt
 settings-original = Vis original formatering
-settings-original-detail = Tryk på V for at skifte for én besked.
+settings-original-detail = Tryk på ⇧V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder
 settings-images-detail = Billeder kan fortælle afsendere, at du har åbnet deres mail.
 settings-images-from = Indlæs altid billeder fra

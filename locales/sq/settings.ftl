@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Rifresko
 
 settings-blocked = Dërguesit e bllokuar
 settings-blocked-what = Posta e tyre shkon drejt e te etiketa Të bllokuarat, shënohet si e lexuar dhe nuk njofton kurrë.
-settings-blocked-how = Për të bllokuar dikë, hapni mesazhin e tij dhe zgjidhni Blloko dërguesin te menyja ⋯.
+settings-blocked-how = Për të bllokuar dikë, hapni mesazhin e tij dhe zgjidhni Blloko te menyja ⋯ e atij mesazhi.
 settings-blocked-none = Askush nuk është i bllokuar
 settings-blocked-unblock = Zhblloko
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -270,7 +270,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Me dorë
 settings-original = Shfaq formatimin origjinal
-settings-original-detail = Shtypni V për ta ndërruar në një mesazh.
+settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
 settings-images-detail = Imazhet mund t’u tregojnë dërguesve që e hapët postën e tyre.
 settings-images-from = Ngarko gjithmonë imazhet nga

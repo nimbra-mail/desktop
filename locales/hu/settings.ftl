@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Frissítés
 
 settings-blocked = Letiltott feladók
 settings-blocked-what = A leveleik egyenesen a Letiltott címkéhez kerülnek, olvasottként, és soha nem küldenek értesítést.
-settings-blocked-how = Valaki letiltásához nyissa meg az üzenetét, és válassza a ⋯ menü Feladó letiltása parancsát.
+settings-blocked-how = Valaki letiltásához nyissa meg az üzenetét, és válassza az üzenet ⋯ menüjének letiltás parancsát.
 settings-blocked-none = Senki sincs letiltva
 settings-blocked-unblock = Tiltás feloldása
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Kézzel
 settings-original = Eredeti formázás mutatása
-settings-original-detail = Egy üzenet váltásához nyomja meg a V billentyűt.
+settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése
 settings-images-detail = A képekből a feladók megtudhatják, hogy megnyitotta a levelüket.
 settings-images-from = Képek betöltése mindig ezektől

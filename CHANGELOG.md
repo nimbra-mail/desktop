@@ -25,6 +25,7 @@
 - **Add an account from a new message.** With no account yet, the composer's From field shows an Add account button that opens Settings › Accounts, instead of an empty picture.
 
 ### Fixed
+- **Settings points to the right place to block someone and switch the view.** Settings › Privacy & Security now says to block someone from Block in their message's ⋯ menu, where it moved, and Settings › Reading that ⇧V, not V, switches one message between its original formatting and the reader view.
 - **Keep emails light in the dark theme, on Linux and Windows too.** Darken emails in dark theme, which leaves emails as their senders made them when it's off, was only shown on the Mac, so on Linux and Windows emails were always darkened. It's now in Settings › Appearance, under Theme, on every platform.
 - **The keyboard keeps working after you click in an email.** With the keyboard in an email you'd clicked, moving to the next conversation with the arrows or J and K worked once, then no key did anything until you clicked the sidebar. The keys now go back to the list as the next conversation opens.
 - **A mail server with outdated encryption says so.** Connecting to a server that offers only older encryption Nimbra doesn't use (TLS 1.0 or 1.1) failed with a bare "HandshakeFailure". The error now says the server's encryption is outdated and to ask the mail provider to update it.

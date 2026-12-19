@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Atualizar
 
 settings-blocked = Remetentes bloqueados
 settings-blocked-what = Os e-mails destes remetentes vão diretamente para a etiqueta Bloqueados, marcados como lidos, e nunca geram notificações.
-settings-blocked-how = Para bloquear alguém, abra uma mensagem dessa pessoa e escolha Bloquear remetente no menu ⋯.
+settings-blocked-how = Para bloquear alguém, abra uma mensagem dessa pessoa e escolha Bloquear no menu ⋯ dessa mensagem.
 settings-blocked-none = Ninguém está bloqueado
 settings-blocked-unblock = Desbloquear
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manualmente
 settings-original = Mostrar formatação original
-settings-original-detail = Prima V para alternar numa mensagem.
+settings-original-detail = Prima ⇧V para alternar numa mensagem.
 settings-images = Carregar imagens remotas
 settings-images-detail = As imagens podem indicar aos remetentes que o e-mail foi aberto.
 settings-images-from = Carregar sempre imagens de

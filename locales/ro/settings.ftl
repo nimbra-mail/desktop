@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Reîmprospătează
 
 settings-blocked = Expeditori blocați
 settings-blocked-what = Mesajele lor merg direct la eticheta Blocați, marcate ca citite, fără notificări.
-settings-blocked-how = Pentru a bloca pe cineva, deschideți un mesaj de la acea persoană și alegeți Blochează expeditorul din meniul ⋯.
+settings-blocked-how = Pentru a bloca pe cineva, deschideți un mesaj de la acea persoană și alegeți Blochează din meniul ⋯ al mesajului.
 settings-blocked-none = Nimeni nu este blocat
 settings-blocked-unblock = Deblochează
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -268,7 +268,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manual
 settings-original = Afișează formatarea originală
-settings-original-detail = Apăsați V pentru a comuta un singur mesaj.
+settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
 settings-images-detail = Imaginile le pot spune expeditorilor că le-ați deschis mesajul.
 settings-images-from = Încarcă mereu imaginile de la

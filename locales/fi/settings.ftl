@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Päivitä
 
 settings-blocked = Estetyt lähettäjät
 settings-blocked-what = Heidän viestinsä menevät suoraan Estetyt-tunnisteeseen luettuina, eivätkä ne koskaan aiheuta ilmoitusta.
-settings-blocked-how = Jos haluat estää jonkun, avaa hänen viestinsä ja valitse ⋯-valikosta Estä lähettäjä.
+settings-blocked-how = Jos haluat estää jonkun, avaa hänen viestinsä ja valitse viestin ⋯-valikosta Estä.
 settings-blocked-none = Ketään ei ole estetty
 settings-blocked-unblock = Poista esto
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Käsin
 settings-original = Näytä alkuperäinen muotoilu
-settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla V.
+settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat
 settings-images-detail = Kuvat voivat kertoa lähettäjille, että avasit heidän viestinsä.
 settings-images-from = Lataa kuvat aina lähettäjiltä

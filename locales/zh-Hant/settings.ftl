@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 重新整理
 
 settings-blocked = 已封鎖的寄件人
 settings-blocked-what = 他們的郵件會直接進入「已封鎖」標籤，標示為已讀，且永遠不會通知你。
-settings-blocked-how = 若要封鎖某人，請打開他的郵件，然後在 ⋯ 選單中選擇「封鎖寄件人」。
+settings-blocked-how = 若要封鎖某人，請打開他的郵件，然後在該郵件的 ⋯ 選單中選擇「封鎖」。
 settings-blocked-none = 沒有封鎖任何人
 settings-blocked-unblock = 解除封鎖
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -269,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 手動
 settings-original = 顯示原始格式
-settings-original-detail = 按 V 可切換單封郵件。
+settings-original-detail = 按 ⇧V 可切換單封郵件。
 settings-images = 載入遠端圖片
 settings-images-detail = 圖片可能會讓寄件人知道你打開了郵件。
 settings-images-from = 一律載入圖片的寄件人

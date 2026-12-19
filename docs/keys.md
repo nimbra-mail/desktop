@@ -45,7 +45,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
 | `⇧V` | Switch between the reader view and the email's original formatting |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
-| No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and the **More** menu, and can be given a key |
+| No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and can be given a key, and each message's ⋯ menu has **Translate** for that message. Several translations can be open side by side; each stays until you close it, and `esc` closes the newest |
 | Right-click a thread | More actions: mark read or unread, star, mark done, trash, report spam, open in Gmail |
 
 ## Write

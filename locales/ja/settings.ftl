@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 更新
 
 settings-blocked = ブロックした送信者
 settings-blocked-what = その送信者からのメールは既読としてそのまま「ブロック中」ラベルに入り、通知されません。
-settings-blocked-how = ブロックするには、その人のメッセージを開いて⋯メニューの「送信者をブロック」を選択します。
+settings-blocked-how = ブロックするには、その人のメッセージを開いて、そのメッセージの⋯メニューで「ブロック」を選択します。
 settings-blocked-none = ブロックしている人はいません
 settings-blocked-unblock = ブロック解除
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -266,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 手動
 settings-original = オリジナルのフォーマットで表示
-settings-original-detail = Vを押すと、1件のメッセージだけ切り替えられます。
+settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
 settings-images-detail = 画像を読み込むと、メールを開いたことが送信者に伝わる場合があります。
 settings-images-from = 常に画像を読み込む送信者

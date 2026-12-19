@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 刷新
 
 settings-blocked = 已阻止的发件人
 settings-blocked-what = 他们的邮件会直接进入“已阻止”标签，标记为已读，且不会发出通知。
-settings-blocked-how = 要阻止某人，请打开其邮件，然后在 ⋯ 菜单中选择“阻止发件人”。
+settings-blocked-how = 要阻止某人，请打开其邮件，然后在该邮件的 ⋯ 菜单中选择“阻止”。
 settings-blocked-none = 没有阻止任何人
 settings-blocked-unblock = 取消阻止
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -266,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 手动
 settings-original = 显示原始格式
-settings-original-detail = 按 V 可切换单封邮件。
+settings-original-detail = 按 ⇧V 可切换单封邮件。
 settings-images = 载入远程图片
 settings-images-detail = 图片可能会让发件人知道你已打开他们的邮件。
 settings-images-from = 始终载入图片的发件人

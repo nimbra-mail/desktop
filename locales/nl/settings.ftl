@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Vernieuw
 
 settings-blocked = Geblokkeerde afzenders
 settings-blocked-what = Hun e-mail gaat direct naar het label Geblokkeerd, gemarkeerd als gelezen, en geeft nooit een melding.
-settings-blocked-how = Om iemand te blokkeren, open je een bericht van die persoon en kies je Blokkeer afzender in het ⋯-menu.
+settings-blocked-how = Om iemand te blokkeren, open je een bericht van die persoon en kies je Blokkeer in het ⋯-menu van dat bericht.
 settings-blocked-none = Niemand is geblokkeerd
 settings-blocked-unblock = Deblokkeer
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Handmatig
 settings-original = Toon originele opmaak
-settings-original-detail = Druk op V om één bericht te wisselen.
+settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
 settings-images-detail = Afbeeldingen kunnen afzenders laten weten dat je hun e-mail hebt geopend.
 settings-images-from = Afbeeldingen altijd laden van

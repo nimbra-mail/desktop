@@ -25,13 +25,13 @@ The first time an assistant connects, Nimbra asks whether to allow it, by name (
 
 Each level includes the ones before it.
 
-| Level  | The assistant can                                                         |
-| ------ | ------------------------------------------------------------------------- |
-| Off    | Nothing. It doesn't see the account at all.                               |
-| Read   | List mailboxes and threads, search, read threads and their attachments.   |
-| Triage | Also archive, trash, star and mark threads read or unread.                |
-| Drafts | Also write drafts, and change or delete the drafts it wrote.              |
-| Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).          |
+| Level  | The assistant can                                                             |
+| ------ | ----------------------------------------------------------------------------- |
+| Off    | Nothing. It doesn't see the account at all.                                   |
+| Read   | List mailboxes and threads, search, read threads and their attachments.       |
+| Triage | Also archive, trash, star and mark threads or single messages read or unread. |
+| Drafts | Also write drafts, and change or delete the drafts it wrote.                  |
+| Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
 
 A tool that no account's level allows isn't offered to assistants at all. Assistants can
 never delete mail for good, change filters, labels or settings, or see your sign-ins.

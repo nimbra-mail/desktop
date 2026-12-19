@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Aggiorna
 
 settings-blocked = Mittenti bloccati
 settings-blocked-what = La loro posta va direttamente nell’etichetta Bloccati, segnata come letta, senza notifiche.
-settings-blocked-how = Per bloccare qualcuno, apri un suo messaggio e scegli Blocca mittente nel menu ⋯.
+settings-blocked-how = Per bloccare qualcuno, apri un suo messaggio e scegli Blocca nel menu ⋯ di quel messaggio.
 settings-blocked-none = Nessuno è bloccato
 settings-blocked-unblock = Sblocca
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -271,7 +271,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manualmente
 settings-original = Mostra formattazione originale
-settings-original-detail = Premi V per cambiare un singolo messaggio.
+settings-original-detail = Premi ⇧V per cambiare un singolo messaggio.
 settings-images = Carica immagini remote
 settings-images-detail = Le immagini possono dire ai mittenti che hai aperto la loro posta.
 settings-images-from = Carica sempre le immagini da

@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Refresh
 
 settings-blocked = Blocked senders
 settings-blocked-what = Their mail goes straight to the Blocked label, marked read, and never notifies.
-settings-blocked-how = To block someone, open their message and choose Block sender in the ⋯ menu.
+settings-blocked-how = To block someone, open their message and choose Block in that message's ⋯ menu.
 settings-blocked-none = No one is blocked
 settings-blocked-unblock = Unblock
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -269,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manually
 settings-original = Show original formatting
-settings-original-detail = Press V to switch one message.
+settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
 settings-images-detail = Images can tell senders you opened their mail.
 # A list of senders (email addresses) and domains whose remote images load although the switch above is off.

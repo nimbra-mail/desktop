@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Aktualisieren
 
 settings-blocked = Blockierte Absender
 settings-blocked-what = Ihre E-Mails landen direkt im Label „Blockiert“, als gelesen markiert und ohne Benachrichtigung.
-settings-blocked-how = Um jemanden zu blockieren, öffne eine Nachricht der Person und wähle „Absender blockieren“ im Menü ⋯.
+settings-blocked-how = Um jemanden zu blockieren, öffne eine Nachricht der Person und wähle „Blockieren“ im Menü ⋯ dieser Nachricht.
 settings-blocked-none = Niemand ist blockiert
 settings-blocked-unblock = Freigeben
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manuell
 settings-original = Originalformatierung zeigen
-settings-original-detail = Drücke V, um eine Nachricht umzuschalten.
+settings-original-detail = Drücke ⇧V, um eine Nachricht umzuschalten.
 settings-images = Externe Bilder laden
 settings-images-detail = Bilder können Absendern verraten, dass du ihre E-Mail geöffnet hast.
 settings-images-from = Bilder immer laden von

@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Actualiser
 
 settings-blocked = Expéditeurs bloqués
 settings-blocked-what = Leurs messages vont directement dans le libellé Bloqués, marqués comme lus, sans notification.
-settings-blocked-how = Pour bloquer quelqu’un, ouvrez son message et choisissez Bloquer l’expéditeur dans le menu ⋯.
+settings-blocked-how = Pour bloquer quelqu’un, ouvrez son message et choisissez Bloquer dans le menu ⋯ de ce message.
 settings-blocked-none = Personne n’est bloqué
 settings-blocked-unblock = Débloquer
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manuellement
 settings-original = Afficher la mise en forme d’origine
-settings-original-detail = Appuyez sur V pour changer un seul message.
+settings-original-detail = Appuyez sur ⇧V pour changer un seul message.
 settings-images = Charger les images distantes
 settings-images-detail = Les images peuvent indiquer aux expéditeurs que vous avez ouvert leur message.
 settings-images-from = Toujours charger les images de

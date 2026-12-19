@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Обновить
 
 settings-blocked = Заблокированные отправители
 settings-blocked-what = Их письма сразу попадают под ярлык «Заблокированные», помечаются прочитанными и никогда не вызывают уведомлений.
-settings-blocked-how = Чтобы заблокировать кого-то, откройте его письмо и выберите «Заблокировать отправителя» в меню ⋯.
+settings-blocked-how = Чтобы заблокировать кого-то, откройте его письмо и выберите «Заблокировать» в меню ⋯ этого письма.
 settings-blocked-none = Никто не заблокирован
 settings-blocked-unblock = Разблокировать
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -269,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Вручную
 settings-original = Показывать исходное форматирование
-settings-original-detail = Нажмите V, чтобы переключить одно письмо.
+settings-original-detail = Нажмите ⇧V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения
 settings-images-detail = По изображениям отправители могут узнать, что вы открыли их письмо.
 settings-images-from = Всегда загружать изображения от

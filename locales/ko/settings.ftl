@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 새로 고침
 
 settings-blocked = 차단된 발신자
 settings-blocked-what = 이들의 메일은 읽음으로 표시되어 바로 차단됨 라벨로 이동하며, 알림이 표시되지 않습니다.
-settings-blocked-how = 차단하려면 해당 사람의 메시지를 열고 ⋯ 메뉴에서 발신자 차단을 선택하십시오.
+settings-blocked-how = 차단하려면 해당 사람의 메시지를 열고 그 메시지의 ⋯ 메뉴에서 차단을 선택하십시오.
 settings-blocked-none = 차단된 사람 없음
 settings-blocked-unblock = 차단 해제
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -266,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 수동으로
 settings-original = 원본 서식 보기
-settings-original-detail = 메시지 하나만 전환하려면 V를 누르십시오.
+settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기
 settings-images-detail = 이미지를 통해 발신자가 메일을 열었는지 알 수 있습니다.
 settings-images-from = 이미지를 항상 불러올 발신자

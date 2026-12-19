@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Ανανέωση
 
 settings-blocked = Αποκλεισμένοι αποστολείς
 settings-blocked-what = Τα μηνύματά τους πηγαίνουν κατευθείαν στην ετικέτα «Αποκλεισμένοι», σημειώνονται ως αναγνωσμένα και δεν δίνουν ποτέ γνωστοποίηση.
-settings-blocked-how = Για να αποκλείσετε κάποιον, ανοίξτε το μήνυμά του και επιλέξτε «Αποκλεισμός αποστολέα» στο μενού ⋯.
+settings-blocked-how = Για να αποκλείσετε κάποιον, ανοίξτε το μήνυμά του και επιλέξτε «Αποκλεισμός» στο μενού ⋯ του μηνύματος.
 settings-blocked-none = Δεν έχει αποκλειστεί κανείς
 settings-blocked-unblock = Άρση αποκλεισμού
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -267,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Χειροκίνητα
 settings-original = Εμφάνιση αρχικής μορφοποίησης
-settings-original-detail = Πατήστε V για εναλλαγή σε ένα μήνυμα.
+settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
 settings-images-detail = Οι εικόνες μπορούν να δείξουν στους αποστολείς ότι ανοίξατε το μήνυμά τους.
 settings-images-from = Πάντα φόρτωση εικόνων από

@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Odśwież
 
 settings-blocked = Zablokowani nadawcy
 settings-blocked-what = Ich poczta trafia prosto pod etykietę Zablokowane, oznaczona jako przeczytana, i nigdy nie powiadamia.
-settings-blocked-how = Aby kogoś zablokować, otwórz jego wiadomość i wybierz Zablokuj nadawcę w menu ⋯.
+settings-blocked-how = Aby kogoś zablokować, otwórz jego wiadomość i wybierz Zablokuj w menu ⋯ tej wiadomości.
 settings-blocked-none = Nikt nie jest zablokowany
 settings-blocked-unblock = Odblokuj
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -269,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Ręcznie
 settings-original = Pokazuj oryginalne formatowanie
-settings-original-detail = Naciśnij V, aby przełączyć jedną wiadomość.
+settings-original-detail = Naciśnij ⇧V, aby przełączyć jedną wiadomość.
 settings-images = Wczytuj zdalne obrazy
 settings-images-detail = Obrazy mogą zdradzić nadawcom, że ich wiadomość została otwarta.
 settings-images-from = Zawsze wczytuj obrazy od

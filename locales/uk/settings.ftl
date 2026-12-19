@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Оновити
 
 settings-blocked = Заблоковані відправники
 settings-blocked-what = Їхні листи потрапляють одразу до мітки «Заблоковані», позначені прочитаними, і ніколи не надсилають сповіщень.
-settings-blocked-how = Щоб когось заблокувати, відкрийте його лист і виберіть «Заблокувати відправника» в меню ⋯.
+settings-blocked-how = Щоб когось заблокувати, відкрийте його лист і виберіть «Заблокувати» в меню ⋯ цього листа.
 settings-blocked-none = Нікого не заблоковано
 settings-blocked-unblock = Розблокувати
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -269,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Вручну
 settings-original = Показувати оригінальне форматування
-settings-original-detail = Натисніть V, щоб перемкнути один лист.
+settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
 settings-images-detail = Зображення можуть повідомити відправникам, що ви відкрили їхній лист.
 settings-images-from = Завжди завантажувати зображення від
