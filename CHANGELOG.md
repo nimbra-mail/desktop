@@ -22,6 +22,7 @@
 - **Gmail accounts over IMAP no longer get stuck offline.** An email with a label Gmail sends in a form Nimbra could not read was skipped, after a slow reconnect each time, and a few of them in the Inbox made it time out and the account show as offline with its changes waiting. Nimbra now reads those labels, and an email it still cannot read in full loads without its labels instead of being skipped.
 - **The keyboard keeps working after you click in an email, on Linux too.** After clicking in an email, moving to the next conversation with the arrows or J and K still worked only once on Linux, then no key did anything until you clicked the sidebar. The keys now go back to the list as the next conversation opens.
 - **Forget works from the keyboard in Settings › Assistants.** Tab now reaches each assistant's Forget button, and Space or Return presses it, as with the other buttons. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Boxes in emails keep their bottom edge on screens scaled by a fraction.** On Linux, with the display scaled to something like 160% on a 4K screen, the bottom border and rounded corners of a box in an email (such as the card in GitHub's notifications) could be missing. Emails are now drawn at the next whole scale and fitted to the screen, so every edge shows.
 
 ## [0.1.74] - 2026-12-19
 
