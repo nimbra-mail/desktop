@@ -207,7 +207,7 @@ reading-print-no-subject = (geen onderwerp)
 reading-print-to = aan { $names }
 reading-print-cc = cc { $names }
 reading-print-opened-pdf = Dit bureaublad heeft geen afdrukvenster, dus het is als pdf geopend. Druk het daar af.
-reading-print-failed = De pagina's konden niet klaargemaakt worden om af te drukken. Probeer het zo opnieuw.
+reading-print-failed = De pagina’s konden niet klaargemaakt worden om af te drukken. Probeer het zo opnieuw.
 
 ## The email's own view (Show original)
 

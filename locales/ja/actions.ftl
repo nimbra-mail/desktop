@@ -156,8 +156,8 @@ actions-snooze-in-three-hours = 3時間後
 actions-snooze-tomorrow-morning = 明日の朝
 actions-snooze-this-weekend = 今週末
 actions-snooze-next-week = 来週
-actions-snooze-no-reply-three-days = 3日以内に返信がなければ通知
-actions-snooze-no-reply-week = 1週間以内に返信がなければ通知
+actions-snooze-no-reply-three-days = 3日以内に返信がなければリマインド
+actions-snooze-no-reply-week = 1週間以内に返信がなければリマインド
 
 # After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
 actions-snoozed-reminder = 返信がなければ{ $when }に戻します

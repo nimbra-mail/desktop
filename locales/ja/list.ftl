@@ -34,7 +34,7 @@ list-select = 選択
 list-deselect = 選択を解除
 list-saving-to-drafts = 下書きに保存中
 list-scheduled-to-send = 送信予定
-list-remind-if-no-reply = 3日以内に返信がなければ通知
+list-remind-if-no-reply = 3日以内に返信がなければリマインド
 
 ## Pull to refresh
 
@@ -75,7 +75,7 @@ list-empty-unlisted-line = 残りを確認できませんでした。再読み�
 list-empty-title = { $mailbox }には何もありません
 list-empty-snoozed-line = 会話でHを押すと、あとまで片付けておけます。
 list-empty-scheduled-line = 「あとで送信」にしたメッセージは、送信されるまでここで待機します。
-list-empty-reminders-line = Hを押して「返信がなければ通知」を選ぶと、誰も返信しないときに知らせます。
+list-empty-reminders-line = Hを押して「返信がなければリマインド」を選ぶと、誰も返信しないときに知らせます。
 list-empty-line = 会話はここに表示されます。
 
 ## Beside the list, before a conversation is opened
