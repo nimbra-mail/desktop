@@ -201,6 +201,10 @@ settings-unread-stand-out = Okunmamış postaları öne çıkar
 settings-unread-stand-out-detail = Okunmamış postalar kalın, okunanlar daha sakin.
 settings-account-colors = Hesap renkleri
 settings-account-colors-detail = Tüm gelen kutuları gibi birden çok hesabın listesinde, her e-postanın solundaki ince bir çubuk hesabının rengini gösterir.
+settings-inbox-zero = Gelen kutusu sıfır
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Güneş ve ay
+settings-inbox-zero-classic = Klasik
 settings-row-buttons = Bir görüşmedeki düğmeler, en fazla dört
 settings-row-button-done = Bitti olarak işaretle
 settings-row-button-snooze = Ertele

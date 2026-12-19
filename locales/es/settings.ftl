@@ -201,6 +201,10 @@ settings-unread-stand-out = Destacar el correo no leído
 settings-unread-stand-out-detail = Correo no leído en negrita, el leído más discreto.
 settings-account-colors = Colores de las cuentas
 settings-account-colors-detail = En una lista de varias cuentas, como Todas las bandejas, una barra fina a la izquierda de cada correo muestra el color de su cuenta.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol y luna
+settings-inbox-zero-classic = Clásico
 settings-row-buttons = Botones en una conversación, hasta cuatro
 settings-row-button-done = Marcar como hecho
 settings-row-button-snooze = Posponer

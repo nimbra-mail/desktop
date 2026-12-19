@@ -201,6 +201,10 @@ settings-unread-stand-out = Ανάδειξη μη αναγνωσμένων email
 settings-unread-stand-out-detail = Τα μη αναγνωσμένα με έντονα, τα αναγνωσμένα πιο διακριτικά.
 settings-account-colors = Χρώματα λογαριασμών
 settings-account-colors-detail = Σε λίστα πολλών λογαριασμών, όπως Όλα τα εισερχόμενα, μια λεπτή μπάρα στα αριστερά κάθε email δείχνει το χρώμα του λογαριασμού του.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Ήλιος και φεγγάρι
+settings-inbox-zero-classic = Κλασικό
 settings-row-buttons = Κουμπιά σε μια συζήτηση, έως τέσσερα
 settings-row-button-done = Σήμανση ως ολοκληρωμένο
 settings-row-button-snooze = Αναβολή

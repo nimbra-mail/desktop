@@ -4800,7 +4800,9 @@ impl Nimbra {
             window.request_animation_frame();
         }
         self.move_sky(zero_shown, window, cx);
-        self.move_daylight(zero_shown, window, cx);
+        // Only the sun and the moon move; Classic has neither.
+        let daylight = zero_shown && self.look.zero == crate::list_look::ZeroLook::Daylight;
+        self.move_daylight(daylight, window, cx);
         let list_shown =
             !empty && self.list_open && matches!(self.status, Status::Demo | Status::Ready);
 

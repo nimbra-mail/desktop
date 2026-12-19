@@ -791,6 +791,13 @@ fn main() {
                 Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
+                // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
+                Cow::Borrowed(
+                    include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice(),
+                ),
+                Cow::Borrowed(
+                    include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice(),
+                ),
             ])
             .expect("bundled fonts should load");
 

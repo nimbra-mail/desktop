@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Classic Inbox zero is back, as a choice.** Settings › Appearance › Inbox Zero now lets you pick between the sun and the moon and Classic: the big "Inbox zero." headline in Instrument Serif under the starry sky, with the line of the day in its italic, as before 0.1.74. Instrument Serif is used only there, and languages it doesn't cover, such as Russian, Greek, Chinese, Japanese and Korean, get a serif of their own from the system. Thanks, [jab098](https://github.com/jab098), for the idea.
 - **File a conversation from its right-click menu.** Right-click a conversation in the list and point at Move to or Add a label (or press → or Return on it) to move or label it without opening it; with several picked, it files them all, and what you're reading stays open. In the Labels and Move to lists, → and ← now show and fold away the labels inside a label. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed

@@ -201,6 +201,10 @@ settings-unread-stand-out = 未読メールを目立たせる
 settings-unread-stand-out-detail = 未読メールを太字に、既読メールを控えめにします。
 settings-account-colors = アカウントの色
 settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。
+settings-inbox-zero = インボックスゼロ
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = 太陽と月
+settings-inbox-zero-classic = クラシック
 settings-row-buttons = 会話のボタン（最大4つ）
 settings-row-button-done = 完了にする
 settings-row-button-snooze = スヌーズ

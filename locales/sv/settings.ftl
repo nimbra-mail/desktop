@@ -201,6 +201,10 @@ settings-unread-stand-out = Låt olästa mejl synas
 settings-unread-stand-out-detail = Olästa mejl i fetstil, lästa mer dämpade.
 settings-account-colors = Kontofärger
 settings-account-colors-detail = I en lista med flera konton, som Alla inkorgar, visar en smal stapel till vänster om varje mejl kontots färg.
+settings-inbox-zero = Inbox zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol och måne
+settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knappar på en konversation, upp till fyra
 settings-row-button-done = Markera som klar
 settings-row-button-snooze = Snooza

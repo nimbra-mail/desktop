@@ -201,6 +201,10 @@ settings-unread-stand-out = Korosta lukemattomat viestit
 settings-unread-stand-out-detail = Lukemattomat viestit lihavoituna, luetut hillitymmin.
 settings-account-colors = Tilien värit
 settings-account-colors-detail = Usean tilin listassa, kuten Kaikki saapuneet, kapea palkki kunkin viestin vasemmalla näyttää sen tilin värin.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Aurinko ja kuu
+settings-inbox-zero-classic = Klassinen
 settings-row-buttons = Keskustelun painikkeet, enintään neljä
 settings-row-button-done = Merkitse valmiiksi
 settings-row-button-snooze = Torkuta

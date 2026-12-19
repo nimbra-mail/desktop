@@ -201,6 +201,10 @@ settings-unread-stand-out = La uleste e-poster skille seg ut
 settings-unread-stand-out-detail = Uleste e-poster i fet skrift, leste mer dempet.
 settings-account-colors = Kontofarger
 settings-account-colors-detail = I en liste med flere kontoer, som Alle innbokser, viser en smal stolpe til venstre for hver e-post kontoens farge.
+settings-inbox-zero = Tom innboks
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol og måne
+settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knapper på en samtale, opptil fire
 settings-row-button-done = Merk som ferdig
 settings-row-button-snooze = Utsett

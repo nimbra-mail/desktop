@@ -634,6 +634,52 @@ pub const DISABLED: f32 = 0.5;
 
 pub const SANS: &str = "Geist";
 pub const MONO: &str = "Geist Mono";
+pub const SERIF: &str = "Instrument Serif";
+
+/// The serif of Inbox zero's Classic look (Settings › Appearance), and nothing else: the
+/// rest of the app is set in Geist. Instrument Serif has only the Latin alphabet (with
+/// Hungarian's ő ű and Romanian's ș ț): Cyrillic, Greek and the Chinese, Japanese and
+/// Korean scripts get a serif of each system that has them (on a system without it, GPUI
+/// falls back to its own).
+pub fn serif() -> &'static str {
+    use crate::i18n::Language;
+    let mac = cfg!(target_os = "macos");
+    let windows = cfg!(target_os = "windows");
+    match crate::i18n::language() {
+        Language::Russian | Language::Ukrainian if mac => "PT Serif",
+        Language::Russian | Language::Ukrainian if windows => "Georgia",
+        Language::Russian | Language::Ukrainian => "Noto Serif",
+        // Neither Instrument Serif nor PT Serif has Greek; Georgia has, with its italic.
+        Language::Greek if mac || windows => "Georgia",
+        Language::Greek => "Noto Serif",
+        Language::Japanese if mac => "Hiragino Mincho ProN",
+        Language::Japanese if windows => "Yu Mincho",
+        Language::Japanese => "Noto Serif CJK JP",
+        Language::ChineseSimplified if mac => "Songti SC",
+        Language::ChineseSimplified if windows => "SimSun",
+        Language::ChineseSimplified => "Noto Serif CJK SC",
+        Language::ChineseTraditional if mac => "Songti TC",
+        Language::ChineseTraditional if windows => "MingLiU",
+        Language::ChineseTraditional => "Noto Serif CJK TC",
+        Language::Korean if mac => "AppleMyungjo",
+        Language::Korean if windows => "Batang",
+        Language::Korean => "Noto Serif CJK KR",
+        _ => SERIF,
+    }
+}
+
+/// Whether the serif's italic is used: Chinese, Japanese and Korean have no italic, and a
+/// slanted Mincho only looks broken.
+pub fn serif_italic() -> bool {
+    use crate::i18n::Language;
+    !matches!(
+        crate::i18n::language(),
+        Language::Japanese
+            | Language::ChineseSimplified
+            | Language::ChineseTraditional
+            | Language::Korean
+    )
+}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -108,6 +108,7 @@ list-idle-open = Открыть
 
 ## Inbox Zero
 
+list-inbox-zero = Входящие пусты.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Нажмите
 list-undo-after = для отмены

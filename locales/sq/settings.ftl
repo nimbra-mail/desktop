@@ -204,6 +204,10 @@ settings-unread-stand-out = Bëji të dallohen mesazhet e palexuara
 settings-unread-stand-out-detail = Mesazhet e palexuara me shkronja të trasha, të lexuarat më të qeta.
 settings-account-colors = Ngjyrat e llogarive
 settings-account-colors-detail = Në një listë me disa llogari, si Të gjitha kutitë hyrëse, një shirit i hollë në të majtë të çdo mesazhi tregon ngjyrën e llogarisë së tij.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Dielli dhe hëna
+settings-inbox-zero-classic = Klasik
 settings-row-buttons = Butonat te një bisedë, deri në katër
 settings-row-button-done = Shëno si të kryer
 settings-row-button-snooze = Shtyje

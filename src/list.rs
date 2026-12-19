@@ -3,7 +3,7 @@
 
 use super::finder::{found_preview, lit};
 use super::*;
-use crate::list_look::{Density, Separation};
+use crate::list_look::{Density, Separation, ZeroLook};
 use crate::when::Age;
 use nimbra_core::settings::RowButton;
 
@@ -2359,7 +2359,7 @@ impl Nimbra {
             Body::Sun => div()
                 .size_full()
                 .rounded_full()
-                .bg(gradient(160., c(0xfffaf0, 1.), c(0xffc27a, 1.)))
+                .bg(sun_face())
                 // As the moon's: soft layers, each twice as wide and fainter.
                 .shadow(
                     [
@@ -2427,6 +2427,26 @@ impl Nimbra {
             )
     }
 
+    /// Classic's "Inbox zero." on one line: 120 pt, or smaller where the words are longer
+    /// than the pane is wide (as in some languages), within its sides.
+    fn classic_headline(&self, cx: &mut Context<Self>) -> Div {
+        const MOST: f32 = 120.;
+        let headline = t!("list-inbox-zero");
+        let size = {
+            let room = self.frame.map_or(0., |f| from_screen(f.size.width))
+                - self.sidebar_width(0.)
+                - 2. * EMPTY_SIDE;
+            let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
+            if room > 0. && wide > room {
+                // A little under, for the italic word, which runs wider than it measures.
+                (MOST * room / wide * 0.94).floor().max(40.)
+            } else {
+                MOST
+            }
+        };
+        classic_text(size)
+    }
+
     /// The Inbox zero sky. `waiting`: an inbox known to be empty, shown at once while it is
     /// checked again: a light runs along the horizon until the check is through.
     pub(super) fn zero(
@@ -2436,8 +2456,11 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
+        // Classic (Settings › Appearance): the "Inbox zero." headline in the serif under a
+        // night sky, where the sun or the moon would be.
+        let classic = self.look.zero == ZeroLook::Classic;
         let (body, height) = crate::daylight::place(chrono::Local::now().time());
-        let night = crate::daylight::stars(body, height);
+        let night = starlight(self.look.zero, body, height);
         let settle = |d: Div, shown: f32| d.relative().top(dp(drop_for(shown))).opacity(shown);
         // Deterministic star field.
         let mut seed = 7u32;
@@ -2515,24 +2538,16 @@ impl Nimbra {
                 })
                 .child(meta(t!("list-undo-after"), c(0xffffff, 0.5)))
         } else {
-            // The day's line, centred; a quote has its author set apart below it.
-            let today = crate::inspiration::line_for(chrono::Local::now().date_naive());
-            let (line, author) = crate::inspiration::split(&today);
-            div()
-                .w_full()
-                .px(dp(32.))
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(dp(12.))
-                .child(
-                    overline(crate::i18n::upper(line), c(0xffffff, 0.55))
-                        .max_w(dp(560.))
-                        .text_center(),
-                )
-                .children(
-                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.35))),
-                )
+            day_line(classic)
+        };
+        // Classic's headline, or the room the sun or the moon has at its highest.
+        let middle = if classic {
+            settle(
+                self.classic_headline(cx).px(dp(EMPTY_SIDE)).text_center(),
+                arrival.headline(),
+            )
+        } else {
+            div().h(dp(BODY)).flex_none()
         };
 
         div().flex_1().min_w(dp(0.)).h_full().bg(t.surface).child(
@@ -2543,15 +2558,13 @@ impl Nimbra {
                 .items_center()
                 .size_full()
                 .overflow_hidden()
-                .bg(c(0x0a0912, 1.))
-                // Aurora: GPUI has no blur filter, so the glow is layered two-stop gradients.
-                .child(layer(0, 45., 0x6b4dff, 0.9, 0.62))
-                .child(layer(2, 315., 0xffa94d, 0.6, 0.5))
-                .child(layer(1, 0., 0xff4fa0, 0.55, 0.42))
-                .child(layer(3, 300., 0x3fa9ff, 0.22, 0.4))
+                .bg(c(SKY, 1.))
+                .children(AURORA.map(|(index, angle, color, alpha, end)| {
+                    layer(index, angle, color, alpha, end)
+                }))
                 .children(stars)
                 .children(falling)
-                .child(self.daylight(body, height, cx))
+                .when(!classic, |d| d.child(self.daylight(body, height, cx)))
                 // Two halves with the horizon between: each holds its content in its middle.
                 .child(
                     div()
@@ -2589,8 +2602,7 @@ impl Nimbra {
                             arrival.date(),
                         ))
                         .child(div().h(dp(18.)).flex_none())
-                        // Where the sun or the moon sits at its highest.
-                        .child(div().h(dp(BODY)).flex_none())
+                        .child(middle)
                         .child(div().h(dp(14.)).flex_none())
                         // As a real account shows it: the date and the headline; the day's
                         // thought is below the horizon.
@@ -2599,22 +2611,10 @@ impl Nimbra {
                 // Drawn out from the middle, and fading towards both ends. While it is
                 // checked again, a light runs back and forth over it.
                 .child(
-                    div()
+                    horizon_line()
                         .relative()
-                        .flex()
                         .flex_none()
                         .w(relative(arrival.horizon()))
-                        .h(dp(1.))
-                        .child(div().flex_1().h_full().bg(gradient(
-                            90.,
-                            c(0xffffff, 0.),
-                            c(0xffffff, 0.28),
-                        )))
-                        .child(div().flex_1().h_full().bg(gradient(
-                            90.,
-                            c(0xffffff, 0.28),
-                            c(0xffffff, 0.),
-                        )))
                         // Over it, the loading bar, fading in and out.
                         .when(waiting, |d| {
                             d.child(
@@ -2678,6 +2678,42 @@ impl Nimbra {
             .when(!key.is_empty(), |d| d.child(kbd(&Theme::dark(), &key)))
             .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
     }
+}
+
+/// The day's line under Inbox zero's horizon, centred; a quote has its author set apart
+/// below it. Classic sets the line in the serif's italic, the sun and the moon in the
+/// date's small capitals.
+fn day_line(classic: bool) -> Div {
+    let today = crate::inspiration::line_for(chrono::Local::now().date_naive());
+    let (line, author) = crate::inspiration::split(&today);
+    let (line, author_alpha) = if classic {
+        let line = div()
+            .max_w(dp(620.))
+            .text_center()
+            .font_family(crate::theme::serif())
+            .when(crate::theme::serif_italic(), |d| d.italic())
+            .text_size(dp(28.))
+            .line_height(dp(34.))
+            .text_color(c(0xffffff, 0.7))
+            .child(line.to_string());
+        (line, 0.55)
+    } else {
+        let line = overline(crate::i18n::upper(line), c(0xffffff, 0.55))
+            .max_w(dp(560.))
+            .text_center();
+        (line, 0.35)
+    };
+    div()
+        .w_full()
+        .px(dp(32.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(dp(12.))
+        .child(line)
+        .children(
+            author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, author_alpha))),
+        )
 }
 
 /// When the day after `now` starts: its midnight, or the first moment of it where a
@@ -3300,6 +3336,70 @@ pub(super) fn row_id(mail: &Mail, account: &str) -> usize {
     }
     account.hash(&mut hash);
     hash.finish() as usize
+}
+
+/// Inbox zero's night sky, behind its aurora.
+pub(super) const SKY: u32 = 0x0a0912;
+
+/// The aurora over Inbox zero: GPUI has no blur filter, so its glow is layered two-stop
+/// gradients, each (the order it comes up in, angle, colour, alpha, how far it reaches).
+pub(super) const AURORA: [(usize, f32, u32, f32, f32); 4] = [
+    (0, 45., 0x6b4dff, 0.9, 0.62),
+    (2, 315., 0xffa94d, 0.6, 0.5),
+    (1, 0., 0xff4fa0, 0.55, 0.42),
+    (3, 300., 0x3fa9ff, 0.22, 0.4),
+];
+
+/// The sun's face, warm towards its lower edge.
+pub(super) fn sun_face() -> gpui::Background {
+    gradient(160., c(0xfffaf0, 1.), c(0xffc27a, 1.))
+}
+
+/// How bright Inbox zero's stars are: all out under Classic's night, and under the sun and
+/// the moon fewer as the sun climbs.
+pub(super) fn starlight(zero: ZeroLook, body: crate::daylight::Body, height: f32) -> f32 {
+    match zero {
+        ZeroLook::Classic => 1.,
+        ZeroLook::Daylight => crate::daylight::stars(body, height),
+    }
+}
+
+/// Inbox zero's horizon: a line drawn out from the middle, fading towards both ends.
+pub(super) fn horizon_line() -> Div {
+    let half = |from: f32, to: f32| {
+        div()
+            .flex_1()
+            .h_full()
+            .bg(gradient(90., c(0xffffff, from), c(0xffffff, to)))
+    };
+    div()
+        .flex()
+        .h(dp(1.))
+        .child(half(0., 0.28))
+        .child(half(0.28, 0.))
+}
+
+/// Classic's "Inbox zero." at `size`, in the language's serif, its tail (after the last
+/// comma, or the last word) in italic where that serif has one.
+pub(super) fn classic_text(size: f32) -> Div {
+    let headline = t!("list-inbox-zero");
+    let start = headline
+        .rfind(", ")
+        .map(|i| i + 2)
+        .or(headline.rfind(' ').map(|i| i + 1))
+        .filter(|_| crate::theme::serif_italic())
+        .unwrap_or(headline.len());
+    let italic = HighlightStyle {
+        font_style: Some(FontStyle::Italic),
+        ..Default::default()
+    };
+    let end = headline.len();
+    div()
+        .font_family(crate::theme::serif())
+        .text_size(dp(size))
+        .line_height(dp((size * 1.14).round()))
+        .text_color(c(0xf5f3ef, 1.))
+        .child(StyledText::new(headline.to_string()).with_highlights([(start..end, italic)]))
 }
 
 /// For each entry of `range`, whether a striped list shades it: every other message,

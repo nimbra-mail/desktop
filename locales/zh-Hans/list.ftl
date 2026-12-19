@@ -93,6 +93,7 @@ list-idle-open = 打开
 
 ## Inbox Zero
 
+list-inbox-zero = 收件箱已清空。
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 按
 list-undo-after = 撤销

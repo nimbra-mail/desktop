@@ -202,6 +202,10 @@ settings-unread-stand-out = Make unread mail stand out
 settings-unread-stand-out-detail = Unread mail in bold, read mail quieter.
 settings-account-colors = Account colors
 settings-account-colors-detail = In a list of several accounts, such as All inboxes, a thin bar in each account’s color runs down the left of its emails.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sun and moon
+settings-inbox-zero-classic = Classic
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
 settings-row-button-done = Mark done

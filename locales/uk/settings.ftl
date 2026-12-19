@@ -201,6 +201,10 @@ settings-unread-stand-out = Виділяти непрочитані листи
 settings-unread-stand-out-detail = Непрочитані листи жирним, прочитані приглушено.
 settings-account-colors = Кольори облікових записів
 settings-account-colors-detail = У списку кількох облікових записів, як-от «Усі вхідні», вузька смуга ліворуч від кожного листа показує колір його облікового запису.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Сонце й місяць
+settings-inbox-zero-classic = Класичний
 settings-row-buttons = Кнопки біля розмови, не більше чотирьох
 settings-row-button-done = Позначити як готове
 settings-row-button-snooze = Відкласти

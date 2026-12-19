@@ -201,6 +201,10 @@ settings-unread-stand-out = Olvasatlan levelek kiemelése
 settings-unread-stand-out-detail = Olvasatlan levelek félkövéren, olvasottak visszafogottabban.
 settings-account-colors = Fiókszínek
 settings-account-colors-detail = Több fiók listájában, például az Összes bejövőben, minden levél bal oldalán egy keskeny sáv mutatja a fiókja színét.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Nap és hold
+settings-inbox-zero-classic = Klasszikus
 settings-row-buttons = Gombok egy beszélgetésen, legfeljebb négy
 settings-row-button-done = Késznek jelölés
 settings-row-button-snooze = Elhalasztás
