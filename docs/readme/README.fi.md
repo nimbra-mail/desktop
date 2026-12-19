@@ -71,6 +71,88 @@
 
 [Kaikki, mitä se osaa](../../docs/guide.md#features)
 
+## Teemat
+
+Kuusi värisarjaa, kukin vaaleana ja tummana, ja luettelo asetettuna haluamallasi tavalla: lukuruudun viereen tai koko ikkunan levyiseksi, kolmella tiheydellä. Kaikki kohdassa Asetukset › Ulkoasu. [Kokeile niitä kaikkia osoitteessa nimbra.me/themes](https://nimbra.me/themes).
+
+### Asettelut
+
+<table>
+  <tr>
+    <th>Listan oikealla</th>
+    <th>Ei jakoa</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Luettelo lukuruudun vieressä, tiheydellä Oletus." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Luettelo koko ikkunan levyisenä, yksi rivi keskustelua kohden (Väljä)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Värit
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra Nimbra-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra Mono-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra One-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra Nord-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra JetBrains-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra Meridian-väreissä: sivupalkki, luettelo ja avattu uutiskirje." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Tilit
 
 | Tili | Miten Nimbra yhdistää |
@@ -89,8 +171,12 @@ Uusi posti saapuu heti, jos palvelin tukee sitä (IMAP IDLE, JMAP push), ja vain
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) tai `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 ja 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows voi varoittaa tuntemattomasta julkaisijasta: valitse **Lisätietoja** ja sitten **Suorita silti**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 ja arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (openSUSEssa `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** lisää Nimbran pakettivarasto kerran sivun [nimbra.me/downloads](https://nimbra.me/downloads) ohjeen mukaan, sitten `sudo pacman -Syu nimbra-bin`. Tai lataa julkaisun `PKGBUILD` ja aja sitten `makepkg -si`.
+- **Mikä tahansa jakelu, ei mitään asennettavaa:** julkaisun AppImage (`nimbra-<version>-linux-<arch>.AppImage`, WPE WebKit mukana): tee siitä suoritettava komennolla `chmod +x` ja käynnistä se. Vaatii glibc 2.35:n tai uudemman (Ubuntu 22.04, Debian 12, Fedora 36 ja uudemmat).
+- **Tai** julkaisun tar-paketti ja sitten `./install.sh` (hakemistoon `~/.local`, ilman root-oikeuksia).
 
-Nimbra päivittää itsensä kaikilla kolmella. Se on alfavaiheessa: varaudu keskeneräisyyksiin. [Sähköpostin yhdistäminen](../../docs/accounts.md) kertoo Gmailista, Microsoftista, IMAPista ja JMAPista, [CHANGELOG.md](../../CHANGELOG.md) kertoo, mitä on uutta, ja [Nimbran kehittäminen](../../docs/development.md) neuvoo, miten rakennat sen itse.
+Nimbra päivittää itsensä Macilla ja Windowsissa, Linuxissa järjestelmän päivitysten mukana: .deb- ja .rpm-paketit lisäävät Nimbran pakettivaraston (apt, dnf, zypper), Archissa uudet versiot tulevat komennolla `pacman -Syu`, ja AppImagen ja tar-paketin Nimbra päivittää itsensä. Jokainen Linux-paketti ja -pakettivarasto on allekirjoitettu avaimella `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Se on alfavaiheessa: varaudu keskeneräisyyksiin. [Sähköpostin yhdistäminen](../../docs/accounts.md) kertoo Gmailista, Microsoftista, IMAPista ja JMAPista, [CHANGELOG.md](../../CHANGELOG.md) kertoo, mitä on uutta, ja [Nimbran kehittäminen](../../docs/development.md) neuvoo, miten rakennat sen itse.
 
 <a id="keys"></a>
 

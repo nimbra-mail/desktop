@@ -71,6 +71,88 @@
 
 [Tot ce poate face](../../docs/guide.md#features)
 
+## Teme
+
+Șase seturi de culori, fiecare în variantă luminoasă și întunecată, și lista așezată cum vă place: lângă panoul de citire sau pe toată lățimea ferestrei, în trei densități. Totul în Setări › Aspect. [Încercați-le pe toate pe nimbra.me/themes](https://nimbra.me/themes).
+
+### Aranjamente
+
+<table>
+  <tr>
+    <th>În dreapta listei</th>
+    <th>Fără împărțire</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Lista lângă panoul de citire, la densitatea Implicită." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Lista pe toată lățimea ferestrei, câte o conversație pe rând (Aerisită)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Culori
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra în culorile Nimbra: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra în culorile Mono: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra în culorile One: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra în culorile Nord: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra în culorile JetBrains: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra în culorile Meridian: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Conturi
 
 | Cont | Cum se conectează Nimbra |
@@ -89,8 +171,12 @@ E-mailurile noi sosesc imediat acolo unde serverul permite (IMAP IDLE, JMAP push
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) sau `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 și 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows poate avertiza despre un editor necunoscut: alegeți **Mai multe informații**, apoi **Rulare oricum**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 și arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` pe openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** adăugați o singură dată depozitul Nimbra, cum arată [nimbra.me/downloads](https://nimbra.me/downloads), apoi `sudo pacman -Syu nimbra-bin`. Sau descărcați `PKGBUILD` din versiune, apoi rulați `makepkg -si`.
+- **Orice distribuție, fără instalare:** fișierul AppImage al versiunii (`nimbra-<version>-linux-<arch>.AppImage`, cu WPE WebKit inclus): faceți-l executabil cu `chmod +x` și rulați-l. Necesită glibc 2.35 sau mai nou (Ubuntu 22.04, Debian 12, Fedora 36 și ulterioare).
+- **Sau** arhiva tar a versiunii, apoi `./install.sh` (în `~/.local`, fără root).
 
-Nimbra se actualizează singură pe toate cele trei sisteme. Este în versiune alfa: așteptați-vă la imperfecțiuni. [Conectarea e-mailului](../../docs/accounts.md) acoperă Gmail, Microsoft, IMAP și JMAP, [CHANGELOG.md](../../CHANGELOG.md) conține noutățile, iar [Dezvoltarea Nimbra](../../docs/development.md) explică cum o puteți compila.
+Nimbra se actualizează singură pe Mac și Windows, iar pe Linux odată cu actualizările sistemului: pachetele .deb și .rpm adaugă depozitul Nimbra (apt, dnf, zypper), pe Arch versiunile noi vin prin `pacman -Syu`, iar AppImage-ul și Nimbra din arhiva tar se actualizează singure. Toate pachetele și depozitele pentru Linux sunt semnate cu cheia `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Este în versiune alfa: așteptați-vă la imperfecțiuni. [Conectarea e-mailului](../../docs/accounts.md) acoperă Gmail, Microsoft, IMAP și JMAP, [CHANGELOG.md](../../CHANGELOG.md) conține noutățile, iar [Dezvoltarea Nimbra](../../docs/development.md) explică cum o puteți compila.
 
 <a id="keys"></a>
 

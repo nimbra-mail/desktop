@@ -71,6 +71,88 @@
 
 [Alt den kan](../../docs/guide.md#features)
 
+## Temaer
+
+Seks fargesett, hvert i lyst og mørkt, og listen lagt ut slik du vil: ved siden av leseruten eller over hele vinduet, i tre tettheter. Alt i Innstillinger › Utseende. [Prøv alle på nimbra.me/themes](https://nimbra.me/themes).
+
+### Oppsett
+
+<table>
+  <tr>
+    <th>Til høyre for listen</th>
+    <th>Ingen deling</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Listen ved siden av leseruten, med tettheten Standard." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Listen over hele vinduet, én linje per samtale (Luftig)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Farger
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra i Nimbra-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra i Mono-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra i One-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra i Nord-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra i JetBrains-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra i Meridian-fargene: sidepanelet, listen og et åpent nyhetsbrev." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Kontoer
 
 | Konto | Slik kobler Nimbra til |
@@ -89,8 +171,12 @@ Ny e-post kommer med en gang der tjeneren støtter det (IMAP IDLE, JMAP push), o
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download), eller `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 og 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows kan advare om en ukjent utgiver: velg **Mer informasjon** og deretter **Kjør likevel**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 og arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` på openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** legg til Nimbras pakkebrønn én gang, slik [nimbra.me/downloads](https://nimbra.me/downloads) viser, og kjør deretter `sudo pacman -Syu nimbra-bin`. Eller last ned utgivelsens `PKGBUILD` og kjør `makepkg -si`.
+- **Hvilken som helst distribusjon, ingenting å installere:** utgivelsens AppImage (`nimbra-<version>-linux-<arch>.AppImage`, med WPE WebKit innebygd): gjør den kjørbar med `chmod +x` og start den. Krever glibc 2.35 eller nyere (Ubuntu 22.04, Debian 12, Fedora 36 og senere).
+- **Eller** utgivelsens tarball, og deretter `./install.sh` (til `~/.local`, uten root).
 
-Nimbra oppdaterer seg selv på alle tre. Den er i alfa: regn med noen skarpe kanter. [Koble til e-posten din](../../docs/accounts.md) dekker Gmail, Microsoft, IMAP og JMAP, [CHANGELOG.md](../../CHANGELOG.md) viser hva som er nytt, og [Utvikle Nimbra](../../docs/development.md) forklarer hvordan du bygger den selv.
+Nimbra oppdaterer seg selv på Mac og Windows, og med systemoppdateringene på Linux: .deb og .rpm legger til Nimbras pakkebrønn (apt, dnf, zypper), på Arch henter `pacman -Syu` nye versjoner, og AppImage og Nimbra fra tarballen oppdaterer seg selv. Alle Linux-pakker og pakkebrønner er signert med nøkkelen `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Nimbra er i alfa: regn med noen skarpe kanter. [Koble til e-posten din](../../docs/accounts.md) dekker Gmail, Microsoft, IMAP og JMAP, [CHANGELOG.md](../../CHANGELOG.md) viser hva som er nytt, og [Utvikle Nimbra](../../docs/development.md) forklarer hvordan du bygger den selv.
 
 <a id="keys"></a>
 

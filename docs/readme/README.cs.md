@@ -71,6 +71,88 @@
 
 [Všechno, co umí](../../docs/guide.md#features)
 
+## Motivy
+
+Šest barevných sad, každá ve světlé i tmavé verzi, a seznam rozložený podle tebe: vedle panelu čtení nebo přes celé okno, ve třech hustotách. Vše najdeš v Nastavení › Vzhled. [Vyzkoušej je všechny na nimbra.me/themes](https://nimbra.me/themes).
+
+### Rozvržení
+
+<table>
+  <tr>
+    <th>Vpravo od seznamu</th>
+    <th>Bez rozdělení</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Seznam vedle panelu čtení, v hustotě Výchozí." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Seznam přes celé okno, jeden řádek na položku (Volná)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Barvy
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra v barvách Nimbra: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra v barvách Mono: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra v barvách One: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra v barvách Nord: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra v barvách JetBrains: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra v barvách Meridian: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Účty
 
 | Účet | Jak se Nimbra připojuje |
@@ -89,8 +171,12 @@ Nová pošta dorazí hned tam, kde to server podporuje (IMAP IDLE, JMAP push), a
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) nebo `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 a 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows může varovat před neznámým vydavatelem: zvol **Další informace** a pak **Přesto spustit**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 a arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (na openSUSE `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** jednou přidej repozitář Nimbry, jak ukazuje [nimbra.me/downloads](https://nimbra.me/downloads), a pak `sudo pacman -Syu nimbra-bin`. Nebo si stáhni `PKGBUILD` z vydání a spusť `makepkg -si`.
+- **Jakákoli distribuce, nic k instalaci:** AppImage z vydání (`nimbra-<version>-linux-<arch>.AppImage`, s WPE WebKit uvnitř): nastav mu `chmod +x` a spusť ho. Potřebuje glibc 2.35 nebo novější (Ubuntu 22.04, Debian 12, Fedora 36 a novější).
+- **Nebo** tarball z vydání a pak `./install.sh` (do `~/.local`, bez roota).
 
-Nimbra se sama aktualizuje na všech třech systémech. Je ve verzi alfa: počítej s nedodělky. [Připojení pošty](../../docs/accounts.md) pokrývá Gmail, Microsoft, IMAP a JMAP, v [CHANGELOG.md](../../CHANGELOG.md) najdeš novinky a [Vývoj Nimbry](../../docs/development.md) popisuje, jak si ji sestavit.
+Nimbra se sama aktualizuje na Macu a ve Windows, na Linuxu s aktualizacemi systému: balíčky .deb a .rpm přidají repozitář Nimbry (apt, dnf, zypper), na Archu přináší nové verze `pacman -Syu` a Nimbra z AppImage i z tarballu se aktualizuje sama. Každý linuxový balíček i repozitář je podepsaný klíčem `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Je ve verzi alfa: počítej s nedodělky. [Připojení pošty](../../docs/accounts.md) pokrývá Gmail, Microsoft, IMAP a JMAP, v [CHANGELOG.md](../../CHANGELOG.md) najdeš novinky a [Vývoj Nimbry](../../docs/development.md) popisuje, jak si ji sestavit.
 
 <a id="keys"></a>
 

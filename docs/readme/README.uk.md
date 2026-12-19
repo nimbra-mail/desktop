@@ -71,6 +71,88 @@
 
 [Усе, що він уміє](../../docs/guide.md#features)
 
+## Теми
+
+Шість наборів кольорів, кожен у світлому й темному варіанті, і список, розташований так, як вам зручно: поруч із панеллю читання або на все вікно, з трьома варіантами щільності. Усе це в Параметри › Оформлення. [Спробуйте всі на nimbra.me/themes](https://nimbra.me/themes).
+
+### Розташування
+
+<table>
+  <tr>
+    <th>Праворуч від списку</th>
+    <th>Без поділу</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Список поруч із панеллю читання, щільність Стандартна." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Список на все вікно, кожен лист в один рядок (Простора)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Кольори
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra в кольорах Nimbra: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra в кольорах Mono: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra в кольорах One: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra в кольорах Nord: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra в кольорах JetBrains: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra в кольорах Meridian: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Облікові записи
 
 | Обліковий запис | Як підключається Nimbra |
@@ -89,8 +171,12 @@
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) або `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 і 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows може попередити про невідомого видавця: виберіть **Докладніше**, потім **Усе одно запустити**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 і arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` в openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** один раз додайте репозиторій Nimbra, як показано на [nimbra.me/downloads](https://nimbra.me/downloads), потім `sudo pacman -Syu nimbra-bin`. Або завантажте `PKGBUILD` із релізу, потім `makepkg -si`.
+- **Будь-який дистрибутив, нічого не встановлюючи:** AppImage із релізу (`nimbra-<version>-linux-<arch>.AppImage`, з WPE WebKit усередині): зробіть його виконуваним через `chmod +x` і запустіть. Потрібна glibc 2.35 або новіша (Ubuntu 22.04, Debian 12, Fedora 36 і новіші).
+- **Або** tar-архів із релізу, потім `./install.sh` (у `~/.local`, без root).
 
-Nimbra оновлюється сама на всіх трьох системах. Це альфа-версія: можливі шорсткості. У розділі [Підключення пошти](../../docs/accounts.md) описано Gmail, Microsoft, IMAP і JMAP, у [CHANGELOG.md](../../CHANGELOG.md) зібрано новинки, а в [Розробці Nimbra](../../docs/development.md) розповідається, як зібрати її самостійно.
+Nimbra оновлюється сама на Mac і Windows, а на Linux разом з оновленнями системи: пакети .deb і .rpm додають репозиторій Nimbra (apt, dnf, zypper), на Arch нові версії приходять через `pacman -Syu`, а AppImage і Nimbra з tar-архіву оновлюються самі. Усі пакети й репозиторії для Linux підписано ключем `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Це альфа-версія: можливі шорсткості. У розділі [Підключення пошти](../../docs/accounts.md) описано Gmail, Microsoft, IMAP і JMAP, у [CHANGELOG.md](../../CHANGELOG.md) зібрано новинки, а в [Розробці Nimbra](../../docs/development.md) розповідається, як зібрати її самостійно.
 
 <a id="keys"></a>
 

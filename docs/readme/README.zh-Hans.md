@@ -70,6 +70,88 @@
 
 [它能做的一切](../../docs/guide.md#features)
 
+## 主题
+
+六套配色，每套都有浅色和深色，列表也能按你的习惯排布：放在阅读窗格旁边，或横跨整个窗口，并有三种密度可选。全部在设置 › 外观中。[在 nimbra.me/themes 上逐一试试](https://nimbra.me/themes)。
+
+### 布局
+
+<table>
+  <tr>
+    <th>列表右侧</th>
+    <th>不分栏</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="列表位于阅读窗格旁边，密度为默认。" width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="列表横跨整个窗口，每封邮件占一行（宽松）。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### 配色
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Mono 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="One 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nord 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="JetBrains 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Meridian 配色下的 Nimbra：边栏、列表和一封打开的简报。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## 账户
 
 | 账户 | Nimbra 如何连接 |
@@ -88,8 +170,12 @@
 - **Mac**（macOS 12+）：[`Nimbra.dmg`](https://nimbra.me/download)，或 `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**（10 和 11）：[`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest)。Windows 可能会提示发布者未知：选择**更多信息**，然后选择**仍要运行**。
 - **Linux**（Ubuntu 24.04+、Debian；x86_64 和 arm64）：`sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+、openSUSE Tumbleweed：**`sudo dnf install ./nimbra-<version>-1.<arch>.rpm`（openSUSE 上用 `zypper install`）
+- **Arch、Manjaro、EndeavourOS、Arch Linux ARM：**按 [nimbra.me/downloads](https://nimbra.me/downloads) 上的说明添加一次 Nimbra 的软件源，然后运行 `sudo pacman -Syu nimbra-bin`。也可以下载该版本的 `PKGBUILD`，然后运行 `makepkg -si`。
+- **任意发行版，无需安装：**该版本的 AppImage（`nimbra-<version>-linux-<arch>.AppImage`，内含 WPE WebKit）：用 `chmod +x` 赋予执行权限后直接运行。需要 glibc 2.35 或更新版本（Ubuntu 22.04、Debian 12、Fedora 36 及更新版本）。
+- **或者**下载该版本的 tar 压缩包，然后运行 `./install.sh`（安装到 `~/.local`，无需 root）。
 
-Nimbra 在三个平台上都会自动更新。目前处于 Alpha 阶段：难免有些粗糙。[连接你的邮件](../../docs/accounts.md)介绍了 Gmail、Microsoft、IMAP 和 JMAP，[CHANGELOG.md](../../CHANGELOG.md) 列出了更新内容，[开发 Nimbra](../../docs/development.md) 说明了如何自己构建。
+Nimbra 在 Mac 和 Windows 上会自动更新，在 Linux 上则随系统更新：.deb 和 .rpm 包会添加 Nimbra 的软件源（apt、dnf、zypper），Arch 上通过 `pacman -Syu` 获取新版本，AppImage 和从 tar 压缩包安装的 Nimbra 会自动更新。所有 Linux 软件包和软件源都使用密钥 `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` 签名。目前处于 Alpha 阶段：难免有些粗糙。[连接你的邮件](../../docs/accounts.md)介绍了 Gmail、Microsoft、IMAP 和 JMAP，[CHANGELOG.md](../../CHANGELOG.md) 列出了更新内容，[开发 Nimbra](../../docs/development.md) 说明了如何自己构建。
 
 <a id="keys"></a>
 

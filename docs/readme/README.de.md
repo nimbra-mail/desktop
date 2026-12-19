@@ -70,6 +70,88 @@
 
 [Alles, was es kann](../../docs/guide.md#features)
 
+## Themes
+
+Sechs Farbsets, jedes hell und dunkel, und die Liste so angeordnet, wie du willst: neben dem Lesebereich oder über das ganze Fenster, in drei Dichten. Alles unter Einstellungen › Darstellung. [Probier sie alle auf nimbra.me/themes aus](https://nimbra.me/themes).
+
+### Layouts
+
+<table>
+  <tr>
+    <th>Rechts der Liste</th>
+    <th>Keine Teilung</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Die Liste neben dem Lesebereich, in der Dichte Standard." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Die Liste über das ganze Fenster, eine Zeile pro Eintrag (Großzügig)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Farben
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra in den Farben Nimbra: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra in den Farben Mono: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra in den Farben One: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra in den Farben Nord: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra in den Farben JetBrains: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra in den Farben Meridian: die Seitenleiste, die Liste und ein geöffneter Newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## Konten
 
 | Konto | So verbindet sich Nimbra |
@@ -88,8 +170,12 @@ Neue E-Mails kommen sofort an, wo der Server es unterstützt (IMAP IDLE, JMAP Pu
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download), oder `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 und 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows warnt eventuell vor einem unbekannten Herausgeber: Wähle **Weitere Informationen**, dann **Trotzdem ausführen**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 und arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` unter openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** Füge einmal Nimbras Paketquelle hinzu, wie [nimbra.me/downloads](https://nimbra.me/downloads) es zeigt, dann `sudo pacman -Syu nimbra-bin`. Oder lade das `PKGBUILD` des Releases herunter, dann `makepkg -si`.
+- **Jede Distribution, nichts zu installieren:** das AppImage des Releases (`nimbra-<version>-linux-<arch>.AppImage`, mit WPE WebKit an Bord): Mach es mit `chmod +x` ausführbar und starte es. Braucht glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12, Fedora 36 und neuer).
+- **Oder** das Tarball des Releases, dann `./install.sh` (nach `~/.local`, ohne root).
 
-Nimbra aktualisiert sich auf allen drei Systemen selbst. Es ist in der Alpha-Phase: Rechne mit Ecken und Kanten. [Deine E-Mails verbinden](../../docs/accounts.md) erklärt Gmail, Microsoft, IMAP und JMAP, in [CHANGELOG.md](../../CHANGELOG.md) steht, was neu ist, und [Nimbra entwickeln](../../docs/development.md) zeigt, wie du es selbst baust.
+Nimbra aktualisiert sich auf dem Mac und unter Windows selbst, unter Linux mit den Systemupdates: Das .deb und das .rpm fügen Nimbras Paketquelle hinzu (apt, dnf, zypper), unter Arch bringt `pacman -Syu` neue Versionen, und Nimbra aus dem AppImage und dem Tarball aktualisiert sich selbst. Jedes Linux-Paket und jede Paketquelle ist mit dem Schlüssel `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` signiert. Es ist in der Alpha-Phase: Rechne mit Ecken und Kanten. [Deine E-Mails verbinden](../../docs/accounts.md) erklärt Gmail, Microsoft, IMAP und JMAP, in [CHANGELOG.md](../../CHANGELOG.md) steht, was neu ist, und [Nimbra entwickeln](../../docs/development.md) zeigt, wie du es selbst baust.
 
 <a id="keys"></a>
 
