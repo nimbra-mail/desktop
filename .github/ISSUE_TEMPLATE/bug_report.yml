@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Nimbra crashes, got worse, or behaves wrong.
+description: Something in Nimbra crashes, got worse, or behaves wrong, on macOS, Windows or Linux.
 labels: [bug]
 body:
   - type: markdown
@@ -17,16 +17,41 @@ body:
     attributes:
       label: Nimbra version or commit
       description: Settings › About shows the version.
-      placeholder: 0.1.0, or a commit on main
+      placeholder: 0.1.74, or a commit on main
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
     validations:
       required: true
   - type: input
-    id: macos
+    id: os-version
     attributes:
-      label: macOS version
-      placeholder: macOS 26.1
+      label: System version
+      description: On Linux, the distribution, the desktop, and Wayland or X11.
+      placeholder: macOS 26.1, Windows 11 24H2, or Ubuntu 24.04 with GNOME on Wayland
     validations:
       required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed Nimbra
+      options:
+        - Mac app from nimbra.me
+        - Homebrew
+        - Windows installer
+        - .deb (Ubuntu, Debian)
+        - .rpm (Fedora, openSUSE)
+        - Arch repository or PKGBUILD
+        - AppImage
+        - Tarball (install.sh)
+        - Built from source
   - type: dropdown
     id: account
     attributes:
@@ -34,8 +59,9 @@ body:
       multiple: true
       options:
         - Gmail
-        - IMAP (say which provider below)
         - Microsoft (Outlook, Hotmail, 365)
+        - IMAP (say which provider below)
+        - JMAP (Fastmail or another)
         - Sample data
         - All inboxes, with several accounts
     validations:
@@ -46,8 +72,12 @@ body:
       label: Recording or screenshots
       description: Drag files in. A screen recording is the fastest way to a fix.
   - type: textarea
-    id: crash-report
+    id: diagnostics
     attributes:
-      label: Crash report
-      description: If it crashed, paste the report from ~/Library/Logs/DiagnosticReports.
+      label: Diagnostics report
+      description: >-
+        In Nimbra, Settings › Diagnostics › Copy, then paste it here. It hides addresses, passwords and
+        sign-ins and holds none of your mail, but read it before you post. If Nimbra crashed, the crash is
+        in it too. If Nimbra won't open, attach its log file, nimbra.log, instead: in ~/Library/Logs/Nimbra
+        on a Mac, %LOCALAPPDATA%\Nimbra\Cache on Windows, or ~/.cache/nimbra on Linux.
       render: text

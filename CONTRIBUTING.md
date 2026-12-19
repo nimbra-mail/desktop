@@ -234,10 +234,13 @@ Use the bug report form; blank issues are off, and feature ideas go to
 recording. Include:
 
 - the commit or version (Settings › About shows the version),
-- your macOS version,
-- the account type (Gmail, IMAP with the provider, Microsoft) and whether you use All inboxes,
+- your system (macOS, Windows or Linux) and its version; on Linux also the distribution, the desktop, Wayland or X11,
+  and how you installed Nimbra,
+- the account type (Gmail, Microsoft, IMAP with the provider, JMAP) and whether you use All inboxes,
 - the steps, and how often it happens if it's only sometimes,
-- the crash report from `~/Library/Logs/DiagnosticReports`, if it crashed.
+- the diagnostics report (Settings › Diagnostics › Copy), which holds a crash too. If Nimbra won't open, its log file
+  `nimbra.log` instead: in `~/Library/Logs/Nimbra` on a Mac, `%LOCALAPPDATA%\Nimbra\Cache` on Windows, or
+  `~/.cache/nimbra` on Linux.
 
 Leave out real addresses, subjects and message text. Redact screenshots.
 
