@@ -8,6 +8,7 @@
 
 ### Changed
 - **Windows stand out from each other on GNOME.** On GNOME, where Nimbra draws its own window frame, every window now has a soft shadow and a thin border, so Settings or a message window over the main window no longer blends into it. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the idea.
+- **One word for a conversation, in every language.** Nimbra now says "conversation" everywhere it said "thread", in keyboard shortcuts, the list, the reading toolbar and Actions, and each language uses one word for it throughout instead of two or three.
 
 ### Fixed
 - **Sidebar rows no longer overlap after dragging them.** On Linux, reordering mailboxes or labels in the sidebar could sometimes leave two rows on top of each other and an empty gap below, until the next drag. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the report.
