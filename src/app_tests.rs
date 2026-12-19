@@ -1114,6 +1114,33 @@ fn h_snoozes_the_thread_until_the_time_picked() {
     );
 }
 
+#[test]
+fn a_reply_ends_a_snooze_while_another_mailbox_is_open() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    // Away from the inbox, a reply comes in and the check puts it there.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+    cx.run_until_parked();
+    let reply = Fake::thread("t1", &["INBOX", "UNREAD"], 9_000);
+    fake.add(reply.clone());
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        n.arrived(&account, vec![Mail::from_summary(reply)], cx)
+    });
+    cx.run_until_parked();
+    // Its snooze is over: it never comes back a second time.
+    let snoozed = nimbra.read_with(cx, |n, _| n.snoozed.len());
+    assert_eq!(snoozed, 0);
+}
+
 /// An account's server with one thread in its inbox, `id`.
 pub(super) fn server_with(email: &str, id: &str) -> Arc<Fake> {
     let fake = Fake::new(email);

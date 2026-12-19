@@ -1442,6 +1442,17 @@ impl Nimbra {
     /// opened, from memory or the store.
     pub(super) fn arrived(&mut self, account: &str, rows: Vec<Mail>, cx: &mut Context<Self>) {
         let mut rows = rows;
+        // A reply to a snoozed thread brought it back: its snooze is over now, whatever is
+        // on screen, so it does not come back again at its time.
+        let theirs: Vec<Mail> = rows
+            .iter()
+            .map(|m| {
+                let mut m = m.clone();
+                m.account.get_or_insert_with(|| account.to_string());
+                m
+            })
+            .collect();
+        self.unsnooze_answered(&theirs);
         // The change feed's arrivals are conversations: a list of messages is never given
         // one; the check that follows the feed lists the new messages instead.
         if self.messages_in(View::Inbox) {
