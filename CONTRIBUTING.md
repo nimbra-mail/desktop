@@ -83,6 +83,18 @@ Things review checks on every UI change:
 A bug that happens sometimes usually means two pieces of code disagree about who owns the state. Prefer the change
 that removes code. A large change to save a little isn't worth it.
 
+### Every setting is in the backup
+
+Settings › General › Backup exports and imports everything someone set up, so a new computer can pick up where
+the old one left off. A new setting goes in that file in the same change:
+
+- In nimbra-core's `Settings`, it's carried already.
+- Kept by the desktop app in its own file (`list.json`, `tray.json` and the like), add it to `AppPart` in
+  `src/settings_backup.rs`, apply it on import through the setting's own setter, and extend its tests.
+- Left out on purpose, say why in `settings_backup.rs`'s module comment. Today that's what assistants may do (a file
+  must never grant access to mail), Apple Contacts (each Mac's own permission), AI's local CLI paths and accepted
+  notices (each computer's own), and state that isn't a setting, such as where windows sit.
+
 ### It's fast
 
 Nimbra opens into your mail from its local store and refreshes in the background. Don't add work to launch, to the

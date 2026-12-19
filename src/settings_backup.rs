@@ -1,7 +1,11 @@
 //! Settings › General › Backup: everything set up in Nimbra, exported to one file and
 //! imported from it (`nimbra_core::backup`). The engine keeps the settings and checks a
-//! file to import; the Mac app adds what only it keeps (shortcuts, swipe actions and the
-//! app icon) under `app`, and checks those itself.
+//! file to import; the desktop app adds what only it keeps under `app` (`AppPart`), and
+//! checks those itself.
+//!
+//! Every setting someone can change in Settings goes in the file. Left out on purpose:
+//! what assistants may do (a file must never grant access to mail), Apple Contacts (each
+//! Mac's own permission), and state that is no setting (where windows sit, what was seen).
 
 use super::*;
 use nimbra_core::backup::{self, Backup, Plan};
@@ -18,16 +22,30 @@ const SHORTCUTS: &str = "shortcuts";
 const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
 const APP_ICON: &str = "app_icon";
+const LIST: &str = "list";
+const SCROLLBARS: &str = "scrollbars";
+const TRAY: &str = "tray";
+const SAVING: &str = "saving";
+const AI: &str = "ai";
 
 impl Nimbra {
     /// This Mac's backup file, as bytes.
     fn backup_file(&self) -> anyhow::Result<Vec<u8>> {
-        let app = app_values(
-            &crate::shortcuts::current(),
-            self.swipes,
-            self.sidebar_prefs,
-            crate::app_icon::current(),
-        )?;
+        let app = app_values(&AppPart {
+            shortcuts: Some(crate::shortcuts::current()),
+            swipes: Some(self.swipes),
+            sidebar: Some(self.sidebar_prefs),
+            icon: Some(crate::app_icon::current().to_string()),
+            list: Some(self.look),
+            scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
+                shown: crate::scrollbars::shown(),
+            }),
+            tray: Some(crate::tray::TrayPrefs {
+                keep_in_tray: crate::tray::kept_in_tray(),
+            }),
+            saving: Some(self.save_to.clone()),
+            ai: Some(crate::ai::settings::load().for_backup()),
+        })?;
         backup::export(&self.settings, app)
     }
 
@@ -69,6 +87,21 @@ impl Nimbra {
         }
         if let Some(icon) = part.icon {
             crate::app_icon::choose(&icon);
+        }
+        if let Some(look) = part.list {
+            self.set_look(look, cx);
+        }
+        if let Some(prefs) = part.scrollbars {
+            crate::scrollbars::set_shown(prefs.shown);
+        }
+        if let Some(prefs) = part.tray {
+            crate::tray::set_kept_in_tray(prefs.keep_in_tray);
+        }
+        if let Some(to) = part.saving {
+            self.set_save_to(to.here(), cx);
+        }
+        if let Some(ai) = part.ai {
+            crate::ai::settings::change(|here| *here = ai.restored_over(here));
         }
         cx.refresh_windows();
         cx.notify();
@@ -321,45 +354,71 @@ impl SettingsWindow {
     }
 }
 
-/// What the app itself keeps in a backup (`Backup::app`), each part as read from a file:
-/// one that is missing or not what it should be is `None`, and leaves what is set here.
+/// What the desktop app itself keeps in a backup (`Backup::app`), each part under its own
+/// name. Read back, each is checked as its own file is when read: one that is missing or
+/// not what it should be is `None`, and leaves what is set here.
 #[derive(Debug, Default, PartialEq)]
 struct AppPart {
     shortcuts: Option<crate::shortcuts::Overrides>,
     swipes: Option<crate::swipe::Swipes>,
     sidebar: Option<crate::sidebar_prefs::SidebarPrefs>,
     icon: Option<String>,
+    /// Settings › Appearance: the list's layout and Inbox zero (`list_look.rs`).
+    list: Option<crate::list_look::ListLook>,
+    scrollbars: Option<crate::scrollbars::ScrollbarPrefs>,
+    tray: Option<crate::tray::TrayPrefs>,
+    /// Where attachments are saved (`SaveTo::here` once read).
+    saving: Option<crate::saving::SaveTo>,
+    /// AI without this computer's own parts (`ai::settings::Settings::for_backup`).
+    ai: Option<crate::ai::settings::Settings>,
 }
 
-/// The app's part of a backup, as `backup_file` writes it.
+/// The app's part of a backup, as `backup_file` writes it: each part that is set.
 fn app_values(
-    shortcuts: &crate::shortcuts::Overrides,
-    swipes: crate::swipe::Swipes,
-    sidebar: crate::sidebar_prefs::SidebarPrefs,
-    icon: &str,
+    part: &AppPart,
 ) -> anyhow::Result<std::collections::BTreeMap<String, serde_json::Value>> {
-    let mut app = std::collections::BTreeMap::new();
-    app.insert(SHORTCUTS.to_string(), serde_json::to_value(shortcuts)?);
-    app.insert(SWIPES.to_string(), serde_json::to_value(swipes)?);
-    app.insert(SIDEBAR.to_string(), serde_json::to_value(sidebar)?);
-    app.insert(APP_ICON.to_string(), icon.into());
-    Ok(app)
+    fn json<T: serde::Serialize>(value: &Option<T>) -> anyhow::Result<Option<serde_json::Value>> {
+        Ok(value.as_ref().map(serde_json::to_value).transpose()?)
+    }
+    let parts = [
+        (SHORTCUTS, json(&part.shortcuts)?),
+        (SWIPES, json(&part.swipes)?),
+        (SIDEBAR, json(&part.sidebar)?),
+        (APP_ICON, json(&part.icon)?),
+        (LIST, json(&part.list)?),
+        (SCROLLBARS, json(&part.scrollbars)?),
+        (TRAY, json(&part.tray)?),
+        (SAVING, json(&part.saving)?),
+        (AI, json(&part.ai)?),
+    ];
+    Ok(parts
+        .into_iter()
+        .filter_map(|(key, value)| Some((key.to_string(), value?)))
+        .collect())
 }
 
 /// The app's part of a backup read, each checked as its own file is when read.
 fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppPart {
-    let value = |key: &str| app.get(key).cloned();
+    fn read<T: serde::de::DeserializeOwned>(
+        app: &std::collections::BTreeMap<String, serde_json::Value>,
+        key: &str,
+    ) -> Option<T> {
+        app.get(key)
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+    }
     AppPart {
         shortcuts: app
             .get(SHORTCUTS)
             .and_then(|keys| serde_json::to_vec(keys).ok())
             .and_then(|bytes| crate::shortcuts::parse(&bytes)),
-        swipes: value(SWIPES).and_then(|swipes| serde_json::from_value(swipes).ok()),
-        sidebar: value(SIDEBAR).and_then(|prefs| serde_json::from_value(prefs).ok()),
-        icon: app
-            .get(APP_ICON)
-            .and_then(|icon| icon.as_str())
-            .map(str::to_string),
+        swipes: read(app, SWIPES),
+        sidebar: read(app, SIDEBAR),
+        icon: read(app, APP_ICON),
+        list: read(app, LIST),
+        scrollbars: read(app, SCROLLBARS),
+        tray: read(app, TRAY),
+        saving: read(app, SAVING),
+        ai: read(app, AI),
     }
 }
 
@@ -590,39 +649,54 @@ mod tests {
         crate::shortcuts::parse(br#"{"mark-done": ["d"]}"#).unwrap()
     }
 
+    /// Every part set, none at its default, as a computer someone set up would have them.
+    fn every_part() -> AppPart {
+        AppPart {
+            shortcuts: Some(mark_done_on_d()),
+            swipes: Some(crate::swipe::Swipes::default()),
+            sidebar: Some(crate::sidebar_prefs::SidebarPrefs::default()),
+            icon: Some("night".into()),
+            list: Some(crate::list_look::ListLook {
+                no_split: true,
+                density: crate::list_look::Density::Compact,
+                zero: crate::list_look::ZeroLook::Classic,
+                ..Default::default()
+            }),
+            scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
+            tray: Some(crate::tray::TrayPrefs {
+                keep_in_tray: false,
+            }),
+            saving: Some(crate::saving::SaveTo {
+                folder: Some("/srv/attachments".into()),
+                ask: true,
+            }),
+            ai: Some(crate::ai::settings::Settings {
+                on: true,
+                limit: 50_000,
+                ..Default::default()
+            }),
+        }
+    }
+
     #[test]
     fn the_apps_part_reads_back_as_it_was_written() {
-        let (swipes, sidebar) = (
-            crate::swipe::Swipes::default(),
-            crate::sidebar_prefs::SidebarPrefs::default(),
-        );
-        let app = app_values(&mark_done_on_d(), swipes, sidebar, "night").unwrap();
-        assert_eq!(
-            app_part(&app),
-            AppPart {
-                shortcuts: Some(mark_done_on_d()),
-                swipes: Some(swipes),
-                sidebar: Some(sidebar),
-                icon: Some("night".into()),
-            }
-        );
+        let part = every_part();
+        assert_eq!(app_part(&app_values(&part).unwrap()), part);
     }
 
     #[test]
     fn a_damaged_part_is_left_out_and_the_rest_still_comes_back() {
-        let mut app = app_values(
-            &mark_done_on_d(),
-            crate::swipe::Swipes::default(),
-            crate::sidebar_prefs::SidebarPrefs::default(),
-            "night",
-        )
-        .unwrap();
+        let mut app = app_values(&every_part()).unwrap();
         app.insert(SWIPES.into(), serde_json::json!("sideways"));
         app.insert(APP_ICON.into(), serde_json::json!(7));
+        app.insert(LIST.into(), serde_json::json!({"zero": 3}));
+        app.insert(AI.into(), serde_json::json!({"provider": "elsewhere"}));
         app.remove(SIDEBAR);
         let part = app_part(&app);
         assert_eq!(part.shortcuts, Some(mark_done_on_d()));
         assert_eq!((part.swipes, part.sidebar, part.icon), (None, None, None));
+        assert_eq!((part.list, part.ai), (None, None));
+        assert_eq!(part.scrollbars, every_part().scrollbars);
         // Another app's file, or one from before these were kept: nothing.
         assert_eq!(app_part(&Default::default()), AppPart::default());
     }
