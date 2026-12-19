@@ -20,6 +20,7 @@ mod codes;
 mod composer_place;
 mod csd;
 mod data;
+mod daylight;
 mod drag_scroll;
 mod edge_scroll;
 mod editor;
@@ -210,6 +211,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "clear-format",
     "undo",
     "redo",
+    "crescent",
     "strikethrough",
     "text-color",
     "font",

@@ -21,6 +21,11 @@ pub const TIME: Pattern = Pattern {
     template: "jmm",
     fallback: "date-format-time",
 };
+/// "9:41:07 PM" or "21:41:07": the clock over Inbox Zero.
+pub const TIME_SECONDS: Pattern = Pattern {
+    template: "jmmss",
+    fallback: "date-format-time-seconds",
+};
 /// "9 PM" or "21".
 pub const HOUR: Pattern = Pattern {
     template: "j",

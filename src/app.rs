@@ -890,6 +890,12 @@ pub struct Nimbra {
     sky: Option<crate::sky::Sky>,
     /// Waits for the next falling star.
     sky_timer: Option<gpui::Task<()>>,
+    /// The sun or the moon rising over Inbox Zero, from when it last came up.
+    rise: Option<crate::daylight::Rise>,
+    /// The clock the pointer on the sun or the moon brings up.
+    clock_hover: Option<crate::daylight::ClockHover>,
+    /// Waits for the clock's next second.
+    clock_tick: Option<gpui::Task<()>>,
     /// When today ends, by the wall clock, and the timer that wakes the list then.
     day_ends: Option<std::time::SystemTime>,
     day_timer: Option<gpui::Task<()>>,
@@ -1920,6 +1926,9 @@ impl Nimbra {
             arrival: None,
             sky: None,
             sky_timer: None,
+            rise: None,
+            clock_hover: None,
+            clock_tick: None,
             zero_seen: None,
             files_asked: HashSet::new(),
             files_asking: HashSet::new(),
@@ -4768,6 +4777,7 @@ impl Nimbra {
             window.request_animation_frame();
         }
         self.move_sky(zero_shown, window, cx);
+        self.move_daylight(zero_shown, window, cx);
         let list_shown =
             !empty && self.list_open && matches!(self.status, Status::Demo | Status::Ready);
 

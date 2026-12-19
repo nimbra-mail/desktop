@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **The sun and the moon over Inbox zero.** Instead of the words "Inbox zero.", the sun shines over an empty inbox by day and the moon by night, each rising from the horizon as Inbox zero comes up and sitting as high as the time of day puts it, with the stars fading out as the sun climbs. Point at it to see the time, to the second, above the date. The line of the day under the horizon is now set in the date's small capitals.
 - **Starred emails show a filled star in the list.** A starred conversation's row now shows a filled star, like the one in the reading toolbar, and it sits level with the sender's name. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.73] - 2026-12-19

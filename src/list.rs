@@ -2288,6 +2288,145 @@ impl Nimbra {
         }));
     }
 
+    /// The sun or the moon over Inbox Zero: it rises each time Inbox Zero comes up (after
+    /// the horizon, on a launch that opens on it), drawn every frame while it rises; the
+    /// clock under the pointer fades in and out and ticks once a second.
+    pub(super) fn move_daylight(
+        &mut self,
+        zero_shown: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::daylight::Rise;
+        if !zero_shown {
+            self.rise = None;
+            self.clock_hover = None;
+            self.clock_tick = None;
+            return;
+        }
+        let rise = *self.rise.get_or_insert_with(|| {
+            if crate::system::reduces_motion() {
+                Rise::settled()
+            } else if self.arrival.is_some() {
+                Rise::after(Duration::from_millis(500))
+            } else {
+                Rise::after(Duration::from_millis(80))
+            }
+        });
+        if self.clock_hover.is_some_and(|hover| hover.gone()) {
+            self.clock_hover = None;
+        }
+        if rise.rising() || self.clock_hover.is_some_and(|hover| hover.fading()) {
+            window.request_animation_frame();
+        }
+        if self.clock_hover.is_none_or(|hover| !hover.over) {
+            self.clock_tick = None;
+        } else if self.clock_tick.is_none() {
+            let wait = crate::daylight::to_next_second();
+            self.clock_tick = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(wait).await;
+                this.update(cx, |this, cx| {
+                    this.clock_tick = None;
+                    cx.notify();
+                })
+                .ok();
+            }));
+        }
+    }
+
+    /// The sun or the moon, where the clock puts it, under the date: `rise` is how far it
+    /// has come up from under the horizon, and `glow` how bright its light is.
+    fn daylight(
+        &self,
+        body: crate::daylight::Body,
+        height: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        use crate::daylight::Body;
+        let rise = self.rise.unwrap_or_else(crate::daylight::Rise::settled);
+        let (up, glow) = (rise.up(), rise.glow());
+        // Its centre, between where the headline was (the middle of the sky, BODY_DROP
+        // lower) and the horizon (the bottom of the sky), by how high it is; it starts
+        // under the horizon, out of sight.
+        let share = 0.5 + 0.5 * (1. - height);
+        let drop = BODY_DROP * height;
+        let (share, drop) = (
+            1. + (share - 1.) * up,
+            (BODY / 2. + 48.) + (drop - (BODY / 2. + 48.)) * up,
+        );
+        let ink = c(0xf5f3ef, 1.);
+        let disc = match body {
+            Body::Sun => div()
+                .size_full()
+                .rounded_full()
+                .bg(gradient(160., c(0xfffaf0, 1.), c(0xffc27a, 1.)))
+                // As the moon's: soft layers, each twice as wide and fainter.
+                .shadow(
+                    [
+                        (12., 0.30),
+                        (24., 0.22),
+                        (48., 0.15),
+                        (96., 0.10),
+                        (192., 0.06),
+                    ]
+                    .into_iter()
+                    .map(|(blur, alpha)| shadow(c(0xffc98a, alpha * glow), 0., blur, 0.))
+                    .collect(),
+                ),
+            Body::Moon => div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_full()
+                        .bg(c(0xf5f3ef, 0.035))
+                        // Soft layers, each twice as wide and fainter, so the light
+                        // falls off evenly with no ring at any one width.
+                        .shadow(
+                            [
+                                (12., 0.14),
+                                (24., 0.11),
+                                (48., 0.085),
+                                (96., 0.06),
+                                (192., 0.04),
+                            ]
+                            .into_iter()
+                            .map(|(blur, alpha)| shadow(c(0xf3eeff, alpha * glow), 0., blur, 0.))
+                            .collect(),
+                        ),
+                )
+                .child(icon("crescent", BODY, ink).absolute().top_0().left_0()),
+        };
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(relative(HORIZON))
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .left(relative(0.5))
+                    .top(relative(share))
+                    .child(
+                        div()
+                            .id("zero-daylight")
+                            .absolute()
+                            .left(dp(-BODY / 2.))
+                            .top(dp(drop - BODY / 2.))
+                            .size(dp(BODY))
+                            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                                this.clock_hover = Some(crate::daylight::ClockHover::now(*over));
+                                cx.notify();
+                            }))
+                            .child(disc),
+                    ),
+            )
+    }
+
     /// The Inbox zero sky. `waiting`: an inbox known to be empty, shown at once while it is
     /// checked again: a light runs along the horizon until the check is through.
     pub(super) fn zero(
@@ -2296,30 +2435,9 @@ impl Nimbra {
         waiting: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let ink = c(0xf5f3ef, 1.);
-        let soft = c(0xffffff, 0.7);
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
-        // "Inbox zero." on one line: 72 pt, or smaller where the words are longer than the
-        // pane is wide (as in some languages), within its sides.
-        let headline = t!("list-inbox-zero");
-        let headline_size = {
-            const MOST: f32 = 72.;
-            let room = self.frame.map_or(0., |f| from_screen(f.size.width))
-                - self.sidebar_width(0.)
-                - 2. * EMPTY_SIDE;
-            let wide = text_width_in(
-                &headline,
-                MOST,
-                crate::theme::SANS,
-                FontWeight::SEMIBOLD,
-                cx,
-            );
-            if room > 0. && wide > room {
-                (MOST * room / wide).floor().max(28.)
-            } else {
-                MOST
-            }
-        };
+        let (body, height) = crate::daylight::place(chrono::Local::now().time());
+        let night = crate::daylight::stars(body, height);
         let settle = |d: Div, shown: f32| d.relative().top(dp(drop_for(shown))).opacity(shown);
         // Deterministic star field.
         let mut seed = 7u32;
@@ -2337,7 +2455,7 @@ impl Nimbra {
                     .top(relative(y))
                     .size(dp(size))
                     .rounded_full()
-                    .bg(c(0xffffff, a * arrival.star(i)))
+                    .bg(c(0xffffff, a * night * arrival.star(i)))
             })
             .collect();
         let falling = self
@@ -2408,16 +2526,12 @@ impl Nimbra {
                 .items_center()
                 .gap(dp(12.))
                 .child(
-                    div()
-                        .max_w(dp(620.))
-                        .text_center()
-                        .text_size(dp(22.))
-                        .line_height(dp(30.))
-                        .text_color(soft)
-                        .child(line.to_string()),
+                    overline(crate::i18n::upper(line), c(0xffffff, 0.55))
+                        .max_w(dp(560.))
+                        .text_center(),
                 )
                 .children(
-                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.55))),
+                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.35))),
                 )
         };
 
@@ -2437,6 +2551,7 @@ impl Nimbra {
                 .child(layer(3, 300., 0x3fa9ff, 0.22, 0.4))
                 .children(stars)
                 .children(falling)
+                .child(self.daylight(body, height, cx))
                 // Two halves with the horizon between: each holds its content in its middle.
                 .child(
                     div()
@@ -2447,14 +2562,35 @@ impl Nimbra {
                         .justify_center()
                         .w_full()
                         .h(relative(HORIZON))
-                        .child(settle(overline(today, c(0xffffff, 0.55)), arrival.date()))
-                        .child(div().h(dp(18.)).flex_none())
                         .child(settle(
-                            title_text(&headline, headline_size, ink)
-                                .px(dp(EMPTY_SIDE))
-                                .text_center(),
-                            arrival.headline(),
+                            div()
+                                .relative()
+                                .child(overline(today, c(0xffffff, 0.55)))
+                                .children(self.clock_hover.map(|hover| {
+                                    // Above the date, clear of it, and laid out apart from
+                                    // it so the date never moves.
+                                    let time = crate::i18n::upper(&crate::when::local(
+                                        chrono::Local::now(),
+                                        crate::when::TIME_SECONDS,
+                                    ));
+                                    div()
+                                        .absolute()
+                                        .left(dp(-200.))
+                                        .right(dp(-200.))
+                                        .bottom(relative(1.))
+                                        .pb(dp(10.))
+                                        .flex()
+                                        .justify_center()
+                                        .opacity(hover.shown())
+                                        .child(
+                                            overline(time, c(0xffffff, 0.55)).whitespace_nowrap(),
+                                        )
+                                })),
+                            arrival.date(),
                         ))
+                        .child(div().h(dp(18.)).flex_none())
+                        // Where the sun or the moon sits at its highest.
+                        .child(div().h(dp(BODY)).flex_none())
                         .child(div().h(dp(14.)).flex_none())
                         // As a real account shows it: the date and the headline; the day's
                         // thought is below the horizon.
@@ -3242,6 +3378,11 @@ fn waiting_row(t: &Theme, n: usize) -> AnyElement {
 
 /// How far down Inbox Zero's horizon is.
 pub(super) const HORIZON: f32 = 0.72;
+/// The sun's and the moon's size, in points.
+const BODY: f32 = 104.;
+/// How far below the middle of the sky the sun or the moon is at its highest: the middle
+/// of its place under the date (date, gaps and place centred together).
+const BODY_DROP: f32 = 8.;
 
 /// The id of a row button's element (each row's own with its index).
 fn row_button_id(button: RowButton) -> &'static str {

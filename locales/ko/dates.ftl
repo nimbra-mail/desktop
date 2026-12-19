@@ -14,6 +14,7 @@ date-last-week = 지난주
 # shown). chrono's strftime codes: %A weekday, %a short weekday, %B month, %b short month,
 # %-d day, %Y year, %H:%M the 24-hour clock. Reorder them as the language writes dates.
 date-format-time = %H:%M
+date-format-time-seconds = %H:%M:%S
 date-format-hour = %H시
 date-format-full-weekday = %A
 date-format-day-month = %-m월 %-d일
