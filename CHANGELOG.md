@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Space can open the next unread.** A new switch in Settings › Reading, off by default: at the end of a message, Space moves on to the next unread conversation below the open one, as in Thunderbird. The press that reaches the end only pages; the next one moves on. Thanks, [kzssc](https://github.com/kzssc).
 - **File a conversation from its right-click menu.** Right-click a conversation in the list and point at Move to or Add a label (or press → or Return on it) to move or label it without opening it; with several picked, it files them all, and what you're reading stays open. In the Labels and Move to lists, → and ← now show and fold away the labels inside a label. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed

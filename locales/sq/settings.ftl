@@ -269,6 +269,8 @@ settings-mark-read-after =
        *[other] Pas { $n } sekondash
     }
 settings-mark-read-manually = Me dorë
+settings-space-next-unread = Hapësira hap të palexuarin tjetër
+settings-space-next-unread-detail = Në fund të një mesazhi, hapësira kalon te biseda e palexuar tjetër.
 settings-original = Shfaq formatimin origjinal
 settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë

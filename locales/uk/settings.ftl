@@ -268,6 +268,8 @@ settings-mark-read-after =
        *[other] Через { $n } секунди
     }
 settings-mark-read-manually = Вручну
+settings-space-next-unread = Пробіл відкриває наступне непрочитане
+settings-space-next-unread-detail = У кінці листа пробіл переходить до наступної непрочитаної розмови.
 settings-original = Показувати оригінальне форматування
 settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення

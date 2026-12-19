@@ -268,6 +268,8 @@ settings-mark-read-after =
        *[other] { $n } 秒後
     }
 settings-mark-read-manually = 手動
+settings-space-next-unread = 空白鍵開啟下一封未讀
+settings-space-next-unread-detail = 到達郵件結尾時，按空白鍵會前往下一個未讀對話。
 settings-original = 顯示原始格式
 settings-original-detail = 按 ⇧V 可切換單封郵件。
 settings-images = 載入遠端圖片

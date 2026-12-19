@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] { $n } sekunnin jälkeen
     }
 settings-mark-read-manually = Käsin
+settings-space-next-unread = Välilyönti avaa seuraavan lukemattoman
+settings-space-next-unread-detail = Viestin lopussa välilyönti siirtyy seuraavaan lukemattomaan keskusteluun.
 settings-original = Näytä alkuperäinen muotoilu
 settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat

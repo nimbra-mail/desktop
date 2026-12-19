@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] { $n } másodperc után
     }
 settings-mark-read-manually = Kézzel
+settings-space-next-unread = A szóköz megnyitja a következő olvasatlant
+settings-space-next-unread-detail = Egy üzenet végén a szóköz a következő olvasatlan beszélgetésre lép.
 settings-original = Eredeti formázás mutatása
 settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése

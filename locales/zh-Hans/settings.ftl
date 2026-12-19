@@ -265,6 +265,8 @@ settings-mark-read-after =
        *[other] { $n } 秒后
     }
 settings-mark-read-manually = 手动
+settings-space-next-unread = 空格键打开下一封未读
+settings-space-next-unread-detail = 到达邮件末尾时，按空格键会转到下一个未读会话。
 settings-original = 显示原始格式
 settings-original-detail = 按 ⇧V 可切换单封邮件。
 settings-images = 载入远程图片

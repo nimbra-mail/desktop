@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] Na { $n } seconden
     }
 settings-mark-read-manually = Handmatig
+settings-space-next-unread = Spatie opent het volgende ongelezen bericht
+settings-space-next-unread-detail = Aan het einde van een bericht gaat de spatiebalk door naar het volgende ongelezen gesprek.
 settings-original = Toon originele opmaak
 settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen

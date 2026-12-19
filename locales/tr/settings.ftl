@@ -266,6 +266,8 @@ settings-mark-read-after =
        *[other] { $n } saniye sonra
     }
 settings-mark-read-manually = Elle
+settings-space-next-unread = Boşluk tuşu sonraki okunmamışı açar
+settings-space-next-unread-detail = Bir iletinin sonunda boşluk tuşu sonraki okunmamış konuşmaya geçer.
 settings-original = Özgün biçimi göster
 settings-original-detail = Tek bir iletide geçiş yapmak için ⇧V tuşuna basın.
 settings-images = Uzak resimleri yükle

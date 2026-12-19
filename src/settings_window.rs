@@ -4739,11 +4739,12 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (mark, original, images, reader_images) = (
+        let (mark, original, images, reader_images, space_next_unread) = (
             n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
             n.settings.reader_images,
+            n.settings.space_next_unread,
         );
         let mark_label = t!("settings-mark-read");
         let mark_options = [
@@ -4772,6 +4773,15 @@ impl SettingsWindow {
         );
         let rows = vec![
             mark_row,
+            self.toggle(
+                t,
+                "space-next-unread",
+                &t!("settings-space-next-unread"),
+                &t!("settings-space-next-unread-detail"),
+                space_next_unread,
+                cx,
+                |n| n.settings.space_next_unread = !n.settings.space_next_unread,
+            ),
             self.toggle(
                 t,
                 "original",

@@ -276,6 +276,8 @@ settings-mark-read-after =
        *[other] Po { $n } sekundách
     }
 settings-mark-read-manually = Ručně
+settings-space-next-unread = Mezerník otevře další nepřečtené
+settings-space-next-unread-detail = Na konci zprávy mezerník přejde na další nepřečtenou konverzaci.
 settings-original = Zobrazit původní formátování
 settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky

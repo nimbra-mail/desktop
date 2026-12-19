@@ -3843,6 +3843,40 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The next unread conversation below the open one, in the list's visible order, from
+    /// any account under All inboxes. None at the end of the list: it does not wrap.
+    pub(super) fn next_unread_row(&self) -> Option<usize> {
+        let visible = self.visible();
+        let at = visible.iter().position(|i| *i == self.selected)?;
+        visible[at + 1..]
+            .iter()
+            .copied()
+            .find(|&i| self.mails[i].unread)
+    }
+
+    /// Opens `next_unread_row`, as J would open a row. Nothing when none is left, or when
+    /// several conversations are picked, since then "next" is not clear.
+    pub(super) fn open_next_unread(&mut self, cx: &mut Context<Self>) {
+        if self.picked.len() > 1 {
+            return;
+        }
+        let Some(row) = self.next_unread_row() else {
+            return;
+        };
+        self.picked.clear();
+        self.pick_end = None;
+        self.list_cursor = true;
+        self.open_when_listed = None;
+        self.open(row);
+        if self.list_fills() {
+            self.load_selected(cx);
+        } else {
+            self.open_selected(cx);
+        }
+        self.reveal_row.set(true);
+        cx.notify();
+    }
+
     /// Home and End: the first or last thread, palette row or sidebar row.
     fn step_to_end(&mut self, last: bool, cx: &mut Context<Self>) {
         let far = if last { isize::MAX / 2 } else { isize::MIN / 2 };

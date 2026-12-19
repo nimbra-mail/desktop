@@ -270,6 +270,8 @@ settings-mark-read-after =
        *[other] Dopo { $n } secondi
     }
 settings-mark-read-manually = Manualmente
+settings-space-next-unread = Spazio apre il prossimo non letto
+settings-space-next-unread-detail = Alla fine di un messaggio, Spazio passa alla prossima conversazione non letta.
 settings-original = Mostra formattazione originale
 settings-original-detail = Premi ⇧V per cambiare un singolo messaggio.
 settings-images = Carica immagini remote
