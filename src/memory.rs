@@ -6,7 +6,7 @@
 
 #[cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))]
 mod settling {
-    use std::sync::{Condvar, Mutex};
+    use std::sync::{Condvar, Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
     /// How long things stay quiet after the last `settle` before the memory is handed
@@ -20,7 +20,7 @@ mod settling {
     static WAKE: Condvar = Condvar::new();
 
     pub fn settle() {
-        *ASKED.lock().unwrap() = Some(Instant::now());
+        *ASKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         WAKE.notify_one();
     }
 
@@ -28,22 +28,25 @@ mod settling {
     /// once things have been quiet for `QUIET`, and not while launching, hands back.
     pub fn run() {
         let started = Instant::now();
-        let mut asked = ASKED.lock().unwrap();
+        let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             let Some(at) = *asked else {
-                asked = WAKE.wait(asked).unwrap();
+                asked = WAKE.wait(asked).unwrap_or_else(PoisonError::into_inner);
                 continue;
             };
             let due = (at + QUIET).max(started + LAUNCHING);
             let now = Instant::now();
             if now < due {
-                asked = WAKE.wait_timeout(asked, due - now).unwrap().0;
+                asked = WAKE
+                    .wait_timeout(asked, due - now)
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
                 continue;
             }
             *asked = None;
             drop(asked);
             super::give_back();
-            asked = ASKED.lock().unwrap();
+            asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
         }
     }
 }

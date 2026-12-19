@@ -352,11 +352,15 @@ static CUSTOM: std::sync::Mutex<Option<CustomColors>> = std::sync::Mutex::new(No
 /// The custom colours (`Settings::custom_colors`) every window draws with when they are
 /// chosen.
 pub fn set_custom(custom: Option<CustomColors>) {
-    *CUSTOM.lock().unwrap() = custom;
+    *CUSTOM
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = custom;
 }
 
 fn custom_side(dark: bool) -> CustomPalette {
-    let custom = CUSTOM.lock().unwrap();
+    let custom = CUSTOM
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let custom = custom.as_ref();
     custom
         .map(|c| if dark { &c.dark } else { &c.light })

@@ -2856,7 +2856,10 @@ impl Nimbra {
                         &outgoing,
                     );
                     if let Ok(saved) = &saved {
-                        *saved_as.lock().unwrap() = Some((saved.id.clone(), edits));
+                        *saved_as
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            Some((saved.id.clone(), edits));
                     }
                     saved
                 })
