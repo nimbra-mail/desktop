@@ -3885,8 +3885,10 @@ impl Nimbra {
             let hover = t.hover;
             let hover_key = key.clone();
             let copy_button = self.copy_button(t, &key, done, &t!("reading-copied"));
-            // The address cut with "…" to what the line leaves it: the chip's padding, the
-            // copy button while it shows, the name and "You" with their gaps.
+            // The name and the address cut with "…" to what the line leaves them: the chip's
+            // padding, the copy button while it shows, and "You" with its gaps. The address
+            // gives way first; where even a little of it can't fit beside the name, the name
+            // shows alone, cut to the line (the click still copies the address).
             let shown = match room {
                 Some(room) => {
                     let copy = match (&copy_button, done) {
@@ -3899,12 +3901,7 @@ impl Nimbra {
                             .unwrap_or(COPIED_GUESS),
                         (Some(_), false) => COPY_ROOM,
                     };
-                    let name = if p.name.is_empty() {
-                        0.
-                    } else {
-                        text_width_in(&p.name, 12.5, crate::theme::SANS, FontWeight::MEDIUM, cx)
-                            + 6.
-                    };
+
                     // `pill`: its padding, dot, gap and border around the word.
                     let you = if mine {
                         6. + 7.
@@ -3916,11 +3913,31 @@ impl Nimbra {
                     } else {
                         0.
                     };
-                    let left = room - 2. * CHIP_PAD - copy - name - you - 1.;
-                    fit_text(&p.address, 12.5, left, cx)
+                    let left = room - 2. * CHIP_PAD - copy - you - 1.;
+                    if p.name.is_empty() {
+                        (None, Some(fit_text(&p.address, 12.5, left, cx)))
+                    } else {
+                        let name_w = text_width_in(
+                            &p.name,
+                            12.5,
+                            crate::theme::SANS,
+                            FontWeight::MEDIUM,
+                            cx,
+                        );
+                        let address_w = text_width(&p.address, 12.5, crate::theme::SANS, cx);
+                        match chip_split(left, name_w, address_w) {
+                            Some(rest) => (None, Some(fit_text(&p.address, 12.5, rest, cx))),
+                            // No room for the address: the name alone, cut to the line.
+                            None => (
+                                Some(fit_text_in(&p.name, 12.5, FontWeight::MEDIUM, left, cx)),
+                                None,
+                            ),
+                        }
+                    }
                 }
-                None => p.address.clone(),
+                None => (None, Some(p.address.clone())),
             };
+            let (name, shown) = shown;
             // Its width without the copy button (what is in it and its padding), which a
             // click or a hover does not change, for breaking the lines.
             let sizes = self.chip_sizes.clone();
@@ -3948,7 +3965,7 @@ impl Nimbra {
                 .flex()
                 .items_center()
                 .min_w(dp(0.))
-                .gap_x(dp(6.))
+                .gap_x(dp(CHIP_NAME_GAP))
                 .whitespace_nowrap()
                 .when(!p.name.is_empty(), |d| {
                     d.child(
@@ -3956,16 +3973,16 @@ impl Nimbra {
                             .flex_none()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(t.text)
-                            .child(p.name.clone()),
+                            .child(name.unwrap_or_else(|| p.name.clone())),
                     )
                 })
-                .child(
+                .children(shown.map(|shown| {
                     div()
                         .min_w(dp(0.))
                         .truncate()
                         .text_color(if p.name.is_empty() { t.text } else { t.text3 })
-                        .child(shown),
-                )
+                        .child(shown)
+                }))
                 .when(mine, |d| {
                     d.child(pill(t, &t!("reading-you"), t.violet).flex_none())
                 });
@@ -5866,6 +5883,18 @@ fn chip_lines(widths: &[f32], room: f32) -> Vec<usize> {
     lines
 }
 
+/// The least of an address a details chip shows beside a name (a few characters and "…"),
+/// and the gap between the two (design points).
+const CHIP_MIN_ADDRESS: f32 = 40.;
+const CHIP_NAME_GAP: f32 = 6.;
+
+/// The room a details chip's address gets beside a name `name` wide on a line `room` wide,
+/// for an address `address` wide; `None` where the name must show alone.
+fn chip_split(room: f32, name: f32, address: f32) -> Option<f32> {
+    let rest = room - name - CHIP_NAME_GAP;
+    (rest >= address.min(CHIP_MIN_ADDRESS)).then_some(rest)
+}
+
 /// How much a details chip grows for its copy button: its space and the icon.
 const COPY_ROOM: f32 = COPY_GAP + 12.;
 
@@ -6200,7 +6229,12 @@ fn fit_meta(text: &str, room: f32, cx: &App) -> String {
 /// The text at `size`, cut with "…" so that it fits `room`. GPUI's own truncation lays
 /// the text out before its box has a width and crops it, without the "…".
 fn fit_text(text: &str, size: f32, room: f32, cx: &App) -> String {
-    let width = |s: &str| text_width(s, size, crate::theme::SANS, cx);
+    fit_text_in(text, size, FontWeight::NORMAL, room, cx)
+}
+
+/// As `fit_text`, in `weight`.
+fn fit_text_in(text: &str, size: f32, weight: FontWeight, room: f32, cx: &App) -> String {
+    let width = |s: &str| text_width_in(s, size, crate::theme::SANS, weight, cx);
     if width(text) <= room {
         return text.to_string();
     }
@@ -6670,6 +6704,19 @@ mod tests {
             own_texts(&draft.body),
             ["Thanks Daniel, I will countersign this afternoon.\n\nLuan"]
         );
+    }
+
+    #[test]
+    fn a_details_chip_drops_the_address_before_it_cuts_the_name() {
+        // Both fit: the address gets the rest of the line.
+        assert_eq!(chip_split(200., 100., 80.), Some(94.));
+        // A long address is cut, down to a few characters.
+        assert_eq!(chip_split(150., 100., 200.), Some(44.));
+        // A short address that fits whole is kept, even under that.
+        assert_eq!(chip_split(140., 100., 30.), Some(34.));
+        // No room for even that: the name alone, which the caller cuts to the line.
+        assert_eq!(chip_split(140., 100., 200.), None);
+        assert_eq!(chip_split(160., 165., 200.), None);
     }
 
     #[test]
