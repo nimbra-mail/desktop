@@ -1,33 +1,22 @@
 name: CI
 
+# Main only, on Blacksmith's macOS. A pull request is checked by linux.yml on GitHub's own
+# runners (format, lint and a build), behind its vouch gate: run on pull requests too, this
+# workflow only added a second gate and a skipped job to their checks.
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    # Nothing it builds or tests reads them. No check is required to merge, so a skipped run
-    # holds nothing up.
-    paths-ignore: ["**.md", "docs/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  # A label other than run-ci runs alone (and skips everything), so it never cancels the real run.
-  group: ci-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'run-ci' && format('-label-{0}', github.run_id) || '' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Pull requests from people outside .github/VOUCHED.td wait for the run-ci label.
-  vouch:
-    if: github.event.action != 'labeled' || github.event.label.name == 'run-ci'
-    uses: ./.github/workflows/vouch-gate.yml
-
   check:
-    needs: vouch
     name: Format, lint and test
-    # Main only, on Blacksmith: a pull request is checked on Linux, on GitHub's own runners.
-    if: github.event_name != 'pull_request'
     runs-on: blacksmith-6vcpu-macos-26
     env:
       # Line numbers for backtraces, without the rest of the debug info: a smaller cache and

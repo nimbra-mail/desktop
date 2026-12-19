@@ -1,6 +1,6 @@
 # People whose pull requests run CI by themselves.
 #
-# CI (.github/workflows/ci.yml) runs for the owner, collaborators, bots and
+# CI on pull requests (.github/workflows/linux.yml) runs for the owner, collaborators, bots and
 # everyone on this list. A pull request from anyone else waits until a
 # maintainer adds the run-ci label, or adds its author here.
 #
