@@ -886,6 +886,8 @@ pub struct Nimbra {
     space_pager: crate::space_pager::Pager,
     /// Where each Space not shown had its sidebar scrolled, by Space id.
     space_scrolls: HashMap<String, gpui::ScrollHandle>,
+    /// The switcher's items, scrolled sideways when there are more than fit.
+    space_band_scroll: crate::side_scroll::SideScroll,
     /// The sidebars of the Spaces beside the one shown, made when a swipe starts, by id.
     space_pages: HashMap<String, space_swipe::PageScope>,
     /// The sidebar being drawn is another Space's page (`space_swipe::swap_scope`).
@@ -1909,6 +1911,20 @@ impl Nimbra {
         let sample_spaces = sample && std::env::var_os("NIMBRA_SPACES").is_some();
         if sample_spaces {
             spaces::sample_spaces(&mut settings);
+            // NIMBRA_SCREEN=space-many: nine Spaces more, for the switcher's scrolling row.
+            if screen == "space-many" {
+                let first = t!("spaces-first-name");
+                for n in 0..9 {
+                    let icon = spaces::ICONS[(n + 4) % spaces::ICONS.len()];
+                    let color = nimbra_core::label_colors::PALETTE[n % 10].1;
+                    settings.add_space(
+                        &first,
+                        &t!("spaces-new-name", n = n + 4),
+                        Some(icon.into()),
+                        Some(color.to_string()),
+                    );
+                }
+            }
             // NIMBRA_SPACE=<n>: the sample's Space at place n shown (screenshots).
             let shown = std::env::var("NIMBRA_SPACE").ok();
             if let Some(id) = shown
@@ -2269,6 +2285,7 @@ impl Nimbra {
             space_menu: None,
             space_pager: Default::default(),
             space_scrolls: HashMap::new(),
+            space_band_scroll: Default::default(),
             space_pages: HashMap::new(),
             sidebar_preview: false,
             space_cursor: 0,
@@ -2776,11 +2793,12 @@ impl Nimbra {
         // NIMBRA_SCREEN=settings (or settings-<section>, see `settings_window::SCREENS`)
         // opens the Settings window on that section (screenshots). settings-account opens
         // it on Add account, settings-remove asks to remove an account.
-        // The sample's Spaces' unread, for their dots and rows.
+        // The Space shown's item in the switcher in view, as it first draws.
+        if this.spaces_shown() {
+            this.space_band_scroll.reveal(this.space_index());
+        }
+        // The sample's Spaces' unread is their rows' (`spaces::sample_inbox_unread`).
         if sample_spaces {
-            this.account_unread.extend(
-                [("a1", 2), ("a2", 3), ("a3", 1), ("a4", 2)].map(|(id, n)| (id.to_string(), n)),
-            );
             // NIMBRA_SCREEN=settings-space: the page of the Space shown.
             if screen == "settings-space" {
                 this.settings_space = Some(this.settings.active_space_id().to_string());
@@ -2792,6 +2810,17 @@ impl Nimbra {
             {
                 this.open_space_menu(id, (58., 818.), cx);
                 this.space_menu_icons(true, cx);
+            }
+            // NIMBRA_SCREEN=space-menu-color: the Space shown's menu, on Color, its swatches
+            // scrolled partway (both ends fade).
+            if screen == "space-menu-color" {
+                let id = this.settings.active_space_id().to_string();
+                this.open_space_menu(id, (58., 818.), cx);
+                if let Some(menu) = this.space_menu.as_mut() {
+                    menu.swatches
+                        .scroll
+                        .set_offset(gpui::point(px(-15.), px(0.)));
+                }
             }
             // NIMBRA_SCREEN=space-new: New Space open.
             if screen == "space-new" {
@@ -4003,6 +4032,12 @@ impl Nimbra {
         }
     }
 
+    /// A sample row its Inbox lists until it is cleared: neither a draft nor scheduled.
+    pub(super) fn in_sample_inbox(&self, i: usize) -> bool {
+        let mail = &self.mails[i];
+        !mail.is_sample_draft() && !mail.labels.iter().any(|l| l == SCHEDULED_LABEL)
+    }
+
     fn shows(&self, i: usize, demo_query: &str) -> bool {
         // The sample's scheduled messages are in Scheduled only.
         if self.is_demo() && self.mails[i].labels.iter().any(|l| l == SCHEDULED_LABEL) {
@@ -4041,6 +4076,7 @@ impl Nimbra {
                 && was != Some(SidebarRow::Spaces)
             {
                 self.space_cursor = self.space_index();
+                self.space_band_scroll.reveal(self.space_cursor);
             }
             self.reveal_cursor.set(true);
         } else if delta.abs() == 1 && self.aimless() {

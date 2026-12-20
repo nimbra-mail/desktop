@@ -16,6 +16,8 @@ pub(super) struct SpaceSheet {
     pub(super) accounts: Vec<String>,
     /// Opened from Settings: drawn there, as a sheet, not in the main window.
     pub(super) in_settings: bool,
+    /// The Color row's swatches, scrolled sideways when they don't all fit.
+    swatches: crate::side_scroll::SideScroll,
     _name_events: gpui::Subscription,
 }
 
@@ -27,6 +29,8 @@ const SHEET_GAP: f32 = 14.;
 /// An icon cell, and a colour swatch.
 const CELL: f32 = 28.;
 const CELL_RADIUS: f32 = 7.;
+/// The gap between colour swatches.
+const SWATCH_GAP: f32 = 8.;
 /// Icon cells in the first row (the letter and seven icons); the rest go in the second.
 const FIRST_ROW: usize = 8;
 
@@ -96,6 +100,7 @@ impl Nimbra {
             color,
             accounts: Vec::new(),
             in_settings,
+            swatches: Default::default(),
             _name_events: events,
         });
         self.close_menu_window(cx);
@@ -246,7 +251,11 @@ impl Nimbra {
             .gap(dp(4.))
             .child(div().flex().gap(dp(4.)).children(first))
             .child(div().flex().gap(dp(4.)).children(rest));
-        let swatches = div().flex().items_center().gap(dp(6.)).children(
+        let swatches = crate::side_scroll::strip(
+            "space-sheet-swatches",
+            &sheet.swatches,
+            SWATCH_GAP,
+            t.raised,
             std::iter::once((None, t!("spaces-color-none")))
                 .chain(
                     nimbra_core::label_colors::PALETTE

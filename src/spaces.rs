@@ -210,11 +210,42 @@ impl Nimbra {
 
     /// The account's Inbox's unread count, as the sidebar's row shows it.
     pub(super) fn inbox_unread_of(&self, id: &str) -> u32 {
+        if self.is_demo() && self.sample_spaces {
+            return self.sample_inbox_unread(id);
+        }
         if id == self.account_id {
             self.inbox_unread()
         } else {
             self.account_unread.get(id).copied().unwrap_or(0)
         }
+    }
+
+    /// The sample with Spaces: an account's Inbox unread, from its Space's rows as that
+    /// Space left them (`SampleSpace`). The sample's Inbox rows are shared out in turn
+    /// between the Space's accounts, so its numbers add up to what its All inboxes lists,
+    /// and go out as its mail is read or cleared.
+    fn sample_inbox_unread(&self, id: &str) -> u32 {
+        let space = self.settings.space_of(id);
+        let accounts: Vec<&str> = self
+            .settings
+            .accounts_in_space(space)
+            .map(|a| a.id.as_str())
+            .collect();
+        let Some(at) = accounts.iter().position(|a| *a == id) else {
+            return 0;
+        };
+        let done = if space == self.settings.active_space_id() {
+            Some(&self.done)
+        } else {
+            self.sample_spaces_left.get(space).map(|s| &s.done)
+        };
+        let cleared = |i: usize| done.and_then(|d| d.get(i)).copied().unwrap_or(false);
+        let unread = (0..self.mails.len())
+            .filter(|&i| self.in_sample_inbox(i))
+            .enumerate()
+            .filter(|(n, i)| n % accounts.len() == at && self.mails[*i].unread && !cleared(*i))
+            .count();
+        u32::try_from(unread).unwrap_or(u32::MAX)
     }
 
     /// The sidebar's colours in the Space shown: its colour mixed into the sidebar's own
@@ -745,12 +776,6 @@ const ITEM: f32 = 24.;
 const ITEM_RADIUS: f32 = 7.;
 const ITEM_GLYPH: f32 = 16.;
 const ITEM_GAP: f32 = 4.;
-/// An item drawn as a dot, when the icons don't fit: its width, radius and gap, and the dot.
-const DOT_ITEM_W: f32 = 14.;
-const DOT_ITEM_RADIUS: f32 = 5.;
-const DOT_GAP: f32 = 2.;
-const DOT: f32 = 6.;
-const DOT_ACTIVE: f32 = 8.;
 /// The unread dot on an item, and its ring in the sidebar's colour.
 const UNREAD_DOT: f32 = 6.;
 const UNREAD_RING: f32 = 1.5;
@@ -769,12 +794,6 @@ fn key_ring(color: Hsla, radius: f32) -> Div {
 /// `spaces` Spaces and + after them: along, stopping at the ends.
 pub(super) fn band_step(at: usize, by: isize, spaces: usize) -> usize {
     (at as isize + by).clamp(0, spaces as isize) as usize
-}
-
-/// Whether `n` Spaces fit as icons in a sidebar `side_w` wide, left of the +.
-fn icons_fit(n: usize, side_w: f32) -> bool {
-    let n = n as f32;
-    n * ITEM + (n - 1.).max(0.) * ITEM_GAP <= side_w - 24. - 6. - 7. - ITEM_GAP - ITEM
 }
 
 impl Nimbra {
@@ -796,6 +815,10 @@ impl Nimbra {
             return;
         };
         self.space_cursor = band_step(at, by, self.settings.spaces.len());
+        // The cursor's item in view (+ is always in view).
+        if self.space_cursor < self.settings.spaces.len() {
+            self.space_band_scroll.reveal(self.space_cursor);
+        }
         cx.notify();
     }
 
@@ -823,8 +846,8 @@ impl Nimbra {
 
     /// The unread a Space's sidebar shows for its accounts: with two or more, the sum of
     /// their rows' numbers (`account_row_unread`); with one, its Inbox row's (no row of its
-    /// own, so nothing from its other folders). The sample's one-account Spaces show the
-    /// sample mail, whose Inbox row counts the unread listed while the Inbox is open. None
+    /// own, so nothing from its other folders). The sample's Spaces count their own rows
+    /// (`sample_inbox_unread`). None
     /// for the Space shown or a muted one: its dot, and what screen readers say of it.
     pub(super) fn space_unread(&self, space: &str) -> u32 {
         if space == self.settings.active_space_id() || self.settings.muted_spaces.contains(space) {
@@ -838,11 +861,7 @@ impl Nimbra {
         let demo = self.is_demo();
         match accounts.as_slice() {
             [] => 0,
-            [_, _, ..] if !demo || self.sample_spaces => accounts
-                .iter()
-                .map(|id| self.account_row_unread(id))
-                .fold(0, u32::saturating_add),
-            _ if demo => {
+            _ if demo && !self.sample_spaces => {
                 let unread = u32::try_from(self.unread_listed()).unwrap_or(u32::MAX);
                 if self.mailbox == View::Inbox {
                     unread
@@ -850,20 +869,24 @@ impl Nimbra {
                     0
                 }
             }
-            [one, ..] => self.inbox_unread_of(one),
+            [_, _, ..] => accounts
+                .iter()
+                .map(|id| self.account_row_unread(id))
+                .fold(0, u32::saturating_add),
+            [one] => self.inbox_unread_of(one),
         }
     }
 
-    /// The switcher band, between the sidebar's rows and its footer: an item for each Space
-    /// (its icon, or a dot when they don't all fit), and + at the right end. Hover says the
-    /// name and key; a click shows the Space, a right-click opens its menu, and dragging one
-    /// sideways moves it. None with fewer than two Spaces.
+    /// The switcher band, between the sidebar's rows and its footer: an item for each Space,
+    /// in a row that scrolls sideways when they don't all fit (`side_scroll::strip`), and +
+    /// fixed at the right end. Hover says the name and key; a click shows the Space, a
+    /// right-click opens its menu, and dragging one sideways moves it. None with fewer than
+    /// two Spaces.
     pub(super) fn space_switcher(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.spaces_shown() {
             return None;
         }
         let active = self.settings.active_space_id().to_string();
-        let dots = !icons_fit(self.settings.spaces.len(), self.side_w());
         let sidebar = t.sidebar;
         // The keyboard's cursor in the band (`SidebarRow::Spaces`): on an item, or on +.
         let keyed = self.space_band_cursor();
@@ -879,8 +902,7 @@ impl Nimbra {
             let color = space_color(t, space);
             // On its wash over the tinted sidebar: readable in every colour.
             let shown_ink = space_ink(t, space, sidebar);
-            let (hover, text2, text3, faint, violet) =
-                (t.hover, t.text2, t.text3, t.faint, t.violet);
+            let (hover, text2, text3, violet) = (t.hover, t.text2, t.text3, t.violet);
             let item = div()
                 .id(("space", i))
                 .relative()
@@ -890,63 +912,44 @@ impl Nimbra {
                 .justify_center()
                 .h(dp(ITEM))
                 .cursor_pointer();
-            let item = if dots {
-                let dot = div()
-                    .rounded_full()
-                    .size(dp(if shown { DOT_ACTIVE } else { DOT }))
-                    .bg(if shown {
-                        color
-                    } else if unread {
-                        violet
-                    } else {
-                        faint
-                    });
-                item.w(dp(DOT_ITEM_W))
-                    .rounded(dp(DOT_ITEM_RADIUS))
-                    .when(menu_open, |d| d.bg(hover))
-                    .when(!shown, |d| {
-                        d.hover(move |s| s.bg(hover)).group_hover("", |s| s)
-                    })
-                    .child(dot)
+            let ink = if shown {
+                shown_ink
+            } else if menu_open {
+                text2
             } else {
-                let ink = if shown {
-                    shown_ink
-                } else if menu_open {
-                    text2
-                } else {
-                    text3
-                };
-                let glyph = {
-                    let space = space.clone();
-                    div()
-                        .id(("space-glyph", i))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size_full()
-                        .rounded(dp(ITEM_RADIUS))
-                        .when(shown, |d| d.bg(color.opacity(CHIP_FILL)))
-                        .when(menu_open && !shown, |d| d.bg(hover))
-                        .when(!shown, |d| d.hover(move |s| s.bg(hover)))
-                        .child(space_glyph(&space, ITEM_GLYPH, ink))
-                };
-                item.w(dp(ITEM))
-                    .rounded(dp(ITEM_RADIUS))
-                    .child(glyph)
-                    .when(unread, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .left(dp(17. - UNREAD_RING))
-                                .top(dp(1. - UNREAD_RING))
-                                .size(dp(UNREAD_DOT + 2. * UNREAD_RING))
-                                .rounded_full()
-                                .border(dp(UNREAD_RING))
-                                .border_color(sidebar)
-                                .bg(violet),
-                        )
-                    })
+                text3
             };
+            let glyph = {
+                let space = space.clone();
+                div()
+                    .id(("space-glyph", i))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size_full()
+                    .rounded(dp(ITEM_RADIUS))
+                    .when(shown, |d| d.bg(color.opacity(CHIP_FILL)))
+                    .when(menu_open && !shown, |d| d.bg(hover))
+                    .when(!shown, |d| d.hover(move |s| s.bg(hover)))
+                    .child(space_glyph(&space, ITEM_GLYPH, ink))
+            };
+            let item = item
+                .w(dp(ITEM))
+                .rounded(dp(ITEM_RADIUS))
+                .child(glyph)
+                .when(unread, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(dp(17. - UNREAD_RING))
+                            .top(dp(1. - UNREAD_RING))
+                            .size(dp(UNREAD_DOT + 2. * UNREAD_RING))
+                            .rounded_full()
+                            .border(dp(UNREAD_RING))
+                            .border_color(sidebar)
+                            .bg(violet),
+                    )
+                });
             let look: crate::glide::Look = {
                 let (space, dark) = (space.clone(), t.dark);
                 std::rc::Rc::new(move || {
@@ -1045,9 +1048,17 @@ impl Nimbra {
                 .h(dp(ITEM + 2. * BAND_PAD_Y))
                 .pl(dp(BAND_PAD_LEFT))
                 .pr(dp(BAND_PAD_RIGHT))
-                .gap(dp(if dots { DOT_GAP } else { ITEM_GAP }))
-                .children(items)
-                .child(div().flex_1())
+                .gap(dp(ITEM_GAP))
+                .child(
+                    crate::side_scroll::strip(
+                        "space-band",
+                        &self.space_band_scroll,
+                        ITEM_GAP,
+                        sidebar,
+                        items,
+                    )
+                    .flex_1(),
+                )
                 .child(add)
                 .into_any_element(),
         )

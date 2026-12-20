@@ -65,6 +65,7 @@ mod scheduled_box;
 mod scrollbars;
 mod session;
 mod shortcuts;
+mod side_scroll;
 mod sidebar_prefs;
 mod signature_images;
 mod sky;

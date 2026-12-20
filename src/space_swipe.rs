@@ -160,6 +160,8 @@ impl Nimbra {
             self.ensure_page(&out);
         }
         self.space_pager.sync(to);
+        // Its item in the switcher in view, however it was switched to.
+        self.space_band_scroll.reveal(to);
         if cfg!(debug_assertions) {
             self.swipe_perf.switched = Some(now);
         }

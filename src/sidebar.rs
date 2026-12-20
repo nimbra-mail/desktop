@@ -238,9 +238,8 @@ impl Nimbra {
             .space_accounts()
             .filter(|a| nimbra_core::listing::takes_part(view, a.kind() != AccountKind::Gmail))
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
-                (true, true) => self.inbox_unread(),
+                (_, true) => self.inbox_unread_of(&a.id),
                 (true, false) => of(Some(&self.counts)),
-                (false, true) => self.account_unread.get(&a.id).copied().unwrap_or(0),
                 (false, false) => of(self.account_counts.get(&a.id)),
             })
             .sum();
@@ -2072,6 +2071,17 @@ impl Nimbra {
                 t.sidebar,
                 self.sidebar_scroll.clone(),
             ))
+            // Over the Space switcher, which has no line above it as the footer has: the rows
+            // still below fade out at its top edge, as they do at the top.
+            .when(self.spaces_shown(), |d| {
+                d.child(crate::erase::fade_at(
+                    crate::erase::Edge::Bottom,
+                    SIDEBAR_FADE,
+                    SIDEBAR_CLEAR,
+                    t.sidebar,
+                    self.sidebar_scroll.clone(),
+                ))
+            })
             .child(crate::scrollbars::bar(t, &self.sidebar_scroll))
             .into_any_element();
         (page, cursor)

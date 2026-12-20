@@ -4,6 +4,7 @@
 
 use super::spaces::{ICONS, space_color, space_glyph, space_letter};
 use super::*;
+use gpui::{Bounds, Pixels, point, px, size};
 
 /// What the menu holds while it is open.
 pub(super) struct SpaceMenu {
@@ -17,6 +18,8 @@ pub(super) struct SpaceMenu {
     active: Option<usize>,
     /// The Icon submenu's cell the arrows are on.
     cell: Option<usize>,
+    /// The Color row's swatches, scrolled sideways when they don't all fit.
+    pub(super) swatches: crate::side_scroll::SideScroll,
 }
 
 /// The menu's rows, in the order ↑ and ↓ go through them.
@@ -107,8 +110,11 @@ const DIVIDER_H: f32 = 1. + 2. * 4.;
 const COLOR_PAD: (f32, f32, f32, f32) = (7., 10., 9., 10.);
 const COLOR_HEAD: f32 = 18.;
 const COLOR_GAP: f32 = 8.;
-const SWATCH: f32 = 18.;
-const SWATCH_GAP: f32 = 3.;
+pub(super) const SWATCH: f32 = 18.;
+const SWATCH_GAP: f32 = 6.;
+/// A picked swatch: its ring's width, and the dot of the colour inside it.
+const RING: f32 = 1.5;
+const RING_DOT: f32 = 10.;
 /// The Icon submenu: its padding, cells and the gap between them, five to a row.
 const SUB_PAD: f32 = 8.;
 const CELL: f32 = 32.;
@@ -125,12 +131,24 @@ impl Nimbra {
     /// Opens a Space's menu at the pointer (the switcher's right-click).
     pub(super) fn open_space_menu(&mut self, id: String, at: (f32, f32), cx: &mut Context<Self>) {
         self.close_menu_window(cx);
+        // Its colour's swatch in view, if the row scrolls.
+        let swatches = crate::side_scroll::SideScroll::default();
+        if let Some(at) = self
+            .settings
+            .spaces
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| swatch_index(s.color.as_deref()))
+        {
+            swatches.reveal(at);
+        }
         self.space_menu = Some(SpaceMenu {
             id,
             at,
             icons: false,
             active: None,
             cell: None,
+            swatches,
         });
         self.mail_views.hide();
         cx.notify();
@@ -211,6 +229,10 @@ impl Nimbra {
                 let at = colors.iter().position(|c| *c == space.color).unwrap_or(0) as isize;
                 let next = (at + by).clamp(0, colors.len() as isize - 1) as usize;
                 self.set_space_color(&id, colors[next].clone(), cx);
+                // The colour chosen in view, if the row scrolls.
+                if let Some(menu) = &self.space_menu {
+                    menu.swatches.reveal(next);
+                }
             }
             MenuKey::Choose(row) => {
                 self.close_space_menu(cx);
@@ -312,7 +334,11 @@ impl Nimbra {
                 let open = this.space_menu.as_ref().is_some_and(|m| m.icons);
                 this.space_menu_icons(!open, cx)
             }));
-        let swatches = div().flex().items_center().gap(dp(SWATCH_GAP)).children(
+        let swatches = crate::side_scroll::strip(
+            "space-menu-swatches",
+            &menu.swatches,
+            SWATCH_GAP,
+            t.raised,
             std::iter::once((None, t!("spaces-color-none")))
                 .chain(
                     nimbra_core::label_colors::PALETTE
@@ -538,6 +564,7 @@ pub(super) fn swatch(
 ) -> Stateful<Div> {
     let base = div()
         .id(id)
+        .relative()
         .flex()
         .flex_none()
         .items_center()
@@ -546,10 +573,7 @@ pub(super) fn swatch(
         .rounded_full()
         .cursor_pointer();
     match (hex.and_then(crate::theme::hex_color), picked) {
-        (Some(color), true) => base
-            .border(dp(1.5))
-            .border_color(t.text)
-            .child(div().size(dp(10.)).rounded_full().bg(color)),
+        (Some(color), true) => base.child(picked_ring(t.text, color)),
         (Some(color), false) => base.bg(color),
         (None, picked) => {
             base.border_1()
@@ -557,6 +581,70 @@ pub(super) fn swatch(
                 .border_color(if picked { t.text } else { t.text3 })
         }
     }
+}
+
+/// A picked swatch's ring in `ink` with a dot of `color` inside, painted on one centre
+/// (`ring_and_dot`): a border and a child laid out apart round to the pixel apart too, and
+/// the dot sat off the ring's centre.
+fn picked_ring(ink: Hsla, color: Hsla) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let (ring, width, dot) = ring_and_dot(bounds, window.scale_factor(), crate::ui::zoom());
+            window.paint_quad(gpui::quad(
+                ring,
+                ring.size.width / 2.,
+                gpui::transparent_black(),
+                width,
+                ink,
+                gpui::BorderStyle::Solid,
+            ));
+            window.paint_quad(gpui::fill(dot, color).corner_radii(dot.size.width / 2.));
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// A picked swatch in `bounds` at `scale` device pixels a point and interface `zoom`: the
+/// ring's bounds and width, and the dot's bounds. Whole device pixels, with the dot's size
+/// of the ring's parity, so both have exactly one centre.
+pub(super) fn ring_and_dot(
+    bounds: Bounds<Pixels>,
+    scale: f32,
+    zoom: f32,
+) -> (Bounds<Pixels>, Pixels, Bounds<Pixels>) {
+    let device = |p: Pixels| f32::from(p) * scale;
+    let outer = device(bounds.size.width.min(bounds.size.height)).round();
+    let left = (device(bounds.center().x) - outer / 2.).round();
+    let top = (device(bounds.center().y) - outer / 2.).round();
+    let width = (RING * zoom * scale).round().max(1.);
+    let mut dot = (RING_DOT * zoom * scale).round();
+    if (outer - dot) % 2. != 0. {
+        dot -= 1.;
+    }
+    let inset = (outer - dot) / 2.;
+    let logical = |x: f32, y: f32, side: f32| {
+        Bounds::new(
+            point(px(x / scale), px(y / scale)),
+            size(px(side / scale), px(side / scale)),
+        )
+    };
+    (
+        logical(left, top, outer),
+        px(width / scale),
+        logical(left + inset, top + inset, dot),
+    )
+}
+
+/// A colour's place in a row of swatches: None first, then `label_colors::PALETTE`'s.
+pub(super) fn swatch_index(hex: Option<&str>) -> usize {
+    hex.and_then(|hex| {
+        nimbra_core::label_colors::PALETTE
+            .iter()
+            .position(|(_, c)| *c == hex)
+    })
+    .map_or(0, |i| i + 1)
 }
 
 /// A palette colour's name, for screen readers (`label_colors::PALETTE`'s English names).
@@ -567,6 +655,40 @@ pub(super) fn color_name(name: &str) -> SharedString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picked_swatchs_ring_and_dot_share_one_centre_at_every_scale() {
+        for scale in [1., 1.25, 1.5, 1.75, 2., 3.] {
+            for zoom in [0.85, 0.9, 1., 1.1, 1.25] {
+                for x in [0., 10.3, 57.5, 101.66] {
+                    let side = SWATCH * zoom;
+                    let bounds = Bounds::new(point(px(x), px(x / 2.)), size(px(side), px(side)));
+                    let (ring, width, dot) = ring_and_dot(bounds, scale, zoom);
+                    let d = |p: Pixels| f32::from(p) * scale;
+                    let whole = |p: Pixels| (d(p) - d(p).round()).abs() < 1e-3;
+                    assert!(
+                        [
+                            ring.left(),
+                            ring.top(),
+                            ring.right(),
+                            dot.left(),
+                            dot.top(),
+                            dot.right()
+                        ]
+                        .into_iter()
+                        .all(whole),
+                        "{scale} {zoom} {x}: {ring:?} {dot:?}"
+                    );
+                    assert!(d(width) >= 1.);
+                    assert!((d(ring.center().x) - d(dot.center().x)).abs() < 1e-3);
+                    assert!((d(ring.center().y) - d(dot.center().y)).abs() < 1e-3);
+                    // The dot clear of the ring's line, and the ring within its swatch.
+                    assert!(dot.left() - ring.left() > width, "{scale} {zoom}");
+                    assert!((d(ring.size.width) - d(bounds.size.width)).abs() <= 1.);
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_arrows_go_round_the_rows_and_into_the_icons() {
