@@ -803,12 +803,23 @@ impl Nimbra {
             }
             cx.notify();
         }
-        // Nothing can happen while inactive except becoming active: look less often.
-        Some(if window.is_window_active() {
-            Duration::from_secs_f32(self.peek.next_look(pointer) / 1000.)
-        } else {
-            Duration::from_millis(250)
-        })
+        if window.is_window_active() {
+            return Some(Duration::from_secs_f32(
+                self.peek.next_look(pointer) / 1000.,
+            ));
+        }
+        // Inactive, nothing can happen but becoming active, which draws the window again and
+        // so starts the looks again (`watch_edge`, from `render_main`): none until then.
+        if self.peek.away() {
+            // Where the pointer gives the focus, it comes in from outside (`Peek::outside`).
+            if cfg!(target_os = "linux") {
+                self.peek.outside();
+            }
+            self.watching_edge = false;
+            return None;
+        }
+        // Still out (a menu took the focus): less often, until it has gone away.
+        Some(Duration::from_millis(250))
     }
 
     /// Sidebar toggle, back and forward, sitting beside the traffic lights on a Mac and at

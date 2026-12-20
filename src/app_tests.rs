@@ -3216,3 +3216,29 @@ fn a_docked_reply_to_a_single_message_leaves_it_where_it_was_read() {
         assert!(!n.reader_to_latest.get(), "nothing left to bring later");
     });
 }
+
+/// With the sidebar hidden the pointer is followed for the edge only while the window is
+/// active: in the background nothing wakes the app for it until the window is active again.
+#[test]
+fn the_hidden_sidebar_follows_the_pointer_only_while_the_window_is_active() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    cx.update(|window, _| window.activate_window());
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.sidebar_open = false;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let watching = |cx: &mut gpui::VisualTestContext| nimbra.read_with(cx, |n, _| n.watching_edge);
+    assert!(watching(cx));
+
+    cx.deactivate_window();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(!watching(cx));
+
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert!(watching(cx));
+}
