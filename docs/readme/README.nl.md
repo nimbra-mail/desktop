@@ -62,6 +62,7 @@
 - **Snel van nature.** Native Rust, getekend op de GPU, geen Electron. Het opent meteen in je mail.
 - **Eén toets voor alles.** `E` klaar, `H` uitstellen, `R` beantwoorden, `/` zoeken, en `⌘K` vindt elke actie.
 - **Al je accounts in één inbox.** Gmail, Microsoft, IMAP en JMAP, met één zoekopdracht voor allemaal.
+- **Ruimtes.** Groepeer je accounts in Werk, Persoonlijk en meer, elk met een eigen inbox, zoekfunctie en Van-menu, en wissel met een veeg of een toets.
 - **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal van Gmail, elk met een eigen teller.
 - **Uitstellen en herinneringen,** versturen ongedaan maken en later versturen, op elk account.
 - **Je mail blijft op je computer,** versleuteld, en werkt offline.

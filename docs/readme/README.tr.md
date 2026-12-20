@@ -62,6 +62,7 @@
 - **Doğası gereği hızlı.** GPU üzerinde çizilen yerel Rust, Electron yok. Doğrudan postalarınızla açılır.
 - **Her şey için tek tuş.** `E` bitti, `H` ertele, `R` yanıtla, `/` ara ve `⌘K` her işlemi bulur.
 - **Tüm hesaplar tek gelen kutusunda.** Gmail, Microsoft, IMAP ve JMAP, hepsinde tek bir aramayla.
+- **Alanlar.** Hesaplarınızı İş, Kişisel ve daha fazlası olarak gruplayın; her birinin kendi gelen kutusu, araması ve Kimden menüsü olur. Bir kaydırmayla ya da bir tuşla geçiş yapın.
 - **Bölünmüş gelen kutusu.** Gmail’in Birincil, Güncellemeler, Promosyonlar ve Sosyal sekmeleri, her biri kendi sayacıyla.
 - **Erteleme ve anımsatıcılar,** göndermeyi geri alma ve daha sonra gönderme, her hesapta.
 - **Postalarınız bilgisayarınızda kalır,** şifrelenmiş olarak, ve çevrimdışı da çalışır.

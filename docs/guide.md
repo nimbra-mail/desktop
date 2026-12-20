@@ -7,6 +7,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - [Features](#features)
 - [Checking for mail](#checking-for-mail)
 - [Reading](#reading)
+- [Spaces](#spaces)
 - [Organising](#organising)
 - [Snooze and reminders](#snooze-and-reminders)
 - [Blocking senders](#blocking-senders)
@@ -20,6 +21,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works on every account.
 - **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
 - **Every account in one place.** Several Gmail, Microsoft, IMAP and JMAP accounts, All inboxes merged newest first, one search across every account (or just the ones you pick), and replies that go out from the right address. Nimbra opens again on the account and mailbox you left.
+- **Spaces.** Group your accounts into Spaces, such as Work and Personal, each with its own sidebar, All inboxes, search and From menu, and switch between them with a click, a two-finger swipe or ⌃1 to ⌃9. A muted Space stays quiet; see [Spaces](#spaces).
 - **Conversations that read well.** Every message folds to one line, the latest included, and can show newest first. Emails you have read, and the ones next to the open conversation, open at once. People show their profile picture instead of initials, from Apple Contacts, brand logos (BIMI) and, once you turn them on, Gravatar, company sites or Google's copy of their icons, in the order you choose.
 - **Find people fast.** As you type a name in search, People offers the people you write with (and your Apple Contacts, when on); picking one, or typing `with:` and an address, finds all mail with them.
 - **Apple Contacts, if you want it** (on the Mac). Off by default; turned on in Settings › Privacy & Security, it suggests your contacts as you write and shows their photos. Read on this Mac and never sent anywhere.
@@ -64,6 +66,16 @@ Each message shows its sender and recipients; click the recipients line for From
 ### Links to an email
 
 **Copy Nimbra link** in a conversation's right-click menu, or in a message's ⋯ menu, copies a link to that email: `nimbra://message/` and the email's Message-ID, the same in every app (as Apple Mail's `message://` links). Paste it into a to-do, a note, a GitHub issue or an AI assistant; clicking it opens the email in Nimbra, in a window of its own, whatever mailbox is shown. The link names the email itself, so it keeps working when the email is archived or moved to another folder, and on any computer where its account is signed in to Nimbra. Nimbra looks in your accounts' kept mail first, then asks each account's server for older mail; an email that was deleted for good, or whose account was removed, can't be found. A link only ever opens an email: it can't archive, delete or send anything, so a link someone sends you can at most show you your own mail. Assistants get each conversation's link and can read one you paste ([Assistants](assistants.md#links-to-an-email)).
+
+## Spaces
+
+A Space is a group of accounts, such as Work and Personal, and the sidebar shows one Space at a time. Its sidebar, All inboxes, search and the From menu show only its own accounts, and its color tints the sidebar. Until you make a Space nothing changes: the switcher at the bottom of the sidebar shows **Home**, standing for all your accounts, and a **+** to make the first one. Making your first Space also makes **Personal**, which holds every account, and moves the accounts you check into the new one; an account is in one Space at a time.
+
+Switch with a click on the switcher, a two-finger swipe across the sidebar, ⌃1 to ⌃9 for the Space at that place (Alt+1 to Alt+9 on Windows and Linux), ⌃⇥ and ⌃⇧⇥ for the next and the one before, or **Go to Space** in the command palette (⌘K). Switching is instant and opens the Space where you left it: the same account, mailbox and scroll.
+
+Every account still gets its mail and notifies, whichever Space is shown. A dot on the switcher shows which other Spaces have unread mail. **Mute notifications** in a Space's right-click menu silences its accounts and leaves them out of the Dock badge; its dot turns grey.
+
+Right-click a Space to rename it, pick its icon and color, mute it or delete it; deleting a Space moves its accounts to the first Space and deletes no mail. **Settings › Spaces** lists them all: drag accounts between Spaces there, and the Spaces into order. An account's page in **Settings › Accounts** also picks its Space. A new, empty Space offers to add an account straight into it, or to move one in from another Space. To hide the switcher before you have Spaces, use Home's right-click menu or **Settings › Spaces**. A backup from **Settings › General** keeps your Spaces, and importing one brings them back.
 
 ## Organising
 

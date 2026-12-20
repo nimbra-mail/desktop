@@ -59,6 +59,7 @@
 - **Fast by nature.** Native Rust drawn on the GPU, no Electron. It opens straight into your mail.
 - **One key for everything.** `E` done, `H` snooze, `R` reply, `/` search, and `⌘K` finds any action.
 - **Every account in one inbox.** Gmail, Microsoft, IMAP and JMAP, with one search across them all.
+- **Spaces.** Group your accounts into Work, Personal and more, each with its own inbox, search and From menu, and switch with a swipe or a key.
 - **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its own count.
 - **Snooze and reminders,** undo send and send later, on every account.
 - **Your mail stays on your computer,** encrypted, and works offline.

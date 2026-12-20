@@ -61,6 +61,7 @@
 - **Von Natur aus schnell.** Natives Rust, auf der GPU gezeichnet, kein Electron. Es öffnet sich direkt mit deinen E-Mails.
 - **Eine Taste für alles.** `E` erledigt, `H` zurückstellen, `R` antworten, `/` suchen, und `⌘K` findet jede Aktion.
 - **Alle Konten in einem Posteingang.** Gmail, Microsoft, IMAP und JMAP, mit einer Suche über alle hinweg.
+- **Bereiche.** Fasse deine Konten in Arbeit, Privat und mehr zusammen, jeder mit eigenem Posteingang, eigener Suche und eigenem Von-Menü, und wechsle mit einem Wischen oder einer Taste.
 - **Geteilter Posteingang.** Allgemein, Benachrichtigungen, Werbung und Soziale Netzwerke von Gmail, jeweils mit eigener Anzahl.
 - **Zurückstellen und Erinnerungen,** Senden widerrufen und später senden, bei jedem Konto.
 - **Deine E-Mails bleiben auf deinem Computer,** verschlüsselt, und funktionieren offline.

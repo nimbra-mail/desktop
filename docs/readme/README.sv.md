@@ -62,6 +62,7 @@
 - **Snabb av naturen.** Inbyggd Rust ritad på GPU:n, ingen Electron. Den öppnar direkt i din e-post.
 - **En tangent för allt.** `E` klar, `H` snooza, `R` svara, `/` sök, och `⌘K` hittar vilken åtgärd som helst.
 - **Alla konton i en inkorg.** Gmail, Microsoft, IMAP och JMAP, med en sökning över alla.
+- **Områden.** Samla dina konton i Jobb, Privat och fler, vart och ett med egen inkorg, sökning och Från-meny, och byt med ett svep eller en tangent.
 - **Delad inkorg.** Gmails Primärt, Uppdateringar, Kampanjer och Socialt, var och en med sin egen räknare.
 - **Snooza och påminnelser,** ångra skicka och skicka senare, på alla konton.
 - **Din e-post stannar på din dator,** krypterad, och fungerar offline.

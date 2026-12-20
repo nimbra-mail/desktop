@@ -94,6 +94,7 @@ or `Space`, and `esc`.
 | `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `↵` | Read the open thread in full view |
 | `esc` | Back to the list |
+| `⌃⇥` / `⌃⇧⇥` | Next Space / Space before |
 | `⌘,` | Settings |
 | `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
 | `⌘M` | Minimise |
@@ -112,6 +113,7 @@ These keys can't be changed, and no shortcut can take them.
 | `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `esc` | Close a menu or sheet, or go back |
 | `⌘1` … `⌘9` | Switch account |
+| `⌃1` … `⌃9` | Go to the Space at that place in the switcher (`Alt+1` … `Alt+9` on Windows and Linux) |
 | `→` | In the sidebar: open the row the keys are on |
 | `⌥⌘H` | Hide others |
 | `⌥⇧⌘I` | Report a problem |

@@ -62,6 +62,7 @@
 - **Rask av natur.** Innebygd Rust tegnet på GPU-en, ingen Electron. Den åpner rett i e-posten din.
 - **Én tast for alt.** `E` ferdig, `H` slumre, `R` svar, `/` søk, og `⌘K` finner enhver handling.
 - **Alle kontoer i én innboks.** Gmail, Microsoft, IMAP og JMAP, med ett søk på tvers av alle.
+- **Områder.** Samle kontoene dine i Jobb, Privat og flere, hvert med sin egen innboks, søk og Fra-meny, og bytt med et sveip eller en tast.
 - **Delt innboks.** Gmails Primær, Oppdateringer, Kampanjer og Sosialt, hver med sitt eget antall.
 - **Slumre og påminnelser,** angre sending og send senere, på alle kontoer.
 - **E-posten din blir på datamaskinen din,** kryptert, og fungerer uten nett.

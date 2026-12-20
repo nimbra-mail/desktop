@@ -62,6 +62,7 @@
 - **Rápido por natureza.** Rust nativo desenhado na GPU, sem Electron. Abre diretamente no seu correio.
 - **Uma tecla para tudo.** `E` concluído, `H` adiar, `R` responder, `/` pesquisar, e `⌘K` encontra qualquer ação.
 - **Todas as contas numa só caixa de entrada.** Gmail, Microsoft, IMAP e JMAP, com uma só pesquisa em todas.
+- **Espaços.** Agrupe as suas contas em Trabalho, Pessoal e mais, cada um com a sua própria caixa de entrada, pesquisa e menu De, e mude com um deslizar ou uma tecla.
 - **Caixa de entrada dividida.** Principal, Atualizações, Promoções e Social do Gmail, cada uma com a sua contagem.
 - **Adiar e lembretes,** anular envio e enviar mais tarde, em todas as contas.
 - **O seu correio fica no seu computador,** encriptado, e funciona offline.

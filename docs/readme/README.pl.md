@@ -62,6 +62,7 @@
 - **Szybka z natury.** Natywny Rust rysowany na GPU, bez Electrona. Otwiera się od razu na twojej poczcie.
 - **Jeden klawisz do wszystkiego.** `E` gotowe, `H` odłóż, `R` odpowiedz, `/` szukaj, a `⌘K` znajdzie każdą akcję.
 - **Wszystkie konta w jednej skrzynce.** Gmail, Microsoft, IMAP i JMAP, z jednym wyszukiwaniem we wszystkich.
+- **Przestrzenie.** Pogrupuj konta w przestrzenie Praca, Prywatne i inne, każda z własną skrzynką odbiorczą, wyszukiwaniem i menu Od, i przełączaj je przesunięciem lub klawiszem.
 - **Podzielona skrzynka.** Główne, Powiadomienia, Oferty i Społeczności z Gmaila, każda z własnym licznikiem.
 - **Odkładanie i przypomnienia,** cofanie wysłania i wysyłanie później, na każdym koncie.
 - **Twoja poczta zostaje na twoim komputerze,** zaszyfrowana, i działa offline.

@@ -62,6 +62,7 @@
 - **Hurtig af natur.** Native Rust tegnet på GPU’en, ingen Electron. Den åbner direkte i din mail.
 - **Én tast til alt.** `E` færdig, `H` udsæt, `R` svar, `/` søg, og `⌘K` finder enhver handling.
 - **Alle konti i én indbakke.** Gmail, Microsoft, IMAP og JMAP, med én søgning på tværs af dem alle.
+- **Områder.** Saml dine konti i Arbejde, Privat og flere, hvert med sin egen indbakke, søgning og Fra-menu, og skift med et swipe eller en tast.
 - **Opdelt indbakke.** Gmails Primær, Opdateringer, Kampagner og Socialt, hver med sit eget antal.
 - **Udsæt og påmindelser,** fortryd afsendelse og send senere, på alle konti.
 - **Din mail bliver på din computer,** krypteret, og virker offline.

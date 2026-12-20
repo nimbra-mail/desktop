@@ -62,6 +62,7 @@
 - **Luonnostaan nopea.** Natiivia Rustia, piirretty GPU:lla, ei Electronia. Avautuu suoraan sähköposteihisi.
 - **Yksi näppäin kaikkeen.** `E` valmis, `H` torkuta, `R` vastaa, `/` haku, ja `⌘K` löytää minkä tahansa toiminnon.
 - **Kaikki tilit samoissa saapuneissa.** Gmail, Microsoft, IMAP ja JMAP, ja yksi haku niistä kaikista.
+- **Tilat.** Ryhmittele tilisi Työ-, Henkilökohtainen- ja muihin tiloihin, joilla kullakin on omat saapuneet, haku ja Lähettäjä-valikko, ja vaihda pyyhkäisyllä tai näppäimellä.
 - **Jaetut saapuneet.** Gmailin Ensisijainen, Päivitykset, Tarjoukset ja Sosiaalinen, kullakin oma laskurinsa.
 - **Torkutus ja muistutukset,** lähetyksen kumoaminen ja myöhemmin lähettäminen, kaikilla tileillä.
 - **Sähköpostisi pysyy tietokoneellasi,** salattuna, ja toimii ilman verkkoa.

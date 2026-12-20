@@ -61,6 +61,7 @@
 - **Rapide par nature.** Du Rust natif dessiné sur le GPU, sans Electron. Il s’ouvre directement sur vos e-mails.
 - **Une touche pour tout.** `E` terminé, `H` reporter, `R` répondre, `/` rechercher, et `⌘K` trouve n’importe quelle action.
 - **Tous les comptes dans une seule boîte.** Gmail, Microsoft, IMAP et JMAP, avec une seule recherche pour tous.
+- **Espaces.** Regroupez vos comptes en Travail, Personnel et plus, chacun avec sa boîte de réception, sa recherche et son menu De, et passez de l’un à l’autre d’un glissement ou d’une touche.
 - **Boîte de réception répartie.** Principale, Notifications, Promotions et Réseaux sociaux de Gmail, chacune avec son propre compteur.
 - **Reporter et rappels,** annuler l’envoi et envoyer plus tard, sur tous les comptes.
 - **Vos e-mails restent sur votre ordinateur,** chiffrés, et fonctionnent hors ligne.

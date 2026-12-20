@@ -62,6 +62,7 @@
 - **Rapid prin natura sa.** Rust nativ desenat pe GPU, fără Electron. Se deschide direct în e-mailurile dvs.
 - **O tastă pentru orice.** `E` finalizat, `H` amânare, `R` răspuns, `/` căutare, iar `⌘K` găsește orice acțiune.
 - **Toate conturile într-un singur inbox.** Gmail, Microsoft, IMAP și JMAP, cu o singură căutare în toate.
+- **Spații.** Grupați-vă conturile în Muncă, Personal și altele, fiecare cu propria căsuță de intrare, căutare și meniu De la, și comutați cu o glisare sau o tastă.
 - **Inbox împărțit.** Principale, Noutăți, Promoții și Social din Gmail, fiecare cu propriul contor.
 - **Amânare și mementouri,** anularea trimiterii și trimitere mai târziu, pe fiecare cont.
 - **E-mailurile rămân pe computerul dvs.,** criptate, și funcționează offline.

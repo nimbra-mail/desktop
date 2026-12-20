@@ -62,6 +62,7 @@
 - **Veloce per natura.** Rust nativo disegnato sulla GPU, niente Electron. Si apre direttamente sulla tua posta.
 - **Un tasto per tutto.** `E` fatto, `H` posticipa, `R` rispondi, `/` cerca, e `⌘K` trova qualsiasi azione.
 - **Tutti gli account in un’unica casella.** Gmail, Microsoft, IMAP e JMAP, con un’unica ricerca su tutti.
+- **Spazi.** Raggruppa i tuoi account in Lavoro, Personale e altri, ognuno con la sua posta in arrivo, la sua ricerca e il suo menu Da, e passa dall’uno all’altro con uno swipe o un tasto.
 - **Posta in arrivo divisa.** Principale, Aggiornamenti, Promozioni e Social di Gmail, ognuna con il proprio conteggio.
 - **Posticipa e promemoria,** annulla invio e invia più tardi, su ogni account.
 - **La tua posta resta sul tuo computer,** cifrata, e funziona offline.

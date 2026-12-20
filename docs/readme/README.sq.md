@@ -62,6 +62,7 @@
 - **E shpejtë nga natyra.** Rust vendas i vizatuar në GPU, pa Electron. Hapet drejt e te posta juaj.
 - **Një tast për gjithçka.** `E` e kryer, `H` shtyj, `R` përgjigju, `/` kërko, dhe `⌘K` gjen çdo veprim.
 - **Të gjitha llogaritë në një kuti hyrëse.** Gmail, Microsoft, IMAP dhe JMAP, me një kërkim të vetëm në të gjitha.
+- **Hapësira.** Gruponi llogaritë tuaja në Puna, Personale e të tjera, secila me kutinë e vet hyrëse, kërkimin dhe menynë Nga, dhe kaloni nga njëra te tjetra me një rrëshqitje ose një tast.
 - **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime dhe Sociale të Gmail-it, secila me numëruesin e vet.
 - **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë, në çdo llogari.
 - **Posta juaj mbetet në kompjuterin tuaj,** e enkriptuar, dhe funksionon edhe pa internet.
