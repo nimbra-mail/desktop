@@ -100,6 +100,8 @@ mod webkeys;
 mod webview;
 mod when;
 mod window_frame;
+#[cfg(target_os = "windows")]
+mod windows_user;
 #[cfg(target_os = "linux")]
 mod x11;
 

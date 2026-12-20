@@ -147,6 +147,14 @@ asks `folders::data()` and `folders::cache()`, so nothing else changes, and assi
 kept out of those folders as out of the usual ones (`src/mcp/local.rs`). The same works on
 macOS and Linux.
 
+On Windows the profile's access list keeps `%APPDATA%` to its user, but a portable copy's
+folders would inherit theirs from wherever the copy is, and a drive's root lets every
+signed-in user change what is in it (`settings.json` names the servers a password is sent
+to). So at start `Data` and `Cache` get an access list of their own: this user, the system
+and administrators, and no one else (`folders::keep_to_this_user`). That is done once; a
+folder whose list is already its own is left as it is, and a drive with no access lists
+(FAT, exFAT) is reported in the log and used as it is.
+
 What still lives outside it: the passwords and sign-ins (the Credential Manager), the
 `HKCU` entries for notifications, `nimbra:` links and the mail app registration, and
 short-lived files in `%TEMP%`. The installer knows nothing of a portable copy: one is made

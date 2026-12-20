@@ -180,11 +180,121 @@ pub fn downloads() -> Option<PathBuf> {
 /// remember Gmail's slow-downs there over a relaunch.
 pub fn install() {
     nimbra_core::quota::keep_slow_downs();
+    #[cfg(all(not(test), target_os = "windows"))]
+    if is_portable() {
+        for dir in [data(), cache()].into_iter().flatten() {
+            if let Err(error) = keep_to_this_user(&dir) {
+                eprintln!("nimbra: {}: {error:#}", dir.display());
+            }
+        }
+    }
     #[cfg(not(target_os = "macos"))]
     if let (Some(data), Some(cache)) = (data(), cache())
         && let Err(error) = nimbra_core::paths::set(&data, &cache)
     {
         eprintln!("nimbra: {error:#}");
+    }
+}
+
+/// The access list a portable copy's folders get: this user, the system and
+/// administrators, each with full access to the folder and all in it; no one else.
+#[cfg(target_os = "windows")]
+fn only_this_user(sid: &str) -> String {
+    format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+}
+
+/// Keeps a portable copy's `Data` or `Cache` folder to this user. In `%APPDATA%` the
+/// profile's own access list does that, but a portable copy's folders inherit theirs from
+/// wherever the copy is, and a drive's root lets every signed-in user change what is in
+/// it: their settings name the servers a password is sent to. So the folder gets a list of
+/// its own (`only_this_user`), which Windows hands on to everything already in it.
+///
+/// Done once: a folder whose list is already its own (this, or one the user set) is left
+/// as it is. A drive with no access lists (FAT, exFAT) can't keep one, which is reported
+/// and not otherwise in the way.
+#[cfg(target_os = "windows")]
+fn keep_to_this_user(dir: &std::path::Path) -> anyhow::Result<()> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SE_FILE_OBJECT,
+        SetNamedSecurityInfoW,
+    };
+    use windows::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl,
+        PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
+    };
+    use windows::core::{BOOL, HSTRING};
+
+    std::fs::create_dir_all(dir)?;
+    if has_own_list(dir)? {
+        return Ok(());
+    }
+    let name = HSTRING::from(dir.as_os_str());
+    // SAFETY: the descriptor is freed once, after its last use; the DACL pointer points
+    // into it.
+    unsafe {
+        let sddl = HSTRING::from(only_this_user(&crate::windows_user::sid()?));
+        let mut wanted = PSECURITY_DESCRIPTOR::default();
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            &sddl,
+            SDDL_REVISION_1,
+            &mut wanted,
+            None,
+        )?;
+        let mut present = BOOL::default();
+        let mut defaulted = BOOL::default();
+        let mut dacl: *mut ACL = std::ptr::null_mut();
+        let set = GetSecurityDescriptorDacl(wanted, &mut present, &mut dacl, &mut defaulted)
+            .and_then(|()| {
+                SetNamedSecurityInfoW(
+                    &name,
+                    SE_FILE_OBJECT,
+                    DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                    None,
+                    None,
+                    Some(dacl),
+                    None,
+                )
+                .ok()
+            });
+        LocalFree(Some(HLOCAL(wanted.0)));
+        set?;
+    }
+    Ok(())
+}
+
+/// Whether `dir`'s access list is its own (protected), not inherited from the folder it
+/// is in.
+#[cfg(target_os = "windows")]
+fn has_own_list(dir: &std::path::Path) -> anyhow::Result<bool> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::{
+        DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, PSECURITY_DESCRIPTOR,
+        SE_DACL_PROTECTED,
+    };
+    use windows::core::HSTRING;
+
+    // SAFETY: the descriptor comes from the call before and is freed once, after its use.
+    unsafe {
+        let mut descriptor = PSECURITY_DESCRIPTOR::default();
+        GetNamedSecurityInfoW(
+            &HSTRING::from(dir.as_os_str()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            None,
+            None,
+            &mut descriptor,
+        )
+        .ok()?;
+        let mut control = 0u16;
+        let mut revision = 0u32;
+        let read = GetSecurityDescriptorControl(descriptor, &mut control, &mut revision);
+        LocalFree(Some(HLOCAL(descriptor.0)));
+        read?;
+        Ok(control & SE_DACL_PROTECTED.0 != 0)
     }
 }
 
@@ -251,6 +361,27 @@ mod tests {
                 Some(marked.join("nimbra.exe"))
             ),
             Some(home)
+        );
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_portable_folder_gets_an_access_list_of_its_own() {
+        let dir = own_file("kept-to-this-user");
+        std::fs::create_dir_all(&dir).expect("made");
+        std::fs::write(dir.join("settings.json"), b"{}").expect("written");
+        assert!(
+            !super::has_own_list(&dir).expect("read"),
+            "inherits at first"
+        );
+        super::keep_to_this_user(&dir).expect("kept");
+        assert!(super::has_own_list(&dir).expect("read"));
+        // Done once: asking again changes nothing and fails nothing.
+        super::keep_to_this_user(&dir).expect("kept again");
+        // What was in the folder is still readable by this user.
+        assert_eq!(
+            std::fs::read(dir.join("settings.json")).expect("read"),
+            b"{}"
         );
     }
 
