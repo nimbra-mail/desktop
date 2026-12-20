@@ -167,6 +167,9 @@ mod app_tests;
 #[path = "place_tests.rs"]
 mod place_tests;
 #[cfg(test)]
+#[path = "pull_tests.rs"]
+mod pull_tests;
+#[cfg(test)]
 #[path = "sample_spaces_tests.rs"]
 mod sample_spaces_tests;
 #[cfg(test)]
@@ -1848,6 +1851,9 @@ pub struct Nimbra {
     label_account_scroll: gpui::ScrollHandle,
     pull: f32,
     pull_armed: bool,
+    /// When a pull was let go: the momentum the trackpad sends after it is the pull's,
+    /// never a scroll of the list (until the next gesture, or `PULL_COAST` at most).
+    pull_coast: Option<std::time::Instant>,
     /// The indicator settling after release: (from height, to height). `pull_gen` restarts it.
     pull_anim: Option<(f32, f32, std::time::Instant)>,
     pull_gen: usize,
@@ -2538,6 +2544,7 @@ impl Nimbra {
             label_account_scroll: gpui::ScrollHandle::new(),
             pull: 0.,
             pull_armed: false,
+            pull_coast: None,
             pull_anim: None,
             pull_gen: 0,
             pull_hold: false,

@@ -15,6 +15,12 @@ pub(super) const PULL_REST: f32 = 46.;
 
 pub(super) const PULL_LIMIT: f32 = 420.;
 
+/// The gap under the pull-to-refresh strip, `height` tall: it shrinks away as the strip
+/// closes.
+pub(super) fn pull_gap(height: f32) -> f32 {
+    SLOT_GAP.min(height.max(0.))
+}
+
 /// Rubber-band resistance: the further the pull, the less the list follows.
 pub(super) fn rubber_band(pull: f32) -> f32 {
     (1. - 1. / (pull * 0.55 / PULL_LIMIT + 1.)) * PULL_LIMIT
@@ -39,6 +45,9 @@ pub(super) fn settle(from: f32, to: f32, start: std::time::Instant) -> f32 {
 
 /// How long the pull-to-refresh strip takes to close.
 pub(super) const CLOSE_SECONDS: f32 = 0.22;
+
+/// How long the momentum after a pull is let go is swallowed for, at most.
+pub(super) const PULL_COAST: Duration = Duration::from_millis(1500);
 
 pub(super) const SETTLE_SECONDS: f32 = 0.7;
 
@@ -565,6 +574,7 @@ impl Nimbra {
         match event.touch_phase {
             gpui::TouchPhase::Started => {
                 self.pull_armed = at_top && !self.pull_hold;
+                self.pull_coast = None;
                 return;
             }
             gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => {
@@ -574,6 +584,7 @@ impl Nimbra {
                 }
                 let shown = rubber_band(self.pull);
                 self.pull = 0.;
+                self.pull_coast = Some(std::time::Instant::now());
                 self.pull_gen += 1;
                 self.pull_done = false;
                 if shown >= PULL_TRIGGER && !self.fetching() {
@@ -588,6 +599,17 @@ impl Nimbra {
                 return;
             }
             gpui::TouchPhase::Moved => {}
+        }
+        // The momentum macOS sends once the fingers have lifted off a pull (as `Moved`) is
+        // the pull's: the list stays at the top while the strip closes or holds, as the
+        // system's own lists do. The list has already scrolled by it, so it goes back.
+        if let Some(since) = self.pull_coast {
+            if since.elapsed() < PULL_COAST && event.delta.precise() {
+                self.list_scroll.set_offset(gpui::point(px(0.), px(0.)));
+                cx.notify();
+                return;
+            }
+            self.pull_coast = None;
         }
         if !self.pull_armed {
             return;
@@ -643,7 +665,7 @@ impl Nimbra {
                 .into_any_element(),
             );
         }
-        let (from, to, start) = self.pull_anim?;
+        let (from, to, start) = self.pull_anim.filter(|_| self.pull_height().is_some())?;
         let label = if self.pull_hold {
             t!("list-checking-for-mail")
         } else if self.pull_done {
@@ -1808,7 +1830,7 @@ impl Nimbra {
     ) -> impl IntoElement {
         let pull = self.pull_indicator(t);
         let row_h = self.row_height();
-        let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
+        let lead = self.pull_lead();
         let view_h = from_screen(self.list_scroll.bounds().size.height);
         let target = self.pick_end.unwrap_or(self.selected);
         if view_h > 0.
@@ -1840,6 +1862,7 @@ impl Nimbra {
         let lines = self.look.separation == Separation::Lines;
         let group = |age: Age| {
             div()
+                .debug_selector(move || format!("list-heading-{age:?}"))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -1859,6 +1882,7 @@ impl Nimbra {
                 ..t.surface
             };
             div()
+                .debug_selector(|| "list-pinned-heading".into())
                 .absolute()
                 .top(dp(top))
                 .left(dp(LIST_LEFT))
@@ -1899,7 +1923,10 @@ impl Nimbra {
             })
             .track_scroll(&self.list_scroll)
             .on_scroll(cx.listener(|this, event, _, cx| this.pull_list(event, cx)))
-            .children(pull.map(|strip| div().flex_none().mb(dp(SLOT_GAP)).child(strip)))
+            .children(pull.map(|strip| {
+                let gap = pull_gap(self.pull_height().unwrap_or(0.));
+                div().flex_none().mb(dp(gap)).child(strip)
+            }))
             .child(
                 // The rows, in a box that does not move and hears the trackpad before the
                 // list scrolls: a row's swipe takes its gestures (`swiping.rs`).
@@ -2116,7 +2143,7 @@ impl Nimbra {
         }
         let slots = self.list_slots(&self.visible());
         let row_h = self.row_height();
-        let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
+        let lead = self.pull_lead();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
         let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
         let Slot::Row(row) = slots[k] else {
@@ -2147,13 +2174,20 @@ impl Nimbra {
             .set_offset(gpui::point(px(0.), to_screen(-scroll)));
     }
 
-    /// The pull-to-refresh strip's height now, when it is drawn.
-    fn pull_height(&self) -> Option<f32> {
+    /// The pull-to-refresh strip's height now, when it is drawn: never once it has closed.
+    pub(super) fn pull_height(&self) -> Option<f32> {
         if self.pull > 0. {
             return Some(rubber_band(self.pull));
         }
         self.pull_anim
+            .filter(|&(_, to, start)| to > 0. || start.elapsed().as_secs_f32() < CLOSE_SECONDS)
             .map(|(from, to, start)| settle(from, to, start).max(0.))
+    }
+
+    /// How far the strip (and the gap under it) pushes the rows down. The gap closes with
+    /// the strip, so the rows end exactly where they were before the pull.
+    fn pull_lead(&self) -> f32 {
+        self.pull_height().map_or(0., |h| h + pull_gap(h))
     }
 
     /// A search's own line above its results: what was searched for (the search field in

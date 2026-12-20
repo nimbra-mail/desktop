@@ -4,6 +4,7 @@
 
 ### Fixed
 - **A Space's labels are all there the first time you open it.** The first time you opened a Space after starting Nimbra, its labels came in one by one, pushing the rows below them down, and its first moment could show only one account's labels. Every account's labels and counts are now read at launch, before its accounts connect, so each Space shows them all from the start, and a label added later on the server slides into place.
+- **A pull to refresh settles back in place.** After pulling the list down at its top and letting go, the rows came to rest a little lower than before, and the day heading jumped as you then scrolled. On a Mac, the trackpad's glide after letting go could also scroll the list while the strip closed. The list now settles exactly where it was, whether the pull checked for mail or not.
 
 ## [0.1.76] - 2026-12-20
 
