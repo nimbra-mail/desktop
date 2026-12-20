@@ -168,6 +168,12 @@ mod account_switch_tests;
 #[path = "app_tests.rs"]
 mod app_tests;
 #[cfg(test)]
+#[path = "certificates_tests.rs"]
+mod certificates_tests;
+#[cfg(test)]
+#[path = "first_sync_tests.rs"]
+mod first_sync_tests;
+#[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
 #[cfg(test)]

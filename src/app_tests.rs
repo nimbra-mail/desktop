@@ -59,7 +59,7 @@ pub(super) fn sign_in_of(account: &str) -> Option<Arc<mail::Client>> {
 
 /// An account of the settings, with `servers` for one with its own (IMAP), or none for
 /// Gmail.
-fn account(
+pub(super) fn account(
     id: &str,
     email: &str,
     servers: Option<crate::servers::Servers>,
@@ -81,7 +81,7 @@ fn account(
 }
 
 /// The servers of an account that signs in with a password (IMAP and SMTP).
-fn imap_servers(email: &str) -> crate::servers::Servers {
+pub(super) fn imap_servers(email: &str) -> crate::servers::Servers {
     use crate::servers::{Security, Server, Servers};
     Servers {
         username: email.to_string(),
