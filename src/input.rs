@@ -158,6 +158,9 @@ pub struct TextInput {
     blink_epoch: usize,
     blinking: bool,
     focused: bool,
+    /// The window the field was last drawn in: its blink ends while that window is in the
+    /// background or hidden (`window_in_front`), and starts again once it is in front.
+    window: Option<gpui::AnyWindowHandle>,
     /// Tab and Shift-Tab move the window's focus on (its next tab stop), the field being
     /// one, instead of telling the parent (`tab_moves_focus`).
     tab_moves_focus: bool,
@@ -172,6 +175,17 @@ pub struct TextInput {
 /// typing or moving before it blinks again: as macOS's own fields do.
 const BLINK: Duration = Duration::from_millis(530);
 const BLINK_PAUSE: Duration = Duration::from_millis(500);
+
+/// Whether a window is in front and can be seen: only there does a text cursor show and
+/// blink, as in the system's own fields. That is the active window, or a pop-up of the app
+/// while the app is in front (a menu's search takes the typing even where the window it
+/// opened from kept the keyboard). A window in the background, or hidden, minimised or on
+/// another desktop, shows none, and wakes nothing to blink it.
+pub fn window_in_front(window: &Window, cx: &App) -> bool {
+    window.is_visible()
+        && (window.is_window_active()
+            || (cx.active_window().is_some() && crate::popup::is_popup(window.window_handle())))
+}
 
 impl TextInput {
     pub fn new(cx: &mut Context<Self>, placeholder: &str, muted: Hsla, accent: Hsla) -> Self {
@@ -196,6 +210,7 @@ impl TextInput {
             blink_epoch: 0,
             blinking: false,
             focused: false,
+            window: None,
             tab_moves_focus: false,
             blur: None,
             disabled: false,
@@ -213,7 +228,7 @@ impl TextInput {
     }
 
     /// Shows the cursor and holds it still for a moment (typing, moving, clicking), then
-    /// blinks it for as long as the field has focus.
+    /// blinks it for as long as the field has focus and its window is in front.
     fn hold_cursor(&mut self, cx: &mut Context<Self>) {
         self.cursor_shown = true;
         self.blink_epoch += 1;
@@ -224,12 +239,20 @@ impl TextInput {
             loop {
                 cx.background_executor().timer(wait).await;
                 wait = BLINK;
+                let window = this.read_with(cx, |input, _| input.window).ok().flatten();
+                let in_front = window.is_none_or(|window| {
+                    cx.update_window(window, |_, window, cx| window_in_front(window, cx))
+                        .unwrap_or(false)
+                });
                 let going = this.update(cx, |input, cx| {
                     // A newer blink took over, or the field lost focus: this one ends.
                     if input.blink_epoch != epoch {
                         return false;
                     }
-                    if !input.focused {
+                    // The window went to the background or out of sight: the cursor is
+                    // not drawn there (`TextElement::paint`), so nothing is to blink. Its
+                    // activation draws the window again, which starts a blink (`render`).
+                    if !input.focused || !in_front {
                         input.blinking = false;
                         input.cursor_shown = true;
                         return false;
@@ -1008,7 +1031,7 @@ impl Element for TextElement {
         }
         let line = prepaint.line.take().unwrap();
         let scroll_x = prepaint.scroll_x;
-        let focused = focus_handle.is_focused(window) && !disabled;
+        let focused = focus_handle.is_focused(window) && !disabled && window_in_front(window, cx);
         let shown = self.input.read(cx).cursor_shown;
         // Everything stays inside the field's own box.
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
@@ -1064,7 +1087,8 @@ impl Render for TextInput {
                 )
                 .into_any_element();
         }
-        if self.focused && !self.blinking {
+        self.window = Some(window.window_handle());
+        if self.focused && !self.blinking && window_in_front(window, cx) {
             self.hold_cursor(cx);
         }
         div()
