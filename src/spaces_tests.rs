@@ -2441,3 +2441,34 @@ fn the_space_shown_and_where_each_space_was_left_survive_a_quit_and_relaunch() {
     });
     drop(one);
 }
+
+#[test]
+fn the_key_hint_rests_at_the_bottom_and_never_over_the_content() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    in_an_empty_space(&nimbra, cx);
+    let gap = crate::ui::to_screen(super::empty_space::KEYS_GAP);
+    // Wide and short (the owner's case: the hint sat over Another address), then tall.
+    for height in [560., 620., 1300.] {
+        cx.simulate_resize(gpui::size(crate::ui::to_screen(1300.), px(height)));
+        frames(cx, 3);
+        let pane = cx.debug_bounds("empty-space-pane").expect("the pane");
+        let content = cx.debug_bounds("empty-space-content").expect("the content");
+        let keys = cx.debug_bounds("empty-space-keys").expect("the key hint");
+        // The hint's box starts at or after the content's end, and its first `gap` is its
+        // own padding: the keys are drawn at least that far under the last card.
+        assert!(
+            keys.top() >= content.bottom() - px(0.5),
+            "{height}: {keys:?} over {content:?}"
+        );
+        assert!(keys.size.height > gap, "{height}: {keys:?}");
+        if content.bottom() + keys.size.height < pane.bottom() - px(0.5) {
+            // Room for both: the hint at the pane's bottom.
+            assert!(
+                (keys.bottom() - pane.bottom()).abs() < px(0.5),
+                "{height}: {keys:?} not at the bottom of {pane:?}"
+            );
+        }
+    }
+}

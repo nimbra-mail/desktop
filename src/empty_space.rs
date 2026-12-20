@@ -201,6 +201,7 @@ impl Nimbra {
             .child(add)
             .children(moves);
         let content = div()
+            .debug_selector(|| "empty-space-content".into())
             .flex()
             .flex_col()
             .items_center()
@@ -227,20 +228,30 @@ impl Nimbra {
                     .id("empty-space-scroll")
                     .absolute()
                     .inset_0()
-                    .flex()
-                    .flex_col()
-                    .items_center()
                     .overflow_y_scroll()
-                    .map(|d| {
-                        if layout.wide {
-                            d.justify_center().py(dp(40.))
-                        } else {
-                            d.pt(dp(64.)).pb(dp(40.))
-                        }
-                    })
-                    .child(content),
+                    .child(
+                        // At least the pane's height: wide, the content is centred and the
+                        // key hint rests at the bottom while they fit; when they don't,
+                        // the hint follows the content and scrolls with it, never over it.
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .w_full()
+                            .min_h(gpui::relative(1.))
+                            .map(|d| {
+                                if layout.wide {
+                                    d.pt(dp(40.))
+                                } else {
+                                    d.pt(dp(64.)).pb(dp(40.))
+                                }
+                            })
+                            .when(layout.wide, |d| d.child(div().flex_1()))
+                            .child(content)
+                            .when(layout.wide, |d| d.child(div().flex_1()))
+                            .children(keys),
+                    ),
             )
-            .children(keys)
             .into_any_element()
     }
 
@@ -534,16 +545,21 @@ impl Nimbra {
         if !rest.trim().is_empty() {
             parts = parts.child(meta(rest.trim().to_string(), t.text3));
         }
+        // In the pane's flow, after the content: at least `KEYS_GAP` below it.
         div()
-            .absolute()
-            .left_0()
-            .right_0()
-            .bottom(dp(28.))
+            .debug_selector(|| "empty-space-keys".into())
             .flex()
+            .flex_none()
             .justify_center()
+            .w_full()
+            .pt(dp(KEYS_GAP))
+            .pb(dp(28.))
             .child(parts)
     }
 }
+
+/// The least room between the content and the key hint under it.
+pub(super) const KEYS_GAP: f32 = 24.;
 
 #[cfg(test)]
 mod tests {
