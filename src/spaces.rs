@@ -832,10 +832,11 @@ impl Nimbra {
     /// The unread a Space's sidebar shows for its accounts: with two or more, the sum of
     /// their rows' numbers (`account_row_unread`); with one, its Inbox row's (no row of its
     /// own, so nothing from its other folders). The sample's accounts count their own rows
-    /// (`sample_inbox_unread`). None
-    /// for the Space shown or a muted one: its dot, and what screen readers say of it.
+    /// (`sample_inbox_unread`). None for the Space shown: its dot, and what screen readers
+    /// say of it. A muted Space counts as any other (muted means quiet, not hidden): its dot
+    /// is grey instead (`space_switcher`).
     pub(super) fn space_unread(&self, space: &str) -> u32 {
-        if space == self.settings.active_space_id() || self.settings.muted_spaces.contains(space) {
+        if space == self.settings.active_space_id() {
             return 0;
         }
         let accounts: Vec<&str> = self
@@ -862,6 +863,27 @@ impl Nimbra {
         }
     }
 
+    /// A Space's unread dot in the switcher, when it has one: its colour and what screen
+    /// readers say of the Space (its name and unread). Violet, or the quiet grey of
+    /// `text/tertiary` for a muted Space: muted means quiet, not hidden. None with no unread
+    /// and for the Space shown (`space_unread`).
+    pub(super) fn space_dot(
+        &self,
+        t: &Theme,
+        space: &crate::settings::Space,
+    ) -> Option<(Hsla, SharedString)> {
+        let n = self.space_unread(&space.id);
+        if n == 0 {
+            return None;
+        }
+        let name = space.name.as_str();
+        Some(if self.settings.muted_spaces.contains(&space.id) {
+            (t.text3, t!("spaces-item-unread-muted", name = name, n = n))
+        } else {
+            (t.violet, t!("spaces-item-unread", name = name, n = n))
+        })
+    }
+
     /// The switcher band, between the sidebar's rows and its footer: an item for each Space,
     /// in a row that scrolls sideways when they don't all fit (`side_scroll::strip`), and +
     /// fixed at the right end. Hover says the name and key; a click shows the Space, a
@@ -878,8 +900,7 @@ impl Nimbra {
         let mint = t.mint;
         let items = self.settings.spaces.iter().enumerate().map(|(i, space)| {
             let shown = space.id == active;
-            let unread_n = self.space_unread(&space.id);
-            let unread = unread_n > 0;
+            let dot = self.space_dot(t, space);
             let menu_open = self
                 .space_menu
                 .as_ref()
@@ -887,7 +908,7 @@ impl Nimbra {
             let color = space_color(t, space);
             // On its wash over the tinted sidebar: readable in every colour.
             let shown_ink = space_ink(t, space, sidebar);
-            let (hover, text2, text3, violet) = (t.hover, t.text2, t.text3, t.violet);
+            let (hover, text2, text3) = (t.hover, t.text2, t.text3);
             let item = div()
                 .id(("space", i))
                 .relative()
@@ -922,7 +943,7 @@ impl Nimbra {
                 .w(dp(ITEM))
                 .rounded(dp(ITEM_RADIUS))
                 .child(glyph)
-                .when(unread, |d| {
+                .when_some(dot.as_ref().map(|(c, _)| *c), |d, dot| {
                     d.child(
                         div()
                             .absolute()
@@ -932,7 +953,7 @@ impl Nimbra {
                             .rounded_full()
                             .border(dp(UNREAD_RING))
                             .border_color(sidebar)
-                            .bg(violet),
+                            .bg(dot),
                     )
                 });
             let look: crate::glide::Look = {
@@ -956,17 +977,9 @@ impl Nimbra {
             };
             let key = crate::glide::key_of(&space.id);
             let id = space.id.clone();
-            // For screen readers: its name, with its unread when its dot is lit, and whether
-            // it is shown.
-            let label = if unread {
-                t!(
-                    "spaces-item-unread",
-                    name = space.name.as_str(),
-                    n = unread_n
-                )
-            } else {
-                SharedString::from(space.name.clone())
-            };
+            // For screen readers: its name, with its unread when its dot is lit (and that it
+            // is muted), and whether it is shown.
+            let label = dot.map_or_else(|| SharedString::from(space.name.clone()), |(_, l)| l);
             let item = item
                 .role(gpui::Role::Tab)
                 .aria_label(label)

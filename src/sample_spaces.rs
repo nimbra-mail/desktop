@@ -133,7 +133,7 @@ impl Nimbra {
     }
 
     /// The badge's number in the sample with Spaces, as `badge_count` works it out for
-    /// real accounts: every account's Inbox unread, each one "connected".
+    /// real accounts: every account's Inbox unread, each one "connected", but the muted ones.
     pub(super) fn sample_badge(&self) -> u32 {
         let others: HashMap<String, u32> = self
             .settings
@@ -141,13 +141,14 @@ impl Nimbra {
             .filter(|a| a.id != self.account_id)
             .map(|a| (a.id.clone(), self.sample_inbox_unread(&a.id)))
             .collect();
+        let muted = |id: &str| super::system_events::is_muted(&self.settings, id);
         nimbra_core::notifying::badge(
             self.settings.badge_count,
             &self.account_id,
-            Some(self.sample_inbox_unread(&self.account_id)),
+            (!muted(&self.account_id)).then(|| self.sample_inbox_unread(&self.account_id)),
             &others,
             &HashMap::new(),
-            |id| others.contains_key(id),
+            |id| others.contains_key(id) && !muted(id),
         )
     }
 

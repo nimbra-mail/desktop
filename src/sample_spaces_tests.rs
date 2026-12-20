@@ -308,10 +308,21 @@ fn a_muted_spaces_arrival_tells_nothing_while_the_same_mail_elsewhere_notifies()
     ];
     expected.sort();
     assert_eq!(told(), expected);
-    // The muted Space's mail still came: counted, without a dot.
+    // The muted Space's mail still came: counted, its dot quiet grey (muted means quiet,
+    // not hidden), and left out of the Dock badge.
     nimbra.read_with(cx, |n, _| {
         assert_eq!(n.inbox_unread_of(PRESS), before + 2);
-        assert_eq!(n.space_unread(&side), 0);
+        assert!(n.space_unread(&side) >= before + 2);
+        let t = Theme::of(true);
+        let space = n.settings.spaces.iter().find(|s| s.id == side).unwrap();
+        assert_eq!(n.space_dot(&t, space).map(|(c, _)| c), Some(t.text3));
+        let unmuted: u32 = n
+            .settings
+            .on_accounts()
+            .filter(|a| !super::system_events::is_muted(&n.settings, &a.id))
+            .map(|a| n.sample_inbox_unread(&a.id))
+            .sum();
+        assert_eq!(n.badge_count(), unmuted);
     });
     // Unmuted, its next one is told about.
     nimbra.update(cx, |n, cx| n.toggle_space_muted(&side, cx));

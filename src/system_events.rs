@@ -152,6 +152,14 @@ pub(super) struct MenuState {
     pub source: bool,
 }
 
+/// Whether `account` is muted: on its own (Settings › Notifications) or with its Space. Its
+/// new mail doesn't notify and the Dock badge leaves it out, whether notifications are on
+/// app-wide or not (`Settings::notifies_account` is also false when they are off).
+pub(crate) fn is_muted(settings: &crate::settings::Settings, account: &str) -> bool {
+    settings.muted_accounts.contains(account)
+        || (settings.spaces_on() && settings.muted_spaces.contains(settings.space_of(account)))
+}
+
 impl Nimbra {
     pub(super) fn menu_state(&self) -> MenuState {
         // A sheet or dialog over the window: nothing under it is acted on from the menu bar
@@ -877,19 +885,21 @@ impl Nimbra {
         }
     }
 
-    /// The badge's number for every account connected, whatever Space is shown.
+    /// The badge's number for every account connected, whatever Space is shown, leaving out
+    /// the muted ones (`is_muted`): they stay quiet, though their unread shows in the app.
     pub(super) fn badge_count(&self) -> u32 {
         if self.sample_with_spaces() {
             return self.sample_badge();
         }
-        let shown = self.connection.is_some().then(|| self.inbox_unread());
+        let shown = (self.connection.is_some() && !is_muted(&self.settings, &self.account_id))
+            .then(|| self.inbox_unread());
         badge(
             self.settings.badge_count,
             &self.account_id,
             shown,
             &self.account_unread,
             &self.unread_elsewhere,
-            |id| self.others.contains_key(id),
+            |id| self.others.contains_key(id) && !is_muted(&self.settings, id),
         )
     }
 

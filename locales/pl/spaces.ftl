@@ -66,6 +66,14 @@ spaces-item-unread =
         [many] { $name }, nieprzeczytane: { $n }
        *[other] { $name }, nieprzeczytane: { $n }
     }
+# A muted Space in the switcher with unread mail (its dot is grey). { $name } is its name.
+spaces-item-unread-muted =
+    { $n ->
+        [one] { $name }, nieprzeczytane: { $n }, wyciszona
+        [few] { $name }, nieprzeczytane: { $n }, wyciszona
+        [many] { $name }, nieprzeczytane: { $n }, wyciszona
+       *[other] { $name }, nieprzeczytane: { $n }, wyciszona
+    }
 # The handle a row is dragged by.
 spaces-reorder = Zmień kolejność
 spaces-color-none = Bez koloru

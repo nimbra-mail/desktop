@@ -845,6 +845,109 @@ fn unread_from_before_launch_lights_another_spaces_dot() {
     );
 }
 
+/// The dot `space`'s switcher item shows, in the dark theme: its colour and label.
+fn dot_of(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    space: &str,
+) -> Option<(gpui::Hsla, String)> {
+    nimbra.read_with(cx, |n, _| {
+        let space = n.settings.spaces.iter().find(|s| s.id == space).unwrap();
+        n.space_dot(&Theme::of(true), space)
+            .map(|(c, label)| (c, label.to_string()))
+    })
+}
+
+#[test]
+fn a_muted_spaces_unread_shows_as_a_grey_dot() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = spaces_servers();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
+    checked(&nimbra, cx);
+    let t = Theme::of(true);
+    assert_eq!(
+        dot_of(&nimbra, cx, &home),
+        Some((t.violet, "Home, 1 unread".to_string()))
+    );
+    // Muted: quiet, not hidden. The same count, in grey, and said to be muted.
+    nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
+    assert_eq!(unread_of(&nimbra, cx, &home), 1);
+    assert_eq!(
+        dot_of(&nimbra, cx, &home),
+        Some((t.text3, "Home, 1 unread, muted".to_string()))
+    );
+    assert_ne!(t.text3, t.violet);
+    // The Space shown never has a dot, muted or not.
+    nimbra.update(cx, |n, cx| {
+        n.account_unread.insert(ids[1].clone(), 3);
+        n.toggle_space_muted(&work, cx);
+    });
+    assert_eq!(dot_of(&nimbra, cx, &work), None);
+    nimbra.update(cx, |n, cx| n.toggle_space_muted(&work, cx));
+    assert_eq!(dot_of(&nimbra, cx, &work), None);
+    // Muted with nothing unread: no dot.
+    nimbra.update(cx, |n, _| {
+        n.account_unread.insert(ids[2].clone(), 0);
+    });
+    assert_eq!(dot_of(&nimbra, cx, &home), None);
+    // Unmuted with unread again: violet.
+    nimbra.update(cx, |n, cx| {
+        n.account_unread.insert(ids[2].clone(), 2);
+        n.toggle_space_muted(&home, cx);
+    });
+    assert_eq!(
+        dot_of(&nimbra, cx, &home),
+        Some((t.violet, "Home, 2 unread".to_string()))
+    );
+    // Light too.
+    let light = Theme::of(false);
+    nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
+    let dot = nimbra.read_with(cx, |n, _| {
+        let space = n.settings.spaces.iter().find(|s| s.id == home).unwrap();
+        n.space_dot(&light, space).map(|(c, _)| c)
+    });
+    assert_eq!(dot, Some(light.text3));
+}
+
+#[test]
+fn the_badge_leaves_out_muted_accounts_and_spaces() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.settings.notifications = true;
+        n.settings.badge_count = crate::settings::BadgeCount::Inbox;
+        n.account_unread.insert(ids[1].clone(), 3);
+        n.account_unread.insert(ids[2].clone(), 5);
+        let all = n.badge_count();
+        assert!(all >= 8, "{all}");
+        // A muted Space's accounts: not on the badge, still in the app.
+        n.toggle_space_muted(&home, cx);
+        assert_eq!(n.badge_count(), all - 5);
+        assert_eq!(n.inbox_unread_of(&ids[2]), 5);
+        n.toggle_space_muted(&home, cx);
+        assert_eq!(n.badge_count(), all);
+        // An account muted on its own (Settings › Notifications).
+        n.settings.muted_accounts.insert(ids[1].clone());
+        assert_eq!(n.badge_count(), all - 3);
+        n.settings.muted_accounts.remove(&ids[1]);
+        assert_eq!(n.badge_count(), all);
+        // The Space shown muted: the account shown is left out too.
+        n.toggle_space_muted(&work, cx);
+        assert_eq!(n.badge_count(), 5);
+        n.toggle_space_muted(&work, cx);
+        // Notifications off app-wide, nothing muted: the badge counts everything.
+        n.settings.notifications = false;
+        assert!(!n.settings.notifies_account(&ids[2]));
+        assert_eq!(n.badge_count(), all);
+        // Every folder: a muted account's own folders are left out as well.
+        n.settings.badge_count = crate::settings::BadgeCount::AllFolders;
+        n.unread_elsewhere.insert(ids[2].clone(), 7);
+        let every = n.badge_count();
+        n.settings.muted_accounts.insert(ids[2].clone());
+        assert_eq!(n.badge_count(), every - 5 - 7);
+    });
+}
+
 #[test]
 fn reading_a_spaces_unread_anywhere_puts_its_dot_out() {
     let mut app = gpui::TestAppContext::single();
@@ -870,16 +973,16 @@ fn reading_a_spaces_unread_anywhere_puts_its_dot_out() {
 }
 
 #[test]
-fn a_muted_space_and_the_space_shown_never_show_the_dot() {
+fn the_space_shown_never_shows_the_dot_and_a_muted_one_keeps_its_count() {
     let mut app = gpui::TestAppContext::single();
     let servers = spaces_servers();
     servers[0].add(Fake::thread("w3", &["INBOX", "UNREAD"], 2_000));
     let (_one, _, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
     checked(&nimbra, cx);
     nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
-    assert_eq!(unread_of(&nimbra, cx, &home), 0, "muted");
+    assert_eq!(unread_of(&nimbra, cx, &home), 1, "muted: quiet, not hidden");
     assert_eq!(unread_of(&nimbra, cx, &work), 0, "shown");
-    // Unmuted, Home's dot is back; Work, left with unread, shows one too.
+    // Unmuted, Home's dot is the same; Work, left with unread, shows one too.
     nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
     assert_eq!(unread_of(&nimbra, cx, &home), 1);
     switch(&nimbra, cx, &home);

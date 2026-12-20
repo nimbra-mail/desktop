@@ -2889,9 +2889,6 @@ pub(super) fn place_chip(t: &Theme, icon_name: &str, name: &str) -> Div {
         .child(meta(name.to_string(), t.text2))
 }
 
-/// The list's fixed heights, so the rows out of view can be left out and stood in for
-/// exactly: a thread's row (its padding, its two lines and the gap between them), a day's
-/// heading, a placeholder row while the next page loads, and the space between any two.
 /// The line under the mailbox's name while the reader waits (`idle_pane`): how many are
 /// unread, but in Scheduled and Drafts (your own mail, never unread) what waits there.
 fn idle_line(mailbox: View, unread: impl FnOnce() -> usize) -> SharedString {
@@ -2909,6 +2906,9 @@ fn idle_line(mailbox: View, unread: impl FnOnce() -> usize) -> SharedString {
     }
 }
 
+/// The list's fixed heights, so the rows out of view can be left out and stood in for
+/// exactly: a thread's row (its padding, its two lines and the gap between them), a day's
+/// heading, a placeholder row while the next page loads, and the space between any two.
 #[cfg(test)]
 const ROW_H: f32 = 12. + 22. + LINE_GAP + 18. + 12.;
 

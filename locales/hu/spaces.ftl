@@ -62,6 +62,12 @@ spaces-item-unread =
         [one] { $name }, { $n } olvasatlan
        *[other] { $name }, { $n } olvasatlan
     }
+# A muted Space in the switcher with unread mail (its dot is grey). { $name } is its name.
+spaces-item-unread-muted =
+    { $n ->
+        [one] { $name }, { $n } olvasatlan, némítva
+       *[other] { $name }, { $n } olvasatlan, némítva
+    }
 # The handle a row is dragged by.
 spaces-reorder = Átrendezés
 spaces-color-none = Nincs szín
