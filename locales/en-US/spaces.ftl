@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = New Space
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Home
+spaces-home-a11y = Home, all accounts
+spaces-hide-switcher = Hide the Space switcher
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Personal
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -121,8 +126,23 @@ shortcuts-fixed-go-space = Go to a Space
 ## Settings › Spaces
 
 settings-tab-spaces = Spaces
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Keep work and life apart: a Space groups your accounts, and the sidebar shows one at a time.
+settings-spaces-point-inbox = Its own inbox
+settings-spaces-point-inbox-detail = The sidebar, All inboxes, search and the From menu show only the Space's accounts.
+settings-spaces-point-switch = Switch in a moment
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Group your accounts. A Space shows only its own accounts in the sidebar, All inboxes, search and the From menu. Switch with { $first } to { $last }, or from the bottom of the sidebar.
+settings-spaces-point-switch-detail = At the bottom of the sidebar, with { $first } to { $last }, or a two-finger swipe.
+settings-spaces-point-mute = Quiet when muted
+settings-spaces-point-mute-detail = A muted Space sends no notifications and shows no badge, only a grey dot.
+# Beside New Space.
+settings-spaces-new-note = Pick its accounts when you make it. The rest stay as they are.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Each Space has its own inbox, search and From menu. Switch at the bottom of the sidebar, with { $first } to { $last }, or a two-finger swipe.
+settings-spaces-switcher = Show the Space switcher
+settings-spaces-switcher-detail = Shown at the bottom of the sidebar, even before you make a Space.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = With two or more Spaces it always shows. Off, it hides while there are none.
 settings-spaces-count =
     { $n ->
         [0] No accounts
@@ -131,7 +151,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Muted
 settings-spaces-empty = Drag accounts here.
-settings-spaces-note = With one Space there is no switcher, and the sidebar shows every account as before. Deleting a Space moves its accounts to the first one.
 
 ## An account's page in Settings › Accounts
 

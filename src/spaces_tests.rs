@@ -2206,3 +2206,238 @@ fn spaces_dragged_one_after_another_all_land_and_show() {
     );
     settled(cx);
 }
+
+/// Two accounts and no Spaces, launched on the first.
+fn launched_without_spaces(
+    app: &mut gpui::TestAppContext,
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    super::app_tests::launched_with(app, &servers)
+}
+
+#[test]
+fn with_no_spaces_the_switcher_shows_home_and_plus_and_nothing_else_changes() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_without_spaces(&mut app);
+    frames(cx, 2);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.settings.spaces.is_empty());
+        assert!(!n.spaces_shown());
+        assert!(n.home_band_shown() && n.band_shown());
+        // No tint: the sidebar's own colour.
+        let t = n.theme();
+        assert_eq!(n.space_theme(t).sidebar, t.sidebar);
+        // Every account in the sidebar, and no keyboard stop on the band.
+        assert_eq!(n.settings.space_accounts().count(), ids.len());
+        assert!(!n.sidebar_now().rows().contains(&SidebarRow::Spaces));
+        assert_eq!(n.space_band_cursor(), None);
+    });
+    assert!(cx.debug_bounds("space-home").is_some(), "Home");
+    assert!(cx.debug_bounds("space-new").is_some(), "+");
+    // No Space keys: ⌃1 (Alt+1) does nothing, and no item has a key to show.
+    assert!(!spaces::space_keys_on());
+    assert_eq!(spaces::space_key_label(0).to_string(), "");
+    assert!(!nimbra.update(cx, |n, cx| n.go_space(1, cx)));
+    // Home sits on the inset, the + on the search field's right edge.
+    let search = cx.debug_bounds("sidebar-search").expect("the search field");
+    let home = cx.debug_bounds("space-home").expect("Home");
+    let add = cx.debug_bounds("space-new").expect("+");
+    let near = |a: gpui::Pixels, b: gpui::Pixels| (f32::from(a) - f32::from(b)).abs() < 0.5;
+    assert!(near(home.left(), search.left()), "{home:?} {search:?}");
+    assert!(near(add.right(), search.right()), "{add:?} {search:?}");
+    // A click on Home does nothing: no Space is made, none shown.
+    cx.simulate_click(home.center(), gpui::Modifiers::none());
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.settings.spaces.is_empty());
+        assert!(n.space_sheet.is_none() && n.home_menu.is_none());
+    });
+}
+
+#[test]
+fn the_setting_off_hides_the_band_without_spaces_but_never_with_them() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_without_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.set_space_switcher(false, cx));
+    frames(cx, 2);
+    nimbra.read_with(cx, |n, _| assert!(!n.band_shown()));
+    assert!(cx.debug_bounds("space-home").is_none());
+    assert!(cx.debug_bounds("space-new").is_none());
+    drop(_one);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.set_space_switcher(false, cx));
+    frames(cx, 2);
+    nimbra.read_with(cx, |n, _| assert!(n.band_shown() && n.spaces_shown()));
+    assert!(cx.debug_bounds("space-new").is_some());
+    assert!(cx.debug_bounds("space-home").is_none());
+}
+
+#[test]
+fn homes_menu_hides_the_switcher() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_without_spaces(&mut app);
+    frames(cx, 2);
+    let home = cx.debug_bounds("space-home").expect("Home");
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: home.center(),
+        button: gpui::MouseButton::Right,
+        modifiers: gpui::Modifiers::none(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    frames(cx, 1);
+    nimbra.read_with(cx, |n, _| assert!(n.home_menu.is_some()));
+    // Its one row, upward from the pointer.
+    let row = cx.debug_bounds("home-menu-hide").expect("the row");
+    assert!(row.bottom() <= home.center().y, "{row:?} {home:?}");
+    assert!(row.left() >= home.left(), "{row:?} {home:?}");
+    // Esc closes it, and nothing changes.
+    let key = |k: &'static str| gpui::Keystroke::parse(k).expect("a key");
+    assert!(nimbra.update(cx, |n, cx| n.home_menu_key(&key("escape"), cx)));
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.home_menu.is_none() && n.sidebar_prefs.show_space_switcher)
+    });
+    // ↓ then Return chooses it.
+    nimbra.update(cx, |n, cx| n.open_home_menu((40., 600.), cx));
+    nimbra.update(cx, |n, cx| {
+        assert!(n.home_menu_key(&key("down"), cx));
+        assert!(n.home_menu_key(&key("enter"), cx));
+    });
+    frames(cx, 1);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.home_menu.is_none());
+        assert!(!n.sidebar_prefs.show_space_switcher && !n.band_shown());
+    });
+    assert!(cx.debug_bounds("space-home").is_none());
+    // A click on the row does the same.
+    nimbra.update(cx, |n, cx| n.set_space_switcher(true, cx));
+    nimbra.update(cx, |n, cx| n.open_home_menu((40., 600.), cx));
+    frames(cx, 1);
+    let row = cx.debug_bounds("home-menu-hide").expect("the row");
+    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    nimbra.read_with(cx, |n, _| assert!(!n.sidebar_prefs.show_space_switcher));
+}
+
+#[test]
+fn plus_with_no_spaces_makes_the_first_space_and_the_new_one_and_the_switcher_takes_over() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_without_spaces(&mut app);
+    frames(cx, 2);
+    let add = cx.debug_bounds("space-new").expect("+");
+    cx.simulate_click(add.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert!(n.space_sheet_here()));
+    cx.simulate_input("Work");
+    nimbra.update(cx, |n, cx| {
+        if let Some(sheet) = &mut n.space_sheet {
+            sheet.accounts.push(ids[0].clone());
+        }
+        n.submit_space_sheet(cx);
+    });
+    frames(cx, 2);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.spaces.len(), 2);
+        // The first holds every other account, by the first Space's name.
+        assert_eq!(
+            n.settings.spaces[0].name,
+            t!("spaces-first-name").to_string()
+        );
+        assert_eq!(n.settings.space_of(&ids[1]), n.settings.spaces[0].id);
+        let made = &n.settings.spaces[1];
+        assert_eq!(made.name, "Work");
+        assert_eq!(n.settings.active_space_id(), made.id);
+        assert!(n.spaces_shown() && !n.home_band_shown());
+    });
+    assert!(spaces::space_keys_on());
+    assert!(cx.debug_bounds("space-home").is_none());
+    assert!(cx.debug_bounds("space-new").is_some());
+    // Deleting down to one: back to Home and +.
+    let first = nimbra.read_with(cx, |n, _| n.settings.spaces[1].id.clone());
+    nimbra.update(cx, |n, cx| n.delete_space(&first, cx));
+    frames(cx, 2);
+    assert!(cx.debug_bounds("space-home").is_some());
+    assert!(!spaces::space_keys_on());
+}
+
+#[test]
+fn the_space_keys_are_always_written_out_even_unbound() {
+    for (i, n) in [(0, 1), (1, 2), (8, 9)] {
+        let text = spaces::space_key_text(i).to_string();
+        assert!(!text.is_empty());
+        assert_eq!(
+            text,
+            spaces::space_key_text_on(cfg!(target_os = "macos"), n)
+        );
+    }
+    assert_eq!(spaces::space_key_text_on(true, 1), "⌃1");
+    assert_eq!(spaces::space_key_text_on(false, 9), "Alt+9");
+    assert_eq!(spaces::space_key_text(9).to_string(), "");
+}
+
+#[test]
+fn the_space_shown_and_where_each_space_was_left_survive_a_quit_and_relaunch() {
+    let mut app = gpui::TestAppContext::single();
+    let (one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    // Work (the second Space) on its second account's Sent; Home (the first) on Starred.
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.spaces[1].id, work);
+        assert_eq!(n.settings.active_space_id(), work);
+    });
+    switch(&nimbra, cx, &home);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+    cx.run_until_parked();
+    switch(&nimbra, cx, &work);
+    nimbra.update(cx, |n, cx| {
+        n.switch_account(ids[1].clone(), cx);
+        n.select_mailbox(View::Sent, cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(
+            (
+                n.settings.active_space_id(),
+                n.account_id.as_str(),
+                n.mailbox
+            ),
+            (work.as_str(), ids[1].as_str(), View::Sent)
+        );
+    });
+    // Quit: what quitting waits for is written down.
+    nimbra.update(cx, |n, cx| n.finish_before_quit(cx));
+    cx.run_until_parked();
+    let place = crate::place::load().expect("where the window was");
+    assert_eq!(place.account, ids[1]);
+    assert_eq!(place.plain_view(), Some(View::Sent));
+    assert_eq!(
+        place.spaces.get(&home).and_then(|p| p.plain_view()),
+        Some(View::Starred),
+        "{place:?}"
+    );
+    drop(nimbra);
+
+    // A fresh launch on the same data.
+    let mut again = gpui::TestAppContext::single();
+    let (nimbra, cx) = super::app_tests::window(&mut again);
+    wait(cx, std::time::Duration::from_millis(500));
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), work);
+        assert_eq!(n.account_id, ids[1]);
+        assert_eq!(n.mailbox, View::Sent);
+    });
+    // Home opens where it was left.
+    switch(&nimbra, cx, &home);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[2]);
+        assert_eq!(n.mailbox, View::Starred);
+    });
+    drop(one);
+}

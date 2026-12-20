@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Новий простір
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Головна
+spaces-home-a11y = Головна, усі облікові записи
+spaces-hide-switcher = Сховати перемикач просторів
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Особисте
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -123,8 +128,23 @@ shortcuts-fixed-go-space = Перейти до простору
 ## Settings › Spaces
 
 settings-tab-spaces = Простори
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Розділіть роботу й особисте: простір групує ваші облікові записи, а бічна панель показує по одному.
+settings-spaces-point-inbox = Власні вхідні
+settings-spaces-point-inbox-detail = Бічна панель, «Усі вхідні», пошук і меню «Від» показують лише облікові записи простору.
+settings-spaces-point-switch = Миттєве перемикання
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Групуйте облікові записи. Простір показує лише свої облікові записи в бічній панелі, в «Усіх вхідних», у пошуку та в меню «Від». Перемикайтеся клавішами від { $first } до { $last } або внизу бічної панелі.
+settings-spaces-point-switch-detail = Внизу бічної панелі, клавішами від { $first } до { $last } або жестом двома пальцями.
+settings-spaces-point-mute = Тихо, коли без звуку
+settings-spaces-point-mute-detail = Простір без звуку не надсилає сповіщень і не показує значка, лише сіру крапку.
+# Beside New Space.
+settings-spaces-new-note = Виберіть його облікові записи під час створення. Решта залишаться як є.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Кожен простір має власні вхідні, пошук і меню «Від». Перемикайтеся внизу бічної панелі, клавішами від { $first } до { $last } або жестом двома пальцями.
+settings-spaces-switcher = Показувати перемикач просторів
+settings-spaces-switcher-detail = Видно внизу бічної панелі, навіть поки ви не створили простір.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Якщо просторів два або більше, він видний завжди. Якщо вимкнено, він прихований, поки просторів немає.
 settings-spaces-count =
     { $n ->
         [0] Немає облікових записів
@@ -135,7 +155,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Без звуку
 settings-spaces-empty = Перетягніть облікові записи сюди.
-settings-spaces-note = Якщо простір один, перемикача немає, і бічна панель, як і раніше, показує всі облікові записи. Під час видалення простору його облікові записи переходять до першого.
 
 ## An account's page in Settings › Accounts
 

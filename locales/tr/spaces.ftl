@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Yeni alan
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Ana sayfa
+spaces-home-a11y = Ana sayfa, tüm hesaplar
+spaces-hide-switcher = Alan değiştiriciyi gizle
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Kişisel
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Bir alana git
 ## Settings › Spaces
 
 settings-tab-spaces = Alanlar
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = İşi ve özel hayatı ayrı tutun: Bir alan hesaplarınızı gruplar ve kenar çubuğu bir seferde birini gösterir.
+settings-spaces-point-inbox = Kendi gelen kutusu
+settings-spaces-point-inbox-detail = Kenar çubuğu, Tüm gelen kutuları, arama ve Kimden menüsü yalnızca alanın hesaplarını gösterir.
+settings-spaces-point-switch = Anında geçiş
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Hesaplarınızı gruplayın. Bir alan, kenar çubuğunda, Tüm gelen kutularında, aramada ve Kimden menüsünde yalnızca kendi hesaplarını gösterir. { $first } ile { $last } arasındaki tuşlarla ya da kenar çubuğunun altından geçiş yapın.
+settings-spaces-point-switch-detail = Kenar çubuğunun altından, { $first } ile { $last } arasındaki tuşlarla ya da iki parmakla kaydırarak.
+settings-spaces-point-mute = Sessizdeyken sakin
+settings-spaces-point-mute-detail = Sessizdeki bir alan bildirim göndermez ve sayı göstermez, yalnızca gri bir nokta gösterir.
+# Beside New Space.
+settings-spaces-new-note = Hesaplarını oluştururken seçin. Diğerleri olduğu gibi kalır.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Her alanın kendi gelen kutusu, araması ve Kimden menüsü vardır. Kenar çubuğunun altından, { $first } ile { $last } arasındaki tuşlarla ya da iki parmakla kaydırarak geçiş yapın.
+settings-spaces-switcher = Alan değiştiriciyi gösterin
+settings-spaces-switcher-detail = Henüz bir alan oluşturmadan önce de kenar çubuğunun altında görünür.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = İki veya daha fazla alan varken her zaman görünür. Kapalıyken, hiç alan yokken gizlenir.
 settings-spaces-count =
     { $n ->
         [0] Hesap yok
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Sessizde
 settings-spaces-empty = Hesapları buraya sürükleyin.
-settings-spaces-note = Tek alan varken değiştirici yoktur ve kenar çubuğu eskisi gibi tüm hesapları gösterir. Bir alanı silmek, hesaplarını ilk alana taşır.
 
 ## An account's page in Settings › Accounts
 

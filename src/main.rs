@@ -151,6 +151,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "pencil",
     "palette",
     "bell-off",
+    "eye-off",
     "smile",
     "user",
     "rocket",

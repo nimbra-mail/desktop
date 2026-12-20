@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Νέος χώρος
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Αρχική
+spaces-home-a11y = Αρχική, όλοι οι λογαριασμοί
+spaces-hide-switcher = Απόκρυψη επιλογέα χώρων
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Προσωπικά
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Μετάβαση σε χώρο
 ## Settings › Spaces
 
 settings-tab-spaces = Χώροι
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Κρατήστε χωριστά τη δουλειά και την προσωπική ζωή: ένας χώρος ομαδοποιεί τους λογαριασμούς σας και η πλαϊνή στήλη δείχνει έναν κάθε φορά.
+settings-spaces-point-inbox = Δικά του εισερχόμενα
+settings-spaces-point-inbox-detail = Η πλαϊνή στήλη, τα «Όλα τα εισερχόμενα», η αναζήτηση και το μενού «Από» δείχνουν μόνο τους λογαριασμούς του χώρου.
+settings-spaces-point-switch = Αλλαγή σε μια στιγμή
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Ομαδοποιήστε τους λογαριασμούς σας. Ένας χώρος δείχνει μόνο τους δικούς του λογαριασμούς στην πλαϊνή στήλη, στα «Όλα τα εισερχόμενα», στην αναζήτηση και στο μενού «Από». Αλλάξτε με { $first } έως { $last } ή από το κάτω μέρος της πλαϊνής στήλης.
+settings-spaces-point-switch-detail = Από το κάτω μέρος της πλαϊνής στήλης, με { $first } έως { $last } ή με σάρωση με δύο δάχτυλα.
+settings-spaces-point-mute = Ησυχία σε σίγαση
+settings-spaces-point-mute-detail = Ένας χώρος σε σίγαση δεν στέλνει ειδοποιήσεις και δεν δείχνει σήμα, μόνο μια γκρι κουκκίδα.
+# Beside New Space.
+settings-spaces-new-note = Επιλέξτε τους λογαριασμούς του όταν τον δημιουργείτε. Οι υπόλοιποι μένουν όπως είναι.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Κάθε χώρος έχει τα δικά του εισερχόμενα, αναζήτηση και μενού «Από». Αλλάξτε από το κάτω μέρος της πλαϊνής στήλης, με { $first } έως { $last } ή με σάρωση με δύο δάχτυλα.
+settings-spaces-switcher = Εμφάνιση επιλογέα χώρων
+settings-spaces-switcher-detail = Εμφανίζεται στο κάτω μέρος της πλαϊνής στήλης, ακόμη και πριν δημιουργήσετε χώρο.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Με δύο ή περισσότερους χώρους εμφανίζεται πάντα. Όταν είναι ανενεργό, κρύβεται όσο δεν υπάρχει κανένας.
 settings-spaces-count =
     { $n ->
         [0] Κανένας λογαριασμός
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Σε σίγαση
 settings-spaces-empty = Σύρετε λογαριασμούς εδώ.
-settings-spaces-note = Με έναν μόνο χώρο δεν υπάρχει επιλογέας, και η πλαϊνή στήλη δείχνει όλους τους λογαριασμούς όπως πριν. Η διαγραφή ενός χώρου μεταφέρει τους λογαριασμούς του στον πρώτο.
 
 ## An account's page in Settings › Accounts
 

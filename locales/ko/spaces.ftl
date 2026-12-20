@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = 새로운 스페이스
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = 홈
+spaces-home-a11y = 홈, 모든 계정
+spaces-hide-switcher = 스페이스 전환기 숨기기
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = 개인
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -114,8 +119,23 @@ shortcuts-fixed-go-space = 스페이스로 이동
 ## Settings › Spaces
 
 settings-tab-spaces = 스페이스
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = 일과 생활을 분리하세요. 스페이스로 계정을 묶으면 사이드바에는 한 번에 하나만 표시됩니다.
+settings-spaces-point-inbox = 자체 받은편지함
+settings-spaces-point-inbox-detail = 사이드바, 모든 받은 편지함, 검색, 보낸 사람 메뉴에 해당 스페이스의 계정만 표시됩니다.
+settings-spaces-point-switch = 빠른 전환
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = 계정을 그룹으로 묶으세요. 스페이스는 사이드바, 모든 받은 편지함, 검색, 보낸 사람 메뉴에 자신의 계정만 표시합니다. { $first }부터 { $last }까지의 키나 사이드바 하단에서 전환할 수 있습니다.
+settings-spaces-point-switch-detail = 사이드바 하단에서, { $first }부터 { $last }까지의 키로, 또는 두 손가락으로 쓸어넘겨 전환합니다.
+settings-spaces-point-mute = 무음일 때는 조용히
+settings-spaces-point-mute-detail = 무음 스페이스는 알림을 보내지 않고 배지도 표시하지 않으며, 회색 점만 표시합니다.
+# Beside New Space.
+settings-spaces-new-note = 만들 때 계정을 고르세요. 나머지는 그대로 유지됩니다.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = 각 스페이스에는 자체 받은편지함, 검색, 보낸 사람 메뉴가 있습니다. 사이드바 하단에서, { $first }부터 { $last }까지의 키로, 또는 두 손가락으로 쓸어넘겨 전환하세요.
+settings-spaces-switcher = 스페이스 전환기 표시
+settings-spaces-switcher-detail = 스페이스를 만들기 전에도 사이드바 하단에 표시됩니다.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = 스페이스가 두 개 이상이면 항상 표시됩니다. 끄면 스페이스가 없는 동안 숨겨집니다.
 settings-spaces-count =
     { $n ->
         [0] 계정 없음
@@ -123,7 +143,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = 무음
 settings-spaces-empty = 계정을 여기로 드래그하세요.
-settings-spaces-note = 스페이스가 하나뿐이면 전환기가 없고, 사이드바에 이전처럼 모든 계정이 표시됩니다. 스페이스를 삭제하면 해당 계정은 첫 번째 스페이스로 이동합니다.
 
 ## An account's page in Settings › Accounts
 

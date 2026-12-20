@@ -54,6 +54,25 @@ pub(super) fn space_key_label(i: usize) -> SharedString {
         .unwrap_or_default()
 }
 
+/// The key of the Space at place `i` (from 0) as text says it ("⌃1", "Alt+1"): always the
+/// platform's, bound yet or not (Settings › Spaces explains them before there are Spaces).
+pub(super) fn space_key_text(i: usize) -> SharedString {
+    SPACE_KEYS
+        .get(i)
+        .map(|key| SharedString::from(crate::shortcuts::glyph(key)))
+        .unwrap_or_default()
+}
+
+/// What `space_key_text` gives for the `n`th Space (from 1) on a Mac (`mac`) and elsewhere.
+#[cfg(test)]
+pub(super) fn space_key_text_on(mac: bool, n: usize) -> String {
+    if mac {
+        format!("⌃{n}")
+    } else {
+        format!("Alt+{n}")
+    }
+}
+
 /// Whether the Space keys are bound: two Spaces or more (`sync_space_keys`).
 static SPACE_KEYS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -203,6 +222,27 @@ impl Nimbra {
     /// changes). The sample mail has them only when asked for (`sample_spaces`).
     pub(super) fn spaces_shown(&self) -> bool {
         self.settings.spaces_on() && (!self.is_demo() || self.sample_spaces)
+    }
+
+    /// The switcher with no Spaces to switch between (fewer than two): Home, standing for
+    /// every account, and + to make one. Shown unless turned off (`show_space_switcher`);
+    /// nothing else changes (no tint, no keys, no swipe).
+    pub(super) fn home_band_shown(&self) -> bool {
+        !self.settings.spaces_on() && self.sidebar_prefs.show_space_switcher
+    }
+
+    /// Whether the sidebar has the switcher's band: always with Spaces, and before there are
+    /// any unless it was hidden (`home_band_shown`).
+    pub(super) fn band_shown(&self) -> bool {
+        self.spaces_shown() || self.home_band_shown()
+    }
+
+    /// Hides the switcher shown while there are no Spaces (Home's menu, or Settings ›
+    /// Spaces), or shows it again.
+    pub(super) fn set_space_switcher(&mut self, on: bool, cx: &mut Context<Self>) {
+        let mut prefs = self.sidebar_prefs;
+        prefs.show_space_switcher = on;
+        self.set_sidebar_prefs(prefs, cx);
     }
 
     /// The account's Inbox's unread count, as the sidebar's row shows it.
@@ -686,9 +726,7 @@ pub(super) fn space_color(t: &Theme, space: &crate::settings::Space) -> Hsla {
 /// reads there at 3:1, else darkened (Light) or lightened (Dark) along its hue until it does
 /// (a yellow on its yellow wash in Light, say).
 pub(super) fn space_ink(t: &Theme, space: &crate::settings::Space, base: Hsla) -> Hsla {
-    let color = space_color(t, space);
-    let behind = crate::theme::over(color.opacity(CHIP_FILL), base);
-    crate::theme::readable_on(color, behind, t.dark)
+    space_ink_of(t, space_color(t, space), base)
 }
 
 /// A Space's chip (Settings, the account page): its glyph in its colour on that colour at
@@ -887,16 +925,19 @@ impl Nimbra {
     /// The switcher band, between the sidebar's rows and its footer: an item for each Space,
     /// in a row that scrolls sideways when they don't all fit (`side_scroll::strip`), and +
     /// fixed at the right end. Hover says the name and key; a click shows the Space, a
-    /// right-click opens its menu, and dragging one sideways moves it. None with fewer than
-    /// two Spaces.
+    /// right-click opens its menu, and dragging one sideways moves it. With fewer than two
+    /// Spaces: Home and + (`home_switcher`), unless the switcher was hidden.
     pub(super) fn space_switcher(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.spaces_shown() {
-            return None;
+            return self
+                .home_band_shown()
+                .then(|| self.home_switcher(t, cx).into_any_element());
         }
         let active = self.settings.active_space_id().to_string();
         let sidebar = t.sidebar;
         // The keyboard's cursor in the band (`SidebarRow::Spaces`): on an item, or on +.
         let keyed = self.space_band_cursor();
+        let add = self.band_add(t, keyed == Some(self.settings.spaces.len()), cx);
         let mint = t.mint;
         let items = self.settings.spaces.iter().enumerate().map(|(i, space)| {
             let shown = space.id == active;
@@ -1007,44 +1048,10 @@ impl Nimbra {
                 })
                 .into_any_element()
         });
-        let (hover, text2) = (t.hover, t.text2);
-        let add = div()
-            .id("space-new")
-            .debug_selector(|| "space-new".into())
-            .group("space-new")
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(dp(ITEM))
-            .rounded(dp(ITEM_RADIUS))
-            .cursor_pointer()
-            .when(self.space_sheet.is_some(), |d| d.bg(hover))
-            .when(keyed == Some(self.settings.spaces.len()), |d| {
-                d.bg(hover).relative().child(key_ring(mint, ITEM_RADIUS))
-            })
-            .hover(move |s| s.bg(hover))
-            .child(
-                icon("plus", ITEM_GLYPH, t.text3)
-                    .group_hover("space-new", move |s| s.text_color(text2)),
-            )
-            .role(gpui::Role::Button)
-            .aria_label(t!("spaces-new"))
-            .tooltip(tip(t.dark, t!("spaces-new"), ""))
-            .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet(None, cx)));
         // The scroll runs from the sidebar's edge to the +, the items resting at the inset;
         // a press between them pans it, as one on an item drags it.
         Some(
-            div()
-                .id("space-switcher")
-                .role(gpui::Role::TabList)
-                .aria_label(t!("settings-tab-spaces"))
-                .flex()
-                .flex_none()
-                .items_center()
-                .relative()
-                .h(dp(ITEM + 2. * BAND_PAD_Y))
-                .pr(dp(SIDEBAR_INSET))
+            band()
                 .child(
                     crate::side_scroll::strip(
                         "space-band",
@@ -1061,6 +1068,75 @@ impl Nimbra {
                 })
                 .into_any_element(),
         )
+    }
+
+    /// The switcher before there are Spaces (`home_band_shown`): Home, always in the look of
+    /// the Space shown with no colour of its own, and + at the right end. Home stands for
+    /// every account: a click on it does nothing (it is shown), a right-click offers to hide
+    /// the switcher. No dot, no key, no tint.
+    fn home_switcher(&self, t: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+        let wash = t.violet.opacity(CHIP_FILL);
+        let home = div()
+            .id("space-home")
+            .debug_selector(|| "space-home".into())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(dp(ITEM))
+            .rounded(dp(ITEM_RADIUS))
+            .bg(wash)
+            .child(icon(
+                "house",
+                ITEM_GLYPH,
+                space_ink_of(t, t.violet, t.sidebar),
+            ))
+            .role(gpui::Role::Tab)
+            .aria_label(t!("spaces-home-a11y"))
+            .aria_selected(true)
+            .tooltip(tip(t.dark, t!("spaces-home"), ""))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    let at = (from_screen(event.position.x), from_screen(event.position.y));
+                    this.open_home_menu(at, cx);
+                }),
+            );
+        band()
+            .pl(dp(SIDEBAR_INSET))
+            .child(home)
+            .child(div().flex_1())
+            .child(self.band_add(t, false, cx))
+    }
+
+    /// The switcher's +: New Space, in its hover look while the popover is open or the
+    /// keyboard's cursor is on it (`keyed`).
+    fn band_add(&self, t: &Theme, keyed: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (hover, text2, mint) = (t.hover, t.text2, t.mint);
+        div()
+            .id("space-new")
+            .debug_selector(|| "space-new".into())
+            .group("space-new")
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(dp(ITEM))
+            .rounded(dp(ITEM_RADIUS))
+            .cursor_pointer()
+            .when(self.space_sheet.is_some(), |d| d.bg(hover))
+            .when(keyed, |d| {
+                d.bg(hover).relative().child(key_ring(mint, ITEM_RADIUS))
+            })
+            .hover(move |s| s.bg(hover))
+            .child(
+                icon("plus", ITEM_GLYPH, t.text3)
+                    .group_hover("space-new", move |s| s.text_color(text2)),
+            )
+            .role(gpui::Role::Button)
+            .aria_label(t!("spaces-new"))
+            .tooltip(tip(t.dark, t!("spaces-new"), ""))
+            .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet(None, cx)))
     }
 
     /// Where a Space dragged in the switcher is dropped, while one is: over the band and an
@@ -1088,6 +1164,28 @@ impl Nimbra {
                 this.move_space(&id, at, cx);
             }))
     }
+}
+
+/// The switcher's band (`Nimbra/SpaceBar`), its items to come: one row on the sidebar's
+/// inset, + at its right end.
+fn band() -> Stateful<Div> {
+    div()
+        .id("space-switcher")
+        .role(gpui::Role::TabList)
+        .aria_label(t!("settings-tab-spaces"))
+        .flex()
+        .flex_none()
+        .items_center()
+        .relative()
+        .h(dp(ITEM + 2. * BAND_PAD_Y))
+        .pr(dp(SIDEBAR_INSET))
+}
+
+/// `color` as a glyph on its own wash over `base`, readable (`space_ink` for a colour that
+/// isn't a Space's).
+pub(super) fn space_ink_of(t: &Theme, color: Hsla, base: Hsla) -> Hsla {
+    let behind = crate::theme::over(color.opacity(CHIP_FILL), base);
+    crate::theme::readable_on(color, behind, t.dark)
 }
 
 /// The switcher's list of items that reorder by dragging (`glide::slot_across`).

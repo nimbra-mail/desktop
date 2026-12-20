@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Новое пространство
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Главная
+spaces-home-a11y = Главная, все аккаунты
+spaces-hide-switcher = Скрыть переключатель пространств
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Личное
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -123,8 +128,23 @@ shortcuts-fixed-go-space = Перейти в пространство
 ## Settings › Spaces
 
 settings-tab-spaces = Пространства
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Разделите работу и личное: пространство объединяет ваши аккаунты, а боковая панель показывает по одному.
+settings-spaces-point-inbox = Свои входящие
+settings-spaces-point-inbox-detail = Боковая панель, «Все входящие», поиск и меню «От» показывают только аккаунты пространства.
+settings-spaces-point-switch = Мгновенное переключение
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Группируйте аккаунты. Пространство показывает только свои аккаунты в боковой панели, во «Всех входящих», в поиске и в меню «От». Переключайтесь клавишами от { $first } до { $last } или внизу боковой панели.
+settings-spaces-point-switch-detail = Внизу боковой панели, клавишами от { $first } до { $last } или смахиванием двумя пальцами.
+settings-spaces-point-mute = Тихо, когда без звука
+settings-spaces-point-mute-detail = Пространство без звука не отправляет уведомлений и не показывает наклейку, только серую точку.
+# Beside New Space.
+settings-spaces-new-note = Выберите его аккаунты при создании. Остальные останутся как есть.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = У каждого пространства свои входящие, поиск и меню «От». Переключайтесь внизу боковой панели, клавишами от { $first } до { $last } или смахиванием двумя пальцами.
+settings-spaces-switcher = Показывать переключатель пространств
+settings-spaces-switcher-detail = Виден внизу боковой панели, даже пока вы не создали пространство.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Если пространств два или больше, он виден всегда. Если выключено, он скрыт, пока пространств нет.
 settings-spaces-count =
     { $n ->
         [0] Нет аккаунтов
@@ -135,7 +155,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Без звука
 settings-spaces-empty = Перетащите аккаунты сюда.
-settings-spaces-note = Если пространство одно, переключателя нет, и боковая панель, как и раньше, показывает все аккаунты. При удалении пространства его аккаунты переходят в первое.
 
 ## An account's page in Settings › Accounts
 

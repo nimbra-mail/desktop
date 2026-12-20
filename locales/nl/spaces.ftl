@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nieuwe ruimte
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Start
+spaces-home-a11y = Start, alle accounts
+spaces-hide-switcher = Verberg de ruimtewisselaar
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Persoonlijk
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Ga naar een ruimte
 ## Settings › Spaces
 
 settings-tab-spaces = Ruimtes
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Houd werk en privé gescheiden: een ruimte groepeert je accounts en de navigatiekolom toont er één tegelijk.
+settings-spaces-point-inbox = Een eigen inbox
+settings-spaces-point-inbox-detail = De navigatiekolom, Alle inboxen, zoeken en het Van-menu tonen alleen de accounts van de ruimte.
+settings-spaces-point-switch = Wissel in een oogwenk
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Groepeer je accounts. Een ruimte toont alleen haar eigen accounts in de navigatiekolom, Alle inboxen, zoeken en het Van-menu. Wissel met { $first } tot { $last } of onderaan de navigatiekolom.
+settings-spaces-point-switch-detail = Onderaan de navigatiekolom, met { $first } tot { $last } of door met twee vingers te vegen.
+settings-spaces-point-mute = Stil wanneer gedempt
+settings-spaces-point-mute-detail = Een gedempte ruimte stuurt geen meldingen en toont geen badge, alleen een grijze stip.
+# Beside New Space.
+settings-spaces-new-note = Kies de accounts wanneer je de ruimte maakt. De rest blijft zoals het is.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Elke ruimte heeft een eigen inbox, zoekfunctie en Van-menu. Wissel onderaan de navigatiekolom, met { $first } tot { $last } of door met twee vingers te vegen.
+settings-spaces-switcher = Toon de ruimtewisselaar
+settings-spaces-switcher-detail = Staat onderaan de navigatiekolom, ook voordat je een ruimte maakt.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Met twee of meer ruimtes is hij altijd zichtbaar. Staat dit uit, dan verdwijnt hij zolang er geen zijn.
 settings-spaces-count =
     { $n ->
         [0] Geen accounts
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Gedempt
 settings-spaces-empty = Sleep accounts hierheen.
-settings-spaces-note = Met één ruimte is er geen wisselaar en toont de navigatiekolom alle accounts zoals eerst. Verwijder je een ruimte, dan gaan de accounts naar de eerste.
 
 ## An account's page in Settings › Accounts
 

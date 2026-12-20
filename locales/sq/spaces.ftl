@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Hapësirë e re
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Kreu
+spaces-home-a11y = Kreu, të gjitha llogaritë
+spaces-hide-switcher = Fshih ndërruesin e hapësirave
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Personale
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Shko te një hapësirë
 ## Settings › Spaces
 
 settings-tab-spaces = Hapësirat
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Mbani të ndara punën dhe jetën: një hapësirë grupon llogaritë tuaja, dhe shiriti anësor shfaq një në një kohë.
+settings-spaces-point-inbox = Kutia e vet hyrëse
+settings-spaces-point-inbox-detail = Shiriti anësor, Të gjitha kutitë hyrëse, kërkimi dhe menyja Nga shfaqin vetëm llogaritë e hapësirës.
+settings-spaces-point-switch = Kaloni në një çast
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Gruponi llogaritë tuaja. Një hapësirë shfaq vetëm llogaritë e veta në shiritin anësor, Të gjitha kutitë hyrëse, kërkim dhe menynë Nga. Kaloni me { $first } deri { $last }, ose nga fundi i shiritit anësor.
+settings-spaces-point-switch-detail = Nga fundi i shiritit anësor, me { $first } deri { $last }, ose duke rrëshqitur me dy gishta.
+settings-spaces-point-mute = Qetësi kur heshtet
+settings-spaces-point-mute-detail = Një hapësirë e heshtur nuk dërgon njoftime dhe nuk shfaq numërues, vetëm një pikë gri.
+# Beside New Space.
+settings-spaces-new-note = Zgjidhni llogaritë e saj kur e krijoni. Të tjerat mbeten siç janë.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Çdo hapësirë ka kutinë e vet hyrëse, kërkimin dhe menynë Nga. Kaloni nga fundi i shiritit anësor, me { $first } deri { $last }, ose duke rrëshqitur me dy gishta.
+settings-spaces-switcher = Shfaq ndërruesin e hapësirave
+settings-spaces-switcher-detail = Shfaqet në fund të shiritit anësor, edhe para se të krijoni një hapësirë.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Me dy ose më shumë hapësira shfaqet gjithmonë. Kur është i çaktivizuar, fshihet sa kohë nuk ka asnjë.
 settings-spaces-count =
     { $n ->
         [0] Asnjë llogari
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = E heshtur
 settings-spaces-empty = Tërhiqni llogaritë këtu.
-settings-spaces-note = Me një hapësirë të vetme nuk ka ndërrues, dhe shiriti anësor shfaq çdo llogari si më parë. Fshirja e një hapësire i kalon llogaritë e saj te e para.
 
 ## An account's page in Settings › Accounts
 

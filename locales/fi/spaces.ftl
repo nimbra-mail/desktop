@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Uusi tila
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Koti
+spaces-home-a11y = Koti, kaikki tilit
+spaces-hide-switcher = Piilota tilojen vaihdin
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Henkilökohtainen
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Siirry tilaan
 ## Settings › Spaces
 
 settings-tab-spaces = Tilat
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Pidä työ ja vapaa-aika erillään: tila ryhmittelee tilisi, ja sivupalkki näyttää yhden kerrallaan.
+settings-spaces-point-inbox = Oma saapuneet-kansio
+settings-spaces-point-inbox-detail = Sivupalkki, Kaikki saapuneet, haku ja Lähettäjä-valikko näyttävät vain tilan tilit.
+settings-spaces-point-switch = Vaihda hetkessä
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Ryhmittele tilisi. Tila näyttää vain omat tilinsä sivupalkissa, Kaikissa saapuneissa, haussa ja Lähettäjä-valikossa. Vaihda tilaa näppäimillä { $first } … { $last } tai sivupalkin alareunasta.
+settings-spaces-point-switch-detail = Sivupalkin alareunasta, näppäimillä { $first } … { $last } tai pyyhkäisemällä kahdella sormella.
+settings-spaces-point-mute = Hiljaa mykistettynä
+settings-spaces-point-mute-detail = Mykistetty tila ei lähetä ilmoituksia eikä näytä merkkiä, vain harmaan pisteen.
+# Beside New Space.
+settings-spaces-new-note = Valitse sen tilit, kun luot sen. Muut pysyvät ennallaan.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Jokaisella tilalla on oma saapuneet-kansio, haku ja Lähettäjä-valikko. Vaihda sivupalkin alareunasta, näppäimillä { $first } … { $last } tai pyyhkäisemällä kahdella sormella.
+settings-spaces-switcher = Näytä tilojen vaihdin
+settings-spaces-switcher-detail = Näkyy sivupalkin alareunassa jo ennen kuin luot tilan.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Kun tiloja on kaksi tai enemmän, se näkyy aina. Pois päältä se piiloutuu, kun tiloja ei ole.
 settings-spaces-count =
     { $n ->
         [0] Ei tilejä
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Mykistetty
 settings-spaces-empty = Vedä tilejä tähän.
-settings-spaces-note = Kun tiloja on vain yksi, vaihdinta ei ole ja sivupalkki näyttää kaikki tilit kuten ennen. Kun tila poistetaan, sen tilit siirtyvät ensimmäiseen tilaan.
 
 ## An account's page in Settings › Accounts
 

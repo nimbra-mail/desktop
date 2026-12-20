@@ -105,6 +105,7 @@ impl Nimbra {
         });
         self.close_menu_window(cx);
         self.close_space_menu(cx);
+        self.close_home_menu(cx);
         if !in_settings {
             self.mail_views.hide();
         }
@@ -186,7 +187,7 @@ impl Nimbra {
             return div().into_any_element();
         };
         let in_settings = sheet.in_settings;
-        let band = if self.spaces_shown() { 36. } else { 0. };
+        let band = if self.band_shown() { 36. } else { 0. };
         let bottom = self.sidebar_foot.get() + band + 2.;
         let shown = crate::settings::Space {
             id: String::new(),

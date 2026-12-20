@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = 新增空間
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = 首頁
+spaces-home-a11y = 首頁，所有帳號
+spaces-hide-switcher = 隱藏空間切換器
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = 個人
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -114,8 +119,23 @@ shortcuts-fixed-go-space = 前往空間
 ## Settings › Spaces
 
 settings-tab-spaces = 空間
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = 將工作與生活分開：空間會將你的帳號分組，側邊欄一次只顯示一個。
+settings-spaces-point-inbox = 獨立的收件匣
+settings-spaces-point-inbox-detail = 側邊欄、所有收件匣、搜尋和寄件者選單只會顯示該空間的帳號。
+settings-spaces-point-switch = 快速切換
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = 將帳號分組。空間在側邊欄、所有收件匣、搜尋和寄件人選單中只會顯示自己的帳號。使用 { $first } 到 { $last } 或側邊欄底部切換。
+settings-spaces-point-switch-detail = 在側邊欄底部、使用 { $first } 至 { $last }，或以兩指滑動。
+settings-spaces-point-mute = 靜音時保持安靜
+settings-spaces-point-mute-detail = 已靜音的空間不會傳送通知，也不會顯示標記，只會顯示一個灰點。
+# Beside New Space.
+settings-spaces-new-note = 建立時選擇它的帳號。其餘帳號維持不變。
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = 每個空間都有自己的收件匣、搜尋和寄件者選單。在側邊欄底部、使用 { $first } 至 { $last } 或以兩指滑動切換。
+settings-spaces-switcher = 顯示空間切換器
+settings-spaces-switcher-detail = 即使還沒建立空間，也會顯示在側邊欄底部。
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = 有兩個或更多空間時一律顯示。關閉時，沒有空間就會隱藏。
 settings-spaces-count =
     { $n ->
         [0] 沒有帳號
@@ -123,7 +143,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = 已靜音
 settings-spaces-empty = 將帳號拖到這裡。
-settings-spaces-note = 只有一個空間時不會顯示切換器，側邊欄會像以前一樣顯示所有帳號。刪除空間後，其帳號會移到第一個空間。
 
 ## An account's page in Settings › Accounts
 

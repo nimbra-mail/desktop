@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Új tér
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Kezdőlap
+spaces-home-a11y = Kezdőlap, összes fiók
+spaces-hide-switcher = Térváltó elrejtése
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Személyes
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Ugrás egy térre
 ## Settings › Spaces
 
 settings-tab-spaces = Terek
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Tartsa külön a munkát és a magánéletet: egy tér csoportosítja a fiókjait, és az oldalsáv egyszerre egyet mutat.
+settings-spaces-point-inbox = Saját beérkezett mappa
+settings-spaces-point-inbox-detail = Az oldalsáv, az Összes bejövő, a keresés és a Feladó menü csak a tér fiókjait mutatja.
+settings-spaces-point-switch = Váltás egy pillanat alatt
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Csoportosítsa a fiókjait. Egy tér csak a saját fiókjait mutatja az oldalsávban, az Összes bejövőben, a keresésben és a Feladó menüben. Váltson a { $first } … { $last } billentyűkkel, vagy az oldalsáv alján.
+settings-spaces-point-switch-detail = Az oldalsáv alján, a { $first } … { $last } billentyűkkel vagy két ujjas húzással.
+settings-spaces-point-mute = Csend némítva
+settings-spaces-point-mute-detail = Egy némított tér nem küld értesítést, és nem mutat jelvényt, csak egy szürke pöttyöt.
+# Beside New Space.
+settings-spaces-new-note = A fiókjait a létrehozásakor választhatja ki. A többi marad, ahol van.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Minden térnek saját beérkezett mappája, keresése és Feladó menüje van. Váltson az oldalsáv alján, a { $first } … { $last } billentyűkkel vagy két ujjas húzással.
+settings-spaces-switcher = Térváltó megjelenítése
+settings-spaces-switcher-detail = Az oldalsáv alján látszik, még mielőtt teret hozna létre.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Két vagy több térnél mindig látszik. Kikapcsolva elrejtőzik, amíg nincs egy tér sem.
 settings-spaces-count =
     { $n ->
         [0] Nincs fiók
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Némítva
 settings-spaces-empty = Húzzon ide fiókokat.
-settings-spaces-note = Egyetlen térnél nincs váltó, és az oldalsáv a korábbiakhoz hasonlóan minden fiókot mutat. Egy tér törlésekor a fiókjai az elsőbe kerülnek.
 
 ## An account's page in Settings › Accounts
 

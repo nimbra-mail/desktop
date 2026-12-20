@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nový prostor
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Domů
+spaces-home-a11y = Domů, všechny účty
+spaces-hide-switcher = Skrýt přepínač prostorů
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Osobní
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -123,8 +128,23 @@ shortcuts-fixed-go-space = Přejít na prostor
 ## Settings › Spaces
 
 settings-tab-spaces = Prostory
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Odděl práci od soukromí: prostor seskupí tvé účty a postranní panel ukazuje vždy jen jeden.
+settings-spaces-point-inbox = Vlastní doručená pošta
+settings-spaces-point-inbox-detail = Postranní panel, Všechny doručené, hledání a nabídka Od ukazují jen účty daného prostoru.
+settings-spaces-point-switch = Přepnutí v mžiku
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Seskup si účty. Prostor ukazuje jen své účty v postranním panelu, v pohledu Všechny doručené, ve vyhledávání a v nabídce Od. Přepínej klávesami { $first } až { $last } nebo dole v postranním panelu.
+settings-spaces-point-switch-detail = Dole v postranním panelu, klávesami { $first } až { $last } nebo přejetím dvěma prsty.
+settings-spaces-point-mute = Ticho, když je ztlumený
+settings-spaces-point-mute-detail = Ztlumený prostor neposílá oznámení a neukazuje odznak, jen šedou tečku.
+# Beside New Space.
+settings-spaces-new-note = Účty mu vybereš při vytvoření. Ostatní zůstanou, kde jsou.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Každý prostor má vlastní doručenou poštu, hledání a nabídku Od. Přepínej dole v postranním panelu, klávesami { $first } až { $last } nebo přejetím dvěma prsty.
+settings-spaces-switcher = Zobrazit přepínač prostorů
+settings-spaces-switcher-detail = Ukazuje se dole v postranním panelu, ještě než vytvoříš nějaký prostor.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Se dvěma a více prostory se ukazuje vždy. Když je vypnutý, skryje se, dokud žádné nejsou.
 settings-spaces-count =
     { $n ->
         [0] Žádné účty
@@ -135,7 +155,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Ztlumeno
 settings-spaces-empty = Přetáhni sem účty.
-settings-spaces-note = S jedním prostorem není žádný přepínač a postranní panel ukazuje všechny účty jako dřív. Smazáním prostoru se jeho účty přesunou do prvního.
 
 ## An account's page in Settings › Accounts
 

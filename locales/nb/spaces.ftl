@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nytt område
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Hjem
+spaces-home-a11y = Hjem, alle kontoer
+spaces-hide-switcher = Skjul områdeveksleren
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Privat
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Gå til et område
 ## Settings › Spaces
 
 settings-tab-spaces = Områder
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Hold jobb og privatliv atskilt: Et område samler kontoene dine, og sidepanelet viser ett om gangen.
+settings-spaces-point-inbox = Sin egen innboks
+settings-spaces-point-inbox-detail = Sidepanelet, Alle innbokser, søk og Fra-menyen viser bare områdets kontoer.
+settings-spaces-point-switch = Bytt på et øyeblikk
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Grupper kontoene dine. Et område viser bare sine egne kontoer i sidepanelet, Alle innbokser, søk og Fra-menyen. Bytt med { $first } til { $last } eller nederst i sidepanelet.
+settings-spaces-point-switch-detail = Nederst i sidepanelet, med { $first } til { $last } eller ved å sveipe med to fingre.
+settings-spaces-point-mute = Stille når det er dempet
+settings-spaces-point-mute-detail = Et dempet område sender ingen varsler og viser ikke noe merke, bare en grå prikk.
+# Beside New Space.
+settings-spaces-new-note = Velg kontoene når du oppretter det. Resten blir som de er.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Hvert område har sin egen innboks, søk og Fra-meny. Bytt nederst i sidepanelet, med { $first } til { $last } eller ved å sveipe med to fingre.
+settings-spaces-switcher = Vis områdeveksleren
+settings-spaces-switcher-detail = Vises nederst i sidepanelet, også før du oppretter et område.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Med to eller flere områder vises den alltid. Når den er av, skjules den så lenge det ikke finnes noen.
 settings-spaces-count =
     { $n ->
         [0] Ingen kontoer
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Dempet
 settings-spaces-empty = Dra kontoer hit.
-settings-spaces-note = Med bare ett område er det ingen veksler, og sidepanelet viser alle kontoer som før. Når et område slettes, flyttes kontoene til det første.
 
 ## An account's page in Settings › Accounts
 

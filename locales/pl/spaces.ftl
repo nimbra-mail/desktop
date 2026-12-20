@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nowa przestrzeń
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Start
+spaces-home-a11y = Start, wszystkie konta
+spaces-hide-switcher = Ukryj przełącznik przestrzeni
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Prywatne
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -123,8 +128,23 @@ shortcuts-fixed-go-space = Przejdź do przestrzeni
 ## Settings › Spaces
 
 settings-tab-spaces = Przestrzenie
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Oddziel pracę od życia prywatnego: przestrzeń grupuje twoje konta, a pasek boczny pokazuje jedną naraz.
+settings-spaces-point-inbox = Własna skrzynka odbiorcza
+settings-spaces-point-inbox-detail = Pasek boczny, Wszystkie odebrane, wyszukiwanie i menu Od pokazują tylko konta przestrzeni.
+settings-spaces-point-switch = Przełączanie w mgnieniu oka
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Grupuj swoje konta. Przestrzeń pokazuje tylko własne konta na pasku bocznym, w widoku Wszystkie odebrane, w wyszukiwaniu i w menu Od. Przełączaj skrótami od { $first } do { $last } albo na dole paska bocznego.
+settings-spaces-point-switch-detail = Na dole paska bocznego, skrótami od { $first } do { $last } albo przesunięciem dwoma palcami.
+settings-spaces-point-mute = Cisza po wyciszeniu
+settings-spaces-point-mute-detail = Wyciszona przestrzeń nie wysyła powiadomień i nie pokazuje plakietki, tylko szarą kropkę.
+# Beside New Space.
+settings-spaces-new-note = Wybierz jej konta przy tworzeniu. Pozostałe zostaną tam, gdzie są.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Każda przestrzeń ma własną skrzynkę odbiorczą, wyszukiwanie i menu Od. Przełączaj na dole paska bocznego, skrótami od { $first } do { $last } albo przesunięciem dwoma palcami.
+settings-spaces-switcher = Pokaż przełącznik przestrzeni
+settings-spaces-switcher-detail = Widoczny na dole paska bocznego, nawet zanim utworzysz przestrzeń.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Przy dwóch lub więcej przestrzeniach jest zawsze widoczny. Wyłączony ukrywa się, dopóki żadnej nie ma.
 settings-spaces-count =
     { $n ->
         [0] Brak kont
@@ -135,7 +155,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Wyciszona
 settings-spaces-empty = Przeciągnij tu konta.
-settings-spaces-note = Przy jednej przestrzeni nie ma przełącznika, a pasek boczny pokazuje wszystkie konta jak dotąd. Usunięcie przestrzeni przenosi jej konta do pierwszej.
 
 ## An account's page in Settings › Accounts
 

@@ -32,6 +32,8 @@ mod settings_assistants;
 // Settings › Spaces: the Spaces, and the accounts in each (`super::spaces`).
 #[path = "settings_spaces.rs"]
 mod settings_spaces;
+#[path = "settings_spaces_intro.rs"]
+mod settings_spaces_intro;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;

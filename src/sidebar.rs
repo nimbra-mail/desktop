@@ -691,6 +691,7 @@ impl Nimbra {
             || self.new_label.is_some()
             || self.space_sheet_here()
             || self.space_menu.is_some()
+            || self.home_menu.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
             || (self.compose.is_some() && self.compose_host.is_none())
@@ -2083,7 +2084,7 @@ impl Nimbra {
             ))
             // Over the Space switcher, which has no line above it as the footer has: the rows
             // still below fade out at its top edge, as they do at the top.
-            .when(self.spaces_shown(), |d| {
+            .when(self.band_shown(), |d| {
                 d.child(crate::erase::fade_at(
                     crate::erase::Edge::Bottom,
                     SIDEBAR_FADE,
@@ -2546,7 +2547,8 @@ impl Nimbra {
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
             .child(page)
-            // With two Spaces or more: the switcher, between the rows and the footer.
+            // The switcher, between the rows and the footer: with two Spaces or more, and
+            // before there are any unless hidden (Home and +).
             .children(self.space_switcher(t, cx))
             .child(footer)
     }

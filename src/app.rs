@@ -891,6 +891,8 @@ pub struct Nimbra {
     space_sheet: Option<space_sheet::SpaceSheet>,
     /// A Space's right-click menu, open over the window (`space_menu.rs`).
     space_menu: Option<space_menu::SpaceMenu>,
+    /// Home's right-click menu, in the switcher before there are Spaces (`space_menu.rs`).
+    home_menu: Option<space_menu::HomeMenu>,
     /// The Spaces' pages over the sidebar, swiped with two fingers (`space_swipe.rs`).
     space_pager: crate::space_pager::Pager,
     /// Where each Space not shown had its sidebar scrolled, by Space id.
@@ -2298,6 +2300,7 @@ impl Nimbra {
             settings_space: None,
             space_sheet: None,
             space_menu: None,
+            home_menu: None,
             space_pager: Default::default(),
             space_scrolls: HashMap::new(),
             space_band_scroll: Default::default(),
@@ -2811,6 +2814,11 @@ impl Nimbra {
         // The Space shown's item in the switcher in view, as it first draws.
         if this.spaces_shown() {
             this.space_band_scroll.reveal(this.space_index());
+        }
+        // NIMBRA_SCREEN=home-menu: Home's menu in the switcher with no Spaces, as a
+        // right-click on Home leaves it.
+        if screen == "home-menu" && this.home_band_shown() {
+            this.open_home_menu((24., 820.), cx);
         }
         // The sample's Spaces: each account's own rows, and its mail arriving.
         if sample_spaces {
@@ -5179,7 +5187,9 @@ impl Nimbra {
             .track_focus(&self.focus)
             // A Space's menu takes the arrows, Return and Esc before anything else does.
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx) {
+                if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
+                    || (this.home_menu.is_some() && this.home_menu_key(&event.keystroke, cx))
+                {
                     cx.stop_propagation();
                 }
             }))
@@ -5452,6 +5462,8 @@ impl Nimbra {
                     this.close_new_label(cx);
                 } else if this.space_menu.is_some() {
                     this.close_space_menu(cx);
+                } else if this.home_menu.is_some() {
+                    this.close_home_menu(cx);
                 } else if this.space_sheet_here() {
                     this.close_space_sheet(cx);
                 } else if this.news.is_some() {
@@ -5781,6 +5793,9 @@ impl Nimbra {
             })
             .when(self.space_menu.is_some(), |d| {
                 d.child(self.space_menu_view(&t, viewport, cx))
+            })
+            .when(self.home_menu.is_some(), |d| {
+                d.child(self.home_menu_view(&t, viewport, cx))
             })
             .when(self.account_sheet_over_main(), |d| {
                 d.child(self.account_sheet_view(&t, cx))

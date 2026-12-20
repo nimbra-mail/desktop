@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Neuer Bereich
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Start
+spaces-home-a11y = Start, alle Konten
+spaces-hide-switcher = Bereichsumschalter ausblenden
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Privat
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Gehe zu einem Bereich
 ## Settings › Spaces
 
 settings-tab-spaces = Bereiche
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Trenne Arbeit und Privates: Ein Bereich gruppiert deine Konten, und die Seitenleiste zeigt jeweils einen.
+settings-spaces-point-inbox = Ein eigener Posteingang
+settings-spaces-point-inbox-detail = Seitenleiste, Alle Posteingänge, Suche und Von-Menü zeigen nur die Konten des Bereichs.
+settings-spaces-point-switch = Im Nu wechseln
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Gruppiere deine Konten. Ein Bereich zeigt in der Seitenleiste, in Alle Posteingänge, in der Suche und im Von-Menü nur seine eigenen Konten. Wechsle mit { $first } bis { $last } oder unten in der Seitenleiste.
+settings-spaces-point-switch-detail = Unten in der Seitenleiste, mit { $first } bis { $last } oder per Wischen mit zwei Fingern.
+settings-spaces-point-mute = Ruhe, wenn stummgeschaltet
+settings-spaces-point-mute-detail = Ein stummgeschalteter Bereich sendet keine Benachrichtigungen und zeigt kein Kennzeichen, nur einen grauen Punkt.
+# Beside New Space.
+settings-spaces-new-note = Wähle seine Konten beim Erstellen. Die übrigen bleiben, wo sie sind.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Jeder Bereich hat seinen eigenen Posteingang, seine eigene Suche und sein eigenes Von-Menü. Wechsle unten in der Seitenleiste, mit { $first } bis { $last } oder per Wischen mit zwei Fingern.
+settings-spaces-switcher = Bereichsumschalter zeigen
+settings-spaces-switcher-detail = Erscheint unten in der Seitenleiste, schon bevor du einen Bereich erstellst.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Ab zwei Bereichen wird er immer angezeigt. Ist die Option aus, wird er ausgeblendet, solange es keine gibt.
 settings-spaces-count =
     { $n ->
         [0] Keine Konten
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Stummgeschaltet
 settings-spaces-empty = Konten hierher ziehen.
-settings-spaces-note = Mit nur einem Bereich gibt es keinen Umschalter, und die Seitenleiste zeigt wie bisher alle Konten. Wird ein Bereich gelöscht, kommen seine Konten in den ersten.
 
 ## An account's page in Settings › Accounts
 

@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = 新建空间
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = 主页
+spaces-home-a11y = 主页，所有账户
+spaces-hide-switcher = 隐藏空间切换器
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = 个人
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -114,8 +119,23 @@ shortcuts-fixed-go-space = 前往空间
 ## Settings › Spaces
 
 settings-tab-spaces = 空间
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = 将工作与生活分开：空间将你的账户分组，边栏一次只显示一个。
+settings-spaces-point-inbox = 独立的收件箱
+settings-spaces-point-inbox-detail = 边栏、所有收件箱、搜索和发件人菜单只显示该空间的账户。
+settings-spaces-point-switch = 快速切换
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = 将账户分组。空间在边栏、所有收件箱、搜索和发件人菜单中只显示自己的账户。使用 { $first } 到 { $last } 或边栏底部切换。
+settings-spaces-point-switch-detail = 在边栏底部、使用 { $first } 至 { $last }，或用两指轻扫。
+settings-spaces-point-mute = 静音时保持安静
+settings-spaces-point-mute-detail = 已静音的空间不发送通知，也不显示标记，只显示一个灰点。
+# Beside New Space.
+settings-spaces-new-note = 创建时选择它的账户。其余账户保持不变。
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = 每个空间都有自己的收件箱、搜索和发件人菜单。在边栏底部、使用 { $first } 至 { $last } 或用两指轻扫切换。
+settings-spaces-switcher = 显示空间切换器
+settings-spaces-switcher-detail = 即使还没有创建空间，也会显示在边栏底部。
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = 有两个或更多空间时始终显示。关闭后，没有空间时会隐藏。
 settings-spaces-count =
     { $n ->
         [0] 没有账户
@@ -123,7 +143,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = 已静音
 settings-spaces-empty = 将账户拖到这里。
-settings-spaces-note = 只有一个空间时不显示切换器，边栏会像以前一样显示所有账户。删除空间后，其账户会移到第一个空间。
 
 ## An account's page in Settings › Accounts
 

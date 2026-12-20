@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nytt område
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Hem
+spaces-home-a11y = Hem, alla konton
+spaces-hide-switcher = Dölj områdesväljaren
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Privat
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Gå till ett område
 ## Settings › Spaces
 
 settings-tab-spaces = Områden
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Håll isär jobb och privatliv: ett område samlar dina konton, och sidofältet visar ett i taget.
+settings-spaces-point-inbox = En egen inkorg
+settings-spaces-point-inbox-detail = Sidofältet, Alla inkorgar, sökning och menyn Från visar bara områdets konton.
+settings-spaces-point-switch = Byt på ett ögonblick
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Gruppera dina konton. Ett område visar bara sina egna konton i sidofältet, Alla inkorgar, sökning och menyn Från. Byt med { $first } till { $last } eller längst ned i sidofältet.
+settings-spaces-point-switch-detail = Längst ned i sidofältet, med { $first } till { $last } eller genom att svepa med två fingrar.
+settings-spaces-point-mute = Tyst när det är tystat
+settings-spaces-point-mute-detail = Ett tystat område skickar inga notiser och visar inget märke, bara en grå prick.
+# Beside New Space.
+settings-spaces-new-note = Välj dess konton när du skapar det. Resten stannar där de är.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Varje område har en egen inkorg, sökning och Från-meny. Byt längst ned i sidofältet, med { $first } till { $last } eller genom att svepa med två fingrar.
+settings-spaces-switcher = Visa områdesväljaren
+settings-spaces-switcher-detail = Visas längst ned i sidofältet, redan innan du skapar ett område.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Med två eller fler områden visas den alltid. Avstängd döljs den så länge det inte finns några.
 settings-spaces-count =
     { $n ->
         [0] Inga konton
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Tystat
 settings-spaces-empty = Dra konton hit.
-settings-spaces-note = Med ett enda område finns ingen väljare, och sidofältet visar alla konton som förut. När ett område raderas flyttas dess konton till det första.
 
 ## An account's page in Settings › Accounts
 

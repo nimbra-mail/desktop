@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nuovo spazio
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Home
+spaces-home-a11y = Home, tutti gli account
+spaces-hide-switcher = Nascondi il selettore degli spazi
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Personale
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Vai a uno spazio
 ## Settings › Spaces
 
 settings-tab-spaces = Spazi
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Tieni separati lavoro e vita privata: uno spazio raggruppa i tuoi account e la barra laterale ne mostra uno alla volta.
+settings-spaces-point-inbox = La sua posta in arrivo
+settings-spaces-point-inbox-detail = La barra laterale, Tutta la posta in arrivo, la ricerca e il menu Da mostrano solo gli account dello spazio.
+settings-spaces-point-switch = Cambia in un attimo
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Raggruppa i tuoi account. Uno spazio mostra solo i propri account nella barra laterale, in Tutta la posta in arrivo, nella ricerca e nel menu Da. Cambia con i tasti da { $first } a { $last }, o dal fondo della barra laterale.
+settings-spaces-point-switch-detail = Dal fondo della barra laterale, con i tasti da { $first } a { $last } o scorrendo con due dita.
+settings-spaces-point-mute = Tranquillo se silenziato
+settings-spaces-point-mute-detail = Uno spazio silenziato non invia notifiche e non mostra badge, solo un pallino grigio.
+# Beside New Space.
+settings-spaces-new-note = Scegli i suoi account quando lo crei. Gli altri restano come sono.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Ogni spazio ha la sua posta in arrivo, la sua ricerca e il suo menu Da. Cambia dal fondo della barra laterale, con i tasti da { $first } a { $last } o scorrendo con due dita.
+settings-spaces-switcher = Mostra il selettore degli spazi
+settings-spaces-switcher-detail = Appare in fondo alla barra laterale, anche prima di creare uno spazio.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Con due o più spazi appare sempre. Se disattivato, si nasconde finché non ce ne sono.
 settings-spaces-count =
     { $n ->
         [0] Nessun account
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Silenziato
 settings-spaces-empty = Trascina qui gli account.
-settings-spaces-note = Con un solo spazio non c’è il selettore e la barra laterale mostra tutti gli account come prima. Eliminando uno spazio, i suoi account passano al primo.
 
 ## An account's page in Settings › Accounts
 

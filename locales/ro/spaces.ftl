@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Spațiu nou
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Acasă
+spaces-home-a11y = Acasă, toate conturile
+spaces-hide-switcher = Ascunde comutatorul de spații
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Personal
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -120,8 +125,23 @@ shortcuts-fixed-go-space = Mergi la un spațiu
 ## Settings › Spaces
 
 settings-tab-spaces = Spații
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Țineți separat munca de viața personală: un spațiu vă grupează conturile, iar bara laterală arată câte unul.
+settings-spaces-point-inbox = Propria căsuță de intrare
+settings-spaces-point-inbox-detail = Bara laterală, Toate inboxurile, căutarea și meniul De la arată doar conturile spațiului.
+settings-spaces-point-switch = Comutare într-o clipă
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Grupați-vă conturile. Un spațiu arată doar propriile conturi în bara laterală, în Toate inboxurile, în căutare și în meniul De la. Comutați cu { $first } până la { $last } sau din partea de jos a barei laterale.
+settings-spaces-point-switch-detail = Din partea de jos a barei laterale, cu { $first } până la { $last } sau glisând cu două degete.
+settings-spaces-point-mute = Liniște fără sunet
+settings-spaces-point-mute-detail = Un spațiu fără sunet nu trimite notificări și nu arată insignă, doar un punct gri.
+# Beside New Space.
+settings-spaces-new-note = Alegeți-i conturile când îl creați. Celelalte rămân cum sunt.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Fiecare spațiu are propria căsuță de intrare, căutare și meniu De la. Comutați din partea de jos a barei laterale, cu { $first } până la { $last } sau glisând cu două degete.
+settings-spaces-switcher = Afișați comutatorul de spații
+settings-spaces-switcher-detail = Apare în partea de jos a barei laterale, chiar înainte să creați un spațiu.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Cu două sau mai multe spații apare mereu. Dezactivat, se ascunde cât timp nu există niciunul.
 settings-spaces-count =
     { $n ->
         [0] Niciun cont
@@ -131,7 +151,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Fără sunet
 settings-spaces-empty = Trageți conturi aici.
-settings-spaces-note = Cu un singur spațiu nu există comutator, iar bara laterală arată toate conturile, ca înainte. Ștergerea unui spațiu îi mută conturile în primul.
 
 ## An account's page in Settings › Accounts
 

@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = 新規スペース
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = ホーム
+spaces-home-a11y = ホーム、すべてのアカウント
+spaces-hide-switcher = スペースの切り替えを非表示
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = プライベート
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -114,8 +119,23 @@ shortcuts-fixed-go-space = スペースへ移動
 ## Settings › Spaces
 
 settings-tab-spaces = スペース
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = 仕事とプライベートを分けられます。スペースでアカウントをまとめ、サイドバーには一度に1つのスペースが表示されます。
+settings-spaces-point-inbox = 専用の受信トレイ
+settings-spaces-point-inbox-detail = サイドバー、すべての受信ボックス、検索、差出人メニューには、そのスペースのアカウントだけが表示されます。
+settings-spaces-point-switch = すばやく切り替え
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = アカウントをグループにまとめます。スペースでは、サイドバー、すべての受信ボックス、検索、差出人メニューにそのスペースのアカウントだけが表示されます。{ $first }から{ $last }、またはサイドバーの下部で切り替えます。
+settings-spaces-point-switch-detail = サイドバーの下部、{ $first }〜{ $last }、または2本指のスワイプで切り替えます。
+settings-spaces-point-mute = ミュート中は静かに
+settings-spaces-point-mute-detail = ミュート中のスペースは通知を送らず、バッジも表示しません。グレイの点だけが表示されます。
+# Beside New Space.
+settings-spaces-new-note = 作成するときにアカウントを選びます。ほかのアカウントはそのままです。
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = スペースごとに専用の受信トレイ、検索、差出人メニューがあります。サイドバーの下部、{ $first }〜{ $last }、または2本指のスワイプで切り替えます。
+settings-spaces-switcher = スペースの切り替えを表示
+settings-spaces-switcher-detail = スペースを作成する前から、サイドバーの下部に表示されます。
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = スペースが2つ以上あるときは常に表示されます。オフにすると、スペースがない間は表示されません。
 settings-spaces-count =
     { $n ->
         [0] アカウントなし
@@ -123,7 +143,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = ミュート中
 settings-spaces-empty = ここにアカウントをドラッグ
-settings-spaces-note = スペースが1つだけのときは切り替えが表示されず、サイドバーにはこれまでどおりすべてのアカウントが表示されます。スペースを削除すると、そのアカウントは最初のスペースに移動します。
 
 ## An account's page in Settings › Accounts
 

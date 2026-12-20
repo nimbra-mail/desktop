@@ -317,18 +317,13 @@ impl SettingsWindow {
             self.space_drop = None;
         }
         let spaces = self.owner.read(cx).settings.spaces.clone();
-        let (first, last) = (
-            super::super::spaces::space_key_label(0),
-            super::super::spaces::space_key_label(8),
-        );
-        let mut out = vec![
-            meta(
-                t!("settings-spaces-intro", first = first, last = last),
-                t.text2,
-            )
-            .into_any_element(),
-        ];
-        if spaces.len() >= 2 {
+        // The content's width: a card row's room with its padding and border.
+        let width = self.room + 2. * 16. + 2. * 1.;
+        let layout = super::settings_spaces_intro::IntroLayout::at(width);
+        let with_spaces = spaces.len() >= 2;
+        let mut out = Vec::new();
+        if with_spaces {
+            out.push(self.spaces_intro_row(t, cx));
             let cards: Vec<AnyElement> = spaces
                 .iter()
                 .enumerate()
@@ -353,13 +348,71 @@ impl SettingsWindow {
                     }))
                     .into_any_element(),
             );
+        } else {
+            out.push(meta(t!("settings-spaces-lede"), t.text2).into_any_element());
+            out.push(super::settings_spaces_intro::illustration(t, width));
+            out.push(super::settings_spaces_intro::points(t, width));
         }
-        let new_space = button(t, ButtonKind::Secondary, &t!("spaces-new"), None)
+        let kind = if with_spaces {
+            ButtonKind::Secondary
+        } else {
+            ButtonKind::Primary
+        };
+        let new_space = button(t, kind, &t!("spaces-new"), None)
             .id("space-new")
+            .debug_selector(|| "settings-space-new".into())
             .stop(self.stops.get("space-new", cx), t)
             .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
-        out.push(div().flex().child(new_space).into_any_element());
-        out.push(meta(t!("settings-spaces-note"), t.text2).into_any_element());
+        out.push(if with_spaces {
+            div().flex().child(new_space).into_any_element()
+        } else {
+            let note = meta(t!("settings-spaces-new-note"), t.text3);
+            let actions = div()
+                .id("spaces-actions")
+                .debug_selector(|| "spaces-actions".into())
+                .flex()
+                .child(new_space);
+            if layout.wide {
+                actions
+                    .items_center()
+                    .gap(dp(14.))
+                    .child(note.min_w(dp(0.)))
+            } else {
+                actions.flex_col().items_start().gap(dp(8.)).child(note)
+            }
+            .into_any_element()
+        });
+        let shown = self.owner.read(cx).sidebar_prefs.show_space_switcher;
+        // With Spaces the switcher always shows: the setting is for when there are none.
+        let detail = if with_spaces {
+            t!("settings-spaces-switcher-detail-on")
+        } else {
+            t!("settings-spaces-switcher-detail")
+        };
+        out.push(
+            div()
+                .debug_selector(|| "spaces-switcher-setting".into())
+                .child(group(
+                    t,
+                    None,
+                    vec![self.toggle(
+                        t,
+                        "space-switcher-shown",
+                        &t!("settings-spaces-switcher"),
+                        &detail,
+                        shown,
+                        cx,
+                        |n| {
+                            let on = !n.sidebar_prefs.show_space_switcher;
+                            let mut prefs = n.sidebar_prefs;
+                            prefs.show_space_switcher = on;
+                            n.sidebar_prefs = prefs;
+                            crate::sidebar_prefs::save(prefs);
+                        },
+                    )],
+                ))
+                .into_any_element(),
+        );
         // While an account's place closes in its card, the page keeps its height below
         // everything: scrolled to its end, it would otherwise scroll back as it got shorter,
         // moving every card under the pointer. It goes once the account has landed.
@@ -943,6 +996,135 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    /// With Spaces, the page's intro: the switcher in a capsule (the user's Spaces, the one
+    /// shown active with the live unread dots, then +; a click switches, + opens New Space)
+    /// beside one line on what Spaces do.
+    fn spaces_intro_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let n = self.owner.read(cx);
+        let active = n.settings.active_space_id().to_string();
+        let current = n.settings.spaces.iter().find(|s| s.id == active);
+        let bg = t.space_sidebar(current.and_then(|s| s.color.as_deref()));
+        let items: Vec<IntroItem> = n
+            .settings
+            .spaces
+            .iter()
+            .map(|s| (s.clone(), s.id == active, n.space_dot(t, s)))
+            .collect();
+        let hover = t.hover;
+        let items = items
+            .into_iter()
+            .enumerate()
+            .map(|(i, (space, shown, dot))| {
+                let color = super::super::spaces::space_color(t, &space);
+                let ink = if shown {
+                    super::super::spaces::space_ink(t, &space, bg)
+                } else {
+                    t.text3
+                };
+                let label = dot.as_ref().map_or_else(
+                    || SharedString::from(space.name.clone()),
+                    |(_, l)| l.clone(),
+                );
+                let id = space.id.clone();
+                div()
+                    .id(("spaces-intro-item", i))
+                    .relative()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(dp(24.))
+                    .rounded(dp(7.))
+                    .cursor_pointer()
+                    .when(shown, |d| {
+                        d.bg(color.opacity(super::super::spaces::CHIP_FILL))
+                    })
+                    .when(!shown, |d| d.hover(move |s| s.bg(hover)))
+                    .child(super::super::spaces::space_glyph(&space, 16., ink))
+                    .when_some(dot.map(|(c, _)| c), |d, dot| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left(dp(17. - 1.5))
+                                .top(dp(1. - 1.5))
+                                .size(dp(6. + 3.))
+                                .rounded_full()
+                                .border(dp(1.5))
+                                .border_color(bg)
+                                .bg(dot),
+                        )
+                    })
+                    .role(gpui::Role::Tab)
+                    .aria_label(label)
+                    .aria_selected(shown)
+                    .tooltip(tip(
+                        t.dark,
+                        space.name.clone(),
+                        super::super::spaces::space_key_label(i),
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let id = id.clone();
+                        this.owner.update(cx, |n, cx| n.switch_space(&id, cx));
+                        cx.notify();
+                    }))
+            });
+        let text2 = t.text2;
+        let add = div()
+            .id("spaces-intro-new")
+            .group("spaces-intro-new")
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(dp(24.))
+            .rounded(dp(7.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .child(
+                icon("plus", 16., t.text3)
+                    .group_hover("spaces-intro-new", move |s| s.text_color(text2)),
+            )
+            .role(gpui::Role::Button)
+            .aria_label(t!("spaces-new"))
+            .tooltip(tip(t.dark, t!("spaces-new"), ""))
+            .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
+        let capsule = div()
+            .id("spaces-intro-switcher")
+            .debug_selector(|| "spaces-intro-switcher".into())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(4.))
+            .p(dp(6.))
+            .rounded(dp(10.))
+            .bg(bg)
+            .border_1()
+            .border_color(t.border)
+            .role(gpui::Role::TabList)
+            .aria_label(t!("settings-tab-spaces"))
+            .children(items)
+            .child(add);
+        let (first, last) = (
+            super::super::spaces::space_key_text(0),
+            super::super::spaces::space_key_text(8),
+        );
+        div()
+            .id("spaces-intro")
+            .flex()
+            .items_center()
+            .gap(dp(14.))
+            .child(capsule)
+            .child(
+                meta(
+                    t!("settings-spaces-intro-short", first = first, last = last),
+                    t.text2,
+                )
+                .flex_1()
+                .min_w(dp(0.)),
+            )
+            .into_any_element()
+    }
+
     /// An account's page: the Space it is in, a field with its chip and name that opens the
     /// list of Spaces. Only with Spaces.
     pub(super) fn account_space_row(
@@ -1043,6 +1225,10 @@ impl SettingsWindow {
         ))
     }
 }
+
+/// A Space in the page's capsule: it, whether it is shown, and its unread dot
+/// (`Nimbra::space_dot`).
+type IntroItem = (crate::settings::Space, bool, Option<(Hsla, SharedString)>);
 
 /// A row's grip, named for screen readers.
 fn grip(t: &Theme) -> Stateful<Div> {

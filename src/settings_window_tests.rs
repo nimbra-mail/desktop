@@ -1173,3 +1173,121 @@ fn off_the_empty_space_the_slot_turns_back_into_its_line() {
     settle(&mut scx, 80);
     nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[0]), work));
 }
+
+/// Settings › Spaces with no Spaces (two accounts), `width` wide.
+fn no_spaces_page(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    WindowHandle<SettingsWindow>,
+    VisualTestContext,
+) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (one, _, nimbra, cx) = launched_with(app, &servers);
+    let (settings, scx) = spaces_page(&nimbra, cx);
+    (one, nimbra, settings, scx)
+}
+
+#[test]
+fn spaces_page_without_spaces_draws_the_illustration_points_button_and_switch() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, settings, mut scx) = no_spaces_page(&mut app);
+    settle(&mut scx, 2);
+    for what in [
+        "spaces-illustration",
+        "spaces-points",
+        "spaces-actions",
+        "settings-space-new",
+        "spaces-switcher-setting",
+    ] {
+        assert!(scx.debug_bounds(what).is_some(), "{what}");
+    }
+    assert!(scx.debug_bounds("spaces-intro-switcher").is_none());
+    // Top to bottom: illustration, points, New Space, the setting.
+    let order = [
+        "spaces-illustration",
+        "spaces-points",
+        "spaces-actions",
+        "spaces-switcher-setting",
+    ]
+    .map(|w| bounds_of(&mut scx, w.into()));
+    for pair in order.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top(), "{pair:?}");
+    }
+    // The switch flips the setting, and the main window's band follows.
+    press(settings, &mut scx, "space-switcher-shown", "space");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(!n.sidebar_prefs.show_space_switcher && !n.band_shown())
+    });
+    press(settings, &mut scx, "space-switcher-shown", "space");
+    nimbra.read_with(&scx, |n, _| assert!(n.band_shown()));
+}
+
+#[test]
+fn spaces_page_with_spaces_has_the_compact_intro_and_the_switch() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("spaces-intro-switcher").is_some());
+    assert!(scx.debug_bounds("spaces-illustration").is_none());
+    assert!(scx.debug_bounds("spaces-points").is_none());
+    assert!(scx.debug_bounds("space-card-0").is_some());
+    let card = bounds_of(&mut scx, "space-card-1".into());
+    let setting = bounds_of(&mut scx, "spaces-switcher-setting".into());
+    assert!(card.bottom() <= setting.top());
+    // A click on Home's item in the capsule switches to it.
+    let capsule = bounds_of(&mut scx, "spaces-intro-switcher".into());
+    let _ = work;
+    scx.simulate_click(
+        gpui::point(capsule.left() + gpui::px(18.), capsule.center().y),
+        gpui::Modifiers::none(),
+    );
+    scx.run_until_parked();
+    nimbra.read_with(&scx, |n, _| assert_eq!(n.settings.active_space_id(), home));
+}
+
+#[test]
+fn spaces_page_without_spaces_fits_down_to_the_narrowest_window() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, _settings, mut scx) = no_spaces_page(&mut app);
+    for width in [860., 640., 560., 480., 420.] {
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(900.)));
+        settle(&mut scx, 2);
+        let window = crate::ui::to_screen(width);
+        let stage = bounds_of(&mut scx, "spaces-illustration".into());
+        let points = bounds_of(&mut scx, "spaces-points".into());
+        let actions = bounds_of(&mut scx, "spaces-actions".into());
+        let setting = bounds_of(&mut scx, "spaces-switcher-setting".into());
+        for (what, b) in [
+            ("stage", stage),
+            ("points", points),
+            ("actions", actions),
+            ("setting", setting),
+        ] {
+            assert!(
+                b.right() <= window + px(0.5) && b.left() >= px(-0.5),
+                "{width}: {what} {b:?}"
+            );
+            assert!(
+                b.right() <= stage.right() + px(0.5),
+                "{width}: {what} {b:?} past {stage:?}"
+            );
+        }
+        let content = crate::ui::from_screen(stage.size.width);
+        let layout = super::settings_spaces_intro::IntroLayout::at(content);
+        // Narrow, the points stack: taller than one column of three.
+        let tall = crate::ui::from_screen(points.size.height);
+        if layout.wide {
+            assert!(tall < 140., "{width}: {tall}");
+        } else {
+            assert!(tall > 120., "{width}: {tall}");
+        }
+    }
+}

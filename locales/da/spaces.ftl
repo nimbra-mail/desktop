@@ -3,6 +3,11 @@
 ## The switcher at the bottom of the sidebar
 
 spaces-new = Nyt område
+# Before there are Spaces: the switcher's one item, standing for every account (its tooltip,
+# then what screen readers say), and the one row of its right-click menu.
+spaces-home = Hjem
+spaces-home-a11y = Hjem, alle konti
+spaces-hide-switcher = Skjul områdevælgeren
 # The name of the first Space, which holds every account, made with the second one.
 spaces-first-name = Privat
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
@@ -117,8 +122,23 @@ shortcuts-fixed-go-space = Gå til et område
 ## Settings › Spaces
 
 settings-tab-spaces = Områder
+# Before there are Spaces: what they are, under the page's title.
+settings-spaces-lede = Hold arbejde og privatliv adskilt: Et område samler dine konti, og indholdsoversigten viser ét ad gangen.
+settings-spaces-point-inbox = Sin egen indbakke
+settings-spaces-point-inbox-detail = Indholdsoversigten, Alle indbakker, søgning og menuen Fra viser kun områdets konti.
+settings-spaces-point-switch = Skift på et øjeblik
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
-settings-spaces-intro = Saml dine konti i grupper. Et område viser kun sine egne konti i indholdsoversigten, Alle indbakker, søgning og menuen Fra. Skift med { $first } til { $last } eller nederst i indholdsoversigten.
+settings-spaces-point-switch-detail = Nederst i indholdsoversigten, med { $first } til { $last } eller ved at stryge med to fingre.
+settings-spaces-point-mute = Stille, når det er lydløst
+settings-spaces-point-mute-detail = Et lydløst område sender ingen notifikationer og viser intet kendetegn, kun en grå prik.
+# Beside New Space.
+settings-spaces-new-note = Vælg dets konti, når du opretter det. Resten bliver, hvor de er.
+# With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.
+settings-spaces-intro-short = Hvert område har sin egen indbakke, søgning og Fra-menu. Skift nederst i indholdsoversigten, med { $first } til { $last } eller ved at stryge med to fingre.
+settings-spaces-switcher = Vis områdevælgeren
+settings-spaces-switcher-detail = Vises nederst i indholdsoversigten, også før du opretter et område.
+# The same setting while there are Spaces: then the switcher always shows.
+settings-spaces-switcher-detail-on = Med to eller flere områder vises den altid. Når den er slået fra, skjules den, så længe der ikke er nogen.
 settings-spaces-count =
     { $n ->
         [0] Ingen konti
@@ -127,7 +147,6 @@ settings-spaces-count =
     }
 settings-spaces-muted = Lydløs
 settings-spaces-empty = Træk konti hertil.
-settings-spaces-note = Med ét område er der ingen vælger, og indholdsoversigten viser alle konti som før. Når et område slettes, flyttes dets konti til det første.
 
 ## An account's page in Settings › Accounts
 

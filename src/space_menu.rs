@@ -564,6 +564,139 @@ impl Nimbra {
     }
 }
 
+/// Home's right-click menu (the switcher before there are Spaces): one row, Hide the Space
+/// switcher.
+pub(super) struct HomeMenu {
+    /// The pointer where it was right-clicked (window points): the menu's bottom left.
+    at: (f32, f32),
+    /// ↑ or ↓ put the keys on its row.
+    active: bool,
+}
+
+/// Home's menu's height: its one row inside the padding.
+const HOME_MENU_H: f32 = 2. * MENU_PAD + ROW_H;
+
+impl Nimbra {
+    pub(super) fn open_home_menu(&mut self, at: (f32, f32), cx: &mut Context<Self>) {
+        self.close_menu_window(cx);
+        self.close_space_menu(cx);
+        self.home_menu = Some(HomeMenu { at, active: false });
+        self.mail_views.hide();
+        cx.notify();
+    }
+
+    pub(super) fn close_home_menu(&mut self, cx: &mut Context<Self>) {
+        if self.home_menu.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Hide the Space switcher: the band goes, the sidebar is as before Spaces.
+    pub(super) fn hide_space_switcher(&mut self, cx: &mut Context<Self>) {
+        self.close_home_menu(cx);
+        self.set_space_switcher(false, cx);
+    }
+
+    /// A key while Home's menu is open: ↑ and ↓ go to its row, Return or Space chooses it,
+    /// Esc closes. Whether the menu took it.
+    pub(super) fn home_menu_key(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if keystroke.modifiers.modified() {
+            return false;
+        }
+        let Some(menu) = &mut self.home_menu else {
+            return false;
+        };
+        match keystroke.key.as_str() {
+            "up" | "down" => menu.active = true,
+            "enter" | "space" if menu.active => self.hide_space_switcher(cx),
+            "escape" => self.close_home_menu(cx),
+            _ => return false,
+        }
+        cx.notify();
+        true
+    }
+
+    /// Home's menu, opening upward from the pointer. A click outside closes it.
+    pub(super) fn home_menu_view(
+        &self,
+        t: &Theme,
+        viewport: (f32, f32),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(menu) = &self.home_menu else {
+            return div().into_any_element();
+        };
+        let left = menu.at.0.min(viewport.0 - MENU_W - 8.).max(8.);
+        let top = (menu.at.1 - HOME_MENU_H).max(8.);
+        let hover = t.hover;
+        let label = t!("spaces-hide-switcher");
+        let row = div()
+            .id("home-menu-hide")
+            .debug_selector(|| "home-menu-hide".into())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(10.))
+            .h(dp(ROW_H))
+            .pl(dp(10.))
+            .pr(dp(8.))
+            .rounded(dp(8.))
+            .cursor_pointer()
+            .when(menu.active, |d| d.bg(hover))
+            .hover(move |s| s.bg(hover))
+            .role(gpui::Role::MenuItem)
+            .aria_label(label.clone())
+            .child(icon("eye-off", 16., t.text2))
+            .child(div().flex_1().text_color(t.text).child(label))
+            .on_click(cx.listener(|this, _, _, cx| this.hide_space_switcher(cx)));
+        let panel = div()
+            .id("home-menu")
+            .debug_selector(|| "home-menu".into())
+            .absolute()
+            .flex()
+            .flex_col()
+            .rounded(dp(12.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border_strong)
+            .shadow(vec![shadow(
+                c(0x000000, if t.dark { 0.5 } else { 0.16 }),
+                14.,
+                36.,
+                -6.,
+            )])
+            .text_size(dp(13.))
+            .text_color(t.text)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .left(dp(left))
+            .top(dp(top))
+            .w(dp(MENU_W.min(viewport.0 - 16.).max(0.)))
+            .p(dp(MENU_PAD))
+            .role(gpui::Role::Menu)
+            .aria_label(t!("spaces-home"))
+            .child(row);
+        div()
+            .id("home-menu-outside")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.close_home_menu(cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| this.close_home_menu(cx)),
+            )
+            .child(panel)
+            .into_any_element()
+    }
+}
+
 /// How a row of colour swatches `gap` apart is laid out on `material`: edge to edge of its
 /// panel, the swatches resting `inset` in from its sides; a press anywhere on it pans it.
 pub(super) fn swatch_look(gap: f32, inset: f32, material: Hsla) -> crate::side_scroll::Look {
