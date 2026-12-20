@@ -18,6 +18,7 @@
 - **Dragging a Space in Settings › Spaces no longer covers the page.** Dragging the last Space's card above a bigger one slid that card too far, over its own accounts, New Space and the switcher setting. The cards now make room for exactly the one you drag.
 - **Space starts at your first unread conversation.** With Space opens the next unread on (Settings › Reading) and no conversation open, the first unread one in the list is now lit, and Space opens it. Before, Space skipped the top conversation, or did nothing when it was the only unread one. J, K and Return start from the lit conversation too. Thanks, [kzssc](https://github.com/kzssc).
 - **Long button labels fit.** The Restart button on the update card and Dismiss on notices grow to fit their label in every language, as in Russian, Ukrainian, Finnish, Polish and Greek. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Unsubscribe fits its word in every language.** In Spanish, Swedish, Portuguese and other languages with a longer word for Unsubscribe, the button's text ran out of it. The button now grows to show the whole word, and where the subject leaves it too little room, it sits on a line of its own under the subject, at the right.
 
 ## [0.1.78] - 2026-12-20
 

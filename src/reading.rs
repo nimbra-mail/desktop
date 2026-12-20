@@ -5262,16 +5262,28 @@ impl Nimbra {
         // As much space before it as after it in the original view (its side less `OUT`).
         const ICON_GAP: f32 = ORIGINAL_SIDE - OUT;
         let link = mail.header.unsubscribe.clone();
+        // Its word whole beside the subject where the row has room for it (Spanish's is
+        // twice English's), else on a line of its own under it; never narrower than
+        // English's button.
+        let fit = link.as_ref().map(|_| {
+            unsubscribe_fit(&t!("reading-unsubscribe"), BUTTON_W, width, |s| {
+                text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+            })
+        });
+        let own_line = fit.as_ref().is_some_and(|f| f.own_line);
+        // Unsubscribe beside the subject, not on a line of its own.
+        let beside = link.is_some() && !own_line;
         // A conversation opens all its messages, or puts them back as it first shows.
         let conversation = !mail.earlier.is_empty();
-        let taken = if link.is_some() { BUTTON_W + GAP } else { 0. }
-            + if conversation {
-                30. - OUT + if link.is_some() { ICON_GAP } else { GAP }
-            } else {
-                0.
-            };
+        let taken = match &fit {
+            Some(f) if beside => f.width + GAP,
+            _ => 0.,
+        } + if conversation {
+            30. - OUT + if beside { ICON_GAP } else { GAP }
+        } else {
+            0.
+        };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
-        let unsubscribe = link.is_some();
         let account = mail.account.clone();
         // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
         let id = super::selection::SUBJECT;
@@ -5284,7 +5296,36 @@ impl Nimbra {
             t.violet.opacity(0.3),
         ));
         let layout = styled.layout().clone();
-        div()
+        let unsubscribe = link.zip(fit).map(|(link, fit)| {
+            // Where it goes is the sender's choice, so the tooltip says.
+            let hint = match url::Url::parse(&link).ok() {
+                Some(url) if url.scheme() == "https" => match url.host_str() {
+                    Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
+                    None => t!("reading-unsubscribe-opens-page"),
+                },
+                _ => t!("reading-unsubscribe-prepares"),
+            };
+            button(t, ButtonKind::Secondary, &fit.label, None)
+                .id("unsubscribe")
+                .justify_center()
+                .w(dp(fit.width))
+                .h(dp(BUTTON_H))
+                .press_soft()
+                .tooltip(tip(t.dark, hint, ""))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let host = window
+                        .root::<MessageWindow>()
+                        .flatten()
+                        .map(|_| window.window_handle());
+                    this.unsubscribe(&link, account.clone(), host, cx)
+                }))
+        });
+        let (next_to, under) = if own_line {
+            (None, unsubscribe)
+        } else {
+            (unsubscribe, None)
+        };
+        let row = div()
             .flex()
             // The button sits in the middle of the subject, however many lines it takes.
             .items_center()
@@ -5295,32 +5336,7 @@ impl Nimbra {
                     .min_w(dp(0.))
                     .child(subject_title(styled, size, t.text)),
             )
-            .when_some(link, |d, link| {
-                // Where it goes is the sender's choice, so the tooltip says.
-                let hint = match url::Url::parse(&link).ok() {
-                    Some(url) if url.scheme() == "https" => match url.host_str() {
-                        Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
-                        None => t!("reading-unsubscribe-opens-page"),
-                    },
-                    _ => t!("reading-unsubscribe-prepares"),
-                };
-                d.child(
-                    button(t, ButtonKind::Secondary, &t!("reading-unsubscribe"), None)
-                        .id("unsubscribe")
-                        .justify_center()
-                        .w(dp(BUTTON_W))
-                        .h(dp(BUTTON_H))
-                        .press_soft()
-                        .tooltip(tip(t.dark, hint, ""))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let host = window
-                                .root::<MessageWindow>()
-                                .flatten()
-                                .map(|_| window.window_handle());
-                            this.unsubscribe(&link, account.clone(), host, cx)
-                        })),
-                )
-            })
+            .children(next_to)
             .when(conversation, |d| {
                 let target = self.thread_key(mail);
                 let expanded: Vec<bool> = mail.earlier.iter().map(|e| e.expanded).collect();
@@ -5335,7 +5351,7 @@ impl Nimbra {
                     icon_button(t, name)
                         .id("open-all")
                         .press(t)
-                        .when(unsubscribe, |b| b.ml(dp(ICON_GAP - GAP)))
+                        .when(beside, |b| b.ml(dp(ICON_GAP - GAP)))
                         // Its icon over the messages' arrows (`fold_arrow`), at the edge.
                         .mr(dp(-OUT))
                         .tooltip(tip(t.dark, hint, ""))
@@ -5343,7 +5359,18 @@ impl Nimbra {
                             this.open_all(&target, &expanded, open, cx)
                         })),
                 )
-            })
+            });
+        match under {
+            // Too narrow for it beside the subject: on a line of its own under it, at the
+            // right, so the subject keeps the whole width.
+            Some(button) => div()
+                .flex()
+                .flex_col()
+                .gap(dp(GAP))
+                .child(row)
+                .child(div().flex().justify_end().child(button)),
+            None => row,
+        }
     }
 
     /// A message's body in the conversation: its email in its own formatting (from the
@@ -6497,6 +6524,57 @@ pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {
         .bg(t.border_strong)
 }
 
+/// Where Unsubscribe goes in a subject row, and how it reads.
+#[derive(Debug, PartialEq)]
+struct UnsubscribeFit {
+    label: String,
+    width: f32,
+    /// On a line of its own under the subject, not beside it.
+    own_line: bool,
+}
+
+/// Unsubscribe in a subject row `row` wide: beside the subject, `least` wide (English's
+/// button) or as wide as its word, while that is two fifths of the row at most, so the
+/// subject keeps the rest; else on a line of its own, its word whole, or cut with "…"
+/// only where even the whole row is too narrow for it. `measure` gives a text's width in
+/// the button's semibold 13pt.
+fn unsubscribe_fit(
+    label: &str,
+    least: f32,
+    row: f32,
+    measure: impl Fn(&str) -> f32,
+) -> UnsubscribeFit {
+    // The button's padding (14 each side) and border, and a little slack for rounding.
+    const CHROME: f32 = 14. + 14. + 2. + 2.;
+    let whole = (measure(label) + CHROME).ceil().max(least);
+    let own_line = whole > (row * 0.4).max(least);
+    let room = row.max(least);
+    if whole <= room {
+        return UnsubscribeFit {
+            label: label.to_string(),
+            width: whole,
+            own_line,
+        };
+    }
+    let mut cut: Vec<char> = label.chars().collect();
+    while !cut.is_empty() {
+        cut.pop();
+        let shown = format!("{}…", cut.iter().collect::<String>().trim_end());
+        if measure(&shown) + CHROME <= room {
+            return UnsubscribeFit {
+                label: shown,
+                width: room,
+                own_line,
+            };
+        }
+    }
+    UnsubscribeFit {
+        label: "…".to_string(),
+        width: room,
+        own_line,
+    }
+}
+
 /// The text, cut with "…" so that it fits `room` (12 pt, `meta`'s size).
 fn fit_meta(text: &str, room: f32, cx: &App) -> String {
     fit_text(text, 12., room, cx)
@@ -6649,6 +6727,36 @@ fn no_content_line(t: &Theme) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Seven points a character, near the button's semibold 13pt.
+    fn seven_each(text: &str) -> f32 {
+        text.chars().count() as f32 * 7.
+    }
+
+    #[test]
+    fn unsubscribe_shows_its_whole_word_beside_the_subject_or_on_a_line_of_its_own() {
+        // English's word fits the least width: the button stays as it was, beside it.
+        let fit = unsubscribe_fit("Unsubscribe", 112., 600., seven_each);
+        assert_eq!(
+            (fit.label.as_str(), fit.width, fit.own_line),
+            ("Unsubscribe", 112., false)
+        );
+        // English's stays beside the subject however narrow the row, as before.
+        assert!(!unsubscribe_fit("Unsubscribe", 112., 200., seven_each).own_line);
+        // A longer word widens the button to fit it whole, beside the subject (#968).
+        let fit = unsubscribe_fit("Cancelar suscripción", 112., 600., seven_each);
+        assert_eq!(fit.label, "Cancelar suscripción");
+        assert!(!fit.own_line && fit.width > 112. && fit.width >= seven_each(&fit.label) + 30.);
+        // Where it would take more than two fifths of the row, it goes under the subject,
+        // its word still whole.
+        let fit = unsubscribe_fit("Avsluta prenumeration", 112., 350., seven_each);
+        assert_eq!(fit.label, "Avsluta prenumeration");
+        assert!(fit.own_line && fit.width <= 350.);
+        // Only a row narrower than the word itself cuts it with "…".
+        let fit = unsubscribe_fit("Cancelar suscripción", 112., 120., seven_each);
+        assert!(fit.own_line && fit.width == 120. && fit.label.ends_with('…'));
+        assert!(seven_each(&fit.label) + 30. <= fit.width);
+    }
 
     #[test]
     fn an_unsubscribe_message_keeps_the_lists_text_when_the_editor_cannot_start() {
