@@ -560,13 +560,27 @@ pub fn land_at(origin: Point<Pixels>) {
     });
 }
 
-/// Whether the row `key` of `list` is out of its place, dragged without its list sliding
-/// (`start_in`): its card stands in for it while it is dragged and until it has settled,
-/// so the row draws nothing meanwhile.
-pub fn held(list: &str, key: u64) -> bool {
-    let mine = |held: Option<(&'static str, u64)>| held.is_some_and(|h| h == (list, key));
-    LIVE.with(|live| live.borrow().as_ref().is_some_and(|l| mine(l.held)))
-        || GHOSTS.with(|ghosts| ghosts.borrow().iter().any(|g| !g.done && mine(g.held)))
+/// Whether the row `key`, of any list, is off its place: dragged (`start_in`), or its card
+/// still on its way after. A row that changed lists as it was dropped (an account moved to
+/// another Space's card) draws nothing until its card is there, as in its own list.
+pub fn flying(key: u64) -> bool {
+    let mine = |row: Option<(&'static str, u64)>| row.is_some_and(|(_, k)| k == key);
+    LIVE.with(|live| {
+        live.borrow()
+            .as_ref()
+            .is_some_and(|l| mine(l.row) || mine(l.held))
+    }) || GHOSTS.with(|ghosts| {
+        ghosts
+            .borrow()
+            .iter()
+            .any(|g| !g.done && (mine(g.row) || mine(g.held)))
+    })
+}
+
+/// Something drawn this frame is still on its way (a height easing open or shut): the
+/// window's `layer` asks for the next frame, as for rows sliding.
+pub fn keep_moving() {
+    SLIDING.with(|s| s.set(true));
 }
 
 /// Whether the pointer is over a drop zone (`Card` shrinks there), from the zone's

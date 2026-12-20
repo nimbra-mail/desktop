@@ -6,7 +6,8 @@
 use super::super::spaces::{DraggedSpace, space_chip};
 use super::*;
 
-/// An account being dragged onto another Space's card.
+/// An account being dragged: within its Space's card to another place, or onto another
+/// Space's card.
 #[derive(Clone)]
 pub(super) struct DraggedSpaceAccount {
     id: String,
@@ -29,111 +30,229 @@ impl crate::glide::Card for DraggedSpaceAccount {
     }
 }
 
-/// The list the Space cards reorder in, and the one their accounts are dragged out of
-/// (between cards: it doesn't slide, `glide::held`).
+/// The list the Space cards reorder in.
 pub(super) const CARDS: &str = "settings-spaces";
+/// Where every account row's size is kept (`glide::measure`), whichever card it is in: the
+/// place opened for it in another card is as tall.
 pub(super) const ACCOUNTS: &str = "settings-space-accounts";
+
+/// The list a Space's accounts reorder in, one per card: dragged within its card, an
+/// account's siblings slide aside (`glide::slot`), and the other cards' rows stay.
+pub(super) fn accounts_list(space: &str) -> &'static str {
+    thread_local! {
+        static LISTS: std::cell::RefCell<std::collections::HashMap<String, &'static str>> =
+            std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    LISTS.with(|lists| {
+        *lists
+            .borrow_mut()
+            .entry(space.to_string())
+            .or_insert_with(|| Box::leak(format!("{ACCOUNTS}/{space}").into_boxed_str()))
+    })
+}
 
 /// The line between a card's rows.
 const LINE: f32 = 1.;
+/// A row's height before it was first drawn, and the "Drag accounts here." line's.
+const ROW_H: f32 = 56.;
+const EMPTY_H: f32 = 46.;
 
-/// How long a card takes to open the place an account will land in, or to close the one it
-/// left.
+/// How long a card takes to open the place an account will land in, to close the one it
+/// left, or to turn its "Drag accounts here." into that place and back.
 const SLOT_TIME: std::time::Duration = std::time::Duration::from_millis(180);
 
-/// An account's row while it is dragged between Space cards: where it is going.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Hole {
-    /// Its place open, empty, as it was picked up (and flying back).
-    Open,
-    /// Over another card: its place closes.
-    Closing,
-    /// Off that card again: it opens back.
-    Opening,
+/// A height (or an opacity) on its way to where it is going, over `SLOT_TIME`. Every part
+/// of a card that opens or closes is one, so a card's height is their sum and never jumps:
+/// one going another way starts from where it is, not from either end.
+#[derive(Clone, Copy, Debug)]
+struct Ease {
+    from: f32,
+    to: f32,
+    at: std::time::Instant,
 }
 
-/// What the hole an account leaves does next, from what it did (`None`: not dragged) and
-/// whether it is over another Space's card now.
-pub(super) fn next_hole(was: Option<Hole>, elsewhere: bool) -> Hole {
-    match (was, elsewhere) {
-        (_, true) => Hole::Closing,
-        (Some(Hole::Closing | Hole::Opening), false) => Hole::Opening,
-        (_, false) => Hole::Open,
+impl Ease {
+    fn still(at: f32, now: std::time::Instant) -> Self {
+        Self {
+            from: at,
+            to: at,
+            at: now,
+        }
     }
-}
 
-/// The place an account dragged over a card would land in: its row's height (with its
-/// line), opened from
-/// `from` (the empty card's line) over `SLOT_TIME`. Where it is (its top left) is kept for
-/// the drop (`glide::land_at`).
-fn drop_slot(t: &Theme, space: &str, from: f32, height: f32) -> AnyElement {
-    use gpui::{Animation, AnimationExt as _};
-    let key = crate::glide::key_of(space) as usize;
-    let at = gpui::canvas(
-        |bounds, _, _| SLOT_AT.with(|s| s.set(Some(bounds.origin))),
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .size_full();
-    // With the line above it, as the row it stands for has (`divided`).
-    let line = div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .right_0()
-        .h(px(1.))
-        .bg(t.border);
-    let slot = div()
-        .relative()
-        .flex_none()
-        .overflow_hidden()
-        .bg(t.selected)
-        .debug_selector(|| "space-drop-slot".into())
-        .child(at)
-        .child(line);
-    if crate::system::reduces_motion() {
-        return slot.h(px(height)).into_any_element();
+    fn progress(&self, now: std::time::Instant) -> f32 {
+        (now.saturating_duration_since(self.at).as_secs_f32() / SLOT_TIME.as_secs_f32())
+            .clamp(0., 1.)
     }
-    slot.with_animation(
-        ("space-drop-slot", key),
-        Animation::new(SLOT_TIME).with_easing(super::super::sidebar::panel_ease),
-        move |slot, delta| slot.h(px(from + (height - from) * delta)),
-    )
-    .into_any_element()
-}
 
-/// A place closing, `height` tall: one an account was dragged off (its card's slot), or the
-/// one it left in its own card (`Hole::Closing`).
-fn closing(id: (&'static str, usize), height: f32, row: Option<AnyElement>) -> AnyElement {
-    use gpui::{Animation, AnimationExt as _};
-    let d = div().flex_none().overflow_hidden().children(row);
-    if crate::system::reduces_motion() {
-        return d.h(px(0.)).into_any_element();
+    fn value(&self, now: std::time::Instant) -> f32 {
+        self.from + (self.to - self.from) * super::super::sidebar::panel_ease(self.progress(now))
     }
-    d.with_animation(
-        id,
-        Animation::new(SLOT_TIME).with_easing(super::super::sidebar::panel_ease),
-        move |d, delta| d.h(px(height * (1. - delta))),
-    )
-    .into_any_element()
+
+    fn done(&self, now: std::time::Instant) -> bool {
+        self.from == self.to || self.progress(now) >= 1.
+    }
 }
 
 thread_local! {
-    /// Where the open drop slot is (`drop_slot`).
-    static SLOT_AT: std::cell::Cell<Option<gpui::Point<gpui::Pixels>>> =
-        const { std::cell::Cell::new(None) };
-    /// The slot last open (its card, and when it was left): it closes there.
-    static LEFT_SLOT: std::cell::RefCell<Option<(String, std::time::Instant)>> =
-        const { std::cell::RefCell::new(None) };
-    /// The hole each dragged account leaves in its card (`Hole`).
-    static HOLES: std::cell::RefCell<std::collections::HashMap<u64, Hole>> =
+    /// Each card part's `Ease`, by card and part (`part`).
+    static EASES: std::cell::RefCell<std::collections::HashMap<String, Ease>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
+    /// Where in its card each card's place is (`place`): it closes where it was open.
+    static PLACE_AT: std::cell::RefCell<std::collections::HashMap<String, usize>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+    /// The account whose place the page keeps (`SPARE`).
+    static SPARE_FOR: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    /// Where the open drop slot is (its card, its top left), for the drop to land there.
+    static SLOT_AT: std::cell::RefCell<Option<(String, gpui::Point<gpui::Pixels>)>> =
+        const { std::cell::RefCell::new(None) };
 }
 
-/// The hole the account `key` leaves while it is dragged (`Hole`).
+/// The page's room kept below everything while an account's place closes (`spaces`).
+const SPARE: &str = "settings-spaces/spare";
+/// The gap between the page's parts (`SettingsWindow::render`).
+const PAGE_GAP: f32 = 18.;
+
+/// The name of a card part's `Ease`.
+fn part(space: &str, what: &str) -> String {
+    format!("{space}/{what}")
+}
+
+/// Where the part `key` is now, on its way to `target`: a new target starts from where it is.
+/// The first time it is drawn, and with Reduce motion, it is there at once; so is a part
+/// that only changed size while open (`snap`, a row measured), not opening or closing.
+fn eased(key: &str, target: f32, snap: bool, now: std::time::Instant) -> f32 {
+    let still = crate::system::reduces_motion();
+    EASES.with(|eases| {
+        let mut eases = eases.borrow_mut();
+        let e = eases
+            .entry(key.to_string())
+            .or_insert_with(|| Ease::still(target, now));
+        if still || (snap && e.done(now) && e.to > 0. && target > 0.) {
+            *e = Ease::still(target, now);
+        } else if (e.to - target).abs() > 0.01 {
+            *e = Ease {
+                from: e.value(now),
+                to: target,
+                at: now,
+            };
+        }
+        if !e.done(now) {
+            crate::glide::keep_moving();
+        }
+        e.value(now)
+    })
+}
+
+/// Where the part `key` is now (`None`: never drawn).
+fn eased_now(key: &str, now: std::time::Instant) -> Option<f32> {
+    EASES.with(|eases| eases.borrow().get(key).map(|e| e.value(now)))
+}
+
+/// Puts the part `key` at `at` now, from where it eases to its next target.
+fn ease_from(key: &str, at: f32, now: std::time::Instant) {
+    EASES.with(|eases| {
+        eases
+            .borrow_mut()
+            .insert(key.to_string(), Ease::still(at, now));
+    });
+}
+
+/// The height of a card's part `what` (`space-card-…` parts), as last drawn.
 #[cfg(test)]
-pub(super) fn hole_of(key: u64) -> Option<Hole> {
-    HOLES.with(|holes| holes.borrow().get(&key).copied())
+pub(super) fn part_height(space: &str, what: &str) -> Option<f32> {
+    EASES.with(|eases| eases.borrow().get(&part(space, what)).map(|e| e.to))
+}
+
+/// A card's place: where an account dragged onto it lands (the slot, `surface/selected`,
+/// as tall as its row with the line above it), and its "Drag accounts here." while it has
+/// none. One part of the card, one height: in an empty card the line turns into the slot
+/// (it fades as the slot shows and the place grows to the row's height) and back, and a
+/// card whose last account leaves turns into the line the same way.
+fn place(
+    t: &Theme,
+    space: &str,
+    i: usize,
+    height: f32,
+    slot: f32,
+    empty: f32,
+    open: bool,
+) -> AnyElement {
+    let key = crate::glide::key_of(space);
+    let at = open.then(|| {
+        let space = space.to_string();
+        gpui::canvas(
+            move |bounds, _, _| SLOT_AT.with(|s| *s.borrow_mut() = Some((space, bounds.origin))),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
+    });
+    div()
+        .relative()
+        .flex_none()
+        .overflow_hidden()
+        .h(px(height))
+        .debug_selector(move || format!("space-place-{i}"))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .bg(t.selected)
+                .opacity(slot)
+                .debug_selector(|| "space-drop-slot".into()),
+        )
+        .children(at)
+        // With the line above it, as the row it stands for has (`divided`).
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(LINE))
+                .bg(t.border),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(LINE))
+                .left_0()
+                .right_0()
+                .opacity(empty)
+                .child(crate::glide::measure(ACCOUNTS, key))
+                .child(empty_line(t)),
+        )
+        .into_any_element()
+}
+
+/// An account's row's height in a card, with the line above it.
+fn row_height(account: &str) -> f32 {
+    crate::glide::size_of(ACCOUNTS, crate::glide::key_of(account))
+        .map_or(ROW_H, |s| f32::from(s.height))
+        + LINE
+}
+
+/// Whether `at` is still by the card at `bounds`, within `by` above or below it: a card the
+/// pointer is taken off only by the card's own height changing (another card's place
+/// closing above it moves it up) stays where the account goes, so the cards don't take
+/// turns opening as the pointer rests between them.
+fn near(bounds: gpui::Bounds<gpui::Pixels>, at: gpui::Point<gpui::Pixels>, by: f32) -> bool {
+    at.x >= bounds.left()
+        && at.x < bounds.right()
+        && at.y >= bounds.top() - px(by)
+        && at.y < bounds.bottom() + px(by)
+}
+
+/// A part of a card `height` tall, on its way to `full`: clipped only while it is.
+fn part_of(height: f32, full: f32, content: impl IntoElement) -> AnyElement {
+    div()
+        .flex_none()
+        .when((height - full).abs() > 0.25, |d| {
+            d.h(px(height)).overflow_hidden()
+        })
+        .child(content)
+        .into_any_element()
 }
 
 /// The look of an account's row in a Space card: grip, picture, address and provider.
@@ -210,9 +329,30 @@ impl SettingsWindow {
             .into_any_element(),
         ];
         if spaces.len() >= 2 {
-            for (i, space) in spaces.iter().enumerate() {
-                out.push(self.space_card(t, i, space, cx));
-            }
+            let cards: Vec<AnyElement> = spaces
+                .iter()
+                .enumerate()
+                .map(|(i, space)| self.space_card(t, i, space, cx))
+                .collect();
+            // Let go between cards, by the one it was last over (`near`): it goes there.
+            out.push(
+                div()
+                    .id("space-cards")
+                    .flex()
+                    .flex_col()
+                    .gap(dp(PAGE_GAP))
+                    .children(cards)
+                    .on_drop(cx.listener(|this, dragged: &DraggedSpaceAccount, _, cx| {
+                        match this.space_drop.clone().filter(|(to, _)| !to.is_empty()) {
+                            Some((to, _)) => this.account_dropped(&dragged.id, &to, None, cx),
+                            None => {
+                                this.space_drop = None;
+                                cx.notify();
+                            }
+                        }
+                    }))
+                    .into_any_element(),
+            );
         }
         let new_space = button(t, ButtonKind::Secondary, &t!("spaces-new"), None)
             .id("space-new")
@@ -220,6 +360,44 @@ impl SettingsWindow {
             .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
         out.push(div().flex().child(new_space).into_any_element());
         out.push(meta(t!("settings-spaces-note"), t.text2).into_any_element());
+        // While an account's place closes in its card, the page keeps its height below
+        // everything: scrolled to its end, it would otherwise scroll back as it got shorter,
+        // moving every card under the pointer. It goes once the account has landed.
+        let now = cx.background_executor().now();
+        let spare = {
+            let n = self.owner.read(cx);
+            let closing = self
+                .space_drop
+                .as_ref()
+                .filter(|(to, account)| !to.is_empty() && n.settings.space_of(account) != to)
+                .map(|(_, account)| account.clone());
+            match closing {
+                Some(account) => {
+                    SPARE_FOR.with(|s| s.set(Some(crate::glide::key_of(&account))));
+                    row_height(&account)
+                }
+                None if SPARE_FOR
+                    .with(|s| s.get())
+                    .is_some_and(crate::glide::flying) =>
+                {
+                    EASES.with(|e| e.borrow().get(SPARE).map_or(0., |e| e.to))
+                }
+                None => {
+                    SPARE_FOR.with(|s| s.set(None));
+                    0.
+                }
+            }
+        };
+        let spare = eased(SPARE, spare, false, now);
+        if spare > 0.01 {
+            out.push(
+                div()
+                    .flex_none()
+                    .mt(dp(-PAGE_GAP))
+                    .h(px(spare))
+                    .into_any_element(),
+            );
+        }
         out
     }
 
@@ -359,6 +537,8 @@ impl SettingsWindow {
             .child(div().flex_1().min_w(dp(0.)).child(header_look()))
             .child(buttons(t, Some(edit), Some(delete)));
         let mut rows = vec![header.into_any_element()];
+        let now = cx.background_executor().now();
+        let sid = space.id.clone();
         // An account of another Space dragged over this card: the place it lands in, in
         // its place among this card's (accounts keep their own order), as tall as its row.
         let incoming = self
@@ -366,73 +546,86 @@ impl SettingsWindow {
             .as_ref()
             .filter(|(to, account)| *to == space.id && !accounts.iter().any(|a| &a.id == account))
             .map(|(_, account)| account.clone());
-        let row_h = |account: &str| {
-            crate::glide::size_of(ACCOUNTS, crate::glide::key_of(account))
-                .map_or(56., |s| f32::from(s.height))
-        };
-        let empty_h = crate::glide::size_of(ACCOUNTS, crate::glide::key_of(&space.id))
-            .map_or(46., |s| f32::from(s.height));
         let slot_at = incoming.as_ref().map(|account| {
             let n = self.owner.read(cx);
             let place = |id: &str| n.settings.accounts.iter().position(|a| a.id == id);
             let mine = place(account);
             accounts.iter().filter(|a| place(&a.id) < mine).count()
         });
-        // The slot this card had, the pointer gone off it: it closes.
-        let left = slot_at.is_none()
-            && LEFT_SLOT.with(|l| {
-                l.borrow()
-                    .as_ref()
-                    .is_some_and(|(card, at)| *card == space.id && at.elapsed() < SLOT_TIME)
-            });
-        let dragging = self.space_drop.as_ref().map(|(_, account)| account.clone());
-        let slot = |from: f32| {
-            let h = incoming.as_deref().map_or(56., row_h);
-            drop_slot(t, &space.id, from, h + LINE)
-        };
-        if accounts.is_empty() {
-            match slot_at {
-                // Its "Drag accounts here." gives way to the slot, which grows from it.
-                Some(_) => rows.push(slot(empty_h + LINE)),
-                None => rows.push(
-                    divided(
-                        t,
-                        true,
-                        div()
-                            .relative()
-                            .child(crate::glide::measure(ACCOUNTS, key))
-                            .child(empty_line(t)),
-                    )
-                    .into_any_element(),
-                ),
+        let empty_h =
+            crate::glide::size_of(ACCOUNTS, key).map_or(EMPTY_H, |s| f32::from(s.height)) + LINE;
+        // The account dragged, while it is over another Space's card: its place here closes.
+        let away = self
+            .space_drop
+            .as_ref()
+            .filter(|(to, _)| !to.is_empty() && *to != space.id)
+            .map(|(_, account)| account.clone());
+        let heights: Vec<(f32, f32)> = accounts
+            .iter()
+            .map(|a| {
+                let full = row_height(&a.id);
+                let gone = away.as_deref() == Some(a.id.as_str())
+                    && crate::glide::flying(crate::glide::key_of(&a.id));
+                let target = if gone { 0. } else { full };
+                (
+                    full,
+                    eased(&part(&sid, &format!("row/{}", a.id)), target, true, now),
+                )
+            })
+            .collect();
+        let staying = accounts
+            .iter()
+            .filter(|a| away.as_deref() != Some(a.id.as_str()))
+            .count();
+        // The card's place: the slot while an account is over it, its "Drag accounts here."
+        // while none is left in it, nothing else; one height either way.
+        let empty = staying == 0 && incoming.is_none();
+        let target = incoming.as_deref().map_or(0., row_height) + if empty { empty_h } else { 0. };
+        let place_h = eased(&part(&sid, "place"), target, false, now);
+        let slot = eased(
+            &part(&sid, "slot"),
+            f32::from(u8::from(incoming.is_some())),
+            false,
+            now,
+        );
+        let line = eased(&part(&sid, "empty"), f32::from(u8::from(empty)), false, now);
+        // Where it is: at the slot's place, at the end as the line, and where it was as it
+        // closes.
+        let place_at = PLACE_AT.with(|p| {
+            let mut p = p.borrow_mut();
+            match (slot_at, empty) {
+                (Some(k), _) => {
+                    p.insert(sid.clone(), k);
+                }
+                (None, true) => {
+                    p.insert(sid.clone(), accounts.len());
+                }
+                _ => {}
             }
-        }
+            p.get(&sid)
+                .copied()
+                .unwrap_or(accounts.len())
+                .min(accounts.len())
+        });
+        let mut place_row = (place_h > 0.01 || incoming.is_some())
+            .then(|| place(t, &sid, i, place_h, slot, line, incoming.is_some()));
         for (k, account) in accounts.iter().enumerate() {
-            if slot_at == Some(k) {
-                rows.push(slot(0.));
+            if k == place_at {
+                rows.extend(place_row.take());
             }
             let face = account_face(t.dark, account, photos.get(&account.id));
-            let elsewhere = dragging.as_deref() == Some(account.id.as_str())
-                && self
-                    .space_drop
-                    .as_ref()
-                    .is_some_and(|(to, _)| !to.is_empty() && *to != space.id);
-            rows.push(self.space_account_row(t, i, k, account, face, elsewhere));
+            let (full, h) = heights[k];
+            let row = self.space_account_row(t, i, k, &sid, account, face, cx);
+            rows.push(part_of(h, full, row));
         }
-        if slot_at == Some(accounts.len()) && !accounts.is_empty() {
-            rows.push(slot(0.));
-        }
-        if left {
-            let h = dragging.as_deref().map_or(56., row_h);
-            rows.push(closing(
-                ("space-drop-slot-close", key as usize),
-                h + LINE,
-                None,
-            ));
-        }
+        rows.extend(place_row.take());
         let violet = t.violet;
-        let moved_to = space.id.clone();
+        let target_here = self
+            .space_drop
+            .as_ref()
+            .is_some_and(|(to, _)| *to == space.id);
         let over = space.id.clone();
+        let moved_to = space.id.clone();
         // Each row draws the line above it, so a place opening or closing brings its line
         // and takes it away (`group_divided`).
         let card = group_divided(t, None, rows);
@@ -444,24 +637,25 @@ impl SettingsWindow {
             .m(dp(-ring))
             .rounded(dp(14. + ring))
             .border(dp(ring))
-            .border_color(gpui::transparent_black())
+            .border_color(if target_here {
+                violet
+            } else {
+                gpui::transparent_black()
+            })
             .child(card)
-            // An account dropped on it joins it: its border says where.
-            .drag_over::<DraggedSpaceAccount>(move |style, _, _, _| style.border_color(violet))
             .on_drag_move::<DraggedSpaceAccount>(cx.listener(
                 move |this, event: &gpui::DragMoveEvent<DraggedSpaceAccount>, _, cx| {
                     let account = event.drag(cx).id.clone();
-                    let here = event.bounds.contains(&event.event.position);
+                    let (bounds, at) = (event.bounds, event.event.position);
                     let target = (over.clone(), account);
-                    if here && this.space_drop.as_ref() != Some(&target) {
-                        this.space_drop = Some(target);
-                        cx.notify();
-                    } else if !here && this.space_drop.as_ref() == Some(&target) {
-                        // Off it: its slot closes from where it was.
-                        LEFT_SLOT.with(|l| {
-                            *l.borrow_mut() = Some((over.clone(), std::time::Instant::now()))
-                        });
-                        // Still dragged: over no card, its own hole opens back.
+                    let mine = this.space_drop.as_ref() == Some(&target);
+                    if bounds.contains(&at) {
+                        if !mine {
+                            this.space_drop = Some(target);
+                            cx.notify();
+                        }
+                    } else if mine && !near(bounds, at, row_height(&target.1)) {
+                        // Off it: over no card, its slot closes and its own place opens back.
                         this.space_drop = Some((String::new(), target.1));
                         cx.notify();
                     }
@@ -481,40 +675,85 @@ impl SettingsWindow {
             }))
             .on_drop(
                 cx.listener(move |this, dragged: &DraggedSpaceAccount, _, cx| {
-                    // Into the place opened for it, if this card opened one; else back.
-                    match SLOT_AT.with(|s| s.take()) {
-                        Some(at)
-                            if this
-                                .space_drop
-                                .as_ref()
-                                .is_some_and(|(to, _)| *to == moved_to) =>
-                        {
-                            crate::glide::land_at(at)
-                        }
-                        _ => {}
-                    }
-                    this.space_drop = None;
-                    LEFT_SLOT.with(|l| *l.borrow_mut() = None);
-                    let (account, space) = (dragged.id.clone(), moved_to.clone());
-                    this.owner
-                        .update(cx, |n, cx| n.set_account_space(&account, &space, cx));
-                    cx.notify();
+                    this.account_dropped(&dragged.id, &moved_to, None, cx)
                 }),
             )
             .into_any_element()
     }
 
-    /// An account in a Space's card (`account_face`). Dragged onto another Space's card,
-    /// it moves there: while it is dragged its card stands in for it and its place stays
-    /// open (`glide::held`), closing while it is over another card (`elsewhere`).
+    /// An account dropped on the card of the Space `card` (on its row `onto`, if on one).
+    /// Within its own card it takes that row's place (`move_account`: among every account,
+    /// so the other Spaces' keep theirs). On another card it joins that Space, its card
+    /// settling into the place opened for it; its row there starts at that place's height,
+    /// and what is left of its row in its old card goes to that card's place, so neither
+    /// card's height jumps.
+    fn account_dropped(
+        &mut self,
+        account: &str,
+        card: &str,
+        onto: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        let now = cx.background_executor().now();
+        let target = self.space_drop.take();
+        let n = self.owner.read(cx);
+        let from = n.settings.space_of(account).to_string();
+        if from == card {
+            crate::glide::landed();
+            let to = onto.and_then(|onto| n.settings.accounts.iter().position(|a| a.id == onto));
+            if let Some(to) = to {
+                let id = account.to_string();
+                self.owner.update(cx, |n, cx| n.move_account(&id, to, cx));
+            }
+            cx.notify();
+            return;
+        }
+        let index = n
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| n.settings.space_of(&a.id) == from)
+            .position(|a| a.id == account);
+        let slot = SLOT_AT.with(|s| s.borrow_mut().take());
+        if target.is_some_and(|(to, _)| to == card)
+            && let Some((_, at)) = slot.filter(|(space, _)| space == card)
+        {
+            crate::glide::land_at(at);
+        }
+        let row = part(&from, &format!("row/{account}"));
+        let left = eased_now(&row, now).unwrap_or(0.);
+        EASES.with(|e| e.borrow_mut().remove(&row));
+        let old = part(&from, "place");
+        ease_from(&old, eased_now(&old, now).unwrap_or(0.) + left, now);
+        if let Some(index) = index {
+            PLACE_AT.with(|p| p.borrow_mut().insert(from.clone(), index));
+        }
+        let new = part(card, "place");
+        let opened = eased_now(&new, now).unwrap_or(0.);
+        ease_from(&part(card, &format!("row/{account}")), opened, now);
+        for what in ["place", "slot", "empty"] {
+            ease_from(&part(card, what), 0., now);
+        }
+        let (account, space) = (account.to_string(), card.to_string());
+        self.owner
+            .update(cx, |n, cx| n.set_account_space(&account, &space, cx));
+        cx.notify();
+    }
+
+    /// An account in a Space's card (`account_face`). Dragged within its card, the others
+    /// slide aside to open its place (`glide::slot`, a list per card); dragged onto another
+    /// Space's card, it moves there. While it is dragged its card stands in for it, and
+    /// until that card has settled where it went.
+    #[allow(clippy::too_many_arguments)]
     fn space_account_row(
         &self,
         t: &Theme,
         i: usize,
         k: usize,
+        space: &str,
         account: &crate::settings::AccountRef,
         face: impl Fn() -> Div + Clone + 'static,
-        elsewhere: bool,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let look: crate::glide::Look = {
             let face = face.clone();
@@ -526,55 +765,26 @@ impl SettingsWindow {
             dark: t.dark,
         };
         let key = crate::glide::key_of(&account.id);
-        let held = crate::glide::held(ACCOUNTS, key);
-        let hole = HOLES.with(|holes| {
-            let mut holes = holes.borrow_mut();
-            if held {
-                let next = next_hole(holes.get(&key).copied(), elsewhere);
-                holes.insert(key, next);
-                Some(next)
-            } else {
-                holes.remove(&key);
-                None
-            }
-        });
-        let height =
-            crate::glide::size_of(ACCOUNTS, key).map_or(56., |s| f32::from(s.height)) + LINE;
+        let list = accounts_list(space);
         let row = div()
             .id(("space-account", i * 1000 + k))
             .debug_selector(move || format!("space-account-{i}-{k}"))
             .relative()
-            // Its own height while its place closes or opens around it (`measure` keeps it).
             .flex_none()
             .child(crate::glide::measure(ACCOUNTS, key))
             .child(face())
-            .when(held, |d| d.opacity(0.))
+            .when(crate::glide::flying(key), |d| d.opacity(0.));
+        let (card, onto) = (space.to_string(), account.id.clone());
+        crate::glide::slot::<DraggedSpaceAccount>(list, key, divided(t, true, row).flex_none())
             .on_drag(dragged, move |dragged, grab, window, cx| {
-                crate::glide::start_in(ACCOUNTS, key, false, dragged, grab, window, cx)
-            });
-        // Its line above it, closing and opening with it.
-        let row = divided(t, true, row).flex_none();
-        match hole {
-            Some(Hole::Closing) => closing(
-                ("space-account-close", key as usize),
-                height,
-                Some(row.into_any_element()),
-            ),
-            Some(Hole::Opening) => {
-                use gpui::{Animation, AnimationExt as _};
-                div()
-                    .flex_none()
-                    .overflow_hidden()
-                    .child(row)
-                    .with_animation(
-                        ("space-account-open", key as usize),
-                        Animation::new(SLOT_TIME).with_easing(super::super::sidebar::panel_ease),
-                        move |d, delta| d.h(px(height * delta)),
-                    )
-                    .into_any_element()
-            }
-            _ => row.into_any_element(),
-        }
+                crate::glide::start_in(list, key, true, dragged, grab, window, cx)
+            })
+            .on_drop(
+                cx.listener(move |this, dragged: &DraggedSpaceAccount, _, cx| {
+                    this.account_dropped(&dragged.id, &card, Some(&onto), cx)
+                }),
+            )
+            .into_any_element()
     }
 
     /// Opens New Space (`None`) or Edit Space in this window, the name field focused.
@@ -841,23 +1051,4 @@ fn grip(t: &Theme) -> Stateful<Div> {
         .role(gpui::Role::Image)
         .aria_label(t!("spaces-reorder"))
         .child(icon("grip", 16., t.faint))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_accounts_place_closes_over_another_card_and_opens_back_off_it() {
-        // Picked up: its place stays open.
-        assert_eq!(next_hole(None, false), Hole::Open);
-        assert_eq!(next_hole(Some(Hole::Open), false), Hole::Open);
-        // Over another Space's card: it closes, and stays closing.
-        assert_eq!(next_hole(Some(Hole::Open), true), Hole::Closing);
-        assert_eq!(next_hole(Some(Hole::Closing), true), Hole::Closing);
-        // Off it: it opens back, and stays opening (open at the end).
-        assert_eq!(next_hole(Some(Hole::Closing), false), Hole::Opening);
-        assert_eq!(next_hole(Some(Hole::Opening), false), Hole::Opening);
-        assert_eq!(next_hole(Some(Hole::Opening), true), Hole::Closing);
-    }
 }
