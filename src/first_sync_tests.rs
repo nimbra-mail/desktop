@@ -83,12 +83,19 @@ fn the_first_load_waits_out_a_limit_and_says_why_after_a_while() {
         // Not said at once: a short wait needs no words.
         assert_eq!(nimbra.busy_note(), None);
         let now = std::time::Instant::now();
-        nimbra.busy_since = Some((now - Duration::from_secs(16), now));
-        assert_eq!(nimbra.busy_note(), Some(t!("app-loading-rate-limited")));
+        // None on a clock started less than 16 s ago (a machine just booted): the note
+        // cannot be waited for then, and is not checked.
+        let then = now.checked_sub(Duration::from_secs(16));
+        if let Some(then) = then {
+            nimbra.busy_since = Some((then, now));
+            assert_eq!(nimbra.busy_note(), Some(t!("app-loading-rate-limited")));
+        }
 
         // A server too slow to answer is said as that.
         assert!(nimbra.wait_out_busy(&anyhow::Error::new(crate::checking::TooSlow), cx));
-        assert_eq!(nimbra.busy_note(), Some(t!("app-loading-slow")));
+        if then.is_some() {
+            assert_eq!(nimbra.busy_note(), Some(t!("app-loading-slow")));
+        }
 
         // Once loaded, there is nothing to wait out.
         nimbra.loaded();
