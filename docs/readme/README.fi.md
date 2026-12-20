@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 tai uudempi" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT-lisenssi" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0-lisenssi" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -221,4 +221,4 @@ Virheenkorjaukset ovat tervetulleita; isompia muutoksia varten aloita ensin kesk
 
 ## Lisenssi
 
-[MIT](../../LICENSE)
+Nimbra on vapaa ohjelmisto, jonka lisenssi on GNU General Public License v3.0 tai uudempi ([LICENSE](../../LICENSE)), ja sovelluskaupoille on lisälupa ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kuka tahansa saa jakaa Nimbraa tai sen haaraa App Storen, Google Playn tai Microsoft Storen kautta, kunhan lähdekoodi pysyy saatavilla samalla lisenssillä. Ennen tätä muutosta julkaistut versiot olivat MIT-lisenssillä ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).

@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 ou posterior" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Licença MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Licença GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -221,4 +221,4 @@ As correções de erros são bem-vindas; para algo maior, abra primeiro uma disc
 
 ## Licença
 
-[MIT](../../LICENSE)
+O Nimbra é software livre, licenciado sob a GNU General Public License v3.0 ou posterior ([LICENSE](../../LICENSE)), com uma permissão adicional para lojas de aplicações ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): qualquer pessoa pode distribuir o Nimbra ou um fork através da App Store, do Google Play ou da Microsoft Store, desde que o código-fonte continue disponível sob a mesma licença. As versões lançadas antes desta alteração eram MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).

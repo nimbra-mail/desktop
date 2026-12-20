@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux：Ubuntu 24.04 或以上版本" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT 授權" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0 授權" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -221,4 +221,4 @@ Nimbra 在 Mac 和 Windows 上會自動更新，在 Linux 上則隨系統更新�
 
 ## 授權
 
-[MIT](../../LICENSE)
+Nimbra 是自由軟體，採用 GNU General Public License v3.0 或更新版本（[LICENSE](../../LICENSE)）授權，並附有適用於應用程式商店的額外許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）：只要原始碼繼續以相同的授權條款提供，任何人都可以透過 App Store、Google Play 或 Microsoft Store 發佈 Nimbra 或其分支。此次變更之前發佈的版本採用 MIT 授權條款（[LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)）。

@@ -31,7 +31,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux：Ubuntu 24.04以降" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MITライセンス" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0ライセンス" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -220,4 +220,4 @@ NimbraはMacとWindowsでは自動でアップデートされ、Linuxではシ�
 
 ## ライセンス
 
-[MIT](../../LICENSE)
+NimbraはGNU General Public License v3.0以降（[LICENSE](../../LICENSE)）のフリーソフトウェアで、アプリストア向けの追加の許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）が付いています。ソースコードが同じライセンスで公開され続ける限り、誰でもNimbraやそのフォークをApp Store、Google Play、Microsoft Storeで配布できます。この変更より前にリリースされたバージョンはMITライセンスでした（[LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)）。

@@ -289,7 +289,9 @@ mailbox or your Keychain while it tests.
 Commits and pull requests are yours, not the agent's. Leave out the trailers and links agents add: no
 `Co-Authored-By:` for the agent, no session links, no "Generated with" line. The author of each commit is you.
 
-## License
+## Licensing of contributions
 
-Nimbra is [MIT licensed](LICENSE). By sending a pull request you agree that your contribution is licensed under the
-same terms, with no further conditions.
+By submitting a contribution, you agree that it is licensed under the same terms as the project: the GNU General
+Public License v3.0 or later ([LICENSE](LICENSE)), with the app store permission in
+[APP_STORE_EXCEPTION.md](APP_STORE_EXCEPTION.md). You keep your copyright. There is no contributor license agreement
+to sign.

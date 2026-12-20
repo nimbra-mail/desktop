@@ -4,7 +4,7 @@
 <component type="desktop-application">
   <id>com.riangle.nimbra</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Nimbra</name>
   <summary>A calm, fast email client</summary>
   <developer id="me.nimbra">

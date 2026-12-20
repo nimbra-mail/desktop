@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 vagy újabb" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT-licenc" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0-licenc" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -221,4 +221,4 @@ A hibajavításokat szívesen fogadjuk; bármi nagyobb előtt először indítso
 
 ## Licenc
 
-[MIT](../../LICENSE)
+A Nimbra szabad szoftver a GNU General Public License v3.0 vagy újabb licenc alatt ([LICENSE](../../LICENSE)), az alkalmazásboltokra vonatkozó további engedéllyel ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): bárki terjesztheti a Nimbrát vagy annak egy forkját az App Store-on, a Google Playen vagy a Microsoft Store-on keresztül, amíg a forráskódja ugyanazon licenc alatt elérhető marad. Az e változás előtt kiadott verziók MIT-licencesek voltak ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).

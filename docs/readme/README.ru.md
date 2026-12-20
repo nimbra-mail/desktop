@@ -31,7 +31,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 или новее" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Лицензия MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Лицензия GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -220,4 +220,4 @@ Nimbra обновляется сама на Mac и Windows, а на Linux вме
 
 ## Лицензия
 
-[MIT](../../LICENSE)
+Nimbra является свободным ПО под лицензией GNU General Public License v3.0 или более поздней ([LICENSE](../../LICENSE)), с дополнительным разрешением для магазинов приложений ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): любой может распространять Nimbra или её форк через App Store, Google Play или Microsoft Store, если её исходный код остаётся доступным под той же лицензией. Версии, выпущенные до этого изменения, распространялись под лицензией MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).

@@ -12,6 +12,7 @@
 - **The Dock badge leaves out muted accounts and Spaces.** An account muted in Settings › Notifications, or in a muted Space, no longer adds to the number on Nimbra's icon. Its unread still shows inside the app, and turning notifications off for the whole app keeps the badge as it was.
 - **Esc puts back what you're dragging.** Press Esc while dragging an account, a mailbox or a card to let go of it, and it glides back to where it was.
 - **Empty screens read as one block.** The big title on an empty mailbox, beside the list before you open a conversation, and on the sign-in and status screens now sits closer to the line under it.
+- **Nimbra is now GPL-3.0.** The source stays open, and so must any copy someone builds on it. You can still use Nimbra, change it and share it freely; versions before this one stay MIT.
 
 ### Fixed
 - **Your account looks the same everywhere.** An account without a picture showed the first letter of its address in the sidebar, Settings and the account menus, a grey letter instead of your picture beside a conversation's subject, and your own messages a colour of their own. It now shows your picture wherever you have one, else the initials of the name you send with (Settings › Composing), else its nickname's, else the address's first letter, always in the same colour.
