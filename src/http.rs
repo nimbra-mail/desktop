@@ -151,6 +151,10 @@ mod tests {
         let port = listener.local_addr().expect("its port").port();
         let server = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().expect("a connection");
+            // A request that never comes fails the test rather than hang it.
+            socket
+                .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+                .expect("a read timeout");
             let mut sent = [0u8; 4];
             socket.read_exact(&mut sent).expect("a request");
             let _ = socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok");
