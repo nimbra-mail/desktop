@@ -5,6 +5,9 @@
 ### Changed
 - Two tests can no longer hang or fail on their own: the loopback HTTPS test gives up after 10 seconds if no request comes, and the loading-screen test no longer trips on a computer that has just started. Thanks, [pincetgore](https://github.com/pincetgore).
 
+### Fixed
+- **The Linux update card fits its Update button too.** When Linux offers a newer version with an Update button instead of Restart, the card is now sized for whichever of the two it shows, so a longer Update label never cuts its text short. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ## [0.1.79] - 2026-12-20
 
 ### New
