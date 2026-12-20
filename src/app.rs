@@ -676,7 +676,21 @@ struct Source {
     thread: Option<String>,
 }
 
+/// Which message a `Source` is, whatever mail it is (sample mail has no Message-ID): its
+/// conversation, its provider's id, its Message-ID and its date.
+pub(super) type MessageKey = (Option<String>, String, String, i64);
+
 impl Source {
+    /// Which message it is.
+    fn key(&self) -> MessageKey {
+        (
+            self.thread.clone(),
+            self.header.key.clone(),
+            self.header.message_id.clone(),
+            self.header.date_ms,
+        )
+    }
+
     /// The latest message of a thread.
     fn latest(mail: &Mail) -> Self {
         Source {
@@ -1018,6 +1032,9 @@ pub struct Nimbra {
     /// until Drafts is listed again, by row id: Edit draft on such a row brings its
     /// composer back, as Gmail does not know the row's id.
     closed_drafts: Vec<(String, Composer)>,
+    /// The message the last one opened here took the place of, while Undo can bring it
+    /// back (`replace_compose`).
+    replaced: Option<composer::Replaced>,
     /// Rows of discarded drafts, hidden through every listing (`install`) until a listing
     /// after their delete (`true` once it went through) no longer has them.
     hidden_drafts: HashMap<ThreadKey, bool>,
@@ -2392,6 +2409,7 @@ impl Nimbra {
             drafts_fetching: Default::default(),
             draft_wanted: None,
             closed_drafts: Vec::new(),
+            replaced: None,
             hidden_drafts: HashMap::new(),
             discarding: HashSet::new(),
             saved_drafts: HashMap::new(),

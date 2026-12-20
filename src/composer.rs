@@ -101,6 +101,9 @@ pub(super) struct Composer {
     pub(super) subject: Entity<TextInput>,
     pub(super) lines: Vec<Entity<TextInput>>,
     pub(super) reply: Option<mail::ReplyTo>,
+    /// The message a reply answers (`Source::key`): Reply on it again leaves the reply as
+    /// it is. None for a forward.
+    pub(super) answering: Option<MessageKey>,
     /// The conversation a reply or forward answers, by account then thread id: marked done
     /// once it is sent when Settings › Composing says so.
     pub(super) answers: Option<(String, String)>,
@@ -410,6 +413,15 @@ const SAVED_DRAFTS_KEPT: usize = 256;
 
 /// How long a draft asked for just after a save waits before it is asked for again.
 const ONCE_MORE_AFTER: Duration = Duration::from_millis(1500);
+
+/// A message put away for another one opened in its window (`replace_compose`).
+pub(super) struct Replaced {
+    serial: u64,
+    /// Its window: `None` for the main window.
+    desk: Option<gpui::AnyWindowHandle>,
+    /// Its composer, once closing let it go (saved, and not kept for Edit draft).
+    kept: Option<Composer>,
+}
 
 /// A composer that is off screen but still has work to finish.
 #[derive(Clone, Copy, PartialEq)]
@@ -816,7 +828,9 @@ impl Nimbra {
         self.open_compose_from(kind, source, cx);
     }
 
-    /// Opens the composer to reply to, reply to all on, or forward one message.
+    /// Opens the composer to reply to, reply to all on, or forward one message. A message
+    /// already being written in this window is put away first, as Close does, with Undo to
+    /// bring it back (`replace_compose`).
     pub(super) fn open_compose_from(
         &mut self,
         kind: ComposeKind,
@@ -824,9 +838,28 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         self.menu = None;
-        // Not under a sheet or dialog (⌘N, the Dock): it would open beneath it.
-        if self.compose.is_some() || self.palette || self.modal_open() {
+        // Not under a sheet or dialog (⌘N, the Dock): it would open beneath it. Nor while
+        // "Save this draft?" waits for an answer.
+        if self.palette || self.modal_open() || self.compose_ask {
             return;
+        }
+        // A composer's own window holds its message alone: a new one is written in the main
+        // window (⌘N or the Dock while that window has the keyboard).
+        if self.compose_detached && self.desk_at.is_some() {
+            self.on_desk(None, cx, |this, cx| {
+                this.open_compose_from(kind, source, cx)
+            });
+            return;
+        }
+        if let Some(open) = &self.compose {
+            // The message the open reply already answers: it stays as it is.
+            let answering = |source: &Source| open.answering.as_ref() == Some(&source.key());
+            if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll)
+                && source.as_ref().is_some_and(answering)
+            {
+                return;
+            }
+            self.replace_compose(cx);
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
         let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
@@ -867,6 +900,7 @@ impl Nimbra {
             subject,
             lines: vec![line],
             reply: None,
+            answering: None,
             answers: None,
             reply_home: None,
             full: false,
@@ -920,6 +954,8 @@ impl Nimbra {
         if kind != ComposeKind::New
             && let Some(source) = source
         {
+            composer.answering =
+                matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll).then(|| source.key());
             composer.answers = source.thread.clone().map(|thread| {
                 let account = source
                     .account
@@ -1705,7 +1741,8 @@ impl Nimbra {
         };
         Some(
             holder
-                .key_context("Composer")
+                // Its own keys, and none of the answers' (`shortcuts::ANSWERING`).
+                .key_context("Composer ComposeCard")
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
@@ -3190,6 +3227,8 @@ impl Nimbra {
                         self.closed_drafts.push((id.clone(), composer));
                         let excess = self.closed_drafts.len().saturating_sub(8);
                         self.closed_drafts.drain(..excess);
+                    } else {
+                        self.keep_replaced(composer);
                     }
                 }
                 refresh = true;
@@ -3482,13 +3521,100 @@ impl Nimbra {
             let serial = composer.serial;
             self.parked.push((Parked::Closing, composer));
             self.show_in_drafts(serial, cx);
-            self.parked.retain(|(_, c)| c.serial != serial);
+            if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
+                let (_, composer) = self.parked.remove(pos);
+                self.keep_replaced(composer);
+            }
             if self.mailbox.base() == View::Drafts {
                 self.load_selected(cx);
                 self.refresh(cx);
             }
         }
         cx.notify();
+    }
+
+    /// Puts the message being written here away for another one about to open in its place,
+    /// as Close does: saved to Drafts, an empty one dropped. One with something in it comes
+    /// back with Undo while the pill shows (`undo_replaced`).
+    fn replace_compose(&mut self, cx: &mut Context<Self>) {
+        let Some(composer) = &self.compose else {
+            return;
+        };
+        let serial = composer.serial;
+        let worth = composer.has_content(cx) || composer.draft_id.is_some();
+        // Known before it closes, so a composer that closing lets go is kept (`keep_replaced`).
+        self.replaced = worth.then_some(Replaced {
+            serial,
+            desk: self.desk_at,
+            kept: None,
+        });
+        self.close_compose(cx);
+        let Some(replaced) = self.replaced.take() else {
+            return;
+        };
+        self.offer_undo(t!("compose-draft-saved"), cx);
+        // The message opening in its place takes ⌘Z for its own text.
+        if let Some(pill) = &self.undo_window {
+            pill.update(cx, |pill, cx| {
+                pill.keyless = true;
+                cx.notify();
+            });
+        }
+        self.replaced = Some(replaced);
+        // As long as the pill shows.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(UNDO_DELAY).await;
+            this.update(cx, |this, _| {
+                if this.replaced.as_ref().is_some_and(|r| r.serial == serial) {
+                    this.replaced = None;
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// A closed composer that is let go: kept instead while Undo can bring it back
+    /// (`replace_compose`).
+    fn keep_replaced(&mut self, composer: Composer) {
+        if let Some(replaced) = &mut self.replaced
+            && replaced.serial == composer.serial
+        {
+            replaced.kept = Some(composer);
+        }
+    }
+
+    /// Undo after `replace_compose`: the message that took its place is put away in turn,
+    /// as Close does, and the one it replaced is back in its window, as it was.
+    pub(super) fn undo_replaced(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(replaced) = self.replaced.take() else {
+            return false;
+        };
+        // Its window has closed since: it stays in Drafts.
+        if replaced
+            .desk
+            .is_some_and(|window| !cx.windows().contains(&window))
+        {
+            return false;
+        }
+        let Replaced { serial, desk, kept } = replaced;
+        self.on_desk(desk, cx, move |this, cx| {
+            if this.compose.is_some() {
+                this.close_compose(cx);
+            }
+            if let Some(composer) = kept {
+                this.parked.push((Parked::Closing, composer));
+            } else if let Some(pos) = this
+                .closed_drafts
+                .iter()
+                .position(|(_, c)| c.serial == serial)
+            {
+                let (_, composer) = this.closed_drafts.remove(pos);
+                this.parked.push((Parked::Closing, composer));
+            }
+            this.unpark(serial, cx);
+        });
+        true
     }
 
     /// Saves the closed composers that waited for their account's connection: closed with

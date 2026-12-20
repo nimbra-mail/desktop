@@ -178,7 +178,8 @@ impl Nimbra {
                 .is_some_and(|m| !m.header.key.is_empty());
         MenuState {
             open,
-            answer: open && !self.palette && self.compose.is_none(),
+            // With a message being written too: the answer takes its place.
+            answer: open && !self.palette,
             done: targets && self.done_change().is_some(),
             targets,
             spam: targets && self.spam_change() == Some(mail::Change::Spam),

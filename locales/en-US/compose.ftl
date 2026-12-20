@@ -97,6 +97,8 @@ compose-save-draft = Save draft
 
 # Notices and errors
 compose-draft-discarded = Draft discarded
+# A message being written was put away, saved to Drafts, for another one that opened in its place.
+compose-draft-saved = Draft saved
 compose-desk-busy = Finish the message in that window first, then put this one back.
 compose-not-connected = That account is not connected yet. Try again in a moment.
 compose-sample-mode-drafts = Sample mode: drafts are not saved.

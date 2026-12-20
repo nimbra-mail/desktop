@@ -42,6 +42,13 @@ pub const OS: OperatingSystem = if cfg!(target_os = "macos") {
 
 /// The mail view, while no text field has the keyboard.
 pub const MAIL: &str = "Mail && !TextInput";
+/// A window with a message being written in it, the keyboard outside the message and any
+/// text field (in an email, say): Reply, Reply all and Forward still answer there, taking
+/// the message's place or switching it (`Nimbra::open_compose_from`). The window's other
+/// single-letter keys stay off while a message is written.
+pub const ANSWERING: &str = "Composer && !ComposeCard && !TextInput";
+/// The actions whose single-letter keys also work in `ANSWERING`.
+const ANSWERS: [&str; 3] = ["reply", "reply-all", "forward-message"];
 /// The composer, and the message editor in it (a web view, whose page runs the formatting
 /// keys itself: `editor_keys`).
 pub const COMPOSER: &str = "Composer";
@@ -536,6 +543,9 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
         for key in keys_in(overrides, shortcut) {
             let context = context_for(shortcut, &key);
             let made = binding(&key, (shortcut.action)(), context);
+            if context == Some(MAIL) && ANSWERS.contains(&shortcut.id) {
+                app.extend(binding(&key, (shortcut.action)(), Some(ANSWERING)));
+            }
             if context == Some(EDITOR) {
                 editor.extend(made);
                 continue;
@@ -1403,6 +1413,18 @@ mod tests {
                 spelled(key),
                 Some(EDITOR.to_string()),
                 "zed::NoAction".to_string(),
+            ));
+        }
+        // Reply, Reply all and Forward also answer while a message is written (`ANSWERING`).
+        for (key, action) in [
+            ("r", Reply.name()),
+            ("a", ReplyAll.name()),
+            ("f", ForwardMessage.name()),
+        ] {
+            expected.push((
+                spelled(key),
+                Some(ANSWERING.to_string()),
+                action.to_string(),
             ));
         }
         // Bound once each (`unique`): off a Mac ⌘ is Ctrl, so a ⌘ key and its ⌃ twin are one.

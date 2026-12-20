@@ -1303,6 +1303,9 @@ pub(super) struct UndoToast {
     /// A bulk action's (`queue.rs`): it shows how far the action is, with Cancel while it
     /// runs, in place of `label`.
     pub(super) job: Option<u64>,
+    /// ⌘Z would not reach it (a composer that has the keyboard takes it for its text): no
+    /// key beside Undo.
+    pub(super) keyless: bool,
     /// That action as it was last told (`queue::Toast`). Kept here, not read from the owner
     /// as it is drawn: a window of its own draws as it opens, while the owner is still
     /// being changed.
@@ -1410,11 +1413,12 @@ impl Render for UndoToast {
                             .when(shows_undo, |d| {
                                 d.child({
                                     let can_undo = self.can_undo;
+                                    let key = t!("actions-menu-undo-key");
                                     button(
                                         &t,
                                         ButtonKind::Ghost,
                                         &t!("actions-menu-undo"),
-                                        Some(&t!("actions-menu-undo-key")),
+                                        (!self.keyless).then_some(key.as_ref()),
                                     )
                                     .id("undo")
                                     .press_soft()
@@ -4135,8 +4139,10 @@ impl Nimbra {
         can_undo: bool,
         cx: &mut Context<Self>,
     ) {
-        // A new pill is for what it says: a message deleted before it is not undone.
+        // A new pill is for what it says: a message deleted before it is not undone, nor one
+        // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.replaced = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
@@ -4264,6 +4270,7 @@ impl Nimbra {
                         sent: None,
                         send_now: false,
                         job,
+                        keyless: false,
                         queue: toast,
                     }
                 })

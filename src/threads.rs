@@ -1881,6 +1881,7 @@ impl Nimbra {
         let typing = self.compose.is_some() && self.compose_host.is_none();
         !typing
             && (self.held_back().is_some()
+                || self.replaced.is_some()
                 || self.assistant_send_held()
                 || self.undo_unscheduled.is_some()
                 || self.undo_in_place.is_some()
@@ -1900,6 +1901,10 @@ impl Nimbra {
             return;
         }
         self.close_undo(cx);
+        // A message put away for another one that opened in its place.
+        if self.undo_replaced(cx) {
+            return;
+        }
         // A message being sent or a discarded draft comes back first.
         if let Some(serial) = self.held_back() {
             if let Some(at) = self.sends.iter().position(|j| j.composer == Some(serial)) {
