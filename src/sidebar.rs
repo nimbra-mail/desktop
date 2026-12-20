@@ -2298,16 +2298,21 @@ impl Nimbra {
         // Settings › Privacy & Security, on the account's page when it is one account's. Not
         // beside the card of a new account's first download.
         // Once done it says so a moment, then folds away.
-        let downloading = match (self.downloading(), self.downloaded) {
-            (Some((fraction, only)), _) => Some((fraction.map(|f| self.bar(None, f)), only, false)),
+        let downloading = match self.downloading() {
+            Some(d) => Some((
+                d.fraction.map(|f| self.bar(None, f)),
+                d.only,
+                false,
+                d.conversations,
+            )),
             // Done since the last tick too, so the note never blinks out before it says so.
-            (None, _) if self.downloaded.is_some() || self.fills_just_done() => {
-                Some((Some((1., 1.)), None, true))
+            None if self.downloaded.is_some() || self.fills_just_done() => {
+                Some((Some((1., 1.)), None, true, 0))
             }
-            (None, _) => None,
+            None => None,
         }
         .filter(|_| self.first_sync.is_none())
-        .map(|(bar, only, done)| {
+        .map(|(bar, only, done, conversations)| {
             let hover = t.hover;
             let note = div()
                 .id("downloading-mail")
@@ -2332,27 +2337,35 @@ impl Nimbra {
                         .items_center()
                         .justify_between()
                         .gap(dp(8.))
-                        .child(one_line(meta(
+                        .child(div().flex_1().min_w(dp(0.)).child(one_line(meta(
                             if done {
                                 t!("sidebar-downloaded")
                             } else {
                                 t!("sidebar-downloading")
                             },
                             t.text2,
-                        )))
+                        ))))
                         .child(if done {
                             icon("circle-check", 13., t.violet).into_any_element()
                         } else {
+                            // How far, once there is a total; before, while the
+                            // conversations are still being listed (which can take long
+                            // under a rate limit), how many are kept so far, so it moves.
+                            let said = match bar {
+                                Some((_, to)) => Some(t!(
+                                    "sidebar-downloading-percent",
+                                    percent = (to * 100.) as u32
+                                )),
+                                None if conversations > 0 => Some(t!(
+                                    "sidebar-downloading-count",
+                                    n = conversations,
+                                    count = crate::i18n::number(conversations)
+                                )),
+                                None => None,
+                            };
                             div()
-                                .children(bar.map(|(_, to)| {
-                                    meta(
-                                        t!(
-                                            "sidebar-downloading-percent",
-                                            percent = (to * 100.) as u32
-                                        ),
-                                        t.text3,
-                                    )
-                                }))
+                                .flex_none()
+                                .children(said.map(|said| one_line(meta(said, t.text3))))
                                 .into_any_element()
                         }),
                 )

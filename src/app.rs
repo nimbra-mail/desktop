@@ -946,6 +946,8 @@ pub struct Nimbra {
     fills_drawn: Vec<(String, nimbra_core::mailstore::Progress)>,
     /// What the redraw tick watches of each fill, to say in the log what holds it up.
     fill_watch: HashMap<String, kept::FillWatch>,
+    /// A pretend fill's progress, shown as a real one's (`NIMBRA_SCREEN=downloading`).
+    sample_fill: Option<nimbra_core::mailstore::Progress>,
     /// Page loads in a row that failed (`page_failed`), tried again quietly at first.
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
@@ -2076,6 +2078,7 @@ impl Nimbra {
             downloaded: None,
             fills_drawn: Vec::new(),
             fill_watch: HashMap::new(),
+            sample_fill: None,
             page_failures: 0,
             check_failures: 0,
             away_waiting: HashSet::new(),
@@ -2815,6 +2818,11 @@ impl Nimbra {
         // with nothing fetched (screenshots).
         if screen == "update-download" {
             this.pretend_update_download(cx);
+        }
+        // NIMBRA_SCREEN=downloading: the sidebar's download of older mail, from listing
+        // the conversations to their messages.
+        if screen == "downloading" {
+            this.pretend_fill(cx);
         }
         // NIMBRA_SCREEN=about opens the About panel (screenshots).
         if screen == "about" {

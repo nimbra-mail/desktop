@@ -88,5 +88,11 @@ sidebar-accounts =
 sidebar-downloading = メールをダウンロード中
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+       *[other] { $count }件の会話
+    }
 sidebar-downloading-tip = サーバーなしでも開いたり検索したりできるよう、メールをこのコンピュータに保存しています
 sidebar-downloaded = メールのダウンロード完了

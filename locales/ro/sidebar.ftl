@@ -90,5 +90,13 @@ sidebar-accounts =
 sidebar-downloading = Se descarcă e-mailurile
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } conversație
+        [few] { $count } conversații
+       *[other] { $count } de conversații
+    }
 sidebar-downloading-tip = E-mailurile se salvează pe acest computer, ca să poată fi deschise și căutate fără server
 sidebar-downloaded = E-mailuri descărcate

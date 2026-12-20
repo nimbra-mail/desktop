@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+- **The download note moves from the start.** While Nimbra is still finding your conversations, before it knows how many there are, the "Downloading mail" note above Settings now counts them as they come in instead of showing an empty bar.
+
 ## [0.1.77] - 2026-12-20
 
 ### New

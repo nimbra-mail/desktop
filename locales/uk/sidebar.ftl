@@ -91,5 +91,14 @@ sidebar-accounts =
 sidebar-downloading = Завантаження пошти
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } розмова
+        [few] { $count } розмови
+        [many] { $count } розмов
+       *[other] { $count } розмови
+    }
 sidebar-downloading-tip = Пошта зберігається на цьому комп’ютері, щоб її можна було відкривати й шукати без сервера
 sidebar-downloaded = Пошту завантажено

@@ -91,5 +91,14 @@ sidebar-accounts =
 sidebar-downloading = Stahování pošty
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } konverzace
+        [few] { $count } konverzace
+        [many] { $count } konverzace
+       *[other] { $count } konverzací
+    }
 sidebar-downloading-tip = Pošta se ukládá do tohoto počítače, aby šla otevřít a prohledat bez serveru
 sidebar-downloaded = Pošta stažena

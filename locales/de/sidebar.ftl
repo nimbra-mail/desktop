@@ -93,5 +93,12 @@ sidebar-accounts =
 sidebar-downloading = E-Mails werden geladen
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } Konversation
+       *[other] { $count } Konversationen
+    }
 sidebar-downloading-tip = E-Mails werden auf diesem Computer gespeichert, damit sie sich ohne Server öffnen und durchsuchen lassen
 sidebar-downloaded = E-Mails geladen
