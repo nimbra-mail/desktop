@@ -3593,3 +3593,158 @@ fn r_outside_the_reply_being_written_answers_but_typed_in_it_is_text() {
     wait(cx, Duration::from_secs(1));
     assert_eq!(draft_subjects(&fake), ["Re: Subject t1"]);
 }
+
+/// t1 open, from its sender to me and Ana, with Bo on Cc: Reply answers the sender, Reply
+/// all Ana and Bo too.
+fn t1_to_several(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        let person = |address: &str| mail::Person {
+            name: String::new(),
+            address: address.to_string(),
+        };
+        let header = &mut n.mails[n.selected].header;
+        header.from = person("t1@example.com");
+        header.to = vec![person("me@example.com"), person("ana@example.com")];
+        header.cc = vec![person("bo@example.com")];
+        cx.notify();
+    });
+}
+
+/// The open composer's pills: To, Cc, Bcc.
+fn pills(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> [Vec<String>; 3] {
+    nimbra.read_with(cx, |n, _| {
+        n.compose.as_ref().expect("a composer").chips.clone()
+    })
+}
+
+#[test]
+fn reply_all_in_the_composer_adds_everyone_and_reply_takes_out_only_those() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Sounds good");
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [vec!["t1@example.com".to_string()], vec![], vec![]]
+    );
+
+    // Its switch: Reply all.
+    nimbra.update(cx, |n, cx| n.switch_reply(true, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [
+            vec!["t1@example.com".to_string(), "ana@example.com".to_string()],
+            vec!["bo@example.com".to_string()],
+            vec![]
+        ]
+    );
+    assert!(nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.show_cc)));
+    // Someone added by hand meanwhile stays when it goes back to Reply.
+    nimbra.update(cx, |n, cx| {
+        if let Some(c) = &mut n.compose {
+            c.chips[1].push("cy@example.com".into());
+        }
+        n.switch_reply(false, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [
+            vec!["t1@example.com".to_string()],
+            vec!["cy@example.com".to_string()],
+            vec![]
+        ]
+    );
+    assert!(
+        writing(&nimbra, cx).is_some_and(|w| w.2.starts_with("Sounds good")),
+        "what was written stays"
+    );
+}
+
+#[test]
+fn a_and_r_on_the_message_being_answered_switch_its_reply_in_place() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::ReplyAll, cx));
+    cx.run_until_parked();
+    let serial = nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.serial));
+    assert_eq!(pills(&nimbra, cx)[1], ["bo@example.com"]);
+    // Ana taken out (her pill's ×) and typed into To again: hers now, so Reply leaves her.
+    nimbra.update(cx, |n, cx| {
+        if let Some(c) = &mut n.compose {
+            c.chips[0].retain(|a| a != "ana@example.com");
+        }
+        n.composer_changed(cx);
+    });
+    cx.simulate_input("Ana is in");
+    nimbra.update(cx, |n, cx| {
+        if let Some(c) = &mut n.compose {
+            c.chips[0].push("ana@example.com".into());
+        }
+        n.composer_changed(cx);
+        // R on the message: the same draft, as a reply.
+        n.open_compose(ComposeKind::Reply, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.serial)),
+        serial,
+        "the same draft"
+    );
+    assert_eq!(
+        pills(&nimbra, cx),
+        [
+            vec!["t1@example.com".to_string(), "ana@example.com".to_string()],
+            vec![],
+            vec![]
+        ],
+        "Reply all's addresses gone, Ana's kept"
+    );
+    // A on it: everyone again, and no draft was put away.
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::ReplyAll, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [
+            vec!["t1@example.com".to_string(), "ana@example.com".to_string()],
+            vec!["bo@example.com".to_string()],
+            vec![]
+        ]
+    );
+    assert!(nimbra.read_with(cx, |n, _| n.replaced.is_none()));
+    wait(cx, Duration::from_secs(5));
+    assert_eq!(
+        draft_subjects(&fake),
+        ["Re: Subject t1"],
+        "one draft, saved as it was written"
+    );
+}
+
+#[test]
+fn a_reply_with_no_one_else_to_add_has_no_switch() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| {
+        n.compose.as_ref().is_some_and(|c| c.answer.is_none())
+    }));
+}

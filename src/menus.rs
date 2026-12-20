@@ -137,6 +137,8 @@ pub(super) enum Menu {
     Hidden(&'static str),
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
+    /// Reply or Reply all, from the composer's switch on a reply (`switch_reply`).
+    Answer,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
     Copy,
     /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
@@ -2507,6 +2509,25 @@ impl Nimbra {
                 self.ai_menu_items(page, &t)
             }
             Menu::Email => self.email_menu_items(&t),
+            // The one it is has a tick.
+            Menu::Answer => {
+                let to_all = self
+                    .compose
+                    .as_ref()
+                    .and_then(|c| c.answer.as_ref())
+                    .is_some_and(|a| a.to_all);
+                let item = |icon: &'static str, label: SharedString, now: bool| {
+                    if now {
+                        ("done", label, t.text)
+                    } else {
+                        (icon, label, t.text2)
+                    }
+                };
+                vec![
+                    item("reply", t!("compose-answer-reply"), !to_all),
+                    item("reply-all", t!("compose-answer-reply-all"), to_all),
+                ]
+            }
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
                 let current = self
@@ -2949,6 +2970,7 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
             | Menu::Signature
+            | Menu::Answer
             | Menu::Copy
             | Menu::Email
             | Menu::Ai(_) => (
@@ -3849,6 +3871,7 @@ impl Nimbra {
             #[cfg(not(target_os = "linux"))]
             (Menu::Email, _) => {}
             (Menu::Ai(_), index) => self.ai_menu_choice(index, cx),
+            (Menu::Answer, index) => self.switch_reply(index == 1, cx),
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -4650,6 +4673,7 @@ impl Nimbra {
             | Menu::EveryLabel(_)
             | Menu::From
             | Menu::Signature
+            | Menu::Answer
             | Menu::Copy
             | Menu::Email
             | Menu::Ai(_)

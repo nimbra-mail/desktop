@@ -104,6 +104,9 @@ pub(super) struct Composer {
     /// The message a reply answers (`Source::key`): Reply on it again leaves the reply as
     /// it is. None for a forward.
     pub(super) answering: Option<MessageKey>,
+    /// A reply's recipients as Reply and as Reply all fill them in, where the two differ:
+    /// the switch between them (`switch_reply`).
+    pub(super) answer: Option<ReplyChoice>,
     /// The conversation a reply or forward answers, by account then thread id: marked done
     /// once it is sent when Settings › Composing says so.
     pub(super) answers: Option<(String, String)>,
@@ -413,6 +416,43 @@ const SAVED_DRAFTS_KEPT: usize = 256;
 
 /// How long a draft asked for just after a save waits before it is asked for again.
 const ONCE_MORE_AFTER: Duration = Duration::from_millis(1500);
+
+/// Reply or Reply all, for a reply being written (`Composer::answer`).
+pub(super) struct ReplyChoice {
+    /// The addresses Reply all fills in, by field (To, Cc, Bcc).
+    all: [Vec<String>; 3],
+    /// It is a reply to all now.
+    pub(super) to_all: bool,
+    /// The addresses Reply all put in that the message did not have: going back to Reply
+    /// takes out these alone, never one typed in.
+    added: Vec<String>,
+}
+
+impl ReplyChoice {
+    /// The choice for a reply that Reply and Reply all fill in with `reply` and `all`; none
+    /// where they fill in the same addresses.
+    fn new(reply: [Vec<String>; 3], all: [Vec<String>; 3], to_all: bool) -> Option<Self> {
+        let has = |list: &[Vec<String>; 3], address: &str| {
+            list.iter()
+                .flatten()
+                .any(|a| a.eq_ignore_ascii_case(address))
+        };
+        let more: Vec<String> = all
+            .iter()
+            .flatten()
+            .filter(|a| !has(&reply, a))
+            .cloned()
+            .collect();
+        if more.is_empty() && reply.iter().flatten().all(|a| has(&all, a)) {
+            return None;
+        }
+        Some(ReplyChoice {
+            all,
+            to_all,
+            added: if to_all { more } else { Vec::new() },
+        })
+    }
+}
 
 /// A message put away for another one opened in its window (`replace_compose`).
 pub(super) struct Replaced {
@@ -883,11 +923,13 @@ impl Nimbra {
             return;
         }
         if let Some(open) = &self.compose {
-            // The message the open reply already answers: it stays as it is.
+            // The message the open reply already answers: it stays, as a reply or a reply to
+            // all (`switch_reply`).
             let answering = |source: &Source| open.answering.as_ref() == Some(&source.key());
             if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll)
                 && source.as_ref().is_some_and(answering)
             {
+                self.switch_reply(kind == ComposeKind::ReplyAll, cx);
                 return;
             }
             self.replace_compose(cx);
@@ -932,6 +974,7 @@ impl Nimbra {
             lines: vec![line],
             reply: None,
             answering: None,
+            answer: None,
             answers: None,
             reply_home: None,
             full: false,
@@ -1051,6 +1094,41 @@ impl Nimbra {
                         input.update(cx, |input, cx| input.set(text, usize::MAX, cx));
                     }
                     composer.chipify(field, true, cx);
+                }
+                // The other of Reply and Reply all, for the composer's switch between them:
+                // only its recipients are wanted, so nothing of the message goes in.
+                if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll) {
+                    let to_all = kind == ComposeKind::ReplyAll;
+                    let other = if to_all {
+                        ComposeKind::Reply
+                    } else {
+                        ComposeKind::ReplyAll
+                    };
+                    let other = composing::answer(
+                        other.answer(),
+                        &composing::Source {
+                            subject: &source.subject,
+                            sender: &source.sender,
+                            header: &source.header,
+                            body: &[],
+                            html: None,
+                            reply_to: source.reply_to.clone(),
+                            fallback_to: source.fallback_to.clone(),
+                            fallback_all: &source.fallback_all,
+                        },
+                        &own,
+                        "",
+                        false,
+                    );
+                    let bare = |list: &[String]| -> Vec<String> {
+                        list.iter()
+                            .flat_map(|a| mail::addresses(a).unwrap_or_default())
+                            .collect()
+                    };
+                    let this = [&answered.to, &answered.cc, &answered.bcc].map(|l| bare(l));
+                    let other = [&other.to, &other.cc, &other.bcc].map(|l| bare(l));
+                    let (reply, all) = if to_all { (other, this) } else { (this, other) };
+                    composer.answer = ReplyChoice::new(reply, all, to_all);
                 }
                 composer.reply = answered.reply;
                 // A reply goes out from the address its message was sent to, when that is
@@ -2953,6 +3031,14 @@ impl Nimbra {
         let Some(composer) = &mut self.compose else {
             return;
         };
+        // An address Reply all added and the user took out is theirs if it comes back: Reply
+        // leaves it then.
+        if let Some(choice) = &mut composer.answer {
+            let chips = &composer.chips;
+            choice
+                .added
+                .retain(|a| chips.iter().flatten().any(|c| c.eq_ignore_ascii_case(a)));
+        }
         composer.edits += 1;
         composer.saved = false;
         let (serial, edits) = (composer.serial, composer.edits);
@@ -3558,6 +3644,62 @@ impl Nimbra {
                 }
             }
             OnClose::Drop => {}
+        }
+        cx.notify();
+    }
+
+    /// Makes the reply being written a reply to all (`to_all`) or a reply again, from its
+    /// switch or from Reply all and Reply on the message it answers. The message stays as it
+    /// is: Reply all adds who it fills in that the message is not to yet, each in its field;
+    /// Reply takes out only those, wherever they were moved since.
+    pub(super) fn switch_reply(&mut self, to_all: bool, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        let Some(mut choice) = composer.answer.take() else {
+            return;
+        };
+        if choice.to_all != to_all {
+            let fields = [Field::To, Field::Cc, Field::Bcc];
+            if to_all {
+                // On it already, as a pill or still typed: left as it is.
+                let mut present: Vec<String> = fields
+                    .iter()
+                    .flat_map(|f| {
+                        let typed = composer.recipients(*f, cx);
+                        typed
+                            .split([',', ';'])
+                            .map(|a| mail::address_of(a.trim()).to_lowercase())
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                for (slot, list) in choice.all.iter().enumerate() {
+                    for address in list {
+                        if present.contains(&address.to_lowercase()) {
+                            continue;
+                        }
+                        present.push(address.to_lowercase());
+                        composer.chips[slot].push(address.clone());
+                        choice.added.push(address.clone());
+                    }
+                }
+                if !composer.chips[1].is_empty() || !composer.chips[2].is_empty() {
+                    composer.show_cc = true;
+                }
+            } else {
+                let added = std::mem::take(&mut choice.added);
+                for chips in &mut composer.chips {
+                    chips.retain(|c| !added.iter().any(|a| a.eq_ignore_ascii_case(c)));
+                }
+            }
+            choice.to_all = to_all;
+            for field in fields {
+                composer.sync_placeholder(field, cx);
+            }
+            composer.answer = Some(choice);
+            self.composer_changed(cx);
+        } else {
+            composer.answer = Some(choice);
         }
         cx.notify();
     }
@@ -4895,6 +5037,63 @@ impl Nimbra {
                 }))
                 .into_any_element()
         });
+        // A reply's switch to Reply all and back (`switch_reply`): which it is, with its menu,
+        // a pill as "Cc Bcc" is.
+        let answer_pill = composer.answer.as_ref().map(|choice| {
+            let (hover, ring, bright, held) = (t.hover, t.border_strong, t.text, t.selected);
+            let (name, label) = if choice.to_all {
+                ("reply-all", t!("compose-answer-reply-all"))
+            } else {
+                ("reply", t!("compose-answer-reply"))
+            };
+            div()
+                .id("reply-kind")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(4.))
+                .pl(dp(7.))
+                .pr(dp(5.))
+                .py(dp(1.))
+                .rounded_full()
+                .border_1()
+                .border_color(t.border)
+                .text_size(dp(12.))
+                .text_color(t.text3)
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover).border_color(ring).text_color(bright))
+                .active(move |s| s.bg(held))
+                .tooltip(tip(t.dark, t!("compose-answer-tip"), ""))
+                .child(icon(name, 12., t.text3))
+                .child(label)
+                .child(icon("down", 10., t.text3))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        // Under the pointer, as the signature's menu is.
+                        this.menu_at = (
+                            from_screen(event.position.x) - 12.,
+                            from_screen(event.position.y) + 12.,
+                        );
+                        this.toggle_menu(Menu::Answer, window, cx);
+                    }),
+                )
+                .into_any_element()
+        });
+        let to_trailing = match (answer_pill, cc_toggle) {
+            (Some(answer), Some(cc)) => Some(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(6.))
+                    .child(answer)
+                    .child(cc)
+                    .into_any_element(),
+            ),
+            (answer, cc) => answer.or(cc),
+        };
         // An arrow on the line between Cc and Bcc folds the two away again; only while both
         // are empty, so no recipient is ever hidden.
         let cc_empty = composer.chips[1].is_empty()
@@ -5530,7 +5729,7 @@ impl Nimbra {
                             &t!("compose-to"),
                             &composer.to,
                             pills(Field::To, cx),
-                            cc_toggle,
+                            to_trailing,
                             None,
                         ),
                         0,

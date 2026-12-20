@@ -79,7 +79,8 @@ The keys for writing, in the composer.
 
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
 `esc` goes back to the field you were in. `⌘N`, or `R`, `A` or `F` on another message, with a composer open saves it to
-Drafts the same way and opens the new one; Undo brings the other back. While a message is written, `R`, `A` and `F` work
+Drafts the same way and opens the new one; Undo brings the other back. `A` and `R` on the message being answered switch
+its reply to Reply all and back, as the switch beside Cc Bcc does. While a message is written, `R`, `A` and `F` work
 once the keyboard is out of it (click the email); the other single-letter keys stay off. The composer's menus (From,
 Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`.
 
