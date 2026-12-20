@@ -21,9 +21,13 @@ name: Windows
 #   variables ARTIFACT_SIGNING_ENDPOINT (e.g. https://weu.codesigning.azure.net/),
 #             ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
 # See docs/platforms.md.
+#
+# On main, the `build` job only lints and tests, on GitHub's own runner (free for a public
+# repository); the release build, the installer, signing and publishing run on Blacksmith,
+# on release tags and by hand.
 on:
   push:
-    branches: [poc/windows]
+    branches: [main, poc/windows]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -37,7 +41,7 @@ concurrency:
 jobs:
   build:
     name: Build and test on Windows
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: ${{ github.ref == 'refs/heads/main' && 'windows-2025' || 'blacksmith-4vcpu-windows-2025' }}
     defaults:
       run:
         working-directory: desktop
@@ -72,7 +76,9 @@ jobs:
         run: cargo clippy --all-targets --features vendored-openssl
       - name: Test
         run: cargo test --features vendored-openssl
+      # From here on, not on main: it stops at the tests.
       - name: Build
+        if: github.ref != 'refs/heads/main'
         run: cargo build --release --features vendored-openssl
         env:
           # The C runtime built in, so nimbra.exe needs no Visual C++ Redistributable.
@@ -87,6 +93,7 @@ jobs:
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
           NIMBRA_UPDATE_FEED: https://github.com/nimbra-mail/desktop/releases/latest/download/latest-windows.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref != 'refs/heads/main'
         with:
           name: nimbra-windows
           # The app and the assistants' helper (src/bin/nimbra-mcp.rs).
@@ -97,6 +104,7 @@ jobs:
       # The installer (windows/installer.iss): nimbra.exe, plus Microsoft's WebView2 setup
       # for the few PCs without WebView2.
       - name: Get the WebView2 setup
+        if: github.ref != 'refs/heads/main'
         run: |
           New-Item -ItemType Directory -Force target\installer-input | Out-Null
           Copy-Item target\release\nimbra.exe target\installer-input\
@@ -109,6 +117,7 @@ jobs:
             throw "The WebView2 setup is not signed by Microsoft: $($signature.Status) $($signature.SignerCertificate.Subject)"
           }
       - name: Build the installer
+        if: github.ref != 'refs/heads/main'
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
@@ -118,6 +127,7 @@ jobs:
           & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\target\installer-input" windows\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref != 'refs/heads/main'
         with:
           name: nimbra-windows-setup
           path: desktop/target/installer/Nimbra-Setup-*.exe
@@ -221,7 +231,7 @@ jobs:
   sign:
     name: Sign for Windows
     needs: build
-    if: vars.WINDOWS_SIGNING == 'on'
+    if: vars.WINDOWS_SIGNING == 'on' && github.ref != 'refs/heads/main'
     runs-on: blacksmith-4vcpu-windows-2025
     environment: windows-signing
     # The OIDC token, for this job only: the build, which runs the crates' build scripts,

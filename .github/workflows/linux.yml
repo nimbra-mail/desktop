@@ -25,9 +25,10 @@ name: Linux
 # maintainer's approval; the build jobs never see them. See docs/releasing.md.
 # See docs/platforms.md.
 #
-# A pull request gets the quick check only: format, lint and test on x86_64 (Linux-only code
-# that the macOS check cannot see). The rest, aarch64, the packages, the AppImages and their
-# checks on other distributions, runs on main after a merge, on release tags and by hand.
+# A pull request gets the quick check only: format and lint on x86_64 (Linux-only code that
+# the macOS check cannot see). Main adds the tests. Both run on GitHub's own runner, free for
+# a public repository. The rest, aarch64, the packages, the AppImages and their checks on
+# other distributions, runs on Blacksmith on release tags and by hand only.
 on:
   push:
     branches: [main]
@@ -58,10 +59,10 @@ jobs:
     name: Build and test on Linux (${{ matrix.arch }})
     strategy:
       fail-fast: false
-      # A pull request: x86_64 only, on GitHub's own runner (free for a public repository);
-      # main and releases on Blacksmith.
+      # Pull requests and main: x86_64 only, on GitHub's own runner (free for a public
+      # repository). Releases and runs by hand: both architectures, on Blacksmith.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"ubuntu-24.04","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]' || '[{"runner":"ubuntu-24.04","arch":"x86_64"}]') }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -70,6 +71,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: desktop
+      # GitHub's runner has about 14 GB free; a test build with WPE WebKit needs more. Its
+      # preinstalled SDKs (.NET, Android, Haskell, CodeQL) are not used here.
+      - name: Free disk space
+        if: startsWith(matrix.runner, 'ubuntu-')
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
       # GPUI (X11, Vulkan, fonts), D-Bus, and OpenSSL for the encrypted store's SQLCipher.
       # clang and cmake for the crates that build C code. For WPE WebKit
       # (scripts/wpe-fetch.sh): what its pkg-config files ask for (GLib, libsoup), the
@@ -111,13 +121,14 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-      # Main saves to Blacksmith's cache and pull requests, on GitHub's runners, to GitHub's:
-      # each reads only its own, so a pull request keeps one for its next push.
+      # Saved from main only, to GitHub's cache: pull requests read main's, and their own
+      # copies would crowd it out of the repository's 10 GB. Blacksmith's runs (releases)
+      # start from its own cache, which nothing saves to any more.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
           key: ${{ matrix.arch }}
-          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --check
       # WPE WebKit's libraries for the linker and the tests only: on the whole job's path,
@@ -155,8 +166,9 @@ jobs:
               | grep -v -e '^\[New LWP' -e "^warning: Can't open file" || true
             echo "::endgroup::"
           done
+      # From here on, releases and runs by hand only: main and pull requests stop at the tests.
       - name: Build
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: cargo build --release
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
@@ -172,14 +184,14 @@ jobs:
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, packed as is (no second build, no secrets here).
       - name: Pack the .deb, the .rpm and the tarball
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: scripts/bundle-linux.sh
         env:
           NIMBRA_BINARY: target/release/nimbra
       # The desktop file and the metainfo are valid, and the .deb's dependencies resolve
       # on Ubuntu 24.04 (with WPE WebKit inside, every library of it too).
       - name: Check the packages
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
@@ -195,7 +207,7 @@ jobs:
           fi
           sudo apt-get remove -y nimbra
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         with:
           name: nimbra-linux-${{ matrix.arch }}
           path: |
@@ -208,7 +220,7 @@ jobs:
   # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too.
   appimage:
     name: Build the AppImage (${{ matrix.arch }})
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
@@ -294,7 +306,7 @@ jobs:
 
   check-rpm:
     name: Install the .rpm on Fedora (${{ matrix.arch }})
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: build
     strategy:
       fail-fast: false
@@ -328,7 +340,7 @@ jobs:
   # desktop's graphics libraries, every library resolves and Nimbra starts.
   check-appimage:
     name: Run the AppImage on ${{ matrix.image }} (${{ matrix.arch }})
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: appimage
     strategy:
       fail-fast: false

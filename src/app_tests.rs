@@ -2510,9 +2510,12 @@ fn drag(
     cx.run_until_parked();
 }
 
-/// `drag`, held over `to` before it is let go, as long as going inside a row takes.
+/// `drag`, held over `to` before it is let go, as long as going inside a row takes. The
+/// hold is dated back rather than waited for: waited for in frames, a slow machine drew
+/// them further apart than a hold allows (`HOLD_GAP`), and it started over each time.
 fn drag_held(
     cx: &mut gpui::VisualTestContext,
+    nimbra: &gpui::Entity<Nimbra>,
     from: gpui::Point<gpui::Pixels>,
     to: gpui::Point<gpui::Pixels>,
 ) {
@@ -2521,11 +2524,22 @@ fn drag_held(
     cx.simulate_mouse_down(from, left, none);
     cx.simulate_mouse_move(from + point(px(0.), px(6.)), left, none);
     cx.simulate_mouse_move(to, left, none);
-    // Drawn every few frames' time while it is held, as the window would.
-    for _ in 0..10 {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        cx.simulate_mouse_move(to, left, none);
-        cx.run_until_parked();
+    cx.run_until_parked();
+    let waited = nimbra.update(cx, |nimbra, _| {
+        let Some((row, since, _)) = nimbra.nest_holding.get() else {
+            return true;
+        };
+        // None on a clock started less than a hold ago: that hold is waited for instead.
+        // Seen just now, so a frame drawn before the drop keeps the hold.
+        let earlier = since.checked_sub(drag_labels::HOLD);
+        let now = std::time::Instant::now();
+        nimbra
+            .nest_holding
+            .set(Some((row, earlier.unwrap_or(since), now)));
+        earlier.is_some()
+    });
+    if !waited {
+        std::thread::sleep(drag_labels::HOLD);
     }
     cx.simulate_mouse_up(to, left, none);
     cx.run_until_parked();
@@ -2544,7 +2558,7 @@ fn a_folder_dropped_on_another_goes_inside_and_undo_takes_it_out() {
     let mut app = gpui::TestAppContext::single();
     let fake = Fake::new("me@example.com");
     let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Clients", "Tech"]);
-    drag_held(cx, at[0], at[2]);
+    drag_held(cx, &nimbra, at[0], at[2]);
     assert_eq!(folder_names(&fake), ["Clients", "Tech", "Tech/Bank"]);
     assert!(nimbra.read_with(cx, |nimbra, _| nimbra.can_undo()));
     nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
@@ -2612,15 +2626,15 @@ fn a_folder_the_server_does_not_move_stays_where_it_was() {
     let fake = Fake::new("me@example.com");
     let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Tech", "Tech/Bank"]);
     // Tech has a Bank already.
-    drag_held(cx, at[0], at[1]);
+    drag_held(cx, &nimbra, at[0], at[1]);
     assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);
     // Nor does a folder go inside one of its own.
-    drag_held(cx, at[1], at[2]);
+    drag_held(cx, &nimbra, at[1], at[2]);
     assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);
     // Offline, nothing changes here either.
     fake.offline
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    drag_held(cx, at[2], at[0]);
+    drag_held(cx, &nimbra, at[2], at[0]);
     fake.offline
         .store(false, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);

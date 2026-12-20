@@ -1,6 +1,7 @@
 name: CI
 
-# Main only, on Blacksmith's macOS. A pull request is checked by linux.yml on GitHub's own
+# Main only, on GitHub's own macOS runner (free for a public repository; Blacksmith is kept
+# for the releases). A pull request is checked by linux.yml on GitHub's own
 # runners (format, lint and a build), behind its vouch gate: run on pull requests too, this
 # workflow only added a second gate and a skipped job to their checks.
 on:
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   check:
     name: Format, lint and test
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: macos-26
     defaults:
       run:
         working-directory: desktop
