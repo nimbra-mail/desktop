@@ -2654,6 +2654,9 @@ impl Nimbra {
                                             &initials,
                                             28.,
                                         )
+                                    } else if n == usize::from(m.rich) + 1 {
+                                        // The user, as their account shows everywhere.
+                                        self.account_avatar(self.account_of(m), 28.)
                                     } else {
                                         avatar(tone, &initials, 28.).into_any_element()
                                     };

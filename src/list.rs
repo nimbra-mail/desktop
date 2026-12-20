@@ -386,6 +386,7 @@ impl Nimbra {
                 .child(icon(name, 14., t.text2))
         };
         let row_of_actions = || div().flex().flex_wrap().justify_center().gap(dp(8.));
+        let drafts = self.in_drafts();
         let targets = self.targets();
         // The first on top; the next two peek out above it, narrower and fainter.
         const CARD_W: f32 = 300.;
@@ -412,7 +413,7 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(12.))
                         .px(dp(14.))
-                        .child(avatar(m.tone, &m.initials, 32.))
+                        .child(self.sender_avatar(m, drafts, 32.))
                         .child(
                             div()
                                 .flex()

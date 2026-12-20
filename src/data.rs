@@ -181,6 +181,30 @@ pub fn initials(name: &str) -> String {
         .collect()
 }
 
+/// An account's initials, wherever its own avatar is drawn: from the name its mail goes
+/// out with (as its mail in the list shows it), else its nickname, else its address.
+pub fn account_initials(account: &crate::settings::AccountRef) -> String {
+    account_name_initials(account).unwrap_or_else(|| initials(&account.email))
+}
+
+/// An account's initials from its name, else its nickname; None when it has neither.
+pub fn account_name_initials(account: &crate::settings::AccountRef) -> Option<String> {
+    [&account.name, &account.nickname]
+        .into_iter()
+        .map(|name| initials(name))
+        .find(|initials| !initials.is_empty())
+}
+
+/// The initials of the account with this address (in any case), as `account_initials`;
+/// of the address itself when it is no account's.
+pub fn account_initials_of(accounts: &[crate::settings::AccountRef], email: &str) -> String {
+    accounts
+        .iter()
+        .find(|a| a.email.eq_ignore_ascii_case(email.trim()))
+        .map(account_initials)
+        .unwrap_or_else(|| initials(email))
+}
+
 /// A stable avatar colour per sender.
 pub fn tone_for(name: &str) -> Tone {
     const TONES: [Tone; 6] = [
@@ -761,6 +785,31 @@ const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_account_is_shown_by_its_name_then_its_nickname_then_its_address() {
+        let mut account = crate::settings::AccountRef {
+            shared_mailboxes: Vec::new(),
+            nickname: String::new(),
+            color: None,
+            id: "a".into(),
+            email: "support@example.com".into(),
+            name: String::new(),
+            servers: None,
+            oauth: None,
+            aliases: Vec::new(),
+            jmap: None,
+            own: Default::default(),
+        };
+        assert_eq!(account_initials(&account), "S");
+        account.nickname = "Work".into();
+        assert_eq!(account_initials(&account), "W");
+        account.name = "Underground Support".into();
+        assert_eq!(account_initials(&account), "US");
+        let accounts = [account];
+        assert_eq!(account_initials_of(&accounts, "Support@Example.com "), "US");
+        assert_eq!(account_initials_of(&accounts, "luan@example.com"), "L");
+    }
 
     #[test]
     fn a_draft_saved_again_is_read_again_though_its_snippet_and_count_are_the_same() {

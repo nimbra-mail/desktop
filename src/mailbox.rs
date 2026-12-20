@@ -3157,12 +3157,7 @@ impl Nimbra {
                 client.forget_rows();
             }
         }
-        self.me_initials = email
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
-            .unwrap_or_default()
-            .into();
+        self.me_initials = crate::data::account_initials_of(&self.settings.accounts, &email).into();
         let generation = self.account_gen;
         self.remember_account(&email, cx);
         if self.account_gen != generation {

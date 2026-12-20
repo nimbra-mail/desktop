@@ -330,6 +330,8 @@ pub(super) const POPUP_SHADOW: (f32, f32, f32) = (4., 8., -2.);
 pub(super) struct AccountChoice {
     pub(super) id: String,
     pub(super) email: String,
+    /// Its initials, for when it has no photo (`data::account_initials`).
+    pub(super) initials: String,
     pub(super) photo: Option<Arc<gpui::Image>>,
     /// The one picked now, which has a check.
     pub(super) on: bool,
@@ -349,9 +351,10 @@ pub(super) const ACCOUNT_LIST_CHROME: f32 = 2. * (1. + 4.);
 
 /// A row of the composer's From menu (`from_choices`, in the same order).
 pub(super) enum FromRow {
-    /// An account: its photo and address.
+    /// An account: its photo (else its initials) and address.
     Account {
         email: String,
+        initials: String,
         photo: Option<Arc<gpui::Image>>,
         on: bool,
     },
@@ -446,16 +449,17 @@ pub(super) fn anchor_for(anchors: &Anchors, menu: Menu) -> impl IntoElement {
     .inset_0()
 }
 
-/// An account's photo, or its initial on its tone when it has none.
-pub(super) fn account_face(email: &str, photo: Option<&Arc<gpui::Image>>, size: f32) -> AnyElement {
-    let initials = email
-        .chars()
-        .next()
-        .map(|c| c.to_uppercase().to_string())
-        .unwrap_or_default();
+/// An account's photo, or its initials (`data::account_initials`) on its tone when it has
+/// none: the same face wherever an account is shown.
+pub(super) fn account_face(
+    initials: &str,
+    email: &str,
+    photo: Option<&Arc<gpui::Image>>,
+    size: f32,
+) -> AnyElement {
     match photo {
-        Some(photo) => me_avatar(Some(photo), &initials, size),
-        None => avatar(crate::data::tone_for(email), &initials, size).into_any_element(),
+        Some(photo) => me_avatar(Some(photo), initials, size),
+        None => avatar(crate::data::tone_for(email), initials, size).into_any_element(),
     }
 }
 
@@ -633,7 +637,12 @@ pub(super) fn account_row(
         .rounded(dp(7.))
         .cursor_pointer()
         .press(t)
-        .child(account_face(&account.email, account.photo.as_ref(), 24.))
+        .child(account_face(
+            &account.initials,
+            &account.email,
+            account.photo.as_ref(),
+            24.,
+        ))
         .child(
             div()
                 .flex_1()
@@ -1908,8 +1917,13 @@ impl MenuPopup {
                 }))
                 .on_click(cx.listener(move |this, _, window, cx| this.choose(index, window, cx)));
             let line = match row {
-                FromRow::Account { email, photo, on } => line
-                    .child(account_face(email, photo.as_ref(), 18.))
+                FromRow::Account {
+                    email,
+                    initials,
+                    photo,
+                    on,
+                } => line
+                    .child(account_face(initials, email, photo.as_ref(), 18.))
                     .child(address(email))
                     .child(check(*on)),
                 FromRow::Alias {
@@ -2767,15 +2781,22 @@ impl Nimbra {
                                 name: alias.name.clone(),
                                 on,
                             },
-                            None => FromRow::Account {
-                                email: accounts
+                            None => {
+                                let email = accounts
                                     .iter()
                                     .find(|(id, _, _)| id == account)
                                     .map(|(_, email, _)| email.clone())
-                                    .unwrap_or_default(),
-                                photo: self.photos.get(account).cloned(),
-                                on,
-                            },
+                                    .unwrap_or_default();
+                                FromRow::Account {
+                                    initials: crate::data::account_initials_of(
+                                        &self.settings.accounts,
+                                        &email,
+                                    ),
+                                    email,
+                                    photo: self.photos.get(account).cloned(),
+                                    on,
+                                }
+                            }
                         }
                     }
                     FromChoice::Edit => FromRow::Edit,
@@ -4731,6 +4752,7 @@ mod tests {
             .map(|choice| match choice {
                 FromChoice::Address { alias: None, .. } => FromRow::Account {
                     email: String::new(),
+                    initials: String::new(),
                     photo: None,
                     on: false,
                 },

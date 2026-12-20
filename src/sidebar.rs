@@ -1261,11 +1261,7 @@ impl Nimbra {
                     let id = account.id.clone();
                     // Its nickname, if it has one, else its address.
                     let shown_name = account.shown_name().to_string();
-                    let initial = shown_name
-                        .chars()
-                        .next()
-                        .map(|c| c.to_uppercase().to_string())
-                        .unwrap_or_default();
+                    let initial = crate::data::account_initials(account);
                     let count = Some(row_unread(&account.id))
                         .filter(|n| *n > 0)
                         .map(|n| n.to_string());
@@ -1283,11 +1279,12 @@ impl Nimbra {
                         .when(shown, |d| d.relative().child(active_pill(t)))
                         .when(!shown, |d| d.hover(move |s| s.bg(hover)))
                         .press(t)
-                        .child(match self.photos.get(&account.id) {
-                            Some(photo) => me_avatar(Some(photo), &initial, 18.),
-                            None => avatar(crate::data::tone_for(&account.email), &initial, 18.)
-                                .into_any_element(),
-                        })
+                        .child(super::menus::account_face(
+                            &initial,
+                            &account.email,
+                            self.photos.get(&account.id),
+                            18.,
+                        ))
                         // Cut to fit with "…": GPUI's own truncation measures the text
                         // before the row has its width, and crops it instead.
                         .child(
@@ -1339,11 +1336,12 @@ impl Nimbra {
                                 .h(dp(30.))
                                 .rounded(dp(NAV_RADIUS))
                                 .when(shown, |d| d.relative().child(active_pill(&t)))
-                                .child(match &photo {
-                                    Some(photo) => me_avatar(Some(photo), &initial, 18.),
-                                    None => avatar(crate::data::tone_for(&email), &initial, 18.)
-                                        .into_any_element(),
-                                })
+                                .child(super::menus::account_face(
+                                    &initial,
+                                    &email,
+                                    photo.as_ref(),
+                                    18.,
+                                ))
                                 .child(
                                     div()
                                         .flex_1()
@@ -2222,17 +2220,16 @@ impl Nimbra {
         let none = !demo && self.settings.accounts.is_empty();
         // The shown account's address from the accounts, so the row changes as soon as
         // another account is picked (its saved mail, with the address, comes a moment later).
-        let shown_email: String = self
+        let shown = self
             .settings
             .accounts
             .iter()
-            .find(|a| a.id == self.account_id)
+            .find(|a| a.id == self.account_id);
+        let shown_email: String = shown
             .map(|a| a.email.clone())
             .unwrap_or_else(|| self.account.to_string());
-        let shown_initial: String = shown_email
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
+        let shown_initial: String = shown
+            .map(crate::data::account_initials)
             .unwrap_or_else(|| self.me_initials.to_string());
         // Room for the address: the sidebar, less the footer's and the row's padding (12 and
         // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
@@ -2313,14 +2310,15 @@ impl Nimbra {
                             } else {
                                 // As the account's row draws it: its picture, else its initial.
                                 match self.photos.get(&self.account_id) {
-                                    Some(photo) => me_avatar(Some(photo), &shown_initial, 28.),
-                                    None if !shown_email.is_empty() => avatar(
-                                        crate::data::tone_for(&shown_email),
+                                    None if shown_email.is_empty() => {
+                                        me_avatar(None, &shown_initial, 28.)
+                                    }
+                                    photo => super::menus::account_face(
                                         &shown_initial,
+                                        &shown_email,
+                                        photo,
                                         28.,
-                                    )
-                                    .into_any_element(),
-                                    None => me_avatar(None, &shown_initial, 28.),
+                                    ),
                                 }
                             }
                         })

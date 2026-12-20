@@ -2909,8 +2909,6 @@ impl SettingsWindow {
             .iter()
             .enumerate()
             .map(|(i, account)| {
-                // The account whose mail the window has: its avatar is drawn as the user's own.
-                let current = account.id == active;
                 let on = !off.contains(&account.id);
                 let remove = (account.id.clone(), account.email.clone());
                 let choose_for = account.id.clone();
@@ -2939,12 +2937,7 @@ impl SettingsWindow {
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
                     .map(|(_, error)| error.clone());
-                let initials = account
-                    .email
-                    .chars()
-                    .next()
-                    .map(|c| c.to_uppercase().to_string())
-                    .unwrap_or_default();
+                let initials = crate::data::account_initials(account);
                 let grip_id = account.id.clone();
                 let (kind, provider) = provider_of(account);
                 // What it keeps on this device, once measured: after the provider, in the row
@@ -2975,12 +2968,8 @@ impl SettingsWindow {
                     let (error, hint) = (error.clone(), hint.clone());
                     std::rc::Rc::new(move || {
                         let t = Theme::of(dark);
-                        let face = match &photo {
-                            Some(photo) => me_avatar(Some(photo), &initials, 36.),
-                            None if current => me_avatar(None, &initials, 36.),
-                            None => avatar(crate::data::tone_for(&email), &initials, 36.)
-                                .into_any_element(),
-                        };
+                        let face =
+                            super::menus::account_face(&initials, &email, photo.as_ref(), 36.);
                         let badge = div()
                             .absolute()
                             .right(dp(-4.))
@@ -3081,14 +3070,12 @@ impl SettingsWindow {
                                     .update(cx, |n, cx| n.choose_account_picture(id, cx));
                             }))
                     })
-                    .child(if let Some(photo) = photos.get(&account.id) {
-                        me_avatar(Some(photo), &initials, 36.)
-                    } else if current {
-                        me_avatar(None, &initials, 36.)
-                    } else {
-                        avatar(crate::data::tone_for(&account.email), &initials, 36.)
-                            .into_any_element()
-                    })
+                    .child(super::menus::account_face(
+                        &initials,
+                        &account.email,
+                        photos.get(&account.id),
+                        36.,
+                    ))
                     .child(
                         div()
                             .absolute()
@@ -6221,7 +6208,9 @@ impl SettingsWindow {
         several: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let face = super::menus::account_face(email, photo, 24.);
+        let initials =
+            crate::data::account_initials_of(&self.owner.read(cx).settings.accounts, email);
+        let face = super::menus::account_face(&initials, email, photo, 24.);
         let anchor = match pick {
             AccountPick::Signatures => self.sig_anchor.clone(),
             AccountPick::SendFrom => self.send_anchor.clone(),
@@ -7335,6 +7324,7 @@ impl SettingsWindow {
             // New messages are never from an account turned off.
             .filter(|(id, _)| pick != AccountPick::SendFrom || !n.settings.is_off(id))
             .map(|(id, email)| super::menus::AccountChoice {
+                initials: crate::data::account_initials_of(&n.settings.accounts, &email),
                 photo: n.photos.get(&id).cloned(),
                 on: id == selected,
                 id,

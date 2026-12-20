@@ -5058,7 +5058,12 @@ impl Nimbra {
                                             })
                                             .map_or_else(|| email.clone(), |(_, email)| email);
                                         // As big as the recipients' pictures in their chips below.
+                                        let initials = crate::data::account_initials_of(
+                                            &self.settings.accounts,
+                                            &account_email,
+                                        );
                                         let face = menus::account_face(
+                                            &initials,
                                             &account_email,
                                             photo.as_ref(),
                                             16.,

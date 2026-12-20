@@ -599,7 +599,12 @@ impl Nimbra {
                     .cursor_pointer()
                     .when(i > 0, |d| d.border_t_1().border_color(t.border))
                     .hover(move |d| d.bg(hover))
-                    .child(menus::account_face(&email, self.photos.get(account), 24.))
+                    .child(menus::account_face(
+                        &crate::data::account_initials_of(&self.settings.accounts, &email),
+                        &email,
+                        self.photos.get(account),
+                        24.,
+                    ))
                     .child(
                         div()
                             .flex_1()
@@ -1476,7 +1481,12 @@ impl Nimbra {
             pills.push(pill(
                 n + 1,
                 LabelAccounts::One(account.id.clone()),
-                account_face(&account.email, self.photos.get(&account.id), 18.),
+                account_face(
+                    &crate::data::account_initials(account),
+                    &account.email,
+                    self.photos.get(&account.id),
+                    18.,
+                ),
                 short(&account.email, 32),
             ));
         }
