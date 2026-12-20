@@ -1531,6 +1531,31 @@ fn signing_out_of_the_last_account_leaves_nothing_of_its_mail() {
 }
 
 #[test]
+fn an_expired_sign_in_keeps_the_mail_kept_on_this_computer() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra_core::store::Store::open(&ids[0])
+        .unwrap()
+        .save("kept-mark", &7u32)
+        .unwrap();
+    // Google ended the sign-in (Sign out on another device revoked it, say).
+    let expired = anyhow::Error::new(mail::SignedOut {
+        account: ids[0].clone(),
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.fail(expired, cx));
+    cx.run_until_parked();
+    let signed_out = nimbra.read_with(cx, |nimbra, _| matches!(nimbra.status, Status::SignedOut));
+    assert!(signed_out);
+    // Long enough for a wipe off the main thread, as it was done before.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let kept = nimbra_core::store::Store::open(&ids[0])
+        .unwrap()
+        .load::<u32>("kept-mark");
+    assert_eq!(kept, Some(7), "signing in again finds the kept mail");
+    assert_eq!(saved_accounts(), ids);
+}
+
+#[test]
 fn removing_another_account_keeps_the_one_shown() {
     let (work, home) = (
         server_with("me@work.example", "w1"),

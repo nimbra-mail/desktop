@@ -61,22 +61,20 @@ impl BrowserLogin {
 
     /// Gmail's exchange stores the token before returning. A switched-away
     /// account keeps it, but a removed one must not regain it: the token is
-    /// revoked at Google, as signing out does, then forgotten, off the UI thread.
+    /// forgotten off the UI thread, as signing out does (never revoked at Google, which
+    /// would sign the account out of Nimbra on every other device too).
     /// Whether the sign-in that finished (`saved`: its token is in the keychain) belongs
     /// to an account removed meanwhile (`listed`: whether it is listed now), whose token must
     /// not stay.
-    fn must_revoke(&self, saved: bool, listed: bool) -> bool {
+    fn must_forget(&self, saved: bool, listed: bool) -> bool {
         saved && self.listed && !listed
     }
 
     fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
         let listed = app.account_ref(&self.id).is_some();
-        if self.must_revoke(saved, listed) {
+        if self.must_forget(saved, listed) {
             let removed = self.id.clone();
-            std::thread::spawn(move || {
-                gmail::revoke_refresh_token(&removed);
-                gmail::forget_refresh_token(&removed);
-            });
+            std::thread::spawn(move || gmail::forget_refresh_token(&removed));
         }
         self.current(&app.account_id, app.account_gen, listed)
     }
@@ -2391,13 +2389,13 @@ mod tests {
             generation: 7,
             listed,
         };
-        assert!(login(true).must_revoke(true, false));
+        assert!(login(true).must_forget(true, false));
         // Still there: its token stays, switched away from or not.
-        assert!(!login(true).must_revoke(true, true));
+        assert!(!login(true).must_forget(true, true));
         // Nothing saved: nothing to take back.
-        assert!(!login(true).must_revoke(false, false));
+        assert!(!login(true).must_forget(false, false));
         // A new account's first sign-in: not listed before it finished.
-        assert!(!login(false).must_revoke(true, false));
+        assert!(!login(false).must_forget(true, false));
     }
 
     #[test]

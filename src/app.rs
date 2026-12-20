@@ -3939,7 +3939,9 @@ impl Nimbra {
         }
         if self.shown_signed_out(&error) {
             self.connection = None;
-            // The stored mail belongs to that sign-in: remove it, and its key.
+            // Closed, but kept on disk: signing in again (to the same address, which the
+            // sign-in checks) opens it where it was. Only signing out or removing the
+            // account deletes it.
             self.store = None;
             self.checks.forget();
             self.offline = false;
@@ -3957,10 +3959,6 @@ impl Nimbra {
             self.forget_checked();
             let account = self.account_id.clone();
             self.forget_db(&account);
-            std::thread::spawn(move || {
-                crate::store::wipe(&account);
-                forget_previews(&account);
-            });
             self.cache.clear();
             self.mails.clear();
             self.done.clear();

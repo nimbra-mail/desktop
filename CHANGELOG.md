@@ -3,8 +3,12 @@
 ## [Unreleased]
 
 ### Changed
+- **Sign out signs you out of this device only.** Signing out of a Gmail account also ended its sign-in at Google, which signed that account out of Nimbra on your other computers too. Now it only forgets the account on the device you sign out on. To end Nimbra's access everywhere, remove it under Third-party apps in your Google account.
 - **The download note moves from the start.** While Nimbra is still finding your conversations, before it knows how many there are, the "Downloading mail" note above Settings now counts them as they come in instead of showing an empty bar.
 - **The message you write follows your mail text size.** What you type in a new message, a reply or a forward now shows at the text size picked in Settings › Appearance or with the Aa button, as the emails you read do, and ⌘+, ⌘- and ⌘0 (Ctrl on Windows and Linux) change it while you write. Only how it looks to you changes: the message you send is the same at any size.
+
+### Fixed
+- **An expired sign-in no longer deletes your downloaded mail.** When an account's sign-in expired or was ended elsewhere, Nimbra deleted the mail it kept for it, so signing in again downloaded it all over. It now keeps it, and signing in again picks up where it left off. Only Sign out or removing the account deletes it.
 
 ## [0.1.77] - 2026-12-20
 
