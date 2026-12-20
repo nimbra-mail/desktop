@@ -1,7 +1,7 @@
 //! Where the app keeps its files on each system: Application Support and Caches on a Mac,
-//! `%APPDATA%` and `%LOCALAPPDATA%` on Windows, the XDG folders elsewhere. The engine is
-//! told the same folders when the app starts (`install`), so everything Nimbra writes is
-//! in one place.
+//! `%APPDATA%` and `%LOCALAPPDATA%` on Windows, the XDG folders elsewhere, or one folder of
+//! the user's own for a portable copy (`portable_root`). The engine is told the same folders
+//! when the app starts (`install`), so everything Nimbra writes is in one place.
 
 use std::path::PathBuf;
 
@@ -22,10 +22,48 @@ pub fn sandbox() -> &'static std::path::Path {
     })
 }
 
+/// The folder of a portable copy (`portable_root`), read once a run: `data()` and `cache()`
+/// are then `Data` and `Cache` in it, in place of the system's app folders.
+#[cfg(not(test))]
+fn portable() -> Option<PathBuf> {
+    static ROOT: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        portable_root(
+            std::env::var_os("NIMBRA_HOME"),
+            std::env::current_exe().ok(),
+        )
+    })
+    .clone()
+}
+
+/// Whether this is a portable copy (`portable_root`). The tests' copy never is.
+pub fn is_portable() -> bool {
+    #[cfg(test)]
+    return false;
+    #[cfg(not(test))]
+    portable().is_some()
+}
+
+/// Where a portable copy keeps everything, for someone who wants Nimbra in a folder of
+/// their own (another drive, a USB stick): `NIMBRA_HOME` when it is an absolute folder,
+/// else the program's own folder when a file named `portable` is beside the program.
+/// `None` for an ordinary install.
+fn portable_root(home: Option<std::ffi::OsString>, program: Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(dir) = home.map(PathBuf::from).filter(|dir| dir.is_absolute()) {
+        return Some(dir);
+    }
+    let beside = program?.parent()?.to_path_buf();
+    beside.join("portable").is_file().then_some(beside)
+}
+
 /// The folder for settings and the encrypted stores.
 pub fn data() -> Option<PathBuf> {
     #[cfg(test)]
     return Some(sandbox().join("data"));
+    #[cfg(not(test))]
+    if let Some(root) = portable() {
+        return Some(root.join("Data"));
+    }
     #[cfg(all(not(test), target_os = "macos"))]
     return home().map(|home| home.join("Library/Application Support/Nimbra"));
     #[cfg(all(not(test), target_os = "windows"))]
@@ -38,6 +76,10 @@ pub fn data() -> Option<PathBuf> {
 pub fn cache() -> Option<PathBuf> {
     #[cfg(test)]
     return Some(sandbox().join("cache"));
+    #[cfg(not(test))]
+    if let Some(root) = portable() {
+        return Some(root.join("Cache"));
+    }
     #[cfg(all(not(test), target_os = "macos"))]
     return home().map(|home| home.join("Library/Caches/Nimbra"));
     #[cfg(all(not(test), target_os = "windows"))]
@@ -166,6 +208,58 @@ mod tests {
     /// read.
     fn own_file(name: &str) -> std::path::PathBuf {
         super::sandbox().join("folders-tests").join(name)
+    }
+
+    #[test]
+    fn an_ordinary_install_is_not_portable() {
+        let program = own_file("ordinary/nimbra.exe");
+        std::fs::create_dir_all(program.parent().expect("its folder")).expect("made");
+        assert_eq!(super::portable_root(None, Some(program)), None);
+        assert_eq!(super::portable_root(None, None), None);
+    }
+
+    #[test]
+    fn a_portable_file_beside_the_program_keeps_everything_in_its_folder() {
+        let folder = own_file("marked");
+        std::fs::create_dir_all(&folder).expect("made");
+        std::fs::write(folder.join("portable"), b"").expect("marked");
+        assert_eq!(
+            super::portable_root(None, Some(folder.join("nimbra.exe"))),
+            Some(folder)
+        );
+    }
+
+    #[test]
+    fn a_folder_named_portable_does_not_count() {
+        let folder = own_file("folder-named-portable");
+        std::fs::create_dir_all(folder.join("portable")).expect("made");
+        assert_eq!(
+            super::portable_root(None, Some(folder.join("nimbra.exe"))),
+            None
+        );
+    }
+
+    #[test]
+    fn nimbra_home_wins_when_it_is_an_absolute_folder() {
+        let home = own_file("home");
+        let marked = own_file("marked-too");
+        std::fs::create_dir_all(&marked).expect("made");
+        std::fs::write(marked.join("portable"), b"").expect("marked");
+        assert_eq!(
+            super::portable_root(
+                Some(home.clone().into_os_string()),
+                Some(marked.join("nimbra.exe"))
+            ),
+            Some(home)
+        );
+    }
+
+    #[test]
+    fn a_relative_nimbra_home_is_left_alone() {
+        assert_eq!(
+            super::portable_root(Some("relative/folder".into()), None),
+            None
+        );
     }
 
     #[test]

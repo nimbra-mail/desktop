@@ -174,9 +174,10 @@ fn report(reporter: &Reporter, progress: Option<Progress>) {
     }
 }
 
-/// Whether this build can update itself at all.
+/// Whether this build can update itself at all. A portable copy never does: the update
+/// would install over the usual place, not the copy's own folder.
 pub fn enabled() -> bool {
-    FEED.is_some() && bundle().is_some()
+    FEED.is_some() && bundle().is_some() && !crate::folders::is_portable()
 }
 
 /// What a check found.

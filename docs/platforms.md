@@ -134,6 +134,24 @@ uploads `nimbra.exe` (unsigned). Building on a PC needs Rust (MSVC), the Visual 
 Tools, Strawberry Perl and NASM: `cargo build --release --features vendored-openssl`. From a Mac, `cargo xwin clippy --target x86_64-pc-windows-msvc` type-checks
 the Windows build without linking it.
 
+### Portable copy
+
+Nimbra can keep everything in one folder of its own instead of `%APPDATA%` and
+`%LOCALAPPDATA%`, for someone who wants it on another drive or a USB stick, or who doesn't
+want programs in their profile: put `nimbra.exe` and `nimbra-mcp.exe` in a folder with an
+empty file named `portable` beside them. Settings and the encrypted mail store are then in
+`Data` in that folder, and the cache, the log and WebView2's files in `Cache`. Or set
+`NIMBRA_HOME` to an absolute folder, which is then used the same way, with or without the
+file. `src/folders.rs` (`portable_root`) decides it once at start; everything that writes
+asks `folders::data()` and `folders::cache()`, so nothing else changes, and assistants are
+kept out of those folders as out of the usual ones (`src/mcp/local.rs`). The same works on
+macOS and Linux.
+
+What still lives outside it: the passwords and sign-ins (the Credential Manager), the
+`HKCU` entries for notifications, `nimbra:` links and the mail app registration, and
+short-lived files in `%TEMP%`. The installer knows nothing of a portable copy: one is made
+from `nimbra.exe` by hand, and it updates only when replaced by hand.
+
 ### Installer
 
 CI builds `Nimbra-Setup-<version>.exe` from `windows/installer.iss` (Inno Setup 6) and
