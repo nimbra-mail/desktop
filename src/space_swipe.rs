@@ -200,7 +200,9 @@ impl Nimbra {
             .default_account()
             .filter(|a| self.settings.space_of(a) == id)
             .map(str::to_string);
-        // The sample's mail is the same in every Space: only the scope changes.
+        // The sample without its Spaces' own mail: only the scope changes. With it, where
+        // the sample Space opens (`sample_landing`).
+        let sample = self.sample_with_spaces().then(|| self.sample_landing(id));
         let landing = (!self.is_demo())
             .then(|| {
                 spaces::landing(
@@ -211,9 +213,11 @@ impl Nimbra {
                 )
             })
             .flatten();
-        let account_id = landing
-            .as_ref()
-            .map_or_else(|| self.account_id.clone(), |l| l.account.clone());
+        let account_id = match (&landing, &sample) {
+            (Some(l), _) => l.account.clone(),
+            (None, Some((account, _))) => account.clone(),
+            (None, None) => self.account_id.clone(),
+        };
         let labels = self.labels_of(&account_id).to_vec();
         let counts = if account_id == self.account_id {
             self.counts.clone()
@@ -229,7 +233,7 @@ impl Nimbra {
                 .map(|a| (a.id.as_str(), self.labels_of(&a.id))),
         );
         let mailbox = match &landing {
-            None => self.mailbox,
+            None => sample.map_or(self.mailbox, |(_, view)| view),
             Some(landing) => match (&landing.view, &landing.place) {
                 (Some(view), _) => *view,
                 (None, Some(place)) => {

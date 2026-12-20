@@ -19,6 +19,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Робота
 spaces-sample-side = Власний проєкт
+palette-deliver-sample = Доставити приклад листа
 
 ## New Space and Edit Space
 
@@ -35,10 +36,16 @@ spaces-save = Зберегти
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = У «{ $name }» немає облікових записів
-spaces-empty-detail = Додайте сюди обліковий запис або перемістіть облікові записи з іншого простору.
+spaces-empty-title = Зробіть простір { $name } своїм.
 spaces-empty-list = У цьому просторі ще немає облікових записів.
-spaces-move-here = Перемістити облікові записи сюди
+spaces-empty-sidebar = Ще немає облікових записів
+spaces-empty-line = Простір має власні вхідні, пошук і меню «Від», окремо від інших ваших просторів. Додайте обліковий запис або перемістіть сюди наявний.
+spaces-empty-add = Додати обліковий запис
+spaces-empty-move-heading = Або перемістіть сюди
+spaces-empty-move = Перемістити сюди
+spaces-empty-move-a11y = Перемістити { $address } до { $space }
+spaces-empty-show-all = Показати всі ({ $n })
+spaces-empty-keys = Перемикайте простори клавішами { $first }–{ $last }
 
 ## A Space's right-click menu
 

@@ -17,6 +17,8 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Work
 spaces-sample-side = Side project
+# The command palette, in the sample mail with Spaces only: its next new message now.
+palette-deliver-sample = Deliver sample mail
 
 ## New Space and Edit Space
 
@@ -33,10 +35,19 @@ spaces-save = Save
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = No accounts in { $name }
-spaces-empty-detail = Add an account here, or move some in from another Space.
+spaces-empty-title = Make { $name } yours.
 spaces-empty-list = No accounts in this Space yet.
-spaces-move-here = Move accounts here
+spaces-empty-sidebar = No accounts yet
+spaces-empty-line = A Space has its own inbox, search and From menu, apart from your other Spaces. Add an account or move one here.
+# Overlines over the two columns, upper-cased in the app.
+spaces-empty-add = Add an account
+spaces-empty-move-heading = Or move one here
+spaces-empty-move = Move here
+# For screen readers: a "Move here" row. { $address } is the account, { $space } the Space shown.
+spaces-empty-move-a11y = Move { $address } to { $space }
+spaces-empty-show-all = Show all { $n }
+# Under an empty Space. { $first } and { $last } are drawn as keys (⌃1, ⌃4).
+spaces-empty-keys = Switch Spaces with { $first } to { $last }
 
 ## A Space's right-click menu
 

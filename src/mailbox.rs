@@ -1400,6 +1400,10 @@ impl Nimbra {
             Some((account, thread)) => (account.to_string(), thread.to_string()),
             None => (self.account_id.clone(), id),
         };
+        // The sample's arrivals (`sample_spaces.rs`).
+        if self.open_sample_thread(&account, &thread, cx) {
+            return;
+        }
         // An account of another Space: that Space first, on that account.
         self.show_space_of(&account, cx);
         let shown = account == self.account_id;
@@ -4694,7 +4698,7 @@ fn first_messages_page(
 
 /// Each feed produces a batch for just one account, including its overflow count.
 /// Check again after picture lookup in case the user muted it while we waited.
-fn deliver_new_mail(
+pub(super) fn deliver_new_mail(
     settings: &crate::settings::Settings,
     account: &str,
     news: &nimbra_core::notifying::NewMail,
@@ -4742,7 +4746,7 @@ const FACE_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 /// The sender's picture for each mail to notify about, in order, or none for those not
 /// found within `FACE_WAIT`. Each is looked up on a thread of its own, at once. Blocking (up
 /// to `FACE_WAIT`): off the main thread.
-fn faces_of(
+pub(super) fn faces_of(
     named: &[mail::Summary],
     pictures: Option<&NotificationPictures>,
 ) -> Vec<Option<Vec<u8>>> {

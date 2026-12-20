@@ -16,6 +16,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = 仕事
 spaces-sample-side = サイドプロジェクト
+palette-deliver-sample = サンプルメールを配信
 
 ## New Space and Edit Space
 
@@ -32,10 +33,16 @@ spaces-save = 保存
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = { $name }にアカウントはありません
-spaces-empty-detail = ここにアカウントを追加するか、ほかのスペースから移動してください。
+spaces-empty-title = { $name }を自分のスペースに。
 spaces-empty-list = このスペースにはまだアカウントがありません。
-spaces-move-here = アカウントをここに移動
+spaces-empty-sidebar = まだアカウントがありません
+spaces-empty-line = スペースには、ほかのスペースとは別に、専用の受信トレイ、検索、差出人メニューがあります。アカウントを追加するか、ここに移動してください。
+spaces-empty-add = アカウントを追加
+spaces-empty-move-heading = またはここに移動
+spaces-empty-move = ここに移動
+spaces-empty-move-a11y = { $address }を{ $space }に移動
+spaces-empty-show-all = すべて表示（{ $n }）
+spaces-empty-keys = { $first }〜{ $last }でスペースを切り替え
 
 ## A Space's right-click menu
 

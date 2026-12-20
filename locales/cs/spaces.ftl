@@ -19,6 +19,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Práce
 spaces-sample-side = Vedlejší projekt
+palette-deliver-sample = Doručit ukázkovou poštu
 
 ## New Space and Edit Space
 
@@ -35,10 +36,16 @@ spaces-save = Uložit
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Žádné účty v: { $name }
-spaces-empty-detail = Přidej sem účet nebo sem nějaké přesuň z jiného prostoru.
+spaces-empty-title = Udělej si { $name } po svém.
 spaces-empty-list = V tomto prostoru zatím nejsou žádné účty.
-spaces-move-here = Přesunout sem účty
+spaces-empty-sidebar = Zatím žádné účty
+spaces-empty-line = Prostor má vlastní doručenou poštu, hledání a nabídku Od, oddělené od tvých ostatních prostorů. Přidej účet nebo sem nějaký přesuň.
+spaces-empty-add = Přidat účet
+spaces-empty-move-heading = Nebo sem nějaký přesuň
+spaces-empty-move = Přesunout sem
+spaces-empty-move-a11y = Přesunout { $address } do { $space }
+spaces-empty-show-all = Zobrazit všechny ({ $n })
+spaces-empty-keys = Mezi prostory přepínej pomocí { $first } až { $last }
 
 ## A Space's right-click menu
 

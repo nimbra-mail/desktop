@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Lavoro
 spaces-sample-side = Progetto parallelo
+palette-deliver-sample = Recapita posta di esempio
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Salva
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Nessun account in { $name }
-spaces-empty-detail = Aggiungi qui un account o spostane qualcuno da un altro spazio.
+spaces-empty-title = Rendi { $name } tuo.
 spaces-empty-list = Ancora nessun account in questo spazio.
-spaces-move-here = Sposta qui gli account
+spaces-empty-sidebar = Ancora nessun account
+spaces-empty-line = Uno spazio ha la sua posta in arrivo, la sua ricerca e il suo menu Da, separati dagli altri spazi. Aggiungi un account o spostane qui uno.
+spaces-empty-add = Aggiungi un account
+spaces-empty-move-heading = Oppure spostane qui uno
+spaces-empty-move = Sposta qui
+spaces-empty-move-a11y = Sposta { $address } in { $space }
+spaces-empty-show-all = Mostra tutti e { $n }
+spaces-empty-keys = Cambia spazio con { $first } – { $last }
 
 ## A Space's right-click menu
 

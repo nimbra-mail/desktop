@@ -721,3 +721,173 @@ fn an_assistant_answered_for_is_forgotten_from_the_keyboard() {
         access_now().clients
     );
 }
+
+/// Settings › Spaces open on the app launched in Spaces (`spaces_tests`): Home (`h1`) then
+/// Work (`w1`, `w2`). The Settings window's own test context, for the pointer.
+fn spaces_page(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> (WindowHandle<SettingsWindow>, VisualTestContext) {
+    let settings = open_settings(nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Spaces;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    (settings, scx)
+}
+
+/// `n` frames of the Settings window, a little apart.
+fn settle(scx: &mut VisualTestContext, n: usize) {
+    for _ in 0..n {
+        std::thread::sleep(std::time::Duration::from_millis(4));
+        scx.update(|window, cx| window.simulate_next_frame(cx));
+        scx.run_until_parked();
+    }
+}
+
+fn bounds_of(scx: &mut VisualTestContext, what: String) -> gpui::Bounds<gpui::Pixels> {
+    let what: &'static str = Box::leak(what.into_boxed_str());
+    scx.debug_bounds(what)
+        .unwrap_or_else(|| panic!("{what} drawn"))
+}
+
+#[test]
+fn an_account_dragged_to_another_space_opens_its_place_there_and_settles_into_it() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    // Work's first account, onto Home's card.
+    let row = bounds_of(&mut scx, "space-account-1-0".into());
+    let target = bounds_of(&mut scx, "space-card-0".into());
+    let work_card = bounds_of(&mut scx, "space-card-1".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    assert!(
+        scx.update(|_, cx| cx.has_active_drag()),
+        "the account drags"
+    );
+    let key = crate::glide::key_of(&ids[0]);
+    assert!(crate::glide::held(super::settings_spaces::ACCOUNTS, key));
+    // Its card stands in for it at its own size, picked up where it was.
+    let from = crate::glide::picked_from().expect("a drag");
+    assert_eq!(from, row.origin);
+    let over = point(target.center().x, target.bottom() - px(4.));
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 2);
+    // Past the slot's opening (animations run on the test's clock).
+    scx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    settle(&mut scx, 2);
+    let dropping = settings
+        .read_with(&scx, |s, _| s.space_drop.clone())
+        .expect("open");
+    assert_eq!(dropping, Some((home.clone(), ids[0].clone())));
+    // Home's card grew a place as tall as the row, and the row's own place closed.
+    let grown = bounds_of(&mut scx, "space-card-0".into());
+    let tall = f32::from(grown.size.height - target.size.height);
+    // (with the line between rows the account brings)
+    assert!(
+        (tall - f32::from(row.size.height) - 1.).abs() < 0.5,
+        "{tall} {row:?}"
+    );
+    assert_eq!(
+        super::settings_spaces::hole_of(key),
+        Some(super::settings_spaces::Hole::Closing)
+    );
+    let source = bounds_of(&mut scx, "space-card-1".into());
+    let shrunk = f32::from(work_card.size.height - source.size.height);
+    // (its line going with it)
+    assert!(
+        (shrunk - f32::from(row.size.height) - 1.).abs() < 0.5,
+        "{shrunk} {source:?}"
+    );
+    // Dropped: it settles into that place (not where it was let go), in Home.
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    let landing = crate::glide::ghost_targets();
+    let (to, landed) = *landing.last().expect("its card settles");
+    assert!(landed);
+    assert_ne!(to, from);
+    assert!(grown.contains(&to), "{to:?} in {grown:?}");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[0]), home));
+    settle(&mut scx, 80);
+    assert!(!crate::glide::held(super::settings_spaces::ACCOUNTS, key));
+}
+
+#[test]
+fn esc_lets_go_of_a_dragged_account_and_it_flies_back() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, _home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    let row = bounds_of(&mut scx, "space-account-1-1".into());
+    let target = bounds_of(&mut scx, "space-card-0".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    scx.simulate_mouse_move(target.center(), MouseButton::Left, none);
+    settle(&mut scx, 4);
+    let from = crate::glide::picked_from().expect("a drag");
+    scx.simulate_keystrokes("escape");
+    scx.run_until_parked();
+    assert!(!scx.update(|_, cx| cx.has_active_drag()), "let go");
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(!landed);
+    assert_eq!(to, from, "back where it was");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[1]), work));
+    // The button coming up later drops nothing.
+    scx.simulate_mouse_up(target.center(), MouseButton::Left, none);
+    settle(&mut scx, 80);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[1]), work));
+}
+
+#[test]
+fn a_space_card_lifts_whole_and_lands_in_the_place_it_opened() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, _home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    let (first, second) = (
+        bounds_of(&mut scx, "space-card-0".into()),
+        bounds_of(&mut scx, "space-card-1".into()),
+    );
+    // Picked up by its header, Work's card lifts whole: its size, picked up where it was.
+    let grab = point(second.center().x, second.top() + px(20.));
+    scx.simulate_mouse_down(grab, MouseButton::Left, none);
+    scx.simulate_mouse_move(grab + point(px(0.), px(6.)), MouseButton::Left, none);
+    assert!(scx.update(|_, cx| cx.has_active_drag()), "the card drags");
+    let key = crate::glide::key_of(&work);
+    let size = crate::glide::size_of(super::settings_spaces::CARDS, key).expect("measured");
+    assert_eq!(size, second.size);
+    assert_eq!(crate::glide::picked_from(), Some(second.origin));
+    // Over Home's: Home slides down by Work's place, and Work lands where Home was.
+    let over = point(first.center().x, first.top() + px(10.));
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 60);
+    let slid = bounds_of(&mut scx, "space-card-0".into());
+    let _ = slid;
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(landed);
+    assert_eq!(to, first.origin);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.spaces[0].id, work));
+}

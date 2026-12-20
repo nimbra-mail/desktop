@@ -329,6 +329,10 @@ impl Nimbra {
     /// (`connect_others`) with its store open is handed over as it is, and comes back as it
     /// was left (`LeftView`), at once; another connects first.
     pub(super) fn switch_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.sample_with_spaces() {
+            self.switch_sample_account(id, cx);
+            return;
+        }
         self.leave_sidebar(cx);
         let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {

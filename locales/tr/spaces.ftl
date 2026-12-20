@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = İş
 spaces-sample-side = Yan proje
+palette-deliver-sample = Örnek posta teslim et
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Kaydet
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = { $name } içinde hesap yok
-spaces-empty-detail = Buraya bir hesap ekleyin ya da başka bir alandan hesap taşıyın.
+spaces-empty-title = { $name } alanını kendinize göre yapın.
 spaces-empty-list = Bu alanda henüz hesap yok.
-spaces-move-here = Hesapları buraya taşı
+spaces-empty-sidebar = Henüz hesap yok
+spaces-empty-line = Bir alanın, diğer alanlarınızdan ayrı kendi gelen kutusu, araması ve Kimden menüsü vardır. Bir hesap ekleyin ya da buraya bir hesap taşıyın.
+spaces-empty-add = Hesap ekle
+spaces-empty-move-heading = Ya da buraya bir hesap taşıyın
+spaces-empty-move = Buraya taşı
+spaces-empty-move-a11y = { $address } hesabını { $space } alanına taşı
+spaces-empty-show-all = { $n } hesabın tümünü göster
+spaces-empty-keys = Alanlar arasında { $first } – { $last } ile geçin
 
 ## A Space's right-click menu
 

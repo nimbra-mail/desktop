@@ -334,11 +334,12 @@ impl Nimbra {
                 let open = this.space_menu.as_ref().is_some_and(|m| m.icons);
                 this.space_menu_icons(!open, cx)
             }));
+        // Edge to edge of the menu, its swatches resting in line with the heading.
+        let edge = MENU_PAD + COLOR_PAD.3;
         let swatches = crate::side_scroll::strip(
             "space-menu-swatches",
             &menu.swatches,
-            SWATCH_GAP,
-            t.raised,
+            swatch_look(SWATCH_GAP, edge, t.raised),
             std::iter::once((None, t!("spaces-color-none")))
                 .chain(
                     nimbra_core::label_colors::PALETTE
@@ -349,15 +350,20 @@ impl Nimbra {
                 .map(|(n, (hex, name))| {
                     let picked = space.color.as_deref() == hex;
                     let id = id.clone();
+                    let side = menu.swatches.clone();
                     swatch(t, ("space-menu-color", n), hex, picked)
                         .role(gpui::Role::RadioButton)
                         .aria_label(name)
                         .aria_selected(picked)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_space_color(&id, hex.map(str::to_string), cx)
+                        .on_click(cx.listener(move |this, event, _, cx| {
+                            // Not after a press that panned the row.
+                            if side.clicks(event) {
+                                this.set_space_color(&id, hex.map(str::to_string), cx)
+                            }
                         }))
                 }),
-        );
+        )
+        .mx(dp(-edge));
         let color_block = div()
             .id("space-menu-color")
             .flex()
@@ -442,9 +448,11 @@ impl Nimbra {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         };
         let panel = shell(div().id("space-menu"))
+            .debug_selector(|| "space-menu".into())
             .left(dp(left))
             .top(dp(top))
-            .w(dp(MENU_W))
+            // Never wider than the window (a tiled one can be very narrow).
+            .w(dp(MENU_W.min(viewport.0 - 16.).max(0.)))
             .p(dp(MENU_PAD))
             .role(gpui::Role::Menu)
             .aria_label(space.name.clone())
@@ -522,7 +530,8 @@ impl Nimbra {
             let sub_left = if right + sub_w <= viewport.0 - 8. {
                 right
             } else {
-                left - sub_w - 4.
+                // Over the menu where there is no room beside it either.
+                (left - sub_w - 4.).max(8.)
             };
             let sub_top = (top + MENU_PAD + ROW_H - SUB_PAD)
                 .min(viewport.1 - sub_h - 8.)
@@ -552,6 +561,18 @@ impl Nimbra {
             .child(panel)
             .children(sub)
             .into_any_element()
+    }
+}
+
+/// How a row of colour swatches `gap` apart is laid out on `material`: edge to edge of its
+/// panel, the swatches resting `inset` in from its sides; a press anywhere on it pans it.
+pub(super) fn swatch_look(gap: f32, inset: f32, material: Hsla) -> crate::side_scroll::Look {
+    crate::side_scroll::Look {
+        gap,
+        inset: (inset, inset),
+        item: SWATCH,
+        material,
+        reorders: None,
     }
 }
 

@@ -13,7 +13,7 @@ use std::cell::RefCell;
 /// Three accounts, `w1`, `w2` and `h1` in their inboxes: the first two in Work, the third
 /// in Home (the first Space). Launched on the first, under All inboxes. Their ids and the
 /// Spaces' (Work, Home).
-fn launched_in_spaces(
+pub(super) fn launched_in_spaces(
     app: &mut gpui::TestAppContext,
 ) -> (
     OneApp,
@@ -65,7 +65,7 @@ fn sorted(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<Stri
     listed
 }
 
-fn switch(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, space: &str) {
+pub(super) fn switch(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, space: &str) {
     nimbra.update(cx, |nimbra, cx| nimbra.switch_space(space, cx));
     cx.run_until_parked();
 }
@@ -823,7 +823,11 @@ fn spaces_servers() -> [Arc<Fake>; 3] {
     ]
 }
 
-fn unread_of(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, space: &str) -> u32 {
+pub(super) fn unread_of(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    space: &str,
+) -> u32 {
     nimbra.read_with(cx, |n, _| n.space_unread(space))
 }
 
@@ -901,49 +905,6 @@ fn a_one_account_spaces_dot_counts_its_inbox_row_alone() {
 }
 
 #[test]
-fn the_samples_space_dots_match_what_their_sidebars_show() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
-    nimbra.update(cx, |n, cx| {
-        assert!(n.is_demo());
-        // As `NIMBRA_DEMO=1 NIMBRA_SPACES=1` starts.
-        crate::app::spaces::sample_spaces(&mut n.settings);
-        n.sample_spaces = true;
-        let id = |name: &str| {
-            n.settings
-                .spaces
-                .iter()
-                .find(|s| s.name == name)
-                .map(|s| s.id.clone())
-                .expect("a sample Space")
-        };
-        let (personal, side) = (id("Personal"), id("Side project"));
-        // A Space's dot is the sum of its account rows, each its share of the sample's
-        // unread rows, whatever mailbox is open in the Space shown.
-        let rows = |n: &Nimbra, space: &str| -> u32 {
-            n.settings
-                .accounts_in_space(space)
-                .map(|a| n.account_row_unread(&a.id))
-                .sum()
-        };
-        let unread = n
-            .mails
-            .iter()
-            .enumerate()
-            .filter(|(i, m)| m.unread && n.in_sample_inbox(*i))
-            .count();
-        let unread = u32::try_from(unread).unwrap();
-        assert!(unread > 0);
-        for view in [View::Starred, View::Inbox] {
-            n.select_mailbox(view, cx);
-            assert_eq!(n.space_unread(&personal), rows(n, &personal));
-            assert_eq!(n.space_unread(&personal), unread);
-            assert_eq!(n.space_unread(&side), unread);
-        }
-    });
-}
-
-#[test]
 fn an_empty_space_searches_nothing_not_even_the_space_lefts_account() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
@@ -983,7 +944,7 @@ fn an_empty_space_searches_nothing_not_even_the_space_lefts_account() {
 }
 
 /// Done on every row listed, one by one, as `E` on each does.
-fn clear_every_row(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+pub(super) fn clear_every_row(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
     for _ in 0..50 {
         let more = nimbra.update(cx, |n, cx| {
             let Some(first) = n.visible().first().copied() else {
@@ -1003,7 +964,10 @@ fn clear_every_row(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
 }
 
 /// What the list shows: Inbox zero's sky, or else the rows.
-fn zero_or_rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (bool, Vec<String>) {
+pub(super) fn zero_or_rows(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> (bool, Vec<String>) {
     let listed = sorted(nimbra, cx);
     let zero = nimbra.read_with(cx, |n, _| !n.any_visible() && n.is_zero());
     (zero, listed)
@@ -1057,67 +1021,12 @@ fn clearing_one_spaces_all_inboxes_leaves_the_other_spaces_all_inboxes_listed() 
     assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
 }
 
-/// The sample with its Spaces, as `NIMBRA_DEMO=1 NIMBRA_SPACES=1` starts, on Work's All
-/// inboxes. Its Spaces' ids by name.
-fn sample_on_all_inboxes(
-    nimbra: &Entity<Nimbra>,
-    cx: &mut gpui::VisualTestContext,
-) -> HashMap<String, String> {
-    let ids = nimbra.update(cx, |n, cx| {
-        assert!(n.is_demo());
-        crate::app::spaces::sample_spaces(&mut n.settings);
-        n.sample_spaces = true;
-        n.select_mailbox(View::ALL_INBOXES, cx);
-        n.settings
-            .spaces
-            .iter()
-            .map(|s| (s.name.clone(), s.id.clone()))
-            .collect()
-    });
-    cx.run_until_parked();
-    ids
-}
-
-#[test]
-fn the_samples_all_inboxes_cleared_is_inbox_zero() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
-    sample_on_all_inboxes(&nimbra, cx);
-    assert!(!zero_or_rows(&nimbra, cx).1.is_empty());
-    clear_every_row(&nimbra, cx);
-    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
-}
-
-#[test]
-fn each_sample_space_keeps_its_own_rows_and_place() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
-    let ids = sample_on_all_inboxes(&nimbra, cx);
-    let (work, personal, side) = (&ids["Work"], &ids["Personal"], &ids["Side project"]);
-    let all = zero_or_rows(&nimbra, cx).1;
-    clear_every_row(&nimbra, cx);
-    // Personal (two accounts): its own All inboxes, every row still there.
-    switch(&nimbra, cx, personal);
-    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
-    assert_eq!(zero_or_rows(&nimbra, cx), (false, all.clone()));
-    // Side project (one account): its Inbox, never an All inboxes it has not got.
-    switch(&nimbra, cx, side);
-    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::Inbox));
-    assert_eq!(zero_or_rows(&nimbra, cx), (false, all.clone()));
-    // Personal left on Starred comes back there.
-    switch(&nimbra, cx, personal);
-    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
-    switch(&nimbra, cx, work);
-    // Work: still Inbox zero, not rows from another Space.
-    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
-    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
-    switch(&nimbra, cx, personal);
-    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::Starred));
-}
-
 /// The sidebar's numbers for the Space shown: All inboxes' (`all_unread`), each account
 /// row's, and every account's Inbox summed (`every_sum`).
-fn space_counts(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (u32, Vec<u32>, u32) {
+pub(super) fn space_counts(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> (u32, Vec<u32>, u32) {
     nimbra.read_with(cx, |n, _| {
         let ids: Vec<String> = n.settings.space_accounts().map(|a| a.id.clone()).collect();
         let all = ids.iter().map(|id| n.inbox_unread_of(id)).sum();
@@ -1155,35 +1064,6 @@ fn clearing_all_inboxes_takes_its_counts_to_nothing_at_once() {
     assert_eq!(space_counts(&nimbra, cx), (0, vec![0, 0], 0));
 }
 
-#[test]
-fn the_samples_counts_and_dots_follow_what_each_space_cleared() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
-    let ids = sample_on_all_inboxes(&nimbra, cx);
-    let (work, personal, side) = (&ids["Work"], &ids["Personal"], &ids["Side project"]);
-    let listed = nimbra.read_with(cx, |n, _| u32::try_from(n.unread_listed()).unwrap());
-    assert!(listed > 0);
-    // Work's numbers are its rows' unread, shared between its two accounts.
-    let (all, rows, every) = space_counts(&nimbra, cx);
-    assert_eq!((all, every), (listed, listed));
-    assert_eq!(rows.iter().sum::<u32>(), listed);
-    assert!(rows.iter().all(|n| *n > 0), "{rows:?}");
-    assert_eq!(unread_of(&nimbra, cx, personal), listed);
-    assert_eq!(unread_of(&nimbra, cx, side), listed);
-    clear_every_row(&nimbra, cx);
-    assert_eq!(space_counts(&nimbra, cx), (0, vec![0, 0], 0));
-    // The other Spaces' rows are still theirs: their dots stay.
-    assert_eq!(unread_of(&nimbra, cx, personal), listed);
-    // Personal cleared too: Work's dot stays out once it is not shown.
-    switch(&nimbra, cx, personal);
-    assert_eq!(space_counts(&nimbra, cx).0, listed);
-    assert_eq!(unread_of(&nimbra, cx, work), 0);
-    clear_every_row(&nimbra, cx);
-    assert_eq!(space_counts(&nimbra, cx), (0, vec![0, 0], 0));
-    assert_eq!(unread_of(&nimbra, cx, work), 0);
-    assert_eq!(unread_of(&nimbra, cx, side), listed);
-}
-
 /// The band's scroll: where it is (0 down to −max) and how far it can go, in points.
 fn band(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (f32, f32) {
     nimbra.read_with(cx, |n, _| {
@@ -1201,9 +1081,10 @@ fn item_in_view(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, i: us
         let scroll = &n.space_band_scroll.scroll;
         let (view, at) = (scroll.bounds(), scroll.offset().x);
         let item = scroll.bounds_for_item(i).expect("the item laid out");
-        let fade = crate::ui::to_screen(crate::side_scroll::FADE);
-        let left_ok = item.left() + at >= view.left() + fade || at == gpui::px(0.);
-        let right_ok = item.right() + at <= view.right() - fade
+        let (left, right) = super::spaces::band_look(gpui::Hsla::default()).fades();
+        let (left, right) = (crate::ui::to_screen(left), crate::ui::to_screen(right));
+        let left_ok = item.left() + at >= view.left() + left || at == gpui::px(0.);
+        let right_ok = item.right() + at <= view.right() - right
             || at <= -scroll.max_offset().x + gpui::px(0.5);
         left_ok && right_ok && item.left() + at >= view.left() && item.right() + at <= view.right()
     })
@@ -1367,4 +1248,618 @@ fn the_menu_opens_with_its_spaces_colour_in_view() {
     assert!(max > 0.);
     assert_eq!(offset, -max);
     assert_eq!(crate::side_scroll::fades(offset, max), (true, false));
+}
+
+/// A Space as the tests compare them: name, icon, colour, muted, its accounts' addresses.
+type SpaceSet = (String, Option<String>, Option<String>, bool, Vec<String>);
+
+/// A backup file of `settings` with this app's part empty, read back as an import reads it.
+fn backup_of(settings: &crate::settings::Settings) -> nimbra_core::backup::Backup {
+    let bytes = nimbra_core::backup::export(settings, Default::default()).expect("exported");
+    nimbra_core::backup::Backup::read(&bytes).expect("a backup")
+}
+
+/// The Spaces as Settings has them: name, icon, colour, muted, and their accounts'
+/// addresses, in order; and the name of the Space shown.
+fn spaces_set(n: &Nimbra) -> (Vec<SpaceSet>, String) {
+    let s = &n.settings;
+    let spaces = s
+        .spaces
+        .iter()
+        .map(|space| {
+            let mut emails: Vec<String> = s
+                .accounts
+                .iter()
+                .filter(|a| s.space_of(&a.id) == space.id)
+                .map(|a| a.email.clone())
+                .collect();
+            emails.sort();
+            (
+                space.name.clone(),
+                space.icon.clone(),
+                space.color.clone(),
+                s.muted_spaces.contains(&space.id),
+                emails,
+            )
+        })
+        .collect();
+    let shown = s
+        .spaces
+        .iter()
+        .find(|sp| sp.id == s.active_space_id())
+        .map(|sp| sp.name.clone())
+        .unwrap_or_default();
+    (spaces, shown)
+}
+
+#[test]
+fn importing_a_backup_brings_its_spaces_and_the_switcher_and_keys_follow_at_once() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (_one, _, nimbra, cx) = super::app_tests::launched_with(&mut app, &servers);
+    // This computer has no Spaces.
+    nimbra.read_with(cx, |n, _| assert!(!n.spaces_shown()));
+    // Another one's: three, in its own order, the work account in Work, Side muted.
+    let (file, wanted) = nimbra.read_with(cx, |n, _| {
+        let mut other = n.settings.clone();
+        let work = other.add_space(
+            "Home",
+            "Work",
+            Some("briefcase".into()),
+            Some("#4f7cff".into()),
+        );
+        let side = other.add_space("Home", "Side", Some("rocket".into()), None);
+        let home = other.spaces[0].id.clone();
+        other.update_space(
+            &home,
+            None,
+            Some(Some("house".into())),
+            Some(Some("#2fb67c".into())),
+        );
+        let w = other
+            .accounts
+            .iter()
+            .find(|a| a.email == "me@work.example")
+            .unwrap()
+            .id
+            .clone();
+        other.set_account_space(&w, &work);
+        other.muted_spaces.insert(side.clone());
+        other.move_space(&side, 0);
+        other.switch_space(&side);
+        let wanted: Vec<_> = other
+            .spaces
+            .iter()
+            .map(|space| {
+                let mut emails: Vec<String> = other
+                    .accounts
+                    .iter()
+                    .filter(|a| other.space_of(&a.id) == space.id)
+                    .map(|a| a.email.clone())
+                    .collect();
+                emails.sort();
+                (
+                    space.name.clone(),
+                    space.icon.clone(),
+                    space.color.clone(),
+                    other.muted_spaces.contains(&space.id),
+                    emails,
+                )
+            })
+            .collect();
+        (backup_of(&other), wanted)
+    });
+    assert_eq!(file.spaces.len(), 3);
+    nimbra.update(cx, |n, cx| n.import_backup(&file, cx));
+    cx.run_until_parked();
+    let (spaces, shown) = nimbra.read_with(cx, |n, _| spaces_set(n));
+    // Names, order, icons, colours, mutes and who is in each, as the file had them; the
+    // Space shown is the shown account's.
+    assert_eq!(spaces, wanted);
+    let shown_account_space = nimbra.read_with(cx, |n, _| {
+        let id = n.settings.space_of(&n.account_id).to_string();
+        n.settings
+            .spaces
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .name
+            .clone()
+    });
+    assert_eq!(shown, shown_account_space);
+    // The switcher and the keys, without a restart.
+    nimbra.read_with(cx, |n, _| assert!(n.spaces_shown()));
+    assert!(spaces::space_keys_on());
+    let first = nimbra.read_with(cx, |n, _| n.settings.spaces[0].id.clone());
+    cx.simulate_keystrokes(&space_key(1));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), first));
+}
+
+#[test]
+fn a_backup_without_spaces_leaves_these_and_one_with_others_forgets_what_was_kept_of_these() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    // Home seen, so each Space has something kept.
+    switch(&nimbra, cx, &home);
+    switch(&nimbra, cx, &work);
+    let before = nimbra.read_with(cx, |n, _| spaces_set(n));
+    // A file with no Spaces: these stay.
+    let plain = nimbra.read_with(cx, |n, _| {
+        let mut other = n.settings.clone();
+        other.spaces.clear();
+        other.muted_spaces.clear();
+        for a in &mut other.accounts {
+            a.space = None;
+        }
+        backup_of(&other)
+    });
+    assert!(plain.spaces.is_empty());
+    nimbra.update(cx, |n, cx| n.import_backup(&plain, cx));
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |n, _| spaces_set(n)), before);
+    assert!(spaces::space_keys_on());
+    // A file with other Spaces: nothing kept for these that went.
+    let other = nimbra.read_with(cx, |n, _| {
+        let mut other = n.settings.clone();
+        other.spaces.clear();
+        for a in &mut other.accounts {
+            a.space = None;
+        }
+        let fresh = other.add_space("Mail", "Clients", None, None);
+        let id = other.accounts[0].id.clone();
+        other.set_account_space(&id, &fresh);
+        backup_of(&other)
+    });
+    nimbra.update(cx, |n, cx| n.import_backup(&other, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        let names: Vec<&str> = n.settings.spaces.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Mail", "Clients"]);
+        let ids: Vec<&String> = n.settings.spaces.iter().map(|s| &s.id).collect();
+        assert!(n.space_places.keys().all(|id| ids.contains(&id)));
+        assert!(n.space_lists.keys().all(|id| ids.contains(&id)));
+        // The shown account's Space is the one shown.
+        assert_eq!(
+            n.settings.space_of(&n.account_id),
+            n.settings.active_space_id()
+        );
+    });
+}
+
+/// `n` frames drawn, a little apart, as while something animates.
+fn frames(cx: &mut gpui::VisualTestContext, n: usize) {
+    for _ in 0..n {
+        std::thread::sleep(std::time::Duration::from_millis(4));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    }
+}
+
+/// Item `i` of a sideways row where it is drawn now (scrolled), in screen points.
+fn drawn(scroll: &gpui::ScrollHandle, i: usize) -> gpui::Bounds<gpui::Pixels> {
+    let mut item = scroll.bounds_for_item(i).expect("the item laid out");
+    item.origin.x += scroll.offset().x;
+    item
+}
+
+#[test]
+fn the_band_lines_up_with_the_search_field_docked_and_floating() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    with_more_spaces(&nimbra, cx, 10);
+    let inset = crate::ui::to_screen(SIDEBAR_INSET);
+    let near = |a: gpui::Pixels, b: gpui::Pixels| (f32::from(a) - f32::from(b)).abs() < 0.5;
+    for floating in [false, true] {
+        for width in [SIDEBAR_MIN, 300., SIDEBAR_MAX] {
+            nimbra.update(cx, |n, cx| {
+                n.settings.sidebar_width = width;
+                if floating {
+                    n.sidebar_open = false;
+                    n.peek.show_now();
+                }
+                cx.notify();
+            });
+            frames(cx, 2);
+            assert_eq!(
+                nimbra.read_with(cx, |n, _| n.sidebar_floats()),
+                floating,
+                "{width}"
+            );
+            let search = cx.debug_bounds("sidebar-search").expect("the search field");
+            let add = cx.debug_bounds("space-new").expect("the + item");
+            let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+            let view = scroll.bounds();
+            let first = drawn(&scroll, 0);
+            let at = format!("floating {floating}, {width} pt");
+            // The sidebar's own edge, as the float puts it.
+            let edge = search.left() - inset;
+            let float = crate::ui::to_screen(if floating { FLOAT_INSET } else { 0. });
+            assert!(near(edge, float), "{at}: {edge:?}");
+            // The first Space and the + on the search field's edges.
+            assert!(
+                near(first.left(), search.left()),
+                "{at}: {first:?} {search:?}"
+            );
+            assert!(
+                near(add.right(), search.right()),
+                "{at}: {add:?} {search:?}"
+            );
+            // The scroll runs from the sidebar's edge to the +, its inset inside it.
+            assert!(near(view.left(), edge), "{at}: {view:?}");
+            assert!(near(first.left() - view.left(), inset), "{at}");
+            assert!(near(view.right(), add.left()), "{at}: {view:?} {add:?}");
+            // At its end, the last Space rests a gap before the +.
+            let gap = crate::ui::to_screen(super::spaces::band_look(gpui::Hsla::default()).inset.1);
+            scroll.set_offset(gpui::point(-scroll.max_offset().x, px(0.)));
+            assert!(near(drawn(&scroll, 11).right() + gap, add.left()), "{at}");
+            // Scrolled, an item reaches the very edge.
+            scroll.set_offset(gpui::point(-inset, px(0.)));
+            assert!(near(drawn(&scroll, 0).left(), edge), "{at}");
+            scroll.set_offset(gpui::point(px(0.), px(0.)));
+        }
+    }
+}
+
+#[test]
+fn a_press_between_the_bands_items_pans_it_and_switches_nothing() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    with_more_spaces(&nimbra, cx, 10);
+    let none = Modifiers::none();
+    let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+    let y = scroll.bounds().center().y;
+    // Between the third and fourth items.
+    let gap = point(
+        (drawn(&scroll, 2).right() + drawn(&scroll, 3).left()) / 2.,
+        y,
+    );
+    cx.simulate_mouse_down(gap, MouseButton::Left, none);
+    // A jiggle under the threshold: nothing moves.
+    let jiggle = crate::ui::to_screen(crate::side_scroll::PAN_THRESHOLD) - px(1.);
+    cx.simulate_mouse_move(gap - point(jiggle, px(0.)), MouseButton::Left, none);
+    assert_eq!(band(&nimbra, cx).0, 0.);
+    // Past it, the row follows the pointer.
+    cx.simulate_mouse_move(gap - point(px(60.), px(0.)), MouseButton::Left, none);
+    cx.simulate_mouse_up(gap - point(px(60.), px(0.)), MouseButton::Left, none);
+    cx.run_until_parked();
+    assert_eq!(band(&nimbra, cx).0, -60.);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), work));
+    assert!(!cx.update(|_, cx| cx.has_active_drag()), "no item dragged");
+    // Back the other way, and no further than the start.
+    let from = gap - point(px(60.), px(0.));
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(from + point(px(200.), px(0.)), MouseButton::Left, none);
+    cx.simulate_mouse_up(from + point(px(200.), px(0.)), MouseButton::Left, none);
+    cx.run_until_parked();
+    assert_eq!(band(&nimbra, cx).0, 0.);
+    // A click on an item without moving switches to it.
+    let fifth = nimbra.read_with(cx, |n, _| n.settings.spaces[4].id.clone());
+    cx.simulate_click(drawn(&scroll, 4).center(), none);
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), fifth));
+}
+
+#[test]
+fn a_press_on_the_colour_row_pans_it_and_a_still_click_picks() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.open_space_menu(home.clone(), (40., 400.), cx));
+    cx.run_until_parked();
+    let none = Modifiers::none();
+    let scroll = nimbra.read_with(cx, |n, _| {
+        n.space_menu.as_ref().unwrap().swatches.scroll.clone()
+    });
+    let colour = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.settings
+                .spaces
+                .iter()
+                .find(|s| s.id == home)
+                .and_then(|s| s.color.clone())
+        })
+    };
+    let before = colour(cx);
+    // The row runs to the menu's edges, its first swatch resting at the heading's inset.
+    let view = scroll.bounds();
+    let inset = drawn(&scroll, 0).left() - view.left();
+    assert_eq!(
+        f32::from(inset),
+        f32::from(crate::ui::to_screen(6. + 10.)),
+        "{view:?}"
+    );
+    // Pressed on a swatch and dragged: the row pans, and no colour is picked.
+    let on = drawn(&scroll, 3).center();
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    cx.simulate_mouse_move(on - point(px(50.), px(0.)), MouseButton::Left, none);
+    cx.simulate_mouse_up(on - point(px(50.), px(0.)), MouseButton::Left, none);
+    cx.run_until_parked();
+    assert!(f32::from(scroll.offset().x) < 0., "it panned");
+    assert_eq!(colour(cx), before, "no colour picked");
+    // A click that doesn't move picks the colour under it.
+    let at = drawn(&scroll, 5).center();
+    cx.simulate_click(at, none);
+    cx.run_until_parked();
+    let picked = nimbra_core::label_colors::PALETTE[4].1;
+    assert_eq!(colour(cx).as_deref(), Some(picked));
+}
+
+#[test]
+fn a_space_dragged_to_the_bands_end_scrolls_it_and_lands_there() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    with_more_spaces(&nimbra, cx, 10);
+    let none = Modifiers::none();
+    let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+    let view = scroll.bounds();
+    let dragged = nimbra.read_with(cx, |n, _| n.settings.spaces[1].id.clone());
+    let from = drawn(&scroll, 1).center();
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, none);
+    assert!(cx.update(|_, cx| cx.has_active_drag()), "the Space drags");
+    // In the middle the row holds still.
+    cx.simulate_mouse_move(view.center(), MouseButton::Left, none);
+    frames(cx, 4);
+    assert_eq!(band(&nimbra, cx).0, 0.);
+    // Held near the right end it scrolls on, faster the closer, to the end and no further.
+    let y = view.center().y;
+    cx.simulate_mouse_move(point(view.right() - px(20.), y), MouseButton::Left, none);
+    frames(cx, 4);
+    let some = band(&nimbra, cx).0;
+    assert!(some < 0., "it scrolls");
+    frames(cx, 4);
+    assert!(band(&nimbra, cx).0 < some, "and on, with the pointer still");
+    for _ in 0..200 {
+        frames(cx, 1);
+    }
+    let (at, max) = band(&nimbra, cx);
+    assert_eq!(at, -max);
+    // Let go on the last Space: it goes there.
+    let last = drawn(&scroll, 11).center();
+    cx.simulate_mouse_move(last, MouseButton::Left, none);
+    cx.simulate_mouse_up(last, MouseButton::Left, none);
+    cx.run_until_parked();
+    let order: Vec<String> = nimbra.read_with(cx, |n, _| {
+        n.settings.spaces.iter().map(|s| s.id.clone()).collect()
+    });
+    assert_eq!(order.last(), Some(&dragged), "{order:?}");
+}
+
+/// A fourth Space, Family, with no account, shown.
+fn in_an_empty_space(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+    let empty = nimbra.update(cx, |n, cx| {
+        let id = n
+            .settings
+            .add_space("Home", "Family", Some("heart".into()), None);
+        n.save_settings(cx);
+        id
+    });
+    switch(nimbra, cx, &empty);
+    // Past the switch's slide, and the pages beside it put away.
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    frames(cx, 3);
+    empty
+}
+
+#[test]
+fn an_empty_space_shows_its_hero_and_both_columns_and_its_header_on_the_inset() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    in_an_empty_space(&nimbra, cx);
+    let pane = cx.debug_bounds("empty-space-pane").expect("the pane");
+    // One pane over the list and the reader: from the sidebar to the window's edge.
+    let side = crate::ui::to_screen(nimbra.read_with(cx, |n, _| n.side_w()));
+    let window = cx.update(|window, _| window.viewport_size());
+    assert!((f32::from(pane.left() - side)).abs() < 1.5, "{pane:?}");
+    assert!(
+        (f32::from(pane.right() - window.width)).abs() < 1.5,
+        "{pane:?}"
+    );
+    // Move one here: the other Spaces' three accounts.
+    for n in 0..3 {
+        let what: &'static str = Box::leak(format!("empty-space-move-{n}").into_boxed_str());
+        assert!(cx.debug_bounds(what).is_some(), "{what}");
+    }
+    assert!(cx.debug_bounds("empty-space-move-3").is_none());
+    // Add an account: Add account's cards.
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.account_sheet.as_ref().is_some_and(|s| s.on_welcome));
+    });
+    // The sidebar: no search field (nothing to search), the header in its place on the
+    // sidebar's inset.
+    assert!(
+        cx.debug_bounds("sidebar-search").is_none(),
+        "no search field"
+    );
+    // Its edges are the search field's elsewhere: the sidebar's inset on the left, and on
+    // the right the switcher's + (which sits on the search field's right edge).
+    let header = cx.debug_bounds("empty-space-header").expect("the header");
+    let add = cx.debug_bounds("space-new").expect("the switcher's +");
+    let inset = f32::from(crate::ui::to_screen(super::sidebar::SIDEBAR_INSET));
+    assert!((f32::from(header.left()) - inset).abs() < 0.5, "{header:?}");
+    assert!(
+        (f32::from(header.right() - add.right())).abs() < 0.5,
+        "{header:?} {add:?}"
+    );
+}
+
+#[test]
+fn move_here_moves_the_account_in_and_the_space_opens_on_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    let empty = in_an_empty_space(&nimbra, cx);
+    // The first row: Home's account (Home is the first Space).
+    let row = cx.debug_bounds("empty-space-move-0").expect("a row");
+    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.space_of(&ids[2]), empty);
+        assert!(!n.in_empty_space());
+        assert_eq!(n.settings.active_space_id(), empty);
+        assert_eq!(n.account_id, ids[2]);
+    });
+    frames(cx, 2);
+    assert!(cx.debug_bounds("empty-space-pane").is_none());
+}
+
+#[test]
+fn an_empty_space_fits_every_width_down_to_the_narrowest() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    in_an_empty_space(&nimbra, cx);
+    // Window widths: the smallest the app asks for, then as a tiling window manager
+    // leaves it (the sidebar no longer docked there).
+    for width in [1300., crate::ui::MIN_WINDOW.0, 640., 480., 360.] {
+        cx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(800.)));
+        frames(cx, 3);
+        let pane = cx.debug_bounds("empty-space-pane").expect("the pane");
+        let shown = crate::ui::from_screen(pane.size.width);
+        let layout = super::empty_space::Layout::at(shown);
+        assert_eq!(
+            layout.wide,
+            shown >= super::empty_space::WIDE - 0.5,
+            "{width}"
+        );
+        // Nothing past the pane's sides: every move row inside it.
+        for n in 0..3 {
+            let what: &'static str = Box::leak(format!("empty-space-move-{n}").into_boxed_str());
+            let row = cx.debug_bounds(what).expect("a row");
+            assert!(
+                row.left() >= pane.left() - px(0.5) && row.right() <= pane.right() + px(0.5),
+                "{width}: {row:?} in {pane:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_space_menu_and_popover_stay_inside_a_narrow_window() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    for width in [crate::ui::MIN_WINDOW.0, 480., 360., 300.] {
+        cx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(800.)));
+        frames(cx, 2);
+        let window = cx.update(|window, _| window.viewport_size());
+        let inside = |b: gpui::Bounds<gpui::Pixels>| {
+            b.left() >= px(-0.5) && b.right() <= window.width + px(0.5)
+        };
+        nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
+        frames(cx, 2);
+        let sheet = cx.debug_bounds("space-sheet").expect("the popover");
+        assert!(inside(sheet), "{width}: {sheet:?}");
+        nimbra.update(cx, |n, cx| {
+            n.close_space_sheet(cx);
+            n.open_space_menu(home.clone(), (width - 10., 500.), cx);
+            n.space_menu_icons(true, cx);
+        });
+        frames(cx, 2);
+        let menu = cx.debug_bounds("space-menu").expect("the menu");
+        assert!(inside(menu), "{width}: {menu:?}");
+        nimbra.update(cx, |n, cx| n.close_space_menu(cx));
+        frames(cx, 1);
+    }
+}
+
+#[test]
+fn the_rows_right_end_fades_as_wide_as_the_left_with_more_past_it() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    with_more_spaces(&nimbra, cx, 10);
+    frames(cx, 2);
+    let near = |a: gpui::Pixels, b: gpui::Pixels| (f32::from(a) - f32::from(b)).abs() < 0.5;
+    // The band at rest, more Spaces past its right end: that end fades, over the inset and
+    // an item, ending at the scroll's own edge just before the +.
+    let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+    let (view, offset, max) = (
+        scroll.bounds(),
+        f32::from(scroll.offset().x),
+        f32::from(scroll.max_offset().x),
+    );
+    assert_eq!(crate::side_scroll::fades(offset, max), (false, true));
+    let wide = crate::ui::to_screen(SIDEBAR_INSET + 24.);
+    let right = cx
+        .debug_bounds("space-band-fade-right")
+        .expect("the right fade");
+    let add = cx.debug_bounds("space-new").expect("the +");
+    assert!(near(right.right(), view.right()), "{right:?} {view:?}");
+    assert!(right.right() <= add.left() + px(0.5), "{right:?} {add:?}");
+    assert!(near(right.size.width, wide), "{right:?}");
+    // The same as the left's.
+    let left = cx
+        .debug_bounds("space-band-fade-left")
+        .expect("the left fade");
+    assert!(near(left.left(), view.left()) && near(left.size.width, right.size.width));
+    // The menu's colour row: its right end fades just the same, to the menu's edge.
+    nimbra.update(cx, |n, cx| n.open_space_menu(home.clone(), (40., 400.), cx));
+    frames(cx, 2);
+    let swatches = nimbra.read_with(cx, |n, _| {
+        n.space_menu.as_ref().unwrap().swatches.scroll.clone()
+    });
+    let (offset, max) = (
+        f32::from(swatches.offset().x),
+        f32::from(swatches.max_offset().x),
+    );
+    assert_eq!(crate::side_scroll::fades(offset, max), (false, true));
+    let right = cx
+        .debug_bounds("space-menu-swatches-fade-right")
+        .expect("the colour row's right fade");
+    assert!(near(right.right(), swatches.bounds().right()), "{right:?}");
+    assert!(
+        near(right.size.width, crate::ui::to_screen(16. + 18.)),
+        "{right:?}"
+    );
+}
+
+#[test]
+fn an_item_cut_by_either_end_of_the_switcher_is_always_under_a_whole_fade() {
+    use gpui::{point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    // Eight Spaces drawn as letters (no icon), as the owner had them: the row overflows by
+    // a little more than an item.
+    nimbra.update(cx, |nimbra, cx| {
+        for name in ["Side project", "Test", "Personal", "dfdf", "dfdsdg", "fdfg"] {
+            nimbra.settings.add_space("Home", name, None, None);
+        }
+        cx.notify();
+    });
+    cx.run_until_parked();
+    frames(cx, 2);
+    let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+    let max = f32::from(scroll.max_offset().x);
+    assert!(max > 0., "the row overflows");
+    let look = super::spaces::band_look(gpui::Hsla::default());
+    let view = scroll.bounds();
+    let (mut cut_left, mut cut_right) = (0, 0);
+    // Every offset, a screen point apart, from rest to the far end.
+    let steps = max.ceil() as usize;
+    for step in 0..=steps {
+        let offset = -(step as f32).min(max);
+        scroll.set_offset(point(px(offset), px(0.)));
+        frames(cx, 1);
+        let (left, right) = crate::side_scroll::strengths(&look, offset, max);
+        for ix in (0..).map_while(|ix| scroll.bounds_for_item(ix)) {
+            let (from, to) = (ix.left() + px(offset), ix.right() + px(offset));
+            // Cut by the right edge (the owner's F, its dot half gone): never left bright.
+            if to > view.right() + px(0.5) && from < view.right() {
+                cut_right += 1;
+                assert_eq!(right, 1., "offset {offset}: {ix:?} cut in {view:?}");
+            }
+            if from < view.left() - px(0.5) && to > view.left() {
+                cut_left += 1;
+                assert_eq!(left, 1., "offset {offset}: {ix:?} cut in {view:?}");
+            }
+        }
+    }
+    assert!(cut_left > 0 && cut_right > 0, "{cut_left} {cut_right}");
 }

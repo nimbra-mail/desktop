@@ -34,6 +34,8 @@ pub(super) enum PaletteRun {
     GoSpace(String),
     /// New Space (`space_sheet.rs`).
     NewSpace,
+    /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
+    DeliverSample,
     Move(MoveTarget),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
@@ -395,6 +397,18 @@ impl Nimbra {
                 ),
             ));
         }
+        // The sample with Spaces: its next new mail without waiting for it.
+        if self.sample_with_spaces() {
+            app.push((
+                false,
+                row(
+                    "inbox",
+                    t!("palette-deliver-sample").to_string(),
+                    SharedString::default(),
+                    PaletteRun::DeliverSample,
+                ),
+            ));
+        }
         let strip = |rows: Vec<(bool, PaletteRow)>| rows.into_iter().map(|(_, r)| r).collect();
         let mut go = Vec::new();
         // The other Spaces, with their keys, first among where to go.
@@ -639,6 +653,9 @@ impl Nimbra {
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
             PaletteRun::GoSpace(id) => self.switch_space(&id, cx),
             PaletteRun::NewSpace => self.open_space_sheet(None, cx),
+            PaletteRun::DeliverSample => {
+                self.deliver_sample_mail(cx);
+            }
             PaletteRun::Move(target) => {
                 if let (MoveTarget::Label(id), Some(account)) = (&target, self.targets_account()) {
                     self.recent_moves

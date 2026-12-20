@@ -30,7 +30,7 @@ const AI: &str = "ai";
 
 impl Nimbra {
     /// This Mac's backup file, as bytes.
-    fn backup_file(&self) -> anyhow::Result<Vec<u8>> {
+    pub(in crate::app) fn backup_file(&self) -> anyhow::Result<Vec<u8>> {
         let app = app_values(&AppPart {
             shortcuts: Some(crate::shortcuts::current()),
             swipes: Some(self.swipes),
@@ -50,7 +50,9 @@ impl Nimbra {
     }
 
     /// Puts a backup in place, and in effect at once.
-    fn import_backup(&mut self, backup: &Backup, cx: &mut Context<Self>) {
+    pub(in crate::app) fn import_backup(&mut self, backup: &Backup, cx: &mut Context<Self>) {
+        // An empty Space shown before: given accounts, it opens on them.
+        let away = self.shown_away();
         let mut next = self.settings.clone();
         backup.apply(&mut next);
         // Those that do more than keep a value go through their own setters first.
@@ -71,6 +73,8 @@ impl Nimbra {
             self.reset_account(id, cx);
             self.connect(false, cx);
         }
+        // The file's Spaces, when it had some: the switcher, sidebar and keys at once.
+        self.spaces_imported(away, cx);
         // The Mac app's own part, each checked as its own file is when read.
         let part = app_part(&backup.app);
         if let Some(overrides) = part.shortcuts {
@@ -78,6 +82,8 @@ impl Nimbra {
             cx.background_spawn(async { crate::shortcuts::save() })
                 .detach();
             crate::apply_shortcuts(cx);
+            // Bound again with the rest: the Space keys only while there are Spaces.
+            super::spaces::sync_space_keys(self.spaces_shown(), cx);
         }
         if let Some(swipes) = part.swipes {
             self.set_swipes(swipes, cx);
@@ -255,7 +261,7 @@ impl SettingsWindow {
     /// "Replace your settings?": what the file brings, Cancel and Replace.
     pub(super) fn import_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let import = self.confirm_import.as_ref()?;
-        let detail = replace_detail(&import.plan, &import.name);
+        let detail = replace_detail(&import.plan, &import.name, spaces_in(&import.backup));
         let replace = div()
             .id("confirm-import")
             .flex()
@@ -434,8 +440,18 @@ fn account_to_open<'a>(
     settings.default_account()
 }
 
-/// What the dialog says a file named `name` would replace, by its `plan`.
-fn replace_detail(plan: &Plan, name: &str) -> String {
+/// How many Spaces a file brings: none unless it has two or more (`Backup::apply` keeps
+/// this computer's then), and no more than the engine reads.
+fn spaces_in(backup: &Backup) -> usize {
+    let ids: std::collections::HashSet<&str> =
+        backup.spaces.iter().map(|s| s.id.as_str()).collect();
+    let n = ids.len().min(50);
+    if n >= 2 { n } else { 0 }
+}
+
+/// What the dialog says a file named `name` would replace, by its `plan`, and the `spaces`
+/// it brings (`spaces_in`).
+fn replace_detail(plan: &Plan, name: &str, spaces: usize) -> String {
     let mut detail = match plan.accounts.as_slice() {
         [] => t!("settings-backup-replace-detail", name = name).to_string(),
         accounts => t!(
@@ -464,6 +480,10 @@ fn replace_detail(plan: &Plan, name: &str) -> String {
             "settings-backup-replace-added",
             accounts = listed(&plan.added)
         ));
+    }
+    if spaces > 0 {
+        detail.push(' ');
+        detail.push_str(&t!("settings-backup-replace-spaces", n = spaces));
     }
     detail
 }
@@ -596,7 +616,7 @@ mod tests {
             _ => "computer",
         };
         assert_eq!(
-            replace_detail(&plan(&[], &[], &[]), "b.json"),
+            replace_detail(&plan(&[], &[], &[]), "b.json", 0),
             "Your preferences, shortcuts and swipe actions become the ones in “b.json”."
         );
         assert_eq!(
@@ -606,7 +626,8 @@ mod tests {
                     &["c@x.example"],
                     &["m@x.example"]
                 ),
-                "b.json"
+                "b.json",
+                0
             ),
             format!(
                 "Your preferences, shortcuts and swipe actions become the ones in “b.json”, and so do \
@@ -616,12 +637,45 @@ mod tests {
             )
         );
         assert!(
-            replace_detail(&plan(&[], &[], &["m@x.example", "n@x.example"]), "b.json").ends_with(
-                &format!(
-                    " m@x.example and n@x.example are not on this {device}: add them, then import \
-                     again to bring back their signatures."
-                )
+            replace_detail(
+                &plan(&[], &[], &["m@x.example", "n@x.example"]),
+                "b.json",
+                0
             )
+            .ends_with(&format!(
+                " m@x.example and n@x.example are not on this {device}: add them, then import \
+                     again to bring back their signatures."
+            ))
+        );
+    }
+
+    fn with_spaces(ids: &[&str]) -> Backup {
+        let mut backup =
+            Backup::read(&backup::export(&Default::default(), Default::default()).unwrap())
+                .unwrap();
+        backup.spaces = ids
+            .iter()
+            .map(|id| backup::SpaceBackup {
+                id: id.to_string(),
+                name: id.to_uppercase(),
+                ..Default::default()
+            })
+            .collect();
+        backup
+    }
+
+    #[test]
+    fn the_dialog_says_the_files_spaces_replace_these_only_when_it_has_some() {
+        assert_eq!(spaces_in(&with_spaces(&[])), 0);
+        // One Space is none: this computer's stay, as the engine leaves them.
+        assert_eq!(spaces_in(&with_spaces(&["a"])), 0);
+        assert_eq!(spaces_in(&with_spaces(&["a", "b", "c"])), 3);
+        assert_eq!(spaces_in(&with_spaces(&["a", "b", "a"])), 2);
+        let none = replace_detail(&plan(&[], &[], &[]), "b.json", 0);
+        assert!(!none.contains("Spaces"), "{none}");
+        assert_eq!(
+            replace_detail(&plan(&[], &[], &[]), "b.json", 3),
+            format!("{none} Its 3 Spaces replace yours.")
         );
     }
 

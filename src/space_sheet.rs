@@ -251,11 +251,12 @@ impl Nimbra {
             .gap(dp(4.))
             .child(div().flex().gap(dp(4.)).children(first))
             .child(div().flex().gap(dp(4.)).children(rest));
+        // Edge to edge of the popover, its swatches resting in line with the rest.
+        let side = sheet.swatches.clone();
         let swatches = crate::side_scroll::strip(
             "space-sheet-swatches",
             &sheet.swatches,
-            SWATCH_GAP,
-            t.raised,
+            super::space_menu::swatch_look(SWATCH_GAP, SHEET_PAD, t.raised),
             std::iter::once((None, t!("spaces-color-none")))
                 .chain(
                     nimbra_core::label_colors::PALETTE
@@ -269,11 +270,20 @@ impl Nimbra {
                         .role(gpui::Role::RadioButton)
                         .aria_label(label)
                         .aria_selected(picked)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sheet_change(cx, |sheet| sheet.color = hex.map(str::to_string))
+                        .on_click(cx.listener({
+                            let side = side.clone();
+                            move |this, event, _, cx| {
+                                // Not after a press that panned the row.
+                                if side.clicks(event) {
+                                    this.sheet_change(cx, |sheet| {
+                                        sheet.color = hex.map(str::to_string)
+                                    })
+                                }
+                            }
                         }))
                 }),
-        );
+        )
+        .mx(dp(-SHEET_PAD));
         let heading = |text: SharedString| meta(text, t.text3);
         // Every account on that isn't in it already: ticked, it moves here.
         let editing_id = sheet.editing.clone().unwrap_or_default();
@@ -378,8 +388,15 @@ impl Nimbra {
         .on_click(cx.listener(|this, _, _, cx| this.submit_space_sheet(cx)));
         let panel = div()
             .id("space-sheet")
+            .debug_selector(|| "space-sheet".into())
+            // Over the window, never wider than it: 12 pt in from both sides, at most its
+            // own width (a tiled window can be narrower than the popover).
             .when(!in_settings, |d| {
-                d.absolute().left(dp(12.)).bottom(dp(bottom))
+                d.absolute()
+                    .left(dp(12.))
+                    .right(dp(12.))
+                    .max_w(dp(SHEET_W))
+                    .bottom(dp(bottom))
             })
             .role(gpui::Role::Dialog)
             .aria_label(if editing {
@@ -388,7 +405,7 @@ impl Nimbra {
                 t!("spaces-new-title")
             })
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.close_space_sheet(cx)))
-            .w(dp(SHEET_W))
+            .when(in_settings, |d| d.w(dp(SHEET_W)))
             .flex()
             .flex_col()
             .gap(dp(SHEET_GAP))

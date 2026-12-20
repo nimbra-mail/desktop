@@ -166,6 +166,8 @@ pub struct Dragging<C: Card> {
     motion: Option<Motion>,
     /// The list it was dragged from, and its row's key there (`slot`).
     row: Option<(&'static str, u64)>,
+    /// A row dragged out of its list, which doesn't slide (`start_in`, `held`).
+    held: Option<(&'static str, u64)>,
     /// The row's size, for a card drawn as the row (`lifted`).
     size: Option<gpui::Size<Pixels>>,
 }
@@ -188,6 +190,7 @@ pub fn start<C: Card>(
         grab,
         motion: None,
         row: None,
+        held: None,
         size: None,
     })
 }
@@ -206,7 +209,10 @@ pub fn start_in<C: Card>(
     let size = SIZES.with(|sizes| sizes.borrow().get(&(list, key)).copied());
     if !slides {
         let view = start(card, grab, window, cx);
-        view.update(cx, |d, _| d.size = size);
+        view.update(cx, |d, _| {
+            d.size = size;
+            d.held = Some((list, key));
+        });
         return view;
     }
     LISTS.with(|lists| {
@@ -390,10 +396,38 @@ pub fn scrolled(dy: Pixels, pointer: Point<Pixels>) {
     });
     LIVE.with(|live| {
         if let Some(live) = live.borrow_mut().as_mut() {
-            live.scrolled += dy;
+            live.scrolled.y += dy;
             live.from.y += dy;
         }
     });
+}
+
+/// As `scrolled`, for a list whose rows go across (`slot_across`) that scrolled sideways by
+/// `dx`: the Space switcher's, scrolling on under an item dragged near its end.
+pub fn scrolled_across(dx: Pixels, pointer: Point<Pixels>) {
+    if dx == px(0.) {
+        return;
+    }
+    LISTS.with(|lists| {
+        for l in lists
+            .borrow_mut()
+            .values_mut()
+            .filter(|l| l.live && l.across)
+        {
+            l.moved(point(dx, px(0.)), pointer);
+        }
+    });
+    LIVE.with(|live| {
+        if let Some(live) = live.borrow_mut().as_mut() {
+            live.scrolled.x += dx;
+            live.from.x += dx;
+        }
+    });
+}
+
+/// Whether a row of `list` is being dragged (`start_in`).
+pub fn dragging_in(list: &str) -> bool {
+    LISTS.with(|lists| lists.borrow().get(list).is_some_and(|l| l.live))
 }
 
 /// A list's rows while one of them is dragged, and as they slide back after.
@@ -418,8 +452,13 @@ impl List {
     /// Every row moved by `dy`, and the gap with them to the row under the `pointer`, or
     /// back where it was over none (as `track` has it).
     fn scrolled(&mut self, dy: Pixels, pointer: Point<Pixels>) {
+        self.moved(point(px(0.), dy), pointer);
+    }
+
+    /// As `scrolled`, by `by` either way.
+    fn moved(&mut self, by: Point<Pixels>, pointer: Point<Pixels>) {
         for row in self.rows.values_mut() {
-            row.origin.y += dy;
+            row.origin += by;
         }
         self.to = self
             .rows
@@ -509,6 +548,27 @@ pub fn landed() {
     });
 }
 
+/// As `landed`, for a row dropped out of its list (`start_in` without sliding) into a
+/// place of the drop zone's, whose top left is `origin`: its card settles there and becomes
+/// the row, as a row does in its own list.
+pub fn land_at(origin: Point<Pixels>) {
+    LIVE.with(|live| {
+        if let Some(live) = live.borrow_mut().as_mut() {
+            live.landed = true;
+            live.target = Some(origin);
+        }
+    });
+}
+
+/// Whether the row `key` of `list` is out of its place, dragged without its list sliding
+/// (`start_in`): its card stands in for it while it is dragged and until it has settled,
+/// so the row draws nothing meanwhile.
+pub fn held(list: &str, key: u64) -> bool {
+    let mine = |held: Option<(&'static str, u64)>| held.is_some_and(|h| h == (list, key));
+    LIVE.with(|live| live.borrow().as_ref().is_some_and(|l| mine(l.held)))
+        || GHOSTS.with(|ghosts| ghosts.borrow().iter().any(|g| !g.done && mine(g.held)))
+}
+
 /// Whether the pointer is over a drop zone (`Card` shrinks there), from the zone's
 /// `on_drag_move`.
 pub fn over_zone(over: bool) {
@@ -534,6 +594,21 @@ pub fn layer(window: &mut Window) -> AnyElement {
                     release(window, cx);
                 }
             });
+            // Esc lets go of a card without dropping it: it flies back to its place. Heard
+            // before anything focused gets the key (once, for every window).
+            if !ESCAPES.with(|e| e.replace(true)) {
+                cx.intercept_keystrokes(|event, window, cx| {
+                    if event.keystroke.key == "escape"
+                        && cx.has_active_drag()
+                        && LIVE.with(|live| live.borrow().is_some())
+                    {
+                        cx.stop_active_drag(window);
+                        cx.stop_propagation();
+                        window.defer(cx, |window, _| finish(window));
+                    }
+                })
+                .detach();
+            }
         },
     )
     .absolute()
@@ -619,6 +694,8 @@ fn finish(window: &mut Window) {
         }
         let pointer = window.mouse_position();
         let (to, scale) = match (live.landed, live.row) {
+            // Into the place a drop zone gave it (`land_at`).
+            (true, _) if live.target.is_some() => (live.target.unwrap_or(live.from), 1.),
             // Into a list's gap, as big as it was.
             (true, Some(_)) => (gap.unwrap_or(live.from), 1.),
             (true, None) if live.shrinks() => (live.at_anchor(pointer, 0.3), 0.3),
@@ -639,6 +716,7 @@ fn finish(window: &mut Window) {
                 settle: settles.then(|| (Spring2::at(live.pos), Instant::now())),
                 morph: live.morph,
                 row: live.row,
+                held: live.held,
                 started: Instant::now(),
                 done: false,
             })
@@ -692,6 +770,8 @@ thread_local! {
     /// The size of each list's rows as last drawn (`slot`), for their cards.
     static SIZES: RefCell<HashMap<(&'static str, u64), gpui::Size<Pixels>>> =
         RefCell::new(HashMap::new());
+    /// Whether Esc is heard during a drag (`layer`).
+    static ESCAPES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Whether a row drawn this frame is still sliding (the window's `layer` asks for more).
     static SLIDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -705,13 +785,16 @@ struct Live {
     /// Where the card was picked up (its top left), to fly back to.
     from: Point<Pixels>,
     /// How far that place has moved since, as its list scrolled (`scrolled`).
-    scrolled: Pixels,
+    scrolled: Point<Pixels>,
     pos: Point<Pixels>,
     scale: f32,
     morph: f32,
     small: bool,
     landed: bool,
+    /// Where a drop zone put it (`land_at`).
+    target: Option<Point<Pixels>>,
     row: Option<(&'static str, u64)>,
+    held: Option<(&'static str, u64)>,
     scales: bool,
 }
 
@@ -795,21 +878,25 @@ impl<C: Card> Render for Dragging<C> {
         let (grab, size) = (self.grab, self.size);
         LIVE.with(|live| {
             let mut live = live.borrow_mut();
-            let (small, landed, scrolled) = live
+            let (small, landed, scrolled, target) = live
                 .as_ref()
-                .map_or((false, false, px(0.)), |l| (l.small, l.landed, l.scrolled));
+                .map_or((false, false, Point::default(), None), |l| {
+                    (l.small, l.landed, l.scrolled, l.target)
+                });
             *live = Some(Live {
                 window: id,
                 paint: Rc::new(move |pose| card.card(pose, grab, size)),
                 anchor,
-                from: motion.from + point(px(0.), scrolled),
+                from: motion.from + scrolled,
                 scrolled,
                 pos,
                 scale,
                 morph,
                 small,
                 landed,
+                target,
                 row: self.row,
+                held: self.held,
                 scales: self.card.scales(),
             });
         });
@@ -838,6 +925,8 @@ struct Ghost {
     settle: Option<(Spring2, Instant)>,
     /// The row it stands in for, shown again once it is there.
     row: Option<(&'static str, u64)>,
+    /// The same, for a row dragged out of its list (`held`).
+    held: Option<(&'static str, u64)>,
     /// How far it had turned into its other shape when let go (`Card::morphs`).
     morph: f32,
     started: Instant,
@@ -982,6 +1071,19 @@ impl Spring2 {
             && self.x.v.abs() < 1.
             && self.y.v.abs() < 1.
     }
+}
+
+/// Where each card after its drag is going, and whether it was dropped (else it flies
+/// back), in the order they were let go.
+#[cfg(test)]
+pub fn ghost_targets() -> Vec<(Point<Pixels>, bool)> {
+    GHOSTS.with(|ghosts| ghosts.borrow().iter().map(|g| (g.to.0, g.landed)).collect())
+}
+
+/// Where the card being dragged was picked up (its top left): where it flies back to.
+#[cfg(test)]
+pub fn picked_from() -> Option<Point<Pixels>> {
+    LIVE.with(|live| live.borrow().as_ref().map(|l| l.from))
 }
 
 /// The lists a drag is still going on in (`List::live`), by name.

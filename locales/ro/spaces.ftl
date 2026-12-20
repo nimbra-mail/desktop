@@ -18,6 +18,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Muncă
 spaces-sample-side = Proiect secundar
+palette-deliver-sample = Livrează e-mail de exemplu
 
 ## New Space and Edit Space
 
@@ -34,10 +35,16 @@ spaces-save = Salvează
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Niciun cont în { $name }
-spaces-empty-detail = Adăugați aici un cont sau mutați câteva din alt spațiu.
+spaces-empty-title = Faceți din { $name } spațiul dumneavoastră.
 spaces-empty-list = Încă niciun cont în acest spațiu.
-spaces-move-here = Mută conturi aici
+spaces-empty-sidebar = Încă niciun cont
+spaces-empty-line = Un spațiu are propria căsuță de intrare, căutare și meniu De la, separate de celelalte spații. Adăugați un cont sau mutați unul aici.
+spaces-empty-add = Adăugați un cont
+spaces-empty-move-heading = Sau mutați unul aici
+spaces-empty-move = Mută aici
+spaces-empty-move-a11y = Mută { $address } în { $space }
+spaces-empty-show-all = Afișează toate cele { $n }
+spaces-empty-keys = Comutați între spații cu { $first } – { $last }
 
 ## A Space's right-click menu
 

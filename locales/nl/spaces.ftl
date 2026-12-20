@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Werk
 spaces-sample-side = Zijproject
+palette-deliver-sample = Voorbeeldmail bezorgen
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Bewaar
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Geen accounts in { $name }
-spaces-empty-detail = Voeg hier een account toe, of verplaats er een paar vanuit een andere ruimte.
+spaces-empty-title = Maak { $name } helemaal van jou.
 spaces-empty-list = Nog geen accounts in deze ruimte.
-spaces-move-here = Verplaats accounts hierheen
+spaces-empty-sidebar = Nog geen accounts
+spaces-empty-line = Een ruimte heeft een eigen inbox, zoekfunctie en Van-menu, los van je andere ruimtes. Voeg een account toe of verplaats er een hierheen.
+spaces-empty-add = Account toevoegen
+spaces-empty-move-heading = Of verplaats er een hierheen
+spaces-empty-move = Hierheen verplaatsen
+spaces-empty-move-a11y = { $address } naar { $space } verplaatsen
+spaces-empty-show-all = Alle { $n } tonen
+spaces-empty-keys = Wissel van ruimte met { $first } tot { $last }
 
 ## A Space's right-click menu
 

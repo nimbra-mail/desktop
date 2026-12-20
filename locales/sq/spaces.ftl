@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Puna
 spaces-sample-side = Projekt anësor
+palette-deliver-sample = Dërgo postë shembull
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Ruaj
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Asnjë llogari në { $name }
-spaces-empty-detail = Shtoni një llogari këtu, ose zhvendosni disa nga një hapësirë tjetër.
+spaces-empty-title = Bëjeni { $name } tuajën.
 spaces-empty-list = Ende asnjë llogari në këtë hapësirë.
-spaces-move-here = Zhvendos llogaritë këtu
+spaces-empty-sidebar = Ende pa llogari
+spaces-empty-line = Një hapësirë ka kutinë e vet hyrëse, kërkimin dhe menynë Nga, veçmas hapësirave të tjera. Shtoni një llogari ose zhvendosni një këtu.
+spaces-empty-add = Shtoni një llogari
+spaces-empty-move-heading = Ose zhvendosni një këtu
+spaces-empty-move = Zhvendose këtu
+spaces-empty-move-a11y = Zhvendose { $address } te { $space }
+spaces-empty-show-all = Shfaqi të { $n }
+spaces-empty-keys = Ndërroni hapësirën me { $first } deri { $last }
 
 ## A Space's right-click menu
 

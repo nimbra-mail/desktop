@@ -85,12 +85,11 @@ pub(super) struct SpaceLists {
     pub(super) all_inboxes_whole: bool,
 }
 
-/// What a sample Space keeps while another is shown. The sample has one set of rows for
-/// every account, so each Space keeps which of them were cleared, and the mailbox it was
-/// left on: clearing one Space's All inboxes leaves the others' rows where they were.
+/// Where a sample Space was left while another is shown: its account and mailbox. What
+/// was cleared stays with the rows, each its own account's (`data::sample_accounts`).
 pub(super) struct SampleSpace {
-    mailbox: View,
-    done: Vec<bool>,
+    pub(super) account: String,
+    pub(super) mailbox: View,
 }
 
 /// Where switching to a Space goes: an account of it, and the mailbox to open there (`None`:
@@ -150,13 +149,11 @@ pub(super) fn sample_spaces(settings: &mut crate::settings::Settings) {
     if !settings.accounts.is_empty() {
         return;
     }
-    settings.accounts = vec![
-        plain_account("", "mira.kovac@gmail.com"),
-        plain_account("a1", "mira@icloud.com"),
-        plain_account("a2", "mira@northwind.studio"),
-        plain_account("a3", "hello@northwind.studio"),
-        plain_account("a4", "press@northwind.studio"),
-    ];
+    use crate::data::sample_accounts::{ACCOUNTS, HELLO, PRESS, WORK};
+    settings.accounts = ACCOUNTS
+        .iter()
+        .map(|(id, email)| plain_account(id, email))
+        .collect();
     let color = |i: usize| Some(nimbra_core::label_colors::PALETTE[i].1.to_string());
     let first = t!("spaces-first-name");
     let work = settings.add_space(
@@ -174,10 +171,10 @@ pub(super) fn sample_spaces(settings: &mut crate::settings::Settings) {
     if let Some(personal) = settings.spaces.first().map(|s| s.id.clone()) {
         settings.update_space(&personal, None, Some(Some("house".into())), Some(color(4)));
     }
-    for id in ["a2", "a3"] {
+    for id in [WORK, HELLO] {
         settings.set_account_space(id, &work);
     }
-    settings.set_account_space("a4", &side);
+    settings.set_account_space(PRESS, &side);
     settings.move_space(&work, 0);
     settings.switch_space(&work);
     settings.active = String::new();
@@ -210,7 +207,7 @@ impl Nimbra {
 
     /// The account's Inbox's unread count, as the sidebar's row shows it.
     pub(super) fn inbox_unread_of(&self, id: &str) -> u32 {
-        if self.is_demo() && self.sample_spaces {
+        if self.sample_with_spaces() {
             return self.sample_inbox_unread(id);
         }
         if id == self.account_id {
@@ -218,34 +215,6 @@ impl Nimbra {
         } else {
             self.account_unread.get(id).copied().unwrap_or(0)
         }
-    }
-
-    /// The sample with Spaces: an account's Inbox unread, from its Space's rows as that
-    /// Space left them (`SampleSpace`). The sample's Inbox rows are shared out in turn
-    /// between the Space's accounts, so its numbers add up to what its All inboxes lists,
-    /// and go out as its mail is read or cleared.
-    fn sample_inbox_unread(&self, id: &str) -> u32 {
-        let space = self.settings.space_of(id);
-        let accounts: Vec<&str> = self
-            .settings
-            .accounts_in_space(space)
-            .map(|a| a.id.as_str())
-            .collect();
-        let Some(at) = accounts.iter().position(|a| *a == id) else {
-            return 0;
-        };
-        let done = if space == self.settings.active_space_id() {
-            Some(&self.done)
-        } else {
-            self.sample_spaces_left.get(space).map(|s| &s.done)
-        };
-        let cleared = |i: usize| done.and_then(|d| d.get(i)).copied().unwrap_or(false);
-        let unread = (0..self.mails.len())
-            .filter(|&i| self.in_sample_inbox(i))
-            .enumerate()
-            .filter(|(n, i)| n % accounts.len() == at && self.mails[*i].unread && !cleared(*i))
-            .count();
-        u32::try_from(unread).unwrap_or(u32::MAX)
     }
 
     /// The sidebar's colours in the Space shown: its colour mixed into the sidebar's own
@@ -288,43 +257,25 @@ impl Nimbra {
         self.land(landing, cx);
     }
 
-    /// The same in the sample: the Space left keeps what was cleared of the sample's rows
-    /// and its mailbox (`SampleSpace`), and the one shown gets its own back, or, the first
-    /// time, every row and its landing's mailbox (All inboxes with two accounts or more,
-    /// else the Inbox).
+    /// The same in the sample: the Space left keeps its account and mailbox
+    /// (`SampleSpace`), and the one shown opens where it was left, or, the first time, on
+    /// its landing (`sample_landing`). Its rows are its accounts' own (`sample_listed_here`).
     fn switch_sample_space(&mut self, id: &str, cx: &mut Context<Self>) {
         let left = self.settings.active_space_id().to_string();
         let kept = SampleSpace {
+            account: self.account_id.clone(),
             mailbox: self.mailbox,
-            done: std::mem::take(&mut self.done),
         };
         self.sample_spaces_left.insert(left, kept);
+        let (account, mailbox) = self.sample_landing(id);
+        self.sample_spaces_left.remove(id);
         self.show_space(id);
         self.save_settings(cx);
-        let several = self.settings.space_accounts().count() >= 2;
-        let SampleSpace { mailbox, done } =
-            self.sample_spaces_left
-                .remove(id)
-                .unwrap_or_else(|| SampleSpace {
-                    mailbox: if several {
-                        View::ALL_INBOXES
-                    } else {
-                        View::Inbox
-                    },
-                    done: vec![false; self.mails.len()],
-                });
         // Undo is of the Space left's rows, as a switch of mailbox forgets it.
         self.history.clear();
         self.history_groups.clear();
         self.picked.clear();
-        self.done = done;
-        self.done.resize(self.mails.len(), false);
-        // Every account's mailboxes only where there are several.
-        let mailbox = if mailbox.is_every() && !several {
-            View::Inbox
-        } else {
-            mailbox
-        };
+        self.account_id = account;
         if self.mailbox == mailbox {
             self.selected = self.visible().first().copied().unwrap_or(0);
         } else {
@@ -630,6 +581,29 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// A backup was put in place (`settings_backup.rs`): its Spaces, when it had two or
+    /// more, replaced these. What was kept of Spaces gone goes, the switcher's pages are made
+    /// again, the Space keys follow whether there are Spaces, and the Space shown follows its
+    /// account as after any change of Space (`spaces_changed`). `away`: an empty Space was
+    /// shown before.
+    pub(super) fn spaces_imported(&mut self, away: bool, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self.settings.spaces.iter().map(|s| s.id.clone()).collect();
+        let kept = |id: &String| ids.contains(id);
+        self.space_places.retain(|id, _| kept(id));
+        self.space_lists.retain(|id, _| kept(id));
+        self.sample_spaces_left.retain(|id, _| kept(id));
+        if self.settings_space.as_ref().is_some_and(|id| !kept(id)) {
+            self.settings_space = None;
+        }
+        self.spaces_rearranged();
+        sync_space_keys(self.spaces_shown(), cx);
+        self.follow_shown_account();
+        self.spaces_changed(away && self.settings.spaces_on(), cx);
+        if self.spaces_shown() {
+            self.space_band_scroll.reveal(self.space_index());
+        }
+    }
+
     /// The Space an account being added goes in: the one shown (`None` without Spaces).
     pub(super) fn shown_space(&self) -> Option<String> {
         self.settings
@@ -766,16 +740,27 @@ impl crate::glide::Card for DraggedSpace {
     }
 }
 
-/// The switcher band (`Nimbra/SpaceBar`): its height and padding, inside the sidebar's own
-/// 12 pt, so the glyphs line up with the rows' icons and + centres over the gear.
+/// The switcher band (`Nimbra/SpaceBar`): its padding above and below the items. Across,
+/// it runs from the sidebar's edge, its first item and its + on the search field's edges
+/// (`SIDEBAR_INSET`).
 const BAND_PAD_Y: f32 = 6.;
-const BAND_PAD_LEFT: f32 = 12. + 6.;
-const BAND_PAD_RIGHT: f32 = 12. + 7.;
 /// An item (`Nimbra/SpaceItem`): its side, radius and glyph, and the gap between items.
 const ITEM: f32 = 24.;
 const ITEM_RADIUS: f32 = 7.;
 const ITEM_GLYPH: f32 = 16.;
 const ITEM_GAP: f32 = 4.;
+/// How the band's scrolling row is laid out on the sidebar's `material`: from the sidebar's
+/// edge, its first item at the inset, its last a gap before the +.
+pub(super) fn band_look(material: Hsla) -> crate::side_scroll::Look {
+    crate::side_scroll::Look {
+        gap: ITEM_GAP,
+        inset: (SIDEBAR_INSET, ITEM_GAP),
+        item: ITEM,
+        material,
+        reorders: Some("space-switcher"),
+    }
+}
+
 /// The unread dot on an item, and its ring in the sidebar's colour.
 const UNREAD_DOT: f32 = 6.;
 const UNREAD_RING: f32 = 1.5;
@@ -846,7 +831,7 @@ impl Nimbra {
 
     /// The unread a Space's sidebar shows for its accounts: with two or more, the sum of
     /// their rows' numbers (`account_row_unread`); with one, its Inbox row's (no row of its
-    /// own, so nothing from its other folders). The sample's Spaces count their own rows
+    /// own, so nothing from its other folders). The sample's accounts count their own rows
     /// (`sample_inbox_unread`). None
     /// for the Space shown or a muted one: its dot, and what screen readers say of it.
     pub(super) fn space_unread(&self, space: &str) -> u32 {
@@ -1016,6 +1001,7 @@ impl Nimbra {
         let (hover, text2) = (t.hover, t.text2);
         let add = div()
             .id("space-new")
+            .debug_selector(|| "space-new".into())
             .group("space-new")
             .flex()
             .flex_none()
@@ -1037,6 +1023,8 @@ impl Nimbra {
             .aria_label(t!("spaces-new"))
             .tooltip(tip(t.dark, t!("spaces-new"), ""))
             .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet(None, cx)));
+        // The scroll runs from the sidebar's edge to the +, the items resting at the inset;
+        // a press between them pans it, as one on an item drags it.
         Some(
             div()
                 .id("space-switcher")
@@ -1046,18 +1034,16 @@ impl Nimbra {
                 .flex_none()
                 .items_center()
                 .h(dp(ITEM + 2. * BAND_PAD_Y))
-                .pl(dp(BAND_PAD_LEFT))
-                .pr(dp(BAND_PAD_RIGHT))
-                .gap(dp(ITEM_GAP))
+                .pr(dp(SIDEBAR_INSET))
                 .child(
                     crate::side_scroll::strip(
                         "space-band",
                         &self.space_band_scroll,
-                        ITEM_GAP,
-                        sidebar,
+                        band_look(sidebar),
                         items,
                     )
-                    .flex_1(),
+                    .flex_1()
+                    .h_full(),
                 )
                 .child(add)
                 .into_any_element(),
@@ -1066,61 +1052,6 @@ impl Nimbra {
 }
 
 impl Nimbra {
-    /// The sidebar of an empty Space: its chip and name, what to do, Add account (it joins
-    /// this Space) and Move accounts here (Edit Space, its accounts to tick).
-    pub(super) fn empty_space_view(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let id = self.settings.active_space_id().to_string();
-        let Some(space) = self.settings.spaces.iter().find(|s| s.id == id).cloned() else {
-            return div().into_any_element();
-        };
-        let others = self.settings.on_accounts().next().is_some();
-        div()
-            .id("empty-space")
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(dp(10.))
-            .px(dp(18.))
-            .pt(dp(16.))
-            .child(space_chip(t, &space, 36., 18., 10.))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(t.text)
-                    .child(t!("spaces-empty-title", name = space.name.as_str())),
-            )
-            .child(meta(t!("spaces-empty-detail"), t.text3))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(dp(6.))
-                    .pt(dp(4.))
-                    .child(
-                        button(t, ButtonKind::Secondary, &t!("sidebar-add-account"), None)
-                            .id("empty-space-add")
-                            .role(gpui::Role::Button)
-                            .aria_label(t!("sidebar-add-account"))
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.open_account_sheet(None, cx)),
-                            ),
-                    )
-                    .when(others, |d| {
-                        d.child(
-                            button(t, ButtonKind::Secondary, &t!("spaces-move-here"), None)
-                                .id("empty-space-move")
-                                .role(gpui::Role::Button)
-                                .aria_label(t!("spaces-move-here"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.open_space_sheet(Some(id.clone()), cx)
-                                })),
-                        )
-                    }),
-            )
-            .into_any_element()
-    }
-
     /// The list and the reader of an empty Space: nothing of another Space's.
     pub(super) fn empty_space_pane(&self, t: &Theme, list: bool) -> AnyElement {
         div()

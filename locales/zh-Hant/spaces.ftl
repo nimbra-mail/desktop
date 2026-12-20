@@ -16,6 +16,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = 工作
 spaces-sample-side = 副業專案
+palette-deliver-sample = 投遞範例郵件
 
 ## New Space and Edit Space
 
@@ -32,10 +33,16 @@ spaces-save = 儲存
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = 「{ $name }」中沒有帳號
-spaces-empty-detail = 在這裡加入帳號，或從其他空間移入帳號。
+spaces-empty-title = 打造屬於你的{ $name }。
 spaces-empty-list = 此空間中還沒有帳號。
-spaces-move-here = 將帳號移到這裡
+spaces-empty-sidebar = 還沒有帳號
+spaces-empty-line = 空間有自己的收件匣、搜尋和寄件者選單，與你的其他空間分開。加入一個帳號，或將帳號移到這裡。
+spaces-empty-add = 加入帳號
+spaces-empty-move-heading = 或將帳號移到這裡
+spaces-empty-move = 移到這裡
+spaces-empty-move-a11y = 將 { $address } 移到{ $space }
+spaces-empty-show-all = 顯示全部 { $n } 個
+spaces-empty-keys = 使用 { $first } 至 { $last } 切換空間
 
 ## A Space's right-click menu
 

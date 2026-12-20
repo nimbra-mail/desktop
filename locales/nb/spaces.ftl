@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Jobb
 spaces-sample-side = Sideprosjekt
+palette-deliver-sample = Lever eksempelpost
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Lagre
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Ingen kontoer i { $name }
-spaces-empty-detail = Legg til en konto her, eller flytt noen hit fra et annet område.
+spaces-empty-title = Gjør { $name } til ditt.
 spaces-empty-list = Ingen kontoer i dette området ennå.
-spaces-move-here = Flytt kontoer hit
+spaces-empty-sidebar = Ingen kontoer ennå
+spaces-empty-line = Et område har sin egen innboks, søk og Fra-meny, atskilt fra de andre områdene dine. Legg til en konto, eller flytt en hit.
+spaces-empty-add = Legg til en konto
+spaces-empty-move-heading = Eller flytt en hit
+spaces-empty-move = Flytt hit
+spaces-empty-move-a11y = Flytt { $address } til { $space }
+spaces-empty-show-all = Vis alle { $n }
+spaces-empty-keys = Bytt område med { $first } til { $last }
 
 ## A Space's right-click menu
 

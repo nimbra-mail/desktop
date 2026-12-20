@@ -1239,6 +1239,87 @@ impl Nimbra {
         tinted.in_sidebar()
     }
 
+    /// The sidebar's search field, at the top of its rows (an empty Space's too): click or
+    /// / to search, ✕ to end a search.
+    pub(super) fn search_field(
+        &self,
+        t: &Theme,
+        cursor: Option<&SidebarRow>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(8.))
+            .pl(dp(10.))
+            .pr(dp(6.))
+            .py(dp(6.))
+            .rounded(dp(9.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .cursor_pointer()
+            .id("jump")
+            .debug_selector(|| "sidebar-search".into())
+            .cursor(gpui::CursorStyle::IBeam)
+            .on_click(cx.listener(|this, _, _, cx| this.focus_search(cx)))
+            .when(self.mailbox.base() == View::Search, |d| {
+                d.border_color(t.mint)
+            })
+            .when(cursor == Some(&SidebarRow::Search), |d| {
+                d.border_color(t.mint).relative().child(reveal(
+                    self.sidebar_scroll.clone(),
+                    self.reveal_cursor.clone(),
+                    SIDEBAR_CLEAR,
+                ))
+            })
+            .child(icon("search", 16., t.text3))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .text_color(if self.query.is_empty() {
+                        t.text3
+                    } else {
+                        t.text
+                    })
+                    .child(if self.query.is_empty() {
+                        t!("sidebar-search")
+                    } else {
+                        short(&self.typed_query(), 24)
+                    }),
+            )
+            // A search is on: ✕ ends it (back to where it started), in place of /.
+            .child(if self.query.is_empty() {
+                let key = crate::shortcuts::label("focus-search");
+                div()
+                    .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
+                    .into_any_element()
+            } else {
+                let hover = t.hover;
+                div()
+                    .id("search-clear")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(dp(20.))
+                    .rounded(dp(5.))
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
+                    .child(icon("x", 13., t.text3))
+                    .own_press()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.clear_search(cx);
+                    }))
+                    .into_any_element()
+            })
+    }
+
     /// The sidebar's rows, under its top and over the Space switcher: search, the accounts,
     /// the mailboxes and labels (or an empty Space's message), scrolling, with their fade
     /// and scroll bar. Also where the keyboard's cursor is, for the footer. Drawn for the
@@ -1741,7 +1822,7 @@ impl Nimbra {
             .min_h(dp(0.))
             // With several accounts it can be taller than the window: it scrolls.
             .overflow_y_scroll()
-            .px(dp(12.))
+            .px(dp(SIDEBAR_INSET))
             .pb(dp(10.))
             .child(
                 div()
@@ -1749,78 +1830,7 @@ impl Nimbra {
                     .flex_none()
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(8.))
-                    .pl(dp(10.))
-                    .pr(dp(6.))
-                    .py(dp(6.))
-                    .rounded(dp(9.))
-                    .bg(t.hover)
-                    .border_1()
-                    .border_color(t.border)
-                    .cursor_pointer()
-                    .id("jump")
-                    .cursor(gpui::CursorStyle::IBeam)
-                    .on_click(cx.listener(|this, _, _, cx| this.focus_search(cx)))
-                    .when(self.mailbox.base() == View::Search, |d| {
-                        d.border_color(t.mint)
-                    })
-                    .when(cursor == Some(SidebarRow::Search), |d| {
-                        d.border_color(t.mint).relative().child(reveal(
-                            self.sidebar_scroll.clone(),
-                            self.reveal_cursor.clone(),
-                            SIDEBAR_CLEAR,
-                        ))
-                    })
-                    .child(icon("search", 16., t.text3))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(dp(0.))
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_color(if self.query.is_empty() {
-                                t.text3
-                            } else {
-                                t.text
-                            })
-                            .child(if self.query.is_empty() {
-                                t!("sidebar-search")
-                            } else {
-                                short(&self.typed_query(), 24)
-                            }),
-                    )
-                    // A search is on: ✕ ends it (back to where it started), in place of /.
-                    .child(if self.query.is_empty() {
-                        let key = crate::shortcuts::label("focus-search");
-                        div()
-                            .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
-                            .into_any_element()
-                    } else {
-                        let hover = t.hover;
-                        div()
-                            .id("search-clear")
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(dp(20.))
-                            .rounded(dp(5.))
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(hover))
-                            .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
-                            .child(icon("x", 13., t.text3))
-                            .own_press()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.clear_search(cx);
-                            }))
-                            .into_any_element()
-                    }),
-            )
+            .child(self.search_field(t, cursor.as_ref(), cx))
             .when(many, |d| {
                 d.child(
                     nav(
@@ -2060,7 +2070,7 @@ impl Nimbra {
             // An empty Space: what to do instead of another Space's mailboxes.
             .map(|d| {
                 if self.in_empty_space() {
-                    d.child(self.empty_space_view(t, cx))
+                    d.child(self.empty_space_view(t))
                 } else {
                     d.child(scrolled)
                 }
@@ -2392,11 +2402,11 @@ impl Nimbra {
             .unwrap_or_else(|| self.me_initials.to_string());
         // Room for the address: the sidebar, less the footer's and the row's padding (12 and
         // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
-        let text_w = (self.side_w() - 2. * 12. - 2. * 6. - 28. - 2. * 10. - 30.).max(24.);
+        let text_w = (self.side_w() - 2. * SIDEBAR_INSET - 2. * 6. - 28. - 2. * 10. - 30.).max(24.);
         let footer = div()
             .relative()
             .flex_none()
-            .px(dp(12.))
+            .px(dp(SIDEBAR_INSET))
             .py(dp(8.))
             .border_t_1()
             .border_color(t.border_strong)
@@ -2569,6 +2579,10 @@ pub(super) const SIDEBAR_MAX: f32 = 380.;
 
 pub(super) const NAV_RADIUS: f32 = 8.;
 
+/// The sidebar's content's inset from its sides, docked or floating: the search field's
+/// edges, the footer's, and the Space switcher's (its first item at rest, and its +).
+pub(super) const SIDEBAR_INSET: f32 = 12.;
+
 /// Between the search field and the first row under it.
 pub(super) const SEARCH_GAP: f32 = 10.;
 
@@ -2596,7 +2610,7 @@ pub(super) const SIDEBAR_CLEAR: f32 = 12.;
 
 /// The room from `SIDEBAR_TOP` to the search field: its top edge is on the line under the
 /// toolbars to its right (whose height does not zoom, while the sidebar does).
-fn search_clear() -> f32 {
+pub(super) fn search_clear() -> f32 {
     (crate::ui::top_bar() - 1. / crate::ui::zoom() - SIDEBAR_TOP).max(0.)
 }
 

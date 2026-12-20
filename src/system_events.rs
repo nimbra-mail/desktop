@@ -879,6 +879,9 @@ impl Nimbra {
 
     /// The badge's number for every account connected, whatever Space is shown.
     pub(super) fn badge_count(&self) -> u32 {
+        if self.sample_with_spaces() {
+            return self.sample_badge();
+        }
         let shown = self.connection.is_some().then(|| self.inbox_unread());
         badge(
             self.settings.badge_count,

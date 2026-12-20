@@ -75,6 +75,20 @@ pub fn past(edge: Edge, offset: Point<Pixels>, max: Point<Pixels>) -> Pixels {
     past.max(px(0.))
 }
 
+/// How strongly the fade at `edge` of an element scrolled to `offset` of at most `max` shows
+/// (0 to 1): growing with what runs past the edge (`past`), whole once that is `clear`
+/// (design points) or more. With no `clear` it is whole as soon as anything is past.
+pub fn strength(edge: Edge, offset: Point<Pixels>, max: Point<Pixels>, clear: f32) -> f32 {
+    let past = crate::ui::from_screen(past(edge, offset, max));
+    if past <= 0. {
+        0.
+    } else if clear <= 0. {
+        1.
+    } else {
+        (past / clear).min(1.)
+    }
+}
+
 /// `fade` at any edge: at the bottom, what is still below fades out there, until the end
 /// is within `clear` of it; at the sides, the same for a row that scrolls sideways
 /// (`height` is then its width). On an opaque material it is a plain, eased gradient.
@@ -88,8 +102,7 @@ pub fn fade_at(
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            let past = past(edge, scroll.offset(), scroll.max_offset());
-            let strength = (crate::ui::from_screen(past) / clear).clamp(0., 1.);
+            let strength = strength(edge, scroll.offset(), scroll.max_offset(), clear);
             if strength == 0. {
                 return;
             }

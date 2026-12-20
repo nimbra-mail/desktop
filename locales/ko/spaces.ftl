@@ -16,6 +16,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = 업무
 spaces-sample-side = 사이드 프로젝트
+palette-deliver-sample = 샘플 메일 배달
 
 ## New Space and Edit Space
 
@@ -32,10 +33,16 @@ spaces-save = 저장
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = { $name }에 계정이 없음
-spaces-empty-detail = 여기에 계정을 추가하거나 다른 스페이스에서 계정을 옮겨 오세요.
+spaces-empty-title = { $name } 스페이스를 나만의 공간으로 만드세요.
 spaces-empty-list = 이 스페이스에 아직 계정이 없습니다.
-spaces-move-here = 계정을 여기로 이동
+spaces-empty-sidebar = 아직 계정이 없습니다
+spaces-empty-line = 스페이스에는 다른 스페이스와 분리된 자체 받은편지함, 검색, 보낸 사람 메뉴가 있습니다. 계정을 추가하거나 여기로 옮겨 오세요.
+spaces-empty-add = 계정 추가
+spaces-empty-move-heading = 또는 여기로 옮기기
+spaces-empty-move = 여기로 이동
+spaces-empty-move-a11y = { $address }을(를) { $space }(으)로 이동
+spaces-empty-show-all = { $n }개 모두 보기
+spaces-empty-keys = { $first }~{ $last }로 스페이스 전환
 
 ## A Space's right-click menu
 

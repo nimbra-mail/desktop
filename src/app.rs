@@ -53,6 +53,8 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
 
+#[path = "empty_space.rs"]
+mod empty_space;
 #[path = "settings_window.rs"]
 mod settings_window;
 use settings_window::SettingsWindow;
@@ -150,6 +152,9 @@ mod space_swipe;
 #[path = "spaces.rs"]
 pub(crate) mod spaces;
 pub use spaces::GoSpace;
+// The sample mail with Spaces: each account's own inbox, and mail arriving over time.
+#[path = "sample_spaces.rs"]
+mod sample_spaces;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
@@ -161,6 +166,9 @@ mod app_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
+#[cfg(test)]
+#[path = "sample_spaces_tests.rs"]
+mod sample_spaces_tests;
 #[cfg(test)]
 #[path = "spaces_tests.rs"]
 mod spaces_tests;
@@ -870,9 +878,10 @@ pub struct Nimbra {
     space_lists: HashMap<String, spaces::SpaceLists>,
     /// The sample mail shows Spaces (`NIMBRA_SPACES`, for screenshots of them).
     sample_spaces: bool,
-    /// What each sample Space not shown left of the sample's one set of rows, by Space id
-    /// (`spaces::SampleSpace`).
+    /// Where each sample Space not shown was left, by Space id (`spaces::SampleSpace`).
     sample_spaces_left: HashMap<String, spaces::SampleSpace>,
+    /// The sample's mail arriving over time, with its Spaces only (`sample_spaces.rs`).
+    sample_arrivals: Option<sample_spaces::Arrivals>,
     /// The rows on screen are the Space left's, after a switch, until a mailbox is entered:
     /// an every-view is then never kept as this Space's (`remember_mailbox`).
     space_rows_stale: bool,
@@ -1954,7 +1963,12 @@ impl Nimbra {
                 && !settings
                     .on_accounts()
                     .any(|a| a.kind() != AccountKind::Gmail));
-        let mails = if demo { inbox() } else { Vec::new() };
+        // With its Spaces, each sample account has an inbox of its own.
+        let mails = match (demo, sample_spaces) {
+            (true, true) => crate::data::sample_accounts::inboxes(),
+            (true, false) => inbox(),
+            (false, _) => Vec::new(),
+        };
         // Sample data never asks the network or the real store for pictures.
         let picture_lookup: Arc<dyn pictures::Lookup> = if demo {
             Arc::new(pictures::Sample(
@@ -2279,6 +2293,7 @@ impl Nimbra {
             space_lists: HashMap::new(),
             sample_spaces,
             sample_spaces_left: HashMap::new(),
+            sample_arrivals: None,
             space_rows_stale: false,
             settings_space: None,
             space_sheet: None,
@@ -2797,8 +2812,9 @@ impl Nimbra {
         if this.spaces_shown() {
             this.space_band_scroll.reveal(this.space_index());
         }
-        // The sample's Spaces' unread is their rows' (`spaces::sample_inbox_unread`).
+        // The sample's Spaces: each account's own rows, and its mail arriving.
         if sample_spaces {
+            this.start_sample_spaces(cx);
             // NIMBRA_SCREEN=settings-space: the page of the Space shown.
             if screen == "settings-space" {
                 this.settings_space = Some(this.settings.active_space_id().to_string());
@@ -3966,6 +3982,10 @@ impl Nimbra {
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
             .collect();
+        // The sample's arrivals (kept after its other rows) on top, the newest first.
+        if self.sample_spaces {
+            rows.sort_by_key(|&i| std::cmp::Reverse(self.mails[i].timestamp_ms));
+        }
         // Starred first: in the list's order, a folded section's rows left out (the open
         // thread stays open), so the keys move from one section to the next.
         if self.in_sections() {
@@ -4039,6 +4059,10 @@ impl Nimbra {
     }
 
     fn shows(&self, i: usize, demo_query: &str) -> bool {
+        // With its Spaces, each sample account's rows are its own.
+        if self.is_demo() && !self.sample_listed_here(i) {
+            return false;
+        }
         // The sample's scheduled messages are in Scheduled only.
         if self.is_demo() && self.mails[i].labels.iter().any(|l| l == SCHEDULED_LABEL) {
             return self.mailbox.base() == View::Scheduled && !self.done[i];
@@ -5544,6 +5568,9 @@ impl Nimbra {
                     .when(afloat > 0., |d| d.bg(t.surface)),
             )
             .map(|d| match self.status {
+                _ if self.in_empty_space() => {
+                    d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
+                }
                 _ if zero_shown => d.child(self.zero(&t, self.zero_line.showing(), cx)),
                 Status::Ready if empty && (self.next_page_coming() || self.holding_unlisted()) => {
                     d.child(self.skeleton(&t))

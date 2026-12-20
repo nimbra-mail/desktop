@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Εργασία
 spaces-sample-side = Παράλληλο έργο
+palette-deliver-sample = Παράδοση δείγματος αλληλογραφίας
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Αποθήκευση
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Δεν υπάρχουν λογαριασμοί στον χώρο { $name }
-spaces-empty-detail = Προσθέστε έναν λογαριασμό εδώ ή μετακινήστε κάποιους από άλλον χώρο.
+spaces-empty-title = Κάντε τον χώρο { $name } δικό σας.
 spaces-empty-list = Δεν υπάρχουν ακόμη λογαριασμοί σε αυτόν τον χώρο.
-spaces-move-here = Μετακίνηση λογαριασμών εδώ
+spaces-empty-sidebar = Κανένας λογαριασμός ακόμα
+spaces-empty-line = Ένας χώρος έχει τα δικά του εισερχόμενα, αναζήτηση και μενού Από, χωριστά από τους άλλους χώρους σας. Προσθέστε έναν λογαριασμό ή μετακινήστε έναν εδώ.
+spaces-empty-add = Προσθήκη λογαριασμού
+spaces-empty-move-heading = Ή μετακινήστε έναν εδώ
+spaces-empty-move = Μετακίνηση εδώ
+spaces-empty-move-a11y = Μετακίνηση του { $address } στον χώρο { $space }
+spaces-empty-show-all = Εμφάνιση όλων ({ $n })
+spaces-empty-keys = Εναλλαγή χώρων με { $first } έως { $last }
 
 ## A Space's right-click menu
 

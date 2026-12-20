@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Työ
 spaces-sample-side = Sivuprojekti
+palette-deliver-sample = Toimita esimerkkiposti
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Tallenna
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Ei tilejä tilassa { $name }
-spaces-empty-detail = Lisää tili tähän tai siirrä tänne tilejä toisesta tilasta.
+spaces-empty-title = Tee tilasta { $name } omasi.
 spaces-empty-list = Tässä tilassa ei ole vielä tilejä.
-spaces-move-here = Siirrä tilit tähän
+spaces-empty-sidebar = Ei vielä tilejä
+spaces-empty-line = Tilalla on oma saapuneet-kansio, haku ja Lähettäjä-valikko, erillään muista tiloistasi. Lisää tili tai siirrä sellainen tänne.
+spaces-empty-add = Lisää tili
+spaces-empty-move-heading = Tai siirrä sellainen tänne
+spaces-empty-move = Siirrä tänne
+spaces-empty-move-a11y = Siirrä { $address } tilaan { $space }
+spaces-empty-show-all = Näytä kaikki { $n }
+spaces-empty-keys = Vaihda tilaa näppäimillä { $first }–{ $last }
 
 ## A Space's right-click menu
 

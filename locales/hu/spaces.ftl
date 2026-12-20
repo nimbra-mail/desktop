@@ -17,6 +17,7 @@ sidebar-space-accounts =
 # The sample mail's Spaces (screenshots).
 spaces-sample-work = Munka
 spaces-sample-side = Mellékprojekt
+palette-deliver-sample = Mintalevél kézbesítése
 
 ## New Space and Edit Space
 
@@ -33,10 +34,16 @@ spaces-save = Mentés
 ## An empty Space (no account in it yet)
 
 # { $name } is the Space's name.
-spaces-empty-title = Nincs fiók itt: { $name }
-spaces-empty-detail = Adjon hozzá itt egy fiókot, vagy helyezzen át ide néhányat egy másik térből.
+spaces-empty-title = Tegye a(z) { $name } teret a sajátjává.
 spaces-empty-list = Ebben a térben még nincs fiók.
-spaces-move-here = Fiókok áthelyezése ide
+spaces-empty-sidebar = Még nincsenek fiókok
+spaces-empty-line = Egy térnek saját beérkezett mappája, keresése és Feladó menüje van, a többi terétől külön. Adjon hozzá egy fiókot, vagy helyezzen át ide egyet.
+spaces-empty-add = Fiók hozzáadása
+spaces-empty-move-heading = Vagy helyezzen át ide egyet
+spaces-empty-move = Áthelyezés ide
+spaces-empty-move-a11y = { $address } áthelyezése ide: { $space }
+spaces-empty-show-all = Mind a(z) { $n } megjelenítése
+spaces-empty-keys = Terek váltása: { $first }–{ $last }
 
 ## A Space's right-click menu
 
