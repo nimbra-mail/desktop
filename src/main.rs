@@ -827,6 +827,8 @@ fn main() {
                 ),
             ])
             .expect("bundled fonts should load");
+        // Where Geist's capitals sit in a line, so avatars centre their initials.
+        crate::ui::measure_capitals(cx);
 
         // Arrows and the like go to a web view that has the keyboard, not through GPUI.
         webkeys::install();

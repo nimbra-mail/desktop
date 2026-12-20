@@ -15,6 +15,7 @@
 
 ### Fixed
 - **Scheduled and Drafts say what waits there.** Beside the list, before you open a conversation, Scheduled said "Nothing unread." even with messages waiting to go. It now says that messages you Send later wait there, and Drafts that messages you started wait until you send them.
+- **Initials sit in the middle of their circle.** The letters in an account's or a sender's circle sat a little high or to the left of its middle, by up to a pixel and a half. They're now centred.
 - **View source opens from a message's details in the main window.** The View source button in a message's details did nothing in the main window. It now opens the source there too, as it does in a message window. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **View source finds a message the server renumbered.** When a message had moved or been renumbered on the server since you opened it, View source and Copy source said it wasn't there any more. They now find it again by its Message-ID. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Move to and Add a label take a click.** In a conversation's right-click menu, when Move to or Add a label was opened by pointing at it, clicking a mailbox or label in its list closed both menus before the click landed. The menu now stays open until you choose. Thanks, [kwinchester531](https://github.com/kwinchester531).
