@@ -221,4 +221,4 @@ Nimbra оновлюється сама на Mac і Windows, а на Linux раз
 
 ## Ліцензія
 
-Nimbra є вільним програмним забезпеченням за ліцензією GNU General Public License v3.0 або новішою ([LICENSE](../../LICENSE)), з додатковим дозволом для магазинів застосунків ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): будь-хто може поширювати Nimbra або її форк через App Store, Google Play чи Microsoft Store, якщо її вихідний код залишається доступним за тією самою ліцензією. Версії, випущені до цієї зміни, мали ліцензію MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra є вільним програмним забезпеченням за ліцензією GNU General Public License v3.0 або новішою ([LICENSE](../../LICENSE)), з додатковим дозволом для магазинів застосунків ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): будь-хто може поширювати Nimbra або її форк через App Store, Google Play чи Microsoft Store, якщо її вихідний код залишається доступним за тією самою ліцензією. Версії, випущені до цієї зміни, мали ліцензію MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -221,4 +221,4 @@ Fejlrettelser er velkomne; vil du lave noget større, så start en diskussion f�
 
 ## Licens
 
-Nimbra er fri software, licenseret under GNU General Public License v3.0 eller nyere ([LICENSE](../../LICENSE)), med en ekstra tilladelse til app-butikker ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): alle må udgive Nimbra eller en fork gennem App Store, Google Play eller Microsoft Store, så længe kildekoden forbliver tilgængelig under samme licens. Versioner udgivet før denne ændring var under MIT-licensen ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra er fri software, licenseret under GNU General Public License v3.0 eller nyere ([LICENSE](../../LICENSE)), med en ekstra tilladelse til app-butikker ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): alle må udgive Nimbra eller en fork gennem App Store, Google Play eller Microsoft Store, så længe kildekoden forbliver tilgængelig under samme licens. Versioner udgivet før denne ændring var under MIT-licensen ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -221,4 +221,4 @@ Rregullimet e gabimeve janë të mirëpritura; për diçka më të madhe, nisni 
 
 ## Licenca
 
-Nimbra është softuer i lirë me licencën GNU General Public License v3.0 ose më të re ([LICENSE](../../LICENSE)), me një leje shtesë për dyqanet e aplikacioneve ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kushdo mund të shpërndajë Nimbra ose një fork të saj përmes App Store, Google Play ose Microsoft Store, për sa kohë që kodi i saj burimor mbetet i disponueshëm me të njëjtën licencë. Versionet e publikuara para këtij ndryshimi ishin me licencën MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra është softuer i lirë me licencën GNU General Public License v3.0 ose më të re ([LICENSE](../../LICENSE)), me një leje shtesë për dyqanet e aplikacioneve ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kushdo mund të shpërndajë Nimbra ose një fork të saj përmes App Store, Google Play ose Microsoft Store, për sa kohë që kodi i saj burimor mbetet i disponueshëm me të njëjtën licencë. Versionet e publikuara para këtij ndryshimi ishin me licencën MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

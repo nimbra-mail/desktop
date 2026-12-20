@@ -221,4 +221,4 @@
 
 ## Άδεια χρήσης
 
-Το Nimbra είναι ελεύθερο λογισμικό με την άδεια GNU General Public License v3.0 ή νεότερη ([LICENSE](../../LICENSE)), με μια επιπλέον άδεια για τα καταστήματα εφαρμογών ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): οποιοσδήποτε μπορεί να διανείμει το Nimbra ή ένα fork του μέσω του App Store, του Google Play ή του Microsoft Store, αρκεί ο πηγαίος κώδικάς του να παραμένει διαθέσιμος με την ίδια άδεια. Οι εκδόσεις που κυκλοφόρησαν πριν από αυτή την αλλαγή είχαν την άδεια MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Το Nimbra είναι ελεύθερο λογισμικό με την άδεια GNU General Public License v3.0 ή νεότερη ([LICENSE](../../LICENSE)), με μια επιπλέον άδεια για τα καταστήματα εφαρμογών ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): οποιοσδήποτε μπορεί να διανείμει το Nimbra ή ένα fork του μέσω του App Store, του Google Play ή του Microsoft Store, αρκεί ο πηγαίος κώδικάς του να παραμένει διαθέσιμος με την ίδια άδεια. Οι εκδόσεις που κυκλοφόρησαν πριν από αυτή την αλλαγή είχαν την άδεια MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

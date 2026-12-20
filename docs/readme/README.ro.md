@@ -221,4 +221,4 @@ Corecturile de erori sunt binevenite; pentru orice mai mare, începeți mai înt
 
 ## Licență
 
-Nimbra este software liber, sub licența GNU General Public License v3.0 sau ulterioară ([LICENSE](../../LICENSE)), cu o permisiune suplimentară pentru magazinele de aplicații ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): oricine poate distribui Nimbra sau un fork prin App Store, Google Play sau Microsoft Store, atât timp cât codul sursă rămâne disponibil sub aceeași licență. Versiunile lansate înainte de această schimbare erau sub licența MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra este software liber, sub licența GNU General Public License v3.0 sau ulterioară ([LICENSE](../../LICENSE)), cu o permisiune suplimentară pentru magazinele de aplicații ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): oricine poate distribui Nimbra sau un fork prin App Store, Google Play sau Microsoft Store, atât timp cât codul sursă rămâne disponibil sub aceeași licență. Versiunile lansate înainte de această schimbare erau sub licența MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

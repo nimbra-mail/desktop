@@ -221,4 +221,4 @@ Nimbra 在 Mac 和 Windows 上會自動更新，在 Linux 上則隨系統更新�
 
 ## 授權
 
-Nimbra 是自由軟體，採用 GNU General Public License v3.0 或更新版本（[LICENSE](../../LICENSE)）授權，並附有適用於應用程式商店的額外許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）：只要原始碼繼續以相同的授權條款提供，任何人都可以透過 App Store、Google Play 或 Microsoft Store 發佈 Nimbra 或其分支。此次變更之前發佈的版本採用 MIT 授權條款（[LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)）。
+Nimbra 是自由軟體，採用 GNU General Public License v3.0 或更新版本（[LICENSE](../../LICENSE)）授權，並附有適用於應用程式商店的額外許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）：只要原始碼繼續以相同的授權條款提供，任何人都可以透過 App Store、Google Play 或 Microsoft Store 發佈 Nimbra 或其分支。此次變更之前發佈的版本採用 MIT 授權條款（[../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)）。

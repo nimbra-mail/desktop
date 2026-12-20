@@ -221,4 +221,4 @@ A hibajavításokat szívesen fogadjuk; bármi nagyobb előtt először indítso
 
 ## Licenc
 
-A Nimbra szabad szoftver a GNU General Public License v3.0 vagy újabb licenc alatt ([LICENSE](../../LICENSE)), az alkalmazásboltokra vonatkozó további engedéllyel ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): bárki terjesztheti a Nimbrát vagy annak egy forkját az App Store-on, a Google Playen vagy a Microsoft Store-on keresztül, amíg a forráskódja ugyanazon licenc alatt elérhető marad. Az e változás előtt kiadott verziók MIT-licencesek voltak ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+A Nimbra szabad szoftver a GNU General Public License v3.0 vagy újabb licenc alatt ([LICENSE](../../LICENSE)), az alkalmazásboltokra vonatkozó további engedéllyel ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): bárki terjesztheti a Nimbrát vagy annak egy forkját az App Store-on, a Google Playen vagy a Microsoft Store-on keresztül, amíg a forráskódja ugyanazon licenc alatt elérhető marad. Az e változás előtt kiadott verziók MIT-licencesek voltak ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

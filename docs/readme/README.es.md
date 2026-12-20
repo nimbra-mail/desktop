@@ -220,4 +220,4 @@ Las correcciones de errores son bienvenidas; para algo más grande, abre primero
 
 ## Licencia
 
-Nimbra es software libre, con licencia GNU General Public License v3.0 o posterior ([LICENSE](../../LICENSE)), con un permiso adicional para las tiendas de aplicaciones ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): cualquiera puede distribuir Nimbra o un fork a través de la App Store, Google Play o la Microsoft Store, siempre que su código fuente siga disponible bajo la misma licencia. Las versiones publicadas antes de este cambio tenían licencia MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra es software libre, con licencia GNU General Public License v3.0 o posterior ([LICENSE](../../LICENSE)), con un permiso adicional para las tiendas de aplicaciones ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): cualquiera puede distribuir Nimbra o un fork a través de la App Store, Google Play o la Microsoft Store, siempre que su código fuente siga disponible bajo la misma licencia. Las versiones publicadas antes de este cambio tenían licencia MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -220,4 +220,4 @@ NimbraはMacとWindowsでは自動でアップデートされ、Linuxではシ�
 
 ## ライセンス
 
-NimbraはGNU General Public License v3.0以降（[LICENSE](../../LICENSE)）のフリーソフトウェアで、アプリストア向けの追加の許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）が付いています。ソースコードが同じライセンスで公開され続ける限り、誰でもNimbraやそのフォークをApp Store、Google Play、Microsoft Storeで配布できます。この変更より前にリリースされたバージョンはMITライセンスでした（[LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)）。
+NimbraはGNU General Public License v3.0以降（[LICENSE](../../LICENSE)）のフリーソフトウェアで、アプリストア向けの追加の許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）が付いています。ソースコードが同じライセンスで公開され続ける限り、誰でもNimbraやそのフォークをApp Store、Google Play、Microsoft Storeで配布できます。この変更より前にリリースされたバージョンはMITライセンスでした（[../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)）。

@@ -221,4 +221,4 @@ Hata düzeltmeleri memnuniyetle karşılanır; daha büyük şeyler için önce 
 
 ## Lisans
 
-Nimbra, GNU General Public License v3.0 veya sonrası ([LICENSE](../../LICENSE)) altında lisanslanan özgür bir yazılımdır ve uygulama mağazaları için ek bir izin içerir ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kaynak kodu aynı lisansla erişilebilir kaldığı sürece herkes Nimbra'yı veya bir çatalını App Store, Google Play ya da Microsoft Store üzerinden dağıtabilir. Bu değişiklikten önce yayımlanan sürümler MIT lisanslıydı ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra, GNU General Public License v3.0 veya sonrası ([LICENSE](../../LICENSE)) altında lisanslanan özgür bir yazılımdır ve uygulama mağazaları için ek bir izin içerir ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kaynak kodu aynı lisansla erişilebilir kaldığı sürece herkes Nimbra'yı veya bir çatalını App Store, Google Play ya da Microsoft Store üzerinden dağıtabilir. Bu değişiklikten önce yayımlanan sürümler MIT lisanslıydı ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

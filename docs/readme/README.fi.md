@@ -221,4 +221,4 @@ Virheenkorjaukset ovat tervetulleita; isompia muutoksia varten aloita ensin kesk
 
 ## Lisenssi
 
-Nimbra on vapaa ohjelmisto, jonka lisenssi on GNU General Public License v3.0 tai uudempi ([LICENSE](../../LICENSE)), ja sovelluskaupoille on lisälupa ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kuka tahansa saa jakaa Nimbraa tai sen haaraa App Storen, Google Playn tai Microsoft Storen kautta, kunhan lähdekoodi pysyy saatavilla samalla lisenssillä. Ennen tätä muutosta julkaistut versiot olivat MIT-lisenssillä ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra on vapaa ohjelmisto, jonka lisenssi on GNU General Public License v3.0 tai uudempi ([LICENSE](../../LICENSE)), ja sovelluskaupoille on lisälupa ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kuka tahansa saa jakaa Nimbraa tai sen haaraa App Storen, Google Playn tai Microsoft Storen kautta, kunhan lähdekoodi pysyy saatavilla samalla lisenssillä. Ennen tätä muutosta julkaistut versiot olivat MIT-lisenssillä ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

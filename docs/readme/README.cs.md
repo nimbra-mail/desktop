@@ -221,4 +221,4 @@ Opravy chyb jsou vítány; u čehokoli většího nejdřív založ diskusi. [CON
 
 ## Licence
 
-Nimbra je svobodný software pod licencí GNU General Public License v3.0 nebo novější ([LICENSE](../../LICENSE)), s dodatečným svolením pro obchody s aplikacemi ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kdokoli smí šířit Nimbru nebo její fork přes App Store, Google Play nebo Microsoft Store, pokud její zdrojový kód zůstane dostupný pod stejnou licencí. Verze vydané před touto změnou byly pod licencí MIT ([LICENSE-MIT-PRIOR](../../LICENSE-MIT-PRIOR)).
+Nimbra je svobodný software pod licencí GNU General Public License v3.0 nebo novější ([LICENSE](../../LICENSE)), s dodatečným svolením pro obchody s aplikacemi ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kdokoli smí šířit Nimbru nebo její fork přes App Store, Google Play nebo Microsoft Store, pokud její zdrojový kód zůstane dostupný pod stejnou licencí. Verze vydané před touto změnou byly pod licencí MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).
