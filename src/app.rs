@@ -901,6 +901,12 @@ pub struct Nimbra {
     clock_hover: Option<crate::daylight::ClockHover>,
     /// Waits for the clock's next second.
     clock_tick: Option<gpui::Task<()>>,
+    /// Which of the sun and the moon Inbox Zero shows, and the one turning into the other
+    /// where it set.
+    body_shown: Option<crate::daylight::Body>,
+    turn: Option<crate::daylight::Turn>,
+    /// Wakes Inbox Zero at six, when the other takes over.
+    turn_timer: Option<gpui::Task<()>>,
     /// When today ends, by the wall clock, and the timer that wakes the list then.
     day_ends: Option<std::time::SystemTime>,
     day_timer: Option<gpui::Task<()>>,
@@ -1955,6 +1961,9 @@ impl Nimbra {
             rise: None,
             clock_hover: None,
             clock_tick: None,
+            body_shown: None,
+            turn: None,
+            turn_timer: None,
             zero_seen: None,
             files_asked: HashSet::new(),
             files_asking: HashSet::new(),
