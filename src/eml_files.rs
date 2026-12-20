@@ -26,6 +26,7 @@ const PREFIX: &str = "file:";
 pub const MOST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The longest path taken from a launch (`one_instance::links_in`).
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 const PATH_MOST: usize = 4096;
 
 /// The bytes of each message open from a file, by its key.
@@ -59,6 +60,7 @@ pub fn key_for_attached(account: &str, message_id: &str, attachment_id: &str) ->
 /// Whether a launch's argument (or a link another app handed over) names an `.eml` file:
 /// a full path, or a `file:` URL, ending in `.eml` in any case. Only a path is taken from
 /// it: nothing is read until it is opened (`path_of`, then `read`).
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 pub fn is_eml_arg(arg: &str) -> bool {
     arg.len() <= PATH_MOST && path_of(arg).is_some()
 }
