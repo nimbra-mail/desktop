@@ -7,6 +7,7 @@
 
 ### Fixed
 - **An empty Space no longer shows another Space's emails.** Switching to a Space with no account yet could leave the emails of the conversation open in the Space you came from floating over its page. They now stay with their Space and show again when you go back.
+- **Dragging a Space in Settings › Spaces no longer covers the page.** Dragging the last Space's card above a bigger one slid that card too far, over its own accounts, New Space and the switcher setting. The cards now make room for exactly the one you drag.
 
 ## [0.1.78] - 2026-12-20
 
