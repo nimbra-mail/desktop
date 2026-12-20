@@ -652,7 +652,7 @@ settings-assistants-drafts = 草稿
 settings-assistants-send = 寄出
 settings-assistants-off-detail = 助理無法查看此帳號。
 settings-assistants-read-detail = 助理可以搜尋並閱讀此帳號的郵件和附件。
-settings-assistants-triage-detail = 還可以封存、丟到垃圾桶、加上星號，以及標示為已讀或未讀。
+settings-assistants-triage-detail = 還可以封存、丟到垃圾桶、加上星號或標籤，以及標示為已讀或未讀。
 settings-assistants-drafts-detail = 還可以撰寫草稿。草稿只會儲存在「草稿」中。
 settings-assistants-send-detail = 還可以要求寄出草稿。Nimbra 會逐封顯示給你確認，只有你同意才會寄出。
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

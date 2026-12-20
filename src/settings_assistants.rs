@@ -888,7 +888,9 @@ fn did(name: &str, tool: &str) -> String {
         "list_attachments" | "get_attachment" => {
             t!("settings-assistants-did-attachments", name = name)
         }
-        "change_threads" | "change_messages" => t!("settings-assistants-did-change", name = name),
+        "change_threads" | "change_messages" | "label_threads" => {
+            t!("settings-assistants-did-change", name = name)
+        }
         "create_draft" => t!("settings-assistants-did-draft", name = name),
         "update_draft" => t!("settings-assistants-did-edit-draft", name = name),
         "delete_draft" => t!("settings-assistants-did-delete-draft", name = name),

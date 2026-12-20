@@ -677,7 +677,7 @@ settings-assistants-drafts = Черновики
 settings-assistants-send = Отправка
 settings-assistants-off-detail = Ассистенты не видят этот аккаунт.
 settings-assistants-read-detail = Ассистенты могут искать и читать его почту и вложения.
-settings-assistants-triage-detail = А также архивировать, удалять в корзину, помечать и отмечать письма как прочитанные или непрочитанные.
+settings-assistants-triage-detail = А также архивировать, удалять в корзину, помечать, добавлять ярлыки и отмечать письма как прочитанные или непрочитанные.
 settings-assistants-drafts-detail = А также писать черновики. Они только сохраняются в «Черновиках».
 settings-assistants-send-detail = А также просить отправить черновик. Nimbra покажет вам каждое письмо и отправит его, только если вы скажете «да».
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

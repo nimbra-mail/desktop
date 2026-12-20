@@ -659,7 +659,7 @@ settings-assistants-drafts = Skica
 settings-assistants-send = Dërgim
 settings-assistants-off-detail = Asistentët nuk e shohin këtë llogari.
 settings-assistants-read-detail = Asistentët mund të kërkojnë dhe të lexojnë postën dhe bashkëngjitjet e saj.
-settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll dhe të shënojnë postën si të lexuar ose të palexuar.
+settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll ose etiketë dhe të shënojnë postën si të lexuar ose të palexuar.
 settings-assistants-drafts-detail = Edhe të shkruajnë skica. Ato ruhen vetëm te Skicat.
 settings-assistants-send-detail = Edhe të kërkojnë të dërgojnë një skicë. Nimbra jua tregon çdo mesazh dhe vetëm “po”-ja juaj e dërgon.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

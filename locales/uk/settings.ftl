@@ -680,7 +680,7 @@ settings-assistants-drafts = Чернетки
 settings-assistants-send = Надсилання
 settings-assistants-off-detail = Асистенти не бачать цей обліковий запис.
 settings-assistants-read-detail = Асистенти можуть шукати й читати його пошту та вкладення.
-settings-assistants-triage-detail = А також архівувати, видаляти в кошик, позначати зірочкою й позначати листи прочитаними чи непрочитаними.
+settings-assistants-triage-detail = А також архівувати, видаляти в кошик, позначати зірочкою чи міткою й позначати листи прочитаними чи непрочитаними.
 settings-assistants-drafts-detail = А також писати чернетки. Вони лише зберігаються в «Чернетках».
 settings-assistants-send-detail = А також просити надіслати чернетку. Nimbra показує вам кожен лист і надсилає його, лише якщо ви скажете «так».
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

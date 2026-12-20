@@ -656,7 +656,7 @@ settings-assistants-drafts = Taslaklar
 settings-assistants-send = Gönderme
 settings-assistants-off-detail = Asistanlar bu hesabı göremez.
 settings-assistants-read-detail = Asistanlar bu hesabın postalarında ve eklerinde arama yapabilir ve onları okuyabilir.
-settings-assistants-triage-detail = Ayrıca postaları arşivleyebilir, çöpe atabilir, yıldızlayabilir ve okundu ya da okunmadı olarak işaretleyebilir.
+settings-assistants-triage-detail = Ayrıca postaları arşivleyebilir, çöpe atabilir, yıldızlayabilir, etiketleyebilir ve okundu ya da okunmadı olarak işaretleyebilir.
 settings-assistants-drafts-detail = Ayrıca taslak yazabilir. Taslaklar yalnızca Taslaklar’a kaydedilir.
 settings-assistants-send-detail = Ayrıca bir taslağın gönderilmesini isteyebilir. Nimbra her iletiyi size gösterir ve yalnızca siz “evet” derseniz gönderir.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

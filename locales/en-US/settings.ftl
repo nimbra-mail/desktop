@@ -670,7 +670,7 @@ settings-assistants-drafts = Drafts
 settings-assistants-send = Send
 settings-assistants-off-detail = Assistants can’t see this account.
 settings-assistants-read-detail = Assistants can search and read its mail and attachments.
-settings-assistants-triage-detail = Also archive, trash, star and mark mail read or unread.
+settings-assistants-triage-detail = Also archive, trash, star, label and mark mail read or unread.
 settings-assistants-drafts-detail = Also write drafts. They are only saved in Drafts.
 settings-assistants-send-detail = Also ask to send a draft. Nimbra shows you each message, and only your yes sends it.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

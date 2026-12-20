@@ -666,7 +666,7 @@ settings-assistants-drafts = Ciorne
 settings-assistants-send = Trimitere
 settings-assistants-off-detail = Asistenții nu pot vedea acest cont.
 settings-assistants-read-detail = Asistenții pot căuta și citi e-mailurile și atașamentele lui.
-settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea și marca e-mailuri ca citite sau necitite.
+settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea sau etichetă și marca e-mailuri ca citite sau necitite.
 settings-assistants-drafts-detail = În plus, pot scrie ciorne. Acestea sunt doar salvate în Ciorne.
 settings-assistants-send-detail = În plus, pot cere trimiterea unei ciorne. Nimbra vă arată fiecare mesaj, care pleacă doar dacă spuneți da.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

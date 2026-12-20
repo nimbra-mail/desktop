@@ -663,7 +663,7 @@ settings-assistants-drafts = Bozze
 settings-assistants-send = Invio
 settings-assistants-off-detail = Gli assistenti non vedono questo account.
 settings-assistants-read-detail = Gli assistenti possono cercare e leggere la sua posta e i suoi allegati.
-settings-assistants-triage-detail = Anche archiviare, spostare nel cestino, segnare come speciale e segnare la posta come letta o da leggere.
+settings-assistants-triage-detail = Anche archiviare, spostare nel cestino, segnare come speciale, applicare etichette e segnare la posta come letta o da leggere.
 settings-assistants-drafts-detail = Anche scrivere bozze. Vengono solo salvate in Bozze.
 settings-assistants-send-detail = Anche chiedere di inviare una bozza. Nimbra ti mostra ogni messaggio, e solo il tuo sì lo invia.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -660,7 +660,7 @@ settings-assistants-drafts = Rascunhos
 settings-assistants-send = Enviar
 settings-assistants-off-detail = Assistentes não veem esta conta.
 settings-assistants-read-detail = Assistentes podem buscar e ler os e-mails e anexos dela.
-settings-assistants-triage-detail = Também arquivar, mover para a lixeira, marcar com estrela e marcar e-mails como lidos ou não lidos.
+settings-assistants-triage-detail = Também arquivar, mover para a lixeira, marcar com estrela ou marcador e marcar e-mails como lidos ou não lidos.
 settings-assistants-drafts-detail = Também escrever rascunhos. Eles só são salvos em Rascunhos.
 settings-assistants-send-detail = Também pedir para enviar um rascunho. O Nimbra mostra cada mensagem a você, e só o seu sim a envia.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -681,7 +681,7 @@ settings-assistants-drafts = Wersje robocze
 settings-assistants-send = Wysyłanie
 settings-assistants-off-detail = Asystenci nie widzą tego konta.
 settings-assistants-read-detail = Asystenci mogą wyszukiwać i czytać jego pocztę oraz załączniki.
-settings-assistants-triage-detail = Także archiwizować, przenosić do kosza, oznaczać gwiazdką i oznaczać pocztę jako przeczytaną lub nieprzeczytaną.
+settings-assistants-triage-detail = Także archiwizować, przenosić do kosza, oznaczać gwiazdką lub etykietą i oznaczać pocztę jako przeczytaną lub nieprzeczytaną.
 settings-assistants-drafts-detail = Także pisać wersje robocze. Są one tylko zapisywane w Wersjach roboczych.
 settings-assistants-send-detail = Także prosić o wysłanie wersji roboczej. Nimbra pokazuje ci każdą wiadomość i wysyła ją tylko po twoim „tak”.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -656,7 +656,7 @@ settings-assistants-drafts = Πρόχειρα
 settings-assistants-send = Αποστολή
 settings-assistants-off-detail = Οι βοηθοί δεν βλέπουν αυτόν τον λογαριασμό.
 settings-assistants-read-detail = Οι βοηθοί μπορούν να αναζητούν και να διαβάζουν τα μηνύματα και τα συνημμένα του.
-settings-assistants-triage-detail = Επίσης αρχειοθέτηση, μετακίνηση στον κάδο, αστέρι και σήμανση ως αναγνωσμένων ή μη αναγνωσμένων.
+settings-assistants-triage-detail = Επίσης αρχειοθέτηση, μετακίνηση στον κάδο, αστέρι, ετικέτες και σήμανση ως αναγνωσμένων ή μη αναγνωσμένων.
 settings-assistants-drafts-detail = Επίσης σύνταξη πρόχειρων. Αποθηκεύονται μόνο στα Πρόχειρα.
 settings-assistants-send-detail = Επίσης αίτημα αποστολής πρόχειρου. Το Nimbra σάς δείχνει κάθε μήνυμα και μόνο το δικό σας «ναι» το στέλνει.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

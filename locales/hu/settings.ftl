@@ -656,7 +656,7 @@ settings-assistants-drafts = Piszkozatok
 settings-assistants-send = Küldés
 settings-assistants-off-detail = Az asszisztensek nem látják ezt a fiókot.
 settings-assistants-read-detail = Az asszisztensek kereshetnek a fiók leveleiben és mellékleteiben, és elolvashatják őket.
-settings-assistants-triage-detail = Emellett archiválhatják, a kukába helyezhetik, csillagozhatják, és olvasottnak vagy olvasatlannak jelölhetik a leveleket.
+settings-assistants-triage-detail = Emellett archiválhatják, a kukába helyezhetik, csillagozhatják, címkézhetik, és olvasottnak vagy olvasatlannak jelölhetik a leveleket.
 settings-assistants-drafts-detail = Emellett piszkozatokat írhatnak. Ezek csak a Piszkozatok közé kerülnek.
 settings-assistants-send-detail = Emellett kérhetik egy piszkozat elküldését. A Nimbra minden üzenetet megmutat Önnek, és csak az Ön igenjére küldi el.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

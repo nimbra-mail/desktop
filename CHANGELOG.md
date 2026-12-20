@@ -4,6 +4,7 @@
 
 ### New
 - **Open .eml files in Nimbra.** Nimbra is now in your file manager's Open With list for saved emails (.eml), and a message attached to another opens in Nimbra with a click. It shows in a window of its own, where you can reply or forward from your own account, open or save its attachments, print it and see its source. Its remote images only load when you ask, as no one can vouch for who sent a saved file.
+- **Assistants can label your mail.** At the Triage level, an assistant connected through Settings › Assistants MCP can now add one of an account's labels to conversations or take it off, to sort your mail and follow up on it. It uses only the labels you already have, and never makes, renames or deletes one. On accounts other than Gmail a label is a folder, so labelling a conversation puts it in that folder, and on servers that keep each email in one folder it moves it there.
 - **Open a PDF or a photo with a click on Windows and Linux.** A click on a PDF's or an image's attachment opens it in your computer's own viewer, from a private copy that is cleared at the next launch, instead of saving it first and finding it in its folder. A file whose contents aren't what its name says is not opened. Thanks, [chrisonline](https://github.com/chrisonline).
 
 ### Fixed

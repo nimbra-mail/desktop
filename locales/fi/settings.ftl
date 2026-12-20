@@ -656,7 +656,7 @@ settings-assistants-drafts = Luonnokset
 settings-assistants-send = Lähetys
 settings-assistants-off-detail = Avustajat eivät näe tätä tiliä.
 settings-assistants-read-detail = Avustajat voivat hakea ja lukea tilin viestejä ja liitteitä.
-settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden ja merkitä viestejä luetuiksi tai lukemattomiksi.
+settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden tai tunnisteen ja merkitä viestejä luetuiksi tai lukemattomiksi.
 settings-assistants-drafts-detail = Lisäksi kirjoittaa luonnoksia. Ne tallennetaan vain Luonnoksiin.
 settings-assistants-send-detail = Lisäksi pyytää lähettämään luonnoksen. Nimbra näyttää sinulle jokaisen viestin, ja vain sinun kyllä-vastauksesi lähettää sen.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

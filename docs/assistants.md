@@ -29,12 +29,13 @@ Each level includes the ones before it.
 | ------ | ----------------------------------------------------------------------------- |
 | Off    | Nothing. It doesn't see the account at all.                                   |
 | Read   | List mailboxes and threads, search, read threads and their attachments.       |
-| Triage | Also archive, trash, star and mark threads or single messages read or unread. |
+| Triage | Also archive, trash, star and mark threads or single messages read or unread, and add or remove the account's labels. |
 | Drafts | Also write drafts, and change or delete the drafts it wrote.                  |
 | Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
 
 A tool that no account's level allows isn't offered to assistants at all. Assistants can
-never delete mail for good, change filters, labels or settings, or see your sign-ins.
+never delete mail for good, make, rename or delete labels, change filters or settings, or
+see your sign-ins.
 
 ## Connecting an assistant
 
@@ -83,10 +84,22 @@ Accounts are named by their email address.
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
+| `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
 | `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
 | `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
+
+## Labels
+
+`label_threads` adds or removes a label the account already has, by its id from
+`list_mailboxes`; it never makes, renames or deletes one, and never takes inbox, trash or
+another standard mailbox (`change_threads` archives and trashes). On Gmail a conversation
+carries any number of labels. On other accounts (Microsoft, iCloud and other IMAP servers)
+a label is a folder: adding it copies the conversation into that folder, and removing it
+takes it out of there (to Archive if it was in no other folder). Where the server keeps
+each message in one folder (Zoho, Proton Mail Bridge's folders), adding it moves the
+conversation out of the inbox, and removing it moves it back.
 
 ## Links to an email
 

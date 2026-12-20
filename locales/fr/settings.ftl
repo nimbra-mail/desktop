@@ -656,7 +656,7 @@ settings-assistants-drafts = Brouillons
 settings-assistants-send = Envoi
 settings-assistants-off-detail = Les assistants ne voient pas ce compte.
 settings-assistants-read-detail = Les assistants peuvent rechercher et lire son courrier et ses pièces jointes.
-settings-assistants-triage-detail = Aussi archiver, mettre à la corbeille, suivre et marquer le courrier comme lu ou non lu.
+settings-assistants-triage-detail = Aussi archiver, mettre à la corbeille, suivre, appliquer des libellés et marquer le courrier comme lu ou non lu.
 settings-assistants-drafts-detail = Aussi rédiger des brouillons. Ils sont seulement enregistrés dans Brouillons.
 settings-assistants-send-detail = Aussi demander l’envoi d’un brouillon. Nimbra vous montre chaque message, et seul votre oui l’envoie.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -656,7 +656,7 @@ settings-assistants-drafts = Kladder
 settings-assistants-send = Sende
 settings-assistants-off-detail = Assistenter kan ikke se denne konto.
 settings-assistants-read-detail = Assistenter kan søge i og læse kontoens mail og bilag.
-settings-assistants-triage-detail = Kan også arkivere, smide i papirkurven, stjernemarkere og markere mail som læst eller ulæst.
+settings-assistants-triage-detail = Kan også arkivere, smide i papirkurven, stjernemarkere, give etiketter og markere mail som læst eller ulæst.
 settings-assistants-drafts-detail = Kan også skrive kladder. De gemmes kun i Kladder.
 settings-assistants-send-detail = Kan også bede om at sende en kladde. Nimbra viser dig hver besked, og kun dit ja sender den.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

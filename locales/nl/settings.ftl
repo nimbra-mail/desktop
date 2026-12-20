@@ -656,7 +656,7 @@ settings-assistants-drafts = Concepten
 settings-assistants-send = Versturen
 settings-assistants-off-detail = Assistenten kunnen dit account niet zien.
 settings-assistants-read-detail = Assistenten kunnen de e-mail en bijlagen ervan doorzoeken en lezen.
-settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster geven en e-mail als gelezen of ongelezen markeren.
+settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster of label geven en e-mail als gelezen of ongelezen markeren.
 settings-assistants-drafts-detail = Ook concepten schrijven. Die worden alleen in Concepten bewaard.
 settings-assistants-send-detail = Ook vragen om een concept te versturen. Nimbra laat je elk bericht zien, en alleen jouw ja verstuurt het.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -722,7 +722,7 @@ settings-assistants-drafts = Koncepty
 settings-assistants-send = Odesílání
 settings-assistants-off-detail = Asistenti tento účet nevidí.
 settings-assistants-read-detail = Asistenti mohou vyhledávat a číst jeho poštu a přílohy.
-settings-assistants-triage-detail = Navíc archivovat, přesouvat do koše, označovat hvězdičkou a označovat poštu jako přečtenou či nepřečtenou.
+settings-assistants-triage-detail = Navíc archivovat, přesouvat do koše, označovat hvězdičkou či štítkem a označovat poštu jako přečtenou či nepřečtenou.
 settings-assistants-drafts-detail = Navíc psát koncepty. Ty se jen uloží do Konceptů.
 settings-assistants-send-detail = Navíc žádat o odeslání konceptu. Nimbra ti každou zprávu ukáže a odešle ji jen po tvém „ano“.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

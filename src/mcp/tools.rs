@@ -145,7 +145,7 @@ fn named_level(tool: &str) -> Option<Level> {
     Some(match tool {
         "list_accounts" | "list_mailboxes" | "list_threads" | "search_threads" | "read_thread"
         | "read_link" | "list_attachments" | "get_attachment" => Level::Read,
-        "change_threads" | "change_messages" => Level::Triage,
+        "change_threads" | "change_messages" | "label_threads" => Level::Triage,
         "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
         "send_draft" => Level::Send,
         _ => return None,

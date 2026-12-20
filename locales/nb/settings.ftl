@@ -656,7 +656,7 @@ settings-assistants-drafts = Utkast
 settings-assistants-send = Sende
 settings-assistants-off-detail = Assistenter kan ikke se denne kontoen.
 settings-assistants-read-detail = Assistenter kan søke i og lese e-posten og vedleggene i kontoen.
-settings-assistants-triage-detail = Kan også arkivere, kaste, stjernemerke og markere e-post som lest eller ulest.
+settings-assistants-triage-detail = Kan også arkivere, kaste, stjernemerke, gi etiketter og markere e-post som lest eller ulest.
 settings-assistants-drafts-detail = Kan også skrive utkast. De lagres bare i Utkast.
 settings-assistants-send-detail = Kan også be om å sende et utkast. Nimbra viser deg hver melding, og bare ditt ja sender den.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

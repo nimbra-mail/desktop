@@ -656,7 +656,7 @@ settings-assistants-drafts = Borradores
 settings-assistants-send = Enviar
 settings-assistants-off-detail = Los asistentes no pueden ver esta cuenta.
 settings-assistants-read-detail = Los asistentes pueden buscar y leer su correo y sus adjuntos.
-settings-assistants-triage-detail = Además, archivar, mover a la papelera, destacar y marcar correo como leído o no leído.
+settings-assistants-triage-detail = Además, archivar, mover a la papelera, destacar, etiquetar y marcar correo como leído o no leído.
 settings-assistants-drafts-detail = Además, escribir borradores. Solo se guardan en Borradores.
 settings-assistants-send-detail = Además, pedir que se envíe un borrador. Nimbra te muestra cada mensaje, y solo tu sí lo envía.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

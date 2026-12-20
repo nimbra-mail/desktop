@@ -656,7 +656,7 @@ settings-assistants-drafts = Entwürfe
 settings-assistants-send = Senden
 settings-assistants-off-detail = Assistenten sehen dieses Konto nicht.
 settings-assistants-read-detail = Assistenten können seine E-Mails und Anhänge durchsuchen und lesen.
-settings-assistants-triage-detail = Außerdem E-Mails archivieren, in den Papierkorb legen, mit Stern markieren und als gelesen oder ungelesen markieren.
+settings-assistants-triage-detail = Außerdem E-Mails archivieren, in den Papierkorb legen, mit Stern markieren, mit Labels versehen und als gelesen oder ungelesen markieren.
 settings-assistants-drafts-detail = Außerdem Entwürfe schreiben. Sie werden nur in den Entwürfen gespeichert.
 settings-assistants-send-detail = Außerdem darum bitten, einen Entwurf zu senden. Nimbra zeigt dir jede Nachricht, und nur dein Ja sendet sie.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

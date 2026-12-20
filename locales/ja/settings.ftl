@@ -646,7 +646,7 @@ settings-assistants-drafts = 下書き
 settings-assistants-send = 送信
 settings-assistants-off-detail = アシスタントはこのアカウントを見ることができません。
 settings-assistants-read-detail = アシスタントはメールと添付ファイルを検索して読むことができます。
-settings-assistants-triage-detail = さらに、アーカイブ、ゴミ箱への移動、スターを付ける、既読・未読にする操作もできます。
+settings-assistants-triage-detail = さらに、アーカイブ、ゴミ箱への移動、スターやラベルを付ける、既読・未読にする操作もできます。
 settings-assistants-drafts-detail = さらに、下書きも作成できます。下書きは「下書き」に保存されるだけです。
 settings-assistants-send-detail = さらに、下書きの送信を依頼できます。Nimbraがメッセージを1通ずつ表示し、あなたが承認したときだけ送信されます。
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

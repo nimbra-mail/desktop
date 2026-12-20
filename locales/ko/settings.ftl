@@ -646,7 +646,7 @@ settings-assistants-drafts = 임시 저장
 settings-assistants-send = 보내기
 settings-assistants-off-detail = 어시스턴트가 이 계정을 볼 수 없습니다.
 settings-assistants-read-detail = 어시스턴트가 이 계정의 메일과 첨부 파일을 검색하고 읽을 수 있습니다.
-settings-assistants-triage-detail = 메일을 보관하고, 휴지통으로 옮기고, 별표를 표시하고, 읽음 또는 읽지 않음으로 표시할 수도 있습니다.
+settings-assistants-triage-detail = 메일을 보관하고, 휴지통으로 옮기고, 별표나 라벨을 붙이고, 읽음 또는 읽지 않음으로 표시할 수도 있습니다.
 settings-assistants-drafts-detail = 임시 저장 메일도 작성할 수 있습니다. 임시 보관함에만 저장됩니다.
 settings-assistants-send-detail = 임시 저장 메일을 보내도록 요청할 수도 있습니다. Nimbra가 각 메시지를 보여 주며, 사용자가 승인해야만 보내집니다.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
