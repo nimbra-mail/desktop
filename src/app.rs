@@ -91,6 +91,10 @@ mod kept;
 // Links to an email (`nimbra://message/…`): opening one from another app, and Copy Nimbra link.
 #[path = "message_links.rs"]
 mod message_links;
+// `.eml` files opened from the file manager, and messages attached to others, each in a
+// window of its own (`eml_files`).
+#[path = "opened_emails.rs"]
+mod opened_emails;
 // The last account's mail, read at launch while the window is made.
 #[path = "prefetch.rs"]
 mod prefetch;

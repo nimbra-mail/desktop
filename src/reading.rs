@@ -1234,9 +1234,25 @@ impl Nimbra {
             .mails
             .get(self.selected)
             .filter(|_| self.visible().contains(&self.selected))
+            .cloned()
         else {
             return;
         };
+        let original = self.original_on();
+        self.print_mail(&mail, scope, at, original, cx);
+    }
+
+    /// Prints `mail` as `print_chosen` does: in the main window the open conversation, or
+    /// an email from a file in its own window (`MessageWindow::print`). `original`: its
+    /// emails are shown in their own formatting.
+    pub(super) fn print_mail(
+        &mut self,
+        mail: &Mail,
+        scope: print::Scope,
+        at: Option<usize>,
+        original: bool,
+        cx: &mut Context<Self>,
+    ) {
         if !mail.loaded {
             self.notice = Some(t!("reading-still-loading"));
             cx.notify();
@@ -1254,7 +1270,6 @@ impl Nimbra {
         } else {
             print::Scope::Message
         };
-        let original = self.original_on();
         let messages: Vec<print::Message> = chosen
             .iter()
             .map(|&index| self.print_message(mail, index, original))
@@ -1263,7 +1278,10 @@ impl Nimbra {
         // every one printed from a sender whose images always load: the page allows them
         // all or none), or in the reader only when every one printed has been loaded
         // already.
-        let images = if original {
+        // An email from a file prints without its remote images: no one vouches for it.
+        let images = if crate::eml_files::is_file_mail(mail) {
+            false
+        } else if original {
             let drafts = self.in_drafts();
             self.original_images
                 || messages
@@ -1513,8 +1531,15 @@ impl Nimbra {
             cx.reveal_path(path);
             return;
         }
+        // A message attached to this one opens in a window of its own (`opened_emails`).
+        if what == Fetch::Open && crate::eml_files::is_message(&att.name, &att.mime) {
+            self.open_attached_message(att, account, cx);
+            return;
+        }
+        // An email from a file has its files with it (`eml_files`), in no account.
+        let local = crate::eml_files::is_file(&att.message_id);
         // The sample mail's invitation, with no account to fetch it from, is made here.
-        if what == Fetch::Open && self.is_demo() && is_calendar(&att.name, &att.mime) {
+        if what == Fetch::Open && self.is_demo() && !local && is_calendar(&att.name, &att.mime) {
             let path = private_folder_in(&previews_root()).and_then(|dir| {
                 save_new(&dir, "invite.ics", crate::data::SAMPLE_INVITE.as_bytes())
             });
@@ -1528,10 +1553,15 @@ impl Nimbra {
             return;
         }
         // Through the account of the conversation it is in.
-        let Some(client) = self.client_for(account) else {
-            self.notice = Some(t!("reading-attachments-need-account"));
-            cx.notify();
-            return;
+        let client = if local {
+            None
+        } else {
+            let Some(client) = self.client_for(account) else {
+                self.notice = Some(t!("reading-attachments-need-account"));
+                cx.notify();
+                return;
+            };
+            Some(client)
         };
         let from = account.unwrap_or(&self.account_id).to_string();
         let mut name = mail::safe_file_name(&att.name);
@@ -1608,7 +1638,11 @@ impl Nimbra {
                 return;
             }
             let result = within(cx.background_executor(), move || {
-                let bytes = client.download(&att.message_id, &att.attachment_id)?;
+                let bytes = match client {
+                    Some(client) => client.download(&att.message_id, &att.attachment_id)?,
+                    None => crate::eml_files::attachment(&att.message_id, &att.attachment_id)
+                        .ok_or_else(|| anyhow::anyhow!("the message is no longer open"))?,
+                };
                 if check && !is_what_it_says(&name, &bytes) {
                     return Err(anyhow::Error::new(NotWhatItSays));
                 }
@@ -3763,53 +3797,59 @@ impl Nimbra {
                                 index * 3 + 2,
                             ))
                             // The message's own ⋯: what is done to it alone (`message_menu`).
-                            // Text size drops from under it.
-                            .child(
-                                icon_button(t, "more")
-                                    .id(("message-more", index))
-                                    .relative()
-                                    .child(menus::anchor_for(
-                                        &self.menu_anchors,
-                                        Menu::Message(index),
-                                    ))
-                                    .child(text_size::anchor(&self.text_size_anchors, index))
-                                    .press(t)
-                                    .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
-                                    .when(
-                                        self.menu == Some(Menu::Message(index))
-                                            || (self.text_size_window.is_some()
-                                                && self.text_size_for == Some(index)),
-                                        |d| d.bg(t.selected),
-                                    )
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        // Not a click on the header row (which folds it).
-                                        cx.stop_propagation();
-                                        let menu = Menu::Message(index);
-                                        // In a message window, for its thread, made the open
-                                        // one first (`MessageWindow::on_thread`), once this
-                                        // click is over.
-                                        match window.root::<MessageWindow>().flatten() {
-                                            Some(host) => {
-                                                let here = window.window_handle();
-                                                cx.defer(move |cx| {
-                                                    here.update(cx, |_, window, cx| {
-                                                        host.update(cx, |host, cx| {
-                                                            host.on_thread(
-                                                                window,
-                                                                cx,
-                                                                |n, window, cx| {
-                                                                    n.toggle_menu(menu, window, cx)
-                                                                },
-                                                            )
+                            // Text size drops from under it. None for an email from a file,
+                            // in no account (its window's toolbar prints it and shows its
+                            // source).
+                            .when(!crate::eml_files::is_file_mail(mail), |d| {
+                                d.child(
+                                    icon_button(t, "more")
+                                        .id(("message-more", index))
+                                        .relative()
+                                        .child(menus::anchor_for(
+                                            &self.menu_anchors,
+                                            Menu::Message(index),
+                                        ))
+                                        .child(text_size::anchor(&self.text_size_anchors, index))
+                                        .press(t)
+                                        .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
+                                        .when(
+                                            self.menu == Some(Menu::Message(index))
+                                                || (self.text_size_window.is_some()
+                                                    && self.text_size_for == Some(index)),
+                                            |d| d.bg(t.selected),
+                                        )
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            // Not a click on the header row (which folds it).
+                                            cx.stop_propagation();
+                                            let menu = Menu::Message(index);
+                                            // In a message window, for its thread, made the open
+                                            // one first (`MessageWindow::on_thread`), once this
+                                            // click is over.
+                                            match window.root::<MessageWindow>().flatten() {
+                                                Some(host) => {
+                                                    let here = window.window_handle();
+                                                    cx.defer(move |cx| {
+                                                        here.update(cx, |_, window, cx| {
+                                                            host.update(cx, |host, cx| {
+                                                                host.on_thread(
+                                                                    window,
+                                                                    cx,
+                                                                    |n, window, cx| {
+                                                                        n.toggle_menu(
+                                                                            menu, window, cx,
+                                                                        )
+                                                                    },
+                                                                )
+                                                            })
                                                         })
-                                                    })
-                                                    .ok();
-                                                });
+                                                        .ok();
+                                                    });
+                                                }
+                                                None => this.toggle_menu(menu, window, cx),
                                             }
-                                            None => this.toggle_menu(menu, window, cx),
-                                        }
-                                    })),
-                            ),
+                                        })),
+                                )
+                            }),
                     )
                     // The latest message of a snoozed thread says when it comes back.
                     .children(
@@ -4428,10 +4468,13 @@ impl Nimbra {
                 let from = account.map(str::to_string);
                 let save_from = from.clone();
                 let (open, open_from) = (att.clone(), from.clone());
-                // Not in the sample mail, which has no account to fetch the file from.
-                let opens = cfg!(not(target_os = "macos"))
-                    && !self.is_demo()
-                    && viewable(&att.name, &att.mime).is_some();
+                // Not in the sample mail, which has no account to fetch the file from (an
+                // email from a file has its files with it). A message attached opens in
+                // Nimbra, everywhere.
+                let opens = (!self.is_demo() || crate::eml_files::is_file(&att.message_id))
+                    && (crate::eml_files::is_message(&att.name, &att.mime)
+                        || (cfg!(not(target_os = "macos"))
+                            && viewable(&att.name, &att.mime).is_some()));
                 let opening =
                     opens && self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Open);
                 let (glyph, tint) = file_look(&att.name, &att.mime);
@@ -5152,22 +5195,32 @@ impl Nimbra {
         if self.invites.contains_key(&key) {
             return;
         }
-        if self.is_demo() {
+        // An email from a file has its invitation with it (`eml_files`).
+        let local = crate::eml_files::is_file(&att.message_id);
+        if self.is_demo() && !local {
             let events = crate::invite::events(crate::data::SAMPLE_INVITE);
             self.invites.insert(key, Some(events));
             cx.notify();
             return;
         }
-        let Some(client) = self.client_for(account.as_deref()) else {
-            return;
+        let client = if local {
+            None
+        } else {
+            let Some(client) = self.client_for(account.as_deref()) else {
+                return;
+            };
+            Some(client)
         };
         self.invites.insert(key.clone(), None);
         cx.spawn(async move |this, cx| {
             // Read off the main thread: the file is anyone's.
             let events = within(cx.background_executor(), move || {
-                client
-                    .download(&att.message_id, &att.attachment_id)
-                    .map(|bytes| crate::invite::events(&String::from_utf8_lossy(&bytes)))
+                let bytes = match client {
+                    Some(client) => client.download(&att.message_id, &att.attachment_id)?,
+                    None => crate::eml_files::attachment(&att.message_id, &att.attachment_id)
+                        .ok_or_else(|| anyhow::anyhow!("the message is no longer open"))?,
+                };
+                Ok(crate::invite::events(&String::from_utf8_lossy(&bytes)))
             })
             .await
             .ok();

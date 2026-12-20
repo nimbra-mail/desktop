@@ -24,6 +24,7 @@ mod daylight;
 mod drag_scroll;
 mod edge_scroll;
 mod editor;
+mod eml_files;
 mod erase;
 mod folders;
 mod frames;

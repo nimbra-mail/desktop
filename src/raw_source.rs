@@ -293,17 +293,19 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
-        if self.is_demo() || key.is_empty() {
+        // An email from a file has its source with it (`eml_files`), in the sample mail too.
+        let file = crate::eml_files::is_file(&key);
+        if (self.is_demo() && !file) || key.is_empty() {
             return;
         }
         self.menu = None;
         self.raw_source_seq = self.raw_source_seq.wrapping_add(1);
         let id = self.raw_source_seq;
-        let client = self.client_for(Some(&account));
-        let state = if client.is_some() {
-            SourceState::Loading
-        } else {
-            SourceState::Failed(t!("reading-source-unavailable"))
+        let client = (!file).then(|| self.client_for(Some(&account))).flatten();
+        let state = match crate::eml_files::raw_of(&key).filter(|_| file) {
+            Some(raw) => SourceState::Ready(RawMessage::from_bytes(raw.to_vec())),
+            None if client.is_some() => SourceState::Loading,
+            None => SourceState::Failed(t!("reading-source-unavailable")),
         };
         self.raw_source = Some(RawSource {
             id,

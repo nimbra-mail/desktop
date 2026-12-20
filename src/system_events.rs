@@ -501,6 +501,17 @@ impl Nimbra {
             // As Ctrl+Q: what has to be finished first still is (`finish_before_quit`).
             Event::Tray(crate::tray::Clicked::Quit) => cx.quit(),
             Event::OpenUrls(urls) => {
+                // `.eml` files (Open with, a double-click), each in a window of its own.
+                let files: Vec<std::path::PathBuf> = urls
+                    .iter()
+                    .filter_map(|url| crate::eml_files::path_of(url))
+                    .collect();
+                if !files.is_empty() {
+                    for path in files {
+                        self.open_eml_file(path, cx);
+                    }
+                    return;
+                }
                 // A link to an email opens it in a window of its own (`message_links`).
                 if let Some(link) = urls.iter().find(|url| nimbra_core::links::is_link(url)) {
                     self.open_message_link(link, cx);

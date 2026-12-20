@@ -6504,7 +6504,7 @@ impl Render for ComposeWindow {
 
 /// Files read from Gmail become the message's own: each one still in `kept` (not taken off
 /// while it was read) moves to `files`.
-fn take_over(
+pub(super) fn take_over(
     kept: &mut Vec<mail::Attachment>,
     files: &mut Vec<mail::OutgoingFile>,
     read: Vec<(mail::Attachment, mail::OutgoingFile)>,
