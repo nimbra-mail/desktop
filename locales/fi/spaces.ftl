@@ -1,0 +1,122 @@
+# Spaces: groups of accounts (Work, Personal…), switched at the bottom of the sidebar.
+
+## The switcher at the bottom of the sidebar
+
+spaces-new = Uusi tila
+# The name of the first Space, which holds every account, made with the second one.
+spaces-first-name = Henkilökohtainen
+# A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
+spaces-new-name = Tila { $n }
+# Under Settings at the bottom of the sidebar: the Space shown and how many accounts it has.
+sidebar-space-accounts =
+    { $space } · { $n ->
+        [0] Ei tilejä
+        [one] { $n } tili
+       *[other] { $n } tiliä
+    }
+# The sample mail's Spaces (screenshots).
+spaces-sample-work = Työ
+spaces-sample-side = Sivuprojekti
+
+## New Space and Edit Space
+
+spaces-new-title = Uusi tila
+spaces-edit-title = Muokkaa tilaa
+spaces-name-placeholder = Nimi
+spaces-icon = Kuvake
+spaces-color = Väri
+spaces-accounts = Tilit
+spaces-accounts-note = Valitut tilit siirtyvät tänne omasta tilastaan.
+spaces-create = Luo
+spaces-save = Tallenna
+
+## An empty Space (no account in it yet)
+
+# { $name } is the Space's name.
+spaces-empty-title = Ei tilejä tilassa { $name }
+spaces-empty-detail = Lisää tili tähän tai siirrä tänne tilejä toisesta tilasta.
+spaces-empty-list = Tässä tilassa ei ole vielä tilejä.
+spaces-move-here = Siirrä tilit tähän
+
+## A Space's right-click menu
+
+spaces-menu-rename = Nimeä uudelleen…
+spaces-menu-icon = Kuvake
+spaces-menu-color = Väri
+spaces-menu-mute = Mykistä ilmoitukset
+spaces-menu-unmute = Poista ilmoitusten mykistys
+spaces-menu-delete = Poista tila…
+
+## Names for screen readers
+
+# A Space in the switcher with unread mail. { $name } is its name.
+spaces-item-unread =
+    { $n ->
+        [one] { $name }, { $n } lukematon
+       *[other] { $name }, { $n } lukematonta
+    }
+# The handle a row is dragged by.
+spaces-reorder = Järjestä uudelleen
+spaces-color-none = Ei väriä
+spaces-color-red = Punainen
+spaces-color-orange = Oranssi
+spaces-color-yellow = Keltainen
+spaces-color-green = Vihreä
+spaces-color-mint = Minttu
+spaces-color-teal = Sinivihreä
+spaces-color-blue = Sininen
+spaces-color-purple = Violetti
+spaces-color-pink = Pinkki
+spaces-color-gray = Harmaa
+# The icon choice that shows the first letter of the Space's name.
+spaces-icon-letter = Kirjain
+spaces-icon-house = Talo
+spaces-icon-briefcase = Salkku
+spaces-icon-user = Henkilö
+spaces-icon-users = Ihmiset
+spaces-icon-heart = Sydän
+spaces-icon-star = Tähti
+spaces-icon-rocket = Raketti
+spaces-icon-code = Koodi
+spaces-icon-book-open = Kirja
+spaces-icon-sparkles = Kimallus
+spaces-icon-layers = Tasot
+spaces-icon-zap = Salama
+spaces-icon-mail = Posti
+spaces-icon-palette = Paletti
+
+## Deleting a Space
+
+# { $name } is the Space's name.
+spaces-delete-title = Poistetaanko ”{ $name }”?
+# { $first } is the name of the Space its accounts move to.
+spaces-delete-detail = Sen tilit siirtyvät tilaan { $first }. Viestejä ei poisteta.
+spaces-delete-confirm = Poista tila
+
+## The command palette and the keys
+
+# { $name } is the Space's name.
+palette-go-to-space = Siirry tilaan { $name }
+shortcuts-action-next-space = Seuraava tila
+shortcuts-action-prev-space = Edellinen tila
+shortcuts-fixed-go-space = Siirry tilaan
+
+## Settings › Spaces
+
+settings-tab-spaces = Tilat
+# { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
+settings-spaces-intro = Ryhmittele tilisi. Tila näyttää vain omat tilinsä sivupalkissa, Kaikissa saapuneissa, haussa ja Lähettäjä-valikossa. Vaihda tilaa näppäimillä { $first } … { $last } tai sivupalkin alareunasta.
+settings-spaces-count =
+    { $n ->
+        [0] Ei tilejä
+        [one] { $n } tili
+       *[other] { $n } tiliä
+    }
+settings-spaces-muted = Mykistetty
+settings-spaces-empty = Vedä tilejä tähän.
+settings-spaces-note = Kun tiloja on vain yksi, vaihdinta ei ole ja sivupalkki näyttää kaikki tilit kuten ennen. Kun tila poistetaan, sen tilit siirtyvät ensimmäiseen tilaan.
+
+## An account's page in Settings › Accounts
+
+settings-account-space = Tila
+settings-account-space-detail = Tilin viestit näkyvät vain, kun tämä tila on auki.

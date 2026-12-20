@@ -1472,7 +1472,7 @@ impl Nimbra {
             every_accounts_face(t),
             t!("labels-all-accounts"),
         )];
-        for (n, account) in self.settings.on_accounts().enumerate() {
+        for (n, account) in self.settings.space_accounts().enumerate() {
             pills.push(pill(
                 n + 1,
                 LabelAccounts::One(account.id.clone()),
@@ -1505,9 +1505,10 @@ impl Nimbra {
         color: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        // "All accounts" is the Space shown's.
         let asked: Vec<(String, String, Arc<mail::Client>)> = self
             .settings
-            .on_accounts()
+            .space_accounts()
             .filter(|a| nimbra_core::listing::label_named(self.labels_of(&a.id), &name).is_none())
             .filter_map(|a| Some((a.id.clone(), a.email.clone(), self.client_for(Some(&a.id))?)))
             .collect();
@@ -1616,9 +1617,11 @@ impl Nimbra {
                 .find(|l| &l.name == name)
                 .map(|l| l.ids.iter().map(|(account, _)| account.clone()).collect())
                 .unwrap_or_default(),
-            (_, Some(LabelAccounts::Every)) => {
-                self.settings.on_accounts().map(|a| a.id.clone()).collect()
-            }
+            (_, Some(LabelAccounts::Every)) => self
+                .settings
+                .space_accounts()
+                .map(|a| a.id.clone())
+                .collect(),
             (_, Some(LabelAccounts::One(account))) => vec![account.clone()],
             (LabelSheet::New { apply: true }, None) => self.targets_account().into_iter().collect(),
             _ => vec![self.account_id.clone()],

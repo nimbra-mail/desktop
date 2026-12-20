@@ -1,0 +1,119 @@
+# Spaces: groups of accounts (Work, Personal…), switched at the bottom of the sidebar.
+
+## The switcher at the bottom of the sidebar
+
+spaces-new = 新增空間
+# The name of the first Space, which holds every account, made with the second one.
+spaces-first-name = 個人
+# A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
+spaces-new-name = 空間 { $n }
+# Under Settings at the bottom of the sidebar: the Space shown and how many accounts it has.
+sidebar-space-accounts =
+    { $space } · { $n ->
+        [0] 沒有帳號
+       *[other] { $n } 個帳號
+    }
+# The sample mail's Spaces (screenshots).
+spaces-sample-work = 工作
+spaces-sample-side = 副業專案
+
+## New Space and Edit Space
+
+spaces-new-title = 新增空間
+spaces-edit-title = 編輯空間
+spaces-name-placeholder = 名稱
+spaces-icon = 圖像
+spaces-color = 顏色
+spaces-accounts = 帳號
+spaces-accounts-note = 勾選的帳號會從所在空間移到這裡。
+spaces-create = 建立
+spaces-save = 儲存
+
+## An empty Space (no account in it yet)
+
+# { $name } is the Space's name.
+spaces-empty-title = 「{ $name }」中沒有帳號
+spaces-empty-detail = 在這裡加入帳號，或從其他空間移入帳號。
+spaces-empty-list = 此空間中還沒有帳號。
+spaces-move-here = 將帳號移到這裡
+
+## A Space's right-click menu
+
+spaces-menu-rename = 重新命名…
+spaces-menu-icon = 圖像
+spaces-menu-color = 顏色
+spaces-menu-mute = 將通知設為靜音
+spaces-menu-unmute = 取消通知靜音
+spaces-menu-delete = 刪除空間…
+
+## Names for screen readers
+
+# A Space in the switcher with unread mail. { $name } is its name.
+spaces-item-unread =
+    { $n ->
+       *[other] { $name }，{ $n } 封未讀
+    }
+# The handle a row is dragged by.
+spaces-reorder = 重新排序
+spaces-color-none = 無顏色
+spaces-color-red = 紅色
+spaces-color-orange = 橙色
+spaces-color-yellow = 黃色
+spaces-color-green = 綠色
+spaces-color-mint = 薄荷綠
+spaces-color-teal = 藍綠色
+spaces-color-blue = 藍色
+spaces-color-purple = 紫色
+spaces-color-pink = 粉紅色
+spaces-color-gray = 灰色
+# The icon choice that shows the first letter of the Space's name.
+spaces-icon-letter = 字母
+spaces-icon-house = 房子
+spaces-icon-briefcase = 公事包
+spaces-icon-user = 人
+spaces-icon-users = 多人
+spaces-icon-heart = 愛心
+spaces-icon-star = 星星
+spaces-icon-rocket = 火箭
+spaces-icon-code = 程式碼
+spaces-icon-book-open = 書
+spaces-icon-sparkles = 閃光
+spaces-icon-layers = 圖層
+spaces-icon-zap = 閃電
+spaces-icon-mail = 郵件
+spaces-icon-palette = 調色盤
+
+## Deleting a Space
+
+# { $name } is the Space's name.
+spaces-delete-title = 要刪除「{ $name }」嗎？
+# { $first } is the name of the Space its accounts move to.
+spaces-delete-detail = 其帳號會移到「{ $first }」。不會刪除任何郵件。
+spaces-delete-confirm = 刪除空間
+
+## The command palette and the keys
+
+# { $name } is the Space's name.
+palette-go-to-space = 前往空間「{ $name }」
+shortcuts-action-next-space = 下一個空間
+shortcuts-action-prev-space = 上一個空間
+shortcuts-fixed-go-space = 前往空間
+
+## Settings › Spaces
+
+settings-tab-spaces = 空間
+# { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
+settings-spaces-intro = 將帳號分組。空間在側邊欄、所有收件匣、搜尋和寄件人選單中只會顯示自己的帳號。使用 { $first } 到 { $last } 或側邊欄底部切換。
+settings-spaces-count =
+    { $n ->
+        [0] 沒有帳號
+       *[other] { $n } 個帳號
+    }
+settings-spaces-muted = 已靜音
+settings-spaces-empty = 將帳號拖到這裡。
+settings-spaces-note = 只有一個空間時不會顯示切換器，側邊欄會像以前一樣顯示所有帳號。刪除空間後，其帳號會移到第一個空間。
+
+## An account's page in Settings › Accounts
+
+settings-account-space = 空間
+settings-account-space-detail = 只有打開此空間時才會顯示其郵件。

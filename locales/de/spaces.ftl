@@ -1,0 +1,122 @@
+# Spaces: groups of accounts (Work, Personal…), switched at the bottom of the sidebar.
+
+## The switcher at the bottom of the sidebar
+
+spaces-new = Neuer Bereich
+# The name of the first Space, which holds every account, made with the second one.
+spaces-first-name = Privat
+# A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
+spaces-new-name = Bereich { $n }
+# Under Settings at the bottom of the sidebar: the Space shown and how many accounts it has.
+sidebar-space-accounts =
+    { $space } · { $n ->
+        [0] Keine Konten
+        [one] { $n } Konto
+       *[other] { $n } Konten
+    }
+# The sample mail's Spaces (screenshots).
+spaces-sample-work = Arbeit
+spaces-sample-side = Nebenprojekt
+
+## New Space and Edit Space
+
+spaces-new-title = Neuer Bereich
+spaces-edit-title = Bereich bearbeiten
+spaces-name-placeholder = Name
+spaces-icon = Symbol
+spaces-color = Farbe
+spaces-accounts = Konten
+spaces-accounts-note = Markierte Konten wechseln aus ihrem Bereich hierher.
+spaces-create = Erstellen
+spaces-save = Speichern
+
+## An empty Space (no account in it yet)
+
+# { $name } is the Space's name.
+spaces-empty-title = Keine Konten in { $name }
+spaces-empty-detail = Füge hier ein Konto hinzu oder verschiebe welche aus einem anderen Bereich hierher.
+spaces-empty-list = Noch keine Konten in diesem Bereich.
+spaces-move-here = Konten hierher verschieben
+
+## A Space's right-click menu
+
+spaces-menu-rename = Umbenennen …
+spaces-menu-icon = Symbol
+spaces-menu-color = Farbe
+spaces-menu-mute = Benachrichtigungen stummschalten
+spaces-menu-unmute = Benachrichtigungen einschalten
+spaces-menu-delete = Bereich löschen …
+
+## Names for screen readers
+
+# A Space in the switcher with unread mail. { $name } is its name.
+spaces-item-unread =
+    { $n ->
+        [one] { $name }, { $n } ungelesen
+       *[other] { $name }, { $n } ungelesen
+    }
+# The handle a row is dragged by.
+spaces-reorder = Neu anordnen
+spaces-color-none = Keine Farbe
+spaces-color-red = Rot
+spaces-color-orange = Orange
+spaces-color-yellow = Gelb
+spaces-color-green = Grün
+spaces-color-mint = Mint
+spaces-color-teal = Türkis
+spaces-color-blue = Blau
+spaces-color-purple = Lila
+spaces-color-pink = Rosa
+spaces-color-gray = Grau
+# The icon choice that shows the first letter of the Space's name.
+spaces-icon-letter = Buchstabe
+spaces-icon-house = Haus
+spaces-icon-briefcase = Aktentasche
+spaces-icon-user = Person
+spaces-icon-users = Personen
+spaces-icon-heart = Herz
+spaces-icon-star = Stern
+spaces-icon-rocket = Rakete
+spaces-icon-code = Code
+spaces-icon-book-open = Buch
+spaces-icon-sparkles = Funkeln
+spaces-icon-layers = Ebenen
+spaces-icon-zap = Blitz
+spaces-icon-mail = E-Mail
+spaces-icon-palette = Palette
+
+## Deleting a Space
+
+# { $name } is the Space's name.
+spaces-delete-title = „{ $name }“ löschen?
+# { $first } is the name of the Space its accounts move to.
+spaces-delete-detail = Seine Konten kommen nach { $first }. Es werden keine E-Mails gelöscht.
+spaces-delete-confirm = Bereich löschen
+
+## The command palette and the keys
+
+# { $name } is the Space's name.
+palette-go-to-space = Gehe zu Bereich { $name }
+shortcuts-action-next-space = Nächster Bereich
+shortcuts-action-prev-space = Vorheriger Bereich
+shortcuts-fixed-go-space = Gehe zu einem Bereich
+
+## Settings › Spaces
+
+settings-tab-spaces = Bereiche
+# { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
+settings-spaces-intro = Gruppiere deine Konten. Ein Bereich zeigt in der Seitenleiste, in Alle Posteingänge, in der Suche und im Von-Menü nur seine eigenen Konten. Wechsle mit { $first } bis { $last } oder unten in der Seitenleiste.
+settings-spaces-count =
+    { $n ->
+        [0] Keine Konten
+        [one] { $n } Konto
+       *[other] { $n } Konten
+    }
+settings-spaces-muted = Stummgeschaltet
+settings-spaces-empty = Konten hierher ziehen.
+settings-spaces-note = Mit nur einem Bereich gibt es keinen Umschalter, und die Seitenleiste zeigt wie bisher alle Konten. Wird ein Bereich gelöscht, kommen seine Konten in den ersten.
+
+## An account's page in Settings › Accounts
+
+settings-account-space = Bereich
+settings-account-space-detail = Seine E-Mails erscheinen nur, solange dieser Bereich offen ist.

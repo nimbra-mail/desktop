@@ -235,7 +235,7 @@ impl Nimbra {
         };
         let sum: u32 = self
             .settings
-            .on_accounts()
+            .space_accounts()
             .filter(|a| nimbra_core::listing::takes_part(view, a.kind() != AccountKind::Gmail))
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
                 (true, true) => self.inbox_unread(),
@@ -247,17 +247,52 @@ impl Nimbra {
         Some((sum, total))
     }
 
+    /// The footer's second line, under Settings: with Spaces, the Space shown and how many
+    /// accounts it has (under every account's mailboxes, or the sample's), else the shown
+    /// account's address; without, as before.
+    pub(super) fn footer_line(&self, every: bool, shown_email: &str) -> String {
+        let demo = self.is_demo();
+        if self.spaces_shown() {
+            let id = self.settings.active_space_id();
+            let space = self
+                .settings
+                .spaces
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| s.name.clone())
+                .unwrap_or_default();
+            let n = self.settings.space_accounts().count();
+            if demo || every || n == 0 || shown_email.is_empty() {
+                return t!("sidebar-space-accounts", space = space, n = n).to_string();
+            }
+            return shown_email.to_string();
+        }
+        match (demo, self.settings.space_accounts().count()) {
+            (true, _) => t!("sidebar-demo-accounts").to_string(),
+            (false, 0) => t!("sidebar-add-account").to_string(),
+            // The one account's address: nothing else here shows it.
+            (false, 1) => shown_email.to_string(),
+            // Several: the shown account's address, or under All inboxes how many there are.
+            (false, n) if every || shown_email.is_empty() => {
+                t!("sidebar-accounts", n = n).to_string()
+            }
+            (false, _) => shown_email.to_string(),
+        }
+    }
+
     /// Under All inboxes, or another of every account's mailboxes: the sidebar lists every
-    /// account's mailboxes.
+    /// account's mailboxes (every account of the Space shown).
     pub(super) fn every_mode(&self) -> bool {
-        !self.is_demo() && self.settings.on_accounts().count() >= 2 && self.mailbox.is_every()
+        !self.is_demo() && self.settings.space_accounts().count() >= 2 && self.mailbox.is_every()
     }
 
     /// The sidebar's labels are folders: the shown account's, or under All inboxes every
     /// account's (not when any has labels). Sample data has labels.
     pub(super) fn shows_folders(&self) -> bool {
         if self.every_mode() {
-            self.settings.on_accounts().all(|a| self.has_folders(&a.id))
+            self.settings
+                .space_accounts()
+                .all(|a| self.has_folders(&a.id))
         } else {
             !self.is_demo() && self.has_folders(&self.account_id)
         }
@@ -267,13 +302,18 @@ impl Nimbra {
     pub(super) fn sidebar_now(&self) -> keyboard::Sidebar<'_> {
         let every = self.every_mode();
         keyboard::Sidebar {
-            accounts: self.settings.on_accounts().map(|a| a.id.clone()).collect(),
+            // The Space shown's: its rows, and ⌘1 to ⌘9.
+            accounts: self
+                .settings
+                .space_accounts()
+                .map(|a| a.id.clone())
+                .collect(),
             shown: &self.account_id,
             mailbox: self.mailbox,
             every,
             folders: if every {
                 self.settings
-                    .on_accounts()
+                    .space_accounts()
                     .all(|a| a.kind() != AccountKind::Gmail)
             } else {
                 self.own_servers()
@@ -308,6 +348,7 @@ impl Nimbra {
             } else {
                 self.labels.iter().map(|l| l.shared.clone()).collect()
             },
+            spaces: self.spaces_shown(),
         }
     }
 
@@ -497,6 +538,11 @@ impl Nimbra {
     /// ←: the keys go to the sidebar, its cursor on what is open. A hidden sidebar (or
     /// full view) comes in for as long as the keys are there.
     pub(super) fn focus_sidebar(&mut self, cx: &mut Context<Self>) {
+        // In the Space switcher: the Space before.
+        if self.space_band_cursor().is_some() {
+            self.step_band(-1, cx);
+            return;
+        }
         if self.pane == Pane::Sidebar
             || self.window_covered()
             || matches!(self.status, Status::SignedOut | Status::SigningIn)
@@ -550,6 +596,7 @@ impl Nimbra {
                 self.select_mailbox(View::Inbox, cx)
             }
             SidebarRow::Account(id) => self.switch_account(id, cx),
+            SidebarRow::Spaces => self.open_band_item(cx),
             SidebarRow::Settings => self.open_shown_account_settings(cx),
         }
     }
@@ -643,6 +690,8 @@ impl Nimbra {
         self.palette
             || self.finder_open
             || self.new_label.is_some()
+            || self.space_sheet_here()
+            || self.space_menu.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
             || (self.compose.is_some() && self.compose_host.is_none())
@@ -1174,14 +1223,9 @@ impl Nimbra {
         self.fold_row(section, kept, view_key(view), row)
     }
 
-    pub(super) fn sidebar(
-        &self,
-        t: &Theme,
-        floating: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        // One account shown: what is selected takes its colour, if it has one. All inboxes
-        // keeps the app's own.
+    /// The sidebar's colours for what it shows: one account shown, what is selected takes
+    /// its colour, if it has one. All inboxes keeps the app's own.
+    fn sidebar_tinted(&self, t: &Theme) -> Theme {
         let tinted = if self.mailbox.is_every() {
             *t
         } else {
@@ -1193,7 +1237,19 @@ impl Nimbra {
                     .and_then(|a| a.color.as_deref()),
             )
         };
-        let tinted = tinted.in_sidebar();
+        tinted.in_sidebar()
+    }
+
+    /// The sidebar's rows, under its top and over the Space switcher: search, the accounts,
+    /// the mailboxes and labels (or an empty Space's message), scrolling, with their fade
+    /// and scroll bar. Also where the keyboard's cursor is, for the footer. Drawn for the
+    /// Space shown, and for the Spaces beside it while a swipe moves them (`space_swipe.rs`).
+    pub(super) fn sidebar_page(
+        &self,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> (AnyElement, Option<SidebarRow>) {
+        let tinted = self.sidebar_tinted(t);
         let t = &tinted;
         // Once a draw: it copies every label's id and name.
         let bar = self.sidebar_now();
@@ -1229,31 +1285,23 @@ impl Nimbra {
         // An IMAP account: its inbox heads MAILBOX, and its labels are folders. Under All
         // inboxes, only when every account is.
         let folders = !demo && bar.folders;
-        // Several accounts: All inboxes, and each account on its own.
-        let many = !demo && self.settings.on_accounts().count() >= 2;
-        let unread_of = |id: &str| -> u32 {
-            if id == self.account_id {
-                self.inbox_unread()
-            } else {
-                self.account_unread.get(id).copied().unwrap_or(0)
-            }
-        };
-        let all_unread: u32 = self.settings.on_accounts().map(|a| unread_of(&a.id)).sum();
+        // Several accounts in the Space shown: All inboxes, and each account on its own.
+        // The sample has them only with its Spaces (`NIMBRA_SPACES`).
+        let many = (!demo || self.sample_spaces) && self.settings.space_accounts().count() >= 2;
+        let all_unread: u32 = self
+            .settings
+            .space_accounts()
+            .map(|a| self.inbox_unread_of(&a.id))
+            .sum();
         // An account's row: its inbox, and with Badge counts: All folders its own folders
-        // too, as the Dock counts them, so mail filed away in another account shows.
-        let row_unread = |id: &str| -> u32 {
-            let elsewhere = if self.wants_elsewhere() {
-                self.unread_elsewhere.get(id).copied().unwrap_or(0)
-            } else {
-                0
-            };
-            unread_of(id).saturating_add(elsewhere)
-        };
+        // too, as the Dock counts them, so mail filed away in another account shows (the
+        // Spaces' dots count the same, `space_unread`).
+        let row_unread = |id: &str| self.account_row_unread(id);
         let accounts_toggle =
             many.then(|| self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), cx));
         let account_rows: Vec<AnyElement> = if many {
             self.settings
-                .on_accounts()
+                .space_accounts()
                 .enumerate()
                 .filter_map(|(i, account)| {
                     // Not under every account's mailboxes: All inboxes is the one highlighted then.
@@ -1360,6 +1408,7 @@ impl Nimbra {
                                 .into_any_element()
                         })
                     };
+                    let onto = account.id.clone();
                     let dragged = DraggedAccountRow {
                         id: account.id.clone(),
                         look,
@@ -1384,7 +1433,13 @@ impl Nimbra {
                             cx.listener(move |this, dragged: &DraggedAccountRow, _, cx| {
                                 crate::glide::landed();
                                 let id = dragged.id.clone();
-                                this.move_account(&id, i, cx);
+                                // The place of the account dropped on, among them all (the
+                                // rows are only the Space shown's, and on).
+                                if let Some(to) =
+                                    this.settings.accounts.iter().position(|a| a.id == onto)
+                                {
+                                    this.move_account(&id, to, cx);
+                                }
                             }),
                         )
                         // Its own conversations dropped here go back to its inbox.
@@ -1606,7 +1661,7 @@ impl Nimbra {
             if view.base() == View::Scheduled {
                 return (
                     "clock-arrow-up",
-                    crate::scheduled_box::count(self.waiting(view.is_every()).len()),
+                    crate::scheduled_box::count(self.waiting_listed(view.is_every()).len()),
                 );
             }
             if view.is_every() && view.base() != View::Done {
@@ -1997,6 +2052,97 @@ impl Nimbra {
             })
             .child(div().flex_1());
 
+        let page = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            // An empty Space: what to do instead of another Space's mailboxes.
+            .map(|d| {
+                if self.in_empty_space() {
+                    d.child(self.empty_space_view(t, cx))
+                } else {
+                    d.child(scrolled)
+                }
+            })
+            .child(crate::erase::fade(
+                SIDEBAR_FADE,
+                SIDEBAR_CLEAR,
+                t.sidebar,
+                self.sidebar_scroll.clone(),
+            ))
+            .child(crate::scrollbars::bar(t, &self.sidebar_scroll))
+            .into_any_element();
+        (page, cursor)
+    }
+
+    /// The sidebar: its top (room for the window's controls), its rows (`sidebar_page`, with
+    /// the Spaces' pages beside them while a swipe moves them), the Space switcher and the
+    /// footer.
+    pub(super) fn sidebar(
+        &self,
+        t: &Theme,
+        floating: bool,
+        pager: Option<space_swipe::PagerFrame>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let (page, cursor) = self.sidebar_page(t, cx);
+        // By its Space, so it keeps its state when a swipe starts or ends around it.
+        let shown = if self.spaces_shown() {
+            space_swipe::page_id(self.settings.active_space_id())
+        } else {
+            0
+        };
+        let page = div()
+            .id(("space-page", shown))
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            .child(page)
+            .into_any_element();
+        let page = match pager {
+            Some(frame) => frame.compose(page, self.side_w()),
+            None => page,
+        };
+        // With Spaces: a swipe across the rows pages them, heard before they scroll.
+        let swipes = self.spaces_shown().then(|| {
+            let nimbra = cx.entity().downgrade();
+            gpui::canvas(
+                |bounds, _, _| bounds,
+                move |_, bounds, window, _| {
+                    let nimbra = nimbra.clone();
+                    window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, _, cx| {
+                        if phase != gpui::DispatchPhase::Capture
+                            || !bounds.contains(&event.position)
+                        {
+                            return;
+                        }
+                        let taken = nimbra
+                            .update(cx, |this, cx| this.space_scroll(event, cx))
+                            .unwrap_or(false);
+                        if taken {
+                            cx.stop_propagation();
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_full()
+        });
+        let page = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            .child(page)
+            .children(swipes);
+        let tinted = self.sidebar_tinted(t);
+        let t = &tinted;
+        let demo = self.is_demo();
+
         // A new version, downloaded and checked: one click restarts into it. On Linux, one
         // the system can install: one click installs it.
         let ready = self.update_ready.is_some();
@@ -2338,23 +2484,7 @@ impl Nimbra {
                                 // One line: an address too long for the sidebar ends in "…",
                                 // measured as the update row's text is.
                                 .child(one_line(meta(
-                                    fit_at(
-                                        &match (demo, self.settings.on_accounts().count()) {
-                                            (true, _) => t!("sidebar-demo-accounts").to_string(),
-                                            (false, 0) => t!("sidebar-add-account").to_string(),
-                                            // The one account's address: nothing else here shows it.
-                                            (false, 1) => shown_email.clone(),
-                                            // Several: the shown account's address, or
-                                            // under All inboxes how many there are.
-                                            (false, n) if every || shown_email.is_empty() => {
-                                                t!("sidebar-accounts", n = n).to_string()
-                                            }
-                                            (false, _) => shown_email.clone(),
-                                        },
-                                        text_w,
-                                        12.,
-                                        cx,
-                                    ),
+                                    fit_at(&self.footer_line(every, &shown_email), text_w, 12., cx),
                                     t.text3,
                                 ))),
                         ),
@@ -2395,22 +2525,9 @@ impl Nimbra {
                     .flex_none()
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h(dp(0.))
-                    .child(scrolled)
-                    .child(crate::erase::fade(
-                        SIDEBAR_FADE,
-                        SIDEBAR_CLEAR,
-                        t.sidebar,
-                        self.sidebar_scroll.clone(),
-                    ))
-                    .child(crate::scrollbars::bar(t, &self.sidebar_scroll)),
-            )
+            .child(page)
+            // With two Spaces or more: the switcher, between the rows and the footer.
+            .children(self.space_switcher(t, cx))
             .child(footer)
     }
 }

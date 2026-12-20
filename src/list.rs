@@ -153,7 +153,7 @@ impl Nimbra {
             left: self.done.iter().filter(|done| !**done).count(),
             saved_empty: self.inbox_saved_empty,
             saved_empty_elsewhere: self.inboxes_saved_empty.values().filter(|e| **e).count(),
-            accounts: self.settings.on_accounts().count(),
+            accounts: self.settings.space_accounts().count(),
             stores: usize::from(self.store.is_some()) + self.other_stores.len(),
         }
     }
@@ -831,7 +831,7 @@ impl Nimbra {
             return el;
         }
         // Settings sits below the scrolled rows, always in view.
-        let scrolled = row != SidebarRow::Settings;
+        let scrolled = !matches!(row, SidebarRow::Settings | SidebarRow::Spaces);
         let el = if open { el } else { el.bg(t.hover) };
         let el = el.relative().child(
             div()
@@ -943,7 +943,7 @@ impl Nimbra {
     fn account_stripe(&self, mail: &Mail) -> Option<Hsla> {
         if !self.look.account_colors
             || !self.mailbox.is_every()
-            || self.settings.on_accounts().count() < 2
+            || self.settings.space_accounts().count() < 2
         {
             return None;
         }
@@ -2721,7 +2721,8 @@ pub(super) fn next_day_start<Tz: chrono::TimeZone>(
 /// Whether an empty `view` is Inbox Zero rather than "Nothing in …": an account's Inbox or
 /// one of its Split Inbox tabs, or All inboxes. Never while mail is filtered away (Unread:
 /// not everything listed was `cleared`), while a page of it is still unchecked
-/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole.
+/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole. The
+/// sample's rows are all there is, in its Inbox and in its All inboxes (`NIMBRA_SPACES`).
 pub(super) fn shows_zero(
     view: View,
     demo: bool,
@@ -2730,7 +2731,7 @@ pub(super) fn shows_zero(
     all_inboxes_whole: bool,
 ) -> bool {
     match view {
-        View::ALL_INBOXES => all_inboxes_whole && cleared,
+        View::ALL_INBOXES => demo || (all_inboxes_whole && cleared),
         view if view.is_every() || !inbox_like(view) => false,
         _ if demo => true,
         _ => cleared && !unchecked_page,
@@ -4161,6 +4162,15 @@ mod tests {
         assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
         assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
         assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
+        // The sample's rows are all of it: zero, never "Not all here yet", as its Inbox.
+        assert!(shows_zero(View::ALL_INBOXES, true, false, false, false));
+        assert!(!shows_zero(
+            View::every(View::Sent),
+            true,
+            true,
+            false,
+            true
+        ));
     }
 
     #[test]

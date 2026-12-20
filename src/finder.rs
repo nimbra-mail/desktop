@@ -713,7 +713,7 @@ pub(super) fn matching(
 impl Nimbra {
     /// Whether there is more than one account to search.
     pub(super) fn several_accounts(&self) -> bool {
-        !self.is_demo() && self.settings.on_accounts().count() >= 2
+        !self.is_demo() && self.settings.space_accounts().count() >= 2
     }
 
     /// The accounts a search started here looks in: the search's own, every account's
@@ -737,10 +737,16 @@ impl Nimbra {
             .unwrap_or_else(|| self.search_scope_here())
     }
 
-    /// Whether a thread is in the accounts searched.
+    /// Whether a thread is in the accounts searched: every account is the Space shown's,
+    /// whatever lists are still in memory.
     fn in_scope(&self, scope: &Scope, mail: &Mail) -> bool {
         match scope {
-            Scope::All => true,
+            Scope::All => {
+                !self.settings.spaces_on()
+                    || self.is_demo()
+                    || self.settings.space_of(self.account_of(mail))
+                        == self.settings.active_space_id()
+            }
             Scope::Account(id) => self.account_of(mail) == id,
         }
     }
@@ -759,7 +765,7 @@ impl Nimbra {
         let scopes: Vec<Scope> = std::iter::once(Scope::All)
             .chain(
                 self.settings
-                    .on_accounts()
+                    .space_accounts()
                     .map(|account| Scope::Account(account.id.clone())),
             )
             .collect();
@@ -896,7 +902,10 @@ impl Nimbra {
         let scope = self.scope();
         let folders = !self.is_demo()
             && match &scope {
-                Scope::All => self.settings.on_accounts().all(|a| self.has_folders(&a.id)),
+                Scope::All => self
+                    .settings
+                    .space_accounts()
+                    .all(|a| self.has_folders(&a.id)),
                 Scope::Account(id) => self.has_folders(id),
             };
         let label_icon = if folders { "folder" } else { "tag" };
@@ -987,10 +996,12 @@ impl Nimbra {
         self.finder_people.len() + self.finder_places.len()
     }
 
-    /// / or ⌘F: the search panel.
+    /// / or ⌘F: the search panel. None in a Space with no account yet: like its sidebar,
+    /// which has no search field, it has nothing to search (never the Space left's account).
     pub(super) fn focus_search(&mut self, cx: &mut Context<Self>) {
         if self.compose.is_some()
             || self.modal_open()
+            || self.in_empty_space()
             || matches!(self.status, Status::SignedOut | Status::SigningIn)
         {
             return;
@@ -1047,6 +1058,15 @@ impl Nimbra {
     /// on this Mac and (after a short pause) the accounts' own search, each put in at its
     /// dates.
     pub(super) fn finder_changed(&mut self, cx: &mut Context<Self>) {
+        // A Space with no account: nothing of anyone's, at once and later.
+        if self.in_empty_space() {
+            self.reset_finder_search();
+            self.finder_hits.clear();
+            self.finder_people.clear();
+            self.finder_places.clear();
+            cx.notify();
+            return;
+        }
         let typed = self.finder.read(cx).text().trim_start().to_string();
         let query = sent_query(&self.searched(&typed), self.search_anywhere);
         // The "See all" row as it is, kept with the results on screen if they are held.
@@ -2377,7 +2397,7 @@ impl Nimbra {
             };
             let all = every_accounts_face(t);
             let mut chips = vec![chip(0, Scope::All, all, t!("search-all-accounts"))];
-            for (i, account) in self.settings.on_accounts().enumerate() {
+            for (i, account) in self.settings.space_accounts().enumerate() {
                 chips.push(chip(
                     i + 1,
                     Scope::Account(account.id.clone()),
@@ -2531,7 +2551,7 @@ impl Nimbra {
         }
         // Dates read in the language shown, the words as every account reads them.
         let query = read_query(&typed).map_or(typed, |q| q.to_string());
-        if matches!(self.status, Status::SignedOut | Status::SigningIn) {
+        if matches!(self.status, Status::SignedOut | Status::SigningIn) || self.in_empty_space() {
             return;
         }
         // The account shown is searched as its own mailbox; every account, or another one,

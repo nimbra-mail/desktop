@@ -2740,8 +2740,14 @@ impl Nimbra {
             let accounts: Vec<(String, String, Vec<crate::settings::Alias>)> = self
                 .signature_accounts()
                 .into_iter()
-                // Never from an account turned off.
+                // Never from an account turned off, nor (with Spaces) from one of another
+                // Space than the one shown, unless the message is from it already.
                 .filter(|(id, _)| !self.settings.is_off(id))
+                .filter(|(id, _)| {
+                    !self.spaces_shown()
+                        || *id == account_now
+                        || self.settings.space_of(id) == self.settings.active_space_id()
+                })
                 .map(|(id, email)| {
                     let aliases = self
                         .account_ref(&id)

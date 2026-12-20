@@ -221,6 +221,7 @@ pub fn start_in<C: Card>(
                 rows: HashMap::new(),
                 springs,
                 hidden: Some(key),
+                across: ACROSS.with(|a| a.borrow().contains(list)),
             },
         );
     });
@@ -239,6 +240,26 @@ pub fn slot<T: 'static>(
     list: &'static str,
     key: u64,
     content: impl IntoElement,
+) -> Stateful<gpui::Div> {
+    slot_along::<T>(list, key, content, false)
+}
+
+/// As `slot`, for a list whose rows go across, side by side (the Space switcher's items):
+/// they slide sideways to open the gap.
+pub fn slot_across<T: 'static>(
+    list: &'static str,
+    key: u64,
+    content: impl IntoElement,
+) -> Stateful<gpui::Div> {
+    ACROSS.with(|a| a.borrow_mut().insert(list));
+    slot_along::<T>(list, key, content, true)
+}
+
+fn slot_along<T: 'static>(
+    list: &'static str,
+    key: u64,
+    content: impl IntoElement,
+    across: bool,
 ) -> Stateful<gpui::Div> {
     let (offset, hidden) = LISTS.with(|lists| {
         let mut lists = lists.borrow_mut();
@@ -286,7 +307,13 @@ pub fn slot<T: 'static>(
         .child(
             div()
                 .relative()
-                .top(px(offset))
+                .map(|d| {
+                    if across {
+                        d.left(px(offset))
+                    } else {
+                        d.top(px(offset))
+                    }
+                })
                 .when(hidden, |d| d.opacity(0.))
                 .child(content),
         )
@@ -383,6 +410,8 @@ struct List {
     /// The dragged row, hidden while its card stands in for it: as it is dragged, and until
     /// the card has settled into its place (`Ghost`).
     hidden: Option<u64>,
+    /// Its rows go across, side by side (`slot_across`), not down.
+    across: bool,
 }
 
 impl List {
@@ -413,7 +442,7 @@ impl List {
             return 0.;
         }
         let gap = f32::from(self.gap(from));
-        let (top, from_top, to_top) = (at.top(), from.top(), to.top());
+        let (top, from_top, to_top) = (self.lead(at), self.lead(from), self.lead(to));
         if from_top < to_top && top > from_top && top <= to_top {
             -gap
         } else if to_top < from_top && top >= to_top && top < from_top {
@@ -426,28 +455,42 @@ impl List {
     /// What the dragged row takes up: from its top to the next row's (or from the one
     /// before, for the last), which counts the space between rows.
     fn gap(&self, from: &Bounds<Pixels>) -> Pixels {
+        let start = self.lead(from);
         let below = self
             .rows
             .values()
-            .map(|b| b.top())
-            .filter(|t| *t > from.top())
+            .map(|b| self.lead(b))
+            .filter(|t| *t > start)
             .reduce(|a, b| if b < a { b } else { a });
         let above = self
             .rows
             .values()
-            .map(|b| b.top())
-            .filter(|t| *t < from.top())
+            .map(|b| self.lead(b))
+            .filter(|t| *t < start)
             .reduce(|a, b| if b > a { b } else { a });
         match (below, above) {
-            (Some(below), _) => below - from.top(),
-            (None, Some(above)) => from.top() - above,
+            (Some(below), _) => below - start,
+            (None, Some(above)) => start - above,
+            (None, None) if self.across => from.size.width,
             (None, None) => from.size.height,
         }
+    }
+
+    /// Where a row starts along the list: its top, or its left edge across.
+    fn lead(&self, row: &Bounds<Pixels>) -> Pixels {
+        if self.across { row.left() } else { row.top() }
     }
 
     /// Where the dragged row's place will be once it is dropped on the gap.
     fn landing(&self) -> Option<Point<Pixels>> {
         let (from, to) = (self.rows.get(&self.from)?, self.rows.get(&self.to)?);
+        if self.across {
+            return Some(if from.left() < to.left() {
+                point(to.right() - from.size.width, to.top())
+            } else {
+                to.origin
+            });
+        }
         Some(if from.top() < to.top() {
             point(to.left(), to.bottom() - from.size.height)
         } else {
@@ -643,6 +686,9 @@ thread_local! {
     static GHOSTS: RefCell<Vec<Ghost>> = const { RefCell::new(Vec::new()) };
     /// Lists that reorder by dragging, while a row of theirs is dragged and as they settle.
     static LISTS: RefCell<HashMap<&'static str, List>> = RefCell::new(HashMap::new());
+    /// The lists whose rows go across (`slot_across`).
+    static ACROSS: RefCell<std::collections::HashSet<&'static str>> =
+        RefCell::new(std::collections::HashSet::new());
     /// The size of each list's rows as last drawn (`slot`), for their cards.
     static SIZES: RefCell<HashMap<(&'static str, u64), gpui::Size<Pixels>>> =
         RefCell::new(HashMap::new());
@@ -975,7 +1021,43 @@ mod tests {
             rows: rows(&[0., 30., 60., 90., 120.]),
             springs: HashMap::new(),
             hidden: None,
+            across: false,
         }
+    }
+
+    #[test]
+    fn across_the_items_between_slide_sideways() {
+        // The Space switcher: items 24 wide, 4 apart. Item 0 dragged over item 2: items 1
+        // and 2 slide left a place, the gap opens at item 2's.
+        let rows = [0., 28., 56., 84.]
+            .iter()
+            .enumerate()
+            .map(|(i, left)| {
+                (
+                    i as u64,
+                    Bounds::new(point(px(*left), px(6.)), gpui::size(px(24.), px(24.))),
+                )
+            })
+            .collect();
+        let l = List {
+            from: 0,
+            to: 2,
+            live: true,
+            rows,
+            springs: HashMap::new(),
+            hidden: None,
+            across: true,
+        };
+        let shifts: Vec<f32> = (0..4).map(|k| l.shift(k)).collect();
+        assert_eq!(shifts, [0., -28., -28., 0.]);
+        assert_eq!(l.landing(), Some(point(px(56.), px(6.))));
+        let back = List {
+            from: 3,
+            to: 1,
+            ..l
+        };
+        let shifts: Vec<f32> = (0..4).map(|k| back.shift(k)).collect();
+        assert_eq!(shifts, [0., 28., 28., 0.]);
     }
 
     #[test]

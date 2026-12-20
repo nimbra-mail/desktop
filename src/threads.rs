@@ -764,6 +764,11 @@ impl Nimbra {
             .iter()
             .chain(&self.snoozed_elsewhere)
             .filter(|s| s.no_reply == reminders)
+            // With Spaces, the Space shown's accounts' only.
+            .filter(|s| {
+                !self.settings.spaces_on()
+                    || self.settings.space_of(owner_of(s, shown)) == self.settings.active_space_id()
+            })
             .filter(|s| seen.insert((owner_of(s, shown).to_string(), s.thread_id.clone())))
             .map(|s| {
                 let mut mail = Mail::from(s.mail.clone());

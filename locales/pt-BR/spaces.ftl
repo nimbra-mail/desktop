@@ -1,0 +1,122 @@
+# Spaces: groups of accounts (Work, Personal…), switched at the bottom of the sidebar.
+
+## The switcher at the bottom of the sidebar
+
+spaces-new = Novo espaço
+# The name of the first Space, which holds every account, made with the second one.
+spaces-first-name = Pessoal
+# A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
+spaces-new-name = Espaço { $n }
+# Under Settings at the bottom of the sidebar: the Space shown and how many accounts it has.
+sidebar-space-accounts =
+    { $space } · { $n ->
+        [0] Nenhuma conta
+        [one] { $n } conta
+       *[other] { $n } contas
+    }
+# The sample mail's Spaces (screenshots).
+spaces-sample-work = Trabalho
+spaces-sample-side = Projeto paralelo
+
+## New Space and Edit Space
+
+spaces-new-title = Novo espaço
+spaces-edit-title = Editar espaço
+spaces-name-placeholder = Nome
+spaces-icon = Ícone
+spaces-color = Cor
+spaces-accounts = Contas
+spaces-accounts-note = As contas marcadas vêm do espaço delas para cá.
+spaces-create = Criar
+spaces-save = Salvar
+
+## An empty Space (no account in it yet)
+
+# { $name } is the Space's name.
+spaces-empty-title = Nenhuma conta em { $name }
+spaces-empty-detail = Adicione uma conta aqui ou traga alguma de outro espaço.
+spaces-empty-list = Nenhuma conta neste espaço ainda.
+spaces-move-here = Mover contas para cá
+
+## A Space's right-click menu
+
+spaces-menu-rename = Renomear…
+spaces-menu-icon = Ícone
+spaces-menu-color = Cor
+spaces-menu-mute = Silenciar notificações
+spaces-menu-unmute = Reativar notificações
+spaces-menu-delete = Excluir espaço…
+
+## Names for screen readers
+
+# A Space in the switcher with unread mail. { $name } is its name.
+spaces-item-unread =
+    { $n ->
+        [one] { $name }, { $n } não lida
+       *[other] { $name }, { $n } não lidas
+    }
+# The handle a row is dragged by.
+spaces-reorder = Reordenar
+spaces-color-none = Sem cor
+spaces-color-red = Vermelho
+spaces-color-orange = Laranja
+spaces-color-yellow = Amarelo
+spaces-color-green = Verde
+spaces-color-mint = Menta
+spaces-color-teal = Azul-petróleo
+spaces-color-blue = Azul
+spaces-color-purple = Roxo
+spaces-color-pink = Rosa
+spaces-color-gray = Cinza
+# The icon choice that shows the first letter of the Space's name.
+spaces-icon-letter = Letra
+spaces-icon-house = Casa
+spaces-icon-briefcase = Maleta
+spaces-icon-user = Pessoa
+spaces-icon-users = Pessoas
+spaces-icon-heart = Coração
+spaces-icon-star = Estrela
+spaces-icon-rocket = Foguete
+spaces-icon-code = Código
+spaces-icon-book-open = Livro
+spaces-icon-sparkles = Brilhos
+spaces-icon-layers = Camadas
+spaces-icon-zap = Raio
+spaces-icon-mail = E-mail
+spaces-icon-palette = Paleta
+
+## Deleting a Space
+
+# { $name } is the Space's name.
+spaces-delete-title = Excluir “{ $name }”?
+# { $first } is the name of the Space its accounts move to.
+spaces-delete-detail = As contas dele vão para { $first }. Nenhum e-mail é excluído.
+spaces-delete-confirm = Excluir espaço
+
+## The command palette and the keys
+
+# { $name } is the Space's name.
+palette-go-to-space = Ir para o espaço { $name }
+shortcuts-action-next-space = Próximo espaço
+shortcuts-action-prev-space = Espaço anterior
+shortcuts-fixed-go-space = Ir para um espaço
+
+## Settings › Spaces
+
+settings-tab-spaces = Espaços
+# { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
+settings-spaces-intro = Agrupe suas contas. Um espaço mostra só as próprias contas na barra lateral, em Todas as caixas de entrada, na busca e no menu De. Troque com { $first } a { $last } ou pela parte de baixo da barra lateral.
+settings-spaces-count =
+    { $n ->
+        [0] Nenhuma conta
+        [one] { $n } conta
+       *[other] { $n } contas
+    }
+settings-spaces-muted = Silenciado
+settings-spaces-empty = Arraste contas para cá.
+settings-spaces-note = Com um só espaço não há seletor, e a barra lateral mostra todas as contas como antes. Ao excluir um espaço, as contas dele vão para o primeiro.
+
+## An account's page in Settings › Accounts
+
+settings-account-space = Espaço
+settings-account-space-detail = Os e-mails dela só aparecem enquanto este espaço está aberto.

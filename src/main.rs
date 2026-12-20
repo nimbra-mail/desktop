@@ -68,6 +68,7 @@ mod shortcuts;
 mod sidebar_prefs;
 mod signature_images;
 mod sky;
+mod space_pager;
 mod storage;
 mod swipe;
 mod system;
@@ -139,6 +140,21 @@ macro_rules! icons {
 
 static ICONS: &[(&str, &[u8])] = icons![
     "wordmark",
+    // Spaces' own (`spaces::ICONS`) and the switcher's New Space.
+    "plus",
+    "briefcase",
+    "house",
+    "heart",
+    "code",
+    "layers",
+    "pencil",
+    "palette",
+    "bell-off",
+    "smile",
+    "user",
+    "rocket",
+    "book-open",
+    "check",
     "inbox",
     "wifi-off",
     "text-size",
@@ -367,7 +383,7 @@ fn keep_frame(window: &mut gpui::Window, cx: &mut gpui::Context<Nimbra>) {
 /// The keys that stay as they are, whatever is changed in Settings › Shortcuts: Quit, copy,
 /// zoom, Escape, switching account. Every other key is in `shortcuts::TABLE`.
 pub fn fixed_bindings() -> Vec<KeyBinding> {
-    crate::shortcuts::unique(vec![
+    let bindings = vec![
         // Copies text selected in the reader.
         KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
@@ -408,7 +424,8 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         // Escape belongs to the message editor while it has the keyboard (it closes its
         // link box). Its formatting and the composer's keys come from the table.
         KeyBinding::new("escape", gpui::NoAction, Some("Editor")),
-    ])
+    ];
+    crate::shortcuts::unique(bindings)
 }
 
 /// The fixed keys a shortcut cannot take, each with what it does (the editor's own keys
@@ -456,6 +473,7 @@ fn fixed_name(action: &str) -> SharedString {
         "PrintMessage" => t!("shortcuts-fixed-print-message"),
         "OpenSidebarRow" => t!("shortcuts-fixed-open-sidebar-row"),
         "GoNumber" => t!("shortcuts-fixed-go-number"),
+        "GoSpace" => t!("shortcuts-fixed-go-space"),
         "HideWindow" => t!("shortcuts-fixed-hide-window"),
         _ => t!("shortcuts-fixed-other"),
     }
@@ -674,6 +692,11 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.bind_keys(app::compose_pill_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
+    // ⌃1 to ⌃9 (Alt off a Mac), only while there are Spaces, and before the table: a key a
+    // preset or the user gave to something else stays theirs.
+    if app::spaces::space_keys_on() {
+        cx.bind_keys(app::spaces::space_bindings());
+    }
     cx.bind_keys(shortcuts::bindings(&shortcuts::current()));
     cx.bind_keys(fixed_bindings());
     cx.set_menus(app_menus());

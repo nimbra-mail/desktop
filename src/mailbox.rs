@@ -139,7 +139,11 @@ impl Nimbra {
         {
             return;
         }
-        let accounts: Vec<String> = self.settings.on_accounts().map(|a| a.id.clone()).collect();
+        let accounts: Vec<String> = self
+            .settings
+            .space_accounts()
+            .map(|a| a.id.clone())
+            .collect();
         let inbox_record = record(View::Inbox, self.messages_in(View::Inbox));
         for account in accounts {
             let left = |(mail, done): &(&Mail, &bool)| !**done && self.account_of(mail) == account;
@@ -215,6 +219,11 @@ impl Nimbra {
     /// Saves the current listing (minus threads cleared from it) for a later return.
     pub(super) fn remember_mailbox(&mut self) {
         if self.is_demo() || self.status != Status::Ready {
+            return;
+        }
+        // Every account's mailbox on screen is kept as the Space shown's only while it lists
+        // that Space: after a switch, its rows are still the Space left's (`spaces.rs`).
+        if self.mailbox.is_every() && self.space_rows_stale {
             return;
         }
         let kept = self.listed_light();
@@ -362,6 +371,8 @@ impl Nimbra {
         self.page_failures = 0;
         self.picked.clear();
         self.mailbox = view;
+        // What is listed from here is this mailbox's, in the Space shown.
+        self.space_rows_stale = false;
         self.back.clear();
         self.forward.clear();
         self.palette = false;
@@ -436,7 +447,7 @@ impl Nimbra {
                 .collect();
         }
         self.settings
-            .on_accounts()
+            .space_accounts()
             .filter(|account| listing::takes_part(view, account.kind() != AccountKind::Gmail))
             .filter_map(|account| {
                 let store = if account.id == self.account_id {
@@ -1251,7 +1262,7 @@ impl Nimbra {
     /// this account and nothing else was asked for meanwhile (a notification's message).
     /// Every account's mailbox opens at once too, with what the stores open so far keep:
     /// each other account's fills in as its store opens (`other_store_opened`).
-    fn go_back_to_place(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn go_back_to_place(&mut self, cx: &mut Context<Self>) {
         let Some(place) = self.restore_place.as_ref() else {
             return;
         };
@@ -1310,17 +1321,17 @@ impl Nimbra {
         if self.restore_place.is_some() || self.status == Status::SignedOut {
             return;
         }
-        let label = match self.mailbox {
-            View::Label(index) => self.labels.get(index).map(|l| l.id.clone()),
-            View::Every(_) => match self.mailbox.base() {
-                View::Label(index) => self.every_labels.get(index).map(|l| l.name.clone()),
-                _ => None,
-            },
-            _ => None,
-        };
-        let Some(place) = crate::place::Place::of(&self.account_id, self.mailbox, label) else {
+        let Some(mut place) = self.place_now() else {
             return;
         };
+        // With it, where each other Space was left.
+        let shown = self.settings.active_space_id();
+        place.spaces = self
+            .space_places
+            .iter()
+            .filter(|(space, _)| self.settings.spaces_on() && space.as_str() != shown)
+            .map(|(space, left)| (space.clone(), left.clone()))
+            .collect();
         if self.place_saved.as_ref() == Some(&place) {
             return;
         }
@@ -1389,6 +1400,8 @@ impl Nimbra {
             Some((account, thread)) => (account.to_string(), thread.to_string()),
             None => (self.account_id.clone(), id),
         };
+        // An account of another Space: that Space first, on that account.
+        self.show_space_of(&account, cx);
         let shown = account == self.account_id;
         // "more" stands for several new threads: their inbox is the answer.
         let labels = if thread == "more" {
@@ -2445,9 +2458,10 @@ impl Nimbra {
             }
             _ => None,
         };
+        // The Space shown's accounts' (`spaces.rs`).
         self.every_labels = listing::labels_by_name(
             self.settings
-                .on_accounts()
+                .space_accounts()
                 .map(|account| (account.id.as_str(), self.labels_of(&account.id))),
         );
         if let Some(name) = open {
@@ -2464,13 +2478,14 @@ impl Nimbra {
 
     /// The accounts that take part in every account's `view`, with their connections and,
     /// for a label, their label of that name: Gmail's own mailboxes leave out the accounts
-    /// with their own servers, and a label those without one by its name.
+    /// with their own servers, and a label those without one by its name. Only the Space
+    /// shown's accounts: every account's mailboxes are a Space's.
     pub(super) fn every_accounts(
         &self,
         view: View,
     ) -> Vec<(String, Arc<mail::Client>, Option<String>)> {
         self.settings
-            .on_accounts()
+            .space_accounts()
             .filter(|account| listing::takes_part(view, account.kind() != AccountKind::Gmail))
             // A search of one account (not the one shown) asks only it.
             .filter(|account| {
@@ -2539,7 +2554,7 @@ impl Nimbra {
                 && !self.inbox_has_mail()
                 && self
                     .settings
-                    .on_accounts()
+                    .space_accounts()
                     .all(|account| crate::store::Store::saved_empty(&account.id, &inbox_record));
         }
         let check = self.checks.start(view, &self.query);
@@ -2775,7 +2790,7 @@ impl Nimbra {
                 .collect();
             self.account_unread.extend(fresh);
             self.all_inboxes_reached =
-                listing.failed == 0 && listing.asked >= self.settings.on_accounts().count();
+                listing.failed == 0 && listing.asked >= self.settings.space_accounts().count();
         }
         // A late account's next page goes with the others'.
         let mut all_pages = if listing.listed {
@@ -5574,6 +5589,7 @@ mod first_view_tests {
             view: Some(view.number()),
             label: None,
             every_label: None,
+            spaces: Default::default(),
         }
     }
 
@@ -5598,6 +5614,7 @@ mod first_view_tests {
             view: None,
             label: Some("Label_1".into()),
             every_label: None,
+            spaces: Default::default(),
         };
         assert_eq!(first_view(&label, "a1"), None);
     }

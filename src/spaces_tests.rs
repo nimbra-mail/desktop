@@ -1,0 +1,1106 @@
+//! Spaces in the app (GPUI's test app, with servers in memory, as `app_tests`): what the
+//! Space shown scopes (every account's mailboxes, From, ⌘1 to ⌘9) and what stays global
+//! (connections, notifications, the badge), switching back to where a Space was left, and
+//! deleting one.
+
+use super::app_tests::{
+    OneApp, launched_after, left_on_all_inboxes, open_the_top, rows, server_with, wait,
+};
+use super::*;
+use nimbra_core::testing::Fake;
+use std::cell::RefCell;
+
+/// Three accounts, `w1`, `w2` and `h1` in their inboxes: the first two in Work, the third
+/// in Home (the first Space). Launched on the first, under All inboxes. Their ids and the
+/// Spaces' (Work, Home).
+fn launched_in_spaces(
+    app: &mut gpui::TestAppContext,
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+    String,
+    String,
+) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("team@work.example", "w2"),
+        server_with("me@home.example", "h1"),
+    ];
+    launched_in_spaces_on(app, &servers)
+}
+
+/// `launched_in_spaces` on these three servers (`w1`'s, `w2`'s, `h1`'s).
+fn launched_in_spaces_on<'a>(
+    app: &'a mut gpui::TestAppContext,
+    servers: &[Arc<Fake>],
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+    String,
+    String,
+) {
+    let spaces = RefCell::new((String::new(), String::new()));
+    let (one, ids, nimbra, cx) = launched_after(app, servers, |ids| {
+        let mut settings = crate::settings::load();
+        let work = settings.add_space("Home", "Work", None, None);
+        let home = settings.spaces[0].id.clone();
+        settings.set_account_space(&ids[0], &work);
+        settings.set_account_space(&ids[1], &work);
+        crate::settings::save(&settings).expect("the tests' settings");
+        crate::settings::flush();
+        left_on_all_inboxes(&ids[0]);
+        *spaces.borrow_mut() = (work, home);
+    });
+    let (work, home) = spaces.into_inner();
+    (one, ids, nimbra, cx, work, home)
+}
+
+fn sorted(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    let mut listed = rows(nimbra, cx);
+    listed.sort();
+    listed
+}
+
+fn switch(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, space: &str) {
+    nimbra.update(cx, |nimbra, cx| nimbra.switch_space(space, cx));
+    cx.run_until_parked();
+}
+
+#[test]
+fn all_inboxes_lists_only_the_accounts_of_the_space_shown() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), work);
+        assert_eq!(n.mailbox, View::ALL_INBOXES);
+    });
+    assert_eq!(sorted(&nimbra, cx), ["w1", "w2"]);
+    // Home has one account: its Inbox, nothing of Work's.
+    switch(&nimbra, cx, &home);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.account_id, ids[2]);
+        assert_eq!(n.mailbox, View::Inbox);
+        assert!(!n.every_mode());
+    });
+    assert_eq!(rows(&nimbra, cx), ["h1"]);
+    // Back in Work: its All inboxes, never Home's mail in it.
+    switch(&nimbra, cx, &work);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mailbox, View::ALL_INBOXES);
+        assert!(n.cache.values().flatten().all(|mail| {
+            mail.account.as_deref() != Some(ids[2].as_str()) || !n.mailbox.is_every()
+        }));
+    });
+    assert_eq!(sorted(&nimbra, cx), ["w1", "w2"]);
+}
+
+#[test]
+fn switching_keeps_every_account_connected_and_counted() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    let connected = |n: &Nimbra| {
+        let mut ids: Vec<String> = n.others.keys().cloned().collect();
+        if n.connection.is_some() {
+            ids.push(n.account_id.clone());
+        }
+        ids.sort();
+        ids
+    };
+    let mut all = ids.clone();
+    all.sort();
+    assert_eq!(nimbra.read_with(cx, |n, _| connected(n)), all);
+    switch(&nimbra, cx, &home);
+    assert_eq!(nimbra.read_with(cx, |n, _| connected(n)), all);
+    nimbra.update(cx, |n, _| {
+        // Work's unread still makes the badge, and its new mail still notifies.
+        n.account_unread.insert(ids[0].clone(), 4);
+        n.settings.badge_count = crate::settings::BadgeCount::Inbox;
+        assert!(n.badge_count() >= 4, "{}", n.badge_count());
+        assert!(n.settings.notifies_account(&ids[0]));
+    });
+}
+
+#[test]
+fn a_muted_space_is_silent_and_the_others_are_not() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.toggle_space_muted(&work, cx);
+        assert!(!n.settings.notifies_account(&ids[0]));
+        assert!(!n.settings.notifies_account(&ids[1]));
+        assert!(n.settings.notifies_account(&ids[2]));
+    });
+}
+
+#[test]
+fn a_space_opens_where_it_was_left() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.switch_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Sent, cx));
+    cx.run_until_parked();
+    switch(&nimbra, cx, &home);
+    switch(&nimbra, cx, &work);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.account_id, ids[1]);
+        assert_eq!(n.mailbox, View::Sent);
+    });
+    // And kept for the next launch, beside the window's own place.
+    nimbra.update(cx, |n, cx| n.save_place(cx));
+    cx.run_until_parked();
+    let saved = nimbra
+        .read_with(cx, |n, _| n.place_saved.clone())
+        .expect("a place");
+    assert_eq!(saved.account, ids[1]);
+    assert_eq!(saved.spaces[&home].account, ids[2]);
+}
+
+#[test]
+fn from_offers_the_space_shown_and_new_mail_is_from_its_default() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        // The default account is Home's: under Work's All inboxes, new mail is from Work's.
+        n.settings.default_account = Some(ids[2].clone());
+        assert_eq!(n.new_message_account().as_deref(), Some(ids[0].as_str()));
+        n.open_compose_from(ComposeKind::New, None, cx);
+        assert!(n.can_change_from());
+        n.close_compose(cx);
+    });
+    switch(&nimbra, cx, &home);
+    nimbra.update(cx, |n, cx| {
+        // One account in Home, with no other address: nothing to pick From.
+        n.open_compose_from(ComposeKind::New, None, cx);
+        assert!(!n.can_change_from());
+        assert_eq!(n.compose_from().as_deref(), Some(ids[2].as_str()));
+        n.close_compose(cx);
+    });
+}
+
+#[test]
+fn the_numbered_rows_are_the_space_shown_s() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    let numbered = nimbra.read_with(cx, |n, _| n.sidebar_now().numbered());
+    assert_eq!(
+        numbered,
+        [
+            SidebarRow::AllInboxes,
+            SidebarRow::Account(ids[0].clone()),
+            SidebarRow::Account(ids[1].clone()),
+        ]
+    );
+    // ⌃1 is the first Space in the switcher's order (Home), ⌃2 Work.
+    nimbra.update(cx, |n, cx| n.go_space(1, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert_eq!(n.account_id, ids[2]));
+    nimbra.update(cx, |n, cx| n.step_space(1, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.space_of(&n.account_id), n.settings.spaces[1].id)
+    });
+}
+
+#[test]
+fn deleting_down_to_one_space_shows_every_account_again() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.delete_space(&work, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.spaces_shown());
+        assert_eq!(n.settings.space_accounts().count(), 3);
+        assert_eq!(n.account_id, ids[0]);
+    });
+    assert_eq!(sorted(&nimbra, cx), ["h1", "w1", "w2"]);
+}
+
+#[test]
+fn moving_the_shown_account_takes_the_space_with_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.set_account_space(&ids[0], &home, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[0]);
+    });
+    // Home's All inboxes now: its two accounts.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+    cx.run_until_parked();
+    assert_eq!(sorted(&nimbra, cx), ["h1", "w1"]);
+}
+
+/// The key of the Space at place `n` (⌃n on a Mac, Alt+n elsewhere), as GPUI writes it.
+fn space_key(n: usize) -> String {
+    spaces::space_bindings()[n - 1].keystrokes()[0].unparse(crate::shortcuts::OS)
+}
+
+#[test]
+fn a_space_key_another_binding_has_stays_that_binding_s() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    let starred = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        rows(nimbra, cx).iter().any(|row| row.ends_with('+'))
+    };
+    let fifth = nimbra.update(cx, |n, cx| {
+        for k in 3..=5 {
+            n.settings
+                .add_space("Home", &format!("Space {k}"), None, None);
+        }
+        n.save_settings(cx);
+        n.settings.spaces[4].id.clone()
+    });
+    cx.run_until_parked();
+    // Unclaimed, the key is Space 5's (an empty Space: shown as one).
+    let key = space_key(5);
+    assert_eq!(
+        spaces::space_key_label(4).to_string(),
+        crate::shortcuts::glyph(&key)
+    );
+    cx.simulate_keystrokes(&key);
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), fifth));
+    // Given to Star (as the Outlook preset gives ⌃5), the real keymap stars with it, and
+    // Space 5 shows no key.
+    let back = nimbra.read_with(cx, |n, _| n.settings.space_of(&n.account_id).to_string());
+    switch(&nimbra, cx, &back);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    cx.update(|_, cx| {
+        let mut overrides = crate::shortcuts::Overrides::new();
+        overrides.insert("toggle-star".into(), vec!["s".into(), key.clone()]);
+        crate::shortcuts::set_current(overrides);
+        crate::apply_shortcuts(cx);
+    });
+    let before = starred(&nimbra, cx);
+    cx.simulate_keystrokes(&key);
+    cx.run_until_parked();
+    assert_ne!(starred(&nimbra, cx), before, "the key starred");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), back));
+    assert_eq!(spaces::space_key_label(4).to_string(), "");
+    assert_ne!(spaces::space_key_label(0).to_string(), "");
+}
+
+#[test]
+fn without_spaces_the_space_keys_are_not_bound() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    assert!(spaces::space_keys_on());
+    nimbra.update(cx, |n, cx| n.delete_space(&work, cx));
+    cx.run_until_parked();
+    assert!(!spaces::space_keys_on());
+    assert_eq!(spaces::space_key_label(0).to_string(), "");
+    // Never among the fixed keys a shortcut can't take.
+    let key = space_key(1);
+    assert!(!crate::fixed_keys().iter().any(|(k, _)| *k == key));
+}
+
+#[test]
+fn the_footer_says_the_space_shown_and_its_own_accounts() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    // Work, under its All inboxes: its name and its two accounts (not every account's three).
+    let line = nimbra.read_with(cx, |n, _| n.footer_line(n.every_mode(), "me@work.example"));
+    assert_eq!(
+        line,
+        t!("sidebar-space-accounts", space = "Work", n = 2).to_string()
+    );
+    assert!(line.starts_with("Work"), "{line}");
+    // Home, its one account shown: its address.
+    switch(&nimbra, cx, &home);
+    let line = nimbra.read_with(cx, |n, _| n.footer_line(n.every_mode(), "me@home.example"));
+    assert_eq!(line, "me@home.example");
+}
+
+#[test]
+fn an_empty_space_is_shown_empty_until_accounts_move_in() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    let empty = nimbra.update(cx, |n, cx| {
+        let id = n.settings.add_space("Home", "Family", None, None);
+        n.save_settings(cx);
+        id
+    });
+    switch(&nimbra, cx, &empty);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), empty);
+        assert!(n.in_empty_space());
+        // Nothing reconnected or signed out: the account shown is kept, out of sight.
+        assert_eq!(n.account_id, ids[0]);
+        assert!(!n.every_mode());
+        let line = n.footer_line(false, "");
+        assert!(line.starts_with("Family"), "{line}");
+    });
+    // An account moved in: the Space opens on it.
+    nimbra.update(cx, |n, cx| n.set_account_space(&ids[2], &empty, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), empty);
+        assert!(!n.in_empty_space());
+        assert_eq!(n.account_id, ids[2]);
+    });
+    assert_eq!(rows(&nimbra, cx), ["h1"]);
+}
+
+#[test]
+fn new_space_takes_the_keyboard_and_creates_with_the_accounts_ticked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
+    cx.run_until_parked();
+    let focused = nimbra.update_in(cx, |n, window, cx| {
+        let sheet = n.space_sheet.as_ref().expect("the sheet");
+        sheet.name.read(cx).focus_handle(cx).is_focused(window)
+    });
+    assert!(focused, "the name field has the keyboard");
+    cx.simulate_input("Family");
+    nimbra.update(cx, |n, cx| {
+        if let Some(sheet) = &mut n.space_sheet {
+            sheet.accounts.push(ids[2].clone());
+        }
+        n.submit_space_sheet(cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.space_sheet.is_none());
+        let made = n.settings.spaces.last().expect("a Space");
+        assert_eq!(made.name, "Family");
+        assert_eq!(n.settings.space_of(&ids[2]), made.id);
+        assert_eq!(n.settings.active_space_id(), made.id);
+        assert_eq!(n.account_id, ids[2]);
+    });
+}
+
+#[test]
+fn an_account_turned_off_leaves_every_space_s_saved_lists() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    // Work's All inboxes put away with both its accounts' rows.
+    switch(&nimbra, cx, &home);
+    let has = |n: &Nimbra, account: &str| {
+        n.space_lists[&work]
+            .lists
+            .iter()
+            .any(|(_, mails)| mails.iter().any(|m| m.account.as_deref() == Some(account)))
+    };
+    nimbra.read_with(cx, |n, _| assert!(has(n, &ids[0])));
+    nimbra.update(cx, |n, cx| n.turn_account_off(ids[0].clone(), cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(!has(n, &ids[0]));
+        assert!(has(n, &ids[1]));
+    });
+}
+
+#[test]
+fn an_empty_every_view_on_screen_is_never_kept_as_the_next_space_s() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        // Work's All inboxes, empty on screen; Home has a list of its own put away.
+        let kept: Vec<Mail> = n.mails.clone();
+        assert!(!kept.is_empty());
+        n.mails.clear();
+        n.done.clear();
+        n.space_lists.insert(
+            home.clone(),
+            spaces::SpaceLists {
+                lists: vec![(View::ALL_INBOXES, kept.clone())],
+                ..Default::default()
+            },
+        );
+        n.enter_space(&home, cx);
+        n.remember_mailbox();
+        assert_eq!(
+            n.cache.get(&View::ALL_INBOXES).map(Vec::len),
+            Some(kept.len())
+        );
+    });
+}
+
+#[test]
+fn a_notification_from_another_space_opens_there_on_the_connection_it_has() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        let had = n.others.get(&ids[2]).cloned().expect("connected");
+        n.open_thread(format!("acct:{}:h1", ids[2]), cx);
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[2]);
+        // At once, on the client it already had: no keychain read, no reconnect.
+        let now = n.connection.clone().expect("connected at once");
+        assert!(Arc::ptr_eq(&now, &had));
+    });
+    cx.run_until_parked();
+    let open = nimbra.read_with(cx, |n, _| {
+        n.opened.as_ref()?;
+        n.mails.get(n.selected)?.id.clone()
+    });
+    assert_eq!(open.as_deref(), Some("h1"));
+}
+
+#[test]
+fn moving_the_shown_account_switches_space_the_way_a_click_does() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.search_scope = Scope::Account(ids[1].clone());
+        n.set_account_space(&ids[0], &home, cx);
+        assert_eq!(n.settings.active_space_id(), home);
+        // Work's place was kept, and the search of another Space's account let go.
+        assert!(n.space_places.contains_key(&work));
+        assert_eq!(n.search_scope, Scope::All);
+    });
+}
+
+#[test]
+fn next_space_goes_to_an_empty_one_too() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    let empty = nimbra.update(cx, |n, cx| {
+        let id = n.settings.add_space("Home", "Family", None, None);
+        n.save_settings(cx);
+        id
+    });
+    // Home, Work, Family: from Work, next is Family (empty), then Home.
+    nimbra.update(cx, |n, cx| n.step_space(1, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), empty);
+        assert!(n.in_empty_space());
+        assert!(n.settings_window.is_none());
+    });
+    nimbra.update(cx, |n, cx| n.step_space(1, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), home));
+}
+
+/// Fingers across the sidebar: `steps` moves of `dx` points, 8 ms apart, then lifted.
+fn swipe(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, dx: f32, steps: u32) {
+    use crate::swipe::Phase;
+    nimbra.update(cx, |n, cx| {
+        let start = std::time::Instant::now();
+        n.space_step(Phase::Started, 0., 0., start, cx);
+        for i in 1..=steps {
+            let at = start + std::time::Duration::from_millis(8 * u64::from(i));
+            n.space_step(Phase::Moved, dx, 0., at, cx);
+        }
+        let end = start + std::time::Duration::from_millis(8 * u64::from(steps + 1));
+        n.space_step(Phase::Ended, 0., 0., end, cx);
+    });
+    cx.run_until_parked();
+}
+
+#[test]
+fn a_swipe_across_the_sidebar_switches_space_as_the_fingers_lift() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    // Home is first, Work (shown) second: fingers to the right bring Home in.
+    nimbra.update(cx, |n, cx| {
+        let start = std::time::Instant::now();
+        n.space_step(crate::swipe::Phase::Started, 0., 0., start, cx);
+        // The Space beside is made ready as the fingers touch, before it can show.
+        assert!(n.space_pages.contains_key(&home));
+        let mut later = start;
+        for _ in 0..3 {
+            later += std::time::Duration::from_millis(8);
+            n.space_step(crate::swipe::Phase::Moved, 50., 0., later, cx);
+        }
+        assert!(n.space_pager.moving());
+        // Still Work's until the fingers lift; the pages followed the fingers.
+        assert_eq!(n.settings.active_space_id(), work);
+        let at = n.space_pager.position_at(later);
+        let width = n.side_w();
+        assert!((at - (1.0 - 150. / width)).abs() < 1e-3, "{at}");
+        let end = later + std::time::Duration::from_millis(8);
+        n.space_step(crate::swipe::Phase::Ended, 0., 0., end, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[2]);
+        // The pages settle on it after.
+        let rest = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        assert!(!n.space_pager.tick(rest));
+        assert_eq!(n.space_pager.position_at(rest), 0.0);
+    });
+    // Past the first Space there is nothing: it stretches and comes back.
+    swipe(&nimbra, cx, 30., 20);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), home));
+    // A slow, short swipe back the other way springs back too.
+    swipe(&nimbra, cx, -1., 10);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), home));
+    swipe(&nimbra, cx, -20., 12);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.active_space_id(), work));
+}
+
+#[test]
+fn a_gesture_mostly_up_and_down_scrolls_the_sidebar_and_never_pages() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        use crate::swipe::Phase;
+        let now = std::time::Instant::now();
+        assert!(
+            n.space_step(Phase::Started, 1., 2., now, cx),
+            "held until clear"
+        );
+        assert!(
+            n.space_step(Phase::Moved, 1., 20., now, cx),
+            "the held scroll given back"
+        );
+        assert!(
+            !n.space_step(Phase::Moved, 30., 0., now, cx),
+            "the sidebar's now"
+        );
+        n.space_step(Phase::Ended, 0., 0., now, cx);
+        assert!(!n.space_pager.moving());
+        assert_eq!(n.settings.active_space_id(), work);
+    });
+}
+
+#[test]
+fn the_page_beside_is_the_space_as_switching_to_it_shows_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, _| {
+        n.warm_space_pages();
+        let shown = (n.account_id.clone(), n.mailbox);
+        let mut page = n.space_pages.remove(&home).expect("Home's page");
+        n.swap_scope(&mut page);
+        // Drawn with Home's scope: its one account, on its Inbox.
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[2]);
+        assert_eq!(n.mailbox, View::Inbox);
+        assert!(n.sidebar_preview);
+        assert_eq!(n.sidebar_now().accounts, [ids[2].clone()]);
+        n.swap_scope(&mut page);
+        // And back, as it was.
+        assert_eq!(n.settings.active_space_id(), work);
+        assert_eq!((n.account_id.clone(), n.mailbox), shown);
+        assert!(!n.sidebar_preview);
+        n.space_pages.insert(home.clone(), page);
+    });
+}
+
+#[test]
+fn a_clicks_switch_blends_the_tint_as_it_slides_and_a_swipe_as_it_moves() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    let blue = nimbra_core::label_colors::PALETTE[6].1;
+    let mint = nimbra_core::label_colors::PALETTE[4].1;
+    nimbra.update(cx, |n, cx| {
+        n.settings
+            .update_space(&work, None, None, Some(Some(blue.into())));
+        n.settings
+            .update_space(&home, None, None, Some(Some(mint.into())));
+        let t = n.theme();
+        let (work_tint, home_tint) = (t.space_sidebar(Some(blue)), t.space_sidebar(Some(mint)));
+        let now = std::time::Instant::now();
+        assert_eq!(n.space_sidebar_at(&t, now), work_tint);
+        n.switch_space(&home, cx);
+        // It starts on Work's tint, blends by how far Home's rows came in, and ends on Home's.
+        assert_eq!(n.space_sidebar_at(&t, now), work_tint);
+        let mid = now + std::time::Duration::from_millis(30);
+        let slid = n.space_pager.slid_at(mid).expect("sliding");
+        assert_eq!(
+            n.space_sidebar_at(&t, mid),
+            crate::theme::mixed(work_tint, home_tint, slid.fraction())
+        );
+        assert!(slid.fraction() > 0.0 && slid.fraction() < 1.0);
+        let done = now + std::time::Duration::from_secs(1);
+        n.space_pager.tick(done);
+        assert_eq!(n.space_sidebar_at(&t, done), home_tint);
+        // Mid-swipe: half of each.
+        n.space_pager.hold(0.5, 0);
+        assert_eq!(
+            n.space_sidebar_at(&t, now),
+            crate::theme::mixed(home_tint, work_tint, 0.5)
+        );
+        // Mono, or a Space without a colour: the plain sidebar.
+        let mono = Theme { mono: true, ..t };
+        assert_eq!(mono.space_sidebar(Some(blue)), mono.sidebar);
+        assert_eq!(t.space_sidebar(None), t.sidebar);
+    });
+}
+
+#[test]
+fn a_switch_slides_the_rows_from_the_space_left_to_the_one_shown() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    // Home, Work, Family, Travel: Work shown.
+    let (family, travel) = nimbra.update(cx, |n, cx| {
+        let family = n.settings.add_space("Home", "Family", None, None);
+        let travel = n.settings.add_space("Home", "Travel", None, None);
+        n.save_settings(cx);
+        (family, travel)
+    });
+    nimbra.update(cx, |n, cx| {
+        let now = std::time::Instant::now();
+        // To Home, before Work: Work's rows fill the sidebar, Home's wait on the left.
+        n.switch_space(&home, cx);
+        assert_eq!(n.settings.active_space_id(), home, "switched at once");
+        let at = n.space_pager.slid_at(now).expect("sliding");
+        assert_eq!((at.from, at.shown, at.left), (1, -1.0, 0.0));
+        // The page going out is made already, for the first frame.
+        assert!(n.space_pages.contains_key(&work));
+        let frame = n.pager_frame(&n.theme(), cx).expect("pages");
+        assert_eq!(frame.others_at(), vec![frame.shown_at() + 1.0]);
+        // At rest on Home.
+        let done = now + std::time::Duration::from_secs(1);
+        assert!(!n.space_pager.tick(done));
+        assert_eq!(n.space_pager.position_at(done), 0.0);
+        // From Home to Travel, three on: the two pages side by side, Travel on the right.
+        let now = std::time::Instant::now();
+        n.switch_space(&travel, cx);
+        let at = n.space_pager.slid_at(now).expect("sliding");
+        assert_eq!((at.from, at.shown, at.left), (0, 1.0, 0.0));
+        let frame = n.pager_frame(&n.theme(), cx).expect("pages");
+        assert_eq!(frame.others_at().len(), 1, "nothing between them drawn");
+        // Mid-slide, on to Family instead (back one): from where the pages are.
+        let mid = now + std::time::Duration::from_millis(40);
+        n.space_pager.tick(mid);
+        let before = n.space_pager.slid_at(mid).expect("sliding");
+        n.switch_space(&family, cx);
+        assert_eq!(n.settings.active_space_id(), family);
+        let after = n.space_pager.slid_at(mid).expect("sliding");
+        let in_view = |s: &crate::space_pager::Slid| s.shown.abs().min(s.left.abs());
+        assert!(
+            (in_view(&after) - in_view(&before)).abs() < 0.05,
+            "no jump: {before:?} {after:?}"
+        );
+        let done = mid + std::time::Duration::from_secs(1);
+        assert!(!n.space_pager.tick(done));
+        assert_eq!(n.space_pager.position_at(done), 2.0);
+    });
+}
+
+#[test]
+fn the_keyboard_reaches_the_switcher_and_switches_with_return() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.focus_sidebar(cx);
+        assert_eq!(n.space_band_cursor(), None);
+        // ↓ to the end: the switcher, before Settings.
+        let rows = n.sidebar_now().rows();
+        let band = rows
+            .iter()
+            .position(|r| *r == SidebarRow::Spaces)
+            .expect("a stop");
+        assert_eq!(rows.get(band + 1), Some(&SidebarRow::Settings));
+        while n.sidebar_now().rows()[n.sidebar_cursor] != SidebarRow::Spaces {
+            n.step(1, cx);
+        }
+        // On the Space shown (Work, second).
+        assert_eq!(n.space_band_cursor(), Some(1));
+        // → to +, and no further; ← back to Home.
+        n.step_band(1, cx);
+        assert_eq!(n.space_band_cursor(), Some(2));
+        n.step_band(1, cx);
+        assert_eq!(n.space_band_cursor(), Some(2));
+        n.step_band(-1, cx);
+        n.step_band(-1, cx);
+        assert_eq!(n.space_band_cursor(), Some(0));
+        // ← at the first stays (it is not the sidebar's ←, which would do nothing more).
+        n.focus_sidebar(cx);
+        assert_eq!(n.space_band_cursor(), Some(0));
+        assert_eq!(n.settings.active_space_id(), work);
+        n.open_sidebar_row(cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        assert_eq!(n.settings.active_space_id(), home);
+        assert_eq!(n.account_id, ids[2]);
+        // Back in the sidebar, ↓ from the switcher goes on to Settings and out of it.
+        n.focus_sidebar(cx);
+        while n.sidebar_now().rows()[n.sidebar_cursor] != SidebarRow::Spaces {
+            n.step(1, cx);
+        }
+        n.step(1, cx);
+        assert_eq!(n.space_band_cursor(), None);
+        assert_eq!(
+            n.sidebar_now().rows()[n.sidebar_cursor],
+            SidebarRow::Settings
+        );
+        // Return on + opens New Space.
+        n.step(-1, cx);
+        n.step_band(1, cx);
+        n.step_band(1, cx);
+        n.open_sidebar_row(cx);
+        assert!(n.space_sheet.is_some());
+    });
+}
+
+#[test]
+fn without_spaces_the_keyboard_has_no_switcher_stop() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.delete_space(&work, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.sidebar_now().rows().contains(&SidebarRow::Spaces));
+    });
+}
+
+#[test]
+fn the_space_menu_takes_the_arrows_return_and_escape() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    let key = |k: &'static str| gpui::Keystroke::parse(k).expect("a key");
+    nimbra.update(cx, |n, cx| {
+        n.open_space_menu(home.clone(), (40., 600.), cx);
+        // ↓ ↓ → the Icon submenu; → a cell; Return picks it.
+        for k in ["down", "down", "right", "right"] {
+            assert!(n.space_menu_key(&key(k), cx), "{k}");
+        }
+        assert!(n.space_menu_key(&key("enter"), cx));
+        assert!(n.space_menu.is_none());
+        let icon = n
+            .settings
+            .spaces
+            .iter()
+            .find(|s| s.id == home)
+            .unwrap()
+            .icon
+            .clone();
+        assert_eq!(icon.as_deref(), Some(spaces::ICONS[0]));
+        // ↑ from nothing is the last row (Delete); ↑ again Mute; Return mutes and closes.
+        n.open_space_menu(home.clone(), (40., 600.), cx);
+        n.space_menu_key(&key("up"), cx);
+        n.space_menu_key(&key("up"), cx);
+        n.space_menu_key(&key("enter"), cx);
+        assert!(n.settings.muted_spaces.contains(&home));
+        assert!(n.space_menu.is_none());
+        // On Color, ← and → change the colour at once.
+        n.open_space_menu(home.clone(), (40., 600.), cx);
+        for k in ["down", "down", "down"] {
+            n.space_menu_key(&key(k), cx);
+        }
+        n.space_menu_key(&key("right"), cx);
+        let color = n
+            .settings
+            .spaces
+            .iter()
+            .find(|s| s.id == home)
+            .unwrap()
+            .color
+            .clone();
+        assert_eq!(
+            color.as_deref(),
+            Some(nimbra_core::label_colors::PALETTE[0].1)
+        );
+        // A letter is not the menu's; Esc closes it.
+        assert!(!n.space_menu_key(&key("a"), cx));
+        assert!(n.space_menu_key(&key("escape"), cx));
+        assert!(n.space_menu.is_none());
+    });
+}
+
+/// Every account checked once more, the shown one's feed and the others' alike.
+fn checked(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    let every = nimbra.read_with(cx, |n, _| {
+        nimbra_core::watching::check_interval(n.settings.check_every)
+    });
+    wait(cx, every + Duration::from_secs(1));
+}
+
+/// Three servers as `launched_in_spaces`'s, Home's (`h1`) unread from before launch.
+fn spaces_servers() -> [Arc<Fake>; 3] {
+    let home = Fake::new("me@home.example");
+    home.add(Fake::thread("h1", &["INBOX", "UNREAD"], 1_000));
+    [
+        server_with("me@work.example", "w1"),
+        server_with("team@work.example", "w2"),
+        home,
+    ]
+}
+
+fn unread_of(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, space: &str) -> u32 {
+    nimbra.read_with(cx, |n, _| n.space_unread(space))
+}
+
+#[test]
+fn unread_from_before_launch_lights_another_spaces_dot() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = spaces_servers();
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
+    checked(&nimbra, cx);
+    assert_eq!(unread_of(&nimbra, cx, &home), 1);
+    assert_eq!(unread_of(&nimbra, cx, &work), 0, "never the Space shown");
+    assert_eq!(
+        t!("spaces-item-unread", name = "Home", n = 1).to_string(),
+        "Home, 1 unread"
+    );
+}
+
+#[test]
+fn reading_a_spaces_unread_anywhere_puts_its_dot_out() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = spaces_servers();
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
+    checked(&nimbra, cx);
+    assert_eq!(unread_of(&nimbra, cx, &home), 1);
+    // Read on another device.
+    servers[2].add(Fake::thread("h1", &["INBOX"], 1_000));
+    servers[2].changes.lock().unwrap().threads = vec!["h1".to_string()];
+    checked(&nimbra, cx);
+    assert_eq!(unread_of(&nimbra, cx, &home), 0);
+    // Unread again, then read in the Space itself.
+    servers[2].add(Fake::thread("h1", &["INBOX", "UNREAD"], 1_000));
+    servers[2].changes.lock().unwrap().threads = vec!["h1".to_string()];
+    checked(&nimbra, cx);
+    assert_eq!(unread_of(&nimbra, cx, &home), 1);
+    switch(&nimbra, cx, &home);
+    open_the_top(cx);
+    cx.run_until_parked();
+    switch(&nimbra, cx, &work);
+    assert_eq!(unread_of(&nimbra, cx, &home), 0);
+}
+
+#[test]
+fn a_muted_space_and_the_space_shown_never_show_the_dot() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = spaces_servers();
+    servers[0].add(Fake::thread("w3", &["INBOX", "UNREAD"], 2_000));
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
+    checked(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
+    assert_eq!(unread_of(&nimbra, cx, &home), 0, "muted");
+    assert_eq!(unread_of(&nimbra, cx, &work), 0, "shown");
+    // Unmuted, Home's dot is back; Work, left with unread, shows one too.
+    nimbra.update(cx, |n, cx| n.toggle_space_muted(&home, cx));
+    assert_eq!(unread_of(&nimbra, cx, &home), 1);
+    switch(&nimbra, cx, &home);
+    assert_eq!(unread_of(&nimbra, cx, &home), 0, "shown");
+    assert!(unread_of(&nimbra, cx, &work) > 0);
+}
+
+#[test]
+fn a_one_account_spaces_dot_counts_its_inbox_row_alone() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, _| {
+        // Home has one account, so no account row: only its Inbox row's number shows, never
+        // the unread in its own folders that an account's row adds.
+        n.settings.dock_badge = true;
+        n.settings.badge_count = crate::settings::BadgeCount::AllFolders;
+        n.account_unread.insert(ids[2].clone(), 0);
+        n.unread_elsewhere.insert(ids[2].clone(), 5);
+        assert_eq!(n.space_unread(&home), 0);
+        n.account_unread.insert(ids[2].clone(), 2);
+        assert_eq!(n.space_unread(&home), 2);
+    });
+}
+
+#[test]
+fn the_samples_space_dots_match_what_their_sidebars_show() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
+    nimbra.update(cx, |n, cx| {
+        assert!(n.is_demo());
+        // As `NIMBRA_DEMO=1 NIMBRA_SPACES=1` starts.
+        crate::app::spaces::sample_spaces(&mut n.settings);
+        n.sample_spaces = true;
+        n.account_unread.extend(
+            [("a1", 2), ("a2", 3), ("a3", 1), ("a4", 2)].map(|(id, n)| (id.to_string(), n)),
+        );
+        let id = |name: &str| {
+            n.settings
+                .spaces
+                .iter()
+                .find(|s| s.name == name)
+                .map(|s| s.id.clone())
+                .expect("a sample Space")
+        };
+        let (personal, side) = (id("Personal"), id("Side project"));
+        // Personal's rows: the sample account's Inbox, and mira@icloud.com's 2.
+        assert_eq!(n.space_unread(&personal), n.inbox_unread() + 2);
+        // Side project has one account: its sidebar shows the sample mail, whose Inbox row
+        // counts the unread listed while the Inbox is open, never press@'s own number.
+        n.select_mailbox(View::Starred, cx);
+        assert_eq!(n.space_unread(&side), 0);
+        n.select_mailbox(View::Inbox, cx);
+        let listed = u32::try_from(n.unread_listed()).unwrap();
+        assert_eq!(n.space_unread(&side), listed);
+    });
+}
+
+#[test]
+fn an_empty_space_searches_nothing_not_even_the_space_lefts_account() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    let finds = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |n, cx| {
+            n.finder_open = true;
+            n.finder
+                .update(cx, |input, cx| input.set("Subject".into(), usize::MAX, cx));
+            n.finder_changed(cx);
+        });
+        wait(cx, Duration::from_secs(2));
+        let mut found: Vec<String> = nimbra.read_with(cx, |n, _| {
+            n.finder_hits
+                .iter()
+                .filter_map(|hit| hit.mail.id.clone())
+                .collect()
+        });
+        found.sort();
+        nimbra.update(cx, |n, cx| n.close_finder(cx));
+        found
+    };
+    // In Work, its accounts' mail.
+    assert_eq!(finds(&nimbra, cx), ["w1", "w2"]);
+    let family = nimbra.update(cx, |n, cx| {
+        let id = n.settings.add_space("Home", "Family", None, None);
+        n.save_settings(cx);
+        id
+    });
+    switch(&nimbra, cx, &family);
+    nimbra.read_with(cx, |n, _| assert!(n.in_empty_space()));
+    // No search field there, and / opens none.
+    cx.simulate_keystrokes("/");
+    cx.run_until_parked();
+    assert!(!nimbra.read_with(cx, |n, _| n.finder_open));
+    // Nothing found either way, though Work's account is still the one connected.
+    assert!(finds(&nimbra, cx).is_empty());
+}
+
+/// Done on every row listed, one by one, as `E` on each does.
+fn clear_every_row(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    for _ in 0..50 {
+        let more = nimbra.update(cx, |n, cx| {
+            let Some(first) = n.visible().first().copied() else {
+                return false;
+            };
+            n.picked.clear();
+            n.selected = first;
+            n.mark_done(cx);
+            true
+        });
+        cx.run_until_parked();
+        if !more {
+            return;
+        }
+    }
+    panic!("rows left after 50 Dones");
+}
+
+/// What the list shows: Inbox zero's sky, or else the rows.
+fn zero_or_rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (bool, Vec<String>) {
+    let listed = sorted(nimbra, cx);
+    let zero = nimbra.read_with(cx, |n, _| !n.any_visible() && n.is_zero());
+    (zero, listed)
+}
+
+#[test]
+fn all_inboxes_of_a_space_cleared_is_inbox_zero_and_the_next_space_keeps_its_rows() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces(&mut app);
+    assert_eq!(
+        zero_or_rows(&nimbra, cx),
+        (false, vec!["w1".into(), "w2".into()])
+    );
+    clear_every_row(&nimbra, cx);
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+    // Home's Inbox, with its row.
+    switch(&nimbra, cx, &home);
+    assert_eq!(zero_or_rows(&nimbra, cx), (false, vec!["h1".into()]));
+    // Back in Work: still Inbox zero, not its rows from before.
+    switch(&nimbra, cx, &work);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+}
+
+#[test]
+fn clearing_one_spaces_all_inboxes_leaves_the_other_spaces_all_inboxes_listed() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("team@work.example", "w2"),
+        server_with("me@home.example", "h1"),
+        server_with("us@home.example", "h2"),
+    ];
+    let (_one, _, nimbra, cx, work, home) = launched_in_spaces_on(&mut app, &servers);
+    // Home's All inboxes seen once, then left for Work's.
+    switch(&nimbra, cx, &home);
+    assert_eq!(
+        zero_or_rows(&nimbra, cx),
+        (false, vec!["h1".into(), "h2".into()])
+    );
+    switch(&nimbra, cx, &work);
+    clear_every_row(&nimbra, cx);
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+    switch(&nimbra, cx, &home);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+    assert_eq!(
+        zero_or_rows(&nimbra, cx),
+        (false, vec!["h1".into(), "h2".into()])
+    );
+    switch(&nimbra, cx, &work);
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+}
+
+/// The sample with its Spaces, as `NIMBRA_DEMO=1 NIMBRA_SPACES=1` starts, on Work's All
+/// inboxes. Its Spaces' ids by name.
+fn sample_on_all_inboxes(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> HashMap<String, String> {
+    let ids = nimbra.update(cx, |n, cx| {
+        assert!(n.is_demo());
+        crate::app::spaces::sample_spaces(&mut n.settings);
+        n.sample_spaces = true;
+        n.select_mailbox(View::ALL_INBOXES, cx);
+        n.settings
+            .spaces
+            .iter()
+            .map(|s| (s.name.clone(), s.id.clone()))
+            .collect()
+    });
+    cx.run_until_parked();
+    ids
+}
+
+#[test]
+fn the_samples_all_inboxes_cleared_is_inbox_zero() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
+    sample_on_all_inboxes(&nimbra, cx);
+    assert!(!zero_or_rows(&nimbra, cx).1.is_empty());
+    clear_every_row(&nimbra, cx);
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+}
+
+#[test]
+fn each_sample_space_keeps_its_own_rows_and_place() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
+    let ids = sample_on_all_inboxes(&nimbra, cx);
+    let (work, personal, side) = (&ids["Work"], &ids["Personal"], &ids["Side project"]);
+    let all = zero_or_rows(&nimbra, cx).1;
+    clear_every_row(&nimbra, cx);
+    // Personal (two accounts): its own All inboxes, every row still there.
+    switch(&nimbra, cx, personal);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+    assert_eq!(zero_or_rows(&nimbra, cx), (false, all.clone()));
+    // Side project (one account): its Inbox, never an All inboxes it has not got.
+    switch(&nimbra, cx, side);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::Inbox));
+    assert_eq!(zero_or_rows(&nimbra, cx), (false, all.clone()));
+    // Personal left on Starred comes back there.
+    switch(&nimbra, cx, personal);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+    switch(&nimbra, cx, work);
+    // Work: still Inbox zero, not rows from another Space.
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+    assert_eq!(zero_or_rows(&nimbra, cx), (true, vec![]));
+    switch(&nimbra, cx, personal);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::Starred));
+}

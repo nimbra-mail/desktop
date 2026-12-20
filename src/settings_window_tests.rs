@@ -76,12 +76,20 @@ fn every_section_opens_in_turn() {
     } else {
         "ctrl-tab"
     };
-    for _ in 1..Tab::ALL.len() {
+    for _ in 1..Tab::DRAWN.len() {
         keys(settings, cx, next);
         seen.push(section(settings, cx));
     }
-    let all: Vec<SharedString> = Tab::ALL.iter().map(|tab| tab.label()).collect();
-    assert_eq!(seen, all);
+    // In the order they are drawn: Spaces after Accounts.
+    let drawn: Vec<SharedString> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
+    assert_eq!(seen, drawn);
+    // Every section drawn once, and ⌘1 to ⌘9 keep the sections they had (Spaces is 11th).
+    let mut sorted_drawn: Vec<_> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
+    let mut sorted_all: Vec<_> = Tab::ALL.iter().map(|tab| tab.label()).collect();
+    sorted_drawn.sort();
+    sorted_all.sort();
+    assert_eq!(sorted_drawn, sorted_all);
+    assert_eq!(Tab::ALL.iter().position(|t| *t == Tab::Spaces), Some(10));
 }
 
 #[test]
