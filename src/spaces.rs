@@ -757,7 +757,7 @@ pub(super) fn band_look(material: Hsla) -> crate::side_scroll::Look {
         inset: (SIDEBAR_INSET, ITEM_GAP),
         item: ITEM,
         material,
-        reorders: Some("space-switcher"),
+        reorders: Some(SWITCHER),
     }
 }
 
@@ -998,17 +998,13 @@ impl Nimbra {
                         }
                     }),
                 );
-            // Dragged sideways, the items between slide aside to open its place.
-            crate::glide::slot_across::<DraggedSpace>("space-switcher", key, item)
+            // Dragged sideways, the items between slide aside to open its place; it is
+            // dropped by the band (`drop_band`).
+            crate::glide::slot_across::<DraggedSpace>(SWITCHER, key, item)
                 .flex_none()
                 .on_drag(dragged, move |dragged, grab, window, cx| {
-                    crate::glide::start_in("space-switcher", key, true, dragged, grab, window, cx)
+                    crate::glide::start_in(SWITCHER, key, true, dragged, grab, window, cx)
                 })
-                .on_drop(cx.listener(move |this, dragged: &DraggedSpace, _, cx| {
-                    crate::glide::landed();
-                    let id = dragged.id.clone();
-                    this.move_space(&id, i, cx);
-                }))
                 .into_any_element()
         });
         let (hover, text2) = (t.hover, t.text2);
@@ -1046,6 +1042,7 @@ impl Nimbra {
                 .flex()
                 .flex_none()
                 .items_center()
+                .relative()
                 .h(dp(ITEM + 2. * BAND_PAD_Y))
                 .pr(dp(SIDEBAR_INSET))
                 .child(
@@ -1059,10 +1056,42 @@ impl Nimbra {
                     .h_full(),
                 )
                 .child(add)
+                .when(crate::glide::dragging_in(SWITCHER), |d| {
+                    d.child(self.drop_band(cx))
+                })
                 .into_any_element(),
         )
     }
+
+    /// Where a Space dragged in the switcher is dropped, while one is: over the band and an
+    /// item's height above and below it, so a drop a little off the thin row still lands.
+    /// The item nearest along the row (`glide::drop_across`) gives its place; let go
+    /// further off (or anywhere else), it flies back and the order stays.
+    fn drop_band(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(dp(-ITEM))
+            .bottom(dp(-ITEM))
+            .on_drop(cx.listener(|this, dragged: &DraggedSpace, window, cx| {
+                let Some(to) = crate::glide::drop_across(SWITCHER, window.mouse_position()) else {
+                    return;
+                };
+                let Some(at) =
+                    (this.settings.spaces.iter()).position(|s| crate::glide::key_of(&s.id) == to)
+                else {
+                    return;
+                };
+                crate::glide::landed();
+                let id = dragged.id.clone();
+                this.move_space(&id, at, cx);
+            }))
+    }
 }
+
+/// The switcher's list of items that reorder by dragging (`glide::slot_across`).
+const SWITCHER: &str = "space-switcher";
 
 impl Nimbra {
     /// The list and the reader of an empty Space: nothing of another Space's.

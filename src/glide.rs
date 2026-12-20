@@ -170,6 +170,15 @@ pub struct Dragging<C: Card> {
     held: Option<(&'static str, u64)>,
     /// The row's size, for a card drawn as the row (`lifted`).
     size: Option<gpui::Size<Pixels>>,
+    /// The window it was picked up in. GPUI draws the dragged view in every window that
+    /// draws while the drag goes on; only this one shows the card and keeps its record
+    /// (`LIVE`), so another window drawing (Settings open beside) never takes the drag
+    /// and the card that lands, leaving the row hidden here.
+    window: WindowId,
+    /// For a row of a list that goes across (`slot_across`): its top when picked up. The
+    /// card follows the pointer along the row and lifts only `ACROSS_LIFT` off it, as a
+    /// tab does.
+    top: Option<Pixels>,
 }
 
 /// Starts a drag of `card` picked up `grab` into its element: a closed hand until it is
@@ -185,6 +194,7 @@ pub fn start<C: Card>(
         cx.set_active_drag_cursor_style(gpui::CursorStyle::ClosedHand, window);
     });
     LIVE.with(|live| *live.borrow_mut() = None);
+    let window = window.window_handle().window_id();
     cx.new(|_| Dragging {
         card: card.clone(),
         grab,
@@ -192,6 +202,8 @@ pub fn start<C: Card>(
         row: None,
         held: None,
         size: None,
+        window,
+        top: None,
     })
 }
 
@@ -207,6 +219,9 @@ pub fn start_in<C: Card>(
     cx: &mut App,
 ) -> Entity<Dragging<C>> {
     let size = SIZES.with(|sizes| sizes.borrow().get(&(list, key)).copied());
+    let across = ACROSS.with(|a| a.borrow().contains(list));
+    // The row's top: the pointer is `grab` into it as the drag starts.
+    let top = across.then(|| window.mouse_position().y - grab.y);
     if !slides {
         let view = start(card, grab, window, cx);
         view.update(cx, |d, _| {
@@ -227,7 +242,7 @@ pub fn start_in<C: Card>(
                 rows: HashMap::new(),
                 springs,
                 hidden: Some(key),
-                across: ACROSS.with(|a| a.borrow().contains(list)),
+                across,
             },
         );
     });
@@ -235,6 +250,7 @@ pub fn start_in<C: Card>(
     view.update(cx, |d, _| {
         d.row = Some((list, key));
         d.size = size;
+        d.top = top;
     });
     view
 }
@@ -373,7 +389,11 @@ fn track(list: &'static str, key: u64, bounds: Bounds<Pixels>, pointer: Point<Pi
             return;
         };
         l.rows.insert(key, bounds);
-        if bounds.contains(&pointer) {
+        if l.across {
+            // Across, the place is the item nearest along the row, the pointer a little
+            // above or below it too.
+            l.to = l.nearest(pointer).unwrap_or(l.from);
+        } else if bounds.contains(&pointer) {
             l.to = key;
         } else if l.to == key {
             // Off this row: back where it was until the pointer is over another.
@@ -430,6 +450,21 @@ pub fn dragging_in(list: &str) -> bool {
     LISTS.with(|lists| lists.borrow().get(list).is_some_and(|l| l.live))
 }
 
+/// The row of `list`, a list that goes across (`slot_across`), that a card let go at
+/// `pointer` takes the place of: the one nearest along the row, with the pointer within
+/// an item's height above or below it (as the gap shows). None further off: the card
+/// flies back. For the drop listener of the area around the row, which calls `landed`
+/// when this gives a place.
+pub fn drop_across(list: &'static str, pointer: Point<Pixels>) -> Option<u64> {
+    LISTS.with(|lists| {
+        let mut lists = lists.borrow_mut();
+        let l = lists.get_mut(list).filter(|l| l.live && l.across)?;
+        let to = l.nearest(pointer)?;
+        l.to = to;
+        Some(to)
+    })
+}
+
 /// A list's rows while one of them is dragged, and as they slide back after.
 struct List {
     /// The row dragged, and the row whose place the gap is at.
@@ -460,11 +495,38 @@ impl List {
         for row in self.rows.values_mut() {
             row.origin += by;
         }
-        self.to = self
-            .rows
+        self.to = if self.across {
+            self.nearest(pointer)
+        } else {
+            self.rows
+                .iter()
+                .find(|(_, row)| row.contains(&pointer))
+                .map(|(&key, _)| key)
+        }
+        .unwrap_or(self.from);
+    }
+
+    /// For a row that goes across: the item whose middle is nearest the `pointer` along
+    /// it, with the pointer no further above or below the items than one's height. None
+    /// further off.
+    fn nearest(&self, pointer: Point<Pixels>) -> Option<u64> {
+        let near = |row: &Bounds<Pixels>| {
+            let h = row.size.height;
+            pointer.y >= row.top() - h && pointer.y < row.bottom() + h
+        };
+        self.rows
             .iter()
-            .find(|(_, row)| row.contains(&pointer))
-            .map_or(self.from, |(&key, _)| key);
+            .filter(|(_, row)| near(row))
+            .min_by(|(_, a), (_, b)| {
+                let off = |r: &Bounds<Pixels>| f32::from(r.center().x - pointer.x).abs();
+                off(a).total_cmp(&off(b))
+            })
+            .map(|(&key, _)| key)
+    }
+
+    /// Where the dragged row's place is now: where its card goes back to.
+    fn home(&self) -> Option<Point<Pixels>> {
+        self.rows.get(&self.from).map(|row| row.origin)
     }
 
     /// How far the row `key` slides: rows between the dragged one and the gap move up (or
@@ -651,10 +713,16 @@ fn release(window: &mut Window, cx: &mut App) {
     if !cx.has_active_drag() {
         return;
     }
-    let Some(from) = LIVE.with(|live| live.borrow().as_ref().map(|l| l.window)) else {
+    let here = window.window_handle().window_id();
+    // A drag let go before its card was first drawn has no record yet: a list it started
+    // in still ends, here.
+    let Some(from) = LIVE
+        .with(|live| live.borrow().as_ref().map(|l| l.window))
+        .or_else(|| any_live().then_some(here))
+    else {
         return;
     };
-    if from == window.window_handle().window_id() {
+    if from == here {
         window.defer(cx, |window, _| finish(window));
     } else if let Some(handle) = cx.windows().into_iter().find(|w| w.window_id() == from) {
         cx.defer(move |cx| {
@@ -667,11 +735,27 @@ fn release(window: &mut Window, cx: &mut App) {
 /// button coming up where `release` hears it.
 fn orphaned(window: &Window, cx: &App) -> bool {
     !cx.has_active_drag()
-        && LIVE.with(|live| {
-            live.borrow()
-                .as_ref()
-                .is_some_and(|l| l.window == window.window_handle().window_id())
+        && LIVE.with(|live| match live.borrow().as_ref() {
+            Some(l) => l.window == window.window_handle().window_id(),
+            // Or one ended before its card was drawn, its list still on record as dragged.
+            None => any_live(),
         })
+}
+
+/// Whether a drag is on record in any list (`List::live`).
+fn any_live() -> bool {
+    LISTS.with(|lists| lists.borrow().values().any(|l| l.live))
+}
+
+/// The drag ended with no card to land (let go before it was first drawn): every list
+/// still dragged in takes its rows back, the dragged one shown at once.
+fn end_lists() {
+    LISTS.with(|lists| {
+        for l in lists.borrow_mut().values_mut().filter(|l| l.live) {
+            l.live = false;
+            l.hidden = None;
+        }
+    });
 }
 
 /// The drag of `window`'s ends: a list it was dragged in takes its rows back to their
@@ -680,6 +764,8 @@ fn finish(window: &mut Window) {
     {
         let id = window.window_handle().window_id();
         let Some(live) = LIVE.with(|live| live.borrow_mut().take()) else {
+            end_lists();
+            window.refresh();
             return;
         };
         let still = crate::system::reduces_motion();
@@ -693,9 +779,8 @@ fn finish(window: &mut Window) {
                 if still {
                     l.hidden = None;
                 }
-                let gap = (live.landed && l.from != l.to)
-                    .then(|| l.landing())
-                    .flatten();
+                // Dropped, into the gap; else back to its place, where it is now.
+                let gap = if live.landed { l.landing() } else { l.home() };
                 if live.landed {
                     l.springs.clear();
                 }
@@ -747,6 +832,18 @@ fn ghosts(window: &mut Window) -> Option<AnyElement> {
         let mut ghosts = ghosts.borrow_mut();
         // Those that finished last frame: their rows show from this one.
         ghosts.retain(|g| g.window != id || !g.done);
+        // A row is never left hidden with no card on its way to it.
+        LISTS.with(|lists| {
+            for (&name, l) in lists.borrow_mut().iter_mut().filter(|(_, l)| !l.live) {
+                if let Some(key) = l.hidden
+                    && !ghosts.iter().any(|g| !g.done && g.row == Some((name, key)))
+                {
+                    l.hidden = None;
+                    // Drawn now if its pane is drawn after this, else on the next frame.
+                    window.request_animation_frame();
+                }
+            }
+        });
         ghosts
             .iter_mut()
             .filter(|g| g.window == id)
@@ -837,14 +934,16 @@ struct Motion {
 
 impl<C: Card> Render for Dragging<C> {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let id = window.window_handle().window_id();
+        // Another window drawing while the drag goes on: nothing there.
+        if id != self.window {
+            return div();
+        }
         let pointer = window.mouse_position();
         // GPUI puts this view with the pointer `grab` into it: the card is drawn from there.
         let origin = pointer - self.grab;
         let still = crate::system::reduces_motion();
-        let (small, id) = (
-            LIVE.with(|live| live.borrow().as_ref().is_some_and(|l| l.small)),
-            window.window_handle().window_id(),
-        );
+        let small = LIVE.with(|live| live.borrow().as_ref().is_some_and(|l| l.small));
         let scales = self.card.scales();
         let motion = self.motion.get_or_insert_with(|| Motion {
             pos: Spring2::at(origin),
@@ -882,6 +981,12 @@ impl<C: Card> Render for Dragging<C> {
                 window.request_animation_frame();
             }
             (pos, motion.scale.x, morph, anchor)
+        };
+        // Along a row that goes across: lifted only a little off it, however far up or
+        // down the pointer goes.
+        let pos = match self.top {
+            Some(top) => point(pos.x, along(pos.y, top)),
+            None => pos,
         };
         let pose = Pose {
             scale,
@@ -1010,6 +1115,16 @@ impl Ghost {
     }
 }
 
+/// How far a row's card that goes across (`slot_across`) lifts off its row, up or down.
+const ACROSS_LIFT: f32 = 3.;
+
+/// A card's top `y` held along a row whose top is `top`: no further than `ACROSS_LIFT`
+/// above or below it.
+fn along(y: Pixels, top: Pixels) -> Pixels {
+    let lift = crate::ui::to_screen(ACROSS_LIFT);
+    y.clamp(top - lift, top + lift)
+}
+
 /// Slow, quick, slow (smoothstep).
 fn smooth(t: f32) -> f32 {
     t * t * (3. - 2. * t)
@@ -1098,6 +1213,30 @@ pub fn ghost_targets() -> Vec<(Point<Pixels>, bool)> {
 #[cfg(test)]
 pub fn picked_from() -> Option<Point<Pixels>> {
     LIVE.with(|live| live.borrow().as_ref().map(|l| l.from))
+}
+
+/// Where the card being dragged is drawn (its top left), and the window it is drawn in.
+#[cfg(test)]
+pub fn card_at() -> Option<(Point<Pixels>, WindowId)> {
+    LIVE.with(|live| live.borrow().as_ref().map(|l| (l.pos, l.window)))
+}
+
+/// Each card on its way after its drag: the window it is drawn in.
+#[cfg(test)]
+pub fn ghost_windows() -> Vec<WindowId> {
+    GHOSTS.with(|ghosts| ghosts.borrow().iter().map(|g| g.window).collect())
+}
+
+/// The row of `list` kept hidden while its card stands in for it (`List::hidden`).
+#[cfg(test)]
+pub fn hidden_in(list: &str) -> Option<u64> {
+    LISTS.with(|lists| lists.borrow().get(list).and_then(|l| l.hidden))
+}
+
+/// How many cards are on their way after their drag (`Ghost`), in any window.
+#[cfg(test)]
+pub fn ghosts_left() -> usize {
+    GHOSTS.with(|ghosts| ghosts.borrow().len())
 }
 
 /// The lists a drag is still going on in (`List::live`), by name.

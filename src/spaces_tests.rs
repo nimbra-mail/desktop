@@ -1733,6 +1733,8 @@ fn a_space_dragged_to_the_bands_end_scrolls_it_and_lands_there() {
         n.settings.spaces.iter().map(|s| s.id.clone()).collect()
     });
     assert_eq!(order.last(), Some(&dragged), "{order:?}");
+    // And shows there, in its new place.
+    settled(cx);
 }
 
 /// A fourth Space, Family, with no account, shown.
@@ -1965,4 +1967,242 @@ fn an_item_cut_by_either_end_of_the_switcher_is_always_under_a_whole_fade() {
         }
     }
     assert!(cut_left > 0 && cut_right > 0, "{cut_left} {cut_right}");
+}
+
+/// The Spaces' names in the switcher's order.
+fn names(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        n.settings.spaces.iter().map(|s| s.name.clone()).collect()
+    })
+}
+
+/// Frames drawn until the switcher's dragged item is back on show and no card is on its
+/// way, as soon as it is: no longer than a settle may take (`glide::SETTLE_MAX`, 900 ms),
+/// with time to spare. Fails if the item stays hidden.
+fn settled(cx: &mut gpui::VisualTestContext) {
+    let began = std::time::Instant::now();
+    while crate::glide::hidden_in("space-switcher").is_some() || crate::glide::ghosts_left() > 0 {
+        assert!(
+            began.elapsed() < std::time::Duration::from_millis(1500),
+            "the dropped Space is still hidden: {:?}, cards {}",
+            crate::glide::hidden_in("space-switcher"),
+            crate::glide::ghosts_left()
+        );
+        frames(cx, 1);
+    }
+}
+
+/// Item `from` of the switcher pressed and dragged to `to` (a few frames drawn on the way),
+/// still held there.
+fn drag_item(
+    scroll: &gpui::ScrollHandle,
+    cx: &mut gpui::VisualTestContext,
+    from: usize,
+    to: gpui::Point<gpui::Pixels>,
+) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let at = drawn(scroll, from).center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        at + point(px(6.), px(0.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    assert!(cx.update(|_, cx| cx.has_active_drag()), "the Space drags");
+    frames(cx, 2);
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    frames(cx, 2);
+}
+
+/// Five Spaces (Home, Work, More 0 to 2) in the switcher, its scroll.
+fn five_spaces(
+    app: &mut gpui::TestAppContext,
+) -> (
+    OneApp,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+    gpui::ScrollHandle,
+) {
+    let (one, _, nimbra, cx, _, _) = launched_in_spaces(app);
+    with_more_spaces(&nimbra, cx, 3);
+    let scroll = nimbra.read_with(cx, |n, _| n.space_band_scroll.scroll.clone());
+    (one, nimbra, cx, scroll)
+}
+
+#[test]
+fn a_space_dropped_on_the_band_or_a_little_off_it_lands_in_its_new_place() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, scroll) = five_spaces(&mut app);
+    let item = drawn(&scroll, 0).size.height;
+    // On the item, then a little above it, then a little below (most of an item's height
+    // off the thin row): each time Work takes the place of the Space after it.
+    for (dy, order) in [
+        (0., ["Home", "More 0", "Work", "More 1", "More 2"]),
+        (-0.8, ["Home", "More 0", "More 1", "Work", "More 2"]),
+        (0.8, ["Home", "More 0", "More 1", "More 2", "Work"]),
+    ] {
+        let from = names(&nimbra, cx)
+            .iter()
+            .position(|n| n == "Work")
+            .expect("Work");
+        let to = drawn(&scroll, from + 1).center() + point(px(0.), item * dy);
+        drag_item(&scroll, cx, from, to);
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(
+            names(&nimbra, cx),
+            order,
+            "dropped {dy} of an item off the row"
+        );
+        settled(cx);
+    }
+}
+
+#[test]
+fn a_space_let_go_far_off_the_band_or_with_escape_flies_back_and_the_order_stays() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, scroll) = five_spaces(&mut app);
+    let before = names(&nimbra, cx);
+    let item = drawn(&scroll, 0).size.height;
+    // Well above and well below the row, over another item's place.
+    for dy in [-3., 3.] {
+        let to = drawn(&scroll, 3).center() + point(px(0.), item * dy);
+        drag_item(&scroll, cx, 1, to);
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(names(&nimbra, cx), before);
+        assert_eq!(crate::glide::ghost_targets().len(), 1, "a card flies back");
+        assert!(!crate::glide::ghost_targets()[0].1, "not dropped");
+        settled(cx);
+    }
+    // Esc over another item's place.
+    drag_item(&scroll, cx, 1, drawn(&scroll, 3).center());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!cx.update(|_, cx| cx.has_active_drag()));
+    let to = drawn(&scroll, 3).center();
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(names(&nimbra, cx), before);
+    settled(cx);
+}
+
+#[test]
+fn a_dragged_space_follows_along_the_row_and_lifts_only_a_little_off_it() {
+    use gpui::{point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, cx, scroll) = five_spaces(&mut app);
+    let row = drawn(&scroll, 1);
+    for dy in [-80., 80.] {
+        let to = drawn(&scroll, 3).center() + point(px(0.), px(dy));
+        drag_item(&scroll, cx, 1, to);
+        let (card, _) = crate::glide::card_at().expect("the card drawn");
+        // Along the row with the pointer, a few points off it at most.
+        let off = (card.y - row.top()).abs();
+        assert!(off <= crate::ui::to_screen(3.), "{dy}: {off:?} off the row");
+        assert!(
+            (card.x + row.size.width / 2. - to.x).abs() < px(8.),
+            "{dy}: {card:?} under {to:?}"
+        );
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_mouse_up(to, gpui::MouseButton::Left, gpui::Modifiers::none());
+        settled(cx);
+    }
+}
+
+#[test]
+fn a_space_dropped_while_another_window_draws_lands_in_the_switcher() {
+    use gpui::{Modifiers, MouseButton};
+    struct Other;
+    impl gpui::Render for Other {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            gpui::div().size_full()
+        }
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, scroll) = five_spaces(&mut app);
+    let main = cx.update(|window, _| window.window_handle().window_id());
+    let other = cx.update(|_, cx| {
+        cx.open_window_sync(gpui::WindowOptions::default(), |_, cx| cx.new(|_| Other))
+            .expect("a second window")
+    });
+    let to = drawn(&scroll, 2).center();
+    drag_item(&scroll, cx, 1, to);
+    // Settings (or any window of the app) drawing while the Space is dragged: GPUI draws
+    // the dragged view there too.
+    cx.update(|_, cx| {
+        cx.update_window(other.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .expect("the second window");
+    });
+    let (_, drawn_in) = crate::glide::card_at().expect("the card");
+    assert_eq!(drawn_in, main, "the card stays the main window's");
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(crate::glide::ghost_windows(), [main]);
+    assert_eq!(names(&nimbra, cx)[2], "Work");
+    settled(cx);
+}
+
+#[test]
+fn a_space_let_go_before_its_card_is_drawn_shows_at_once() {
+    use gpui::{Modifiers, MouseButton, MouseMoveEvent, MouseUpEvent, PlatformInput, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, cx, scroll) = five_spaces(&mut app);
+    let at = drawn(&scroll, 1).center();
+    let to = drawn(&scroll, 2).center();
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    // A flick: the drag starts and ends between two frames.
+    cx.update(|window, cx| {
+        for position in [at + point(px(6.), px(0.)), to] {
+            window.dispatch_event(
+                PlatformInput::MouseMove(MouseMoveEvent {
+                    position,
+                    pressed_button: Some(MouseButton::Left),
+                    modifiers: Modifiers::none(),
+                }),
+                cx,
+            );
+        }
+        assert!(cx.has_active_drag(), "the Space drags");
+        assert!(crate::glide::card_at().is_none(), "its card not drawn yet");
+        window.dispatch_event(
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position: to,
+                modifiers: Modifiers::none(),
+                click_count: 1,
+            }),
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    frames(cx, 2);
+    assert!(crate::glide::live_lists().is_empty());
+    settled(cx);
+}
+
+#[test]
+fn spaces_dragged_one_after_another_all_land_and_show() {
+    use gpui::{Modifiers, MouseButton};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, scroll) = five_spaces(&mut app);
+    // Work onto More 0, then at once (its card still settling) More 1 onto Home, then
+    // More 0 to the end.
+    for (from, to) in [(1, 2), (3, 0), (2, 4)] {
+        let at = drawn(&scroll, to).center();
+        drag_item(&scroll, cx, from, at);
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        names(&nimbra, cx),
+        ["More 1", "Home", "Work", "More 2", "More 0"]
+    );
+    settled(cx);
 }
