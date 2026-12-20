@@ -339,6 +339,12 @@ impl Nimbra {
             self.select_mailbox(View::Inbox, cx);
         }
         match (landing.view, landing.place) {
+            // An account just switched to with nothing of it on screen yet: its mailbox (All
+            // inboxes) shows at once, loading while its kept list is read, so the sidebar's
+            // first frame is already that mailbox's, every account's labels and all.
+            (Some(view), _) if switching && self.mails.is_empty() => {
+                self.select_mailbox_now(view, cx)
+            }
             (Some(view), _) => self.select_mailbox(view, cx),
             // A label: by its id once the account's labels are known (`go_back_to_place`).
             (None, Some(place)) if switching => self.restore_place = Some(place),

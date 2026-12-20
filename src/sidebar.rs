@@ -37,6 +37,54 @@ impl Nimbra {
         ))
     }
 
+    /// Notes the label rows drawn now (the Space shown's, of its every-account mailboxes
+    /// or of the account shown): a label that was not there when they were last drawn for
+    /// the same Space and account came in since (made here, or on the server) and grows
+    /// into its place (`label_arriving`). Not the first list drawn there, nor a Space's
+    /// page beside the one shown while it slides, nor with Reduce Motion.
+    fn see_labels(&self) {
+        if self.sidebar_preview {
+            return;
+        }
+        let every = self.every_mode();
+        let scope = format!(
+            "{}\n{}",
+            self.settings.active_space_id(),
+            if every { "" } else { self.account_id.as_str() }
+        );
+        let rows: HashSet<String> = if every {
+            self.every_labels
+                .iter()
+                .map(|l| l.name.to_lowercase())
+                .collect()
+        } else {
+            self.labels.iter().map(|l| l.id.clone()).collect()
+        };
+        let mut seen = self.labels_seen.borrow_mut();
+        let seen = &mut *seen;
+        seen.arriving.retain(|_, (at, _)| at.elapsed() < FOLD);
+        if seen.scope == scope && !seen.rows.is_empty() && !crate::system::reduces_motion() {
+            let now = std::time::Instant::now();
+            for key in rows.difference(&seen.rows) {
+                seen.count += 1;
+                seen.arriving.insert(key.clone(), (now, seen.count));
+            }
+        }
+        seen.scope = scope;
+        seen.rows = rows;
+    }
+
+    /// The number of a label row's growing in (`see_labels`), by its key (its id, or its
+    /// name under every account's mailboxes), while it does.
+    pub(super) fn label_arriving(&self, key: &str) -> Option<usize> {
+        self.labels_seen
+            .borrow()
+            .arriving
+            .get(key)
+            .filter(|(at, _)| at.elapsed() < FOLD)
+            .map(|(_, n)| *n)
+    }
+
     /// The fold's number while the section `key` folds or unfolds right now.
     pub(super) fn fold_moving(&self, key: &str) -> Option<usize> {
         self.folding
@@ -1210,14 +1258,22 @@ impl Nimbra {
                 NAV_RADIUS,
             )
             .into_any_element();
-        let row = match moving {
-            Some((open, n)) => folding_row(
+        let key = match &id {
+            Some(id) => Some(id.clone()),
+            None => self.every_labels.get(index).map(|l| l.name.to_lowercase()),
+        };
+        let arriving = key.and_then(|key| self.label_arriving(&key));
+        let row = match (moving, arriving) {
+            (Some((open, n)), _) => folding_row(
                 row,
                 ("label-fold-row", n * 1000 + view_key(view)),
                 open,
                 NAV_ROW,
             ),
-            None => row,
+            // Came in after the list was drawn: it grows into its place, the rows below
+            // gliding down, as a folded label's do.
+            (None, Some(n)) => folding_row(row, ("label-arrive-row", n), true, NAV_ROW),
+            (None, None) => row,
         };
         // A folded section keeps the open label, and those it is under.
         self.fold_row(section, kept, view_key(view), row)
@@ -1332,6 +1388,7 @@ impl Nimbra {
     ) -> (AnyElement, Option<SidebarRow>) {
         let tinted = self.sidebar_tinted(t);
         let t = &tinted;
+        self.see_labels();
         // Once a draw: it copies every label's id and name.
         let bar = self.sidebar_now();
         let cursor = (self.pane == Pane::Sidebar)
@@ -2643,6 +2700,17 @@ pub(super) fn panel_ease(t: f32) -> f32 {
     } else {
         1. - (-2. * t + 2.).powi(3) / 2.
     }
+}
+
+/// The label rows the sidebar last drew (`Nimbra::see_labels`): by their keys (a label's
+/// id, or its name under every account's mailboxes), for the Space and account shown
+/// (`scope`), and those that came in since, with when and their animation's number.
+#[derive(Default)]
+pub(super) struct LabelsSeen {
+    scope: String,
+    rows: HashSet<String>,
+    arriving: HashMap<String, (std::time::Instant, usize)>,
+    count: usize,
 }
 
 /// The height of a sidebar row (folding animates rows to and from it).

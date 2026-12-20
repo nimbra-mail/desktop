@@ -2472,3 +2472,154 @@ fn the_key_hint_rests_at_the_bottom_and_never_over_the_content() {
         }
     }
 }
+
+/// Four accounts in two Spaces, each with a label on its server: Work's `w1` (shown, under
+/// All inboxes) with Blocked and `w2` with Later, and Home's `h1` with Flights and `h2` with
+/// Travel. The others' labels are in their stores, as an earlier run left them. Unless
+/// `signed_in`, only the account shown signs in at launch (the others' sign-ins come late,
+/// as the keychain answers). Their ids, and the Spaces' (Work, Home).
+fn launched_with_kept_labels(
+    app: &mut gpui::TestAppContext,
+    signed_in: bool,
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+    String,
+    String,
+) {
+    let named = [
+        ("me@work.example", "w1", "Blocked"),
+        ("team@work.example", "w2", "Later"),
+        ("me@home.example", "h1", "Flights"),
+        ("team@home.example", "h2", "Travel"),
+    ];
+    let mut servers = Vec::new();
+    let mut labels = Vec::new();
+    for (email, thread, label) in named {
+        let server = server_with(email, thread);
+        labels.push(mail::Client::create_label(&*server, label).expect("a label"));
+        servers.push(server);
+    }
+    let spaces = RefCell::new((String::new(), String::new()));
+    let (one, ids, nimbra, cx) = launched_after(app, &servers, |ids| {
+        let mut settings = crate::settings::load();
+        let work = settings.add_space("Home", "Work", None, None);
+        let home = settings.spaces[0].id.clone();
+        settings.set_account_space(&ids[0], &work);
+        settings.set_account_space(&ids[1], &work);
+        crate::settings::save(&settings).expect("the tests' settings");
+        crate::settings::flush();
+        left_on_all_inboxes(&ids[0]);
+        for (id, (label, (email, ..))) in ids.iter().zip(labels.iter().zip(named)).skip(1) {
+            let store = crate::store::Store::open(id).expect("its store");
+            let meta = nimbra_core::listing::Meta {
+                account: email.to_string(),
+                labels: vec![label.clone()],
+                ..Default::default()
+            };
+            store.save("meta", &meta).expect("its meta");
+        }
+        if !signed_in {
+            super::app_tests::forget_sign_ins_but(&ids[0]);
+        }
+        *spaces.borrow_mut() = (work, home);
+    });
+    let (work, home) = spaces.into_inner();
+    (one, ids, nimbra, cx, work, home)
+}
+
+/// The labels the sidebar lists now.
+fn sidebar_labels(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| n.sidebar_now().label_names)
+}
+
+#[test]
+fn every_spaces_labels_are_known_from_launch_before_its_accounts_sign_in() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_with_kept_labels(&mut app, false);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.others.is_empty(), "only the account shown signed in");
+        let names =
+            |id: &str| -> Vec<String> { n.labels_of(id).iter().map(|l| l.name.clone()).collect() };
+        assert_eq!(names(&ids[1]), ["Later"]);
+        assert_eq!(names(&ids[2]), ["Flights"]);
+        assert_eq!(names(&ids[3]), ["Travel"]);
+    });
+    assert_eq!(sidebar_labels(&nimbra, cx), ["Blocked", "Later"]);
+}
+
+#[test]
+fn a_space_shown_the_first_time_lists_all_its_labels_at_once_and_stays_put() {
+    use gpui::{point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) = launched_with_kept_labels(&mut app, true);
+    // Short enough for the sidebar to scroll.
+    cx.simulate_resize(gpui::size(px(1200.), px(420.)));
+    frames(cx, 2);
+    assert_eq!(sidebar_labels(&nimbra, cx), ["Blocked", "Later"]);
+    let scroll = nimbra.read_with(cx, |n, _| n.sidebar_scroll.clone());
+    assert!(scroll.max_offset().y > px(40.), "more rows than fit");
+    scroll.set_offset(point(px(0.), px(-40.)));
+    frames(cx, 1);
+    // Home has never been shown, nor its accounts: its first frame is its All inboxes, with
+    // both their labels.
+    let first = nimbra.update(cx, |n, cx| {
+        n.switch_space(&home, cx);
+        assert!(n.every_mode(), "All inboxes from the first frame");
+        n.sidebar_now().label_names
+    });
+    assert_eq!(nimbra.read_with(cx, |n, _| n.account_id.clone()), ids[2]);
+    assert_eq!(first, ["Flights", "Travel"]);
+    let home_scroll = nimbra.read_with(cx, |n, _| n.sidebar_scroll.clone());
+    let at = home_scroll.offset();
+    // Its store read, its labels listed and the slide over: nothing comes in, nothing moves.
+    frames(cx, 30);
+    assert_eq!(sidebar_labels(&nimbra, cx), first);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mailbox, View::ALL_INBOXES);
+        for name in ["flights", "travel"] {
+            assert_eq!(n.label_arriving(name), None, "{name} does not grow in");
+        }
+    });
+    assert_eq!(home_scroll.offset(), at, "the sidebar stays put");
+    // Back in Work: where its sidebar was scrolled to.
+    switch(&nimbra, cx, &work);
+    frames(cx, 30);
+    assert_eq!(sidebar_labels(&nimbra, cx), ["Blocked", "Later"]);
+    let scroll = nimbra.read_with(cx, |n, _| n.sidebar_scroll.clone());
+    assert_eq!(scroll.offset().y, px(-40.));
+}
+
+#[test]
+fn a_label_made_on_the_server_later_grows_into_the_sidebar() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("team@work.example", "w2"),
+        server_with("me@home.example", "h1"),
+    ];
+    let work = servers[0].clone();
+    mail::Client::create_label(&*work, "Blocked").expect("a label");
+    let (_one, _ids, nimbra, cx, ..) = launched_in_spaces_on(&mut app, &servers);
+    frames(cx, 2);
+    assert_eq!(sidebar_labels(&nimbra, cx), ["Blocked"]);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(
+            n.label_arriving("blocked"),
+            None,
+            "the first list is just there"
+        );
+    });
+    // Made elsewhere, and listed at the next look.
+    mail::Client::create_label(&*work, "Receipts").expect("a label");
+    nimbra.update(cx, |n, cx| n.refresh_labels(true, cx));
+    cx.run_until_parked();
+    frames(cx, 1);
+    assert_eq!(sidebar_labels(&nimbra, cx), ["Blocked", "Receipts"]);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.label_arriving("receipts").is_some(), "it grows in");
+        assert_eq!(n.label_arriving("blocked"), None);
+    });
+}

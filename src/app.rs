@@ -1334,6 +1334,8 @@ pub struct Nimbra {
     /// Sidebar sections folding or unfolding right now: when it started, and a number per
     /// fold (for its animation).
     folding: HashMap<&'static str, (std::time::Instant, usize)>,
+    /// The label rows the sidebar last drew, and those that came in since (`see_labels`).
+    labels_seen: std::cell::RefCell<sidebar::LabelsSeen>,
     /// The same for labels folding the labels under them away and back, by fold key
     /// (`keyboard::TreeLabel::fold_key`).
     label_folding: HashMap<String, (std::time::Instant, usize)>,
@@ -2211,6 +2213,7 @@ impl Nimbra {
             sidebar_foot: Default::default(),
             last_frame: None,
             folding: HashMap::new(),
+            labels_seen: Default::default(),
             label_folding: HashMap::new(),
             filter_gen: 0,
             filter_switched: None,

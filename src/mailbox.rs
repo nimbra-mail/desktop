@@ -239,7 +239,7 @@ impl Nimbra {
 
     /// The same, on screen before this returns (loading while its stored list is read), for
     /// what goes on to act in it.
-    fn select_mailbox_now(&mut self, view: View, cx: &mut Context<Self>) {
+    pub(super) fn select_mailbox_now(&mut self, view: View, cx: &mut Context<Self>) {
         self.switch_mailbox(view, true, cx);
     }
 
@@ -1077,6 +1077,44 @@ impl Nimbra {
             window: kept::window_of(&self.settings, &self.account_id),
             client: self.connection.clone(),
             open,
+            others: self.labels_unread_accounts(),
+        }
+    }
+
+    /// The other accounts on whose labels nothing is known yet (`labels_whole`): read from
+    /// their stores with the shown account's (`StoreRead::others`).
+    fn labels_unread_accounts(&self) -> Vec<String> {
+        self.settings
+            .on_accounts()
+            .filter(|a| a.id != self.account_id && !self.labels_whole.contains(&a.id))
+            .map(|a| a.id.clone())
+            .collect()
+    }
+
+    /// The other accounts' labels and counts as their stores kept them (`KeptElsewhere`),
+    /// taken in at once: every account's labels merged once. Nothing newer is replaced: a
+    /// whole list known here (`read_labels`), or counts kept or restored already.
+    fn keep_elsewhere(&mut self, elsewhere: Vec<KeptElsewhere>) {
+        let mut changed = false;
+        for kept in elsewhere {
+            let account = kept.account;
+            if account == self.account_id || self.settings.is_off(&account) {
+                continue;
+            }
+            if !self.settings.accounts.iter().any(|a| a.id == account) {
+                continue;
+            }
+            if let Some(labels) = kept.labels {
+                changed |= self.keep_read_labels(&account, labels);
+            }
+            if let Some(tally) = kept.tally
+                && !self.tallies_kept.contains_key(&account)
+            {
+                self.restore_tally(&account, tally);
+            }
+        }
+        if changed {
+            self.merge_every_labels();
         }
     }
 
@@ -1133,6 +1171,7 @@ impl Nimbra {
             snoozed,
             first_look,
             tally,
+            elsewhere,
         }) = opened
         else {
             eprintln!("nimbra: mail store unavailable; continuing without it");
@@ -1166,6 +1205,9 @@ impl Nimbra {
         if let Some(kept) = tally {
             self.restore_tally(&self.account_id.clone(), kept);
         }
+        // The other accounts' labels and counts as their stores kept them: every Space's
+        // sidebar lists them from its first frame, not as each account connects.
+        self.keep_elsewhere(elsewhere);
         // Scheduled follows this account's list, and the others'.
         self.read_scheduled_away(cx);
         // Snoozes kept here for another account, or elsewhere for this one.
@@ -2439,8 +2481,15 @@ impl Nimbra {
     /// known here already is newer (`labels_whole`), and theirs are left; labels only made
     /// this session (`learn_label`) are added to theirs.
     pub(super) fn read_labels(&mut self, account: &str, read: Vec<mail::Label>) {
+        if self.keep_read_labels(account, read) {
+            self.merge_every_labels();
+        }
+    }
+
+    /// `read_labels` without merging every account's labels again. Whether they were taken.
+    fn keep_read_labels(&mut self, account: &str, read: Vec<mail::Label>) -> bool {
         if !self.labels_whole.insert(account.to_string()) {
-            return;
+            return false;
         }
         let labels = self.account_labels.entry(account.to_string()).or_default();
         if labels.is_empty() {
@@ -2450,7 +2499,7 @@ impl Nimbra {
             labels.extend(read.into_iter().filter(|l| !known.contains(&l.id)));
             nimbra_core::listing::sort_labels(labels);
         }
-        self.merge_every_labels();
+        true
     }
 
     /// Every account's labels by name again, from the lists in memory (the account shown's
@@ -4898,6 +4947,44 @@ pub(super) struct StoreRead {
     /// The store and mail database already open for the account (it was connected while
     /// another was shown, `open_other_store`): read, not opened again.
     pub(super) open: Option<OpenStore>,
+    /// The other accounts whose labels and counts are read from their stores alongside
+    /// (`KeptElsewhere`), so every Space's sidebar has them before those accounts connect.
+    pub(super) others: Vec<String>,
+}
+
+/// Another account's labels and counts, as its store last kept them: read with the shown
+/// account's store (`StoreRead::others`), before that account connects.
+pub(super) struct KeptElsewhere {
+    pub(super) account: String,
+    labels: Option<Vec<mail::Label>>,
+    tally: Option<crate::tally::Kept>,
+}
+
+/// How long the shown account's store read waits for the other accounts' (`run`), once its
+/// own is done: one still asking the keychain is read again as it connects.
+const ELSEWHERE_WAIT: Duration = Duration::from_millis(150);
+
+/// Starts reading what the stores of `accounts` last kept of their labels and counts, each
+/// on a thread of its own (a store's key may wait on the keychain). One that can't be opened
+/// sends nothing: it is read again as it connects (`open_other_store`).
+fn read_kept_elsewhere(accounts: Vec<String>) -> std::sync::mpsc::Receiver<KeptElsewhere> {
+    let (sent, read) = std::sync::mpsc::channel();
+    for account in accounts {
+        let sent = sent.clone();
+        let _ = std::thread::Builder::new()
+            .name("nimbra-kept-elsewhere".into())
+            .spawn(move || {
+                let Ok(store) = crate::store::Store::open_quietly(&account) else {
+                    return;
+                };
+                let _ = sent.send(KeptElsewhere {
+                    labels: store.load::<Saved>("meta").map(|saved| saved.labels),
+                    tally: store.load::<crate::tally::Kept>(crate::tally::RECORD),
+                    account,
+                });
+            });
+    }
+    read
 }
 
 /// An account's store and mail database, as they are open while it is not shown.
@@ -4921,6 +5008,8 @@ pub(super) struct StoreOpened {
     first_look: Option<crate::mail_views::FirstLook>,
     /// The counts last known (`tally::Kept`).
     tally: Option<crate::tally::Kept>,
+    /// The other accounts' labels and counts, as their stores kept them.
+    elsewhere: Vec<KeptElsewhere>,
 }
 
 /// A change on its way to the server outside `start_steps` (`Nimbra::going_out`), until
@@ -4954,9 +5043,32 @@ impl Going {
 }
 
 impl StoreRead {
-    /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
-    /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
-    pub(super) fn run(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+    /// Opens the store and reads the first mailbox's page, and the other accounts' labels
+    /// and counts beside it (`others`). Blocking. `reading` (the keychain being read,
+    /// `Nimbra::read_keychain`) ends once the store is open.
+    pub(super) fn run(mut self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+        let others = std::mem::take(&mut self.others);
+        if others.is_empty() {
+            return self.read_own(reading);
+        }
+        let read = read_kept_elsewhere(others);
+        let opened = self.read_own(reading)?;
+        // What is read by then, and shortly after: never held up by another's keychain.
+        let until = std::time::Instant::now() + ELSEWHERE_WAIT;
+        let mut elsewhere = Vec::new();
+        while let Ok(kept) =
+            read.recv_timeout(until.saturating_duration_since(std::time::Instant::now()))
+        {
+            elsewhere.push(kept);
+        }
+        Ok(StoreOpened {
+            elsewhere,
+            ..opened
+        })
+    }
+
+    /// The account's own part of `run`.
+    fn read_own(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
         let StoreRead {
             account,
             view,
@@ -4966,6 +5078,7 @@ impl StoreRead {
             window,
             client,
             open,
+            others: _,
         } = self;
         // Open already: what was left on its way was queued again as it opened (doing so
         // now would send twice what is on its way from here), and its counts were read.
@@ -5051,6 +5164,7 @@ impl StoreRead {
             snoozed,
             first_look,
             tally,
+            elsewhere: Vec::new(),
         })
     }
 }

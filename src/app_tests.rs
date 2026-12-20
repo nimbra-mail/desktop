@@ -44,6 +44,12 @@ fn sign_ins() -> MutexGuard<'static, Vec<(String, Arc<mail::Client>)>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Every saved sign-in but `account`'s gone, as when the keychain has not answered for
+/// them yet.
+pub(super) fn forget_sign_ins_but(account: &str) {
+    sign_ins().retain(|(id, _)| id == account);
+}
+
 /// `account`'s saved sign-in, if a test saved one.
 pub(super) fn sign_in_of(account: &str) -> Option<Arc<mail::Client>> {
     let sign_ins = sign_ins();

@@ -347,6 +347,13 @@ impl Nimbra {
         let db = self.db_of(&id);
         self.reset_account(id, cx);
         self.switch_began = Some(began);
+        // Its labels as known (read from its store with the shown account's, or kept up to
+        // date while it was not shown): the sidebar lists them from the switch's first
+        // frame, not once its store is read again.
+        if let Some(labels) = self.account_labels.get(&self.account_id) {
+            self.labels = labels.clone();
+            self.labels_listed = self.labels_whole.contains(&self.account_id);
+        }
         match open {
             Some((client, store)) => {
                 self.connection = Some(client);
@@ -779,8 +786,11 @@ impl Nimbra {
                         cx.notify();
                     }
                     // Its counts last known, until its first check: in the sidebar, its
-                    // row and the badge from launch.
-                    if let Some(kept) = tally {
+                    // row and the badge from launch. Not again when read with the shown
+                    // account's store (`keep_elsewhere`), or counted since.
+                    if let Some(kept) = tally
+                        && !this.tallies_kept.contains_key(&account)
+                    {
                         this.restore_tally(&account, kept);
                         cx.notify();
                     }

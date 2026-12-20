@@ -125,6 +125,12 @@ fn read() -> Option<Read> {
         window: kept::window_of(&settings, &account.id),
         client: client.clone(),
         open: None,
+        // Every Space's sidebar lists their labels from the first frame.
+        others: settings
+            .on_accounts()
+            .filter(|a| a.id != account.id)
+            .map(|a| a.id.clone())
+            .collect(),
     }
     .run(None);
     Some(Read {

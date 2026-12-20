@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **A Space's labels are all there the first time you open it.** The first time you opened a Space after starting Nimbra, its labels came in one by one, pushing the rows below them down, and its first moment could show only one account's labels. Every account's labels and counts are now read at launch, before its accounts connect, so each Space shows them all from the start, and a label added later on the server slides into place.
+
 ## [0.1.76] - 2026-12-20
 
 ### New
