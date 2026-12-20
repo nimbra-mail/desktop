@@ -1077,7 +1077,8 @@ impl UpdatePill {
                             .id("restart-to-update")
                             .justify_center()
                             .flex_none()
-                            .w(dp(toast::DISMISS.0))
+                            // As wide as its label: the card was measured with it (`Toast`).
+                            .min_w(dp(toast::DISMISS.0))
                             .h(dp(toast::DISMISS.1))
                             .press_soft()
                             .on_click(cx.listener(
@@ -1270,7 +1271,7 @@ impl Render for NoticeToast {
                         button(&t, ButtonKind::Secondary, &t!("actions-menu-dismiss"), None)
                             .id("dismiss-notice")
                             .justify_center()
-                            .w(dp(toast::DISMISS.0))
+                            .w(dp(self.toast.button_width))
                             .h(dp(toast::DISMISS.1))
                             .press_soft()
                             .on_click(cx.listener(move |_, _, _, cx| {

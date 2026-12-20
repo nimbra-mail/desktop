@@ -5087,9 +5087,10 @@ impl Nimbra {
                 .as_ref()
                 .filter(|(text, _)| notice.as_ref() == Some(text))
                 .map(|(_, action)| action.clone());
-            let toast = notice
-                .as_ref()
-                .map(|text| Toast::with_action(text, action, room, window.text_system()));
+            let toast = notice.as_ref().map(|text| {
+                let dismiss = t!("actions-menu-dismiss");
+                Toast::with_action(text, action, &dismiss, room, window.text_system())
+            });
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| this.sync_notice_window(toast, cx))
                     .ok();
@@ -5165,7 +5166,8 @@ impl Nimbra {
                     system_events::update_notice("0.0.00")
                 }
             };
-            let ready = Toast::new(&ready, room, window.text_system());
+            let restart = t!("actions-menu-restart");
+            let ready = Toast::new(&ready, &restart, room, window.text_system());
             UpdatePlace {
                 frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
