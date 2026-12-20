@@ -1033,15 +1033,15 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
-        // Docked: half the window at most, with the end of the conversation just above it
-        // (a message window scrolls its own there, `MessageWindow::render`).
+        // Docked: half the window at most, with the message it answers in view just above
+        // it (a message window brings its own, `MessageWindow::render`).
         if self.compose_docked() {
             let window = self.compose_window_height();
             if let Some(composer) = &mut self.compose {
                 composer.size.1 = composer.size.1.min(window / 2.);
             }
             if self.compose_host.is_none() {
-                self.reader_scroll.scroll_to_bottom();
+                self.reader_to_latest.set(true);
             }
         }
         cx.notify();
@@ -1971,9 +1971,9 @@ impl Nimbra {
         composer.grab = None;
         let docked = composer.docked;
         if docked {
-            // A message window scrolls its own (`MessageWindow::render`).
+            // A message window brings its own (`MessageWindow::render`).
             if self.compose_host.is_none() {
-                self.reader_scroll.scroll_to_bottom();
+                self.reader_to_latest.set(true);
             }
         } else {
             // Placed again as it floats: where the card was last left (`Nimbra::render`).

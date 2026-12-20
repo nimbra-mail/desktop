@@ -1820,6 +1820,8 @@ pub struct Nimbra {
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
+    /// A reply was just docked under the open conversation (`reading::ToLatest`).
+    reader_to_latest: reading::ToLatest,
     /// The message list: shown or hidden, its width, and an in-progress resize
     /// (mouse x at the start, width at the start).
     list_open: bool,
@@ -2596,6 +2598,7 @@ impl Nimbra {
             reader_scrolled: Default::default(),
             reader_scrolled_for: None,
             found_scroll: Default::default(),
+            reader_to_latest: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),
             image_requests: HashSet::new(),

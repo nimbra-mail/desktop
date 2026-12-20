@@ -2761,6 +2761,7 @@ impl Nimbra {
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
             scrolling: self.reader_scrolled.moving(),
+            to_latest: (&self.reader_scroll, &self.reader_to_latest),
         };
         // Who is in the thread and its Brief, under the subject.
         let mut under = Vec::new();
@@ -3074,6 +3075,14 @@ impl Nimbra {
         // stack ends with is folded: only the oldest can, when it comes last.
         let newest_first = self.settings.newest_first;
         let last_folded = newest_first && m.earlier.last().is_some_and(|e| !e.expanded);
+        // A reply just docked under it: the message it answers starts at the top. Only when
+        // that message comes after others; a single one, or the latest first, starts just
+        // under the subject, already in view.
+        let (scroll, to_latest) = conv.to_latest;
+        let mark_latest = to_latest.get() && !m.earlier.is_empty() && !newest_first;
+        if to_latest.get() && !mark_latest {
+            to_latest.set(false);
+        }
         let target = self.thread_key(m);
         let hidden = hidden(m, self.revealed.contains(&target));
 
@@ -3335,6 +3344,9 @@ impl Nimbra {
                                     )
                                 })
                                 .when(m.rich, |d| d.child(sample_files()))
+                                .when(mark_latest, |d| {
+                                    d.relative().child(latest_mark(scroll, to_latest))
+                                })
                                 .into_any_element();
                             let mut latest_entry = Some(latest_entry);
                             // The hidden messages' line, where the first of them would be.
@@ -6035,6 +6047,49 @@ pub(super) struct Conversation<'a> {
     /// It is scrolling, and its emails' pictures stand in for them meanwhile
     /// (`mail_views::Scrolled`).
     pub(super) scrolling: bool,
+    /// Where it scrolls, and whether a reply was just docked under it: then it brings its
+    /// latest message's start into view (`latest_mark`).
+    pub(super) to_latest: (&'a gpui::ScrollHandle, &'a ToLatest),
+}
+
+/// A reply was just docked under a conversation, which is to show the start of the message
+/// it answers: set where the reply docks, taken by the conversation's next drawing.
+pub(super) type ToLatest = std::rc::Rc<std::cell::Cell<bool>>;
+
+/// Over a conversation's latest message, when a reply was just docked under it: scrolls the
+/// place down until that message starts at its top (never past its end, and never up, so
+/// a message already read part-way stays where it was). Only the end of the thread used to
+/// be brought up, which for a long email, or one with blank space at its end, showed
+/// nothing of it at all.
+fn latest_mark(handle: &gpui::ScrollHandle, pending: &ToLatest) -> Div {
+    let handle = handle.clone();
+    let pending = pending.clone();
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_0()
+        .child(gpui::canvas(
+            move |bounds, window, _| {
+                let view = handle.bounds();
+                if !pending.get() || view.size.height <= px(0.) {
+                    return;
+                }
+                pending.set(false);
+                let below = bounds.origin.y - view.origin.y;
+                if below <= px(0.) {
+                    return;
+                }
+                let offset = handle.offset();
+                let max = handle.max_offset().y;
+                handle.set_offset(gpui::point(
+                    offset.x,
+                    (offset.y - below).clamp(-max, px(0.)),
+                ));
+                window.refresh();
+            },
+            |_, _, _, _| {},
+        ))
 }
 
 /// What a conversation sets aside where it is listed, said in a line: "1 deleted message",

@@ -7,6 +7,7 @@
 
 ### Fixed
 - **The Linux update card fits its Update button too.** When Linux offers a newer version with an Update button instead of Restart, the card is now sized for whichever of the two it shows, so a longer Update label never cuts its text short. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Replying keeps the email you answer in view.** Opening a reply under a conversation scrolled to the very end of the thread, so a long email, or one with blank space at its end, showed only that empty end above the reply, and you had to scroll back up to read it. The reply now shows the start of the email it answers, and a single email stays where you were reading it.
 
 ## [0.1.79] - 2026-12-20
 

@@ -38,6 +38,8 @@ pub(super) struct MessageWindow {
     /// (`mail_views::Scrolled`).
     scroll: gpui::ScrollHandle,
     scrolled: crate::mail_views::Scrolled,
+    /// A reply was just docked here (`reading::ToLatest`).
+    to_latest: super::reading::ToLatest,
     /// The line under the toolbar while the thread or its emails load, as in the main
     /// window (`ui::LoadingLine`).
     loading_line: crate::ui::LoadingLine,
@@ -102,6 +104,7 @@ impl MessageWindow {
             fold_lead: Default::default(),
             scroll: gpui::ScrollHandle::new(),
             scrolled: Default::default(),
+            to_latest: Default::default(),
             loading_line: Default::default(),
             unseen_since: Some(std::time::Instant::now()),
             asked: false,
@@ -532,8 +535,8 @@ impl Render for MessageWindow {
             .update(cx, |n, cx| n.hosted_dock_height(window, cx));
         if std::mem::replace(&mut self.had_dock, dock.is_some()) != dock.is_some() && dock.is_some()
         {
-            // Docked: the end of the conversation just above it.
-            self.scroll.scroll_to_bottom();
+            // Docked: the message it answers in view above it, as in the main window.
+            self.to_latest.set(true);
         }
         let full_reply = compose.is_some() && reply_rect.is_none() && dock.is_none();
         let raw_source = self
@@ -849,6 +852,7 @@ impl Render for MessageWindow {
                 lead: 0.,
                 fold_lead: &self.fold_lead,
                 scrolling: self.scrolled.moving(),
+                to_latest: (&self.scroll, &self.to_latest),
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.

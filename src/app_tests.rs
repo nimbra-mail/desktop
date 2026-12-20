@@ -3134,3 +3134,85 @@ fn space_with_nothing_open_opens_the_top_row_when_it_is_the_unread_one() {
         assert!(!n.reader_waits(), "opened");
     });
 }
+
+#[test]
+fn a_docked_reply_shows_the_start_of_the_message_it_answers_not_the_threads_end() {
+    // A thread of a few messages whose latest is long, taller than the reader.
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    for k in 0..6 {
+        fake.add_message(
+            "long",
+            &format!("long{k}"),
+            &["INBOX"],
+            now - 1_000 * (6 - k),
+        );
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_the_top(cx);
+    cx.simulate_resize(gpui::size(px(1280.), px(800.)));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        let paragraphs = (0..60)
+            .map(|k| format!("Line {k} of a message long enough to scroll."))
+            .collect();
+        nimbra.mails[nimbra.selected].body = crate::rich::from_text(paragraphs).into();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let scroll = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            (
+                f32::from(nimbra.reader_scroll.offset().y),
+                f32::from(nimbra.reader_scroll.max_offset().y),
+            )
+        })
+    };
+    assert_eq!(scroll(&nimbra, cx).0, 0., "opens at its top");
+
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.compose_docked()), "docked");
+    let (offset, max) = scroll(&nimbra, cx);
+    assert!(offset < 0., "brought down to the latest message ({offset})");
+    assert!(
+        offset > -max + 100.,
+        "its start in view, not the thread's end ({offset} of {max})"
+    );
+}
+
+#[test]
+fn a_docked_reply_to_a_single_message_leaves_it_where_it_was_read() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    fake.add_message("one", "one0", &["INBOX"], now - 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_the_top(cx);
+    cx.simulate_resize(gpui::size(px(1280.), px(800.)));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        let paragraphs = (0..60)
+            .map(|k| format!("Line {k} of a message long enough to scroll."))
+            .collect();
+        nimbra.mails[nimbra.selected].body = crate::rich::from_text(paragraphs).into();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.compose_docked()), "docked");
+    nimbra.read_with(cx, |n, _| {
+        assert!(
+            f32::from(n.reader_scroll.max_offset().y) > 0.,
+            "taller than the reader"
+        );
+        assert_eq!(
+            f32::from(n.reader_scroll.offset().y),
+            0.,
+            "still at its start"
+        );
+        assert!(!n.reader_to_latest.get(), "nothing left to bring later");
+    });
+}
