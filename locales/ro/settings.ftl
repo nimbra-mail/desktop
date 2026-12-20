@@ -490,6 +490,12 @@ settings-mail-here = E-mailuri pe acest { -device }
 settings-keep-mail = Păstrează e-mailurile pe acest { -device } timp de
 settings-keep-mail-every = Pentru toate conturile. Un cont poate avea propria alegere pe pagina sa, în Conturi.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } săptămână
+        [few] { $n } săptămâni
+       *[other] { $n } de săptămâni
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } lună

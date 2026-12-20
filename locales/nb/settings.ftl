@@ -485,6 +485,11 @@ settings-mail-here = E-post på denne { -device }
 settings-keep-mail = Behold e-post på denne { -device } i
 settings-keep-mail-every = For alle kontoer. En konto kan ha sitt eget valg på siden sin under Kontoer.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } uke
+       *[other] { $n } uker
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } måned

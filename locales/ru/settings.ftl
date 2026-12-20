@@ -496,6 +496,13 @@ settings-mail-here = Почта на этом { -device }
 settings-keep-mail = Хранить на этом { -device } почту за
 settings-keep-mail-every = Для всех аккаунтов. У аккаунта может быть своя настройка на его странице в разделе «Аккаунты».
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } неделю
+        [few] { $n } недели
+        [many] { $n } недель
+       *[other] { $n } недели
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } месяц

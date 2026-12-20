@@ -520,6 +520,13 @@ settings-keep-mail = Uchovávat poštu { $os ->
     }
 settings-keep-mail-every = Pro všechny účty. Účet může mít vlastní volbu na své stránce v části Účty.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } týden
+        [few] { $n } týdny
+        [many] { $n } týdne
+       *[other] { $n } týdnů
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } měsíc

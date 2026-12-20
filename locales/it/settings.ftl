@@ -492,6 +492,11 @@ settings-mail-here = Posta su questo { -device }
 settings-keep-mail = Conserva la posta su questo { -device } per
 settings-keep-mail-every = Per tutti gli account. Un account può avere una scelta propria nella sua pagina, in Account.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } settimana
+       *[other] { $n } settimane
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } mese

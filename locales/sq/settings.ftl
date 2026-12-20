@@ -488,6 +488,11 @@ settings-mail-here = Posta në këtë { -device }
 settings-keep-mail = Mbaj postën në këtë { -device } për
 settings-keep-mail-every = Për çdo llogari. Një llogari mund të ketë zgjedhjen e vet në faqen e saj, te Llogaritë.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } javë
+       *[other] { $n } javë
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } muaj

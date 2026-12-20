@@ -485,6 +485,11 @@ settings-mail-here = Levelek ezen a { -device }
 settings-keep-mail = Levelek tárolása ezen a { -device }
 settings-keep-mail-every = Minden fióknak. Egy fióknak saját beállítása lehet a saját oldalán, a Fiókok alatt.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } hét
+       *[other] { $n } hét
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } hónap

@@ -5643,8 +5643,10 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         use nimbra_core::mailstore::Window;
-        const WINDOWS: [Window; 6] = Window::ALL;
+        const WINDOWS: [Window; 8] = Window::ALL;
         let keep_options = [
+            t!("settings-keep-weeks", n = 1),
+            t!("settings-keep-months", n = 1),
             t!("settings-keep-months", n = 3),
             t!("settings-keep-months", n = 6),
             t!("settings-keep-years", n = 1),
@@ -5657,7 +5659,7 @@ impl SettingsWindow {
             id,
             "",
             &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
-            WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
+            WINDOWS.iter().position(|w| *w == keep).unwrap_or_default(),
             cx,
             move |this, i, cx| {
                 let account = account.clone();

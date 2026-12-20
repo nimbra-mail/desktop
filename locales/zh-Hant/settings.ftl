@@ -486,6 +486,10 @@ settings-mail-here = 這部{ -device }上的郵件
 settings-keep-mail = 在這部{ -device }上保存郵件的期間
 settings-keep-mail-every = 適用於所有帳號。每個帳號可在「帳號」中自己的頁面上另外設定。
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+       *[other] { $n } 週
+    }
 settings-keep-months =
     { $n ->
        *[other] { $n } 個月

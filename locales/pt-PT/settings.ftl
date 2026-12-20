@@ -485,6 +485,11 @@ settings-mail-here = E-mail neste { -device }
 settings-keep-mail = Manter e-mail neste { -device } durante
 settings-keep-mail-every = Para todas as contas. Uma conta pode ter a sua própria escolha na respetiva página, em Contas.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } semana
+       *[other] { $n } semanas
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } mês

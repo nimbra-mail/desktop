@@ -499,6 +499,13 @@ settings-mail-here = Пошта на цьому { -device }
 settings-keep-mail = Зберігати пошту на цьому { -device }
 settings-keep-mail-every = Для всіх облікових записів. Обліковий запис може мати власний вибір на своїй сторінці в розділі «Облікові записи».
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } тиждень
+        [few] { $n } тижні
+        [many] { $n } тижнів
+       *[other] { $n } тижня
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } місяць

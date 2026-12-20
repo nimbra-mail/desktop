@@ -485,6 +485,11 @@ settings-mail-here = E-post på din { -device }
 settings-keep-mail = Spara e-post på din { -device } i
 settings-keep-mail-every = För alla konton. Ett konto kan ha ett eget val på sin sida under Konton.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } vecka
+       *[other] { $n } veckor
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } månad

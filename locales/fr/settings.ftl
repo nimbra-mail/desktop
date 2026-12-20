@@ -485,6 +485,11 @@ settings-mail-here = Courrier sur votre { -device }
 settings-keep-mail = Conserver le courrier sur votre { -device } pendant
 settings-keep-mail-every = Pour tous les comptes. Un compte peut avoir son propre réglage sur sa page, dans Comptes.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } semaine
+       *[other] { $n } semaines
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } mois

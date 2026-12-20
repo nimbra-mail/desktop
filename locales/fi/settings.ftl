@@ -485,6 +485,11 @@ settings-mail-here = Viestit tässä { -device }
 settings-keep-mail = Säilytä viestit tässä { -device }
 settings-keep-mail-every = Kaikille tileille. Tilillä voi olla oma valintansa sen sivulla kohdassa Tilit.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } viikon ajalta
+       *[other] { $n } viikon ajalta
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } kuukauden ajalta
