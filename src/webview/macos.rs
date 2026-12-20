@@ -898,20 +898,20 @@ mod clip {
             let _: () =
                 msg_send![parent, addSubview: container positioned: -1isize relativeTo: none];
             let _: () = msg_send![container, release];
-            // Kept as far from the window's top as it was placed when the app's view changes
-            // height between two placements, as the app's own drawing is: AppKit keeps a
-            // view's distance from the bottom of an unflipped parent, so in full screen,
-            // where that view's height changes by the strip the menu bar shows in, the email
-            // jumped up and down while it scrolled. NSViewMinYMargin = 8.
-            let flipped: bool = msg_send![parent, isFlipped];
-            if !flipped {
-                let _: () = msg_send![container, setAutoresizingMask: 8usize];
-            }
             // wry keeps its own reference to the web view, so it lives through the move.
             let _: () = msg_send![webview, removeFromSuperview];
             let _: () = msg_send![container, addSubview: webview];
             // Its frame is set in full each time (`place`), never resized along.
             let _: () = msg_send![webview, setAutoresizingMask: 0usize];
+            // Its content stays at the top of its frame. By itself a web view on a Mac moves
+            // its page down by what of its frame is under the window's title bar, as worked
+            // out after each move: an email scrolled up under the bar, in full screen where
+            // that bar's height comes and goes, jumped up and down a little as it scrolled.
+            let adjusts = sel!(_setAutomaticallyAdjustsContentInsets:);
+            let can: bool = msg_send![webview, respondsToSelector: adjusts];
+            if can {
+                let _: () = msg_send![webview, _setAutomaticallyAdjustsContentInsets: false];
+            }
             take_scrolls(webview);
             Some(container)
         }
@@ -942,7 +942,6 @@ mod clip {
                 y
             } else {
                 let bounds: Rect = msg_send![parent, bounds];
-                note_height(bounds.size.height);
                 bounds.size.height - y - h
             };
             let outer = Rect::new(x, y_in_parent, w, h);
@@ -964,16 +963,6 @@ mod clip {
             } else if old.size != inner.size {
                 let _: () = msg_send![webview, setFrameSize: inner.size];
             }
-        }
-    }
-
-    /// Says in the log (`NIMBRA_LOG=debug`) when the app's view, which emails are placed
-    /// from the bottom of, changes height: in full screen it does as the menu bar shows.
-    fn note_height(height: f64) {
-        thread_local!(static LAST: std::cell::Cell<f64> = const { std::cell::Cell::new(0.) });
-        let last = LAST.with(|last| last.replace(height));
-        if last != 0. && (last - height).abs() > 0.5 {
-            log::debug!("email views: the window's view is now {height} points tall (was {last})");
         }
     }
 

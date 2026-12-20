@@ -11,7 +11,7 @@
 - **The message you write follows your mail text size.** What you type in a new message, a reply or a forward now shows at the text size picked in Settings › Appearance or with the Aa button, as the emails you read do, and ⌘+, ⌘- and ⌘0 (Ctrl on Windows and Linux) change it while you write. Only how it looks to you changes: the message you send is the same at any size.
 
 ### Fixed
-- **Emails scroll smoothly in full screen on a Mac.** With Nimbra in full screen, an email jumped up and down as it scrolled, showing twice, a little apart. It now moves with the rest of the conversation.
+- **Emails scroll smoothly in full screen on a Mac.** With Nimbra in full screen, in the main window or a message's own window, an email jumped up and down as it scrolled, apart from the rest of the conversation. It now moves with it.
 - **Move to and Add a label open on hover on Linux.** In a conversation's right-click menu, resting the pointer on Move to or Add a label now opens its list beside the menu, as on a Mac, instead of only on a click that put the list in the menu's place.
 - **An expired sign-in no longer deletes your downloaded mail.** When an account's sign-in expired or was ended elsewhere, Nimbra deleted the mail it kept for it, so signing in again downloaded it all over. It now keeps it, and signing in again picks up where it left off. Only Sign out or removing the account deletes it.
 - **Picking a suggested address closes the list.** In a message written in a window of its own, the list of suggested people stayed open after you picked one, showing the address you had just added, until you clicked elsewhere. It now closes as soon as you pick.
