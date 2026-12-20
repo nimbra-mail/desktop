@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } μη αναγνωσμένη συζήτηση.
        *[other] { $count } μη αναγνωσμένες συζητήσεις.
     }
+list-idle-drafts-line = Τα μηνύματα που ξεκινήσατε περιμένουν εδώ μέχρι να τα στείλετε.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Πλοήγηση
 # Beside the Return key: it opens the conversation.

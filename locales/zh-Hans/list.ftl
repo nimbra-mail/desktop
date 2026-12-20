@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 没有未读对话。
        *[other] { $count } 个未读对话
     }
+list-idle-drafts-line = 你开始写的邮件会在这里等你发送。
 # Beside the J and K keys: they move through the list.
 list-idle-move = 移动
 # Beside the Return key: it opens the conversation.

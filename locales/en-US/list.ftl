@@ -95,6 +95,8 @@ list-idle-unread =
         [one] One unread conversation.
        *[other] { $count } unread conversations.
     }
+# In Drafts, instead of how many are unread.
+list-idle-drafts-line = Messages you started wait here until you send them.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Move
 # Beside the Return key: it opens the conversation.

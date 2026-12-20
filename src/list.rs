@@ -302,12 +302,7 @@ impl Nimbra {
     /// Beside the list, before a thread is opened: the mailbox, what is unread in it, and
     /// the keys that open one. Nothing of any thread is shown, so none is read by accident.
     pub(super) fn idle_pane(&self, t: &Theme) -> impl IntoElement {
-        let unread = self.unread_shown();
-        let line = t!(
-            "list-idle-unread",
-            n = unread,
-            count = crate::i18n::number(unread as u64)
-        );
+        let line = idle_line(self.mailbox, || self.unread_shown());
         // A key and what it does; a key set to nothing is left out.
         let hint = |ids: &[&str], what: SharedString| {
             let keys: Vec<SharedString> = ids
@@ -351,15 +346,10 @@ impl Nimbra {
                     .child(icon("inbox", 24., t.text2)),
             )
             .child(div().h(dp(22.)).flex_none())
-            .child(title_text(&self.inbox_name(), 28., t.text))
-            .child(div().h(dp(8.)).flex_none())
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&self.inbox_name(), 28., t.text),
+                empty_line(line, t.text2),
+            ))
             .child(div().h(dp(28.)).flex_none())
             .child(
                 div()
@@ -2231,14 +2221,10 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(title_text(&title, 34., t.text))
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&title, 34., t.text),
+                empty_line(line, t.text2),
+            ))
             .into_any_element()
     }
 
@@ -2906,6 +2892,23 @@ pub(super) fn place_chip(t: &Theme, icon_name: &str, name: &str) -> Div {
 /// The list's fixed heights, so the rows out of view can be left out and stood in for
 /// exactly: a thread's row (its padding, its two lines and the gap between them), a day's
 /// heading, a placeholder row while the next page loads, and the space between any two.
+/// The line under the mailbox's name while the reader waits (`idle_pane`): how many are
+/// unread, but in Scheduled and Drafts (your own mail, never unread) what waits there.
+fn idle_line(mailbox: View, unread: impl FnOnce() -> usize) -> SharedString {
+    match mailbox.base() {
+        View::Scheduled => t!("list-empty-scheduled-line"),
+        View::Drafts => t!("list-idle-drafts-line"),
+        _ => {
+            let unread = unread();
+            t!(
+                "list-idle-unread",
+                n = unread,
+                count = crate::i18n::number(unread as u64)
+            )
+        }
+    }
+}
+
 #[cfg(test)]
 const ROW_H: f32 = 12. + 22. + LINE_GAP + 18. + 12.;
 
@@ -4203,5 +4206,35 @@ mod tests {
         assert_eq!(stripe_hex(&all, 3, &palette), Some("#aa0000"));
         // No such account: no bar.
         assert_eq!(stripe_hex(&[None], 4, &palette), None);
+    }
+
+    #[test]
+    fn the_waiting_reader_says_what_fits_the_mailbox() {
+        use super::{View, idle_line};
+        let never = || -> usize { panic!("Scheduled and Drafts never count unread") };
+        // Scheduled and Drafts hold your own mail: what waits there, never "Nothing unread."
+        for view in [View::Scheduled, View::every(View::Scheduled)] {
+            assert_eq!(idle_line(view, never), t!("list-empty-scheduled-line"));
+        }
+        for view in [View::Drafts, View::every(View::Drafts)] {
+            assert_eq!(idle_line(view, never), t!("list-idle-drafts-line"));
+        }
+        // Elsewhere: how many are unread.
+        for view in [
+            View::Inbox,
+            View::Sent,
+            View::Snoozed,
+            View::every(View::Inbox),
+        ] {
+            let line = |n: usize| idle_line(view, move || n);
+            assert_eq!(
+                line(0),
+                t!("list-idle-unread", n = 0, count = crate::i18n::number(0))
+            );
+            assert_eq!(
+                line(3),
+                t!("list-idle-unread", n = 3, count = crate::i18n::number(3))
+            );
+        }
     }
 }

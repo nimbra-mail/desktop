@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } nieprzeczytanych wątków.
        *[other] { $count } nieprzeczytanego wątku.
     }
+list-idle-drafts-line = Rozpoczęte wiadomości czekają tu, aż je wyślesz.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Przeglądaj
 # Beside the Return key: it opens the conversation.

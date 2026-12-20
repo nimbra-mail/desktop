@@ -4328,6 +4328,31 @@ fn subject_line(size: f32) -> f32 {
 /// The room at either side of a big centred title on an empty pane, when it wraps.
 pub(crate) const EMPTY_SIDE: f32 = 48.;
 
+/// The room between an empty pane's big title and the line under it: little, so the two
+/// read as one block (the title's and the line's own leading add to it).
+pub(crate) const EMPTY_TITLE_GAP: f32 = 4.;
+
+/// An empty pane's big title and the one line under it, `EMPTY_TITLE_GAP` apart: an empty
+/// mailbox, the reader waiting for a conversation, the status screen.
+fn empty_heading(title: impl IntoElement, line: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(dp(EMPTY_TITLE_GAP))
+        .child(title)
+        .child(line)
+}
+
+/// The line under an empty pane's big title (`empty_heading`).
+fn empty_line(line: impl IntoElement, color: Hsla) -> Div {
+    div()
+        .text_size(dp(15.))
+        .line_height(dp(24.))
+        .text_color(color)
+        .child(line)
+}
+
 /// A big title: a page's, a sheet's or an empty pane's, in Geist semibold at `size`.
 fn title_text(text: &str, size: f32, color: Hsla) -> Div {
     div()
@@ -4652,17 +4677,15 @@ impl Nimbra {
             .text_center()
             .bg(t.surface)
             .children(icon)
-            .child(enter(1, title_text(&title, 34., t.text).into_any_element()))
-            .child(enter(
-                2,
-                div()
-                    .max_w(dp(560.))
-                    .text_center()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(message)
-                    .into_any_element(),
+            .child(empty_heading(
+                enter(1, title_text(&title, 34., t.text).into_any_element()),
+                enter(
+                    2,
+                    empty_line(message, t.text2)
+                        .max_w(dp(560.))
+                        .text_center()
+                        .into_any_element(),
+                ),
             ))
             .children(action_row.map(|row| enter(3, row)))
             .children(
