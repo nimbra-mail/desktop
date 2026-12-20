@@ -159,7 +159,7 @@ pub struct TextInput {
     blinking: bool,
     focused: bool,
     /// The window the field was last drawn in: its blink ends while that window is in the
-    /// background or hidden (`window_in_front`), and starts again once it is in front.
+    /// background (`window_in_front`), and starts again once it is in front.
     window: Option<gpui::AnyWindowHandle>,
     /// Tab and Shift-Tab move the window's focus on (its next tab stop), the field being
     /// one, instead of telling the parent (`tab_moves_focus`).
@@ -176,15 +176,15 @@ pub struct TextInput {
 const BLINK: Duration = Duration::from_millis(530);
 const BLINK_PAUSE: Duration = Duration::from_millis(500);
 
-/// Whether a window is in front and can be seen: only there does a text cursor show and
-/// blink, as in the system's own fields. That is the active window, or a pop-up of the app
-/// while the app is in front (a menu's search takes the typing even where the window it
-/// opened from kept the keyboard). A window in the background, or hidden, minimised or on
-/// another desktop, shows none, and wakes nothing to blink it.
+/// Whether a window is in front: only there does a text cursor show and blink, as in the
+/// system's own fields. That is the active window, or a pop-up of the app while the app is
+/// in front (a menu's search takes the typing even where the window it opened from kept
+/// the keyboard). A window in the background shows none, and wakes nothing to blink it.
+/// Activity, not visibility: a change of activity draws the window again, which starts the
+/// blink again, but a change of visibility alone does not.
 pub fn window_in_front(window: &Window, cx: &App) -> bool {
-    window.is_visible()
-        && (window.is_window_active()
-            || (cx.active_window().is_some() && crate::popup::is_popup(window.window_handle())))
+    window.is_window_active()
+        || (cx.active_window().is_some() && crate::popup::is_popup(window.window_handle()))
 }
 
 impl TextInput {
@@ -249,9 +249,9 @@ impl TextInput {
                     if input.blink_epoch != epoch {
                         return false;
                     }
-                    // The window went to the background or out of sight: the cursor is
-                    // not drawn there (`TextElement::paint`), so nothing is to blink. Its
-                    // activation draws the window again, which starts a blink (`render`).
+                    // The window went to the background: the cursor is not drawn there
+                    // (`TextElement::paint`), so nothing is to blink. Its activation draws
+                    // the window again, which starts a blink (`render`).
                     if !input.focused || !in_front {
                         input.blinking = false;
                         input.cursor_shown = true;

@@ -809,16 +809,16 @@ impl Nimbra {
             ));
         }
         // Inactive, nothing can happen but becoming active, which draws the window again and
-        // so starts the looks again (`watch_edge`, from `render_main`): none until then.
-        if self.peek.away() {
-            // Where the pointer gives the focus, it comes in from outside (`Peek::outside`).
-            if cfg!(target_os = "linux") {
-                self.peek.outside();
-            }
+        // so starts the looks again (`watch_edge`, from `render_main`): none until then. On
+        // Linux the pointer resting over the window is followed until it leaves, so that a
+        // desktop giving the focus as it comes back counts it from outside (`Peek::outside`,
+        // marked above) and one where it never left does not.
+        let over = cfg!(target_os = "linux") && window.is_window_hovered();
+        if self.peek.away() && !over {
             self.watching_edge = false;
             return None;
         }
-        // Still out (a menu took the focus): less often, until it has gone away.
+        // Still out (a menu took the focus), or over the window on Linux: less often.
         Some(Duration::from_millis(250))
     }
 

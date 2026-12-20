@@ -797,6 +797,11 @@ pub fn open<V: 'static + gpui::Render>(
             ..Default::default()
         },
         |window, cx| {
+            // Known as a pop-up from its first frame, drawn before `open_window_sync` returns.
+            POPUPS.with_borrow_mut(|popups| {
+                popups.retain(|open| cx.windows().contains(open));
+                popups.push(window.window_handle());
+            });
             crate::blur::no_window_shadow(window);
             platform::stay_on_its_desktop(window);
             platform::belong(window, opener);
@@ -806,12 +811,6 @@ pub fn open<V: 'static + gpui::Render>(
             build(window, cx)
         },
     );
-    if let Ok(handle) = &opened {
-        POPUPS.with_borrow_mut(|popups| {
-            popups.retain(|open| cx.windows().contains(open));
-            popups.push((*handle).into());
-        });
-    }
     if attached && let Ok(handle) = &opened {
         ANCHORED.with_borrow_mut(|anchored| {
             anchored.retain(|open| cx.windows().contains(open));
