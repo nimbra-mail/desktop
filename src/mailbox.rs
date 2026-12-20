@@ -321,6 +321,8 @@ impl Nimbra {
         self.checks.forget();
         self.opening = None;
         self.cache.clear();
+        // How other accounts were left is of the other kind too.
+        self.left_views.clear();
         self.next_pages.clear();
         self.forget_checked();
         self.more_failed.clear();
@@ -1013,15 +1015,7 @@ impl Nimbra {
         }
         let prefetched = prefetch::running();
         let (account, client) = (self.account_id.clone(), self.connection.clone());
-        let read = StoreRead {
-            account: self.account_id.clone(),
-            view,
-            view_record: self.record_for(view),
-            kept_label: self.kept_label(view),
-            messages: self.messages_in(view),
-            window: kept::window_of(&self.settings, &self.account_id),
-            client: self.connection.clone(),
-        };
+        let read = self.store_read(view, None);
         let reading = self.read_keychain(cx);
         // Started now, not when the main thread is next free (a launch keeps it busy).
         let opened = cx.background_executor().spawn(async move {
@@ -1034,6 +1028,38 @@ impl Nimbra {
                 None => read.run(Some(reading)),
             }
         });
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            this.update(cx, |this, cx| this.store_opened(generation, opened, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// What `open_store` reads for the mailbox `view` of the account shown.
+    fn store_read(&self, view: View, open: Option<OpenStore>) -> StoreRead {
+        StoreRead {
+            account: self.account_id.clone(),
+            view,
+            view_record: self.record_for(view),
+            kept_label: self.kept_label(view),
+            messages: self.messages_in(view),
+            window: kept::window_of(&self.settings, &self.account_id),
+            client: self.connection.clone(),
+            open,
+        }
+    }
+
+    /// `open_store` for an account switched to whose store is open already (it was
+    /// connected while another was shown): read as it is, in the background, without the
+    /// keychain or opening it again. What is on screen of it meanwhile (`LeftView`) stays.
+    pub(super) fn reopen_store(&mut self, open: OpenStore, cx: &mut Context<Self>) {
+        self.connect_others(cx);
+        let generation = self.account_gen;
+        let read = self.store_read(self.mailbox, Some(open));
+        let opened = cx
+            .background_executor()
+            .spawn(async move { read.run(None) });
         cx.spawn(async move |this, cx| {
             let opened = opened.await;
             this.update(cx, |this, cx| this.store_opened(generation, opened, cx))
@@ -1668,6 +1694,10 @@ impl Nimbra {
             let mut first = true;
             let mut failed = false;
             let mut unready_since = None;
+            // Waits on the server left running by a switch (each ends within its slice), by
+            // connection: switched back to one, its wait is taken up again rather than a
+            // second started beside it, as whichever of two sees a change first takes it.
+            let mut left_waiting: Vec<(Arc<mail::Client>, LeftWait)> = Vec::new();
             loop {
                 let (ready, interval, cooling) = this
                     .update(cx, |this, _| {
@@ -1722,15 +1752,50 @@ impl Nimbra {
                         break;
                     }
                     let sliced = std::time::Instant::now();
-                    let woke = match client {
+                    let (woke, switched) = match client {
                         Some(client) => {
-                            cx.background_executor()
-                                .spawn(async move { client.wait_for_change(slice) })
-                                .await
+                            let left = left_waiting
+                                .iter()
+                                .position(|(waited, _)| Arc::ptr_eq(waited, &client));
+                            let mut waiting = match left {
+                                Some(at) => left_waiting.swap_remove(at).1,
+                                None => {
+                                    let waiter = client.clone();
+                                    Box::pin(
+                                        cx.background_executor()
+                                            .spawn(async move { waiter.wait_for_change(slice) }),
+                                    )
+                                }
+                            };
+                            // Those that ended are let go: their accounts are checked by
+                            // `watch_other_accounts`.
+                            left_waiting.retain_mut(|(_, wait)| {
+                                futures::FutureExt::now_or_never(wait.as_mut()).is_none()
+                            });
+                            loop {
+                                let mut answer = None;
+                                crate::integration::pause(async {
+                                    answer = Some(waiting.as_mut().await);
+                                })
+                                .await;
+                                if let Some(woke) = answer {
+                                    break (woke, false);
+                                }
+                                // Cut short. Accounts switched: the account shown now is
+                                // watched at once, not after the rest of the one left's
+                                // slice (whose wait ends by itself; it is checked in the
+                                // background meanwhile). Otherwise (the Mac woke, the network
+                                // changed) the same wait goes on.
+                                let now = this.update(cx, |this, _| this.account_gen).ok();
+                                if now != Some(generation) {
+                                    left_waiting.push((client.clone(), waiting));
+                                    break (false, true);
+                                }
+                            }
                         }
-                        None => false,
+                        None => (false, false),
                     };
-                    if woke {
+                    if woke || switched {
                         break;
                     }
                     // Cut short when the Mac wakes, the network changes, or accounts switch.
@@ -1954,23 +2019,41 @@ impl Nimbra {
                     }
                     Self::catch_up_away(&this, cx, &id, &client).await;
                     let setup = this.update(cx, |this, _| {
-                        (
-                            this.notify_feeds.get(&id).cloned(),
-                            this.other_stores.get(&id).cloned(),
-                            this.db_of(&id),
-                            this.account_labels.get(&id).cloned(),
-                            this.tally.stamp(),
-                            this.settings
-                                .notifies_account(&id)
-                                .then(|| this.notification_pictures()),
-                            this.screens_filed(),
-                            this.notifies_filed(),
-                        )
+                        // Shown meanwhile (switched to), or signed out: not this loop's.
+                        let still_away = this
+                            .others
+                            .get(&id)
+                            .is_some_and(|now| Arc::ptr_eq(now, &client));
+                        still_away.then(|| {
+                            (
+                                this.notify_feeds.get(&id).cloned(),
+                                this.other_stores.get(&id).cloned(),
+                                this.db_of(&id),
+                                this.account_labels.get(&id).cloned(),
+                                this.tally.stamp(),
+                                this.settings
+                                    .notifies_account(&id)
+                                    .then(|| this.notification_pictures()),
+                                this.screens_filed(),
+                                this.notifies_filed(),
+                            )
+                        })
                     });
-                    let Ok((from, store, db, labels, stamp, pictures, screen_filed, notify_filed)) =
-                        setup
-                    else {
+                    let Ok(setup) = setup else {
                         break;
+                    };
+                    let Some((
+                        from,
+                        store,
+                        db,
+                        labels,
+                        stamp,
+                        pictures,
+                        screen_filed,
+                        notify_filed,
+                    )) = setup
+                    else {
+                        continue;
                     };
                     client.watch_elsewhere(notify_filed);
                     // Not shown: none of its mailboxes is open.
@@ -4752,6 +4835,9 @@ pub(super) fn first_view(place: &crate::place::Place, account: &str) -> Option<V
         .filter(|view| !view.is_every())
 }
 
+/// A wait on the server for a change (`mail::Provider::wait_for_change`), on its way.
+type LeftWait = std::pin::Pin<Box<gpui::Task<bool>>>;
+
 /// What the mail store is opened with (`Nimbra::open_store`, `prefetch`): the account, the
 /// mailbox shown first and where its rows are kept, and the account's connection.
 pub(super) struct StoreRead {
@@ -4763,6 +4849,15 @@ pub(super) struct StoreRead {
     pub(super) messages: bool,
     pub(super) window: nimbra_core::mailstore::Window,
     pub(super) client: Option<Arc<mail::Client>>,
+    /// The store and mail database already open for the account (it was connected while
+    /// another was shown, `open_other_store`): read, not opened again.
+    pub(super) open: Option<OpenStore>,
+}
+
+/// An account's store and mail database, as they are open while it is not shown.
+pub(super) struct OpenStore {
+    pub(super) store: Arc<crate::store::Store>,
+    pub(super) db: Option<Arc<nimbra_core::mailstore::MailStore>>,
 }
 
 /// The store, opened, and what the mailbox shown first has in it.
@@ -4824,17 +4919,27 @@ impl StoreRead {
             messages,
             window,
             client,
+            open,
         } = self;
-        let opened = crate::store::Store::open(&account);
-        drop(reading);
-        let store = Arc::new(opened?);
-        if outbox::recover(&store).is_err() {
-            eprintln!("nimbra: could not queue the changes left on their way");
-        }
+        // Open already: what was left on its way was queued again as it opened (doing so
+        // now would send twice what is on its way from here), and its counts were read.
+        let reused = open.is_some();
+        let (store, db) = match open {
+            Some(OpenStore { store, db }) => (store, db),
+            None => {
+                let opened = crate::store::Store::open(&account);
+                drop(reading);
+                let store = Arc::new(opened?);
+                if outbox::recover(&store).is_err() {
+                    eprintln!("nimbra: could not queue the changes left on their way");
+                }
+                // The mail kept on this Mac, where the mailbox lists from; else (no
+                // database, or a mailbox it does not keep) its record.
+                let db = Nimbra::open_db(&store, window);
+                (store, db)
+            }
+        };
         let saved: Option<Saved> = store.load("meta");
-        // The mail kept on this Mac, where the mailbox lists from; else (no
-        // database, or a mailbox it does not keep) its record.
-        let db = Nimbra::open_db(&store, window);
         let kept = match (&db, &kept_label) {
             (Some(db), Some(label)) => db
                 .page_of(view, label.as_deref(), None, listing::PAGE, messages)
@@ -4885,7 +4990,9 @@ impl StoreRead {
         let first_look = store
             .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
             .and_then(crate::mail_views::Kept::read);
-        let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
+        let tally = (!reused)
+            .then(|| store.load::<crate::tally::Kept>(crate::tally::RECORD))
+            .flatten();
         Ok(StoreOpened {
             view,
             store,

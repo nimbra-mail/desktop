@@ -142,6 +142,9 @@ use list::*;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
+#[path = "account_switch_tests.rs"]
+mod account_switch_tests;
+#[cfg(test)]
 #[path = "app_tests.rs"]
 mod app_tests;
 #[cfg(test)]
@@ -1025,6 +1028,11 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    /// How each account not shown was left (`accounts::LeftView`), by account id: switching
+    /// back to it shows that at once.
+    left_views: HashMap<String, accounts::LeftView>,
+    /// When the account shown was switched to, until its list is drawn (logged).
+    switch_began: Option<std::time::Instant>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// Unread conversations in each account's own folders and labels and not in its inbox
@@ -2162,6 +2170,8 @@ impl Nimbra {
             message_windows: Vec::new(),
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            left_views: HashMap::new(),
+            switch_began: None,
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
             tallies_kept: HashMap::new(),
@@ -4475,6 +4485,15 @@ impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
         crate::frames::begin();
+        // How long a switch of accounts took to draw the account's list (`switch_account`).
+        if self.status == Status::Ready
+            && let Some(began) = self.switch_began.take()
+        {
+            eprintln!(
+                "nimbra: account switch drawn in {:.1} ms",
+                began.elapsed().as_secs_f64() * 1000.0
+            );
+        }
         // A reader card left behind by another thread or a new message stops its request.
         self.ai_card_follow(cx);
         // Another conversation opens at its top, not where the last one was scrolled to.

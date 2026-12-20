@@ -7,6 +7,7 @@
 
 ### Changed
 - **The sun turns into the moon on Inbox zero.** When the sun sets at six in the evening with Inbox zero open, it now turns into the moon where it set: a shadow slides across it and leaves the crescent while its light cools to moonlight. At six in the morning the moon turns back into the sun the same way. Before, the swap happened suddenly, and only once something else redrew the screen. Reduce Motion skips the animation.
+- **Switching accounts is instant.** Going back to an account you've already opened shows it straight away, as you left it: the same mailbox, list, picked conversation, scroll position, labels and counts, while it catches up in the background. Nimbra now reuses the connection and mail it already keeps open for every account instead of signing in and opening its mail again, and new mail is watched for in the account you switched to right away.
 
 ### Fixed
 - **View source opens from a message's details in the main window.** The View source button in a message's details did nothing in the main window. It now opens the source there too, as it does in a message window. Thanks, [kwinchester531](https://github.com/kwinchester531).

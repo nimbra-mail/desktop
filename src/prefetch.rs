@@ -124,6 +124,7 @@ fn read() -> Option<Read> {
         messages,
         window: kept::window_of(&settings, &account.id),
         client: client.clone(),
+        open: None,
     }
     .run(None);
     Some(Read {
