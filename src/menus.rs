@@ -1524,6 +1524,7 @@ impl MenuPopup {
             .update(cx, |owner, cx| {
                 if sub {
                     owner.sub_window = None;
+                    owner.sub_inline = None;
                     owner.sub_keys = false;
                 } else {
                     owner.menu_window = None;
@@ -1562,7 +1563,7 @@ impl MenuPopup {
     fn has_sub(&self, keys: bool, cx: &App) -> bool {
         self.owner
             .upgrade()
-            .is_some_and(|o| o.read(cx).sub_window.is_some() && (!keys || o.read(cx).sub_keys))
+            .is_some_and(|o| o.read(cx).sub_menu().is_some() && (!keys || o.read(cx).sub_keys))
     }
 
     /// Still one of the owner's open menus: one put in another's place may live on until
@@ -1572,6 +1573,7 @@ impl MenuPopup {
         self.owner.upgrade().is_some_and(|owner| {
             let owner = owner.read(cx);
             owner.menu_inline.as_ref().is_some_and(|m| m.0 == me)
+                || owner.sub_inline.as_ref().is_some_and(|m| m.1 == me)
                 || owner
                     .menu_window
                     .is_some_and(|h| gpui::AnyWindowHandle::from(h) == handle)
@@ -1590,8 +1592,17 @@ impl MenuPopup {
     /// there. Never `remove_window` for one drawn in the main window: that is the app's.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.inline {
+            // The menu beside a row's menu goes alone; the row's menu takes it along.
+            let sub = self.sub;
             self.owner
-                .update(cx, |owner, cx| owner.drop_inline_menu(cx))
+                .update(cx, |owner, cx| {
+                    if sub {
+                        owner.close_sub(cx);
+                        cx.notify();
+                    } else {
+                        owner.drop_inline_menu(cx);
+                    }
+                })
                 .ok();
         } else {
             window.remove_window();
@@ -1809,7 +1820,7 @@ impl MenuPopup {
         let Some((left, top, width, height)) = self
             .owner
             .upgrade()
-            .and_then(|o| o.read(cx).sub_window.is_some().then(|| o.read(cx).sub_box))
+            .and_then(|o| o.read(cx).sub_menu().is_some().then(|| o.read(cx).sub_box))
             .filter(|_| matches!(self.menu, Menu::Row(_)) && from != to)
         else {
             return false;
@@ -2346,10 +2357,9 @@ impl Nimbra {
         let just_dismissed = self.menu_dismissed.take().is_some_and(|(closed, at)| {
             closed == menu && at.elapsed() < Duration::from_millis(400)
         });
-        // Beside a row's menu, which stays (in the main window, `NOTICES_IN_WINDOW`, there
-        // is room for one menu: in its place).
+        // Beside a row's menu, which stays.
         let beside = self.sub_at.take();
-        let sub = beside.is_some() && !NOTICES_IN_WINDOW;
+        let sub = beside.is_some();
         self.row_picker = beside.is_some();
         if sub {
             let keys = self.sub_keys;
@@ -2939,11 +2949,7 @@ impl Nimbra {
         // left where the window has no room.
         let (left, top) = match beside {
             Some((menu_left, menu_right, row_top)) => (
-                if NOTICES_IN_WINDOW {
-                    menu_left
-                        .min(from_screen(viewport.width) - width - 8.)
-                        .max(8.)
-                } else if menu_right + 2. + width <= from_screen(viewport.width) - 8. {
+                if menu_right + 2. + width <= from_screen(viewport.width) - 8. {
                     menu_right + 2.
                 } else {
                     (menu_left - 2. - width).max(8.)
@@ -2987,6 +2993,9 @@ impl Nimbra {
         // corners showed the desktop's blur behind them, and a scaled screen put it apart
         // from what opened it.
         let inline = NOTICES_IN_WINDOW;
+        // Beside a row's menu in the same window, opened by the pointer: its search leaves
+        // the keyboard where it is, with the row's menu, until it is clicked.
+        let search_focus = !(inline && sub) || self.sub_keys;
         let build = move |window: &mut Window, cx: &mut App| {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`); drawn in
@@ -3021,7 +3030,9 @@ impl Nimbra {
                     let search = cx.new(|cx| {
                         crate::input::TextInput::new(cx, &placeholder, t.faint, t.violet)
                     });
-                    window.focus(&search.focus_handle(cx), cx);
+                    if search_focus {
+                        window.focus(&search.focus_handle(cx), cx);
+                    }
                     let _typing = cx.subscribe(&search, |this: &mut MenuPopup, _, event, cx| {
                         if matches!(event, InputEvent::Changed) {
                             this.searched(cx);
@@ -3112,6 +3123,21 @@ impl Nimbra {
                 }
             })
         };
+        if inline && sub {
+            // Beside the row's menu, in the same window: the row's menu keeps the keyboard
+            // unless a click or a key opened it, and watches presses for both.
+            let view = build(window, cx);
+            self.sub_inline = Some((
+                menu,
+                view,
+                (left, top, width, height),
+                window.window_handle(),
+            ));
+            // In the window's points, as the row menu's pointer is, for `aiming`.
+            self.sub_box = (left, top, width, height);
+            cx.notify();
+            return;
+        }
         if inline {
             let before = window.focused(cx);
             let view = build(window, cx);
@@ -3168,7 +3194,17 @@ impl Nimbra {
         if let Some((_, handle)) = self.sub_window.take() {
             remove_popup(handle, cx);
         }
+        if self.sub_inline.take().is_some() {
+            cx.notify();
+        }
         self.sub_keys = false;
+    }
+
+    /// The menu open beside a row's menu, in a window of its own or drawn beside it.
+    pub(super) fn sub_menu(&self) -> Option<Menu> {
+        self.sub_window
+            .map(|(menu, _)| menu)
+            .or(self.sub_inline.as_ref().map(|(menu, ..)| *menu))
     }
 
     /// A menu open, in a window of its own or drawn in the main one.
@@ -3188,6 +3224,7 @@ impl Nimbra {
 
     /// The menu drawn in the main window goes, and the keyboard back to where it was.
     pub(super) fn drop_inline_menu(&mut self, cx: &mut Context<Self>) {
+        self.sub_inline = None;
         if self.menu_inline.take().is_some() {
             if let Some(back) = self.menu_focus_back.take() {
                 self.pending_focus = Some(back);
@@ -3232,7 +3269,11 @@ impl Nimbra {
                             cx.notify();
                         }
                     }
-                    if armed && pressed_outside(window, (x, y, w, h)) {
+                    let in_sub = this
+                        .sub_inline
+                        .as_ref()
+                        .is_some_and(|(.., bounds, _)| !pressed_outside(window, *bounds));
+                    if armed && pressed_outside(window, (x, y, w, h)) && !in_sub {
                         let menu = view.read(cx).menu;
                         this.menu_dismissed = Some((menu, std::time::Instant::now()));
                         this.drop_inline_menu(cx);
@@ -3250,15 +3291,24 @@ impl Nimbra {
 
     /// Where the menu drawn in `window` is (`menu_inline`), design points: the window that
     /// opened it, the main one or a message window.
-    pub(super) fn inline_menu_in(&self, window: gpui::AnyWindowHandle) -> Option<Bounds4> {
+    pub(super) fn inline_menu_in(&self, window: gpui::AnyWindowHandle) -> Vec<Bounds4> {
         self.menu_inline
             .as_ref()
             .filter(|(_, _, opened_in)| *opened_in == window)
             .map(|(_, bounds, _)| *bounds)
+            .into_iter()
+            .chain(
+                self.sub_inline
+                    .as_ref()
+                    .filter(|(.., opened_in)| *opened_in == window)
+                    .map(|(_, _, bounds, _)| *bounds),
+            )
+            .collect()
     }
 
-    /// The menu drawn in `window` (`menu_inline`), over everything else: only in the window
-    /// that opened it, so one opened in a message window is not drawn over the main one.
+    /// The menu drawn in `window` (`menu_inline`), and the one beside it (`sub_inline`),
+    /// over everything else: only in the window that opened it, so one opened in a message
+    /// window is not drawn over the main one.
     pub(super) fn inline_menu_view(
         &self,
         window: gpui::AnyWindowHandle,
@@ -3269,7 +3319,12 @@ impl Nimbra {
             return None;
         }
         let menu = view.read(cx).menu;
-        Some(
+        let sub = self
+            .sub_inline
+            .clone()
+            .filter(|(.., opened_in)| *opened_in == window);
+        let sub_bounds = sub.as_ref().map(|(_, _, bounds, _)| *bounds);
+        let card = |(x, y, w, h): Bounds4| {
             div()
                 .absolute()
                 .left(dp(x))
@@ -3277,11 +3332,30 @@ impl Nimbra {
                 .w(dp(w))
                 .h(dp(h))
                 .occlude()
-                .on_mouse_down_out(cx.listener(move |this, _, _, cx| {
-                    this.menu_dismissed = Some((menu, std::time::Instant::now()));
-                    this.drop_inline_menu(cx);
-                }))
-                .child(view)
+        };
+        Some(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(
+                    card((x, y, w, h))
+                        .on_mouse_down_out(cx.listener(
+                            move |this, event: &gpui::MouseDownEvent, _, cx| {
+                                // A press in the menu beside it is that menu's.
+                                let at =
+                                    (from_screen(event.position.x), from_screen(event.position.y));
+                                if sub_bounds.is_some_and(|b| inside(at, b)) {
+                                    return;
+                                }
+                                this.menu_dismissed = Some((menu, std::time::Instant::now()));
+                                this.drop_inline_menu(cx);
+                            },
+                        ))
+                        .child(view),
+                )
+                .children(sub.map(|(_, view, bounds, _)| card(bounds).child(view)))
                 .into_any_element(),
         )
     }
@@ -3528,8 +3602,9 @@ impl Nimbra {
     fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
         // Chosen beside a row's menu, which goes too; chosen in that menu, the one beside
         // it goes.
-        if self.sub_window.is_some_and(|(sub, _)| sub == menu) {
+        if self.sub_menu() == Some(menu) {
             self.sub_window = None;
+            self.sub_inline = None;
             self.close_menu_window(cx);
         } else {
             self.menu_window = None;
@@ -3889,12 +3964,8 @@ impl Nimbra {
             Some(RowAction::Label) => Menu::Labels,
             _ => return self.close_sub(cx),
         };
-        if self.sub_window.is_some_and(|(open, _)| open == menu) {
+        if self.sub_menu() == Some(menu) {
             self.sub_keys |= keys;
-            return;
-        }
-        // In place of the menu, in the main window: only when asked.
-        if NOTICES_IN_WINDOW && !keys {
             return;
         }
         let Some(meant) = self.menu_for.clone() else {
@@ -4326,7 +4397,8 @@ impl Nimbra {
             .chain(
                 crate::MAIN_WINDOW
                     .with(|main| main.get())
-                    .and_then(|main| self.inline_menu_in(main)),
+                    .into_iter()
+                    .flat_map(|main| self.inline_menu_in(main)),
             )
             .collect()
     }
@@ -4631,6 +4703,11 @@ impl Nimbra {
             }
         })
     }
+}
+
+/// Whether `at` is in `bounds` (design points).
+fn inside((x, y): (f32, f32), (left, top, width, height): Bounds4) -> bool {
+    (left..=left + width).contains(&x) && (top..=top + height).contains(&y)
 }
 
 /// A mouse button is down away from `menu` (design points in `window`), anywhere on the

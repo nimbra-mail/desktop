@@ -1595,6 +1595,14 @@ pub struct Nimbra {
         menus::Bounds4,
         gpui::AnyWindowHandle,
     )>,
+    /// The menu beside a row's menu drawn in the same window as it (`row_sub`): Move to
+    /// or Label, as `sub_window` is where menus are windows of their own.
+    sub_inline: Option<(
+        menus::Menu,
+        gpui::Entity<MenuPopup>,
+        menus::Bounds4,
+        gpui::AnyWindowHandle,
+    )>,
     /// Where the keyboard goes back to when that menu goes (its search took it).
     menu_focus_back: Option<FocusHandle>,
     /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
@@ -2411,6 +2419,7 @@ impl Nimbra {
             link_peek: None,
             menu_window: None,
             menu_inline: None,
+            sub_inline: None,
             menu_focus_back: None,
             text_size_window: None,
             text_size_for: None,
