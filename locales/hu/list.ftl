@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } olvasatlan beszélgetés.
        *[other] { $count } olvasatlan beszélgetés.
     }
+list-idle-drafts-line = Az elkezdett üzenetek itt várnak, amíg el nem küldi őket.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Lépkedés
 # Beside the Return key: it opens the conversation.

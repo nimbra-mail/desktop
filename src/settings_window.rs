@@ -29,6 +29,11 @@ mod settings_smime;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
+// Settings › Spaces: the Spaces, and the accounts in each (`super::spaces`).
+#[path = "settings_spaces.rs"]
+mod settings_spaces;
+#[path = "settings_spaces_intro.rs"]
+mod settings_spaces_intro;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;
@@ -89,6 +94,8 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-assistants", Tab::Assistants),
     ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
+    ("settings-spaces", Tab::Spaces),
+    ("settings-space", Tab::Spaces),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
     ("settings-shortcuts-replace", Tab::Shortcuts),
@@ -145,14 +152,34 @@ pub(super) enum Tab {
     Shortcuts,
     // After Shortcuts, so ⌘1 to ⌘9 keep going to the sections they did.
     Ai,
+    Spaces,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 12] = [
+    const ALL: [Tab; 13] = [
         Tab::General,
         Tab::Accounts,
+        Tab::Appearance,
+        Tab::Reading,
+        Tab::Composing,
+        Tab::Notifications,
+        Tab::Privacy,
+        Tab::Assistants,
+        Tab::Shortcuts,
+        Tab::Ai,
+        Tab::Spaces,
+        Tab::About,
+        Tab::Diagnostics,
+    ];
+
+    /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
+    /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
+    const DRAWN: [Tab; 13] = [
+        Tab::General,
+        Tab::Accounts,
+        Tab::Spaces,
         Tab::Appearance,
         Tab::Reading,
         Tab::Composing,
@@ -176,6 +203,7 @@ impl Tab {
             Tab::Privacy => t!("settings-tab-privacy"),
             Tab::Assistants => t!("settings-tab-assistants"),
             Tab::Ai => t!("settings-tab-ai"),
+            Tab::Spaces => t!("settings-tab-spaces"),
             Tab::Shortcuts => t!("settings-tab-shortcuts"),
             Tab::About => t!("settings-tab-about"),
             Tab::Diagnostics => t!("settings-tab-diagnostics"),
@@ -193,6 +221,7 @@ impl Tab {
             Tab::Privacy => "lock",
             Tab::Assistants => "link",
             Tab::Ai => "wand-sparkles",
+            Tab::Spaces => "layers",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -238,6 +267,13 @@ pub(super) struct SettingsWindow {
     own_name_for: Option<String>,
     /// Accounts › an account's page (its pencil): the account, by id.
     editing_account: Option<String>,
+    /// Spaces › a card's ×: the Space asking to be deleted, in a dialog.
+    confirm_space_delete: Option<String>,
+    /// An account dragged over a Space's card in Settings › Spaces: that Space's id and the
+    /// account's, where a slot opens for it (`settings_spaces.rs`).
+    space_drop: Option<(String, String)>,
+    /// The chips for the next list opened (`open_list`): the account page's Spaces.
+    list_chips: Vec<crate::settings::Space>,
     /// The account page's Name field (`AccountRef::nickname`), and whose it holds.
     nickname: Entity<TextInput>,
     nickname_for: Option<String>,
@@ -590,6 +626,9 @@ impl SettingsWindow {
             own_name,
             own_name_for: None,
             editing_account,
+            confirm_space_delete: None,
+            space_drop: None,
+            list_chips: Vec::new(),
             nickname,
             nickname_for: None,
             sig_source: None,
@@ -1437,6 +1476,7 @@ impl Render for SettingsWindow {
             Tab::Privacy => self.privacy(&t, cx),
             Tab::Assistants => self.assistants(&t, cx),
             Tab::Ai => self.ai(&t, cx),
+            Tab::Spaces => self.spaces(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
@@ -1459,6 +1499,8 @@ impl Render for SettingsWindow {
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
+            .or_else(|| self.space_delete_dialog(&t, cx))
+            .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
@@ -1551,7 +1593,7 @@ impl Render for SettingsWindow {
                             .pt(dp(3.))
                             .pb(dp(12.))
                             .gap(dp(2.))
-                            .children(Tab::ALL.iter().enumerate().map(|(i, item)| {
+                            .children(Tab::DRAWN.iter().enumerate().map(|(i, item)| {
                                 let t = t.in_sidebar();
                                 let item = *item;
                                 let on = item == tab;
@@ -2677,6 +2719,7 @@ impl SettingsWindow {
     fn dialog_open(&self) -> bool {
         self.confirm_remove.is_some()
             || self.confirm_delete.is_some()
+            || self.confirm_space_delete.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
     }
@@ -2721,9 +2764,9 @@ impl SettingsWindow {
 
     /// The next section (`by` 1) or the one before (-1), stopping at the ends.
     fn step_page(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let at = Tab::ALL.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
-        let to = (at + by).clamp(0, Tab::ALL.len() as isize - 1) as usize;
-        self.go_to_page(Tab::ALL[to], window, cx);
+        let at = Tab::DRAWN.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
+        let to = (at + by).clamp(0, Tab::DRAWN.len() as isize - 1) as usize;
+        self.go_to_page(Tab::DRAWN[to], window, cx);
     }
 
     /// Back from a page under a section (its back link, or Escape): from Blocked senders
@@ -5393,21 +5436,20 @@ impl SettingsWindow {
         // A password IMAP account: Check for JMAP, and Switch to JMAP once found.
         let mut sign_in = vec![sign_in_row];
         sign_in.extend(self.jmap_row(t, &account, cx));
-        let mut out = vec![
-            group(
+        let mut first = vec![
+            name_row,
+            color_row,
+            row(
                 t,
-                None,
-                vec![
-                    name_row,
-                    color_row,
-                    row(
-                        t,
-                        &t!("settings-mute-new-mail"),
-                        "",
-                        self.mute_switch(t, account.id.clone(), 0, cx),
-                    ),
-                ],
+                &t!("settings-mute-new-mail"),
+                "",
+                self.mute_switch(t, account.id.clone(), 0, cx),
             ),
+        ];
+        // With Spaces, the one it is in.
+        first.extend(self.account_space_row(t, &account.id, cx));
+        let mut out = vec![
+            group(t, None, first),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
         if account.kind() == AccountKind::Microsoft {
@@ -7362,6 +7404,7 @@ impl SettingsWindow {
             return;
         }
         let dark = self.owner.read(cx).dark;
+        let chips = std::mem::take(&mut self.list_chips);
         let (left, bottom, width) = anchor;
         let (width, height) = if options.is_empty() {
             (
@@ -7414,6 +7457,7 @@ impl SettingsWindow {
                     pick,
                     accounts,
                     options,
+                    chips,
                     dark,
                     focus: cx.focus_handle(),
                     focused: false,
@@ -9685,6 +9729,8 @@ pub(super) struct AccountPicker {
     accounts: Vec<super::menus::AccountChoice>,
     /// A choice's options (label, picked), when it lists those.
     options: Vec<(String, bool)>,
+    /// Each option's Space, drawn as its chip before its label (the account page's Space).
+    chips: Vec<crate::settings::Space>,
     dark: bool,
     /// The list's keyboard focus (taken as it opens), and the item ↑ and ↓ moved to.
     focus: FocusHandle,
@@ -9777,6 +9823,11 @@ impl Render for AccountPicker {
                         .hover(move |s| s.bg(hover))
                         .when(marked == Some(i), |d| d.bg(hover))
                         .press(&t)
+                        .children(
+                            self.chips
+                                .get(i)
+                                .map(|space| super::spaces::space_chip(&t, space, 20., 14., 6.)),
+                        )
                         .child(
                             div()
                                 .flex_1()
@@ -9918,6 +9969,7 @@ mod provider_tests {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: "a".into(),

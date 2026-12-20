@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } непрочитанных цепочек.
        *[other] { $count } непрочитанной цепочки.
     }
+list-idle-drafts-line = Начатые письма ждут здесь, пока вы их не отправите.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Навигация
 # Beside the Return key: it opens the conversation.

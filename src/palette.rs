@@ -30,6 +30,12 @@ pub(super) enum PaletteRun {
     CopySource,
     /// Opens a mailbox, a label or an account, as its sidebar row does.
     Go(SidebarRow),
+    /// Shows a Space, by id, as its button in the switcher does.
+    GoSpace(String),
+    /// New Space (`space_sheet.rs`).
+    NewSpace,
+    /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
+    DeliverSample,
     Move(MoveTarget),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
@@ -378,8 +384,48 @@ impl Nimbra {
                 ),
             );
         }
+        // New Space, among the app's commands.
+        let mut app = app;
+        if !self.is_demo() {
+            app.push((
+                false,
+                row(
+                    "plus",
+                    t!("spaces-new").to_string(),
+                    SharedString::default(),
+                    PaletteRun::NewSpace,
+                ),
+            ));
+        }
+        // The sample with Spaces: its next new mail without waiting for it.
+        if self.sample_with_spaces() {
+            app.push((
+                false,
+                row(
+                    "inbox",
+                    t!("palette-deliver-sample").to_string(),
+                    SharedString::default(),
+                    PaletteRun::DeliverSample,
+                ),
+            ));
+        }
         let strip = |rows: Vec<(bool, PaletteRow)>| rows.into_iter().map(|(_, r)| r).collect();
         let mut go = Vec::new();
+        // The other Spaces, with their keys, first among where to go.
+        if self.spaces_shown() {
+            let shown = self.settings.active_space_id();
+            for (i, space) in self.settings.spaces.iter().enumerate() {
+                if space.id == shown {
+                    continue;
+                }
+                go.push(row(
+                    "layers",
+                    t!("palette-go-to-space", name = space.name.as_str()).to_string(),
+                    super::spaces::space_key_label(i),
+                    PaletteRun::GoSpace(space.id.clone()),
+                ));
+            }
+        }
         for sidebar_row in self.sidebar_now().rows() {
             let (icon, label, hint) = match &sidebar_row {
                 SidebarRow::AllInboxes => (
@@ -412,7 +458,7 @@ impl Nimbra {
                     };
                     (icon, title, hint)
                 }
-                SidebarRow::Search | SidebarRow::Settings => continue,
+                SidebarRow::Search | SidebarRow::Spaces | SidebarRow::Settings => continue,
             };
             let mut go_row = row(
                 icon,
@@ -605,6 +651,11 @@ impl Nimbra {
             PaletteRun::ViewSource => self.view_message_source(0, None, cx),
             PaletteRun::CopySource => self.copy_message_source(0, cx),
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
+            PaletteRun::GoSpace(id) => self.switch_space(&id, cx),
+            PaletteRun::NewSpace => self.open_space_sheet(None, cx),
+            PaletteRun::DeliverSample => {
+                self.deliver_sample_mail(cx);
+            }
             PaletteRun::Move(target) => {
                 if let (MoveTarget::Label(id), Some(account)) = (&target, self.targets_account()) {
                     self.recent_moves
@@ -708,7 +759,7 @@ impl Nimbra {
         let moving = self.palette_mode == PaletteMode::Move;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
             Some(PaletteRun::Move(_)) => t!("palette-enter-move"),
-            Some(PaletteRun::Go(_)) => t!("palette-enter-open"),
+            Some(PaletteRun::Go(_) | PaletteRun::GoSpace(_)) => t!("palette-enter-open"),
             Some(PaletteRun::Search(_)) => t!("palette-enter-search"),
             _ => t!("palette-enter-run"),
         };

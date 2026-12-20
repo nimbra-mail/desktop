@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } nepřečtené konverzace.
        *[other] { $count } nepřečtených konverzací.
     }
+list-idle-drafts-line = Rozepsané zprávy tu čekají, dokud je neodešleš.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Procházet
 # Beside the Return key: it opens the conversation.

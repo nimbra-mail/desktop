@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } okunmamış görüşme.
        *[other] { $count } okunmamış görüşme.
     }
+list-idle-drafts-line = Başladığınız iletiler siz gönderene kadar burada bekler.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Gezin
 # Beside the Return key: it opens the conversation.

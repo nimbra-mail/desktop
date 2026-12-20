@@ -329,6 +329,10 @@ impl Nimbra {
     /// (`connect_others`) with its store open is handed over as it is, and comes back as it
     /// was left (`LeftView`), at once; another connects first.
     pub(super) fn switch_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.sample_with_spaces() {
+            self.switch_sample_account(id, cx);
+            return;
+        }
         self.leave_sidebar(cx);
         let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
@@ -1113,6 +1117,8 @@ impl Nimbra {
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     shared_mailboxes: Vec::new(),
+                    // Added in the Space shown.
+                    space: self.shown_space(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -1804,10 +1810,10 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
-        // The one open: listed again, or, with one account left on, its inbox.
+        self.forget_every();
+        // The one open: listed again, or, with one account left on (in the Space), its inbox.
         if self.mailbox.is_every() {
-            if self.settings.on_accounts().count() < 2 {
+            if self.settings.space_accounts().count() < 2 {
                 self.select_mailbox(View::Inbox, cx);
             } else {
                 self.refresh(cx);
@@ -1821,9 +1827,11 @@ impl Nimbra {
     /// the main window. Its sign-in, kept mail and settings stay for when it is on again.
     /// The last account on stays on.
     pub(super) fn turn_account_off(&mut self, account: String, cx: &mut Context<Self>) {
+        // Shown next: another of its Space's, else any.
         let Some(next) = self
             .settings
-            .on_accounts()
+            .space_accounts()
+            .chain(self.settings.on_accounts())
             .find(|a| a.id != account)
             .map(|a| a.id.clone())
         else {
@@ -1848,6 +1856,7 @@ impl Nimbra {
             if account == self.account_id {
                 return;
             }
+            self.follow_shown_space(cx);
         }
         if !nimbra_core::accounts::turn_off(&mut self.settings, &account) {
             return;
@@ -1855,10 +1864,10 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
-        // The one open: listed again, or, with one account left on, its inbox.
+        self.forget_every();
+        // The one open: listed again, or, with one account left on (in the Space), its inbox.
         if self.mailbox.is_every() {
-            if self.settings.on_accounts().count() < 2 {
+            if self.settings.space_accounts().count() < 2 {
                 self.select_mailbox(View::Inbox, cx);
             } else {
                 self.refresh(cx);
@@ -1877,7 +1886,7 @@ impl Nimbra {
         self.save_settings(cx);
         self.connect_others(cx);
         // Every account's mailboxes kept so far lack its mail.
-        self.cache.retain(|view, _| !view.is_every());
+        self.forget_every();
         if self.mailbox.is_every() {
             self.refresh(cx);
         }
@@ -1885,6 +1894,7 @@ impl Nimbra {
     }
 
     pub(super) fn detach_account(&mut self, account: &str) {
+        self.forget_space_rows(account);
         self.forget_db(account);
         self.left_views.remove(account);
         self.others.remove(account);
@@ -1924,6 +1934,7 @@ impl Nimbra {
             nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
+        self.forget_space_rows(&account);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
         self.settings.off_accounts.remove(&account);
@@ -1950,9 +1961,16 @@ impl Nimbra {
         self.tally.forget(&account);
         self.inboxes_saved_empty.remove(&account);
         // Another account is signed in: show that one.
-        let next = self.settings.on_accounts().next().map(|a| a.id.clone());
+        // Another of its Space's first, else any (the Space follows it).
+        let next = self
+            .settings
+            .space_accounts()
+            .chain(self.settings.on_accounts())
+            .next()
+            .map(|a| a.id.clone());
         if let Some(next) = next {
             self.switch_account(next, cx);
+            self.follow_shown_space(cx);
             // Said until the user moves on: the other account's list arriving keeps it.
             self.tell(t!("accounts-signed-out-other"));
             return;

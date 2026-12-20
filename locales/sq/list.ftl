@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } bisedë e palexuar.
        *[other] { $count } biseda të palexuara.
     }
+list-idle-drafts-line = Mesazhet që keni nisur presin këtu deri sa t’i dërgoni.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Lëviz
 # Beside the Return key: it opens the conversation.

@@ -1230,11 +1230,12 @@ impl Nimbra {
         let labels = self.label_ids();
         let anywhere = query.has_place();
         let scope = self.scope();
+        // Every account is the Space shown's: never another Space's kept mail.
         let asked: Vec<(String, Arc<MailStore>)> = self
             .dbs
             .iter()
             .filter(|(id, _)| match &scope {
-                Scope::All => true,
+                Scope::All => self.settings.space_accounts().any(|a| a.id == **id),
                 Scope::Account(account) => *id == account,
             })
             .map(|(id, db)| (id.clone(), db.clone()))

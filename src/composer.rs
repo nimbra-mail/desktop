@@ -4094,8 +4094,10 @@ impl Nimbra {
     /// The composer's From can change: with more than one account, or an account with
     /// other addresses (aliases). A reply too: it goes from its thread's account unless
     /// changed (see `Composer::reply_home`).
-    fn can_change_from(&self) -> bool {
-        let on: Vec<crate::settings::AccountRef> = self.settings.on_accounts().cloned().collect();
+    pub(super) fn can_change_from(&self) -> bool {
+        // From offers the Space shown's accounts.
+        let on: Vec<crate::settings::AccountRef> =
+            self.settings.space_accounts().cloned().collect();
         !self.is_demo() && self.compose.is_some() && several_addresses(&on)
     }
 
@@ -4365,13 +4367,14 @@ impl Nimbra {
     }
 
     /// Who a new message is from: the account on screen, or in a view of every account
-    /// (All inboxes and the like) the default account.
-    fn new_message_account(&self) -> Option<String> {
-        if self.is_demo() || self.settings.on_accounts().count() < 2 {
+    /// (All inboxes and the like) the default account, or with Spaces the Space's own
+    /// (`Settings::space_default_account`).
+    pub(super) fn new_message_account(&self) -> Option<String> {
+        if self.is_demo() || self.settings.space_accounts().count() < 2 {
             return None;
         }
         let id = if matches!(self.mailbox, View::Every(_)) {
-            self.settings.default_account()?.to_string()
+            self.settings.space_default_account()?.id.clone()
         } else {
             self.account_id.clone()
         };
@@ -6739,6 +6742,7 @@ mod tests {
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: email.into(),

@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } ungelesene Konversation.
        *[other] { $count } ungelesene Konversationen.
     }
+list-idle-drafts-line = Nachrichten, die du angefangen hast, warten hier, bis du sie sendest.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Navigieren
 # Beside the Return key: it opens the conversation.

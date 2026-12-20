@@ -782,6 +782,8 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
 /// The label that keeps the sample draft in Drafts and out of the other sample mailboxes.
 const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 
+pub mod sample_accounts;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -799,6 +801,7 @@ mod tests {
             oauth: None,
             aliases: Vec::new(),
             jmap: None,
+            space: None,
             own: Default::default(),
         };
         assert_eq!(account_initials(&account), "S");

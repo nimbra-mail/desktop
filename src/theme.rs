@@ -225,6 +225,73 @@ fn mix(a: u32, b: u32, t: f32) -> u32 {
     at(16) | at(8) | at(0)
 }
 
+/// How much of a Space's colour its sidebar takes.
+const SPACE_TINT: f32 = 0.08;
+
+/// `a` with `t` of `b` mixed in (in RGB, as `mix`), `a`'s opacity kept.
+pub fn mixed(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (a_rgb, b_rgb) = (gpui::Rgba::from(a), gpui::Rgba::from(b));
+    let at = |x: f32, y: f32| x + (y - x) * t;
+    Hsla::from(gpui::Rgba {
+        r: at(a_rgb.r, b_rgb.r),
+        g: at(a_rgb.g, b_rgb.g),
+        b: at(a_rgb.b, b_rgb.b),
+        a: a_rgb.a,
+    })
+}
+
+/// `top` laid over `base` by its opacity, opaque: what is seen where a wash covers a
+/// background (`base` taken as opaque).
+pub fn over(top: Hsla, base: Hsla) -> Hsla {
+    mixed(Hsla { a: 1., ..base }, Hsla { a: 1., ..top }, top.a)
+}
+
+/// A colour's relative luminance, as WCAG defines it (its opacity left out).
+pub fn luminance(color: Hsla) -> f32 {
+    let rgb = gpui::Rgba::from(color);
+    let linear = |c: f32| {
+        if c <= 0.039_28 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+}
+
+/// The contrast ratio of two colours, 1 to 21, as WCAG defines it.
+pub fn contrast(a: Hsla, b: Hsla) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The contrast WCAG asks of icons and other marks that are not text.
+pub const NON_TEXT_CONTRAST: f32 = 3.0;
+
+/// `ink` as it reads on `behind`: as it is when it has `NON_TEXT_CONTRAST`, else darkened
+/// (light theme) or lightened (dark) along its own hue just enough to, or as far as it goes.
+pub fn readable_on(ink: Hsla, behind: Hsla, dark: bool) -> Hsla {
+    if contrast(ink, behind) >= NON_TEXT_CONTRAST {
+        return ink;
+    }
+    let with = |l: f32| Hsla { l, ..ink };
+    let end = if dark { 1. } else { 0. };
+    if contrast(with(end), behind) < NON_TEXT_CONTRAST {
+        return with(end);
+    }
+    // The least change that reads: between `ink`'s lightness (too faint) and `end`.
+    let (mut faint, mut reads) = (ink.l, end);
+    for _ in 0..24 {
+        let mid = (faint + reads) / 2.;
+        if contrast(with(mid), behind) >= NON_TEXT_CONTRAST {
+            reads = mid;
+        } else {
+            faint = mid;
+        }
+    }
+    with(reads)
+}
+
 fn hex(color: &str) -> Option<u32> {
     let hex = color.strip_prefix('#').filter(|hex| hex.len() == 6)?;
     u32::from_str_radix(hex, 16).ok()
@@ -427,6 +494,15 @@ impl Theme {
                 ..self
             },
             None => self,
+        }
+    }
+
+    /// The sidebar's background in a Space's colour (`#rrggbb`): mixed into it at 8%, its
+    /// opacity kept. The plain one with no colour, or with Mono.
+    pub fn space_sidebar(&self, color: Option<&str>) -> Hsla {
+        match color.and_then(hex_color) {
+            Some(color) if !self.mono => mixed(self.sidebar, color, SPACE_TINT),
+            _ => self.sidebar,
         }
     }
 

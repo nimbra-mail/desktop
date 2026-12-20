@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 읽지 않은 대화가 없습니다.
        *[other] 읽지 않은 대화 { $count }개
     }
+list-idle-drafts-line = 작성 중인 메시지는 보낼 때까지 여기에서 대기합니다.
 # Beside the J and K keys: they move through the list.
 list-idle-move = 이동
 # Beside the Return key: it opens the conversation.

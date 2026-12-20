@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 未読はありません。
        *[other] 未読の会話 { $count }件
     }
+list-idle-drafts-line = 書きかけのメッセージは、送信するまでここで待機します。
 # Beside the J and K keys: they move through the list.
 list-idle-move = 移動
 # Beside the Return key: it opens the conversation.

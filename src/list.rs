@@ -153,7 +153,7 @@ impl Nimbra {
             left: self.done.iter().filter(|done| !**done).count(),
             saved_empty: self.inbox_saved_empty,
             saved_empty_elsewhere: self.inboxes_saved_empty.values().filter(|e| **e).count(),
-            accounts: self.settings.on_accounts().count(),
+            accounts: self.settings.space_accounts().count(),
             stores: usize::from(self.store.is_some()) + self.other_stores.len(),
         }
     }
@@ -302,12 +302,7 @@ impl Nimbra {
     /// Beside the list, before a thread is opened: the mailbox, what is unread in it, and
     /// the keys that open one. Nothing of any thread is shown, so none is read by accident.
     pub(super) fn idle_pane(&self, t: &Theme) -> impl IntoElement {
-        let unread = self.unread_shown();
-        let line = t!(
-            "list-idle-unread",
-            n = unread,
-            count = crate::i18n::number(unread as u64)
-        );
+        let line = idle_line(self.mailbox, || self.unread_shown());
         // A key and what it does; a key set to nothing is left out.
         let hint = |ids: &[&str], what: SharedString| {
             let keys: Vec<SharedString> = ids
@@ -351,15 +346,10 @@ impl Nimbra {
                     .child(icon("inbox", 24., t.text2)),
             )
             .child(div().h(dp(22.)).flex_none())
-            .child(title_text(&self.inbox_name(), 28., t.text))
-            .child(div().h(dp(8.)).flex_none())
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&self.inbox_name(), 28., t.text),
+                empty_line(line, t.text2),
+            ))
             .child(div().h(dp(28.)).flex_none())
             .child(
                 div()
@@ -832,7 +822,7 @@ impl Nimbra {
             return el;
         }
         // Settings sits below the scrolled rows, always in view.
-        let scrolled = row != SidebarRow::Settings;
+        let scrolled = !matches!(row, SidebarRow::Settings | SidebarRow::Spaces);
         let el = if open { el } else { el.bg(t.hover) };
         let el = el.relative().child(
             div()
@@ -944,7 +934,7 @@ impl Nimbra {
     fn account_stripe(&self, mail: &Mail) -> Option<Hsla> {
         if !self.look.account_colors
             || !self.mailbox.is_every()
-            || self.settings.on_accounts().count() < 2
+            || self.settings.space_accounts().count() < 2
         {
             return None;
         }
@@ -2232,14 +2222,10 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(title_text(&title, 34., t.text))
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&title, 34., t.text),
+                empty_line(line, t.text2),
+            ))
             .into_any_element()
     }
 
@@ -2722,7 +2708,8 @@ pub(super) fn next_day_start<Tz: chrono::TimeZone>(
 /// Whether an empty `view` is Inbox Zero rather than "Nothing in …": an account's Inbox or
 /// one of its Split Inbox tabs, or All inboxes. Never while mail is filtered away (Unread:
 /// not everything listed was `cleared`), while a page of it is still unchecked
-/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole.
+/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole. The
+/// sample's rows are all there is, in its Inbox and in its All inboxes (`NIMBRA_SPACES`).
 pub(super) fn shows_zero(
     view: View,
     demo: bool,
@@ -2731,7 +2718,7 @@ pub(super) fn shows_zero(
     all_inboxes_whole: bool,
 ) -> bool {
     match view {
-        View::ALL_INBOXES => all_inboxes_whole && cleared,
+        View::ALL_INBOXES => demo || (all_inboxes_whole && cleared),
         view if view.is_every() || !inbox_like(view) => false,
         _ if demo => true,
         _ => cleared && !unchecked_page,
@@ -2901,6 +2888,23 @@ pub(super) fn place_chip(t: &Theme, icon_name: &str, name: &str) -> Div {
         .border_color(t.border)
         .child(icon(icon_name, 11., t.text3))
         .child(meta(name.to_string(), t.text2))
+}
+
+/// The line under the mailbox's name while the reader waits (`idle_pane`): how many are
+/// unread, but in Scheduled and Drafts (your own mail, never unread) what waits there.
+fn idle_line(mailbox: View, unread: impl FnOnce() -> usize) -> SharedString {
+    match mailbox.base() {
+        View::Scheduled => t!("list-empty-scheduled-line"),
+        View::Drafts => t!("list-idle-drafts-line"),
+        _ => {
+            let unread = unread();
+            t!(
+                "list-idle-unread",
+                n = unread,
+                count = crate::i18n::number(unread as u64)
+            )
+        }
+    }
 }
 
 /// The list's fixed heights, so the rows out of view can be left out and stood in for
@@ -4162,6 +4166,15 @@ mod tests {
         assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
         assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
         assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
+        // The sample's rows are all of it: zero, never "Not all here yet", as its Inbox.
+        assert!(shows_zero(View::ALL_INBOXES, true, false, false, false));
+        assert!(!shows_zero(
+            View::every(View::Sent),
+            true,
+            true,
+            false,
+            true
+        ));
     }
 
     #[test]
@@ -4194,5 +4207,35 @@ mod tests {
         assert_eq!(stripe_hex(&all, 3, &palette), Some("#aa0000"));
         // No such account: no bar.
         assert_eq!(stripe_hex(&[None], 4, &palette), None);
+    }
+
+    #[test]
+    fn the_waiting_reader_says_what_fits_the_mailbox() {
+        use super::{View, idle_line};
+        let never = || -> usize { panic!("Scheduled and Drafts never count unread") };
+        // Scheduled and Drafts hold your own mail: what waits there, never "Nothing unread."
+        for view in [View::Scheduled, View::every(View::Scheduled)] {
+            assert_eq!(idle_line(view, never), t!("list-empty-scheduled-line"));
+        }
+        for view in [View::Drafts, View::every(View::Drafts)] {
+            assert_eq!(idle_line(view, never), t!("list-idle-drafts-line"));
+        }
+        // Elsewhere: how many are unread.
+        for view in [
+            View::Inbox,
+            View::Sent,
+            View::Snoozed,
+            View::every(View::Inbox),
+        ] {
+            let line = |n: usize| idle_line(view, move || n);
+            assert_eq!(
+                line(0),
+                t!("list-idle-unread", n = 0, count = crate::i18n::number(0))
+            );
+            assert_eq!(
+                line(3),
+                t!("list-idle-unread", n = 3, count = crate::i18n::number(3))
+            );
+        }
     }
 }

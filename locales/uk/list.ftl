@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } непрочитаних розмов.
        *[other] { $count } непрочитаної розмови.
     }
+list-idle-drafts-line = Розпочаті листи чекають тут, доки ви їх не надішлете.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Навігація
 # Beside the Return key: it opens the conversation.

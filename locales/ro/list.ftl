@@ -96,6 +96,7 @@ list-idle-unread =
         [few] { $count } conversații necitite.
        *[other] { $count } de conversații necitite.
     }
+list-idle-drafts-line = Mesajele începute așteaptă aici până le trimiteți.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Navighează
 # Beside the Return key: it opens the conversation.
