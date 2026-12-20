@@ -635,18 +635,14 @@ const UPDATE_KEY: [u8; 32] = [
 /// Whether `signature` (base64) is `key`'s Ed25519 signature of `message`.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn signed_with(key: &[u8; 32], message: &str, signature: &str) -> bool {
+    use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
     use base64::Engine as _;
-    use ed25519_dalek::{Signature, VerifyingKey};
-    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(signature.trim()) else {
+    let Ok(signature) = base64::engine::general_purpose::STANDARD.decode(signature.trim()) else {
         return false;
     };
-    let Ok(signature) = Signature::from_slice(&bytes) else {
-        return false;
-    };
-    let Ok(key) = VerifyingKey::from_bytes(key) else {
-        return false;
-    };
-    key.verify_strict(message.as_bytes(), &signature).is_ok()
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(message.as_bytes(), &signature)
+        .is_ok()
 }
 
 /// Only Linux's system installs an update when asked: elsewhere `check` gets it ready.
