@@ -170,6 +170,14 @@ wry = "0.58"
 [profile.dev]
 debug = "line-tables-only"
 
+# A smaller app: the binary without its symbol table, optimised as one unit across crates.
+# 76 MB to 50 MB on an M-series Mac; a clean release build takes about 8 minutes instead
+# of 3.5. A crash report then names addresses, not Nimbra's functions (no dSYM is kept).
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+
 # GPUI 0.3.0 with Nimbra's patch (patches/gpui.patch says what it changes and why): the
 # crates it changes come from third_party/gpui, which is not in the repo:
 # `scripts/gpui-patch.sh sync` makes it from the published crates and the patch (run-dev.sh,
