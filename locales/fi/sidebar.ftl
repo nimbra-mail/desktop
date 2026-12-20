@@ -27,6 +27,8 @@ sidebar-section-mailbox = POSTILAATIKKO
 sidebar-section-labels = TUNNISTEET
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KANSIOT
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = AVAINSANAT
 sidebar-section-shared = YHTEISET
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } piilotettu
 sidebar-hide-again = Piilota taas
 sidebar-new-label = Uusi tunniste
 sidebar-new-folder = Uusi kansio
+sidebar-new-tag = Uusi avainsana
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Näytä sisemmät tunnisteet
 sidebar-show-folders-inside = Näytä sisemmät kansiot

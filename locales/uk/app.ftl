@@ -123,8 +123,11 @@ app-delete-folder-body = Це папка на сервері цього облі
 app-delete-label-body = Мітку буде вилучено з Gmail. Листи з нею залишаться там, де є.
 app-delete-proton-label-body = Мітку буде вилучено з Proton Mail. Листи з нею залишаться там, де є.
 app-delete-proton-folder-body = Папку буде вилучено з Proton Mail. Листи в ній залишаться в «Усій пошті».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Тег буде знято з листів на вашому поштовому сервері. Листи залишаться там, де є.
 app-delete-folder = Видалити папку
 app-delete-label = Видалити мітку
+app-delete-tag = Видалити тег
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] Її буде вилучено з цього облікового запису:

@@ -1554,6 +1554,9 @@ pub struct Nimbra {
     label_for: Option<MeantFor>,
     /// Those threads go into it rather than only taking it (made from Move to).
     label_moves: bool,
+    /// The label sheet makes a tag (an IMAP keyword, `Provider::create_tag`), not a folder:
+    /// from the Tags section, or Label on an account that keeps tags (`sheet_tag`).
+    label_tag: bool,
     /// The Add account sheet (an address that is not Gmail), when it is open.
     account_sheet: Option<AccountSheet>,
     conversion_pending: bool,
@@ -2413,6 +2416,7 @@ impl Nimbra {
             palette_for: None,
             label_for: None,
             label_moves: false,
+            label_tag: false,
             menu_labels: Vec::new(),
             labels_asked: None,
             send_as_asked: HashMap::new(),
@@ -3300,12 +3304,14 @@ impl Nimbra {
                 )
             }
             Some(Ask::DeleteLabel(id, name)) => {
-                // One of Proton Mail Bridge's labels: the mail it is on stays in its folders.
+                // One of Proton Mail Bridge's labels, or an IMAP tag: the mail it is on stays
+                // in its folders.
                 let tag = self
                     .labels
                     .iter()
                     .position(|l| l.id == *id)
-                    .is_some_and(|index| self.proton_tag(View::Label(index)));
+                    .is_some_and(|index| self.is_tag_view(View::Label(index)));
+                let imap_tag = self.labels.iter().any(|l| l.id == *id && l.is_tag());
                 // One of its folders: Proton keeps the mail in it, in All Mail.
                 let proton_folder = self
                     .labels
@@ -3313,7 +3319,9 @@ impl Nimbra {
                     .any(|l| l.id == *id && l.proton == Some(crate::keyboard::Proton::Folders));
                 (
                     t!("app-delete-label-title", name = short(name, 30)),
-                    if tag {
+                    if imap_tag {
+                        t!("app-delete-tag-body")
+                    } else if tag {
                         t!("app-delete-proton-label-body")
                     } else if proton_folder {
                         t!("app-delete-proton-folder-body")
@@ -3322,7 +3330,9 @@ impl Nimbra {
                     } else {
                         t!("app-delete-label-body")
                     },
-                    if self.shows_folders() && !tag {
+                    if imap_tag {
+                        t!("app-delete-tag")
+                    } else if self.shows_folders() && !tag {
                         t!("app-delete-folder")
                     } else {
                         t!("app-delete-label")

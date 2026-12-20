@@ -75,7 +75,7 @@ Accounts are named by their email address.
 | Tool               | Level  | What it does                                                    |
 | ------------------ | ------ | --------------------------------------------------------------- |
 | `list_accounts`    | Read   | The accounts assistants may use, and their levels.              |
-| `list_mailboxes`   | Read   | Standard mailboxes and the account's labels or folders.         |
+| `list_mailboxes`   | Read   | Standard mailboxes and the account's labels, folders or tags.   |
 | `list_threads`     | Read   | A page of a mailbox, newest first, with a cursor.               |
 | `search_threads`   | Read   | Gmail-style search in one account or every readable one.        |
 | `read_thread`      | Read   | A thread's messages as plain text, quoted history left out.     |
@@ -97,9 +97,11 @@ Accounts are named by their email address.
 another standard mailbox (`change_threads` archives and trashes). On Gmail a conversation
 carries any number of labels. On other accounts (Microsoft, iCloud and other IMAP servers)
 a label is a folder: adding it copies the conversation into that folder, and removing it
-takes it out of there (to Archive if it was in no other folder). Where the server keeps
-each message in one folder (Zoho, Proton Mail Bridge's folders), adding it moves the
-conversation out of the inbox, and removing it moves it back.
+takes it out of there (to Archive if it was in no other folder). On IMAP accounts that
+keep tags, a tag (kind tag in list_mailboxes) is added or removed without moving the
+conversation. Where the server keeps each message in one folder (Zoho, Proton Mail
+Bridge's folders), adding it moves the conversation out of the inbox, and removing it
+moves it back.
 
 ## Links to an email
 
@@ -149,7 +151,7 @@ lists every file before anything goes out.
 
 Search takes `from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment
 newer_than: older_than:` and words everywhere; `label:`, `in:`, `before:`, `after:` and `OR`
-on Gmail only.
+on Gmail, and `label:` also finds a tag on IMAP accounts that keep tags.
 
 ## How it works
 

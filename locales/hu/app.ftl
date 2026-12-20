@@ -121,8 +121,11 @@ app-delete-folder-body = Ez egy mappa a fiók szerverén: a benne lévő levelek
 app-delete-label-body = A címke törlődik a Gmailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
 app-delete-proton-label-body = A címke törlődik a Proton Mailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
 app-delete-proton-folder-body = A mappa törlődik a Proton Mailből. A benne lévő levelek az „Összes levél” mappában maradnak.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = A kulcsszó lekerül a levelekről a levelezőszerveren. A levelek a helyükön maradnak.
 app-delete-folder = Mappa törlése
 app-delete-label = Címke törlése
+app-delete-tag = Kulcsszó törlése
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Ebből a fiókból törlődik:

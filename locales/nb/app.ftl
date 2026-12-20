@@ -121,8 +121,11 @@ app-delete-folder-body = Det er en mappe på tjeneren til denne kontoen: den sle
 app-delete-label-body = Etiketten fjernes fra Gmail. E-posten den var på, blir der den er.
 app-delete-proton-label-body = Etiketten fjernes fra Proton Mail. E-posten den var på, blir der den er.
 app-delete-proton-folder-body = Mappen fjernes fra Proton Mail. E-posten i den blir liggende i «All e-post».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Stikkordet fjernes fra e-posten på e-posttjeneren din. E-posten blir der den er.
 app-delete-folder = Slett mappe
 app-delete-label = Slett etikett
+app-delete-tag = Slett stikkord
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Den fjernes fra denne kontoen:

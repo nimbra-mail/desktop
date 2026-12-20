@@ -27,6 +27,8 @@ sidebar-section-mailbox = 信箱
 sidebar-section-labels = 標籤
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = 資料夾
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = 標記
 sidebar-section-shared = 共用
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } 個已隱藏
 sidebar-hide-again = 再次隱藏
 sidebar-new-label = 新增標籤
 sidebar-new-folder = 新增資料夾
+sidebar-new-tag = 新增標記
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = 顯示其中的標籤
 sidebar-show-folders-inside = 顯示其中的資料夾

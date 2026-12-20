@@ -120,8 +120,11 @@ app-delete-folder-body = このアカウントのサーバー上のフォルダ�
 app-delete-label-body = ラベルはGmailから削除されます。ラベルが付いていたメールはそのまま残ります。
 app-delete-proton-label-body = ラベルはProton Mailから削除されます。ラベルが付いていたメールはそのまま残ります。
 app-delete-proton-folder-body = フォルダはProton Mailから削除されます。中のメールは「すべてのメール」に残ります。
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = タグはメールサーバー上のメールから外されます。メールはそのまま残ります。
 app-delete-folder = フォルダを削除
 app-delete-label = ラベルを削除
+app-delete-tag = タグを削除
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] このアカウントから削除されます：

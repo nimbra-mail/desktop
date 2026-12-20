@@ -31,6 +31,8 @@ sidebar-section-mailbox = POSTBUS
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPEN
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = TAGS
 sidebar-section-shared = GEDEELD
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } verborgen
 sidebar-hide-again = Verberg ze weer
 sidebar-new-label = Nieuw label
 sidebar-new-folder = Nieuwe map
+sidebar-new-tag = Nieuwe tag
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Toon labels hierin
 sidebar-show-folders-inside = Toon mappen hierin

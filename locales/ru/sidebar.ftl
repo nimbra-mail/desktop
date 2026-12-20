@@ -27,6 +27,8 @@ sidebar-section-mailbox = ПОЧТА
 sidebar-section-labels = ЯРЛЫКИ
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ПАПКИ
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = ТЕГИ
 sidebar-section-shared = ОБЩИЕ
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = Скрыто: { $n }
 sidebar-hide-again = Снова скрыть
 sidebar-new-label = Новый ярлык
 sidebar-new-folder = Новая папка
+sidebar-new-tag = Новый тег
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Показать вложенные ярлыки
 sidebar-show-folders-inside = Показать вложенные папки

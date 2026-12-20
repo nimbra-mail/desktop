@@ -27,6 +27,8 @@ sidebar-section-mailbox = SKRZYNKA
 sidebar-section-labels = ETYKIETY
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = FOLDERY
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = ZNACZNIKI
 sidebar-section-shared = UDOSTĘPNIONE
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = Ukryte: { $n }
 sidebar-hide-again = Ukryj je ponownie
 sidebar-new-label = Nowa etykieta
 sidebar-new-folder = Nowy folder
+sidebar-new-tag = Nowy znacznik
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Pokaż etykiety w środku
 sidebar-show-folders-inside = Pokaż foldery w środku

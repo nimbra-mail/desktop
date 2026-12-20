@@ -124,8 +124,11 @@ app-delete-label-body = The label is removed from Gmail. The mail it was on stay
 app-delete-proton-label-body = The label is removed from Proton Mail. The mail it was on stays where it is.
 # A folder of Proton Mail, through Proton Mail Bridge: its mail stays in Proton's All Mail.
 app-delete-proton-folder-body = The folder is removed from Proton Mail. The mail in it stays in All Mail.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = The tag is removed from the mail on your mail server. The mail stays where it is.
 app-delete-folder = Delete folder
 app-delete-label = Delete label
+app-delete-tag = Delete tag
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] It is removed from this account:

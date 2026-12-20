@@ -121,8 +121,11 @@ app-delete-folder-body = Είναι φάκελος στον διακομιστή
 app-delete-label-body = Η ετικέτα αφαιρείται από το Gmail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
 app-delete-proton-label-body = Η ετικέτα αφαιρείται από το Proton Mail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
 app-delete-proton-folder-body = Ο φάκελος αφαιρείται από το Proton Mail. Τα μηνύματα που περιέχει μένουν στα «Όλα τα μηνύματα».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Η σήμανση αφαιρείται από τα μηνύματα στον διακομιστή αλληλογραφίας σας. Τα μηνύματα μένουν εκεί που είναι.
 app-delete-folder = Διαγραφή φακέλου
 app-delete-label = Διαγραφή ετικέτας
+app-delete-tag = Διαγραφή σήμανσης
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Αφαιρείται από αυτόν τον λογαριασμό:

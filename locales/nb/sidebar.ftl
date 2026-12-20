@@ -31,6 +31,8 @@ sidebar-section-mailbox = POSTBOKS
 sidebar-section-labels = ETIKETTER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPER
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = STIKKORD
 sidebar-section-shared = FELLES
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } skjult
 sidebar-hide-again = Skjul dem igjen
 sidebar-new-label = Ny etikett
 sidebar-new-folder = Ny mappe
+sidebar-new-tag = Nytt stikkord
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Vis etiketter inni
 sidebar-show-folders-inside = Vis mapper inni

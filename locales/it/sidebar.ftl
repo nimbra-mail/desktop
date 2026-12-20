@@ -31,6 +31,8 @@ sidebar-section-mailbox = CASELLA
 sidebar-section-labels = ETICHETTE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = CARTELLE
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = TAG
 sidebar-section-shared = CONDIVISI
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } nascoste
 sidebar-hide-again = Nascondile di nuovo
 sidebar-new-label = Nuova etichetta
 sidebar-new-folder = Nuova cartella
+sidebar-new-tag = Nuovo tag
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Mostra etichette interne
 sidebar-show-folders-inside = Mostra cartelle interne

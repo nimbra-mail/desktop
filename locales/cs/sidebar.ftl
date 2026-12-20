@@ -27,6 +27,8 @@ sidebar-section-mailbox = SCHRÁNKA
 sidebar-section-labels = ŠTÍTKY
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = SLOŽKY
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = ZNAČKY
 sidebar-section-shared = SDÍLENÉ
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = Skryté: { $n }
 sidebar-hide-again = Znovu je skrýt
 sidebar-new-label = Nový štítek
 sidebar-new-folder = Nová složka
+sidebar-new-tag = Nová značka
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Zobrazit vnořené štítky
 sidebar-show-folders-inside = Zobrazit vnořené složky

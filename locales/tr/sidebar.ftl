@@ -27,6 +27,8 @@ sidebar-section-mailbox = POSTA KUTUSU
 sidebar-section-labels = ETİKETLER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KLASÖRLER
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = İŞARETLER
 sidebar-section-shared = PAYLAŞILAN
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } gizli
 sidebar-hide-again = Yeniden gizle
 sidebar-new-label = Yeni etiket
 sidebar-new-folder = Yeni klasör
+sidebar-new-tag = Yeni işaret
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = İçindeki etiketleri göster
 sidebar-show-folders-inside = İçindeki klasörleri göster

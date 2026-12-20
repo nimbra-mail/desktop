@@ -125,8 +125,11 @@ app-delete-folder-body = È una cartella sul server di questo account: viene eli
 app-delete-label-body = L’etichetta viene rimossa da Gmail. La posta a cui era applicata resta dov’è.
 app-delete-proton-label-body = L’etichetta viene rimossa da Proton Mail. La posta a cui era applicata resta dov’è.
 app-delete-proton-folder-body = La cartella viene rimossa da Proton Mail. La posta che contiene resta in «Tutti i messaggi».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Il tag viene rimosso dalla posta sul tuo server di posta. La posta resta dov’è.
 app-delete-folder = Elimina cartella
 app-delete-label = Elimina etichetta
+app-delete-tag = Elimina tag
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Viene rimossa da questo account:

@@ -124,8 +124,11 @@ app-delete-folder-body = Este un dosar de pe serverul acestui cont: se șterge �
 app-delete-label-body = Eticheta este eliminată din Gmail. Mesajele care o aveau rămân unde sunt.
 app-delete-proton-label-body = Eticheta este eliminată din Proton Mail. Mesajele care o aveau rămân unde sunt.
 app-delete-proton-folder-body = Dosarul este eliminat din Proton Mail. Mesajele din el rămân în „Toate mesajele”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Marcajul este eliminat de pe mesaje, pe serverul de e-mail. Mesajele rămân unde sunt.
 app-delete-folder = Șterge dosarul
 app-delete-label = Șterge eticheta
+app-delete-tag = Șterge marcajul
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Este eliminată din acest cont:

@@ -130,8 +130,11 @@ app-delete-folder-body = Это папка на сервере этого акк
 app-delete-label-body = Ярлык будет удалён из Gmail. Письма с ним останутся на своих местах.
 app-delete-proton-label-body = Ярлык будет удалён из Proton Mail. Письма с ним останутся на своих местах.
 app-delete-proton-folder-body = Папка будет удалена из Proton Mail. Письма в ней останутся во «Всей почте».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Тег будет снят с писем на вашем почтовом сервере. Письма останутся на своих местах.
 app-delete-folder = Удалить папку
 app-delete-label = Удалить ярлык
+app-delete-tag = Удалить тег
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] Он будет удалён из этого аккаунта:

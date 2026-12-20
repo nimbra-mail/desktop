@@ -31,6 +31,8 @@ sidebar-section-mailbox = BUZÓN
 sidebar-section-labels = ETIQUETAS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = CARPETAS
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = MARCAS
 sidebar-section-shared = COMPARTIDOS
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } ocultos
 sidebar-hide-again = Volver a ocultarlos
 sidebar-new-label = Nueva etiqueta
 sidebar-new-folder = Nueva carpeta
+sidebar-new-tag = Nueva marca
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Mostrar etiquetas internas
 sidebar-show-folders-inside = Mostrar carpetas internas

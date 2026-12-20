@@ -27,6 +27,8 @@ sidebar-section-mailbox = CĂSUȚĂ POȘTALĂ
 sidebar-section-labels = ETICHETE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSARE
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = MARCAJE
 sidebar-section-shared = PARTAJATE
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = Ascunse: { $n }
 sidebar-hide-again = Ascunde-le din nou
 sidebar-new-label = Etichetă nouă
 sidebar-new-folder = Dosar nou
+sidebar-new-tag = Marcaj nou
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Afișează etichetele din interior
 sidebar-show-folders-inside = Afișează dosarele din interior

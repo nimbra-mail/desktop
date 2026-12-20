@@ -121,8 +121,11 @@ app-delete-folder-body = 이 계정 서버의 폴더이므로 안에 있는 메�
 app-delete-label-body = 라벨이 Gmail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
 app-delete-proton-label-body = 라벨이 Proton Mail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
 app-delete-proton-folder-body = 폴더가 Proton Mail에서 제거됩니다. 안에 있던 메일은 “전체 메일”에 남습니다.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = 메일 서버의 메일에서 태그가 제거됩니다. 메일은 그대로 남습니다.
 app-delete-folder = 폴더 삭제
 app-delete-label = 라벨 삭제
+app-delete-tag = 태그 삭제
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] 이 계정에서 제거됩니다:

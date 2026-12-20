@@ -121,8 +121,11 @@ app-delete-folder-body = C’est un dossier sur le serveur de ce compte : il es
 app-delete-label-body = Le libellé est retiré de Gmail. Les messages qui le portaient restent où ils sont.
 app-delete-proton-label-body = Le libellé est retiré de Proton Mail. Les messages qui le portaient restent où ils sont.
 app-delete-proton-folder-body = Le dossier est retiré de Proton Mail. Les messages qu’il contient restent dans « Tous les messages ».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = L’étiquette est retirée des messages sur votre serveur de messagerie. Les messages restent où ils sont.
 app-delete-folder = Supprimer le dossier
 app-delete-label = Supprimer le libellé
+app-delete-tag = Supprimer l’étiquette
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Il est retiré de ce compte :

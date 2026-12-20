@@ -31,6 +31,8 @@ sidebar-section-mailbox = POSTFACH
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ORDNER
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = SCHLAGWÖRTER
 sidebar-section-shared = FREIGEGEBEN
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } ausgeblendet
 sidebar-hide-again = Wieder ausblenden
 sidebar-new-label = Neues Label
 sidebar-new-folder = Neuer Ordner
+sidebar-new-tag = Neues Schlagwort
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Labels darin einblenden
 sidebar-show-folders-inside = Ordner darin einblenden

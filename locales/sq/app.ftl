@@ -121,8 +121,11 @@ app-delete-folder-body = Është një dosje në serverin e kësaj llogarie: fshi
 app-delete-label-body = Etiketa hiqet nga Gmail. Posta ku ishte mbetet ku është.
 app-delete-proton-label-body = Etiketa hiqet nga Proton Mail. Posta ku ishte mbetet ku është.
 app-delete-proton-folder-body = Dosja hiqet nga Proton Mail. Posta që ka brenda mbetet te “E gjithë posta”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Shenja hiqet nga posta në serverin tuaj të postës. Posta mbetet ku është.
 app-delete-folder = Fshi dosjen
 app-delete-label = Fshi etiketën
+app-delete-tag = Fshi shenjën
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Hiqet nga kjo llogari:

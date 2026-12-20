@@ -121,8 +121,11 @@ app-delete-folder-body = Se on kansio tämän tilin palvelimella: se poistetaan 
 app-delete-label-body = Tunniste poistetaan Gmailista. Viestit, joissa se oli, pysyvät paikallaan.
 app-delete-proton-label-body = Tunniste poistetaan Proton Mailista. Viestit, joissa se oli, pysyvät paikallaan.
 app-delete-proton-folder-body = Kansio poistetaan Proton Mailista. Sen viestit jäävät kansioon ”Kaikki viestit”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Avainsana poistetaan viesteistä sähköpostipalvelimellasi. Viestit pysyvät paikallaan.
 app-delete-folder = Poista kansio
 app-delete-label = Poista tunniste
+app-delete-tag = Poista avainsana
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Se poistetaan tältä tililtä:

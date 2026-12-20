@@ -2395,10 +2395,13 @@ impl Nimbra {
             .map(|account| self.target_labels(account))
             .unwrap_or_default();
         let new_label = offers_new_label(&account_labels);
-        // On Proton Mail Bridge, Label lists only its labels: one of its folders would move
-        // the mail, as Move to does.
-        if menu == Menu::Labels && crate::keyboard::on_bridge(&account_labels) {
-            account_labels.retain(|l| l.proton == Some(crate::keyboard::Proton::Labels));
+        // On Proton Mail Bridge, and on an IMAP account that keeps tags, Label lists only
+        // its labels or tags: one of its folders would move the mail, as Move to does.
+        let tags_beside = targets_account
+            .as_deref()
+            .is_some_and(|account| self.keeps_tags(account));
+        if menu == Menu::Labels && (crate::keyboard::on_bridge(&account_labels) || tags_beside) {
+            account_labels.retain(crate::keyboard::is_tag);
         }
         // A shared mailbox's Inbox and Spam are Move to's own Inbox and Spam there.
         if menu == Menu::MoveTo {
@@ -2440,10 +2443,10 @@ impl Nimbra {
         // Proton Mail Bridge's folders as folders and its labels as labels, in either menu.
         let label_item = |icon_name: &'static str, index: usize, name: &str| {
             let tint = tints[tops[index]];
-            let icon_name = match account_labels.get(index).and_then(|l| l.proton) {
-                Some(crate::keyboard::Proton::Folders) => "folder",
-                Some(crate::keyboard::Proton::Labels) => "tag",
-                None => icon_name,
+            let icon_name = match account_labels.get(index) {
+                Some(l) if crate::keyboard::is_tag(l) => "tag",
+                Some(l) if l.proton == Some(crate::keyboard::Proton::Folders) => "folder",
+                _ => icon_name,
             };
             (icon_name, SharedString::from(name.to_string()), tint)
         };
@@ -2548,13 +2551,18 @@ impl Nimbra {
                 self.signature_choices = choices;
                 items
             }
-            Menu::Label(index) if self.shows_folders() && !self.proton_tag(View::Label(index)) => {
+            Menu::Label(index) if self.shows_folders() && !self.is_tag_view(View::Label(index)) => {
                 vec![
                     ("folder", t!("actions-menu-edit"), t.text2),
                     ("folder", t!("actions-menu-new-folder-inside"), t.text2),
                     ("trash", t!("actions-menu-delete-folder"), t.rose),
                 ]
             }
+            // An IMAP tag: tags do not nest.
+            Menu::Label(index) if self.labels.get(index).is_some_and(mail::Label::is_tag) => vec![
+                ("tag", t!("actions-menu-edit"), t.text2),
+                ("trash", t!("actions-menu-delete-tag"), t.rose),
+            ],
             Menu::Label(_) => vec![
                 ("tag", t!("actions-menu-edit"), t.text2),
                 ("tag", t!("actions-menu-new-label-inside"), t.text2),
@@ -3682,7 +3690,7 @@ impl Nimbra {
                 };
                 if choice == 0 {
                     self.open_edit_label(now, cx);
-                } else if choice == 1 {
+                } else if choice == 1 && !label.is_tag() {
                     self.open_new_label_inside(now, cx);
                 } else {
                     let shown = self.label_shown(&self.account_id, &label.name).to_string();

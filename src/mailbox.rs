@@ -6019,3 +6019,53 @@ mod every_record_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod every_labels_tests {
+    use super::*;
+
+    fn names(merged: &[listing::NamedLabel]) -> Vec<(String, Vec<String>)> {
+        merged
+            .iter()
+            .map(|n| {
+                let ids = n.ids.iter().map(|(a, id)| format!("{a}:{id}")).collect();
+                (n.name.clone(), ids)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn gmails_labels_and_imap_tags_merge_by_name_beside_the_imap_folders() {
+        let gmail = [mail::Label::new("Label_1", "Work")];
+        let imap = [
+            mail::Label::new("f576f726b", "Work"),
+            mail::Label::new("f41726368697665", "Archive"),
+            mail::Label::tag("k776f726b", "work"),
+            mail::Label::tag("k75726765", "urgent"),
+        ];
+        let merged = listing::labels_by_name([("g", &gmail[..]), ("i", &imap[..])]);
+        assert_eq!(
+            names(&merged),
+            [
+                ("Archive".into(), vec!["i:f41726368697665".into()]),
+                ("urgent".into(), vec!["i:k75726765".into()]),
+                (
+                    "Work".into(),
+                    vec!["g:Label_1".into(), "i:k776f726b".into()]
+                ),
+            ]
+        );
+        // With no tag of its name, an IMAP folder merges with Gmail's label, as before.
+        let merged = listing::labels_by_name([("g", &gmail[..]), ("i", &imap[..2])]);
+        assert_eq!(
+            names(&merged),
+            [
+                ("Archive".into(), vec!["i:f41726368697665".into()]),
+                (
+                    "Work".into(),
+                    vec!["g:Label_1".into(), "i:f576f726b".into()]
+                ),
+            ]
+        );
+    }
+}

@@ -121,8 +121,11 @@ app-delete-folder-body = Bu, hesabın sunucusundaki bir klasör: içindeki posta
 app-delete-label-body = Etiket Gmail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
 app-delete-proton-label-body = Etiket Proton Mail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
 app-delete-proton-folder-body = Klasör Proton Mail’den kaldırılır. İçindeki postalar “Tüm Postalar”da kalır.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = İşaret, posta sunucunuzdaki postalardan kaldırılır. Postalar yerinde kalır.
 app-delete-folder = Klasörü sil
 app-delete-label = Etiketi sil
+app-delete-tag = İşareti sil
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Bu hesaptan kaldırılır:

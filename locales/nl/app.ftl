@@ -121,8 +121,11 @@ app-delete-folder-body = Het is een map op de server van dit account: hij wordt 
 app-delete-label-body = Het label wordt uit Gmail verwijderd. De e-mail met dit label blijft waar die is.
 app-delete-proton-label-body = Het label wordt uit Proton Mail verwijderd. De e-mail met dit label blijft waar die is.
 app-delete-proton-folder-body = De map wordt uit Proton Mail verwijderd. De e-mail erin blijft in “Alle e-mail”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = De tag wordt van de e-mail op je mailserver gehaald. De e-mail blijft waar die is.
 app-delete-folder = Verwijder map
 app-delete-label = Verwijder label
+app-delete-tag = Verwijder tag
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Het wordt uit dit account verwijderd:

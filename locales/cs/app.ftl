@@ -135,8 +135,11 @@ app-delete-folder-body = Je to složka na serveru tohoto účtu: smaže se i s p
 app-delete-label-body = Štítek se z Gmailu odstraní. Pošta, která ho měla, zůstane, kde je.
 app-delete-proton-label-body = Štítek se z Proton Mailu odstraní. Pošta, která ho měla, zůstane, kde je.
 app-delete-proton-folder-body = Složka se z Proton Mailu odstraní. Pošta, která v ní je, zůstane ve složce „Všechny zprávy“.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Značka se odstraní z pošty na tvém poštovním serveru. Pošta zůstane, kde je.
 app-delete-folder = Smazat složku
 app-delete-label = Smazat štítek
+app-delete-tag = Smazat značku
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Odstraní se z tohoto účtu:

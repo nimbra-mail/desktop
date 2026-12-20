@@ -178,14 +178,14 @@ impl Nimbra {
         }
     }
 
-    /// The "+" after a labels section's title, which makes one there: in `inside`, for
-    /// Proton Mail Bridge's Labels, else where the label sheet starts it.
+    /// The "+" after a labels section's title, which makes one there: `open` opens the sheet
+    /// for it (in Proton Mail Bridge's Labels, a tag, or where the label sheet starts it).
     fn new_label_button(
         &self,
         t: &Theme,
         id: &'static str,
         tooltip: SharedString,
-        inside: Option<keyboard::Proton>,
+        open: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let hover = t.hover;
@@ -203,10 +203,7 @@ impl Nimbra {
             .hover(move |s| s.bg(hover))
             .tooltip(tip(t.dark, tooltip, ""))
             .child("+")
-            .on_click(cx.listener(move |this, _, _, cx| {
-                let parent = inside.map(|place| place.holder().to_string());
-                this.open_label_sheet_in(LabelSheet::New { apply: false }, parent, cx)
-            }))
+            .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
     }
 
     /// A sidebar section title that folds its section away and back (remembered).
@@ -383,6 +380,12 @@ impl Nimbra {
                 self.every_labels.iter().map(|l| l.name.clone()).collect()
             } else {
                 self.labels.iter().map(|l| l.name.clone()).collect()
+            },
+            // Under All inboxes, Gmail's labels and the IMAP tags are listed together.
+            label_tags: if every {
+                Vec::new()
+            } else {
+                self.labels.iter().map(mail::Label::is_tag).collect()
             },
             collapsed: &self.settings.collapsed,
             order: &self.settings.sidebar_order,
@@ -1629,13 +1632,21 @@ impl Nimbra {
         };
         // A nested label dropped on the title goes back to the top.
         let labels_toggle = labels_toggle.when(!demo, |d| self.unnest_on(d, "labels", t.hover, cx));
-        // Proton Mail Bridge's labels, in a Labels section of their own under its folders.
+        // Proton Mail Bridge's labels, in a Labels section of their own under its folders;
+        // an IMAP account's tags (its keywords), in a Tags section.
         let proton = !demo && bar.proton();
         let (label_lines, tag_lines): (Vec<LabelLine>, Vec<LabelLine>) = label_lines
             .into_iter()
             .partition(|(row, ..)| !row.label.tag);
-        let tags_toggle =
-            proton.then(|| self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx));
+        // An IMAP account that keeps tags has the section with none yet, to make the first.
+        let imap_tags = !demo
+            && !proton
+            && (bar.has_tags() || (!bar.every && self.keeps_tags(&self.account_id)));
+        let tags_toggle = if proton {
+            Some(self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx))
+        } else {
+            imap_tags.then(|| self.section_toggle(t, "tags", t!("sidebar-section-tags"), cx))
+        };
         // The shared mailboxes the account can open, in a Shared section of their own after
         // its labels: each under a row of its own that folds its folders away.
         let shared = if demo {
@@ -1999,7 +2010,7 @@ impl Nimbra {
                             } else {
                                 t!("sidebar-new-label")
                             },
-                            None,
+                            |this, cx| this.open_label_sheet(LabelSheet::New { apply: false }, cx),
                             cx,
                         ))
                     }),
@@ -2089,13 +2100,30 @@ impl Nimbra {
                 d.child(div().flex().items_center().child(toggle.flex_1()).when(
                     self.connection.is_some(),
                     |d| {
-                        d.child(self.new_label_button(
-                            t,
-                            "new-proton-label-sidebar",
-                            t!("sidebar-new-label"),
-                            Some(keyboard::Proton::Labels),
-                            cx,
-                        ))
+                        d.child(if proton {
+                            self.new_label_button(
+                                t,
+                                "new-proton-label-sidebar",
+                                t!("sidebar-new-label"),
+                                |this, cx| {
+                                    let labels = keyboard::Proton::Labels.holder().to_string();
+                                    this.open_label_sheet_in(
+                                        LabelSheet::New { apply: false },
+                                        Some(labels),
+                                        cx,
+                                    )
+                                },
+                                cx,
+                            )
+                        } else {
+                            self.new_label_button(
+                                t,
+                                "new-tag-sidebar",
+                                t!("sidebar-new-tag"),
+                                Self::open_new_tag,
+                                cx,
+                            )
+                        })
                     },
                 ))
                 .children(

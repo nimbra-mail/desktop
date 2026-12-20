@@ -121,8 +121,11 @@ app-delete-folder-body = 這是此帳號伺服器上的資料夾：它會連同�
 app-delete-label-body = 此標籤會從 Gmail 移除。原本套用此標籤的郵件會保留在原處。
 app-delete-proton-label-body = 此標籤會從 Proton Mail 移除。原本套用此標籤的郵件會保留在原處。
 app-delete-proton-folder-body = 此資料夾會從 Proton Mail 移除。其中的郵件會保留在「所有郵件」中。
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = 此標記會從你郵件伺服器上的郵件移除。郵件會保留在原處。
 app-delete-folder = 刪除資料夾
 app-delete-label = 刪除標籤
+app-delete-tag = 刪除標記
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] 它會從此帳號移除：
