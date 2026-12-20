@@ -78,6 +78,15 @@ pub(super) struct Shared {
     focus: RefCell<Option<FocusHandle>>,
     /// Whether WebKit has the keyboard: given (`focus`, a click) and not taken back since.
     keyboard: Cell<bool>,
+    /// Whether its window was in front when last drawn (`paint`): in the background or out
+    /// of sight WebKit is told it lost the focus, as a native view is by its window, so its
+    /// cursor stops blinking and nothing is drawn for it.
+    front: Cell<bool>,
+    /// What WebKit was told last: that it has the focus (`keyboard` and `front`).
+    told: Cell<bool>,
+    /// Hears when its window goes out of sight: a hidden window may not be drawn again
+    /// to notice (`paint`).
+    sight: RefCell<Option<gpui::Subscription>>,
     /// The keys, taken before the app's shortcuts (`take_keys`).
     keys: RefCell<Option<gpui::Subscription>>,
     /// The mouse buttons pressed in it, still down: their moves and release go to it
@@ -183,6 +192,9 @@ impl WpeEditor {
             cursor: Cell::new(CursorStyle::IBeam),
             focus: RefCell::new(None),
             keyboard: Cell::new(false),
+            front: Cell::new(true),
+            told: Cell::new(false),
+            sight: RefCell::new(None),
             keys: RefCell::new(None),
             pressed: Cell::new(0),
             inside: Cell::new(false),
@@ -311,6 +323,24 @@ impl WpeEditor {
         let s = &self.shared;
         s.focus.replace(Some(focus.clone()));
         self.take_keys(cx);
+        // A pop-up of the app's taking the keyboard (a menu) leaves it in front: the page
+        // would close its own bars on losing the focus.
+        s.front.set(
+            window.is_visible()
+                && (window.is_window_active()
+                    || cx.active_window().is_some_and(crate::popup::is_popup)),
+        );
+        s.tell_focus();
+        if s.sight.borrow().is_none() {
+            let weak = std::rc::Rc::downgrade(s);
+            let sight = window.observe_window_visibility(move |_, window, _| {
+                if let Some(s) = weak.upgrade() {
+                    s.front.set(s.front.get() && window.is_visible());
+                    s.tell_focus();
+                }
+            });
+            s.sight.replace(Some(sight));
+        }
         let Some(hitbox) = hitbox.filter(|_| s.shown.get()) else {
             return;
         };
@@ -470,17 +500,26 @@ impl Shared {
     }
 
     fn take_keyboard(&self) {
-        if !self.keyboard.replace(true) {
-            // SAFETY: a live view.
-            self.send(|fns, view| unsafe { (fns.nimbra_wpe_view_focus)(view, 1) });
-        }
+        self.keyboard.set(true);
+        self.tell_focus();
     }
 
     fn blur(&self) {
         if self.keyboard.replace(false) {
             self.preedit.take();
+            self.tell_focus();
+        }
+    }
+
+    /// Tells WebKit whether it has the focus, when that changed: while it has the keyboard
+    /// and its window is in front.
+    fn tell_focus(&self) {
+        let focused = self.keyboard.get() && self.front.get();
+        if self.told.replace(focused) != focused {
             // SAFETY: a live view.
-            self.send(|fns, view| unsafe { (fns.nimbra_wpe_view_focus)(view, 0) });
+            self.send(move |fns, view| unsafe {
+                (fns.nimbra_wpe_view_focus)(view, c_int::from(focused))
+            });
         }
     }
 
