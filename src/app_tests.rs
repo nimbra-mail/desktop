@@ -1275,6 +1275,74 @@ fn an_account_that_opens_late_fills_in_all_inboxes() {
     assert_eq!(listed, ["h1", "w1"]);
 }
 
+#[test]
+fn all_inboxes_entered_again_lists_an_account_whose_inbox_is_not_on_disk() {
+    // Their mail is older than what the kept mail holds, and the other account was never
+    // shown on its own: nothing of its Inbox is on disk.
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    let all_inboxes = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.select_mailbox(View::ALL_INBOXES, cx)
+        });
+        cx.run_until_parked();
+        let mut listed = rows(nimbra, cx);
+        listed.sort();
+        listed
+    };
+    assert_eq!(all_inboxes(&nimbra, cx), ["h1", "w1"]);
+    // Back to the Inbox, and All inboxes no longer kept in memory (as when an account is
+    // turned on or off): read from disk again, which has only the account shown's.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.cache.retain(|view, _| !view.is_every())
+    });
+    assert_eq!(all_inboxes(&nimbra, cx), ["h1", "w1"]);
+}
+
+#[test]
+fn all_inboxes_entered_after_an_account_is_turned_on_lists_its_new_mail() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_millis();
+    let now = i64::try_from(now).expect("a date");
+    let servers = ["work", "home", "play"].map(|name| {
+        let fake = Fake::new(&format!("me@{name}.example"));
+        fake.add(Fake::thread(&name[..1], &["INBOX"], now - 3_600_000));
+        fake
+    });
+    let play = servers[2].clone();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    let all_inboxes = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.select_mailbox(View::ALL_INBOXES, cx)
+        });
+        cx.run_until_parked();
+        let mut listed = rows(nimbra, cx);
+        listed.sort();
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+        cx.run_until_parked();
+        listed
+    };
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "p", "w"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.turn_account_off(ids[2].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "w"]);
+    // Mail for it while it is off, and back on from the Inbox.
+    play.add(Fake::thread("p2", &["INBOX"], now - 60_000));
+    play.changes.lock().unwrap().threads = vec!["p2".to_string()];
+    nimbra.update(cx, |nimbra, cx| nimbra.turn_account_on(ids[2].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "p", "p2", "w"]);
+}
+
 /// The names of every account's labels, as All inboxes has them (`every_labels`).
 fn every_label_names(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
     nimbra.read_with(cx, |nimbra, _| {

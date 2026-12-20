@@ -17,6 +17,7 @@
 - **The latest message keeps its sender's picture after a discarded reply.** After you discarded a reply you had started in a conversation, its latest message showed your own picture beside the sender's name until the next check. It now shows the sender's own picture. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A reply's draft no longer shows as sent on IMAP accounts.** On IMAP accounts, a reply's saved draft showed in its conversation as if it had been sent, even after Undo took the send back. The conversation now leaves it out while you write it and while you can still undo. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Actions lists messages waiting to be sent while offline.** Offline, the pill said a change was waiting while Actions said nothing was waiting to go out. Messages waiting to be sent now have a row of their own in Actions, and the pill counts actions waiting, as Actions does. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **All inboxes shows every account's mail when you go back to it.** After turning an account on or off, going to All inboxes could leave out an account's mail for up to half a minute, until the next check for new mail, when that account's Inbox held only older mail or had never been opened on its own. All inboxes now checks every account straight away when it doesn't have them all.
 
 ## [0.1.75] - 2026-12-19
 

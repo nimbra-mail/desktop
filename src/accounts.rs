@@ -1804,7 +1804,7 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
+        self.forget_every();
         // The one open: listed again, or, with one account left on, its inbox.
         if self.mailbox.is_every() {
             if self.settings.on_accounts().count() < 2 {
@@ -1855,7 +1855,7 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
+        self.forget_every();
         // The one open: listed again, or, with one account left on, its inbox.
         if self.mailbox.is_every() {
             if self.settings.on_accounts().count() < 2 {
@@ -1877,7 +1877,7 @@ impl Nimbra {
         self.save_settings(cx);
         self.connect_others(cx);
         // Every account's mailboxes kept so far lack its mail.
-        self.cache.retain(|view, _| !view.is_every());
+        self.forget_every();
         if self.mailbox.is_every() {
             self.refresh(cx);
         }

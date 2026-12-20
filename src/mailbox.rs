@@ -82,9 +82,10 @@ type StoredSource = (
 /// A mailbox in an account's kept mail: the database, the mailbox and its label.
 type KeptSource = (Arc<nimbra_core::mailstore::MailStore>, View, Option<String>);
 
-/// What was read of a mailbox on disk: its rows, and where each account's next page starts
-/// (`None`: the account shown's).
-type StoredRead = (Vec<Mail>, Vec<(Option<String>, String)>);
+/// What was read of a mailbox on disk: its rows, where each account's next page starts
+/// (`None`: the account shown's), and whether every account's list was there. Without one,
+/// the rows are not the list last checked, and are checked again.
+type StoredRead = (Vec<Mail>, Vec<(Option<String>, String)>, bool);
 
 /// What to do with what was read for an `Opening`.
 #[derive(Debug, PartialEq)]
@@ -500,6 +501,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let mut found = false;
+                    let mut whole = true;
                     let mut mails: Vec<Mail> = Vec::new();
                     let mut pages = Vec::new();
                     for (account, store, record, kept) in sources {
@@ -524,6 +526,7 @@ impl Nimbra {
                             continue;
                         }
                         let Some(rows) = store.load(&record) else {
+                            whole = false;
                             continue;
                         };
                         found = true;
@@ -538,7 +541,7 @@ impl Nimbra {
                         }
                     }
                     listing::sort_newest_first(&mut mails);
-                    found.then_some((mails, pages))
+                    found.then_some((mails, pages, whole))
                 })
                 .await;
             this.update(cx, |this, cx| this.stored_read(serial, mails, cx))
@@ -594,9 +597,15 @@ impl Nimbra {
         let Some(view) = self.opening.take().map(|o| o.view) else {
             return;
         };
-        let mails = read.map(|(mails, pages)| {
+        let mails = read.map(|(mails, pages, whole)| {
             if landing != Landing::Stale {
                 self.kept_pages(view, pages);
+                // An account's list was not on disk (in every account's mailbox, one never
+                // listed on its own): what shows lacks its mail, so the last check of this
+                // mailbox no longer stands, and it is checked as it shows.
+                if !whole {
+                    self.checked.remove(&self.record_for(view));
+                }
             }
             mails
         });
@@ -683,6 +692,16 @@ impl Nimbra {
         self.all_next.clear();
         self.every_reached.clear();
         self.shifted.clear();
+    }
+
+    /// An account came or went (turned on or off, removed): every account's mailboxes kept
+    /// so far no longer hold what their accounts do. Their lists in memory go, and their
+    /// last checks no longer stand, so each is checked again when it is next shown.
+    pub(super) fn forget_every(&mut self) {
+        self.cache.retain(|view, _| !view.is_every());
+        for record in every_records(self.every_labels.len()) {
+            self.checked.remove(&record);
+        }
     }
 
     /// The open mailbox is being checked, and says so.
@@ -4483,6 +4502,19 @@ struct EveryListing {
     unchecked: HashSet<String>,
 }
 
+/// The records (`record_of`) of every account's mailboxes, with `labels` of their labels
+/// (`every_labels`): conversations and messages one by one, as `record_for` names them.
+fn every_records(labels: usize) -> impl Iterator<Item = String> {
+    crate::place::PLAIN
+        .into_iter()
+        .chain([View::Search])
+        .chain((0..labels).map(View::Label))
+        .flat_map(|base| {
+            let view = View::every(base);
+            [false, true].map(|messages| record_of(view, None, messages))
+        })
+}
+
 /// One account's part of every account's `view` from its kept mail: its change feed
 /// applied, then its newest `count` kept rows (listed from the server the first time),
 /// where its next page starts, and its count. Blocking (network).
@@ -5822,5 +5854,38 @@ mod other_account_tests {
         );
         // Clock moved backwards (`None`): ends the wait immediately.
         assert_eq!(wall_elapsed(Duration::from_secs(5), None, wait), wait);
+    }
+}
+
+#[cfg(test)]
+mod every_record_tests {
+    use super::*;
+
+    #[test]
+    fn every_records_are_every_accounts_mailboxes_and_only_theirs() {
+        let records: HashSet<String> = every_records(4).collect();
+        for messages in [false, true] {
+            for view in [
+                View::ALL_INBOXES,
+                View::every(View::Sent),
+                View::every(View::Search),
+                View::every(View::Label(3)),
+            ] {
+                assert!(
+                    records.contains(&record_of(view, None, messages)),
+                    "{view:?}"
+                );
+            }
+            for (view, label) in [
+                (View::Inbox, None),
+                (View::Sent, None),
+                (View::Label(3), Some("Label_3")),
+            ] {
+                assert!(
+                    !records.contains(&record_of(view, label, messages)),
+                    "{view:?}"
+                );
+            }
+        }
     }
 }
