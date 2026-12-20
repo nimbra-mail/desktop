@@ -1786,4 +1786,35 @@ mod tests {
         });
         assert_eq!(cleared_after_paint, None);
     }
+
+    /// A focused field blinks its cursor while its window is in front, and stops (no timer
+    /// left waking the app) once the window is in the background, until it is in front again.
+    #[test]
+    fn the_cursor_blinks_only_while_its_window_is_in_front() {
+        let mut app = gpui::TestAppContext::single();
+        let (input, cx) = app.add_window_view(|_, cx| {
+            TextInput::new(
+                cx,
+                "Search",
+                gpui::hsla(0., 0., 0.5, 1.),
+                gpui::hsla(0., 0., 1., 1.),
+            )
+        });
+        cx.update(|window, cx| {
+            window.activate_window();
+            window.focus(&input.focus_handle(cx), cx);
+        });
+        cx.run_until_parked();
+        let blinking = |cx: &mut gpui::VisualTestContext| input.read_with(cx, |i, _| i.blinking);
+        assert!(blinking(cx));
+
+        cx.deactivate_window();
+        cx.executor().advance_clock(Duration::from_secs(2));
+        cx.run_until_parked();
+        assert!(!blinking(cx));
+
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        assert!(blinking(cx));
+    }
 }
