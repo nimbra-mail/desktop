@@ -357,7 +357,7 @@ fn deliver_sample_mail_in_the_palette_brings_the_next_one_at_once() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx, _) = sample(&mut app);
     let before = nimbra.read_with(cx, |n, _| n.mails.len());
-    cx.simulate_keystrokes("cmd-k");
+    cx.simulate_keystrokes("secondary-k");
     cx.simulate_input("deliver sample");
     cx.run_until_parked();
     let first = nimbra.read_with(cx, |n, _| n.palette_rows.first().map(|r| r.run.clone()));
@@ -408,7 +408,7 @@ fn without_its_spaces_the_sample_is_as_before_and_nothing_arrives() {
         assert!(!n.deliver_sample_mail(cx));
     });
     // Not in the palette.
-    cx.simulate_keystrokes("cmd-k");
+    cx.simulate_keystrokes("secondary-k");
     cx.simulate_input("deliver sample");
     cx.run_until_parked();
     nimbra.read_with(cx, |n, _| {

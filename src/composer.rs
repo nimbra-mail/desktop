@@ -7789,14 +7789,14 @@ mod window_tests {
         let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
         write_new(cx, "mira@example.com", "Lunch", "See you at noon");
         forwarding(&nimbra, cx);
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         let undo = undo_time(&nimbra, cx);
         wait(cx, undo);
         assert!(open(&nimbra, cx), "not sent: back in its composer");
         assert!(sent(&fake).is_empty());
         assert_eq!(kept(&nimbra, cx), Some(0));
         assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         wait(cx, undo);
         assert!(!open(&nimbra, cx));
         assert_eq!(sent(&fake), lunch());
@@ -7809,7 +7809,7 @@ mod window_tests {
         let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
         write_new(cx, "mira@example.com", "Lunch", "See you at noon");
         forwarding(&nimbra, cx);
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         cx.run_until_parked();
         // Another message is being written when it fails: no room to bring it back.
         cx.simulate_keystrokes("c");
@@ -7839,7 +7839,7 @@ mod window_tests {
         write_new(cx, "mira@example.com", "Lunch", "The menu is attached");
         drop_on(&nimbra, cx, vec![file("menu.txt", b"soup")]);
         assert_eq!(error(&nimbra, cx), None);
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         let undo = undo_time(&nimbra, cx);
         wait(cx, undo);
         let files: Vec<(String, Vec<u8>)> = fake
@@ -7884,7 +7884,7 @@ mod window_tests {
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
         write_new(cx, "mira at example", "Lunch", "See you at noon");
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         wait(cx, Duration::from_secs(30));
         assert!(sent(&fake).is_empty());
         assert!(open(&nimbra, cx), "left open to put right");

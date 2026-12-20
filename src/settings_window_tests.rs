@@ -10,7 +10,7 @@ fn open_settings(
     nimbra: &Entity<Nimbra>,
     cx: &mut VisualTestContext,
 ) -> WindowHandle<SettingsWindow> {
-    cx.simulate_keystrokes("cmd-,");
+    cx.simulate_keystrokes("secondary-,");
     cx.run_until_parked();
     nimbra
         .read_with(cx, |nimbra, _| nimbra.settings_window)
@@ -111,7 +111,7 @@ fn with_the_attachment_reminder_off_a_message_that_mentions_one_is_sent() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
     let settings = open_settings(&nimbra, cx);
     // Composing › Remind me of attachments: off, with Space.
-    keys(settings, cx, "cmd-5");
+    keys(settings, cx, "secondary-5");
     assert_eq!(section(settings, cx), Tab::Composing.label());
     press(settings, cx, "attachment-reminder", "space");
     let on = nimbra.read_with(cx, |nimbra, _| nimbra.settings.attachment_reminder);
@@ -119,7 +119,7 @@ fn with_the_attachment_reminder_off_a_message_that_mentions_one_is_sent() {
     // Back in the app's window, a message that says it has a file, without one.
     cx.update(|window, _| window.activate_window());
     write_new(cx, "mira@example.com", "Lunch", "The menu is attached");
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
@@ -199,7 +199,7 @@ fn a_key_typed_for_a_shortcut_works_in_the_app() {
     let settings = open_settings(&nimbra, cx);
     // Shortcuts › Mark done: its keys pressed, then Y typed, which waits a moment for a
     // second key (G then I is one key) before it is taken.
-    keys(settings, cx, "cmd-9");
+    keys(settings, cx, "secondary-9");
     assert_eq!(section(settings, cx), Tab::Shortcuts.label());
     press(settings, cx, "sc-keys-mark-done", "space");
     keys(settings, cx, "y");
@@ -233,7 +233,7 @@ fn leaving_settings_while_a_key_is_being_typed_gives_the_app_its_keys_back() {
         .expect("the Settings window is open");
     cx.run_until_parked();
     // Shortcuts › Mark done: its keys pressed, waiting for a key to be typed.
-    keys(settings, cx, "cmd-9");
+    keys(settings, cx, "secondary-9");
     press(settings, cx, "sc-keys-mark-done", "space");
     let typing = |cx: &mut VisualTestContext| {
         settings
@@ -260,7 +260,7 @@ fn a_signature(
     cx: &mut VisualTestContext,
     html: &str,
 ) -> String {
-    keys(settings, cx, "cmd-5");
+    keys(settings, cx, "secondary-5");
     let html = html.to_string();
     settings
         .update(cx, |settings, _, cx| {
@@ -639,7 +639,7 @@ fn an_accounts_level_for_assistants_is_what_they_are_allowed() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let id = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     assert_eq!(section(settings, cx), Tab::Assistants.label());
     assert_eq!(access_now().level(&id), Level::Off);
     // The account's level: from Off to Read, then Triage.
@@ -664,7 +664,7 @@ fn files_for_assistants_are_none_a_folder_picked_or_any() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     assert_eq!(access_now().files, Files::Off);
     let folder = crate::folders::data().expect("the tests' folder");
     let file = folder.join("not-a-folder.txt");
@@ -712,7 +712,7 @@ fn an_assistant_answered_for_is_forgotten_from_the_keyboard() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     // Its Forget, with Space: asked again the next time it connects.
     press(settings, cx, ("mcp-forget", 0usize), "space");
     assert!(

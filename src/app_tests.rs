@@ -635,7 +635,7 @@ fn a_message_sent_reaches_the_server_once_it_can_no_longer_be_taken_back() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
     assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
     assert!(sent(&fake).is_empty(), "it can still be taken back");
@@ -650,9 +650,9 @@ fn undo_brings_the_message_back_and_nothing_is_sent() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("secondary-z");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo * 2);
     assert!(sent(&fake).is_empty());
@@ -671,7 +671,7 @@ fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
     fake.offline
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     let (offline, waiting) = nimbra.read_with(cx, |nimbra, _| (nimbra.offline, nimbra.queue.len()));
@@ -695,7 +695,7 @@ fn actions_open_on_what_waited_closes_once_back_online() {
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
     fake.offline
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     cx.update(|window, cx| {
@@ -753,7 +753,7 @@ fn a_message_the_busy_server_had_no_room_for_waits_and_goes_at_the_next_try() {
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
     fake.busy.store(true, std::sync::atomic::Ordering::SeqCst);
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     let now = |cx: &mut gpui::VisualTestContext| {
@@ -787,7 +787,7 @@ fn a_draft_deleted_elsewhere_comes_back_to_be_sent_again_as_a_new_message() {
     wait(cx, Duration::from_secs(5));
     assert_eq!(fake.drafts.lock().unwrap().len(), 1, "saved as a draft");
     fake.drafts.lock().unwrap().clear();
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     assert!(sent(&fake).is_empty());
@@ -1707,7 +1707,7 @@ fn an_account_whose_message_is_on_its_way_signs_out_once_it_is_sent() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home]);
     write_new(cx, "mira@example.com", "Lunch", "See you at noon");
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
     nimbra.update(cx, |nimbra, cx| nimbra.sign_out(cx));
     cx.run_until_parked();
@@ -2691,7 +2691,7 @@ fn reply_waiting_to_go(
             .expect("saved as a draft")
     });
     fake.add_message("t1", &draft, &["DRAFT"], 2_000);
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
     assert!(
         nimbra.read_with(cx, |n, _| n.compose.is_none()),

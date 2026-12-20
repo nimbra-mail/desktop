@@ -1574,7 +1574,7 @@ mod window_tests {
         // The first message of the run, where the rich editor can't start (as in the tests,
         // or on Linux without WPE WebKit): it is written in the plain fields.
         event(&nimbra, cx, Event::OpenUrls(links));
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         let undo = undo_time(&nimbra, cx);
         wait(cx, undo);
         let lunch = (
@@ -1606,7 +1606,7 @@ mod window_tests {
         write_new(cx, "ana@example.com", "Plans", "Tomorrow");
         event(&nimbra, cx, mailto("mailto:mira@example.com?subject=Lunch"));
         assert_eq!(notice(&nimbra, cx), Some(t!("system-mailto-busy")));
-        cx.simulate_keystrokes("cmd-enter");
+        cx.simulate_keystrokes("secondary-enter");
         let undo = undo_time(&nimbra, cx);
         wait(cx, undo);
         let plans = (

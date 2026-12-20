@@ -195,7 +195,7 @@ fn cmd_w_closes_the_window_and_the_thread_stays() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
     let window = open_in_window(&nimbra, cx);
-    keys(window, cx, "cmd-w");
+    keys(window, cx, "secondary-w");
     assert!(!is_open(window, cx));
     assert!(asked_of(&work, "w1").is_empty());
     assert_eq!(rows(&nimbra, cx), ["w1"]);
