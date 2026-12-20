@@ -107,6 +107,21 @@ impl Toast {
     }
 }
 
+/// The size of a card that shows each of `cards` (its text, its button's label) in turn:
+/// as large as the largest, so it changes in place from one to the next.
+pub fn fitting(
+    cards: &[(SharedString, SharedString)],
+    room: f32,
+    text_system: &WindowTextSystem,
+) -> (f32, f32) {
+    cards
+        .iter()
+        .map(|(text, button)| Toast::new(text, button, room, text_system))
+        .fold((0., 0.), |(width, height), card| {
+            (width.max(card.width), height.max(card.height))
+        })
+}
+
 /// The text in lines no wider than `wrap`, broken only at spaces (and at its own line
 /// breaks), so a word is never split; a word wider than a line on its own is broken where
 /// it reaches the edge.
@@ -225,5 +240,32 @@ mod tests {
             long.width - short.width,
             long.button_width - short.button_width
         );
+    }
+
+    #[test]
+    fn a_card_fits_the_longest_button_of_those_it_shows() {
+        let mut app = gpui::TestAppContext::single();
+        let cx = app.add_empty_window();
+        let (both, each) = cx.update(|window, _| {
+            let card = |text: &str, button: &str| -> (SharedString, SharedString) {
+                (text.to_string().into(), button.to_string().into())
+            };
+            let cards = [
+                card("Nimbra 0.1.79 is ready. Restart to update.", "Restart"),
+                card(
+                    "Nimbra 0.1.79 is available.",
+                    "Aktualisieren und neu starten",
+                ),
+                card("Up to date.", "OK"),
+            ];
+            let each = cards
+                .clone()
+                .map(|(text, button)| Toast::new(&text, &button, 2000., window.text_system()));
+            (fitting(&cards, 2000., window.text_system()), each)
+        });
+        // The second card is the widest: its button outgrows the first's longer text.
+        assert!(each[1].width > each[0].width && each[1].width > each[2].width);
+        let height = each.iter().map(|card| card.height).fold(0., f32::max);
+        assert_eq!(both, (each[1].width, height));
     }
 }

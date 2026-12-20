@@ -5159,19 +5159,28 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = match p {
-                menus::Pill::Update(p) => system_events::update_notice(&p.version),
+            let version = match p {
+                menus::Pill::Update(p) => p.version.as_str(),
                 // As wide as an update's: the same card in the same place.
-                menus::Pill::FirstSync { .. } | menus::Pill::Cooldown { .. } => {
-                    system_events::update_notice("0.0.00")
-                }
+                menus::Pill::FirstSync { .. } | menus::Pill::Cooldown { .. } => "0.0.00",
             };
-            let restart = t!("actions-menu-restart");
-            let ready = Toast::new(&ready, &restart, room, window.text_system());
+            let cards = [(
+                system_events::update_notice(version),
+                t!("actions-menu-restart"),
+            )];
+            // Linux may offer the version with an Update button instead: the card fits both.
+            #[cfg(target_os = "linux")]
+            let cards = [
+                cards[0].clone(),
+                (
+                    system_events::available_notice(version),
+                    t!("actions-menu-update"),
+                ),
+            ];
             UpdatePlace {
                 frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
-                size: (ready.width, ready.height),
+                size: toast::fitting(&cards, room, window.text_system()),
             }
         });
         let pushed = self
