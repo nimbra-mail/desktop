@@ -9,6 +9,7 @@
 ### Changed
 - **Gmail over IMAP downloads your mail much faster.** A Gmail account connected over IMAP used to download its mail for offline use one step a minute. It now fetches many conversations at a time, and stops for the day before it reaches Gmail's own daily download limit, so your account is never locked out of IMAP. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - Two tests can no longer hang or fail on their own: the loopback HTTPS test gives up after 10 seconds if no request comes, and the loading-screen test no longer trips on a computer that has just started. Thanks, [pincetgore](https://github.com/pincetgore).
+- **A smaller Nimbra.** The app is about a third smaller to download and on disk, as it's now built without its symbol table and optimised as a whole. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ### Fixed
 - **The Linux update card fits its Update button too.** When Linux offers a newer version with an Update button instead of Restart, the card is now sized for whichever of the two it shows, so a longer Update label never cuts its text short. Thanks, [pincetgore](https://github.com/pincetgore).
