@@ -8,6 +8,8 @@ sending-sent = Bericht verstuurd.
 sending-sent-waiting = “{ $subject }” verstuurd, dat stond te wachten.
 sending-copy-later = Nimbra bewaart een kopie en zet die in Verstuurd zodra de server dat toestaat.
 sending-copy-unconfirmed = Nimbra kon niet controleren of Verstuurd een kopie heeft.
+sending-copy-no-sent = Dit account heeft geen map Verstuurd, dus Nimbra bewaart een kopie. Kies er een in Instellingen › Accounts, dan zet Nimbra die daar.
+sending-choose-sent = Kies map Verstuurd
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = De bijlagen worden nog naar het gekozen account verplaatst. Probeer het zo opnieuw.

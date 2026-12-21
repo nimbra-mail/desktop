@@ -60,6 +60,51 @@ fn copy_note(copy: Option<mail::SentCopy>) -> Option<SharedString> {
 }
 
 impl Nimbra {
+    /// `with_copy_note` for a message `account` sent. An IMAP account with no Sent folder
+    /// can't file the copy it keeps until one is chosen: the note says so, and the notice's
+    /// button opens that choice in Settings.
+    pub(super) fn copy_noted(
+        &mut self,
+        account: &str,
+        said: impl Into<SharedString>,
+        copy: Option<mail::SentCopy>,
+    ) -> SharedString {
+        if copy_note(copy).is_none() || !self.has_no_sent(account) {
+            return with_copy_note(said, copy);
+        }
+        let said: SharedString = format!("{} {}", said.into(), t!("sending-copy-no-sent")).into();
+        let action = NoticeAction::ChooseSent(account.to_string());
+        self.notice_action = Some((said.clone(), action));
+        said
+    }
+
+    /// Whether `account`, an IMAP account, is known to have no folder doing Sent: neither
+    /// the server's own nor one chosen in Settings (`role_folders`). Not known before its
+    /// folders are listed. Gmail over IMAP files its own.
+    pub(super) fn has_no_sent(&self, account: &str) -> bool {
+        let Some(entry) = self.settings.accounts.iter().find(|a| a.id == account) else {
+            return false;
+        };
+        let gmail = entry.servers.as_ref().is_some_and(|s| s.is_gmail());
+        if entry.kind() != AccountKind::Imap || gmail {
+            return false;
+        }
+        let Some(client) = self.client_for(Some(account)) else {
+            return false;
+        };
+        let roles = client.role_folders();
+        let listed = !roles.is_empty() || !self.labels_of(account).is_empty();
+        listed && !roles.iter().any(|(role, _)| *role == mail::Role::Sent)
+    }
+
+    /// Files `account`'s kept copies now if its Sent folder was just chosen in Settings,
+    /// once its new connection, which reads the choice, is in place (`set_mailbox`).
+    pub(super) fn file_copies_chosen(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.sent_chosen.remove(account) {
+            self.file_kept_copies(account, false, cx);
+        }
+    }
+
     /// The reconnect loop is no longer wanted: its account was left, or Gmail is back.
     pub(super) fn stop_retrying(&mut self) {
         self.retrying = false;
@@ -353,9 +398,11 @@ impl Nimbra {
                                         this.close_menu_window(cx);
                                     }
                                     let said = back_online_notice(sent, set_aside, &kept);
-                                    this.tell(with_copy_note(said, copy));
+                                    let said = this.copy_noted(&account, said, copy);
+                                    this.tell(said);
                                 } else if let Some(said) = busy_over_notice(sent, set_aside, &kept) {
-                                    this.tell(with_copy_note(said, copy));
+                                    let said = this.copy_noted(&account, said, copy);
+                                    this.tell(said);
                                 }
                                 this.refresh(cx);
                                 cx.notify();
@@ -631,7 +678,7 @@ impl Nimbra {
                         Some(_) => t!("sending-sent"),
                         None => t!("sending-sent-waiting", subject = subject),
                     };
-                    self.notice = Some(with_copy_note(sent, Some(copy)));
+                    self.notice = Some(self.copy_noted(&job.account, sent, Some(copy)));
                 }
                 // Settings › Composing: the conversation it answers is done now.
                 if self.settings.done_after_answer

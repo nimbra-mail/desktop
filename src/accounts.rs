@@ -710,7 +710,8 @@ impl Nimbra {
                             && this.reads_as(&account)
                         {
                             this.others.insert(id.clone(), connection);
-                            this.open_other_store(id, cx);
+                            this.open_other_store(id.clone(), cx);
+                            this.file_copies_chosen(&id, cx);
                         }
                     }
                     this.save_waiting_drafts(cx);
@@ -2141,6 +2142,10 @@ impl Nimbra {
             return;
         }
         entry.mailboxes.set(role, label.as_deref());
+        // Its kept copies wait for a Sent folder: filed once the new connection has it.
+        if role == nimbra_core::mail::Role::Sent {
+            self.sent_chosen.insert(account.to_string());
+        }
         let connection = self.client_for(Some(account));
         let address = connection
             .as_ref()
@@ -2252,6 +2257,7 @@ impl Nimbra {
                 this.save_waiting_drafts(cx);
                 this.refresh_labels(true, cx);
                 this.refresh(cx);
+                this.file_copies_chosen(&id, cx);
                 cx.notify();
             })
             .ok();

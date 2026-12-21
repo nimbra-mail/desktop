@@ -8,6 +8,8 @@ sending-sent = Письмо отправлено.
 sending-sent-waiting = Отправлено ожидавшее письмо «{ $subject }».
 sending-copy-later = Копия сохранена и попадёт в «Отправленные», когда сервер это позволит.
 sending-copy-unconfirmed = Не удалось проверить, есть ли копия в «Отправленных».
+sending-copy-no-sent = У этого аккаунта нет папки «Отправленные», поэтому копия сохранена. Выберите папку в разделе «Настройки › Аккаунты», и копия попадёт туда.
+sending-choose-sent = Выбрать папку «Отправленные»
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Вложения ещё переносятся в выбранный аккаунт. Повторите чуть позже.

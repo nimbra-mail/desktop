@@ -411,7 +411,8 @@ impl mail::Provider for ForwardGone {
 }
 
 /// `Fake` as an IMAP account's server files the copies in Sent it kept
-/// (`retry_sent_copies`, which answers `Filing::filed` and counts), and with
+/// (`retry_sent_copies`, which answers `Filing::filed` and counts), with the folders
+/// `Filing::roles` doing Sent and the rest (`role_folders`), and with
 /// `Filing::unanswered` as one whose answer to a saved draft's send never comes
 /// (`mail::MayHaveArrived`). Everything else is the fake's.
 pub(super) struct Filing(pub(super) Arc<Fake>, pub(super) Filed);
@@ -423,6 +424,7 @@ pub(super) struct Filed {
     pub(super) unanswered: std::sync::atomic::AtomicBool,
     /// Saved drafts asked to be sent.
     pub(super) sends: std::sync::atomic::AtomicUsize,
+    pub(super) roles: Mutex<Vec<(mail::Role, mail::Label)>>,
 }
 
 impl mail::Provider for Filing {
@@ -456,11 +458,21 @@ impl mail::Provider for Filing {
         }
         self.0.send_saved_with_copy(id)
     }
+    fn send_with_copy(
+        &self,
+        draft: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SentCopy> {
+        self.0.send_with_copy(draft, outgoing)
+    }
     fn retry_sent_copies(&self) -> Option<mail::SentCopy> {
         self.1
             .retried
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         *self.1.filed.lock().unwrap()
+    }
+    fn role_folders(&self) -> Vec<(mail::Role, mail::Label)> {
+        self.1.roles.lock().unwrap().clone()
     }
 }
 
@@ -4539,4 +4551,73 @@ fn a_sent_message_whose_copy_is_kept_on_this_device_says_so() {
         super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
     assert_eq!(notice, Some(said));
     assert!(notice.is_some_and(|n| n.contains(t!("sending-copy-later").as_ref())));
+}
+
+#[test]
+fn an_imap_account_with_no_sent_folder_says_so_and_offers_to_choose_one() {
+    let fake = Fake::new("me@example.com");
+    fake.sent_copy_missing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let folder = |role, name: &str| (role, mail::Label::new(name, name));
+    // Its folders are listed, and none does Sent.
+    *filing.1.roles.lock().unwrap() = vec![folder(mail::Role::Trash, "Trash")];
+    let send = |cx: &mut gpui::VisualTestContext| {
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("secondary-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        nimbra.read_with(cx, |nimbra, _| {
+            let notice = nimbra.notice.clone();
+            let action = nimbra
+                .notice_action
+                .clone()
+                .filter(|(text, _)| Some(text) == notice.as_ref())
+                .map(|(_, action)| action);
+            (notice, action)
+        })
+    };
+    let said: SharedString =
+        format!("{} {}", t!("sending-sent"), t!("sending-copy-no-sent")).into();
+    assert_eq!(
+        send(cx),
+        (Some(said), Some(NoticeAction::ChooseSent(id.clone())))
+    );
+    // With a Sent folder, the copy is filed when the server allows it, and nothing is asked.
+    *filing.1.roles.lock().unwrap() = vec![folder(mail::Role::Sent, "Sent")];
+    let said =
+        super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
+    assert_eq!(send(cx), (Some(said), None));
+}
+
+#[test]
+fn choosing_a_sent_folder_files_the_kept_copies_at_once() {
+    use nimbra_core::mail::Role;
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    // Its saved sign-in reads the connection built again for the choice.
+    sign_in_anew(&id, filing.clone());
+    let retried = || filing.1.retried.load(Ordering::SeqCst);
+    // Just tried after a check: the next check leaves them for a while.
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    let before = retried();
+    // Another folder for Archive leaves them.
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Archive, Some("Old mail".into()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(retried(), before);
+    // A folder chosen for Sent files them now, on the connection that reads it.
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Sent, Some("Sent mail".into()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1);
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1, "once");
 }

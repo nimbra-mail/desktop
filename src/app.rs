@@ -378,6 +378,9 @@ pub enum NoticeAction {
     /// Signs in to this Microsoft account again, asking to send through Microsoft
     /// (`smtp::TurnedOff`: its organization turned SMTP off).
     SignInToSend(String),
+    /// Opens this IMAP account's Sent in Settings › Accounts › Mailbox behaviors: it has no
+    /// Sent folder, so the copies of what it sends wait on this device until one is chosen.
+    ChooseSent(String),
 }
 
 impl NoticeAction {
@@ -386,6 +389,7 @@ impl NoticeAction {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
             NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
+            NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
         }
     }
 }
@@ -1218,6 +1222,9 @@ pub struct Nimbra {
     copies_tried: HashMap<String, std::time::Instant>,
     /// The accounts filing them right now.
     filing_copies: HashSet<String>,
+    /// The accounts whose Sent folder was just chosen in Settings: they file their kept
+    /// copies as soon as their new connection reads the choice (`file_copies_chosen`).
+    sent_chosen: HashSet<String>,
     /// Those of `sends` that could not leave this Mac and wait for the connection.
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
@@ -2238,6 +2245,7 @@ impl Nimbra {
             catch_up_said: HashMap::new(),
             copies_tried: HashMap::new(),
             filing_copies: HashSet::new(),
+            sent_chosen: HashSet::new(),
             queue: Vec::new(),
             sends: Vec::new(),
             assistant_held: None,
@@ -3882,7 +3890,7 @@ impl Nimbra {
         account: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.open_settings_with(tab, account, false, cx);
+        self.open_settings_with(tab, account, false, None, cx);
     }
 
     /// Settings › Accounts, on `account`'s page.
@@ -3891,16 +3899,31 @@ impl Nimbra {
             Some(settings_window::Tab::Accounts),
             Some(account),
             true,
+            None,
             cx,
         );
     }
 
-    /// `open_settings_on`; with `page`, on `account`'s page in Accounts.
+    /// Settings › Accounts, on `account`'s page with its Sent in Mailbox behaviors focused:
+    /// where a folder is chosen for an account with none (`NoticeAction::ChooseSent`).
+    pub(super) fn open_sent_setting(&mut self, account: String, cx: &mut Context<Self>) {
+        self.open_settings_with(
+            Some(settings_window::Tab::Accounts),
+            Some(account),
+            true,
+            Some("mailbox-sent"),
+            cx,
+        );
+    }
+
+    /// `open_settings_on`; with `page`, on `account`'s page in Accounts, and with `focus`,
+    /// the control of that setting focused and scrolled into view.
     fn open_settings_with(
         &mut self,
         tab: Option<settings_window::Tab>,
         account: Option<String>,
         page: bool,
+        focus: Option<&'static str>,
         cx: &mut Context<Self>,
     ) {
         self.menu = None;
@@ -3914,6 +3937,9 @@ impl Nimbra {
                     }
                     if page {
                         settings.open_account_page(account.clone());
+                    }
+                    if let Some(focus) = focus {
+                        settings.focus_setting(focus, cx);
                     }
                     window.activate_window()
                 })
@@ -3947,6 +3973,9 @@ impl Nimbra {
                         }
                         if page {
                             settings.open_account_page(account);
+                        }
+                        if let Some(focus) = focus {
+                            settings.focus_setting(focus, cx);
                         }
                         settings
                     })

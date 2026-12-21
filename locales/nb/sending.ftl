@@ -8,6 +8,8 @@ sending-sent = Meldingen er sendt.
 sending-sent-waiting = Sendte «{ $subject }», som ventet.
 sending-copy-later = Nimbra tar vare på en kopi og legger den i Sendt når serveren tillater det.
 sending-copy-unconfirmed = Nimbra kunne ikke sjekke at Sendt har en kopi.
+sending-copy-no-sent = Denne kontoen har ingen Sendt-mappe, så Nimbra tar vare på en kopi. Velg en i Innstillinger › Kontoer, så legger Nimbra den der.
+sending-choose-sent = Velg Sendt-mappe
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Vedleggene flyttes fortsatt til kontoen du valgte. Prøv igjen om et øyeblikk.

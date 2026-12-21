@@ -909,6 +909,15 @@ impl SettingsWindow {
         self.editing_account = account;
     }
 
+    /// The control with the stop `id` focused and scrolled into view once the page draws,
+    /// with the focus ring, as a search result shows it.
+    pub(super) fn focus_setting(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        self.pending_focus = Some(self.stops.handle(id, cx));
+        self.stops.reveal();
+        cx.notify();
+    }
+
     /// Makes the Diagnostics report anew: the app's state now, and the log read off the
     /// main thread.
     fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
