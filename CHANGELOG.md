@@ -17,6 +17,7 @@
 - **Smoother scrolling in long conversations.** Where a message starts its quoted history, and the start shown of a very long message, are now worked out once instead of on every frame while you scroll. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Switches slide.** Turning a setting on or off in Settings now slides its switch across and fades its colour, instead of jumping. With Reduce motion on, it changes at once. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Snappier IMAP accounts, and lighter long newsletters.** A mail check that finds nothing new no longer saves an IMAP account's whole index again, which on a large mailbox wrote megabytes every 30 seconds and made opening a page or a conversation wait for it. And an email's HTML is now shared by every copy of its row instead of copied for each, so a list of long newsletters takes less memory. Thanks, [nils-fl](https://github.com/nils-fl).
+- **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
 
 ### Fixed
 - Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
