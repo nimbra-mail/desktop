@@ -4421,6 +4421,9 @@ fn subject_line(size: f32) -> f32 {
 /// The room at either side of a big centred title on an empty pane, when it wraps.
 pub(crate) const EMPTY_SIDE: f32 = 48.;
 
+/// The room between an empty pane's tile (`empty_tile`) and its title.
+pub(crate) const EMPTY_TILE_GAP: f32 = 22.;
+
 /// The room between an empty pane's big title and the line under it: little, so the two
 /// read as one block (the title's and the line's own leading add to it).
 pub(crate) const EMPTY_TITLE_GAP: f32 = 4.;
@@ -4435,6 +4438,23 @@ fn empty_heading(title: impl IntoElement, line: impl IntoElement) -> Div {
         .gap(dp(EMPTY_TITLE_GAP))
         .child(title)
         .child(line)
+}
+
+/// The tile over an empty pane's title: the pane's icon on a raised, rounded square, as
+/// the reader shows while no conversation is open and an empty mailbox shows.
+fn empty_tile(t: &Theme, name: &str) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(56.))
+        .rounded(dp(16.))
+        .bg(t.raised)
+        .border_1()
+        .border_color(t.border)
+        .shadow(vec![shadow(t.shadow, 6., 18., -4.)])
+        .child(icon(name, 24., t.text2))
 }
 
 /// The line under an empty pane's big title (`empty_heading`).

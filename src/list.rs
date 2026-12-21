@@ -340,21 +340,8 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(dp(56.))
-                    .rounded(dp(16.))
-                    .bg(t.raised)
-                    .border_1()
-                    .border_color(t.border)
-                    .shadow(vec![shadow(t.shadow, 6., 18., -4.)])
-                    .child(icon("inbox", 24., t.text2)),
-            )
-            .child(div().h(dp(22.)).flex_none())
+            .child(empty_tile(t, super::palette::view_icon(self.mailbox)))
+            .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
                 title_text(&self.inbox_name(), 28., t.text),
                 empty_line(line, t.text2),
@@ -2261,8 +2248,9 @@ impl Nimbra {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),
         };
-        let (title, line) = if search {
+        let (tile, title, line) = if search {
             (
+                "search",
                 t!("list-empty-search-title"),
                 t!(
                     "list-empty-search-line",
@@ -2271,11 +2259,13 @@ impl Nimbra {
             )
         } else if unlisted {
             (
+                super::palette::view_icon(self.mailbox),
                 t!("list-empty-unlisted-title"),
                 t!("list-empty-unlisted-line"),
             )
         } else {
             (
+                super::palette::view_icon(self.mailbox),
                 t!("list-empty-title", mailbox = self.inbox_name()),
                 match self.mailbox.base() {
                     View::Snoozed => t!("list-empty-snoozed-line"),
@@ -2293,13 +2283,14 @@ impl Nimbra {
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(dp(14.))
             // A title too long for one line wraps centred, clear of the pane's edges.
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
+            .child(empty_tile(t, tile))
+            .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
-                title_text(&title, 34., t.text),
+                title_text(&title, 28., t.text),
                 empty_line(line, t.text2),
             ))
             .into_any_element()
