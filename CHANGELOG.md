@@ -13,6 +13,7 @@
 - **Reorder recipients by dragging.** Drag a recipient's pill before or after another, within To, Cc or Bcc or into another of them; a line shows where it will go. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed
+- In Settings › Spaces, each account's drag handle now lines up with the left edge of its Space's icon, so the accounts read as part of the Space above them.
 - **One focus style, and matching search fields.** What the keyboard is on now has a violet edge that follows its shape, with no gap around it, in Settings and in the main window's sidebar, where it was a thin green line. The main window's search and Settings' search look the same and keep their size as you type: violet while you're in them, green while a search is on.
 - **Sturdier on a Mac.** Nimbra's Mac code now talks to macOS through one modern layer that checks every call, instead of an old one that checked none, so a mistake there is caught while Nimbra is tested, before it reaches you. Thanks, [pincetgore](https://github.com/pincetgore).
 - **The sidebar says why your mail download is paused.** When downloading your mail for offline use stops, the sidebar and Settings now say why: you're offline, the account is signed out, it reached the daily download limit, or the server asked Nimbra to slow down or isn't answering. They also say when it goes on again, instead of showing a percentage that doesn't move. Thanks, [kwinchester531](https://github.com/kwinchester531).

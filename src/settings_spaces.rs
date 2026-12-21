@@ -274,11 +274,12 @@ fn account_face(
             .flex()
             .items_center()
             .gap(dp(12.))
-            .pl(dp(12.))
+            // The grip's dots start at the Space chip's left edge: the header's grip
+            // (12 + 16) and gap (12), less where the dots start in the 16 glyph (7 of 24).
+            .pl(dp(40. - 16. * 7. / 24.))
             .pr(dp(18.))
             .py(dp(10.))
             .child(grip(&t))
-            .child(div().w(dp(8.)))
             .child(match &photo {
                 Some(photo) => me_avatar(Some(photo), &initial, 24.),
                 None => {
