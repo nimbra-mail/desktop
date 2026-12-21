@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
+
 ## [0.1.80] - 2026-12-21
 
 ### New
