@@ -60,6 +60,7 @@ app-list-changed = Lista s-a schimbat între timp, așa că nu s-a făcut nimic.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Conectarea pentru { $whose } a expirat. Treceți la acel cont pentru a vă reconecta.
 app-another-sign-in-expired = Conectarea pentru alt cont a expirat. Treceți la acel cont pentru a vă reconecta.
+app-portable-unguarded = Nimbra nu a putut face folderele sale de pe această unitate private. Alte persoane care folosesc acest PC le pot deschide și modifica.
 app-microsoft-expired = Conectarea la Microsoft a expirat. Conectați-vă din nou pentru a continua.
 app-password-refused = Serverul nu mai acceptă parola acestui cont. Conectați-vă din nou pentru a continua.
 app-token-refused = Serverul nu mai acceptă tokenul API al acestui cont. Conectați-vă din nou pentru a continua.

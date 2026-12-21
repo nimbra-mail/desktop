@@ -60,6 +60,7 @@ app-list-changed = A lista közben megváltozott, ezért nem történt semmi.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Lejárt a bejelentkezés ehhez: { $whose }. Váltson rá az újracsatlakozáshoz.
 app-another-sign-in-expired = Egy másik fiók bejelentkezése lejárt. Váltson rá az újracsatlakozáshoz.
+app-portable-unguarded = A Nimbra nem tudta ezen a meghajtón csak az Ön számára elérhetővé tenni a mappáit. A gép többi felhasználója megnyithatja és módosíthatja őket.
 app-microsoft-expired = Lejárt a Microsoft-bejelentkezése. A folytatáshoz jelentkezzen be újra.
 app-password-refused = A szerver már nem fogadja el a fiók jelszavát. A folytatáshoz jelentkezzen be újra.
 app-token-refused = A szerver már nem fogadja el a fiók API-tokenjét. A folytatáshoz jelentkezzen be újra.

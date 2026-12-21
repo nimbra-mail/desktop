@@ -60,6 +60,7 @@ app-list-changed = Liste bu arada değişti, bu yüzden hiçbir şey yapılmadı
 # { $whose } is the account’s address.
 app-other-sign-in-expired = { $whose } hesabının oturumu sona erdi. Yeniden bağlanmak için o hesaba geçin.
 app-another-sign-in-expired = Başka bir hesabın oturumu sona erdi. Yeniden bağlanmak için o hesaba geçin.
+app-portable-unguarded = Nimbra bu sürücüdeki klasörlerini yalnızca size özel yapamadı. Bu bilgisayarı kullanan diğer kişiler onları açıp değiştirebilir.
 app-microsoft-expired = Microsoft oturumunuz sona erdi. Devam etmek için yeniden oturum açın.
 app-password-refused = Sunucu artık bu hesabın parolasını kabul etmiyor. Devam etmek için yeniden oturum açın.
 app-token-refused = Sunucu artık bu hesabın API belirtecini kabul etmiyor. Devam etmek için yeniden oturum açın.

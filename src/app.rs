@@ -3091,6 +3091,12 @@ impl Nimbra {
         .detach();
         this.watch_for_updates(cx);
         this.greet_new_version(cx);
+        // A portable copy whose folders could not be kept to this user (a FAT or exFAT
+        // drive): said once (`folders::take_unguarded_notice`).
+        #[cfg(target_os = "windows")]
+        if crate::folders::take_unguarded_notice() {
+            this.notice = Some(t!("app-portable-unguarded"));
+        }
         this.watch_news(cx);
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and

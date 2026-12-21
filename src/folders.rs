@@ -186,10 +186,15 @@ pub fn install() {
     nimbra_core::quota::keep_slow_downs();
     #[cfg(all(not(test), target_os = "windows"))]
     if is_portable() {
+        let mut kept = true;
         for dir in [data(), cache()].into_iter().flatten() {
             if let Err(error) = keep_to_this_user(&dir) {
                 eprintln!("nimbra: {}: {error:#}", dir.display());
+                kept = false;
             }
+        }
+        if !kept {
+            tell_unguarded_once();
         }
     }
     #[cfg(not(target_os = "macos"))]
@@ -198,6 +203,37 @@ pub fn install() {
     {
         eprintln!("nimbra: {error:#}");
     }
+}
+
+/// Set at start when a portable copy's folders could not be kept to this user, for the
+/// window to say so (`take_unguarded_notice`).
+#[cfg(target_os = "windows")]
+static UNGUARDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// In `data()`: there once the user has been told this copy's folders are open to others.
+#[cfg(all(not(test), target_os = "windows"))]
+const UNGUARDED_TOLD: &str = "unguarded-told";
+
+/// Has the window tell the user, once for this copy, that its folders could not be kept to
+/// them (a drive with no access lists, such as FAT or exFAT, or an error): the log alone
+/// is never read. Not again once told, as a USB stick stays what it is.
+#[cfg(all(not(test), target_os = "windows"))]
+fn tell_unguarded_once() {
+    let Some(told) = data_file(UNGUARDED_TOLD) else {
+        return;
+    };
+    if told.is_file() {
+        return;
+    }
+    UNGUARDED.store(true, std::sync::atomic::Ordering::Relaxed);
+    let _ = std::fs::write(&told, b"");
+}
+
+/// Whether the window should say this portable copy's folders are open to others on the
+/// PC (`tell_unguarded_once`). True once a run at most.
+#[cfg(target_os = "windows")]
+pub fn take_unguarded_notice() -> bool {
+    UNGUARDED.swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// The access list a portable copy's folders get: this user, the system and
@@ -214,8 +250,9 @@ fn only_this_user(sid: &str) -> String {
 /// its own (`only_this_user`), which Windows hands on to everything already in it.
 ///
 /// Done once: a folder whose list is already its own (this, or one the user set) is left
-/// as it is. A drive with no access lists (FAT, exFAT) can't keep one, which is reported
-/// and not otherwise in the way.
+/// as it is. A drive with no access lists (FAT, exFAT) can't keep one: that is an error,
+/// which the window tells the user about once (`tell_unguarded_once`), and the folder is
+/// used as it is.
 #[cfg(target_os = "windows")]
 fn keep_to_this_user(dir: &std::path::Path) -> anyhow::Result<()> {
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
@@ -263,6 +300,10 @@ fn keep_to_this_user(dir: &std::path::Path) -> anyhow::Result<()> {
             });
         LocalFree(Some(HLOCAL(wanted.0)));
         set?;
+    }
+    // A drive with no access lists can take the call and keep nothing.
+    if !has_own_list(dir)? {
+        anyhow::bail!("this drive keeps no access lists (FAT or exFAT)");
     }
     Ok(())
 }

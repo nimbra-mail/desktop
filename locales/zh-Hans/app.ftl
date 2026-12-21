@@ -60,6 +60,7 @@ app-list-changed = 列表在此期间已发生变化，因此未执行任何操�
 # { $whose } is the account’s address.
 app-other-sign-in-expired = { $whose } 的登录已过期。切换到该账户以重新连接。
 app-another-sign-in-expired = 另一个账户的登录已过期。切换到该账户以重新连接。
+app-portable-unguarded = Nimbra 无法将它在此驱动器上的文件夹设为仅你可用。使用这台电脑的其他人可以打开和更改它们。
 app-microsoft-expired = 你的 Microsoft 登录已过期。请重新登录以继续。
 app-password-refused = 服务器不再接受此账户的密码。请重新登录以继续。
 app-token-refused = 服务器不再接受此账户的 API 令牌。请重新登录以继续。

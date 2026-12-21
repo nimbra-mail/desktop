@@ -60,6 +60,7 @@ app-list-changed = Die Liste hat sich inzwischen geändert, daher wurde nichts g
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Die Anmeldung für { $whose } ist abgelaufen. Wechsle zu diesem Konto, um es neu zu verbinden.
 app-another-sign-in-expired = Die Anmeldung für ein anderes Konto ist abgelaufen. Wechsle zu diesem Konto, um es neu zu verbinden.
+app-portable-unguarded = Nimbra konnte seine Ordner auf diesem Laufwerk nicht nur für dich zugänglich machen. Andere, die diesen PC nutzen, können sie öffnen und ändern.
 app-microsoft-expired = Deine Microsoft-Anmeldung ist abgelaufen. Melde dich erneut an, um fortzufahren.
 app-password-refused = Der Server akzeptiert das Passwort dieses Kontos nicht mehr. Melde dich erneut an, um fortzufahren.
 app-token-refused = Der Server akzeptiert das API-Token dieses Kontos nicht mehr. Melde dich erneut an, um fortzufahren.

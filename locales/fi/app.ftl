@@ -60,6 +60,7 @@ app-list-changed = Lista muuttui sillä välin, joten mitään ei tehty.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Tilin { $whose } kirjautuminen vanheni. Vaihda siihen, niin voit yhdistää uudelleen.
 app-another-sign-in-expired = Toisen tilin kirjautuminen vanheni. Vaihda siihen, niin voit yhdistää uudelleen.
+app-portable-unguarded = Nimbra ei voinut rajata tämän aseman kansioitaan vain sinun käyttöösi. Muut tämän tietokoneen käyttäjät voivat avata ja muuttaa niitä.
 app-microsoft-expired = Microsoft-kirjautumisesi vanheni. Kirjaudu uudelleen jatkaaksesi.
 app-password-refused = Palvelin ei enää hyväksy tämän tilin salasanaa. Kirjaudu uudelleen jatkaaksesi.
 app-token-refused = Palvelin ei enää hyväksy tämän tilin API-tunnusta. Kirjaudu uudelleen jatkaaksesi.

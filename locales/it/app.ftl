@@ -64,6 +64,7 @@ app-list-changed = Nel frattempo l’elenco è cambiato, quindi non è stato fat
 # { $whose } is the account’s address.
 app-other-sign-in-expired = L’accesso per { $whose } è scaduto. Passa a quell’account per riconnetterti.
 app-another-sign-in-expired = L’accesso per un altro account è scaduto. Passa a quell’account per riconnetterti.
+app-portable-unguarded = Nimbra non è riuscito a rendere private le sue cartelle su questa unità. Altre persone che usano questo PC possono aprirle e modificarle.
 app-microsoft-expired = Il tuo accesso a Microsoft è scaduto. Accedi di nuovo per continuare.
 app-password-refused = Il server non accetta più la password di questo account. Accedi di nuovo per continuare.
 app-token-refused = Il server non accetta più il token API di questo account. Accedi di nuovo per continuare.

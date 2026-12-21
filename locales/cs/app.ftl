@@ -68,6 +68,7 @@ app-list-changed = Seznam se mezitím změnil, takže se nic neprovedlo.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Přihlášení k účtu { $whose } vypršelo. Přepni se na něj a připoj se znovu.
 app-another-sign-in-expired = Přihlášení k jinému účtu vypršelo. Přepni se na něj a připoj se znovu.
+app-portable-unguarded = Nimbra nemohla na tomto disku zpřístupnit své složky jen tobě. Ostatní, kdo tento počítač používají, je mohou otevřít a změnit.
 app-microsoft-expired = Tvé přihlášení k Microsoftu vypršelo. Pokračuj novým přihlášením.
 app-password-refused = Server přestal přijímat heslo tohoto účtu. Pokračuj novým přihlášením.
 app-token-refused = Server přestal přijímat token API tohoto účtu. Pokračuj novým přihlášením.
