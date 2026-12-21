@@ -12,6 +12,7 @@
 - Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
 - **Each Space keeps to its own mail.** New mail for an account in another Space no longer shows up in the All inboxes of the Space you're in; it waits in its own Space. The same goes for a change made in another Space, such as a star or a draft, in every account's mailboxes.
 - **Smooth scrolling with many conversations picked.** With a long run of conversations picked, the list worked out what a drag would carry again for every picked row it drew, on every frame, so scrolling could stutter. It now does this once. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Italic text in an email is italic.** With Show original formatting off, words an email puts in italics were drawn upright, as Nimbra had only Geist's upright faces. It now has Geist's italic and bold italic. Thanks, [MDrueke](https://github.com/MDrueke).
 
 ## [0.1.80] - 2026-12-21
 
