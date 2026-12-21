@@ -5621,6 +5621,7 @@ impl Nimbra {
                             att_for_preview.clone(),
                             account.as_deref(),
                             reading::Fetch::Preview,
+                            None,
                             cx,
                         )
                     })),

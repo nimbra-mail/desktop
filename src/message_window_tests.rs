@@ -300,3 +300,41 @@ fn a_thread_is_known_by_its_key_without_making_one() {
         }
     }
 }
+
+/// An attached message that does not open (here the fake server's `file`, which is no
+/// email) says so over the window it was clicked in: the main window may be behind it.
+#[test]
+fn an_attached_message_that_does_not_open_says_so_over_its_window() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let window = open_in_window(&nimbra, cx);
+    let postacert = mail::Attachment {
+        message_id: "w1".into(),
+        attachment_id: "2".into(),
+        name: "postacert.eml".into(),
+        mime: "message/rfc822".into(),
+        size: 4,
+        rfc_message_id: None,
+    };
+    let over: gpui::AnyWindowHandle = window.into();
+    nimbra.update(cx, |n, cx| {
+        n.fetch_attachment(postacert, None, reading::Fetch::Open, Some(over), cx)
+    });
+    cx.run_until_parked();
+    let said = t!("system-eml-unreadable", name = "postacert.eml");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.window_notice, Some((over, said.clone())));
+        assert_eq!(n.notice, None, "not in the main window");
+        assert!(n.attachment_busy.is_empty());
+    });
+    // Once that window is gone, a notice is the main window's again.
+    nimbra.update(cx, |n, cx| {
+        n.close_window_notice(cx);
+        n.message_windows.clear();
+        n.say_in(Some(over), said.clone());
+    });
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.window_notice, None);
+        assert_eq!(n.notice, Some(said));
+    });
+}

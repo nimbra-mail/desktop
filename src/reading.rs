@@ -1515,17 +1515,20 @@ impl Nimbra {
     /// Downloads an attachment and does `what` with it: Quick Look from a private temporary
     /// folder (the Mac's), or saves it where Settings › General says and shows it in its
     /// folder (`Fetch`). Only an invitation, a PDF or an image is opened with another app.
+    /// What goes wrong is said in the window it was asked in (`shown_in`, a message window;
+    /// `None` is the main one, `say_in`).
     pub(super) fn fetch_attachment(
         &mut self,
         att: mail::Attachment,
         account: Option<&str>,
         what: Fetch,
+        shown_in: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
-        if self.attachment_busy.contains_key(&att.attachment_id) {
+        let key = attachment_key(&att);
+        if self.attachment_busy.contains_key(&key) {
             return;
         }
-        let key = att.attachment_id.clone();
         // Shown again where it was saved this session, rather than saved twice.
         if what == Fetch::Show
             && let Some(path) = self.attachment_files.get(&key).filter(|p| p.is_file())
@@ -1535,7 +1538,7 @@ impl Nimbra {
         }
         // A message attached to this one opens in a window of its own (`opened_emails`).
         if what == Fetch::Open && crate::eml_files::is_message(&att.name, &att.mime) {
-            self.open_attached_message(att, account, cx);
+            self.open_attached_message(att, account, shown_in, cx);
             return;
         }
         // An email from a file has its files with it (`eml_files`), in no account.
@@ -1548,7 +1551,10 @@ impl Nimbra {
             match path {
                 Ok(path) => cx.open_with_system(&path),
                 Err(error) => {
-                    self.notice = Some(t!("reading-preview-failed", error = error.to_string()));
+                    self.say_in(
+                        shown_in,
+                        t!("reading-preview-failed", error = error.to_string()),
+                    );
                     cx.notify();
                 }
             }
@@ -1559,7 +1565,7 @@ impl Nimbra {
             None
         } else {
             let Some(client) = self.client_for(account) else {
-                self.notice = Some(t!("reading-attachments-need-account"));
+                self.say_in(shown_in, t!("reading-attachments-need-account"));
                 cx.notify();
                 return;
             };
@@ -1588,7 +1594,10 @@ impl Nimbra {
             Fetch::Save | Fetch::Show => match downloads_dir() {
                 Ok(downloads) => Some(self.save_to.place(&downloads)),
                 Err(error) => {
-                    self.notice = Some(t!("reading-save-failed", error = error.to_string()));
+                    self.say_in(
+                        shown_in,
+                        t!("reading-save-failed", error = error.to_string()),
+                    );
                     cx.notify();
                     return;
                 }
@@ -1601,7 +1610,10 @@ impl Nimbra {
                 Some(crate::saving::Place::Folder { dir, missing }) => {
                     if let Some(missing) = missing {
                         this.update(cx, |this, cx| {
-                            this.notice = Some(t!("reading-saved-to-downloads", folder = &missing));
+                            this.say_in(
+                                shown_in,
+                                t!("reading-saved-to-downloads", folder = &missing),
+                            );
                             cx.notify();
                         })
                         .ok();
@@ -1619,8 +1631,10 @@ impl Nimbra {
                         Ok(Ok(None)) | Err(_) => return,
                         Ok(Err(error)) => {
                             this.update(cx, |this, cx| {
-                                this.notice =
-                                    Some(t!("reading-ask-save-failed", error = error.to_string()));
+                                this.say_in(
+                                    shown_in,
+                                    t!("reading-ask-save-failed", error = error.to_string()),
+                                );
                                 cx.notify();
                             })
                             .ok();
@@ -1684,11 +1698,12 @@ impl Nimbra {
                         }
                     }
                     Err(error) if error.is::<NotWhatItSays>() => {
-                        this.notice = Some(t!("reading-open-not-what-it-says"))
+                        this.say_in(shown_in, t!("reading-open-not-what-it-says"))
                     }
-                    Err(error) => {
-                        this.notice = Some(t!("reading-download-failed", error = error.to_string()))
-                    }
+                    Err(error) => this.say_in(
+                        shown_in,
+                        t!("reading-download-failed", error = error.to_string()),
+                    ),
                 }
                 cx.notify();
             })
@@ -4461,8 +4476,8 @@ impl Nimbra {
                     && (crate::eml_files::is_message(&att.name, &att.mime)
                         || (cfg!(not(target_os = "macos"))
                             && viewable(&att.name, &att.mime).is_some()));
-                let opening =
-                    opens && self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Open);
+                let key = attachment_key(att);
+                let opening = opens && self.attachment_busy.get(&key) == Some(&Fetch::Open);
                 let (glyph, tint) = file_look(&att.name, &att.mime);
                 let kind = att
                     .name
@@ -4496,11 +4511,12 @@ impl Nimbra {
                                 let accent = t.violet;
                                 d.cursor_pointer()
                                     .hover(move |s| s.text_color(accent))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(move |this, _, window, cx| {
                                         this.fetch_attachment(
                                             open.clone(),
                                             open_from.as_deref(),
                                             Fetch::Open,
+                                            message_window_of(window),
                                             cx,
                                         )
                                     }))
@@ -4569,25 +4585,24 @@ impl Nimbra {
                                 } else {
                                     (Fetch::Show, "folder", t!("reading-show-in-folder"))
                                 };
-                                let busy =
-                                    self.attachment_busy.get(&att.attachment_id) == Some(&look);
+                                let busy = self.attachment_busy.get(&key) == Some(&look);
                                 attachment_button(t, glyph, busy, false)
                                     .id(("attachment-preview", base + i))
                                     .press(t)
                                     .tooltip(tip(t.dark, label, ""))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(move |this, _, window, cx| {
                                         this.fetch_attachment(
                                             preview.clone(),
                                             from.as_deref(),
                                             look,
+                                            message_window_of(window),
                                             cx,
                                         )
                                     }))
                             })
                             .child({
-                                let busy = self.attachment_busy.get(&att.attachment_id)
-                                    == Some(&Fetch::Save);
-                                let saved = self.attachment_saved.contains_key(&att.attachment_id);
+                                let busy = self.attachment_busy.get(&key) == Some(&Fetch::Save);
+                                let saved = self.attachment_saved.contains_key(&key);
                                 let label = match (saved, self.save_to.ask) {
                                     (true, true) => t!("reading-saved"),
                                     (false, true) => t!("reading-save-ask"),
@@ -4608,11 +4623,12 @@ impl Nimbra {
                                 .press(t)
                                 .tooltip(tip(t.dark, label, ""))
                                 .on_click(cx.listener(
-                                    move |this, _, _, cx| {
+                                    move |this, _, window, cx| {
                                         this.fetch_attachment(
                                             save.clone(),
                                             save_from.as_deref(),
                                             Fetch::Save,
+                                            message_window_of(window),
                                             cx,
                                         )
                                     },
@@ -5154,11 +5170,12 @@ impl Nimbra {
                                     .id(("event-add", i))
                                     .press_soft()
                                     .on_click(cx.listener(
-                                        move |this, _, _, cx| {
+                                        move |this, _, window, cx| {
                                             this.fetch_attachment(
                                                 invitation.clone(),
                                                 account.as_deref(),
                                                 Fetch::Open,
+                                                message_window_of(window),
                                                 cx,
                                             )
                                         },
@@ -5290,10 +5307,7 @@ impl Nimbra {
                 .press_soft()
                 .tooltip(tip(t.dark, hint, ""))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    let host = window
-                        .root::<MessageWindow>()
-                        .flatten()
-                        .map(|_| window.window_handle());
+                    let host = message_window_of(window);
                     this.unsubscribe(&link, account.clone(), host, cx)
                 }))
         });
@@ -6932,6 +6946,21 @@ pub(super) fn download_found(
     }
 }
 
+/// The message window `window` is, if it is one (`None`: the main window).
+pub(super) fn message_window_of(window: &Window) -> Option<gpui::AnyWindowHandle> {
+    window
+        .root::<MessageWindow>()
+        .flatten()
+        .map(|_| window.window_handle())
+}
+
+/// What an attachment is known by while it is downloaded, saved or opened: its message's id
+/// with its own. An attachment id alone is its part's number, the same in many messages (the
+/// PEC message and its receipts, say).
+pub(super) fn attachment_key(att: &mail::Attachment) -> (String, String) {
+    (att.message_id.clone(), att.attachment_id.clone())
+}
+
 /// A file of a message, found where the message is now (`download_found`).
 pub(super) fn download_attachment(
     client: &mail::Client,
@@ -7819,7 +7848,7 @@ mod window_tests {
     /// What a click on the attachment's Save button does.
     fn save(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
         nimbra.update(cx, |n, cx| {
-            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+            n.fetch_attachment(menu(), None, Fetch::Save, None, cx)
         });
         cx.run_until_parked();
     }
@@ -7864,7 +7893,7 @@ mod window_tests {
         // The dialog asked about replacing it, and the user said yes.
         std::fs::write(dir.join("lunch.txt"), b"an older menu").expect("a file");
         nimbra.update(cx, |n, cx| {
-            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+            n.fetch_attachment(menu(), None, Fetch::Save, None, cx)
         });
         cx.run_until_parked();
         assert!(cx.did_prompt_for_new_path(), "the Save dialog first");
@@ -7937,6 +7966,38 @@ mod window_tests {
         }
     }
 
+    /// A PEC message and its receipts have attachments of the same part numbers: one still
+    /// downloading in another message holds up none of this one's.
+    #[test]
+    fn an_attachment_busy_in_another_message_holds_up_none_of_the_same_id_here() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, one_thread());
+        nimbra.update(cx, |n, _| {
+            n.attachment_busy
+                .insert(("t2".into(), "a1".into()), Fetch::Open);
+        });
+        let postacert = mail::Attachment {
+            name: "postacert.eml".into(),
+            mime: "message/rfc822".into(),
+            ..menu()
+        };
+        nimbra.update(cx, |n, cx| {
+            n.fetch_attachment(postacert, None, Fetch::Open, None, cx)
+        });
+        cx.run_until_parked();
+        // Fetched: the fake server's `file` is no email, and it says so.
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        assert_eq!(
+            notice,
+            Some(t!("system-eml-unreadable", name = "postacert.eml"))
+        );
+        // The other message's download goes on, and this one's is over.
+        let busy = nimbra.read_with(cx, |n, _| {
+            n.attachment_busy.keys().cloned().collect::<Vec<_>>()
+        });
+        assert_eq!(busy, [("t2".to_string(), "a1".to_string())]);
+    }
+
     #[test]
     fn a_save_dialog_closed_saves_nothing() {
         let fake = one_thread();
@@ -7944,7 +8005,7 @@ mod window_tests {
         let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
         let dir = saving_in(&nimbra, cx, true);
         nimbra.update(cx, |n, cx| {
-            n.fetch_attachment(menu(), None, Fetch::Save, cx)
+            n.fetch_attachment(menu(), None, Fetch::Save, None, cx)
         });
         cx.run_until_parked();
         cx.simulate_new_path_selection(|_| None);

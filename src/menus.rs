@@ -1220,6 +1220,8 @@ pub(super) struct NoticeToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) toast: Toast,
     pub(super) dark: bool,
+    /// Over a message window (`Nimbra::window_notice`), not the main one.
+    pub(super) over: bool,
 }
 
 impl Render for NoticeToast {
@@ -1283,10 +1285,15 @@ impl Render for NoticeToast {
                             .w(dp(self.toast.button_width))
                             .h(dp(toast::DISMISS.1))
                             .press_soft()
-                            .on_click(cx.listener(move |_, _, _, cx| {
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let over = this.over;
                                 owner
                                     .update(cx, |owner, cx| {
-                                        owner.notice = None;
+                                        if over {
+                                            owner.close_window_notice(cx);
+                                        } else {
+                                            owner.notice = None;
+                                        }
                                         cx.notify();
                                     })
                                     .ok();
@@ -4518,7 +4525,14 @@ impl Nimbra {
             self.display,
             // Comes in smoothly, and stays with the main window.
             |window| crate::popup::enter(window, true),
-            |_, cx| cx.new(|_| NoticeToast { owner, toast, dark }),
+            |_, cx| {
+                cx.new(|_| NoticeToast {
+                    owner,
+                    toast,
+                    dark,
+                    over: false,
+                })
+            },
         );
         let Some(floating) = opened else {
             return;
@@ -4539,6 +4553,131 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// Says `text` in the window something was asked in: over the message window
+    /// `shown_in` while it is open (`window_notice`), else at the bottom of the main window.
+    pub(super) fn say_in(
+        &mut self,
+        shown_in: Option<gpui::AnyWindowHandle>,
+        text: impl Into<SharedString>,
+    ) {
+        let text = text.into();
+        let open = shown_in.filter(|over| {
+            self.message_windows
+                .iter()
+                .any(|handle| gpui::AnyWindowHandle::from(*handle) == *over)
+        });
+        match open {
+            Some(over) => self.window_notice = Some((over, text)),
+            None => self.notice = Some(text),
+        }
+    }
+
+    /// Shows the notice of a message window (`window_notice`) as that window draws, in a
+    /// pop-up at its bottom centre: the main window may be behind it, and a window that
+    /// is covered does not draw. Only while Nimbra is the app in use, as the main window's.
+    pub(super) fn sync_window_notice(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let here = window.window_handle();
+        let wanted = self
+            .window_notice
+            .clone()
+            .filter(|(over, _)| *over == here && crate::integration::app_is_active());
+        let shown_here = self
+            .window_notice_shown
+            .as_ref()
+            .is_some_and(|(over, _)| *over == here);
+        if wanted == self.window_notice_shown || (wanted.is_none() && !shown_here) {
+            return;
+        }
+        self.window_notice_shown = wanted.clone();
+        let room = from_screen(window.bounds().size.width);
+        let toast = wanted.map(|(_, text)| {
+            let dismiss = t!("actions-menu-dismiss");
+            Toast::with_action(&text, None, &dismiss, room, window.text_system())
+        });
+        cx.spawn(async move |this, cx| {
+            this.update(cx, |this, cx| this.place_window_notice(here, toast, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// `sync_notice_window` for a message window's notice: over `over`, in a pop-up of its
+    /// own on every system (as the Undo pill there), gone by itself after a few seconds.
+    fn place_window_notice(
+        &mut self,
+        over: gpui::AnyWindowHandle,
+        toast: Option<Toast>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(floating) = self.window_notice_popup.take() {
+            floating.remove(cx);
+            cx.notify();
+        }
+        self.window_notice_gen += 1;
+        let (Some(toast), Some(&(frame, display))) = (toast, self.window_frames.get(&over)) else {
+            return;
+        };
+        let (width, height) = (toast.width, toast.height);
+        let seconds = (4. + toast.text.chars().count() as f32 / 25.).min(20.);
+        let origin = gpui::point(
+            frame.origin.x + (frame.size.width - to_screen(width)) / 2. - to_screen(MENU_MARGIN),
+            frame.origin.y + frame.size.height - to_screen(height + 24.) - to_screen(MENU_MARGIN),
+        );
+        let owner = cx.weak_entity();
+        let dark = self.dark;
+        let opened = open_notice(
+            cx,
+            None,
+            gpui::Bounds::new(
+                origin,
+                gpui::size(
+                    to_screen(width + 2. * MENU_MARGIN),
+                    to_screen(height + 2. * MENU_MARGIN),
+                ),
+            ),
+            display,
+            crate::popup::enter_over_key,
+            |_, cx| {
+                cx.new(|_| NoticeToast {
+                    owner,
+                    toast,
+                    dark,
+                    over: true,
+                })
+            },
+        );
+        let Some(floating) = opened else {
+            return;
+        };
+        self.window_notice_popup = Some(floating);
+        cx.notify();
+        let shown = self.window_notice_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_secs_f32(seconds))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.window_notice_gen == shown {
+                    this.close_window_notice(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Puts away the notice over a message window (`window_notice`): its time is up, or
+    /// Dismiss.
+    pub(super) fn close_window_notice(&mut self, cx: &mut Context<Self>) {
+        self.window_notice = None;
+        self.window_notice_shown = None;
+        self.window_notice_gen += 1;
+        if let Some(floating) = self.window_notice_popup.take() {
+            floating.remove(cx);
+        }
+        cx.notify();
     }
 
     /// The notices drawn in the main window (`NOTICES_IN_WINDOW`), each with where it sits in

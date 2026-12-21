@@ -1271,14 +1271,15 @@ pub struct Nimbra {
     /// The thread opened before its content was here: marked read once it is
     /// (`load_body`), so the server still says which of its messages are unread.
     read_on_load: Option<ThreadKey>,
-    /// Attachments being downloaded (by attachment id, with what for), and the ones just
+    /// Attachments being downloaded (by message and attachment id, `reading::attachment_key`:
+    /// another message has attachments of the same ids), with what for, and the ones just
     /// saved. Shown on the attachment itself, not as a message at the bottom (which would
     /// hide the email's web view while it shows).
-    attachment_busy: HashMap<String, reading::Fetch>,
-    attachment_saved: HashMap<String, std::time::Instant>,
-    /// Where each attachment saved this session went, so Show in Folder shows that file
-    /// again rather than saving another copy.
-    attachment_files: HashMap<String, std::path::PathBuf>,
+    attachment_busy: HashMap<(String, String), reading::Fetch>,
+    attachment_saved: HashMap<(String, String), std::time::Instant>,
+    /// Where each attachment saved this session went (by message and attachment id), so Show
+    /// in Folder shows that file again rather than saving another copy.
+    attachment_files: HashMap<(String, String), std::path::PathBuf>,
     /// The events of each calendar invitation read this session (`invite.rs`), by message
     /// and attachment id: `None` while it is fetched, or when it could not be.
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
@@ -1332,6 +1333,13 @@ pub struct Nimbra {
     /// The button the notice with this text offers; any other notice has none.
     notice_action: Option<(SharedString, NoticeAction)>,
     notice_gen: usize,
+    /// A notice about something done in a message window, shown over that window rather
+    /// than the main one, which it may cover (`say_in`, `sync_window_notice`); the one
+    /// showing, and its pop-up.
+    window_notice: Option<(gpui::AnyWindowHandle, SharedString)>,
+    window_notice_shown: Option<(gpui::AnyWindowHandle, SharedString)>,
+    window_notice_popup: Option<menus::Floating<NoticeToast>>,
+    window_notice_gen: usize,
     /// The search panel (opened with / or ⌘F): its field, the results so far (from the mail
     /// on this Mac, then Gmail's), the highlighted row (0 is "All results"), and whether
     /// Gmail is still being asked.
@@ -2293,6 +2301,10 @@ impl Nimbra {
             notice_shown: None,
             notice_action: None,
             notice_gen: 0,
+            window_notice: None,
+            window_notice_shown: None,
+            window_notice_popup: None,
+            window_notice_gen: 0,
             focus_restore: None,
             sidebar_toggled: None,
             peek: crate::autohide::Peek::new(),

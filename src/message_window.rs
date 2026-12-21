@@ -522,6 +522,10 @@ impl Render for MessageWindow {
             n.settle_folds();
             n.window_frames.insert(handle, (frame, display));
         });
+        // A notice about something done here (an attached message that would not open,
+        // say), shown over this window (`Nimbra::say_in`).
+        self.owner
+            .update(cx, |n, cx| n.sync_window_notice(window, cx));
         if self._placement.is_none() {
             self._placement = Some(cx.observe_window_bounds(window, |this, window, cx| {
                 let (handle, frame) = (window.window_handle(), window.bounds());

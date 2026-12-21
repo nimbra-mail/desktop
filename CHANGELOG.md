@@ -33,6 +33,7 @@
 - **Search finds words with accents on Gmail and Outlook.** Searching for a word such as "colchão" or "promoção" on a Gmail or Outlook account kept loading and found nothing, as their servers refused the search. It now finds them, as a search without accents always did.
 - **Mail sent from Outlook and Microsoft 365 shows once in Sent, and sends faster.** Microsoft puts a copy of what you send in Sent itself, so the one Nimbra added made two of each. Nimbra no longer adds its own, and no longer waits a few seconds for Microsoft's copy before the message counts as sent.
 - **Some signed emails show their text and files again.** A signed email whose parts were marked in a certain way, as some certified mail (PEC) providers may do, showed no text or attachments and said its signature was invalid. It now opens whole, with its signature checked.
+- **Clicking an attached email always opens it, or says why not.** In a conversation where several messages have attachments in the same place, such as a PEC (posta elettronica certificata) message with its receipts, clicking postacert.eml could do nothing while another message's attachment was still downloading. And when an attached email couldn't be opened from a message in its own window, the reason showed only in the main window, which might be hidden behind it. It now opens, and if it can't, the message window says why.
 
 ## [0.1.80] - 2026-12-21
 
