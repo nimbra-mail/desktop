@@ -96,7 +96,7 @@ impl Nimbra {
                     .clone()
                     .unwrap_or_else(|| crate::editor::text_to_html(&draft.body));
                 row.body = rich::from_html(&html).into();
-                row.html = Some(html);
+                row.html = Some(html.into());
                 row.header = crate::data::Header {
                     from: mail::Person {
                         name: my_name,
@@ -526,17 +526,24 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    scheduled::send(&store, &*client, &id)
+                    scheduled::send_with_report(&store, &*client, &id)
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.sending_scheduled.remove(&w.item.draft_id);
+                let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
                 match outcome {
-                    Some(Outcome::Sent) => {
+                    Some(SendReport::Sent(_)) => {
                         this.notice = Some(t!("scheduling-sent-now", subject = &subject))
                     }
-                    Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
-                    None => this.tell(t!("scheduling-not-sent", subject = &subject)),
+                    Some(SendReport::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
+                    // Never sent again by itself: it is in Drafts, off the schedule.
+                    Some(SendReport::Unknown) => {
+                        this.tell(super::outgoing::maybe_sent_notice(&subject))
+                    }
+                    Some(SendReport::NotSaved) | None => {
+                        this.tell(t!("scheduling-not-sent", subject = &subject))
+                    }
                 }
                 this.reread_scheduled(cx);
                 if outcome.is_some() {
@@ -614,11 +621,7 @@ impl Nimbra {
                 .id("send-scheduled-now")
                 .press_soft()
                 .when(sending, |b| b.opacity(0.6))
-                .tooltip(tip(t.dark, t!("scheduling-send-it-now"), send_key.clone()))
-                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                    // The hint is told apart by its message's key.
-                    this.set_hint(*hovered, "scheduling-send-it-now", send_key.clone(), cx)
-                }))
+                .tooltip(tip(t.dark, t!("scheduling-send-it-now"), send_key))
                 .on_click(cx.listener(|this, _, _, cx| this.send_scheduled_now(cx))),
             )
             .child(div().w(dp(6.)))
@@ -628,14 +631,7 @@ impl Nimbra {
                     .id("change-time")
                     .relative()
                     .press(t)
-                    .tooltip(tip(
-                        t.dark,
-                        t!("scheduling-change-time-tip"),
-                        time_key.clone(),
-                    ))
-                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.set_hint(*hovered, "scheduling-change-time-tip", time_key.clone(), cx)
-                    }))
+                    .tooltip(tip(t.dark, t!("scheduling-change-time-tip"), time_key))
                     // Where Change time's menu drops from, also when opened with H.
                     .child(
                         gpui::canvas(
@@ -658,10 +654,7 @@ impl Nimbra {
                 action_button(t, "x", &t!("scheduling-cancel"), !narrow)
                     .id("cancel-schedule")
                     .press(t)
-                    .tooltip(tip(t.dark, t!("scheduling-cancel-tip"), cancel_key.clone()))
-                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.set_hint(*hovered, "scheduling-cancel-tip", cancel_key.clone(), cx)
-                    }))
+                    .tooltip(tip(t.dark, t!("scheduling-cancel-tip"), cancel_key))
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_schedule(cx))),
             )
             .child(div().flex_1())

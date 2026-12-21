@@ -236,7 +236,9 @@ settings-text-size-named = 文字サイズ：{ $size }
 settings-text-size-back-to-default = デフォルトに戻す
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = 自動
+settings-app-icon-nimbra-light = Nimbra ライト
+settings-app-icon-nimbra-dark = Nimbra ダーク
 settings-app-icon-daybreak = 夜明け
 settings-app-icon-borealis = オーロラ
 settings-app-icon-ember = 残り火
@@ -769,3 +771,4 @@ settings-smime-expired = この証明書は有効期限が切れています。
 settings-smime-keychain = 証明書を{ -secrets }に保存できませんでした。
 settings-attachment-reminder = 添付ファイルのリマインダー
 settings-attachment-reminder-detail = 送信前に、本文で添付に触れているのに添付がない場合に確認します。
+settings-compose-in-window = 新規メッセージと返信を新しいウインドウで開く

@@ -2,8 +2,29 @@
 
 ## [Unreleased]
 
+### New
+- **Reply right under the message you're answering.** When you reply to an earlier message in a conversation, the reply opens just below that message instead of at the bottom, so it's clear which one you're answering. Replies to the latest message open where they always have, and popping a reply out and docking it back works as before. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Your reply shows in the conversation as soon as you send it.** You no longer wait for the server to file it in Sent before it appears under the message you answered. It goes again if you press Undo or it can't be sent, and gives way to the copy your mail server keeps once that arrives. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Your app icon shows in Finder too, and Nimbra Light and Dark are choices.** The icon you pick in Settings › Appearance now also shows in the Applications folder, Launchpad and Spotlight, not only the Dock. The default is now called Automatic and follows your Mac's icon style, and Nimbra Light and Nimbra Dark keep one look whatever the system uses. Going back to Automatic puts the app's own icon back. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Mailboxes with unread mail stand out.** In the sidebar, a mailbox, label or account that holds unread mail now has its name in bold, as Gmail does, so you can see where new mail is at a glance. Drafts, Sent and Trash stay as they are. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Write in a window of its own.** Turn on Open new messages and replies in a new window in Settings › Composing, and every new message, reply and forward opens in its own window instead of over your mail. A reply opens with the keyboard in its text. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Changed
+- **Lighter while mail loads.** Waiting for a loading line to show or go, Nimbra redrew the whole window on every frame; it now draws it again only at the moment the line changes, which saves power. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Opening Nimbra with a large mailbox is smoother.** Downloading older mail now starts in the background, so the window no longer stalls while it gets ready. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Fewer disk writes while Nimbra sits idle.** A check that finds nothing new no longer saves your Inbox to disk again. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Smoother scrolling in long conversations.** Where a message starts its quoted history, and the start shown of a very long message, are now worked out once instead of on every frame while you scroll. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Switches slide.** Turning a setting on or off in Settings now slides its switch across and fades its colour, instead of jumping. With Reduce motion on, it changes at once. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Snappier IMAP accounts, and lighter long newsletters.** A mail check that finds nothing new no longer saves an IMAP account's whole index again, which on a large mailbox wrote megabytes every 30 seconds and made opening a page or a conversation wait for it. And an email's HTML is now shared by every copy of its row instead of copied for each, so a list of long newsletters takes less memory. Thanks, [nils-fl](https://github.com/nils-fl).
+
 ### Fixed
 - Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
+- **Each Space keeps to its own mail.** New mail for an account in another Space no longer shows up in the All inboxes of the Space you're in; it waits in its own Space. The same goes for a change made in another Space, such as a star or a draft, in every account's mailboxes.
+- **Smooth scrolling with many conversations picked.** With a long run of conversations picked, the list worked out what a drag would carry again for every picked row it drew, on every frame, so scrolling could stutter. It now does this once. Thanks, [nils-fl](https://github.com/nils-fl).
+- **Italic text in an email is italic.** With Show original formatting off, words an email puts in italics were drawn upright, as Nimbra had only Geist's upright faces. It now has Geist's italic and bold italic. Thanks, [MDrueke](https://github.com/MDrueke).
+- **IMAP folders with older attachments load quickly again.** An attachment name an older mail program wrote with an accented letter (an umlaut, say) could make a message unreadable to Nimbra on some servers, such as Dovecot: it was fetched again on its own, so a folder with many of them took minutes to load, other requests timed out, and the message lost its paperclip. These names now read correctly. Thanks, [kurrat](https://github.com/kurrat).
+- **Sent mail on IMAP accounts gets to Sent even when the server won't take its copy at first.** When your mail server takes a message but its copy can't be put in Sent right then, Nimbra keeps the copy for up to 14 days and files it later, after a mail check or when you open Sent, without sending the message again. The notice after sending says so. Before, a missing Sent folder or a refused copy could leave a sent message out of Sent for good. Thanks, [Retengart](https://github.com/Retengart).
+- **A scheduled message is never sent twice.** If the server's answer to a scheduled message never arrives, Nimbra no longer tries it again by itself, which on an IMAP account could send it twice. It stays in Drafts, and Nimbra asks you to check Sent before sending it again. Thanks, [Retengart](https://github.com/Retengart).
 
 ## [0.1.80] - 2026-12-21
 

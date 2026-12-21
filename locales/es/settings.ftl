@@ -236,7 +236,9 @@ settings-text-size-named = Tamaño del texto: { $size }
 settings-text-size-back-to-default = Volver al predeterminado
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automático
+settings-app-icon-nimbra-light = Nimbra claro
+settings-app-icon-nimbra-dark = Nimbra oscuro
 settings-app-icon-daybreak = Amanecer
 settings-app-icon-borealis = Boreal
 settings-app-icon-ember = Brasa
@@ -779,3 +781,4 @@ settings-smime-expired = Este certificado ha caducado.
 settings-smime-keychain = No se pudo guardar el certificado en { -secrets }.
 settings-attachment-reminder = Recordatorio de adjuntos
 settings-attachment-reminder-detail = Antes de enviar, pregunta si el mensaje menciona un adjunto pero no tiene ninguno.
+settings-compose-in-window = Abrir los mensajes nuevos y las respuestas en una ventana nueva

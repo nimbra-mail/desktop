@@ -6,6 +6,8 @@ sending-sending = Odesílání…
 sending-sent = Zpráva odeslána.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Čekající zpráva „{ $subject }“ byla odeslána.
+sending-copy-later = Kopie zůstává uložená a do Odeslaných se přesune, jakmile to server dovolí.
+sending-copy-unconfirmed = Nepodařilo se ověřit, že je kopie v Odeslaných.
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Přílohy se ještě přesouvají do vybraného účtu. Zkus to za chvíli znovu.

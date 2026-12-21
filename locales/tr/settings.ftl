@@ -236,7 +236,9 @@ settings-text-size-named = { $size } metin boyutu
 settings-text-size-back-to-default = Varsayılana dön
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Otomatik
+settings-app-icon-nimbra-light = Nimbra açık
+settings-app-icon-nimbra-dark = Nimbra koyu
 settings-app-icon-daybreak = Şafak
 settings-app-icon-borealis = Kutup Işığı
 settings-app-icon-ember = Kor
@@ -779,3 +781,4 @@ settings-smime-expired = Bu sertifikanın süresi doldu.
 settings-smime-keychain = Sertifika { -secrets } içine kaydedilemedi.
 settings-attachment-reminder = Ek anımsatıcısı
 settings-attachment-reminder-detail = Göndermeden önce, ileti bir ekten bahsedip ek içermediğinde sorar.
+settings-compose-in-window = Yeni iletileri ve yanıtları yeni bir pencerede aç

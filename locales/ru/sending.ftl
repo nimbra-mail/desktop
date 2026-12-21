@@ -6,6 +6,8 @@ sending-sending = Отправка…
 sending-sent = Письмо отправлено.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Отправлено ожидавшее письмо «{ $subject }».
+sending-copy-later = Копия сохранена и попадёт в «Отправленные», когда сервер это позволит.
+sending-copy-unconfirmed = Не удалось проверить, есть ли копия в «Отправленных».
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Вложения ещё переносятся в выбранный аккаунт. Повторите чуть позже.

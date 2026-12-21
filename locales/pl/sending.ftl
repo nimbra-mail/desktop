@@ -6,6 +6,8 @@ sending-sending = Wysyłanie…
 sending-sent = Wiadomość wysłana.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Wysłano oczekującą wiadomość „{ $subject }”.
+sending-copy-later = Kopia jest zachowana i trafi do Wysłanych, gdy serwer na to pozwoli.
+sending-copy-unconfirmed = Nie udało się sprawdzić, czy w Wysłanych jest kopia.
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Załączniki wciąż są przenoszone do wybranego konta. Spróbuj ponownie za chwilę.

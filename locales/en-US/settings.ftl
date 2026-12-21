@@ -238,7 +238,9 @@ settings-text-size-named = { $size } text size
 settings-text-size-back-to-default = Back to Default
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatic
+settings-app-icon-nimbra-light = Nimbra Light
+settings-app-icon-nimbra-dark = Nimbra Dark
 settings-app-icon-daybreak = Daybreak
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Ember
@@ -302,6 +304,7 @@ settings-done-after-answer = Mark done after replying or forwarding
 settings-done-after-answer-detail = Once it has been sent, the conversation leaves the inbox, as with Done.
 settings-attachment-reminder = Attachment reminder
 settings-attachment-reminder-detail = Before sending, asks when your message mentions an attachment but has none.
+settings-compose-in-window = Open new messages and replies in a new window
 settings-send-from = Send new messages from
 settings-send-from-detail = Used on All inboxes and for links from other apps. On a single account, its own address is used.
 

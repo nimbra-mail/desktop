@@ -6,6 +6,8 @@ sending-sending = Sender…
 sending-sent = Meldingen er sendt.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Sendte «{ $subject }», som ventet.
+sending-copy-later = Nimbra tar vare på en kopi og legger den i Sendt når serveren tillater det.
+sending-copy-unconfirmed = Nimbra kunne ikke sjekke at Sendt har en kopi.
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Vedleggene flyttes fortsatt til kontoen du valgte. Prøv igjen om et øyeblikk.

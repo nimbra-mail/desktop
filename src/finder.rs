@@ -591,7 +591,7 @@ pub(super) fn found_preview(mail: &Mail, words: &[String]) -> String {
         mail.snippet.clone(),
         mail.body.len(),
         mail.earlier.len(),
-        mail.html.as_ref().map_or(0, String::len),
+        mail.html.as_deref().map_or(0, str::len),
         words.to_vec(),
     );
     if let Some(made) = MADE.with(|m| m.borrow().get(&key).cloned()) {

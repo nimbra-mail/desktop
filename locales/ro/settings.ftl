@@ -236,7 +236,9 @@ settings-text-size-named = Mărimea textului: { $size }
 settings-text-size-back-to-default = Înapoi la implicit
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automată
+settings-app-icon-nimbra-light = Nimbra luminoasă
+settings-app-icon-nimbra-dark = Nimbra întunecată
 settings-app-icon-daybreak = Zori
 settings-app-icon-borealis = Aurora
 settings-app-icon-ember = Jar
@@ -789,3 +791,4 @@ settings-smime-expired = Acest certificat a expirat.
 settings-smime-keychain = Certificatul nu a putut fi salvat în { -secrets }.
 settings-attachment-reminder = Memento pentru atașamente
 settings-attachment-reminder-detail = Înainte de trimitere, întreabă când mesajul pomenește un atașament, dar nu are.
+settings-compose-in-window = Deschide mesajele noi și răspunsurile într-o fereastră nouă

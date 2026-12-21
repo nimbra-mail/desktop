@@ -1140,10 +1140,19 @@ impl Nimbra {
             None => label.name.clone(),
         };
         let selected = self.mailbox == view;
+        // Bold while it holds unread mail, as Gmail's; not a Drafts' total, nor Sent or Trash.
+        let unread = count.is_some()
+            && !(own && self.labels.get(index).is_some_and(|l| l.counts_total()))
+            && !matches!(
+                role.map(keyboard::role_view),
+                Some(View::Sent | View::Trash)
+            );
         // Cut with "…" to the room the row has at the sidebar's width now, so a
         // long name shows more as the sidebar is dragged wider, and less as it
         // is dragged narrower. The open one is drawn in medium, a little wider.
-        let weight = if selected {
+        let weight = if unread {
+            FontWeight::SEMIBOLD
+        } else if selected {
             FontWeight::MEDIUM
         } else {
             FontWeight::NORMAL
@@ -1205,6 +1214,7 @@ impl Nimbra {
                     indent,
                     arrow,
                 )
+                .when(unread, bold)
                 .into_any_element()
             })
         };
@@ -1216,6 +1226,7 @@ impl Nimbra {
             std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
         );
         let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
+            .when(unread, bold)
             .id(("mailbox", view_key(view)))
             .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
             // Right-click: rename or delete the label; under All inboxes, delete it
@@ -1448,9 +1459,16 @@ impl Nimbra {
                     let count = Some(row_unread(&account.id))
                         .filter(|n| *n > 0)
                         .map(|n| n.to_string());
+                    // Bold while its inbox holds unread mail, as a mailbox's row.
+                    let weight = if count.is_some() {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::NORMAL
+                    };
                     let hover = t.hover;
                     let row = div()
                         .id(("account-row", i))
+                        .font_weight(weight)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -1477,10 +1495,10 @@ impl Nimbra {
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_color(if shown { t.text } else { t.text2 })
-                                .child(fit(
+                                .child(fit_by(
                                     &shown_name,
                                     label_room(self.side_w(), count.as_deref(), cx),
-                                    cx,
+                                    |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
                                 )),
                         )
                         // As every other row's count (All inboxes, the mailboxes): the
@@ -1694,6 +1712,17 @@ impl Nimbra {
             let hover = t.hover;
             let title = self.title(view);
             let selected = self.mailbox == view;
+            // Its count is its unread (not Drafts' or Scheduled's total).
+            let unread = count.is_some()
+                && matches!(
+                    view.base(),
+                    View::Inbox
+                        | View::Primary
+                        | View::Updates
+                        | View::Promotions
+                        | View::Social
+                        | View::Spam
+                );
             let look: crate::glide::Look = {
                 let (dark, title, count) = (t.dark, title.to_string(), count.clone());
                 std::rc::Rc::new(move || {
@@ -1705,6 +1734,7 @@ impl Nimbra {
                         selected,
                         None,
                     )
+                    .when(unread, bold)
                     .into_any_element()
                 })
             };
@@ -1721,6 +1751,7 @@ impl Nimbra {
                 )
             });
             let row = nav_in(t, icon_name, &title, count, selected, None, 0., arrow)
+                .when(unread, bold)
                 .id(("mailbox", view_key(view)))
                 .press(t)
                 // Shown only while its section shows what it hides.
@@ -1902,6 +1933,7 @@ impl Nimbra {
                         self.mailbox.is_every(),
                         None,
                     )
+                    .when(all_unread > 0, bold)
                     .mt(dp(SEARCH_GAP))
                     .id("all-inboxes")
                     .press(t)
@@ -3067,6 +3099,11 @@ pub(super) fn nav_in(
         )
         // The open one's icon and count in the accent, on its tint (the Figma kit's NavItem).
         .children(count.map(|n| mono(n, if selected { t.violet } else { t.text3 })))
+}
+
+/// A row holding unread mail: its name in semibold, its count as it is.
+fn bold(row: Div) -> Div {
+    row.font_weight(FontWeight::SEMIBOLD)
 }
 
 /// Laid over a row: once `armed`, scrolls `handle` so the row is in view, at least `top`

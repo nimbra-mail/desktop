@@ -6,6 +6,8 @@ sending-sending = Invio…
 sending-sent = Messaggio inviato.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = «{ $subject }», che era in attesa, è stato inviato.
+sending-copy-later = Nimbra ne tiene una copia e la mette in Inviati appena il server lo consente.
+sending-copy-unconfirmed = Nimbra non è riuscita a verificare che Inviati ne abbia una copia.
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Gli allegati si stanno ancora spostando sull’account scelto. Riprova tra un momento.

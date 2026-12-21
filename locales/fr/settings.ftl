@@ -236,7 +236,9 @@ settings-text-size-named = Taille de texte : { $size }
 settings-text-size-back-to-default = Revenir à la taille par défaut
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatique
+settings-app-icon-nimbra-light = Nimbra clair
+settings-app-icon-nimbra-dark = Nimbra sombre
 settings-app-icon-daybreak = Aube
 settings-app-icon-borealis = Boréale
 settings-app-icon-ember = Braise
@@ -779,3 +781,4 @@ settings-smime-expired = Ce certificat a expiré.
 settings-smime-keychain = Le certificat n’a pas pu être enregistré dans { -secrets }.
 settings-attachment-reminder = Rappel de pièce jointe
 settings-attachment-reminder-detail = Avant l’envoi, demande confirmation si le message mentionne une pièce jointe sans en avoir.
+settings-compose-in-window = Ouvrir les nouveaux messages et les réponses dans une nouvelle fenêtre

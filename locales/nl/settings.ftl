@@ -236,7 +236,9 @@ settings-text-size-named = Tekstgrootte: { $size }
 settings-text-size-back-to-default = Terug naar standaard
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatisch
+settings-app-icon-nimbra-light = Nimbra licht
+settings-app-icon-nimbra-dark = Nimbra donker
 settings-app-icon-daybreak = Dageraad
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Gloed
@@ -779,3 +781,4 @@ settings-smime-expired = Dit certificaat is verlopen.
 settings-smime-keychain = Het certificaat kon niet in { -secrets } worden bewaard.
 settings-attachment-reminder = Bijlageherinnering
 settings-attachment-reminder-detail = Vraagt voor het verzenden of je een bijlage noemt maar er geen hebt.
+settings-compose-in-window = Nieuwe berichten en antwoorden in een nieuw venster openen

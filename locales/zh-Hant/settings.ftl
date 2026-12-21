@@ -239,7 +239,9 @@ settings-text-size-named = 文字大小：{ $size }
 settings-text-size-back-to-default = 回到預設
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = 自動
+settings-app-icon-nimbra-light = Nimbra 淺色
+settings-app-icon-nimbra-dark = Nimbra 深色
 settings-app-icon-daybreak = 破曉
 settings-app-icon-borealis = 極光
 settings-app-icon-ember = 餘燼
@@ -775,3 +777,4 @@ settings-smime-expired = 此憑證已過期。
 settings-smime-keychain = 無法將憑證儲存到{ -secrets }。
 settings-attachment-reminder = 附件提醒
 settings-attachment-reminder-detail = 傳送前，如果郵件提到附件卻沒有附件，會先詢問。
+settings-compose-in-window = 在新視窗中打開新郵件和回覆

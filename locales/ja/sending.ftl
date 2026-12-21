@@ -6,6 +6,8 @@ sending-sending = 送信中…
 sending-sent = メッセージを送信しました。
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 待機中だった「{ $subject }」を送信しました。
+sending-copy-later = コピーを保存し、サーバーが許可したときに送信済みに入れます。
+sending-copy-unconfirmed = 送信済みにコピーがあるか確認できませんでした。
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = 添付ファイルを選択したアカウントに移動中です。しばらくしてからもう一度お試しください。

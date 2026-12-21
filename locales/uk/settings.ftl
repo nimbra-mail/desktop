@@ -236,7 +236,9 @@ settings-text-size-named = Розмір тексту: { $size }
 settings-text-size-back-to-default = Повернути стандартний
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Автоматично
+settings-app-icon-nimbra-light = Nimbra світла
+settings-app-icon-nimbra-dark = Nimbra темна
 settings-app-icon-daybreak = Світанок
 settings-app-icon-borealis = Сяйво
 settings-app-icon-ember = Жар
@@ -811,3 +813,4 @@ settings-smime-keychain = Не вдалося зберегти сертифік�
     }.
 settings-attachment-reminder = Нагадування про вкладення
 settings-attachment-reminder-detail = Перед надсиланням питає, якщо лист згадує вкладення, але його немає.
+settings-compose-in-window = Відкривати нові листи й відповіді в новому вікні

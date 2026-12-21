@@ -6,6 +6,8 @@ sending-sending = Αποστολή…
 sending-sent = Το μήνυμα στάλθηκε.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Στάλθηκε το «{ $subject }», που περίμενε.
+sending-copy-later = Ένα αντίγραφο φυλάσσεται και θα μπει στα Απεσταλμένα όταν το επιτρέψει ο διακομιστής.
+sending-copy-unconfirmed = Δεν ήταν δυνατό να ελεγχθεί αν υπάρχει αντίγραφο στα Απεσταλμένα.
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Τα συνημμένα μεταφέρονται ακόμη στον λογαριασμό που επιλέξατε. Δοκιμάστε ξανά σε λίγο.

@@ -6,6 +6,8 @@ sending-sending = Надсилання…
 sending-sent = Лист надіслано.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Надіслано «{ $subject }», що чекав у черзі.
+sending-copy-later = Копію збережено, і вона потрапить у «Надіслані», щойно сервер це дозволить.
+sending-copy-unconfirmed = Не вдалося перевірити, чи є копія в «Надісланих».
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Вкладення ще переміщуються до вибраного облікового запису. Спробуйте ще раз за мить.

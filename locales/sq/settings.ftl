@@ -239,7 +239,9 @@ settings-text-size-named = Madhësia e tekstit: { $size }
 settings-text-size-back-to-default = Kthe te e parazgjedhura
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatike
+settings-app-icon-nimbra-light = Nimbra e çelët
+settings-app-icon-nimbra-dark = Nimbra e errët
 settings-app-icon-daybreak = Agimi
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Prushi
@@ -782,3 +784,4 @@ settings-smime-expired = Kjo certifikatë ka skaduar.
 settings-smime-keychain = Certifikata nuk mund të ruhej te { -secrets }.
 settings-attachment-reminder = Kujtues për bashkëngjitje
 settings-attachment-reminder-detail = Para dërgimit, pyet kur mesazhi përmend një bashkëngjitje, por nuk ka asnjë.
+settings-compose-in-window = Hapi mesazhet e reja dhe përgjigjet në një dritare të re

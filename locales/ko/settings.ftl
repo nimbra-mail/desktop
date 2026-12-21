@@ -236,7 +236,9 @@ settings-text-size-named = 텍스트 크기: { $size }
 settings-text-size-back-to-default = 기본으로 되돌리기
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = 자동
+settings-app-icon-nimbra-light = Nimbra 라이트
+settings-app-icon-nimbra-dark = Nimbra 다크
 settings-app-icon-daybreak = 새벽
 settings-app-icon-borealis = 오로라
 settings-app-icon-ember = 잉걸불
@@ -769,3 +771,4 @@ settings-smime-expired = 이 인증서는 만료되었습니다.
 settings-smime-keychain = 인증서를 { -secrets }에 저장할 수 없습니다.
 settings-attachment-reminder = 첨부 파일 알림
 settings-attachment-reminder-detail = 보내기 전에 메시지에서 첨부를 언급했는데 첨부 파일이 없으면 확인합니다.
+settings-compose-in-window = 새 메시지와 답장을 새 창에서 열기
