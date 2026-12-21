@@ -80,7 +80,9 @@ mod platform {
                 addLocalMonitorForEventsMatchingMask: KEY_DOWN_MASK,
                 handler: &*handler
             ];
-            let _: *mut AnyObject = msg_send![monitor, retain];
+            if !monitor.is_null() {
+                let _: *mut AnyObject = msg_send![monitor, retain];
+            }
         }
         std::mem::forget(handler);
     }

@@ -165,7 +165,10 @@ unsafe fn ns_string(text: &str) -> *mut objc2::runtime::AnyObject {
     // SAFETY: the bytes are valid for their length and copied by the string.
     unsafe {
         let object: *mut AnyObject = msg_send![class!(NSString), alloc];
-        let object: *mut AnyObject = msg_send![object, initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(), length: text.len(), encoding: 4usize];
+        let object: *mut AnyObject = msg_send![object,
+            initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(),
+                   length: text.len(),
+                 encoding: 4usize];
         msg_send![object, autorelease]
     }
 }
@@ -275,7 +278,7 @@ pub fn query_settings(log: bool) -> futures::channel::oneshot::Receiver<Access> 
                 msg_send![settings, authorizationStatus],
                 msg_send![settings, alertSetting],
                 msg_send![settings, badgeSetting],
-                (has_style).then(|| msg_send![settings, alertStyle]),
+                has_style.then(|| msg_send![settings, alertStyle]),
             )
         };
         if log {
@@ -587,8 +590,9 @@ fn play(name: &str) {
             let _: () = msg_send![old, release];
         }
         let sound: *mut AnyObject = msg_send![class!(NSSound), alloc];
-        let sound: *mut AnyObject = msg_send![sound, initWithContentsOfFile: ns_string(&path.to_string_lossy()),
-                                                   byReference: true];
+        let sound: *mut AnyObject = msg_send![sound,
+            initWithContentsOfFile: ns_string(&path.to_string_lossy()),
+                       byReference: true];
         if sound.is_null() {
             return;
         }
@@ -775,7 +779,9 @@ fn submit(
                     done.send(result).ok();
                 }
             });
-            let _: () = msg_send![center(), addNotificationRequest: request, withCompletionHandler: &*handler];
+            let _: () = msg_send![center(),
+                addNotificationRequest: request,
+                 withCompletionHandler: &*handler];
         }
         let _: () = msg_send![content, release];
     }

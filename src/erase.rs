@@ -327,7 +327,8 @@ mod platform {
                         let _: () = msg_send![target, setSourceAlphaBlendFactor: ZERO];
                         let _: () =
                             msg_send![target, setDestinationRGBBlendFactor: ONE_MINUS_SOURCE_ALPHA];
-                        let _: () = msg_send![target, setDestinationAlphaBlendFactor: ONE_MINUS_SOURCE_ALPHA];
+                        let _: () = msg_send![target,
+                            setDestinationAlphaBlendFactor: ONE_MINUS_SOURCE_ALPHA];
                     }
                 }
             }

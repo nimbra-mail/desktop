@@ -513,7 +513,10 @@ fn read_macos_pasteboard() -> Option<ClipboardMedia> {
         // autoreleased.
         unsafe {
             let s: *mut AnyObject = msg_send![class!(NSString), alloc];
-            let s: *mut AnyObject = msg_send![s, initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(), length: text.len(), encoding: UTF8];
+            let s: *mut AnyObject = msg_send![s,
+                initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(),
+                       length: text.len(),
+                     encoding: UTF8];
             msg_send![s, autorelease]
         }
     }

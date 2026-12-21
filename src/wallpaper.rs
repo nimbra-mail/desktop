@@ -370,7 +370,14 @@ mod mac {
                 wall.last = Some(window_frame);
 
                 let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+                if workspace.is_null() {
+                    return;
+                }
+                // Nil when macOS has no picture for the screen.
                 let url: *mut AnyObject = msg_send![workspace, desktopImageURLForScreen: screen];
+                if url.is_null() {
+                    return;
+                }
                 let Some(path) = string_of(msg_send![url, path]) else {
                     return;
                 };
@@ -430,6 +437,9 @@ mod mac {
             };
             // Smaller first: the blur hides the detail, and costs a fraction.
             let scale = filter("CILanczosScaleTransform");
+            if scale.is_null() {
+                return None;
+            }
             let _: () = msg_send![scale, setValue: image, forKey: ns_string("inputImage")];
             let _: () =
                 msg_send![scale, setValue: number(scale_factor), forKey: ns_string("inputScale")];
@@ -441,8 +451,13 @@ mod mac {
             // Clamped, so the edges are not blurred into transparency, then cut back.
             let clamped: *mut AnyObject = msg_send![small, imageByClampingToExtent];
             let blur = filter("CIGaussianBlur");
+            if blur.is_null() {
+                return None;
+            }
             let _: () = msg_send![blur, setValue: clamped, forKey: ns_string("inputImage")];
-            let _: () = msg_send![blur, setValue: number(BLUR * scale_factor), forKey: ns_string("inputRadius")];
+            let _: () = msg_send![blur,
+                setValue: number(BLUR * scale_factor),
+                  forKey: ns_string("inputRadius")];
             let soft: *mut AnyObject = msg_send![blur, outputImage];
             if soft.is_null() {
                 return None;
@@ -479,6 +494,8 @@ mod mac {
         unsafe { CGImageRelease(image) };
     }
 
+    /// The Core Image filter named `name`, or nil.
+    ///
     /// # Safety
     /// Inside an autorelease pool.
     unsafe fn filter(name: &str) -> *mut AnyObject {

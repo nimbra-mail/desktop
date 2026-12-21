@@ -31,7 +31,10 @@ unsafe fn ns_string(text: &str) -> *mut AnyObject {
     // SAFETY: the caller's; `text` is valid UTF-8 for its length.
     unsafe {
         let object: *mut AnyObject = msg_send![class!(NSString), alloc];
-        let object: *mut AnyObject = msg_send![object, initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(), length: text.len(), encoding: 4usize];
+        let object: *mut AnyObject = msg_send![object,
+            initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(),
+                   length: text.len(),
+                 encoding: 4usize];
         msg_send![object, autorelease]
     }
 }

@@ -259,7 +259,10 @@ mod platform {
         // SAFETY: the bytes are valid for their length; the string copies them.
         unsafe {
             let string: *mut AnyObject = msg_send![class!(NSString), alloc];
-            let string: *mut AnyObject = msg_send![string, initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(), length: text.len(), encoding: UTF8];
+            let string: *mut AnyObject = msg_send![string,
+                initWithBytes: text.as_ptr().cast::<std::ffi::c_void>(),
+                       length: text.len(),
+                     encoding: UTF8];
             msg_send![string, autorelease]
         }
     }
@@ -294,14 +297,20 @@ mod platform {
         // SAFETY: main thread; the dictionary and its key and value are made here and
         // autoreleased, and NSUserDefaults lives for the life of the process.
         unsafe {
-            let defaults: *mut Object = msg_send![class!(NSUserDefaults), standardUserDefaults];
+            let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
             if defaults.is_null() {
                 return;
             }
-            let on: *mut Object = msg_send![class!(NSNumber), numberWithBool: YES];
+            let on: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: true];
             let key = ns_string("WebContinuousSpellCheckingEnabled");
-            let values: *mut Object =
-                msg_send![class!(NSDictionary), dictionaryWithObject: on forKey: key];
+            if on.is_null() || key.is_null() {
+                return;
+            }
+            let values: *mut AnyObject =
+                msg_send![class!(NSDictionary), dictionaryWithObject: on, forKey: key];
+            if values.is_null() {
+                return;
+            }
             let _: () = msg_send![defaults, registerDefaults: values];
         }
     }
