@@ -28,6 +28,9 @@
 - **A scheduled message is never sent twice.** If the server's answer to a scheduled message never arrives, Nimbra no longer tries it again by itself, which on an IMAP account could send it twice. It stays in Drafts, and Nimbra asks you to check Sent before sending it again. Thanks, [Retengart](https://github.com/Retengart).
 - **An IMAP account with no Sent folder tells you how to fix it.** If your mail server has no Sent folder, the notice after sending now says so, and its Choose Sent folder button opens the account's Mailbox behaviors in Settings › Accounts. Once you pick a folder there, Nimbra files the copies it kept straight away, instead of keeping them until they expire. Thanks, [Retengart](https://github.com/Retengart).
 - **Tooltips on Windows show whole.** A tooltip over the message you're writing or reading, such as Bold's in the formatting bar, was hidden behind the message where the two met. It now floats over it, as on the Mac.
+- **Search finds words with accents on Gmail and Outlook.** Searching for a word such as "colchão" or "promoção" on a Gmail or Outlook account kept loading and found nothing, as their servers refused the search. It now finds them, as a search without accents always did.
+- **Mail sent from Outlook and Microsoft 365 shows once in Sent, and sends faster.** Microsoft puts a copy of what you send in Sent itself, so the one Nimbra added made two of each. Nimbra no longer adds its own, and no longer waits a few seconds for Microsoft's copy before the message counts as sent.
+- **Some signed emails show their text and files again.** A signed email whose parts were marked in a certain way, as some certified mail (PEC) providers may do, showed no text or attachments and said its signature was invalid. It now opens whole, with its signature checked.
 
 ## [0.1.80] - 2026-12-21
 
