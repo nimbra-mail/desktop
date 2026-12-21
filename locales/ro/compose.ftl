@@ -70,6 +70,7 @@ compose-save-draft = Salvează ciorna
 
 # Notices and errors
 compose-draft-discarded = Ciornă eliminată
+compose-draft-saved = Ciornă salvată
 compose-desk-busy = Terminați mai întâi mesajul din acea fereastră, apoi readuceți-l pe acesta.
 compose-not-connected = Contul nu este încă conectat. Încercați din nou peste câteva momente.
 compose-sample-mode-drafts = Mod demonstrativ: ciornele nu sunt salvate.

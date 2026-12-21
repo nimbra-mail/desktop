@@ -70,6 +70,7 @@ compose-save-draft = Tallenna luonnos
 
 # Notices and errors
 compose-draft-discarded = Luonnos hylätty
+compose-draft-saved = Luonnos tallennettu
 compose-desk-busy = Viimeistele ensin viesti tuossa ikkunassa ja palauta sitten tämä.
 compose-not-connected = Tiliä ei ole vielä yhdistetty. Yritä hetken päästä uudelleen.
 compose-sample-mode-drafts = Esittelytila: luonnoksia ei tallenneta.

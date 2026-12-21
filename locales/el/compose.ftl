@@ -70,6 +70,7 @@ compose-save-draft = Αποθήκευση πρόχειρου
 
 # Notices and errors
 compose-draft-discarded = Το πρόχειρο απορρίφθηκε
+compose-draft-saved = Το πρόχειρο αποθηκεύτηκε
 compose-desk-busy = Ολοκληρώστε πρώτα το μήνυμα σε εκείνο το παράθυρο και μετά επαναφέρετε αυτό.
 compose-not-connected = Αυτός ο λογαριασμός δεν έχει συνδεθεί ακόμη. Δοκιμάστε ξανά σε λίγο.
 compose-sample-mode-drafts = Λειτουργία δείγματος: τα πρόχειρα δεν αποθηκεύονται.

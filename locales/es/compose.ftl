@@ -70,6 +70,7 @@ compose-save-draft = Guardar borrador
 
 # Notices and errors
 compose-draft-discarded = Borrador descartado
+compose-draft-saved = Borrador guardado
 compose-desk-busy = Termina primero el mensaje de esa ventana y luego vuelve a colocar este.
 compose-not-connected = Esa cuenta aún no está conectada. Vuelve a intentarlo en un momento.
 compose-sample-mode-drafts = Modo de muestra: los borradores no se guardan.

@@ -70,6 +70,7 @@ compose-save-draft = Зберегти чернетку
 
 # Notices and errors
 compose-draft-discarded = Чернетку відхилено
+compose-draft-saved = Чернетку збережено
 compose-desk-busy = Спершу завершіть лист у тому вікні, а потім поверніть цей.
 compose-not-connected = Цей обліковий запис ще не підключено. Спробуйте ще раз за мить.
 compose-sample-mode-drafts = Демо-режим: чернетки не зберігаються.

@@ -70,6 +70,7 @@ compose-save-draft = Salva bozza
 
 # Notices and errors
 compose-draft-discarded = Bozza eliminata
+compose-draft-saved = Bozza salvata
 compose-desk-busy = Prima completa il messaggio in quella finestra, poi rimetti qui questo.
 compose-not-connected = Quell’account non è ancora connesso. Riprova tra un momento.
 compose-sample-mode-drafts = Modalità di esempio: le bozze non vengono salvate.

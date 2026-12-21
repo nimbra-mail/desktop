@@ -70,6 +70,7 @@ compose-save-draft = 下書きを保存
 
 # Notices and errors
 compose-draft-discarded = 下書きを破棄しました
+compose-draft-saved = 下書きを保存しました
 compose-desk-busy = 先にそのウインドウのメッセージを仕上げてから、こちらを戻してください。
 compose-not-connected = そのアカウントはまだ接続されていません。しばらくしてからもう一度お試しください。
 compose-sample-mode-drafts = サンプルモード：下書きは保存されません。

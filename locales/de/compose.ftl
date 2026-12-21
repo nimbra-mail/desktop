@@ -70,6 +70,7 @@ compose-save-draft = Entwurf speichern
 
 # Notices and errors
 compose-draft-discarded = Entwurf verworfen
+compose-draft-saved = Entwurf gespeichert
 compose-desk-busy = Schließ zuerst die Nachricht in jenem Fenster ab und hol dann diese zurück.
 compose-not-connected = Dieses Konto ist noch nicht verbunden. Versuch es gleich noch einmal.
 compose-sample-mode-drafts = Beispielmodus: Entwürfe werden nicht gespeichert.

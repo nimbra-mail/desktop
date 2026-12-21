@@ -70,6 +70,7 @@ compose-save-draft = Ruaj skicën
 
 # Notices and errors
 compose-draft-discarded = Skica u hodh
+compose-draft-saved = Skica u ruajt
 compose-desk-busy = Përfundoni fillimisht mesazhin në atë dritare, pastaj ktheni këtë në vend.
 compose-not-connected = Ajo llogari nuk është lidhur ende. Provoni përsëri pas pak.
 compose-sample-mode-drafts = Modalitet shembull: skicat nuk ruhen.

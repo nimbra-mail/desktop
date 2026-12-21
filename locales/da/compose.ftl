@@ -70,6 +70,7 @@ compose-save-draft = Gem kladde
 
 # Notices and errors
 compose-draft-discarded = Kladde kasseret
+compose-draft-saved = Kladde gemt
 compose-desk-busy = Gør beskeden i det vindue færdig først, og sæt så denne tilbage.
 compose-not-connected = Den konto er ikke forbundet endnu. Prøv igen om et øjeblik.
 compose-sample-mode-drafts = Eksempeltilstand: kladder gemmes ikke.

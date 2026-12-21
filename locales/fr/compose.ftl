@@ -70,6 +70,7 @@ compose-save-draft = Enregistrer
 
 # Notices and errors
 compose-draft-discarded = Brouillon supprimé
+compose-draft-saved = Brouillon enregistré
 compose-desk-busy = Terminez d’abord le message dans cette fenêtre, puis remettez celui-ci en place.
 compose-not-connected = Ce compte n’est pas encore connecté. Réessayez dans un instant.
 compose-sample-mode-drafts = Mode exemple : les brouillons ne sont pas enregistrés.

@@ -70,6 +70,7 @@ compose-save-draft = Taslağı kaydet
 
 # Notices and errors
 compose-draft-discarded = Taslak silindi
+compose-draft-saved = Taslak kaydedildi
 compose-desk-busy = Önce o penceredeki iletiyi bitirin, sonra bunu geri koyun.
 compose-not-connected = Bu hesap henüz bağlı değil. Birazdan yeniden deneyin.
 compose-sample-mode-drafts = Örnek mod: taslaklar kaydedilmez.

@@ -70,6 +70,7 @@ compose-save-draft = 存储草稿
 
 # Notices and errors
 compose-draft-discarded = 草稿已丢弃
+compose-draft-saved = 草稿已存储
 compose-desk-busy = 请先在那个窗口中完成邮件，然后再放回这封邮件。
 compose-not-connected = 该账户尚未连接。请稍后再试。
 compose-sample-mode-drafts = 示例模式：不会存储草稿。

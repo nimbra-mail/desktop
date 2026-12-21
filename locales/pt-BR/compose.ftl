@@ -70,6 +70,7 @@ compose-save-draft = Salvar rascunho
 
 # Notices and errors
 compose-draft-discarded = Rascunho descartado
+compose-draft-saved = Rascunho salvo
 compose-desk-busy = Termine antes a mensagem naquela janela e depois coloque esta de volta.
 compose-not-connected = Essa conta ainda não está conectada. Tente de novo daqui a pouco.
 compose-sample-mode-drafts = Modo de amostra: os rascunhos não são salvos.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **A new message or answer takes the place of the one you're writing.** Pressing ⌘N (Ctrl+N on Windows and Linux) or Compose, or R, A or F on another message, while you're writing one used to do nothing. Now what you were writing is saved to Drafts and the new one opens in its place, with Undo to bring it back. R and A on the message your reply already answers leave the reply as it is. Thanks, [MDrueke](https://github.com/MDrueke).
+
 ### Changed
 - Two tests can no longer hang or fail on their own: the loopback HTTPS test gives up after 10 seconds if no request comes, and the loading-screen test no longer trips on a computer that has just started. Thanks, [pincetgore](https://github.com/pincetgore).
 

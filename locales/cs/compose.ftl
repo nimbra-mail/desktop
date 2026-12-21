@@ -74,6 +74,7 @@ compose-save-draft = Uložit koncept
 
 # Notices and errors
 compose-draft-discarded = Koncept zahozen
+compose-draft-saved = Koncept uložen
 compose-desk-busy = Nejdřív dokonči zprávu v tom okně a pak tuto vrať zpět.
 compose-not-connected = Tento účet ještě není připojený. Zkus to za chvíli znovu.
 compose-sample-mode-drafts = Ukázkový režim: koncepty se neukládají.

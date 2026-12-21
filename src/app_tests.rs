@@ -3488,6 +3488,42 @@ fn an_answer_to_another_message_takes_the_place_of_the_open_reply() {
 }
 
 #[test]
+fn an_untouched_reply_gives_way_to_another_without_draft_saved_or_undo() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let open = |thread: &'static str, nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |n, cx| {
+            let account = n.account_id.clone();
+            assert!(n.open_listed(&account, thread, cx), "{thread} is listed");
+        });
+        wait(cx, Duration::from_secs(1));
+    };
+    open("t1", &nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    // R on another message, nothing typed in the first reply: Close would drop it, so
+    // nothing is said to be saved and Undo has nothing to bring back.
+    open("t2", &nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let reply = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        writing(nimbra, cx).map(|(to, subject, _)| (to, subject))
+    };
+    let t2 = Some(("t2@example.com".to_string(), "Re: Subject t2".to_string()));
+    assert_eq!(reply(&nimbra, cx), t2);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.undo_window.is_none() && n.replaced.is_none()),
+        "no Draft saved"
+    );
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    assert_eq!(reply(&nimbra, cx), t2, "the new reply stays");
+    wait(cx, Duration::from_secs(5));
+    assert!(fake.drafts.lock().unwrap().is_empty(), "nothing saved");
+}
+
+#[test]
 fn cmd_n_in_a_composers_own_window_writes_the_new_message_in_the_main_window() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();

@@ -70,6 +70,7 @@ compose-save-draft = Spara utkast
 
 # Notices and errors
 compose-draft-discarded = Utkastet har slängts
+compose-draft-saved = Utkastet har sparats
 compose-desk-busy = Skriv klart meddelandet i det fönstret först och lägg sedan tillbaka det här.
 compose-not-connected = Kontot är inte anslutet än. Försök igen om en stund.
 compose-sample-mode-drafts = Exempelläge: utkast sparas inte.

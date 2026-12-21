@@ -70,6 +70,7 @@ compose-save-draft = Zapisz wersję roboczą
 
 # Notices and errors
 compose-draft-discarded = Odrzucono wersję roboczą
+compose-draft-saved = Zapisano wersję roboczą
 compose-desk-busy = Najpierw dokończ wiadomość w tamtym oknie, a potem wstaw tę z powrotem.
 compose-not-connected = To konto nie jest jeszcze połączone. Spróbuj ponownie za chwilę.
 compose-sample-mode-drafts = Tryb przykładowy: wersje robocze nie są zapisywane.

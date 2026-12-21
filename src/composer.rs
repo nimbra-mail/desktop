@@ -423,6 +423,20 @@ pub(super) struct Replaced {
     kept: Option<Composer>,
 }
 
+/// What Close does with a composer's message (`close_compose`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum OnClose {
+    /// Edits not saved yet: saved to Drafts now.
+    Save,
+    /// Saved already as typing paused: shown in Drafts now.
+    Show,
+    /// A draft from Drafts, its edits saved since it opened: its row there brought up to date.
+    Update,
+    /// Nothing to keep: a message as it opened (a reply's or forward's filled-in fields, a
+    /// draft as it is in Drafts), or one emptied again.
+    Drop,
+}
+
 /// A composer that is off screen but still has work to finish.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Parked {
@@ -629,6 +643,23 @@ impl Composer {
 
     pub(super) fn dirty(&self) -> bool {
         self.edits != self.saved_edits
+    }
+
+    /// What Close does with it: the one rule for whether closing keeps it in Drafts.
+    pub(super) fn on_close(&self, cx: &App) -> OnClose {
+        if self.saving || (self.dirty() && self.has_content(cx)) {
+            OnClose::Save
+        } else if self.draft_id.is_some() && self.listed_as.is_none() {
+            OnClose::Show
+        } else if self.draft_id.is_some()
+            && self.saved_edits > 0
+            && !self.listed_new
+            && self.listed_as.is_some()
+        {
+            OnClose::Update
+        } else {
+            OnClose::Drop
+        }
     }
 
     /// A save or send failed as the forwarded message is no longer on the server
@@ -3485,50 +3516,48 @@ impl Nimbra {
         };
         self.composer_gone(cx);
         composer.suggest = None;
-        let unsaved = composer.saving || (composer.dirty() && composer.has_content(cx));
-        if unsaved {
-            let serial = composer.serial;
-            // Saved through its own account's connection, which need not be the account
-            // shown. Without one yet (just after launch), it waits parked and is saved once
-            // that account connects (`save_waiting_drafts`).
-            let connected = self.client_for(composer.account.as_deref()).is_some();
-            self.parked.push((Parked::Closing, composer));
-            if connected {
-                self.save_composer(serial, false, cx);
-            }
-        } else if composer.draft_id.is_some() && composer.listed_as.is_none() {
-            // Saved already (as typing paused): in Drafts now all the same, its composer
-            // kept for Edit draft on that row until Drafts is listed again.
-            let serial = composer.serial;
-            self.parked.push((Parked::Closing, composer));
-            self.show_in_drafts(serial, cx);
-            if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
-                let (_, composer) = self.parked.remove(pos);
-                if let Some(id) = composer.listed_as.clone() {
-                    self.closed_drafts.retain(|(i, _)| *i != id);
-                    self.closed_drafts.push((id, composer));
-                    let excess = self.closed_drafts.len().saturating_sub(8);
-                    self.closed_drafts.drain(..excess);
+        let serial = composer.serial;
+        match composer.on_close(cx) {
+            OnClose::Save => {
+                // Saved through its own account's connection, which need not be the
+                // account shown. Without one yet (just after launch), it waits parked and is
+                // saved once that account connects (`save_waiting_drafts`).
+                let connected = self.client_for(composer.account.as_deref()).is_some();
+                self.parked.push((Parked::Closing, composer));
+                if connected {
+                    self.save_composer(serial, false, cx);
                 }
             }
-        } else if composer.draft_id.is_some()
-            && composer.saved_edits > 0
-            && !composer.listed_new
-            && composer.listed_as.is_some()
-        {
+            // Saved already (as typing paused): in Drafts now all the same, its composer
+            // kept for Edit draft on that row until Drafts is listed again.
+            OnClose::Show => {
+                self.parked.push((Parked::Closing, composer));
+                self.show_in_drafts(serial, cx);
+                if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
+                    let (_, composer) = self.parked.remove(pos);
+                    if let Some(id) = composer.listed_as.clone() {
+                        self.closed_drafts.retain(|(i, _)| *i != id);
+                        self.closed_drafts.push((id, composer));
+                        let excess = self.closed_drafts.len().saturating_sub(8);
+                        self.closed_drafts.drain(..excess);
+                    }
+                }
+            }
             // A draft from Drafts, its edits saved as typing paused: its row there still
             // has what it had when it was opened. Brought up to date, and read again.
-            let serial = composer.serial;
-            self.parked.push((Parked::Closing, composer));
-            self.show_in_drafts(serial, cx);
-            if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
-                let (_, composer) = self.parked.remove(pos);
-                self.keep_replaced(composer);
+            OnClose::Update => {
+                self.parked.push((Parked::Closing, composer));
+                self.show_in_drafts(serial, cx);
+                if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
+                    let (_, composer) = self.parked.remove(pos);
+                    self.keep_replaced(composer);
+                }
+                if self.mailbox.base() == View::Drafts {
+                    self.load_selected(cx);
+                    self.refresh(cx);
+                }
             }
-            if self.mailbox.base() == View::Drafts {
-                self.load_selected(cx);
-                self.refresh(cx);
-            }
+            OnClose::Drop => {}
         }
         cx.notify();
     }
@@ -3541,7 +3570,9 @@ impl Nimbra {
             return;
         };
         let serial = composer.serial;
-        let worth = composer.has_content(cx) || composer.draft_id.is_some();
+        // "Draft saved" and Undo only for what Close keeps in Drafts: one it drops (a reply
+        // or forward as it opened, a draft as it is in Drafts) has nothing to bring back.
+        let worth = composer.on_close(cx) != OnClose::Drop;
         // Known before it closes, so a composer that closing lets go is kept (`keep_replaced`).
         self.replaced = worth.then_some(Replaced {
             serial,
@@ -3598,6 +3629,14 @@ impl Nimbra {
             return false;
         }
         let Replaced { serial, desk, kept } = replaced;
+        // Nothing left to bring back (no longer among Drafts' composers): Undo does
+        // nothing, and the message that took its place stays.
+        let there = kept.is_some()
+            || self.parked.iter().any(|(_, c)| c.serial == serial)
+            || self.closed_drafts.iter().any(|(_, c)| c.serial == serial);
+        if !there {
+            return true;
+        }
         self.on_desk(desk, cx, move |this, cx| {
             if this.compose.is_some() {
                 this.close_compose(cx);

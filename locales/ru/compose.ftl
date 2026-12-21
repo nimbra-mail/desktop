@@ -70,6 +70,7 @@ compose-save-draft = Сохранить черновик
 
 # Notices and errors
 compose-draft-discarded = Черновик удалён
+compose-draft-saved = Черновик сохранён
 compose-desk-busy = Сначала допишите письмо в том окне, затем верните это обратно.
 compose-not-connected = Этот аккаунт ещё не подключён. Повторите чуть позже.
 compose-sample-mode-drafts = Деморежим: черновики не сохраняются.
