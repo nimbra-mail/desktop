@@ -136,29 +136,38 @@ the Windows build without linking it.
 
 ### Portable copy
 
-Nimbra can keep everything in one folder of its own instead of `%APPDATA%` and
+On Windows, Nimbra can keep everything in one folder of its own instead of `%APPDATA%` and
 `%LOCALAPPDATA%`, for someone who wants it on another drive or a USB stick, or who doesn't
-want programs in their profile: put `nimbra.exe` and `nimbra-mcp.exe` in a folder with an
-empty file named `portable` beside them. Settings and the encrypted mail store are then in
-`Data` in that folder, and the cache, the log and WebView2's files in `Cache`. Or set
-`NIMBRA_HOME` to an absolute folder, which is then used the same way, with or without the
-file. `src/folders.rs` (`portable_root`) decides it once at start; everything that writes
+want programs in their profile. Each release has `Nimbra-Portable-<version>.zip` (and
+`Nimbra-Portable.zip`, always the newest): `nimbra.exe`, `nimbra-mcp.exe` and an empty file
+named `portable`. Unzipped into a folder, Nimbra keeps its settings and the encrypted mail
+store in `Data` in that folder, and the cache, the log and WebView2's files in `Cache`. Or
+set `NIMBRA_HOME` to an absolute folder, which is then used the same way, with or without
+the file. `src/folders.rs` (`portable_root`) decides it once at start; everything that writes
 asks `folders::data()` and `folders::cache()`, so nothing else changes, and assistants are
-kept out of those folders as out of the usual ones (`src/mcp/local.rs`). The same works on
-macOS and Linux.
+kept out of those folders as out of the usual ones (`src/mcp/local.rs`). It is Windows only:
+on a Mac the engine keeps its own folders (`folders::install` tells it none), so the store
+would not follow, and Linux has the tarball.
 
-On Windows the profile's access list keeps `%APPDATA%` to its user, but a portable copy's
-folders would inherit theirs from wherever the copy is, and a drive's root lets every
-signed-in user change what is in it (`settings.json` names the servers a password is sent
-to). So at start `Data` and `Cache` get an access list of their own: this user, the system
-and administrators, and no one else (`folders::keep_to_this_user`). That is done once; a
-folder whose list is already its own is left as it is, and a drive with no access lists
-(FAT, exFAT) is reported in the log and used as it is.
+The copy works on this PC, not carried to another. The sign-ins and passwords, and the key
+that opens the encrypted store, stay in Windows' Credential Manager, for this Windows user:
+on another PC, or as another Windows user, the folder's store can't be opened and its
+sign-ins aren't there. Also outside the folder: the `HKCU` entries for notifications and `nimbra:`
+links, and short-lived files in `%TEMP%`. A portable copy doesn't register as a mail app.
 
-What still lives outside it: the passwords and sign-ins (the Credential Manager), the
-`HKCU` entries for notifications, `nimbra:` links and the mail app registration, and
-short-lived files in `%TEMP%`. The installer knows nothing of a portable copy: one is made
-from `nimbra.exe` by hand, and it updates only when replaced by hand.
+The profile's access list keeps `%APPDATA%` to its user, but a portable copy's folders would
+inherit theirs from wherever the copy is, and a drive's root lets every signed-in user
+change what is in it (`settings.json` names the servers a password is sent to). So at start
+`Data` and `Cache` get an access list of their own: this user, the system and
+administrators, and no one else (`folders::keep_to_this_user`). That is done once; a folder
+whose list is already its own is left as it is. A drive with no access lists (FAT, exFAT)
+can't keep one: that goes in the log, the window says so once (`app-portable-unguarded`,
+then `Data\unguarded-told` keeps it from saying it again), and the folders are used as they
+are.
+
+A portable copy updates itself from the same feed as the installer's (below), from the zip.
+When its folder can't be written to, it only says a new version is there, and its Update
+opens the download page.
 
 ### Installer
 

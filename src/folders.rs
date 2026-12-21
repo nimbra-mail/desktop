@@ -1,7 +1,7 @@
 //! Where the app keeps its files on each system: Application Support and Caches on a Mac,
-//! `%APPDATA%` and `%LOCALAPPDATA%` on Windows, the XDG folders elsewhere, or one folder of
-//! the user's own for a portable copy (`portable_root`). The engine is told the same folders
-//! when the app starts (`install`), so everything Nimbra writes is in one place.
+//! `%APPDATA%` and `%LOCALAPPDATA%` on Windows (or one folder of the user's own for a
+//! portable copy, `portable_root`), the XDG folders elsewhere. The engine is told the same
+//! folders when the app starts (`install`), so everything Nimbra writes is in one place.
 
 use std::path::PathBuf;
 
@@ -23,8 +23,10 @@ pub fn sandbox() -> &'static std::path::Path {
 }
 
 /// The folder of a portable copy (`portable_root`), read once a run: `data()` and `cache()`
-/// are then `Data` and `Cache` in it, in place of the system's app folders.
-#[cfg(not(test))]
+/// are then `Data` and `Cache` in it, in place of the system's app folders. Windows only: a
+/// Mac's engine keeps its own folders (`install` tells it none), so its store would not
+/// follow, and Linux has the tarball for a copy of one's own.
+#[cfg(all(not(test), target_os = "windows"))]
 fn portable() -> Option<PathBuf> {
     static ROOT: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     ROOT.get_or_init(|| {
@@ -36,18 +38,20 @@ fn portable() -> Option<PathBuf> {
     .clone()
 }
 
-/// Whether this is a portable copy (`portable_root`). The tests' copy never is.
+/// Whether this is a portable copy (`portable_root`): only ever on Windows, and never the
+/// tests' copy.
 pub fn is_portable() -> bool {
-    #[cfg(test)]
+    #[cfg(all(not(test), target_os = "windows"))]
+    return portable().is_some();
+    #[cfg(any(test, not(target_os = "windows")))]
     return false;
-    #[cfg(not(test))]
-    portable().is_some()
 }
 
 /// Where a portable copy keeps everything, for someone who wants Nimbra in a folder of
 /// their own (another drive, a USB stick): `NIMBRA_HOME` when it is an absolute folder,
 /// else the program's own folder when a file named `portable` is beside the program.
 /// `None` for an ordinary install.
+#[cfg(any(test, target_os = "windows"))]
 fn portable_root(home: Option<std::ffi::OsString>, program: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(dir) = home.map(PathBuf::from).filter(|dir| dir.is_absolute()) {
         return Some(dir);
@@ -60,7 +64,7 @@ fn portable_root(home: Option<std::ffi::OsString>, program: Option<PathBuf>) -> 
 pub fn data() -> Option<PathBuf> {
     #[cfg(test)]
     return Some(sandbox().join("data"));
-    #[cfg(not(test))]
+    #[cfg(all(not(test), target_os = "windows"))]
     if let Some(root) = portable() {
         return Some(root.join("Data"));
     }
@@ -76,7 +80,7 @@ pub fn data() -> Option<PathBuf> {
 pub fn cache() -> Option<PathBuf> {
     #[cfg(test)]
     return Some(sandbox().join("cache"));
-    #[cfg(not(test))]
+    #[cfg(all(not(test), target_os = "windows"))]
     if let Some(root) = portable() {
         return Some(root.join("Cache"));
     }
@@ -252,7 +256,7 @@ fn keep_to_this_user(dir: &std::path::Path) -> anyhow::Result<()> {
                     DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
                     None,
                     None,
-                    Some(dacl),
+                    Some(dacl.cast_const()),
                     None,
                 )
                 .ok()
