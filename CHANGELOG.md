@@ -27,6 +27,7 @@
 - **Sent mail on IMAP accounts gets to Sent even when the server won't take its copy at first.** When your mail server takes a message but its copy can't be put in Sent right then, Nimbra keeps the copy for up to 14 days and files it later, after a mail check or when you open Sent, without sending the message again. The notice after sending says so. Before, a missing Sent folder or a refused copy could leave a sent message out of Sent for good. Thanks, [Retengart](https://github.com/Retengart).
 - **A scheduled message is never sent twice.** If the server's answer to a scheduled message never arrives, Nimbra no longer tries it again by itself, which on an IMAP account could send it twice. It stays in Drafts, and Nimbra asks you to check Sent before sending it again. Thanks, [Retengart](https://github.com/Retengart).
 - **An IMAP account with no Sent folder tells you how to fix it.** If your mail server has no Sent folder, the notice after sending now says so, and its Choose Sent folder button opens the account's Mailbox behaviors in Settings › Accounts. Once you pick a folder there, Nimbra files the copies it kept straight away, instead of keeping them until they expire. Thanks, [Retengart](https://github.com/Retengart).
+- **Tooltips on Windows show whole.** A tooltip over the message you're writing or reading, such as Bold's in the formatting bar, was hidden behind the message where the two met. It now floats over it, as on the Mac.
 
 ## [0.1.80] - 2026-12-21
 
