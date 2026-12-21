@@ -143,3 +143,6 @@ compose-image-remove = Verwijderen
 compose-forgot-attachment = Je schreef ‘{ $word }’, maar er is niets bijgevoegd. Wilde je bestanden bijvoegen?
 compose-send-anyway = Toch verzenden
 compose-attachment-words = bijgevoegd, bijlage, bijlagen, in de bijlage, bijgaand, voeg ik bij
+compose-answer-reply = Beantwoord
+compose-answer-reply-all = Beantwoord allen
+compose-answer-tip = Beantwoord of beantwoord allen

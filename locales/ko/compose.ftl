@@ -142,3 +142,6 @@ compose-image-remove = 삭제
 compose-forgot-attachment = “{ $word }”라고 썼지만 첨부된 파일이 없습니다. 파일을 첨부하시겠어요?
 compose-send-anyway = 그래도 보내기
 compose-attachment-words = 첨부, 첨부파일, 첨부 파일, 첨부합니다, 첨부했습니다
+compose-answer-reply = 답장
+compose-answer-reply-all = 전체 답장
+compose-answer-tip = 답장 또는 전체 답장

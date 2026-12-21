@@ -153,3 +153,6 @@ compose-image-remove = Odstranit
 compose-forgot-attachment = Napsali jste „{ $word }“, ale nic není přiloženo. Chtěli jste přiložit soubory?
 compose-send-anyway = Přesto odeslat
 compose-attachment-words = v příloze, přiložen*, přikládám, příloha, přílohu, přílohy, attached, attachment
+compose-answer-reply = Odpovědět
+compose-answer-reply-all = Odpovědět všem
+compose-answer-tip = Odpovědět, nebo odpovědět všem

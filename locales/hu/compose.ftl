@@ -143,3 +143,6 @@ compose-image-remove = Eltávolítás
 compose-forgot-attachment = Azt írtad: „{ $word }”, de nincs csatolmány. Fájlokat akartál csatolni?
 compose-send-anyway = Küldés mégis
 compose-attachment-words = csatolva, csatolom, csatolt, csatolmány, csatolmányban, mellékelem, mellékelve
+compose-answer-reply = Válasz
+compose-answer-reply-all = Válasz mindenkinek
+compose-answer-tip = Válasz vagy válasz mindenkinek

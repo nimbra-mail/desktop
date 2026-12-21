@@ -148,3 +148,6 @@ compose-image-remove = Usuń
 compose-forgot-attachment = Napisano „{ $word }”, ale nic nie jest załączone. Czy chcesz załączyć pliki?
 compose-send-anyway = Wyślij mimo to
 compose-attachment-words = w załączniku, załącznik, załączniki, załączam, załączony, załączona
+compose-answer-reply = Odpowiedz
+compose-answer-reply-all = Odpowiedz wszystkim
+compose-answer-tip = Odpowiedz lub odpowiedz wszystkim

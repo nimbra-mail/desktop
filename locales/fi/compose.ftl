@@ -143,3 +143,6 @@ compose-image-remove = Poista
 compose-forgot-attachment = Kirjoitit ”{ $word }”, mutta mitään ei ole liitetty. Oliko tarkoitus liittää tiedostoja?
 compose-send-anyway = Lähetä silti
 compose-attachment-words = liitteenä, liite, liitteet, liitteessä, liitin
+compose-answer-reply = Vastaa
+compose-answer-reply-all = Vastaa kaikille
+compose-answer-tip = Vastaa tai vastaa kaikille

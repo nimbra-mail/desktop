@@ -143,3 +143,6 @@ compose-image-remove = Hiq
 compose-forgot-attachment = Shkruat “{ $word }”, por nuk ka asgjë bashkëngjitur. Donit të bashkëngjitni skedarë?
 compose-send-anyway = Dërgo gjithsesi
 compose-attachment-words = bashkëngjitur, bashkëngjitje, bashkëngjitjen, bashkëngjis
+compose-answer-reply = Përgjigju
+compose-answer-reply-all = Përgjigju të gjithëve
+compose-answer-tip = Përgjigju ose përgjigju të gjithëve

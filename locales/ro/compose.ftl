@@ -144,3 +144,6 @@ compose-image-remove = Elimină
 compose-forgot-attachment = Ai scris „{ $word }”, dar nu este nimic atașat. Voiai să atașezi fișiere?
 compose-send-anyway = Trimite oricum
 compose-attachment-words = atașat, atașată, atașez, atașament, atașamentul, în atașament
+compose-answer-reply = Răspunde
+compose-answer-reply-all = Răspunde tuturor
+compose-answer-tip = Răspunde sau răspunde tuturor

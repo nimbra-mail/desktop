@@ -143,3 +143,6 @@ compose-image-remove = Αφαίρεση
 compose-forgot-attachment = Γράψατε «{ $word }», αλλά δεν υπάρχει συνημμένο. Θέλατε να επισυνάψετε αρχεία;
 compose-send-anyway = Αποστολή ούτως ή άλλως
 compose-attachment-words = συνημμένο, συνημμένα, επισυνάπτω, επισυνάπτεται, επισυνάπτονται
+compose-answer-reply = Απάντηση
+compose-answer-reply-all = Απάντηση σε όλους
+compose-answer-tip = Απάντηση ή απάντηση σε όλους

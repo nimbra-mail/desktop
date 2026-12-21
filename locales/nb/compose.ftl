@@ -143,3 +143,6 @@ compose-image-remove = Fjern
 compose-forgot-attachment = Du skrev «{ $word }», men ingenting er vedlagt. Ville du legge ved filer?
 compose-send-anyway = Send likevel
 compose-attachment-words = vedlagt, vedlegg, vedlegget, legger ved, se vedlagt
+compose-answer-reply = Svar
+compose-answer-reply-all = Svar alle
+compose-answer-tip = Svar eller svar alle

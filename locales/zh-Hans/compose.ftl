@@ -142,3 +142,6 @@ compose-image-remove = 移除
 compose-forgot-attachment = 你写了“{ $word }”，但没有附件。要添加文件吗？
 compose-send-anyway = 仍然发送
 compose-attachment-words = 附件, 附上, 见附件, 已附上
+compose-answer-reply = 回复
+compose-answer-reply-all = 全部回复
+compose-answer-tip = 回复或全部回复

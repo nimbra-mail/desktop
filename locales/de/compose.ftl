@@ -143,3 +143,6 @@ compose-image-remove = Entfernen
 compose-forgot-attachment = Du hast „{ $word }“ geschrieben, aber nichts ist angehängt. Wolltest du Dateien anhängen?
 compose-send-anyway = Trotzdem senden
 compose-attachment-words = angehängt, anbei, Anhang, im Anhang, angehängte, hänge ich an
+compose-answer-reply = Antworten
+compose-answer-reply-all = Allen antworten
+compose-answer-tip = Antworten oder allen antworten

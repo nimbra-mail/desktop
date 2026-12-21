@@ -143,3 +143,6 @@ compose-image-remove = Kaldır
 compose-forgot-attachment = “{ $word }” yazdınız ama ek yok. Dosya eklemek mi istediniz?
 compose-send-anyway = Yine de gönder
 compose-attachment-words = ekte, ek dosya, ekli, ekteki, ekledim, ekte bulabilirsiniz
+compose-answer-reply = Yanıtla
+compose-answer-reply-all = Tümünü yanıtla
+compose-answer-tip = Yanıtla veya tümünü yanıtla

@@ -143,3 +143,6 @@ compose-image-remove = Rimuovi
 compose-forgot-attachment = Hai scritto «{ $word }», ma non c’è nessun allegato. Volevi allegare dei file?
 compose-send-anyway = Invia comunque
 compose-attachment-words = allegato, allegati, allegata, allego, in allegato, vedi allegato
+compose-answer-reply = Rispondi
+compose-answer-reply-all = Rispondi a tutti
+compose-answer-tip = Rispondi o rispondi a tutti

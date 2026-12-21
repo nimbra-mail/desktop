@@ -145,3 +145,6 @@ compose-image-remove = Удалить
 compose-forgot-attachment = Вы написали «{ $word }», но ничего не вложено. Хотели прикрепить файлы?
 compose-send-anyway = Всё равно отправить
 compose-attachment-words = во вложении, вложение, вложения, прикрепил, прикрепила, прикрепляю, прилагаю
+compose-answer-reply = Ответить
+compose-answer-reply-all = Ответить всем
+compose-answer-tip = Ответить или ответить всем

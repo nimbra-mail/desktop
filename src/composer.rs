@@ -48,6 +48,11 @@ pub(super) struct Composer {
     pub(super) show_cc: bool,
     /// The "Cc Bcc" button, which Tab stops on.
     pub(super) cc_pill: FocusHandle,
+    /// A reply's Reply / Reply all switch (`answer`), which Tab stops on too.
+    pub(super) answer_pill: FocusHandle,
+    /// Where that switch is, in its window: left and bottom, for its menu opened from the
+    /// keyboard.
+    pub(super) answer_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// The From account button, a Tab stop when there is an account to change to.
     pub(super) from_focus: FocusHandle,
     /// Finished addresses in To, Cc and Bcc, shown as pills; the fields hold only what is
@@ -762,17 +767,19 @@ pub(super) enum Field {
 actions!(
     compose_pill,
     [
-        /// Tab on the "Cc Bcc" button (or From): the next place in the composer.
+        /// Tab on the "Cc Bcc" button (or From, or Reply / Reply all): the next place in the
+        /// composer.
         PillNext,
         /// Shift-Tab on it: the place before.
         PillPrev,
-        /// Space or Return on it: show Cc and Bcc and go into Cc (From: open its menu).
+        /// Space or Return on it: show Cc and Bcc and go into Cc (From and Reply / Reply
+        /// all: open its menu).
         PillOpen,
     ]
 );
 
-/// The keys of the composer's "Cc Bcc" and From buttons. In their own context, the
-/// deepest there, so they win over the app's (Space pages the reader).
+/// The keys of the composer's "Cc Bcc", Reply / Reply all and From buttons. In their own
+/// context, the deepest there, so they win over the app's (Space pages the reader).
 pub(crate) fn pill_bindings() -> Vec<gpui::KeyBinding> {
     let mut keys = Vec::new();
     for context in [Some("ComposePill"), Some("ComposeFrom")] {
@@ -795,6 +802,8 @@ pub(super) enum Stop {
     /// The From account button, when there is another account to send from.
     From,
     To,
+    /// The Reply / Reply all switch, on a reply that has one.
+    Answer,
     /// The "Cc Bcc" button, while the two fields are hidden.
     ShowCc,
     Cc,
@@ -810,15 +819,18 @@ pub(super) struct Places {
     pub(super) from: bool,
     /// The Cc and Bcc fields are shown.
     pub(super) cc: bool,
+    /// The reply has a Reply / Reply all switch.
+    pub(super) answer: bool,
 }
 
 impl Stop {
-    /// Every place in order. `buttons` false leaves From and "Cc Bcc" out: Return and the
-    /// arrows go field to field.
+    /// Every place in order. `buttons` false leaves From, Reply / Reply all and "Cc Bcc"
+    /// out: Return and the arrows go field to field.
     fn order(places: Places, buttons: bool) -> Vec<Stop> {
         [
             (Stop::From, buttons && places.from),
             (Stop::To, true),
+            (Stop::Answer, buttons && places.answer),
             (Stop::ShowCc, buttons && !places.cc),
             (Stop::Cc, places.cc),
             (Stop::Bcc, places.cc),
@@ -947,6 +959,8 @@ impl Nimbra {
             bcc,
             show_cc: false,
             cc_pill: cx.focus_handle(),
+            answer_pill: cx.focus_handle(),
+            answer_anchor: Default::default(),
             from_focus: cx.focus_handle(),
             chips: Default::default(),
             suggest: None,
@@ -4335,7 +4349,8 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The keyboard to `stop`: a field, the body, From or the "Cc Bcc" button.
+    /// The keyboard to `stop`: a field, the body, From, Reply / Reply all or the "Cc Bcc"
+    /// button.
     pub(super) fn focus_stop(&mut self, stop: Stop, cx: &mut Context<Self>) {
         let field = match stop {
             Stop::To => Field::To,
@@ -4343,7 +4358,7 @@ impl Nimbra {
             Stop::Bcc => Field::Bcc,
             Stop::Subject => Field::Subject,
             Stop::Body => Field::Line(0),
-            Stop::From | Stop::ShowCc => {
+            Stop::From | Stop::Answer | Stop::ShowCc => {
                 if let Some(editor) = &self.editor {
                     editor.blur();
                 }
@@ -4351,10 +4366,10 @@ impl Nimbra {
                     return;
                 };
                 composer.suggest = None;
-                let button = if stop == Stop::From {
-                    &composer.from_focus
-                } else {
-                    &composer.cc_pill
+                let button = match stop {
+                    Stop::From => &composer.from_focus,
+                    Stop::Answer => &composer.answer_pill,
+                    _ => &composer.cc_pill,
                 };
                 self.pending_focus = Some(button.clone());
                 cx.notify();
@@ -4365,7 +4380,8 @@ impl Nimbra {
     }
 
     /// From `from`, `by` places along the composer's Tab order (1 next, -1 before);
-    /// `buttons` false skips From and the "Cc Bcc" button, for Return and the arrows.
+    /// `buttons` false skips From and the Reply / Reply all and "Cc Bcc" buttons, for Return
+    /// and the arrows.
     pub(super) fn step_stop(
         &mut self,
         from: Stop,
@@ -4379,6 +4395,7 @@ impl Nimbra {
         let places = Places {
             from: self.can_change_from(),
             cc: composer.show_cc,
+            answer: composer.answer.is_some(),
         };
         self.focus_stop(from.step(places, buttons, by), cx)
     }
@@ -5041,6 +5058,8 @@ impl Nimbra {
         // a pill as "Cc Bcc" is.
         let answer_pill = composer.answer.as_ref().map(|choice| {
             let (hover, ring, bright, held) = (t.hover, t.border_strong, t.text, t.selected);
+            let accent = t.violet;
+            let anchor = composer.answer_anchor.clone();
             let (name, label) = if choice.to_all {
                 ("reply-all", t!("compose-answer-reply-all"))
             } else {
@@ -5048,6 +5067,10 @@ impl Nimbra {
             };
             div()
                 .id("reply-kind")
+                // A Tab stop, as "Cc Bcc" is: Space or Return opens its menu.
+                .key_context("ComposePill")
+                .track_focus(&composer.answer_pill)
+                .relative()
                 .flex()
                 .flex_none()
                 .items_center()
@@ -5063,10 +5086,45 @@ impl Nimbra {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover).border_color(ring).text_color(bright))
                 .active(move |s| s.bg(held))
+                .focus(move |s| s.border_color(accent).text_color(bright))
                 .tooltip(tip(t.dark, t!("compose-answer-tip"), ""))
                 .child(icon(name, 12., t.text3))
                 .child(label)
                 .child(icon("down", 10., t.text3))
+                // Where it is, for its menu to open under it from the keyboard.
+                .child(
+                    gpui::canvas(
+                        move |bounds, _, _| {
+                            anchor.set((
+                                from_screen(bounds.origin.x),
+                                from_screen(bounds.origin.y + bounds.size.height),
+                            ));
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .top(dp(-1.))
+                    .left(dp(-1.))
+                    .right(dp(-1.))
+                    .bottom(dp(-1.)),
+                )
+                .on_action(cx.listener(|this, _: &PillOpen, window, cx| {
+                    if this.menu_open() {
+                        return;
+                    }
+                    let Some(composer) = &this.compose else {
+                        return;
+                    };
+                    let (left, bottom) = composer.answer_anchor.get();
+                    this.menu_at = (left, bottom + 4.);
+                    this.toggle_menu(Menu::Answer, window, cx);
+                }))
+                .on_action(cx.listener(|this, _: &PillNext, _, cx| {
+                    this.step_stop(Stop::Answer, 1, true, cx)
+                }))
+                .on_action(cx.listener(|this, _: &PillPrev, _, cx| {
+                    this.step_stop(Stop::Answer, -1, true, cx)
+                }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
@@ -7436,7 +7494,18 @@ mod tests {
 
     /// Every place Tab reaches from To, in order, back to To.
     fn tab_walk(from: bool, cc: bool, by: isize) -> Vec<Stop> {
-        let places = Places { from, cc };
+        tab_walk_with(
+            Places {
+                from,
+                cc,
+                answer: false,
+            },
+            by,
+        )
+    }
+
+    /// Every place Tab reaches from To with `places`, in order, back to To.
+    fn tab_walk_with(places: Places, by: isize) -> Vec<Stop> {
         let mut walk = vec![Stop::To];
         loop {
             let next = walk[walk.len() - 1].step(places, true, by);
@@ -7460,10 +7529,12 @@ mod tests {
             Places {
                 from: false,
                 cc: false,
+                answer: false,
             },
             Places {
                 from: true,
                 cc: true,
+                answer: false,
             },
         );
         assert_eq!(To.step(one, true, -1), Body);
@@ -7474,15 +7545,41 @@ mod tests {
     }
 
     #[test]
+    fn tab_stops_on_a_replys_switch_between_to_and_cc_bcc() {
+        use Stop::*;
+        let reply = |cc| Places {
+            from: false,
+            cc,
+            answer: true,
+        };
+        assert_eq!(
+            tab_walk_with(reply(false), 1),
+            [To, Answer, ShowCc, Subject, Body]
+        );
+        assert_eq!(
+            tab_walk_with(reply(true), 1),
+            [To, Answer, Cc, Bcc, Subject, Body]
+        );
+        assert_eq!(
+            tab_walk_with(reply(false), -1),
+            [To, Body, Subject, ShowCc, Answer]
+        );
+        // Return and the arrows go field to field, past it.
+        assert_eq!(To.step(reply(false), false, 1), Subject);
+    }
+
+    #[test]
     fn return_and_arrows_skip_the_buttons() {
         use Stop::*;
         let hidden = Places {
             from: true,
             cc: false,
+            answer: false,
         };
         let shown = Places {
             from: true,
             cc: true,
+            answer: false,
         };
         assert_eq!(To.step(hidden, false, 1), Subject);
         assert_eq!(To.step(shown, false, 1), Cc);

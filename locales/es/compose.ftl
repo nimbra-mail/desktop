@@ -143,3 +143,6 @@ compose-image-remove = Quitar
 compose-forgot-attachment = Escribiste «{ $word }», pero no hay nada adjunto. ¿Querías adjuntar archivos?
 compose-send-anyway = Enviar de todos modos
 compose-attachment-words = adjunto, adjunta, adjuntos, adjuntas, archivo adjunto, te adjunto
+compose-answer-reply = Responder
+compose-answer-reply-all = Responder a todos
+compose-answer-tip = Responder o responder a todos

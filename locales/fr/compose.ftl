@@ -143,3 +143,6 @@ compose-image-remove = Supprimer
 compose-forgot-attachment = Vous avez écrit « { $word } », mais rien n’est joint. Vouliez-vous joindre des fichiers ?
 compose-send-anyway = Envoyer quand même
 compose-attachment-words = pièce jointe, pièces jointes, ci-joint, ci-jointe, en pièce jointe, je joins
+compose-answer-reply = Répondre
+compose-answer-reply-all = Répondre à tous
+compose-answer-tip = Répondre ou répondre à tous

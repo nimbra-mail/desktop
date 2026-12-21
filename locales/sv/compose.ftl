@@ -143,3 +143,6 @@ compose-image-remove = Ta bort
 compose-forgot-attachment = Du skrev ”{ $word }”, men inget är bifogat. Ville du bifoga filer?
 compose-send-anyway = Skicka ändå
 compose-attachment-words = bifogad, bifogat, bifogade, bifogar, bilaga, bilagan, se bifogad
+compose-answer-reply = Svara
+compose-answer-reply-all = Svara alla
+compose-answer-tip = Svara eller svara alla
