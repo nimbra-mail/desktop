@@ -25,6 +25,7 @@
 - **Plainer words for a paused download.** The note under the download bar says why in a plain sentence ("You're offline", "Daily download limit reached") and when it goes on ("Retrying tomorrow at 12:00 PM"). Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
+- **No more "Re: AW:" or "Fwd: Fw:".** Answering an email whose subject already starts with another mail program's mark keeps it: a reply to "AW: Plan", "SV: Plan" or "Re[2]: Plan" isn't given a second one, and forwarding "Fw: Plan" or "WG: Plan" doesn't make it "Fwd: Fw: Plan". Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A long address no longer runs under Reply and Cc Bcc.** In a reply, a recipient with a long address, such as GitHub's reply addresses, was drawn on top of the Reply switch and the Cc Bcc button beside the To field. It now fits the room it has and ends in an ellipsis.
 - **The Linux update card fits its Update button too.** When Linux offers a newer version with an Update button instead of Restart, the card is now sized for whichever of the two it shows, so a longer Update label never cuts its text short. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Replying keeps the email you answer in view.** Opening a reply under a conversation scrolled to the very end of the thread, so a long email, or one with blank space at its end, showed only that empty end above the reply, and you had to scroll back up to read it. The reply now shows the start of the email it answers, and a single email stays where you were reading it.
