@@ -218,8 +218,9 @@ nimbra.me are unchanged.
 
 - On a release tag, the `publish` job in `.github/workflows/windows.yml` attaches
   `Nimbra-Setup-<version>.exe`, a copy named `Nimbra-Setup.exe` (the website's download,
-  through `releases/latest/download/`) and `latest-windows.json` to the release, and adds
-  both installers to its `SHA256SUMS.txt`. The manifest holds
+  through `releases/latest/download/`), the portable copy's `Nimbra-Portable-<version>.zip`
+  and `Nimbra-Portable.zip`, and `latest-windows.json` to the release, and adds the
+  installers and the zips to its `SHA256SUMS.txt`. The manifest holds
   the version, the installer's address and SHA-256, and an Ed25519 signature of
   `nimbra-windows-update\nversion=<version>\nsha256=<sha256>\n`. The job waits for
   the macOS release workflow to make the release first. The tag only builds once this workflow is
@@ -231,7 +232,17 @@ nimbra.me are unchanged.
   installing the next version by hand once.
 - Nimbra downloads the installer, keeps it only if the checksum and the signature match,
   and runs it quietly once it quits. Only a copy the installer put in place updates itself
-  (it has `unins000.exe` beside it).
+  this way (it has `unins000.exe` beside it).
+- A portable copy reads the manifest's `portable` entry instead: the zip's address,
+  SHA-256 and an Ed25519 signature of `nimbra-windows-portable\nversion=<version>\nsha256=<sha256>\n`
+  (a text of its own, so the installer's signature never passes for the zip's). Nimbras
+  from before the entry skip it. The checked zip's two programs wait in `Cache\update`; once
+  Nimbra quits, each old program is renamed to `<name>.old` (Windows lets a running program
+  be renamed, not replaced) and the new one renamed in, all or none: a step that fails puts
+  every old one back (`swap` in `src/update_windows.rs`). Asked to restart, it starts the new
+  `nimbra.exe`, which waits for the old one to end (`NIMBRA_UPDATED_FROM`). The `.old` files
+  are removed at the next start. The programs in the zip are the `sign` job's when signing
+  is on.
 - This stands apart from Microsoft signing below: once that is on, the installer is
   signed as well, and the update check stays the same.
 

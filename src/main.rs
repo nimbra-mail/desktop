@@ -761,6 +761,9 @@ fn main() {
         // SAFETY: first thing in main, before any other thread exists.
         unsafe { std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1") };
     }
+    // Started by the portable copy it replaced: once that one has ended (`update_windows`).
+    #[cfg(target_os = "windows")]
+    update::wait_for_previous();
     logging::install();
     // A second launch brings the running Nimbra forward instead (Windows; a Mac never
     // starts a second copy).
@@ -786,6 +789,9 @@ fn main() {
     }
     // The engine's folders, before it opens anything.
     folders::install();
+    // The programs a portable copy's last update set aside, now that they have ended.
+    #[cfg(target_os = "windows")]
+    update::remove_replaced();
     // Reads the account's sign-in and mail while the app and its window start.
     app::prefetch();
     // Assistants, if the user turned them on (`mcp`): their own thread.

@@ -261,11 +261,16 @@ impl Nimbra {
     }
 
     /// Linux: the card's, the sidebar's or Settings' Update. The system installs the newer
-    /// version (asking for the password itself), and then it opens with a restart.
+    /// version (asking for the password itself), and then it opens with a restart. Windows:
+    /// a portable copy that can't replace itself opens the download page instead.
     pub(super) fn install_update(&mut self, cx: &mut Context<Self>) {
         let Some(version) = self.update_available.clone() else {
             return;
         };
+        if cfg!(target_os = "windows") {
+            cx.open_url(crate::update::DOWNLOAD_PAGE);
+            return;
+        }
         self.run_update(true, Job::Install, cx, move |reporter| {
             crate::update::install(&version, reporter)
                 .map(|()| crate::update::Found::Ready(version))
