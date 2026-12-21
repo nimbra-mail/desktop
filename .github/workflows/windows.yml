@@ -4,10 +4,13 @@ name: Windows
 # its installer (Nimbra-Setup-<version>.exe).
 #
 # On a release tag (vX.Y.Z), the `publish` job also attaches the installer to that GitHub
-# Release (and a copy named Nimbra-Setup.exe, and its checksums in SHA256SUMS.txt) with
-# latest-windows.json, the feed Windows builds update from: the version, the
-# installer's address and SHA-256, and an Ed25519 signature of both made with the
-# NIMBRA_WINDOWS_UPDATE_KEY secret (src/update_windows.rs checks it with the public key).
+# Release (and a copy named Nimbra-Setup.exe), the portable copy's zip
+# (Nimbra-Portable-<version>.zip and a copy named Nimbra-Portable.zip: nimbra.exe,
+# nimbra-mcp.exe and the empty `portable` file, signed by the `sign` job when it runs), their
+# checksums in SHA256SUMS.txt, and latest-windows.json, the feed Windows builds update from:
+# the version, the installer's address and SHA-256, and an Ed25519 signature of both made with
+# the NIMBRA_WINDOWS_UPDATE_KEY secret (src/update_windows.rs checks it with the public key),
+# and under `portable` the same for the zip, signed as a text of its own.
 # Only that job sees the key, in the `windows-release` environment, which only v* tags can use
 # and which waits for the maintainer's approval; the build, which runs the crates' build
 # scripts, never does. See docs/releasing.md.
@@ -157,8 +160,13 @@ jobs:
 
   publish:
     name: Publish the Windows release
-    needs: [build, release]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # After the signing, when it runs (WINDOWS_SIGNING): the zip carries the signed programs.
+    # Skipped, the zip carries them as built; failed, nothing is published.
+    needs: [build, release, sign]
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.build.result == 'success' && needs.release.result == 'success'
+      && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: blacksmith-4vcpu-ubuntu-2604
     # The update key is a secret of this environment only: v* tags, the maintainer's approval.
     environment: windows-release
@@ -175,6 +183,31 @@ jobs:
         with:
           name: nimbra-windows-setup
           path: setup
+      # The portable copy's programs: the `sign` job's when it ran, else the build's.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign.result == 'success' && 'nimbra-windows-signed' || 'nimbra-windows' }}
+          path: programs
+      # The portable copy (docs/platforms.md): the two programs and an empty `portable` file,
+      # at the zip's top, which a portable Nimbra updates from (src/update_windows.rs).
+      - name: Make the portable zip
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          for program in nimbra.exe nimbra-mcp.exe; do
+            test -f "programs/$program" || { echo "No $program"; ls programs; exit 1; }
+          done
+          : > programs/portable
+          python3 - "programs" "setup/Nimbra-Portable-$version.zip" <<'PY'
+          import sys, zipfile
+          programs, out = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zip:
+              for name in ("nimbra.exe", "nimbra-mcp.exe", "portable"):
+                  zip.write(f"{programs}/{name}", name)
+          PY
+          python3 -m zipfile -l "setup/Nimbra-Portable-$version.zip"
       - name: Sign the update
         env:
           KEY: ${{ secrets.NIMBRA_WINDOWS_UPDATE_KEY }}
@@ -188,26 +221,42 @@ jobs:
           sha="$(sha256sum "$file" | cut -d' ' -f1)"
           # What the app checks (signed_text in src/update_windows.rs).
           printf 'nimbra-windows-update\nversion=%s\nsha256=%s\n' "$version" "$sha" > signed.txt
+          # The portable zip's, as a text of its own (portable_signed_text in
+          # src/update_windows.rs), so neither signature passes for the other.
+          zip="setup/Nimbra-Portable-$version.zip"
+          test -f "$zip" || { echo "No portable zip for $version"; ls setup; exit 1; }
+          zip_sha="$(sha256sum "$zip" | cut -d' ' -f1)"
+          printf 'nimbra-windows-portable\nversion=%s\nsha256=%s\n' "$version" "$zip_sha" > signed-portable.txt
           umask 077
           key="$RUNNER_TEMP/update-key.pem"
           printf '%s\n' "$KEY" > "$key"
           openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
+          openssl pkeyutl -sign -rawin -inkey "$key" -in signed-portable.txt -out signature-portable.bin
           rm -f "$key"
           base=https://github.com/nimbra-mail/desktop/releases
+          # The installer's fields as before, which installed copies (and Nimbras from before
+          # the zip) read; `portable` is the portable copies' alone.
           jq -n \
             --arg version "$version" \
             --arg url "$base/download/$TAG/Nimbra-Setup-$version.exe" \
             --arg sha256 "$sha" \
             --arg notes "$base/tag/$TAG" \
             --arg signature "$(base64 -w0 signature.bin)" \
-            '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
+            --arg zip_url "$base/download/$TAG/Nimbra-Portable-$version.zip" \
+            --arg zip_sha256 "$zip_sha" \
+            --arg zip_signature "$(base64 -w0 signature-portable.bin)" \
+            '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature,
+              portable: {url: $zip_url, sha256: $zip_sha256, signature: $zip_signature}}' \
             > latest-windows.json
           cat latest-windows.json
       # Where it was built: `gh attestation verify Nimbra-Setup-<version>.exe --repo
-      # nimbra-mail/desktop` checks it came from this workflow, at this tag.
+      # nimbra-mail/desktop` checks it came from this workflow, at this tag (the portable zip
+      # too).
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: setup/Nimbra-Setup-*.exe
+          subject-path: |
+            setup/Nimbra-Setup-*.exe
+            setup/Nimbra-Portable-*.zip
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -219,13 +268,18 @@ jobs:
           # A copy with a fixed name, so releases/latest/download/Nimbra-Setup.exe (the
           # website's download) always finds the newest, as Nimbra.dmg does for the Mac.
           cp "setup/Nimbra-Setup-$version.exe" setup/Nimbra-Setup.exe
-          # The release's checksums: the DMGs' from scripts/release, then the installers'.
+          # The same for the portable zip.
+          cp "setup/Nimbra-Portable-$version.zip" setup/Nimbra-Portable.zip
+          # The release's checksums: the DMGs' from scripts/release, then the installers' and
+          # the zips'.
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D sums
           # Lines from an earlier run of this job go first, so a re-run doesn't repeat them.
-          awk '!/Nimbra-Setup/' sums/SHA256SUMS.txt > sums/kept.txt
-          (cd setup && sha256sum "Nimbra-Setup-$version.exe" Nimbra-Setup.exe) >> sums/kept.txt
+          awk '!/Nimbra-Setup|Nimbra-Portable/' sums/SHA256SUMS.txt > sums/kept.txt
+          (cd setup && sha256sum "Nimbra-Setup-$version.exe" Nimbra-Setup.exe \
+            "Nimbra-Portable-$version.zip" Nimbra-Portable.zip) >> sums/kept.txt
           mv sums/kept.txt sums/SHA256SUMS.txt
           gh release upload "$TAG" "setup/Nimbra-Setup-$version.exe" setup/Nimbra-Setup.exe \
+            "setup/Nimbra-Portable-$version.zip" setup/Nimbra-Portable.zip \
             latest-windows.json sums/SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
 
   sign:
