@@ -5012,6 +5012,10 @@ impl SettingsWindow {
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
         const GAP: f32 = 16.;
+        // The picture's corners, and the focus ring's round the whole tile.
+        const TILE_RADIUS: f32 = 10.;
+        // The room over and under a picture's name.
+        const LABEL_ROOM: f32 = 6.;
         // As many to a row as leaves room for the longest name, the rows even; a short row
         // keeps the others' widths, with empty room at its end.
         let least = options
@@ -5030,18 +5034,22 @@ impl SettingsWindow {
                 preview.style().aspect_ratio = Some(150. / 92.);
                 div()
                     .id((id, i))
-                    .stop(self.stops.get((id, i), cx), t)
+                    // The ring's corners are the picture's, so the two meet as one band.
+                    .stop(
+                        self.stops.get((id, i), cx).round(TILE_RADIUS).overlap(1.),
+                        t,
+                    )
                     .flex_1()
                     .min_w(dp(0.))
                     .flex()
                     .flex_col()
-                    .gap(dp(8.))
+                    .gap(dp(LABEL_ROOM))
                     .cursor_pointer()
                     .child(
                         preview
                             .flex()
                             .w_full()
-                            .rounded(dp(10.))
+                            .rounded(dp(TILE_RADIUS))
                             .overflow_hidden()
                             .border_2()
                             .border_color(if on { t.violet } else { t.border })
@@ -5051,6 +5059,8 @@ impl SettingsWindow {
                         div()
                             .flex()
                             .justify_center()
+                            // As much room under the name as over it: centred in the ring.
+                            .pb(dp(LABEL_ROOM))
                             .whitespace_nowrap()
                             .text_color(if on { t.text } else { t.text2 })
                             .when(on, |d| d.font_weight(FontWeight::MEDIUM))
@@ -10870,6 +10880,8 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
                 .flex_none()
                 .w(dp(22.))
                 .h_full()
+                // GPUI clips to a rectangle: its own outer corners are rounded to fit.
+                .rounded_l(dp(INNER))
                 .bg(t.sidebar)
                 .border_r_1()
                 .border_color(t.border),

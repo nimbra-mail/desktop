@@ -13,6 +13,7 @@
 - **Reorder recipients by dragging.** Drag a recipient's pill before or after another, within To, Cc or Bcc or into another of them; a line shows where it will go. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed
+- **Tidier picture choices in Settings › Appearance.** The keyboard's ring round a picked theme, colour or layout now follows the picture's corners and meets its border as one band, with no gap or hairline between them; the layout pictures' sidebars no longer poke out past their rounded corners; and each name sits centred under its picture, inside the ring.
 - An empty mailbox, or a search that finds nothing, now shows the mailbox's icon above a smaller title, as the reading pane does before you open a conversation, and that pane shows the icon of the mailbox you're in rather than always the inbox's.
 - In Settings › Spaces, each account's drag handle now lines up with the left edge of its Space's icon, so the accounts read as part of the Space above them.
 - **One focus style, and matching search fields.** What the keyboard is on now has a violet edge that follows its shape, with no gap around it, in Settings and in the main window's sidebar, where it was a thin green line. The main window's search and Settings' search look the same and keep their size as you type: violet while you're in them, green while a search is on.

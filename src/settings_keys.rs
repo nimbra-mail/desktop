@@ -139,6 +139,8 @@ pub(super) struct Stop {
     reveal: Rc<Cell<bool>>,
     /// The control's corner radius, which the ring follows (8 unless `round` says).
     radius: f32,
+    /// How far the ring reaches in over the control's edge (0 unless `overlap` says).
+    overlap: f32,
 }
 
 impl Stop {
@@ -151,6 +153,14 @@ impl Stop {
     /// The ring's corners for a control with these (a switch's 10.5, say).
     pub(super) fn round(mut self, radius: f32) -> Self {
         self.radius = radius;
+        self
+    }
+
+    /// The ring reaches `by` in over the control's own border of the same colour, so the
+    /// two share no edge: where they only met, their anti-aliased corners let a hairline
+    /// of the background through.
+    pub(super) fn overlap(mut self, by: f32) -> Self {
+        self.overlap = by;
         self
     }
 
@@ -176,6 +186,7 @@ impl Stops {
             scroll: self.scroll.clone(),
             reveal: self.reveal.clone(),
             radius: 8.,
+            overlap: 0.,
         }
     }
 
@@ -216,6 +227,7 @@ pub(super) fn ring(focus: &FocusHandle, radius: f32, t: &Theme) -> impl IntoElem
     let ring = Ring {
         color: t.violet,
         radius,
+        overlap: 0.,
     };
     layer(
         focus.clone(),
@@ -241,10 +253,12 @@ impl Keyed for Stateful<Div> {
             scroll,
             reveal,
             radius,
+            overlap,
         } = stop;
         let ring = Ring {
             color: t.violet,
             radius,
+            overlap,
         };
         self.track_focus(&focus)
             .relative()
@@ -276,6 +290,7 @@ use gpui::prelude::FluentBuilder;
 struct Ring {
     color: gpui::Hsla,
     radius: f32,
+    overlap: f32,
 }
 
 /// A layer the size of the control it is laid over: it draws the ring round the control
@@ -316,8 +331,8 @@ fn layer(
                 return;
             }
             // On the control's edge, no gap: the ring follows its shape exactly, as the
-            // search field's own focused edge does.
-            let gap = px(0.);
+            // search field's own focused edge does; or a little in over it (`overlap`).
+            let gap = -to_screen(ring.overlap);
             let width = to_screen(2.);
             // The control's own corners, no rounder than half its height (a pill's).
             let half = bounds.size.height.min(bounds.size.width) / 2.;
