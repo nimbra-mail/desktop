@@ -1755,11 +1755,15 @@ impl Render for SettingsWindow {
                                 // (A percentage height does not resolve inside a scroll.)
                                 // It wraps, so it fits any width: no floor to
                                 // scroll sideways past.
+                                // Its way back stays at the top, where every other page
+                                // has it, and the page keeps the middle: as much room
+                                // under it as above, so it is centred all the same.
                                 Tab::About => d
                                     .min_w(dp(0.))
                                     .min_h(crate::csd::content_size(window).height)
                                     .justify_center()
-                                    .py(dp(40.)),
+                                    .relative()
+                                    .py(dp(if back.is_some() { PANE_TOP + 40. } else { 40. })),
                                 // A definite width rather than a maximum: text wrapped
                                 // inside is measured at the width it is drawn at (under
                                 // `max_w` GPUI measured it wider, a line short, and a card
@@ -1773,28 +1777,33 @@ impl Render for SettingsWindow {
                                     .pb(dp(40.)),
                             })
                             .when_some(back, |d, back| {
-                                d.child(
-                                    div()
-                                        .id("settings-back")
-                                        .flex()
-                                        .items_center()
-                                        .gap(dp(4.))
-                                        .mb(dp(-10.))
-                                        .ml(dp(-4.))
-                                        .cursor_pointer()
-                                        .text_color(t.text2)
-                                        .hover(|s| s.text_color(t.text))
-                                        .child(icon("back", 14., t.text2))
-                                        .child(back)
-                                        .stop_text(back_stop, &t)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if to_sections {
-                                                this.back_to_sections(cx);
-                                            } else {
-                                                this.page_back(cx);
-                                            }
-                                        })),
-                                )
+                                let link = div()
+                                    .id("settings-back")
+                                    .flex()
+                                    .items_center()
+                                    .gap(dp(4.))
+                                    .cursor_pointer()
+                                    .text_color(t.text2)
+                                    .hover(|s| s.text_color(t.text))
+                                    .child(icon("back", 14., t.text2))
+                                    .child(back)
+                                    .stop_text(back_stop, &t)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if to_sections {
+                                            this.back_to_sections(cx);
+                                        } else {
+                                            this.page_back(cx);
+                                        }
+                                    }));
+                                // About is centred: its way back sits out of it, at the top,
+                                // where every other page has it.
+                                let place = div();
+                                let place = if tab == Tab::About {
+                                    place.absolute().top(dp(PANE_TOP)).left(dp(side - 4.))
+                                } else {
+                                    place.mb(dp(-10.)).ml(dp(-4.))
+                                };
+                                d.child(place.flex().child(link))
                             })
                             .when(tab != Tab::About, |d| {
                                 d.child(title_text(
