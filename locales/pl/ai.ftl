@@ -29,6 +29,9 @@ settings-ai-provider-label = Dostawca
 settings-ai-stays-local = Zostaje na tym { -device }: twoja poczta nigdzie nie jest wysyłana.
 # { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-sends-to = Wysyła pocztę, o którą pytasz, do: { $provider }, na jego warunkach.
+settings-ai-voice = Pisz jak ja
+settings-ai-voice-detail-local = Pokazuje modelowi do 10 wysłanych przez ciebie e-maili, żeby jego teksty brzmiały jak twoje. Zostają na tym { -device }.
+settings-ai-voice-detail = Pokazuje modelowi do 10 wysłanych przez ciebie e-maili, żeby jego teksty brzmiały jak twoje. Są wysyłane z twoją prośbą do: { $provider }.
 settings-ai-address = Adres
 settings-ai-address-local-detail = Adres, pod którym Ollama, LM Studio, llama.cpp lub Jan nasłuchuje na tym { -device }.
 settings-ai-address-detail = Adres usługi zgodny z OpenAI, zaczynający się od https://.
@@ -84,6 +87,12 @@ ai-card-summary = Podsumowanie
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Tłumaczenie · { $language }
 ai-card-thinking = Myślę…
+ai-card-voice = { $count ->
+    [one] na wzór { $count } twojego e-maila
+    [few] na wzór { $count } twoich e-maili
+    [many] na wzór { $count } twoich e-maili
+   *[other] na wzór { $count } twoich e-maili
+}
 ai-card-copy = Kopiuj
 ai-card-again = Spróbuj ponownie
 ai-card-close = Zamknij
@@ -130,6 +139,7 @@ ai-chip-decline = Uprzejmie odmów
 ai-chip-more-time = Poproś o więcej czasu
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Twój tekst i wątek, na który odpowiadasz, zostaną wysłane do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
+ai-review-notice-voice = Twój tekst, wątek, na który odpowiadasz, i do 10 wysłanych wcześniej e-maili jako przykłady tego, jak piszesz, zostaną wysłane do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
 ai-review-nothing = Najpierw coś napisz albo zaznacz tekst do zmiany.
 ai-review-replace = Zastąp
 ai-review-insert = Wstaw

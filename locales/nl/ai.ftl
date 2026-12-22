@@ -29,6 +29,9 @@ settings-ai-provider-label = Provider
 settings-ai-stays-local = Blijft op deze { -device }: je e-mail wordt nergens heen gestuurd.
 # { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-sends-to = Stuurt de e-mail waarover je iets vraagt naar { $provider }, onder diens voorwaarden.
+settings-ai-voice = Schrijven zoals ik
+settings-ai-voice-detail-local = Laat het model tot 10 e-mails zien die je hebt verstuurd, zodat wat het schrijft als jou klinkt. Ze blijven op deze { -device }.
+settings-ai-voice-detail = Laat het model tot 10 e-mails zien die je hebt verstuurd, zodat wat het schrijft als jou klinkt. Ze worden met je verzoek naar { $provider } gestuurd.
 settings-ai-address = Adres
 settings-ai-address-local-detail = Waar Ollama, LM Studio, llama.cpp of Jan op deze { -device } luistert.
 settings-ai-address-detail = Het OpenAI-compatibele adres van de dienst, beginnend met https://.
@@ -84,6 +87,10 @@ ai-card-summary = Samenvatting
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Vertaling · { $language }
 ai-card-thinking = Denkt na…
+ai-card-voice = { $count ->
+    [one] zoals { $count } van je e-mails
+   *[other] zoals { $count } van je e-mails
+}
 ai-card-copy = Kopieer
 ai-card-again = Probeer opnieuw
 ai-card-close = Sluit
@@ -130,6 +137,7 @@ ai-chip-decline = Sla beleefd af
 ai-chip-more-time = Vraag om meer tijd
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Hiermee wordt wat je schreef, en het gesprek waarop je antwoordt, naar { $provider } gestuurd, onder diens voorwaarden. Dit wordt je maar één keer gevraagd.
+ai-review-notice-voice = Hiermee worden wat je schreef, het gesprek waarop je antwoordt en tot 10 e-mails die je eerder verstuurde, als voorbeelden van hoe je schrijft, naar { $provider } gestuurd, onder diens voorwaarden. Dit wordt je maar één keer gevraagd.
 ai-review-nothing = Schrijf eerst iets, of selecteer de tekst die moet veranderen.
 ai-review-replace = Vervang
 ai-review-insert = Voeg in

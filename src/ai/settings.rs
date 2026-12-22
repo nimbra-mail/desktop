@@ -159,6 +159,9 @@ pub struct Settings {
     /// The longest answer a model may give, in tokens, its thinking included
     /// (`answer_limit`).
     pub limit: u32,
+    /// Whether what is written should sound like the user: a few emails they sent go with
+    /// the request (`voice.rs`).
+    pub voice: bool,
 }
 
 impl Default for Settings {
@@ -184,6 +187,7 @@ impl Default for Settings {
             acknowledged: Vec::new(),
             last_language: String::new(),
             limit: DEFAULT_LIMIT,
+            voice: false,
         }
     }
 }

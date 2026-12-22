@@ -29,6 +29,9 @@ settings-ai-provider-label = Fournisseur
 settings-ai-stays-local = Reste sur votre { -device } : votre courrier n’est envoyé nulle part.
 # { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-sends-to = Envoie à { $provider } le courrier concerné par votre demande, selon ses conditions.
+settings-ai-voice = Écrire comme moi
+settings-ai-voice-detail-local = Montre au modèle jusqu’à 10 e-mails que vous avez envoyés, pour que ses textes vous ressemblent. Ils restent sur votre { -device }.
+settings-ai-voice-detail = Montre au modèle jusqu’à 10 e-mails que vous avez envoyés, pour que ses textes vous ressemblent. Ils sont envoyés à { $provider } avec votre demande.
 settings-ai-address = Adresse
 settings-ai-address-local-detail = L’adresse où Ollama, LM Studio, llama.cpp ou Jan écoute sur votre { -device }.
 settings-ai-address-detail = L’adresse compatible OpenAI du service, commençant par https://.
@@ -84,6 +87,10 @@ ai-card-summary = Résumé
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Traduction · { $language }
 ai-card-thinking = Réflexion…
+ai-card-voice = { $count ->
+    [one] d’après { $count } de vos e-mails
+   *[other] d’après { $count } de vos e-mails
+}
 ai-card-copy = Copier
 ai-card-again = Réessayer
 ai-card-close = Fermer
@@ -130,6 +137,7 @@ ai-chip-decline = Refuser poliment
 ai-chip-more-time = Demander plus de temps
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Votre texte, et la conversation à laquelle vous répondez, seront envoyés à { $provider }, selon ses conditions. Cette question ne vous sera posée qu’une fois.
+ai-review-notice-voice = Ceci envoie à { $provider }, selon ses conditions, ce que vous avez écrit, la conversation à laquelle vous répondez et jusqu’à 10 e-mails que vous avez déjà envoyés, comme exemples de votre façon d’écrire. La question ne vous sera posée qu’une fois.
 ai-review-nothing = Écrivez d’abord quelque chose, ou sélectionnez le texte à modifier.
 ai-review-replace = Remplacer
 ai-review-insert = Insérer
