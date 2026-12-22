@@ -251,10 +251,16 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // The toolbar's formatting, kept from inline styles: colours, font, size, alignment and
   // indents. Nothing that could load (a url) is.
   const STYLE = /^(color|background-color|font-(family|size|weight|style)|text-align|text-decoration(-line)?|(margin|padding)(-(top|right|bottom|left))?|border(-(top|right|bottom|left))?(-(width|style|color))?)$/;
-  function keepStyle(from, to) {
+  // A draft's own layout (Edit draft): its tables, with their sizes, colours, borders and
+  // corners, so what was saved goes out as it was. Pasted or dropped HTML still comes in
+  // plain, and nothing kept can load (no `background` picture, no url).
+  const LAYOUT = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'CAPTION', 'COLGROUP', 'COL']);
+  const LAYOUT_ATTR = ['width', 'height', 'align', 'valign', 'bgcolor', 'border', 'cellpadding', 'cellspacing', 'colspan', 'rowspan', 'span'];
+  const LAYOUT_STYLE = /^(border(-(top|bottom)-(left|right))?-radius|(min-|max-)?(width|height)|line-height|vertical-align|border-(collapse|spacing)|table-layout|white-space)$/;
+  function keepStyle(from, to, layout = false) {
     for (const name of Array.from(from.style || [])) {
       const value = from.style.getPropertyValue(name);
-      if (STYLE.test(name) && !/url\(|expression|image-set|\\/i.test(value)) to.style.setProperty(name, value);
+      if ((STYLE.test(name) || (layout && LAYOUT_STYLE.test(name))) && !/url\(|expression|image-set|\\/i.test(value)) to.style.setProperty(name, value);
     }
     if (to.tagName !== 'FONT') return;
     const [face, size, color] = ['face', 'size', 'color'].map((a) => from.getAttribute(a));
@@ -287,7 +293,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const rows = table.rows;
     return rows && rows.length === 1 && rows[0].cells.length === 2 ? Array.from(rows[0].cells) : null;
   }
-  function clean(html) {
+  function clean(html, layout = false) {
     // An inert document: nothing in it runs or loads while it is parsed.
     const doc = document.implementation.createHTMLDocument('');
     doc.body.innerHTML = html;
@@ -331,11 +337,18 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         } else if (node.nodeType === 1 && !DROP.has(node.tagName)) {
           const href = node.tagName === 'A' ? safeHref(node.getAttribute('href')) : null;
           // A link to anywhere else keeps its text but stops being a link.
-          if (KEEP.has(node.tagName) && (node.tagName !== 'A' || href)) {
+          const table = layout && LAYOUT.has(node.tagName);
+          if ((KEEP.has(node.tagName) || table) && (node.tagName !== 'A' || href)) {
             const el = document.createElement(node.tagName);
             if (href) el.setAttribute('href', href);
             if (node.tagName === 'DIV' && node.classList.contains('sig')) el.className = 'sig';
-            keepStyle(node, el);
+            if (table) {
+              for (const name of LAYOUT_ATTR) {
+                const value = (node.getAttribute(name) || '').trim();
+                if (/^[\w#%.]{1,32}$/.test(value)) el.setAttribute(name, value);
+              }
+            }
+            keepStyle(node, el, layout);
             walk(node, el);
             into.appendChild(el);
           } else {
@@ -367,21 +380,22 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // dark theme): a red stays red.
   function readable(root = quote, least = root === quote ? 3 : 1.5) {
     root.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
-    if (root === quote) clearLight();
+    if (root === quote || root === editor) clearLight(root);
     for (const el of root.querySelectorAll('*')) {
       const [one, two] = [lum(parseRgb(getComputedStyle(el).color)), lum(backOf(el))];
       if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < least) el.setAttribute(DIM, '');
     }
   }
-  // A light box in the quote (a signature or a reply on a white table) on the dark theme
-  // takes the page around it, as the reader darkens it: only on screen, never sent. One on
-  // a colour the mail painted itself stays, as do brand colours, pictures and highlights.
+  // A light box in the quote (a signature or a reply on a white table), or in a draft's own
+  // layout, on the dark theme takes the page around it, as the reader darkens it: only on
+  // screen, never sent. One on a colour the mail painted itself stays, as do brand colours,
+  // pictures and highlights.
   const CLEAR = 'data-nimbra-clear';
-  function clearLight() {
-    quote.querySelectorAll(`[${CLEAR}]`).forEach((el) => el.removeAttribute(CLEAR));
-    const page = backOf(quote);
+  function clearLight(root) {
+    root.querySelectorAll(`[${CLEAR}]`).forEach((el) => el.removeAttribute(CLEAR));
+    const page = backOf(root);
     if (lum(page) > 0.24) return;
-    for (const el of quote.querySelectorAll('*')) {
+    for (const el of root.querySelectorAll('*')) {
       const style = getComputedStyle(el);
       const rgba = parseRgb(style.backgroundColor);
       if (!(rgba.length === 3 || rgba[3] > 0.5) || style.display === 'inline' || el.tagName === 'IMG') continue;
@@ -917,6 +931,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // A table whose picture's cell lost its picture (taken out, or moved away) is no longer
   // a picture beside the text: its text goes back in line.
   function tidyBeside() {
+    // Only Settings' signature editor lays a picture beside the text: a draft's own tables
+    // in the composer stay as they are.
+    if (!sigPictures) return;
     for (const table of Array.from(editor.querySelectorAll('table'))) {
       const cells = besideCells(table);
       if (cells && cells[0].querySelector('img')) continue;
@@ -1527,7 +1544,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       leavePreview();
       source.style.display = 'none';
       editor.style.display = 'block';
-      editor.replaceChildren(clean(html));
+      // The composer keeps a draft's tables; the signature editor only its picture beside
+      // the text (`besideTable`).
+      editor.replaceChildren(clean(html, !sigPictures));
       blank();
       readable(editor);
       // The quote block as it is sent. Its own styles stay out of the page; nothing in it
@@ -1608,6 +1627,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));
       }
       readable();
+      readable(editor);
     },
     // Writing help's answer (the app's own HTML, made from plain text and escaped) in
     // place of the selection it worked on. One step: Undo takes back exactly this.
