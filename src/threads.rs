@@ -970,8 +970,9 @@ impl Nimbra {
         }
     }
 
-    /// A change to a thread the open mailbox's list does not have (a message window's,
-    /// while the main window shows another list): sent by the thread's id and account, and
+    /// A change to a thread the open mailbox's list does not have (a message window's or a
+    /// notification's, while the main window shows another list): sent by the thread's id
+    /// and account, and
     /// shown at once in the mailboxes kept in memory (`reflect`). With no row, there is
     /// nothing for Undo to put back.
     pub(super) fn change_unlisted(

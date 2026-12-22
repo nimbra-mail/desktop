@@ -862,7 +862,23 @@ impl Nimbra {
             .detach();
             return;
         };
-        self.sync_thread(client, account, thread, change, false, cx);
+        // The new mail kept for when its mailbox opens (`arrived`), and the lists kept for a
+        // return, follow the change: they would show it as it came in.
+        let shown = &self.account_id;
+        let arrived = self.pending.rows_of(&account, &thread).next().cloned();
+        let known = arrived.or_else(|| {
+            self.cache.values().flatten().find_map(|m| {
+                (m.id.as_deref() == Some(thread.as_str())
+                    && m.account.as_ref().unwrap_or(shown) == &account)
+                    .then(|| m.clone())
+            })
+        });
+        if let Some(mut mail) = known {
+            mail.account = Some(account.clone());
+            self.change_unlisted(&mail, &account, change, cx);
+        } else {
+            self.sync_thread(client, account, thread, change, false, cx);
+        }
     }
 
     /// Carries out the notification answers whose account has connected since. One that
@@ -1767,6 +1783,44 @@ mod window_tests {
         assert!(!listed(cx), "gone from the list");
         // The pill would bring the window forward (a child window of it on a Mac).
         assert!(nimbra.read_with(cx, |nimbra, _| nimbra.undo_window.is_none()));
+    }
+
+    #[test]
+    fn a_notification_changes_a_new_thread_of_an_account_not_shown() {
+        for (action, asked, left) in [
+            (NoteAction::Trash, "Trash", None),
+            (NoteAction::Archive, "Archive", None),
+            (NoteAction::MarkRead, "MarkRead", Some(false)),
+        ] {
+            let work = crate::app::app_tests::server_with("me@work.example", "w1");
+            let home = Fake::new("me@home.example");
+            let mut app = gpui::TestAppContext::single();
+            let (_one, ids, nimbra, cx) =
+                crate::app::app_tests::launched_with(&mut app, &[work.clone(), home.clone()]);
+            cx.run_until_parked();
+            // Just arrived, as its notification shows.
+            let new = Fake::thread("h1", &["INBOX", "UNREAD"], 1_000);
+            home.add(new.clone());
+            let unread_here = nimbra.update(cx, |nimbra, cx| {
+                nimbra.arrived(&ids[1], vec![crate::data::Mail::from_summary(new)], cx);
+                nimbra.account_unread.insert(ids[1].clone(), 1);
+                nimbra.counts.get("INBOX").copied()
+            });
+            event(&nimbra, cx, note(Some(ids[1].clone()), "h1", action));
+            assert_eq!(asked_of(&home, "h1"), [asked]);
+            assert!(asked_of(&work, "h1").is_empty());
+            nimbra.read_with(cx, |nimbra, _| {
+                assert_eq!(nimbra.account_unread[&ids[1]], 0, "{asked}");
+                assert_eq!(nimbra.counts.get("INBOX").copied(), unread_here);
+            });
+            // Its inbox, shown next, has it as the change left it.
+            nimbra.update(cx, |nimbra, cx| nimbra.switch_account(ids[1].clone(), cx));
+            cx.run_until_parked();
+            let listed = nimbra.read_with(cx, |nimbra, _| {
+                nimbra.mails.iter().map(|m| m.unread).collect::<Vec<_>>()
+            });
+            assert_eq!(listed, Vec::from_iter(left), "{asked}");
+        }
     }
 
     #[test]

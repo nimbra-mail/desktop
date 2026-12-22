@@ -77,6 +77,18 @@ impl Pending {
         }
     }
 
+    /// The thread (of `account`) as it is kept for each mailbox it went into.
+    pub fn rows_of<'a>(
+        &'a mut self,
+        account: &'a str,
+        thread: &'a str,
+    ) -> impl Iterator<Item = &'a mut Mail> {
+        self.entries
+            .iter_mut()
+            .filter(move |((_, a, t), _)| a == account && t == thread)
+            .filter_map(|(_, entry)| entry.mail.as_mut())
+    }
+
     pub fn forget(&mut self, view: View, account: &str, thread: &str) {
         self.entries
             .remove(&(view.base(), account.to_string(), thread.to_string()));
