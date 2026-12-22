@@ -174,8 +174,8 @@ pub struct TextInput {
     blur: Option<gpui::Subscription>,
     /// Shown but not usable (`set_disabled`): no cursor, no typing, no clicks.
     disabled: bool,
-    /// Sized by the text around it (`fit_text`): the line its parent's text has, and a
-    /// cursor the text's height, in place of the form fields' 24 pt line and full-line cursor.
+    /// Sized by the text around it (`fit_text`): the line its parent's text has, in place of
+    /// the form fields' 24 pt line.
     fits_text: bool,
 }
 
@@ -230,7 +230,7 @@ impl TextInput {
 
     /// Sized by the text around it, as a search field set in a row of text is (Settings'
     /// sidebar search, the same height as the main window's): the line its parent's text
-    /// has, and a cursor the text's height in the middle of it, not the whole line.
+    /// has. Its cursor is the text's height in the middle of it, as every field's is.
     pub fn fit_text(&mut self) {
         self.fits_text = true;
     }
@@ -1067,14 +1067,11 @@ impl Element for TextElement {
                 None,
                 Some(fill(
                     {
-                        // A field that fits its text: a cursor the text's height, centred
-                        // on the line (`fit_text`); a form field's spans its line.
+                        // The text's height, centred on its line, in every field: a form
+                        // field's taller line (24, `fit_text`) left its cursor taller than
+                        // the one in a field that fits its text.
                         let line_h = bounds.bottom() - bounds.top();
-                        let h = if input.fits_text {
-                            (font_size * 1.25).min(line_h)
-                        } else {
-                            line_h
-                        };
+                        let h = (font_size * 1.25).min(line_h);
                         Bounds::new(
                             point(left + cursor_pos, bounds.top() + (line_h - h) / 2.),
                             size(px(2.), h),

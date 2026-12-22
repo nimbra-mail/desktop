@@ -28,6 +28,7 @@
 - **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
 
 ### Fixed
+- **The text cursor is the same height in every field.** In most fields, such as Search shortcuts in Settings, the blinking cursor was taller than the text. It is now as tall as the text, as in the search fields.
 - **The sidebar stays put as the keys move through it.** With the sidebar only a little taller than the window, moving through it with the arrow keys jumped it up and down at nearly every step. It now scrolls only to bring the row you move to out from under its edges.
 - **A file dropped on a message after typing is attached.** Dragging a file from another app onto the message you were writing did nothing the first time after you had typed or used a shortcut, so on Linux it looked as if dropping files never worked. It is now attached at once, and the message shows where it will land while you drag.
 - **The way back sits at the top of About.** In a narrow Settings window, the Settings link on the About page now sits at the top-left, where every other page has it, instead of floating in the middle above the logo. The page stays centred.
