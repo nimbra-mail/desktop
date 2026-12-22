@@ -328,7 +328,8 @@ mod tests {
                 unread,
                 labels: labels(ids),
                 ..Default::default()
-            },
+            }
+            .into(),
             ..Default::default()
         }
     }

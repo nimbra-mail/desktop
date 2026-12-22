@@ -8645,7 +8645,8 @@ mod tests {
                 id: Some(id.into()),
                 account: account.map(String::from),
                 ..Default::default()
-            },
+            }
+            .into(),
             ..Default::default()
         };
         // On screen (the account shown), kept for every account's Drafts, and another

@@ -276,7 +276,8 @@ mod tests {
                 id: Some(id.into()),
                 timestamp_ms: at,
                 ..Default::default()
-            },
+            }
+            .into(),
             ..Default::default()
         }
     }

@@ -1198,7 +1198,7 @@ impl Nimbra {
             self.sync_thread(client, account, id, change, false, cx);
         }
         let bin = (change == mail::Change::Trash).then_some(mail::Bin::Trash);
-        let row = &mut self.mails[index].row;
+        let row: &mut crate::data::Row = &mut self.mails[index].row;
         // Its labels and the count as the server will list them (oldest first, as
         // `Row::messages`), so that listing keeps what is shown (`listing::merge`).
         let at = row.messages().iter().position(|m| m.header.key == key);

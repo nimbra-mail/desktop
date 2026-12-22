@@ -7,13 +7,16 @@ use crate::theme::{Accent, Tone};
 use crate::{mail, openpgp, smime};
 
 // The stored rows are the engine's: both apps list and keep the same ones.
-pub use nimbra_core::listing::{Earlier, Header, Row};
+pub use nimbra_core::listing::{Earlier, Header, Row, Shared};
 
 /// A list row as the Mac draws it: the engine's `Row` (what is stored), with its avatar,
 /// time label and what the sample data shows beside it.
 #[derive(Clone, Default)]
 pub struct Mail {
-    pub row: Row,
+    /// Shared between the lists that hold it (the open mailbox, the cached ones, an
+    /// account's left aside), so keeping a list copies no text; its own copy is made when
+    /// one of them changes it.
+    pub row: Shared<Row>,
     pub initials: SharedString,
     pub tone: Tone,
     pub time: SharedString,
@@ -63,7 +66,7 @@ impl From<Row> for Mail {
             tone: tone_for(&row.sender),
             time: time.into(),
             age,
-            row,
+            row: row.into(),
             ..Mail::default()
         }
     }
@@ -289,7 +292,8 @@ fn mail(
             participants: format!("{sender} and you"),
             loaded: true,
             ..Row::default()
-        },
+        }
+        .into(),
         initials: initials.into(),
         tone,
         time: time.into(),
