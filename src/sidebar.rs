@@ -1613,7 +1613,6 @@ impl Nimbra {
                     .cloned()
             })
             .flatten();
-        let unread = self.unread_listed();
         // The other mailboxes are not connected yet, so their counts only show in the demo.
         let demo = self.is_demo();
         let fake = |n: &str| demo.then(|| n.to_string());
@@ -2037,10 +2036,10 @@ impl Nimbra {
         // What each mailbox shows beside its name.
         let look_own = |view: View| -> (&'static str, Option<String>) {
             match view {
-                View::Inbox if demo => (
-                    "inbox",
-                    (unread > 0 && self.mailbox == View::Inbox).then(|| unread.to_string()),
-                ),
+                View::Inbox if demo => {
+                    let unread = (self.mailbox == View::Inbox).then(|| self.unread_listed());
+                    ("inbox", unread.filter(|n| *n > 0).map(|n| n.to_string()))
+                }
                 View::Inbox => ("inbox", unread_in("INBOX")),
                 View::Primary => ("users", unread_in("CATEGORY_PERSONAL")),
                 View::Updates => ("bell", unread_in("CATEGORY_UPDATES")),
