@@ -237,7 +237,7 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        IsIconic, IsWindowVisible, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+        IsIconic, IsWindowVisible, SW_HIDE, SW_RESTORE, SW_SHOW, ShowWindow,
     };
     let Ok(handle) = HasWindowHandle::window_handle(window) else {
         return;
@@ -258,8 +258,12 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
-        let _ = SetForegroundWindow(hwnd);
     }
+    // To the front through GPUI, not `SetForegroundWindow` alone: Windows refuses that to a
+    // process nobody just clicked or typed in (a click on a toast starts a second Nimbra,
+    // not this one), and only flashes the taskbar button. GPUI first presses and lets go
+    // of Alt for it, which Windows takes as this process's input.
+    window.activate_window();
 }
 
 /// On Linux too only showing is asked for (closing the window quits, as on Windows):
