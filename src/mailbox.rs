@@ -881,6 +881,23 @@ impl Nimbra {
         true
     }
 
+    /// `keep_up` in a moment, once however many times it is asked meanwhile.
+    fn keep_up_soon(&mut self, cx: &mut Context<Self>) {
+        const SETTLE: Duration = Duration::from_secs(1);
+        if std::mem::replace(&mut self.keep_up_due, true) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SETTLE).await;
+            this.update(cx, |this, cx| {
+                this.keep_up_due = false;
+                this.keep_up(cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Brings the open mailbox up to date from the shown account's change feed, if that is
     /// owed and can be done now. Not while a list is loading (its answer may be from before
     /// the change) or a message is being written; then it stays owed, and the next look
@@ -2138,6 +2155,10 @@ impl Nimbra {
                     });
                     active.insert(key, task);
                 }
+                // What the other accounts' stores sent meanwhile leaves Scheduled: read each
+                // time, without waiting on the checks still out.
+                this.update(cx, |this, cx| this.read_scheduled_away(cx))
+                    .ok();
             }
         })
         .detach();
@@ -2282,109 +2303,103 @@ impl Nimbra {
             anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
         })
         .await;
+        // What its store did (snoozes woken, scheduled mail sent) is done whatever its
+        // connection is by now; only the feed's answer belongs to the one that asked.
+        let (checked, kept) = match checked {
+            Ok((at, alerts, changed, unread, kept, rows, counts)) => {
+                (Ok((at, alerts, changed, unread, rows, counts)), Some(kept))
+            }
+            Err(error) => (Err(error), None),
+        };
         this.update(cx, |this, cx| {
             // A switch keeps the client. A sign-out or new connection
             // invalidates both successful results and late errors.
-            if !this
+            let current_now = this
                 .client_for(Some(&id))
-                .is_some_and(|now| Arc::ptr_eq(&now, &current))
-            {
-                return;
-            }
-            this.feed_checked(&id, checked.as_ref().err(), cx);
-            let Ok((
-                at,
-                alerts,
-                changed,
-                unread,
-                (woken, unsure, scheduled_changed),
-                rows,
-                counts,
-            )) = checked
-            else {
-                return;
-            };
-            if scheduled_changed {
-                this.read_scheduled_away(cx);
-            }
-            // Checked meanwhile from the same place by the shown account's loop
-            // (around a switch): what came in was told there, so it is not told
-            // twice, and the place it reached is not taken back.
-            let told = this.notify_feeds.get(&id) != asked.as_ref();
-            let (alerts, rows) = if told {
-                (None, Vec::new())
-            } else {
-                this.notify_feeds.insert(id.clone(), at);
-                (alerts, rows)
-            };
-            // Not over a change made here since it was asked.
-            if this.tally.fresh(&id, stamp) {
-                this.account_unread.insert(id.clone(), unread);
-                if let Some(counts) = counts {
-                    crate::tally::keep(
-                        &this.account_id,
-                        &id,
-                        counts,
-                        &mut this.counts,
-                        &mut this.account_counts,
-                    );
+                .is_some_and(|now| Arc::ptr_eq(&now, &current));
+            let mut feed = None;
+            if current_now {
+                this.feed_checked(&id, checked.as_ref().err(), cx);
+                if let Ok((at, alerts, changed, unread, rows, counts)) = checked {
+                    // Checked meanwhile from the same place by the shown account's loop
+                    // (around a switch): what came in was told there, so it is not told
+                    // twice, and the place it reached is not taken back.
+                    let told = this.notify_feeds.get(&id) != asked.as_ref();
+                    let (alerts, rows) = if told {
+                        (None, Vec::new())
+                    } else {
+                        this.notify_feeds.insert(id.clone(), at);
+                        (alerts, rows)
+                    };
+                    // Not over a change made here since it was asked.
+                    if this.tally.fresh(&id, stamp) {
+                        this.account_unread.insert(id.clone(), unread);
+                        if let Some(counts) = counts {
+                            crate::tally::keep(
+                                &this.account_id,
+                                &id,
+                                counts,
+                                &mut this.counts,
+                                &mut this.account_counts,
+                            );
+                        }
+                        this.keep_tally(&id);
+                    }
+                    this.count_elsewhere(Some(&id), cx);
+                    feed = Some((alerts, changed, rows));
                 }
-                this.keep_tally(&id);
             }
-            this.count_elsewhere(Some(&id), cx);
-            if !woken.is_empty() {
-                // Its store's list changed: the chips and Snoozed follow it.
-                this.reread_snoozed_of(id.clone(), cx);
-            }
-            // Never sent again by itself: in Drafts, off the schedule.
-            if unsure > 0 {
-                this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
-            }
-            // In its inbox (and All inboxes) now, not at the next check, and
-            // counted: the unread number above was read before it woke.
-            for item in &woken {
-                let whose = super::threads::owner_of(item, &id).to_string();
-                this.woke(&whose, item, cx);
-            }
-            if changed {
-                this.feed_changes += 1;
-            }
-            // In All inboxes first, so the notification opens a thread that is there.
-            this.arrived(&id, rows, cx);
-            if let Some((news, faces)) = alerts {
-                deliver_new_mail(
-                    &this.settings,
-                    &id,
-                    &news,
-                    &faces,
-                    crate::notify::show_from,
-                );
-            }
-            if this.settings.notifications {
-                // Back from a snooze, as when the account is the one shown.
+            // Still signed in, whichever connection it has now.
+            if let Some((woken, unsure, scheduled_changed)) = kept
+                && this.keeps(&id)
+            {
+                if scheduled_changed {
+                    this.read_scheduled_away(cx);
+                }
+                if !woken.is_empty() {
+                    // Its store's list changed: the chips and Snoozed follow it.
+                    this.reread_snoozed_of(id.clone(), cx);
+                }
+                // Never sent again by itself: in Drafts, off the schedule.
+                if unsure > 0 {
+                    this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
+                }
+                // In its inbox (and All inboxes) now, not at the next check, and
+                // counted: the unread number above was read before it woke.
                 for item in &woken {
-                    let whose = item.mail.account.as_deref().unwrap_or(&id);
-                    crate::notify::show(
-                        &format!("acct:{whose}:{}", item.thread_id),
-                        &if item.no_reply {
-                            t!("app-mailbox-no-reply-yet")
-                        } else {
-                            t!("app-mailbox-back-from-snooze")
-                        },
-                        &item.mail.subject,
-                        this.settings.notify_sound,
-                    );
+                    let whose = super::threads::owner_of(item, &id).to_string();
+                    this.woke(&whose, item, cx);
+                }
+                if this.settings.notifications {
+                    // Back from a snooze, as when the account is the one shown.
+                    for item in &woken {
+                        let whose = item.mail.account.as_deref().unwrap_or(&id);
+                        crate::notify::show(
+                            &format!("acct:{whose}:{}", item.thread_id),
+                            &if item.no_reply {
+                                t!("app-mailbox-no-reply-yet")
+                            } else {
+                                t!("app-mailbox-back-from-snooze")
+                            },
+                            &item.mail.subject,
+                            this.settings.notify_sound,
+                        );
+                    }
                 }
             }
-            if changed
-                && this.mailbox.is_every()
-                && this.mailbox.base() != View::Search
-            {
-                if this.compose.is_none() && !this.fetching() {
-                    this.fetch_every(cx);
-                    this.checks.quiet();
-                } else {
+            if let Some((alerts, changed, rows)) = feed {
+                if changed {
+                    this.feed_changes += 1;
+                }
+                // In All inboxes first, so the notification opens a thread that is there.
+                this.arrived(&id, rows, cx);
+                if let Some((news, faces)) = alerts {
+                    deliver_new_mail(&this.settings, &id, &news, &faces, crate::notify::show_from);
+                }
+                if changed && this.mailbox.is_every() && this.mailbox.base() != View::Search {
+                    // Listed again once for the accounts whose answers come in together.
                     this.sync_owed = true;
+                    this.keep_up_soon(cx);
                 }
             }
             cx.notify();

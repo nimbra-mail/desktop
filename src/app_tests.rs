@@ -2451,6 +2451,140 @@ fn replacing_a_connection_during_catch_up_skips_its_old_feed() {
 }
 
 #[test]
+fn replacing_a_connection_during_catch_up_does_not_send_its_changes_again() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let change = ("h1".to_string(), mail::Change::Archive.into());
+        assert!(n.queue_away(&ids[1], vec![change], cx));
+    });
+    cx.run_until_parked();
+    let store = nimbra.read_with(cx, |n, _| n.other_stores.get(&ids[1]).cloned());
+    let store = store.expect("its store");
+    // Signed in again (or connected anew) once the server took the change, before the
+    // catch-up's answer is in.
+    let replacement = server_with("me@home.example", "h1");
+    // The watcher's next look is due, and its work is run one task at a time.
+    let scheduler = cx
+        .executor()
+        .dispatcher()
+        .as_test()
+        .expect("tests")
+        .scheduler()
+        .clone();
+    scheduler.clock().advance(Duration::from_secs(3));
+    let mut steps = 0;
+    while asked_of(&servers[1], "h1").is_empty() {
+        assert!(scheduler.tick(), "the catch-up never ran");
+        steps += 1;
+        assert!(steps < 10_000);
+    }
+    assert!(nimbra.read_with(cx, |n, _| n.catching_up.contains(&ids[1])));
+    nimbra.update(cx, |n, _| {
+        n.others.insert(ids[1].clone(), replacement.clone());
+    });
+    cx.run_until_parked();
+    assert!(crate::store::flush_store(
+        &store,
+        std::time::Instant::now() + Duration::from_secs(5)
+    ));
+    // Taken out of its queue all the same: not made again with the new connection.
+    let left = store.load::<Outbox>("outbox").unwrap_or_default().changes;
+    assert!(left.is_empty(), "still queued: {left:?}");
+    wait(cx, crate::outbox::RETRY_EVERY);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(asked_of(&servers[1], "h1"), ["Archive"]);
+    assert!(asked_of(&replacement, "h1").is_empty());
+    assert!(nimbra.read_with(cx, |n, _| !n.away_waiting.contains(&ids[1])));
+}
+
+#[test]
+fn a_snooze_woken_as_its_connection_is_replaced_leaves_snoozed() {
+    use nimbra_core::snooze::{LIST, Snooze};
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let away = Fake::thread("h9", &[], 1_000);
+    servers[1].add(away.clone());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    cx.run_until_parked();
+    let store = nimbra.read_with(cx, |n, _| n.other_stores.get(&ids[1]).cloned());
+    let store = store.expect("its store");
+    let due = chrono::Utc::now().timestamp_millis() - 1_000;
+    store
+        .save(
+            LIST,
+            &vec![Snooze::new(
+                &nimbra_core::listing::Row::from_summary(away),
+                due,
+                false,
+            )],
+        )
+        .expect("snoozed");
+    nimbra.update(cx, |n, cx| n.reread_snoozed_of(ids[1].clone(), cx));
+    cx.run_until_parked();
+    let snoozed = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.snoozed_away.get(&ids[1]).map(|(_, l)| l.len()))
+    };
+    assert_eq!(snoozed(&nimbra, cx), Some(1));
+    // Woken on its server, then connected anew before the check's answer is taken in.
+    let scheduler = cx
+        .executor()
+        .dispatcher()
+        .as_test()
+        .expect("tests")
+        .scheduler()
+        .clone();
+    scheduler.clock().advance(Duration::from_secs(3));
+    let mut steps = 0;
+    while asked_of(&servers[1], "h9").is_empty() {
+        assert!(scheduler.tick(), "the snooze never woke");
+        steps += 1;
+        assert!(steps < 10_000);
+    }
+    let replacement = server_with("me@home.example", "h1");
+    nimbra.update(cx, |n, _| {
+        n.others.insert(ids[1].clone(), replacement);
+    });
+    cx.run_until_parked();
+    assert_eq!(snoozed(&nimbra, cx), Some(0), "still listed as snoozed");
+}
+
+#[test]
+fn another_accounts_send_later_list_is_read_as_its_store_opens() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &servers, |ids| {
+        let store = crate::store::Store::open(&ids[1]).expect("its store");
+        let item = Scheduled {
+            draft_id: "d1".into(),
+            at_ms: chrono::Utc::now().timestamp_millis() + 86_400_000,
+            subject: "Later".into(),
+            account: None,
+        };
+        scheduled::add(&store, item).expect("scheduled");
+    });
+    cx.run_until_parked();
+    // Before the other accounts are first checked.
+    let listed = nimbra.read_with(cx, |n, _| {
+        n.scheduled_away
+            .get(&ids[1])
+            .map(|list| list.iter().map(|s| s.draft_id.clone()).collect::<Vec<_>>())
+    });
+    assert_eq!(listed, Some(vec!["d1".to_string()]));
+}
+
+#[test]
 fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
     let (work, home) = (
         server_with("me@work.example", "w1"),

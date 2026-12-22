@@ -1974,6 +1974,9 @@ pub struct Nimbra {
     /// `refresh`), a message was being written, or the account was only just opened. Kept
     /// until it is done, so no new mail is left out.
     sync_owed: bool,
+    /// A `keep_up` is due shortly, for the other accounts' answers that come in about
+    /// together: All inboxes is listed once for them, not once for each.
+    keep_up_due: bool,
     /// The mailboxes whose next page is known, or known not to exist.
     paged: HashSet<View>,
     /// The kept mailboxes checked against the server since they were opened this session
@@ -2710,6 +2713,7 @@ impl Nimbra {
             feed_changes: 0,
             tally: crate::tally::Tally::default(),
             sync_owed: false,
+            keep_up_due: false,
             paged: HashSet::new(),
             relisted: HashSet::new(),
             finder_scroll: gpui::ScrollHandle::new(),

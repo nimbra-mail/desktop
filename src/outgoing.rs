@@ -190,34 +190,27 @@ impl Nimbra {
         let Ok(Some((store, mut stuck))) = claimed else {
             return;
         };
-        let (server, kept_in) = (client.clone(), store.clone());
+        let (client, kept_in) = (client.clone(), store.clone());
         let (result, stuck) = cx
             .background_executor()
             .spawn(async move {
                 let changes = kept_in.load::<Outbox>("outbox").unwrap_or_default().changes;
-                (catch_up(&*server, &changes, &[], &mut stuck), stuck)
+                (catch_up(&*client, &changes, &[], &mut stuck), stuck)
             })
             .await;
         let made = result.as_ref().map_or(0, |done| done.changes);
         let Ok(left) = this.update(cx, |this, cx| {
             this.catching_up.remove(account);
-            // Do not drain a new sign-in's queue with the previous one's result.
-            if !this
-                .client_for(Some(account))
-                .is_some_and(|now| Arc::ptr_eq(&now, client))
-            {
-                return None;
-            }
             this.say_catch_up(account, &result, &stuck);
             this.stuck.insert(account.to_string(), stuck);
             let queued = this.away_queued;
             let left = this.drop_caught_up(account, Some(&store), made, true, cx);
             cx.notify();
-            left.map(|left| (left, queued))
+            (left, queued)
         }) else {
             return;
         };
-        let Some((left, queued)) = left else {
+        let (Some(left), queued) = left else {
             return;
         };
         let left = left.await;

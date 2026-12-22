@@ -835,6 +835,8 @@ impl Nimbra {
                     this.scan_contacts(account.clone(), cx);
                     // Every account's mailbox on screen lists again, with this one's mail.
                     this.other_store_opened(&account, cx);
+                    // Its send-later list, for Scheduled and the checks before a conversion.
+                    this.read_scheduled_away(cx);
                     this.load_photo(account, cx);
                 }
             })
