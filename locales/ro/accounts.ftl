@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Certificatul serverului de primire (IMAP) este pentru alt nume: { $name }. Nimbra poate folosi acest nume și verifică certificatul ca de obicei.
        *[outgoing] Certificatul serverului de trimitere (SMTP) este pentru alt nume: { $name }. Nimbra poate folosi acest nume și verifică certificatul ca de obicei.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Serverul de primire (IMAP) pentru { $asked } a prezentat un certificat pentru { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest nume doar dacă vi l-a dat furnizorul dumneavoastră.
+       *[outgoing] Serverul de trimitere (SMTP) pentru { $asked } a prezentat un certificat pentru { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest nume doar dacă vi l-a dat furnizorul dumneavoastră.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Serverul de primire (IMAP) de pe acest computer ({ $host }) are un certificat propriu, ca Proton Mail Bridge. Aveți încredere în el doar dacă ați configurat un astfel de program. SHA-256: { $fingerprint }
        *[outgoing] Serverul de trimitere (SMTP) de pe acest computer ({ $host }) are un certificat propriu, ca Proton Mail Bridge. Aveți încredere în el doar dacă ați configurat un astfel de program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Folosiți { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Aveți încredere în acest certificat

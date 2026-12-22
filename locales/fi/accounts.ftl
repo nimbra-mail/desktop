@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Saapuvan postin (IMAP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
        *[outgoing] Lähtevän postin (SMTP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Saapuvan postin (IMAP) palvelin osoitteelle { $asked } näytti varmenteen nimelle { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä nimellä vain, jos palveluntarjoajasi on antanut sen sinulle.
+       *[outgoing] Lähtevän postin (SMTP) palvelin osoitteelle { $asked } näytti varmenteen nimelle { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä nimellä vain, jos palveluntarjoajasi on antanut sen sinulle.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Tämän tietokoneen saapuvan postin (IMAP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
        *[outgoing] Tämän tietokoneen lähtevän postin (SMTP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Käytä nimeä { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Luota tähän varmenteeseen

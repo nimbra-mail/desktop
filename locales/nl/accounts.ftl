@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Het certificaat van de inkomende (IMAP-)server is voor een andere naam: { $name }. Nimbra kan die naam gebruiken en controleert het certificaat zoals altijd.
        *[outgoing] Het certificaat van de uitgaande (SMTP-)server is voor een andere naam: { $name }. Nimbra kan die naam gebruiken en controleert het certificaat zoals altijd.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] De inkomende (IMAP-)server voor { $asked } toonde een certificaat voor { $name }, dat van een andere organisatie is. Misschien doet iemand zich voor als je provider om je wachtwoord te krijgen. Ga alleen verder met die naam als je provider hem je heeft gegeven.
+       *[outgoing] De uitgaande (SMTP-)server voor { $asked } toonde een certificaat voor { $name }, dat van een andere organisatie is. Misschien doet iemand zich voor als je provider om je wachtwoord te krijgen. Ga alleen verder met die naam als je provider hem je heeft gegeven.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] De inkomende (IMAP-)server op deze computer ({ $host }) heeft een eigen certificaat, zoals Proton Mail Bridge. Vertrouw het alleen als je zo’n programma hebt ingesteld. SHA-256: { $fingerprint }
        *[outgoing] De uitgaande (SMTP-)server op deze computer ({ $host }) heeft een eigen certificaat, zoals Proton Mail Bridge. Vertrouw het alleen als je zo’n programma hebt ingesteld. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } gebruiken
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Dit certificaat vertrouwen

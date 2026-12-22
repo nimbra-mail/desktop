@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Сертифікат сервера вхідної пошти (IMAP) видано на інше ім’я: { $name }. Nimbra може використати це ім’я й перевірить сертифікат як завжди.
        *[outgoing] Сертифікат сервера вихідної пошти (SMTP) видано на інше ім’я: { $name }. Nimbra може використати це ім’я й перевірить сертифікат як завжди.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Сервер вхідної пошти (IMAP) для { $asked } показав сертифікат для { $name }, який належить іншій організації. Можливо, хтось видає себе за вашого провайдера, щоб отримати ваш пароль. Продовжуйте з цим ім’ям, лише якщо його вам дав провайдер.
+       *[outgoing] Сервер вихідної пошти (SMTP) для { $asked } показав сертифікат для { $name }, який належить іншій організації. Можливо, хтось видає себе за вашого провайдера, щоб отримати ваш пароль. Продовжуйте з цим ім’ям, лише якщо його вам дав провайдер.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Сервер вхідної пошти (IMAP) на цьому комп’ютері ({ $host }) має власний сертифікат, як Proton Mail Bridge. Довіряйте йому, лише якщо ви налаштували таку програму. SHA-256: { $fingerprint }
        *[outgoing] Сервер вихідної пошти (SMTP) на цьому комп’ютері ({ $host }) має власний сертифікат, як Proton Mail Bridge. Довіряйте йому, лише якщо ви налаштували таку програму. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Використати { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Довіряти цьому сертифікату

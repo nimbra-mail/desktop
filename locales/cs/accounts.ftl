@@ -184,12 +184,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Certifikát příchozího serveru (IMAP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
        *[outgoing] Certifikát odchozího serveru (SMTP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Příchozí server (IMAP) pro { $asked } ukázal certifikát pro { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto názvem, jen pokud ti ho dal tvůj poskytovatel.
+       *[outgoing] Odchozí server (SMTP) pro { $asked } ukázal certifikát pro { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto názvem, jen pokud ti ho dal tvůj poskytovatel.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Příchozí server (IMAP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
        *[outgoing] Odchozí server (SMTP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Použít { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Důvěřovat tomuto certifikátu

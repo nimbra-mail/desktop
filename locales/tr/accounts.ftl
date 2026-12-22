@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Gelen (IMAP) sunucusunun sertifikası başka bir ad için: { $name }. Nimbra bu adı kullanabilir ve sertifikayı her zamanki gibi denetler.
        *[outgoing] Giden (SMTP) sunucusunun sertifikası başka bir ad için: { $name }. Nimbra bu adı kullanabilir ve sertifikayı her zamanki gibi denetler.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked } için gelen (IMAP) sunucusu, başka bir kuruluşa ait olan { $name } için bir sertifika gösterdi. Birisi parolanızı almak için sağlayıcınız gibi davranıyor olabilir. Bu adla yalnızca sağlayıcınız size verdiyse devam edin.
+       *[outgoing] { $asked } için giden (SMTP) sunucusu, başka bir kuruluşa ait olan { $name } için bir sertifika gösterdi. Birisi parolanızı almak için sağlayıcınız gibi davranıyor olabilir. Bu adla yalnızca sağlayıcınız size verdiyse devam edin.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Bu bilgisayardaki gelen (IMAP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge’de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
        *[outgoing] Bu bilgisayardaki giden (SMTP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge’de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } adını kullan
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Bu sertifikaya güven

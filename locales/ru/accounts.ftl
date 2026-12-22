@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Сертификат сервера входящей почты (IMAP) выдан на другое имя: { $name }. Nimbra может использовать это имя и проверит сертификат как обычно.
        *[outgoing] Сертификат сервера исходящей почты (SMTP) выдан на другое имя: { $name }. Nimbra может использовать это имя и проверит сертификат как обычно.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Сервер входящей почты (IMAP) для { $asked } показал сертификат для { $name }, который принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим именем, только если его вам дал провайдер.
+       *[outgoing] Сервер исходящей почты (SMTP) для { $asked } показал сертификат для { $name }, который принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим именем, только если его вам дал провайдер.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] У сервера входящей почты (IMAP) на этом компьютере ({ $host }) свой сертификат, как у Proton Mail Bridge. Доверяйте ему, только если вы настроили такую программу. SHA-256: { $fingerprint }
        *[outgoing] У сервера исходящей почты (SMTP) на этом компьютере ({ $host }) свой сертификат, как у Proton Mail Bridge. Доверяйте ему, только если вы настроили такую программу. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Использовать { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Доверять этому сертификату

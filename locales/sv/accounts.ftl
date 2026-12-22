@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Den inkommande serverns (IMAP) certifikat gäller ett annat namn: { $name }. Nimbra kan använda det namnet och kontrollerar certifikatet som vanligt.
        *[outgoing] Den utgående serverns (SMTP) certifikat gäller ett annat namn: { $name }. Nimbra kan använda det namnet och kontrollerar certifikatet som vanligt.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Den inkommande servern (IMAP) för { $asked } visade ett certifikat för { $name }, som tillhör en annan organisation. Någon kanske utger sig för att vara din leverantör för att komma åt ditt lösenord. Fortsätt med det namnet bara om din leverantör har gett dig det.
+       *[outgoing] Den utgående servern (SMTP) för { $asked } visade ett certifikat för { $name }, som tillhör en annan organisation. Någon kanske utger sig för att vara din leverantör för att komma åt ditt lösenord. Fortsätt med det namnet bara om din leverantör har gett dig det.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Den inkommande servern (IMAP) på den här datorn ({ $host }) har ett eget certifikat, som Proton Mail Bridge. Lita bara på det om du har konfigurerat ett sådant program. SHA-256: { $fingerprint }
        *[outgoing] Den utgående servern (SMTP) på den här datorn ({ $host }) har ett eget certifikat, som Proton Mail Bridge. Lita bara på det om du har konfigurerat ett sådant program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Använd { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Lita på det här certifikatet

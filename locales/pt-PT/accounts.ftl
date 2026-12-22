@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] O certificado do servidor de entrada (IMAP) é para outro nome: { $name }. O Nimbra pode usar esse nome e verifica o certificado como habitualmente.
        *[outgoing] O certificado do servidor de saída (SMTP) é para outro nome: { $name }. O Nimbra pode usar esse nome e verifica o certificado como habitualmente.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] O servidor de entrada (IMAP) de { $asked } apresentou um certificado para { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse nome apenas se o seu fornecedor lho tiver indicado.
+       *[outgoing] O servidor de saída (SMTP) de { $asked } apresentou um certificado para { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse nome apenas se o seu fornecedor lho tiver indicado.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] O servidor de entrada (IMAP) neste computador ({ $host }) tem um certificado próprio, como o Proton Mail Bridge. Confie nele só se configurou um programa assim. SHA-256: { $fingerprint }
        *[outgoing] O servidor de saída (SMTP) neste computador ({ $host }) tem um certificado próprio, como o Proton Mail Bridge. Confie nele só se configurou um programa assim. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Usar { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Confiar neste certificado

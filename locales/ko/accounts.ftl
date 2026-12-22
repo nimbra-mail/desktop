@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] 수신(IMAP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
        *[outgoing] 발신(SMTP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked }의 수신(IMAP) 서버가 다른 조직의 이름인 { $name }의 인증서를 보여 주었습니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 이름일 때만 그 이름으로 계속하세요.
+       *[outgoing] { $asked }의 발신(SMTP) 서버가 다른 조직의 이름인 { $name }의 인증서를 보여 주었습니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 이름일 때만 그 이름으로 계속하세요.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] 이 컴퓨터의 수신(IMAP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
        *[outgoing] 이 컴퓨터의 발신(SMTP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } 사용
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 이 인증서 신뢰

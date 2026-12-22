@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] 收件（IMAP）伺服器的憑證屬於另一個名稱：{ $name }。Nimbra 可以改用該名稱，並照常檢查憑證。
        *[outgoing] 寄件（SMTP）伺服器的憑證屬於另一個名稱：{ $name }。Nimbra 可以改用該名稱，並照常檢查憑證。
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked } 的收件（IMAP）伺服器出示了 { $name } 的憑證，該名稱屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個名稱時，才用它繼續。
+       *[outgoing] { $asked } 的寄件（SMTP）伺服器出示了 { $name } 的憑證，該名稱屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個名稱時，才用它繼續。
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] 這台電腦上的收件（IMAP）伺服器（{ $host }）使用自己的憑證，就像 Proton Mail Bridge 一樣。僅在你設定了這類程式時才信任它。SHA-256：{ $fingerprint }
        *[outgoing] 這台電腦上的寄件（SMTP）伺服器（{ $host }）使用自己的憑證，就像 Proton Mail Bridge 一樣。僅在你設定了這類程式時才信任它。SHA-256：{ $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = 使用 { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 信任此憑證

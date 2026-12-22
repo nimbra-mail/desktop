@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] A bejövő (IMAP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
        *[outgoing] A kimenő (SMTP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] A(z) { $asked } bejövő (IMAP) szervere a(z) { $name } névre szóló tanúsítványt mutatott, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a névvel, ha a szolgáltatója adta meg.
+       *[outgoing] A(z) { $asked } kimenő (SMTP) szervere a(z) { $name } névre szóló tanúsítványt mutatott, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a névvel, ha a szolgáltatója adta meg.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] A számítógépen futó bejövő (IMAP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
        *[outgoing] A számítógépen futó kimenő (SMTP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } használata
 # The button under accounts-certificate-local.
 accounts-certificate-trust = A tanúsítvány elfogadása
