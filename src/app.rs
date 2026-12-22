@@ -4827,7 +4827,13 @@ impl Nimbra {
         // screen coming in one part after another.
         let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
         // On it, the providers' cards (Add account's), in place of a button that opens them.
-        let cards = welcome.then(|| self.welcome_choices(t, cx)).flatten();
+        let layout = StatusLayout::at(self.status_width());
+        // The cards' column: 560 wide, or the pane's width less its sides in a narrow tile
+        // (a definite width: one in percent left them as wide as their words).
+        let column = (self.status_width() - 2. * layout.side).clamp(0., 560.);
+        let cards = welcome
+            .then(|| self.welcome_choices(t, column, cx))
+            .flatten();
         let message = if cards.is_some() {
             t!("app-welcome-private")
         } else {
@@ -4849,7 +4855,6 @@ impl Nimbra {
                 element
             }
         };
-        let layout = StatusLayout::at(self.status_width());
         let icon = welcome.then(|| enter(0, welcome_icon(t, motion, layout.welcome_icon())));
         // Narrow (a tiling window manager's tile): the buttons one above the other, as wide
         // as each other; a little wider, side by side and wrapping when they must.
@@ -4979,8 +4984,10 @@ impl Nimbra {
                         div()
                             .pt(dp(10.))
                             .w_full()
+                            .min_w(dp(0.))
                             .flex()
-                            .justify_center()
+                            .flex_col()
+                            .items_center()
                             .child(cards)
                             .into_any_element(),
                     )
@@ -4988,6 +4995,7 @@ impl Nimbra {
                 .children(google_link.map(|link| enter(4, link)));
             div()
                 .id("status-welcome")
+                .debug_selector(|| "status-welcome".into())
                 .relative()
                 .flex_1()
                 .min_w(dp(0.))
@@ -5028,16 +5036,11 @@ impl Nimbra {
     }
 
     /// The pane's width, for the status screen's layout (`StatusLayout`): the window's,
-    /// less the sidebar beside it (there is no list on this screen; a floating sidebar
-    /// lies over the pane).
+    /// less the room the sidebar takes (there is no list on this screen).
     fn status_width(&self) -> f32 {
-        let side = if self.sidebar_open && !self.sidebar_floats() {
-            self.side_w()
-        } else {
-            0.
-        };
-        self.frame
-            .map_or(f32::MAX, |f| from_screen(f.size.width) - side)
+        self.frame.map_or(f32::MAX, |f| {
+            from_screen(f.size.width) - self.sidebar_width(0.)
+        })
     }
 
     /// The status screen's tile: who it signs in with (Google's or Microsoft's logo), or

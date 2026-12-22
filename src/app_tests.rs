@@ -4626,3 +4626,60 @@ fn choosing_a_sent_folder_files_the_kept_copies_at_once() {
     cx.run_until_parked();
     assert_eq!(retried(), before + 1, "once");
 }
+
+#[test]
+fn the_welcome_and_add_account_fit_a_narrow_tile() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The first run: signed out, no account, Add account's cards on the screen.
+    nimbra.update(cx, |n, cx| {
+        n.status = Status::SignedOut;
+        n.mails.clear();
+        n.settings.accounts.clear();
+        n.keep_welcome_choices(cx);
+        cx.notify();
+    });
+    // As a tiling window manager leaves it, down to the narrowest.
+    for width in [1300., 640., 480., 360., 300.] {
+        cx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(800.)));
+        frames(cx, 3);
+        let pane = cx.debug_bounds("status-welcome").expect("the welcome");
+        // Google and Another address (Microsoft only with its client id).
+        let mut cards = 0;
+        for n in 0..3 {
+            let what: &'static str = Box::leak(format!("account-choice-{n}").into_boxed_str());
+            let Some(card) = cx.debug_bounds(what) else {
+                continue;
+            };
+            cards += 1;
+            assert!(
+                card.left() >= pane.left() - px(0.5) && card.right() <= pane.right() + px(0.5),
+                "{width}: {card:?} in {pane:?}"
+            );
+        }
+        assert!(cards >= 2, "{width}: the cards are shown");
+    }
+    // Another address's form, as a sheet over the narrowest window: inside it.
+    nimbra.update(cx, |n, cx| n.open_account_sheet_for_address(cx));
+    frames(cx, 3);
+    let window = cx.update(|window, _| window.viewport_size());
+    let sheet = cx.debug_bounds("account-sheet").expect("the sheet");
+    assert!(
+        sheet.left() >= px(-0.5) && sheet.right() <= window.width + px(0.5),
+        "{sheet:?} in {window:?}"
+    );
+    // Gmail's, with its app password button in the callout: inside the sheet, even where
+    // its words don't fit (they end in "…").
+    cx.simulate_resize(gpui::size(crate::ui::to_screen(240.), px(800.)));
+    nimbra.update(cx, |n, cx| n.open_account_sheet_for_gmail(cx));
+    frames(cx, 3);
+    let sheet = cx.debug_bounds("account-sheet").expect("the sheet");
+    let button = cx
+        .debug_bounds("account-app-password")
+        .expect("Make an app password");
+    assert!(
+        button.left() >= sheet.left() && button.right() <= sheet.right(),
+        "{button:?} in {sheet:?}"
+    );
+}

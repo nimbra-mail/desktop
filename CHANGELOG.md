@@ -9,6 +9,7 @@
 - **A calmer screen while an account needs you.** "Connect your inbox", "Sign in again", waiting for Google or Microsoft, a failed connection and loading now look like an empty Space: a soft glow behind Google's or Microsoft's logo (or a key, an alert or the inbox), a quieter headline and your choices under it, with a turning badge while Nimbra waits. It and the first-run welcome now fit any window, down to a narrow tile in a tiling window manager: the buttons stack, the text wraps and the screen scrolls when it's short.
 
 ### Fixed
+- **Add account fits a narrow window.** In a narrow tile of a tiling window manager, the first-run screen's Google, Microsoft and Another address cards ran past both sides of the window, and the Add account sheet was cut off at its edges, Make an app password running out of Gmail's box. The cards and the sheet now take the width there is, a card's description wraps onto up to three lines before it ends in "…", and a button's words end in "…" when they don't fit.
 - **Long names in the email list end in an ellipsis.** When a sender's name or a subject didn't fit its row, such as while the quick actions show under the pointer, it was cut off sharply mid-letter. It now ends in "…".
 
 ## [0.1.81] - 2026-12-22

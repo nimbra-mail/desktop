@@ -204,13 +204,17 @@ impl Nimbra {
 
     /// The first-run screen's cards, and whatever is happening with them (Microsoft's
     /// sign-in, or what went wrong).
-    pub(super) fn welcome_choices(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn welcome_choices(
+        &self,
+        t: &Theme,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.account_sheet.as_ref().filter(|s| s.on_welcome)?;
         Some(
             div()
                 // As wide as there is room for, up to 560 (a narrow tile's whole width).
-                .w_full()
-                .max_w(dp(560.))
+                .w(dp(width))
                 .flex()
                 .flex_col()
                 .gap(dp(14.))
@@ -1274,6 +1278,8 @@ impl Nimbra {
             .flex()
             .items_center()
             .justify_center()
+            // Room at the window's edges: a narrow tile's sheet is as wide as it less this.
+            .p(dp(12.))
             .bg(t.scrim)
             .occlude()
             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
@@ -1288,10 +1294,15 @@ impl Nimbra {
             .child(
                 div()
                     .id("account-sheet")
+                    .debug_selector(|| "account-sheet".into())
                     .role(Role::Dialog)
                     .aria_label(title.clone())
                     .relative()
-                    .w(dp(480.))
+                    // 480 wide, or the window's width less its margins in a narrow tile.
+                    .w(dp(self
+                        .frame
+                        .map_or(480., |f| crate::ui::from_screen(f.size.width) - 24.)
+                        .clamp(0., 480.)))
                     .p(dp(if sheet.choosing { 28. } else { 22. }))
                     .rounded(dp(20.))
                     .bg(t.raised)
@@ -2424,7 +2435,9 @@ fn key_callout(t: &Theme, title: &str, body: &str, actions: Option<AnyElement>) 
                         .text_color(t.text2)
                         .child(body.to_string()),
                 )
-                .children(actions.map(|actions| div().mt(dp(8.)).flex().child(actions))),
+                .children(
+                    actions.map(|actions| div().mt(dp(8.)).min_w(dp(0.)).flex().child(actions)),
+                ),
         )
         .into_any_element()
 }
@@ -2496,11 +2509,14 @@ fn link_button(
     let (lit, strong, accent) = (t.selected, t.border_strong, t.violet);
     let button = div()
         .id(id)
+        .debug_selector(move || id.into())
         // It opens a page in the browser: a link, named by its words.
         .role(Role::Link)
         .aria_label(label.clone())
         .flex()
-        .flex_none()
+        // Never wider than the room it has: in a narrow sheet its words end in "…".
+        .min_w(dp(0.))
+        .max_w(gpui::relative(1.))
         .items_center()
         .gap(dp(5.))
         .pl(dp(10.))
@@ -2517,8 +2533,8 @@ fn link_button(
         .hover(move |s| s.bg(lit))
         .active(|s| s.opacity(0.72))
         .focus(move |s| s.border_color(accent))
-        .child(label)
-        .child(icon("external", 12., t.text2));
+        .child(div().min_w(dp(0.)).truncate().child(label))
+        .child(icon("external", 12., t.text2).flex_none());
     as_link(button, url, focus, cx)
 }
 
@@ -2689,12 +2705,16 @@ fn provider_card(
     };
     let card = div()
         .id(("account-choice", choice.index()))
+        .debug_selector(move || format!("account-choice-{}", choice.index()))
         // A button named by the provider, what it covers as its description.
         .a11y_button(title.to_string())
         .aria_description(detail.to_string())
         .aria_disabled(disabled)
         .flex()
         .items_center()
+        // Never wider than the column: its words wrap (two lines, then "…") instead.
+        .w_full()
+        .min_w(dp(0.))
         .gap(dp(14.))
         .p(dp(14.))
         .rounded(dp(16.))
@@ -2737,8 +2757,12 @@ fn provider_card(
                         .text_color(t.text)
                         .child(title.to_string()),
                 )
-                // Two lines at most, then "…" (a narrow window).
-                .child(meta(detail.to_string(), t.text3).line_clamp(2)),
+                // Three lines at most, then "…" (a narrow window).
+                .child(
+                    meta(detail.to_string(), t.text3)
+                        .line_clamp(3)
+                        .text_ellipsis(),
+                ),
         )
         .child(
             div()
@@ -3170,6 +3194,8 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ChoicePrev, window, cx| {
                 this.account_choice_step(true, window, cx)
             }))
+            .w_full()
+            .min_w(dp(0.))
             .flex()
             .flex_col()
             .gap(dp(10.))
@@ -3231,6 +3257,8 @@ impl Nimbra {
             &body,
             Some(
                 div()
+                    .w_full()
+                    .min_w(dp(0.))
                     .flex()
                     .flex_wrap()
                     .items_center()
