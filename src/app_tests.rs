@@ -2361,6 +2361,96 @@ fn waiting_row_once(
 }
 
 #[test]
+fn a_slow_offline_queue_does_not_hold_up_other_inboxes() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+        server_with("me@club.example", "c1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    cx.run_until_parked();
+    // The change can go to the server, but its writer cannot acknowledge it yet.
+    let (held, release) = crate::store::Store::temp_held();
+    let mut outbox = Outbox::default();
+    outbox
+        .changes
+        .push(("h1".into(), mail::Change::Archive.into()));
+    held.save("outbox", &outbox).unwrap();
+    nimbra.update(cx, |n, _| {
+        n.other_stores.insert(ids[1].clone(), held.clone());
+        n.away_waiting.insert(ids[1].clone());
+        n.notify_feeds.remove(&ids[1]);
+        n.notify_feeds.remove(&ids[2]);
+    });
+    wait(cx, Duration::from_secs(3));
+    assert_eq!(asked_of(&servers[1], "h1"), ["Archive"]);
+    assert!(nimbra.read_with(cx, |n, _| !n.notify_feeds.contains_key(&ids[1])));
+    assert!(
+        nimbra.read_with(cx, |n, _| n.notify_feeds.contains_key(&ids[2])),
+        "the other inbox must be checked before the writer is released"
+    );
+    servers[2].add(Fake::thread("c2", &["INBOX", "UNREAD"], 2000));
+    {
+        let mut changes = servers[2].changes.lock().unwrap();
+        changes.latest = "2".into();
+        changes.new_unread_inbox.push("c2".into());
+    }
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.notify_feeds.get(&ids[2]).cloned()),
+        Some("2".into())
+    );
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.account_unread.get(&ids[2]).copied()),
+        Some(1)
+    );
+    release.send(()).unwrap();
+    assert!(crate::store::flush_store(
+        &held,
+        std::time::Instant::now() + Duration::from_secs(5)
+    ));
+    cx.run_until_parked();
+    assert_eq!(asked_of(&servers[1], "h1"), ["Archive"]);
+    assert!(nimbra.read_with(cx, |n, _| n.notify_feeds.contains_key(&ids[1])));
+}
+
+#[test]
+fn replacing_a_connection_during_catch_up_skips_its_old_feed() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    cx.run_until_parked();
+    let (held, release) = crate::store::Store::temp_held();
+    nimbra.update(cx, |n, _| {
+        n.other_stores.insert(ids[1].clone(), held.clone());
+        n.away_waiting.insert(ids[1].clone());
+        n.notify_feeds.remove(&ids[1]);
+    });
+    wait(cx, Duration::from_secs(3));
+    let replacement = server_with("me@home.example", "h2");
+    *replacement.latest.lock().unwrap() = "new".into();
+    nimbra.update(cx, |n, _| {
+        n.others.insert(ids[1].clone(), replacement);
+    });
+    release.send(()).unwrap();
+    assert!(crate::store::flush_store(
+        &held,
+        std::time::Instant::now() + Duration::from_secs(5)
+    ));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| !n.notify_feeds.contains_key(&ids[1])));
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.notify_feeds.get(&ids[1]).cloned()),
+        Some("new".into())
+    );
+}
+
+#[test]
 fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
     let (work, home) = (
         server_with("me@work.example", "w1"),

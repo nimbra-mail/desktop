@@ -2097,6 +2097,9 @@ impl Nimbra {
             // a full check interval before establishing their baseline cursors.
             let mut first = true;
             let launched = std::time::Instant::now();
+            // Own each check until it finishes. A slow queue skips only its own
+            // next tick and cannot start another copy of the same work.
+            let mut active: HashMap<String, gpui::Task<()>> = HashMap::new();
             loop {
                 let wait = if first {
                     Duration::from_secs(3)
@@ -2115,259 +2118,278 @@ impl Nimbra {
                     .unwrap_or(EVERY)
                 };
                 crate::integration::pause(cx.background_executor().timer(wait)).await;
-                let Ok((others, connected, writes)) = this.update(cx, |this, _| {
-                    let others = this
-                        .others
-                        .iter()
-                        .map(|(id, client)| (id.clone(), client.clone()))
-                        .collect::<Vec<_>>();
-                    // With the shown one's: a store can hold another account's threads.
-                    let mut connected = this.others.clone();
-                    if let Some(client) = &this.connection {
-                        connected.insert(this.account_id.clone(), client.clone());
-                    }
-                    (others, connected, this.writes.clone())
-                }) else {
-                    break; // the window is gone
+                let Ok(others) = this.update(cx, |this, _| this.others.clone()) else {
+                    break;
                 };
                 // Until they have connected, or a minute after launch: one account alone,
                 // or one that never connects, is not looked for every few seconds.
                 if !others.is_empty() || launched.elapsed() >= Duration::from_secs(60) {
                     first = false;
                 }
-                // Flush queued changes first, then check all secondary accounts concurrently
-                // with a per-account timeout so one slow server never blocks the rest.
-                let mut jobs = Vec::new();
+                active.retain(|_, task| !task.is_ready());
                 for (id, client) in others {
-                    if this
-                        .update(cx, |this, _| this.cooling_left(&id).is_some())
-                        .unwrap_or(false)
-                    {
-                        continue; // held back by a limit: after its cooldown
-                    }
-                    Self::catch_up_away(&this, cx, &id, &client).await;
-                    let setup = this.update(cx, |this, _| {
-                        // Shown meanwhile (switched to), or signed out: not this loop's.
-                        let still_away = this
-                            .others
-                            .get(&id)
-                            .is_some_and(|now| Arc::ptr_eq(now, &client));
-                        still_away.then(|| {
-                            (
-                                this.notify_feeds.get(&id).cloned(),
-                                this.other_stores.get(&id).cloned(),
-                                this.db_of(&id),
-                                this.account_labels.get(&id).cloned(),
-                                this.tally.stamp(),
-                                this.settings
-                                    .notifies_account(&id)
-                                    .then(|| this.notification_pictures()),
-                                this.screens_filed(),
-                                this.notifies_filed(),
-                            )
-                        })
-                    });
-                    let Ok(setup) = setup else {
-                        break;
-                    };
-                    let Some((
-                        from,
-                        store,
-                        db,
-                        labels,
-                        stamp,
-                        pictures,
-                        screen_filed,
-                        notify_filed,
-                    )) = setup
-                    else {
+                    if active.contains_key(&id) {
                         continue;
-                    };
-                    client.watch_elsewhere(notify_filed);
-                    // Not shown: none of its mailboxes is open.
-                    client.watch_open(None);
-                    let asked = from.clone();
-                    let account = id.clone();
-                    let connected = connected.clone();
-                    let writes = writes.clone();
-                    let executor = cx.background_executor().clone();
-                    jobs.push(async move {
-                        let checked = within(&executor, move || {
-                            let swept = from.is_none();
-                            let (at, fresh, filed, changed) = match from {
-                                None => (client.profile()?.1, Vec::new(), Vec::new(), false),
-                                Some(from) => match client.history(&from) {
-                                    Ok(changes) => (
-                                        changes.latest.clone(),
-                                        changes.new_unread_inbox,
-                                        if screen_filed {
-                                            changes.new_unread_elsewhere
-                                        } else {
-                                            Vec::new()
-                                        },
-                                        !changes.threads.is_empty(),
-                                    ),
-                                    Err(error) if error.is::<mail::HistoryExpired>() => {
-                                        (client.profile()?.1, Vec::new(), Vec::new(), true)
-                                    }
-                                    Err(error) => return Err(error),
-                                },
-                            };
-                            // Its labels as its store last kept them, when not listed this
-                            // session (`read_labels`).
-                            let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
-                                store
-                                    .as_ref()
-                                    .and_then(|store| store.load::<Saved>("meta"))
-                                    .map(|saved| saved.labels)
-                                    .unwrap_or_default()
-                            });
-                            let ids = listing::count_ids(labels.iter().map(|l| l.id.as_str()));
-                            let counts = catch_up_other(&*client, db.as_deref(), &ids, changed);
-                            // Blocked senders: moved away, and no notification.
-                            if swept && let Some(store) = &store {
-                                crate::blocking::sweep(&*client, store);
-                            }
-                            let news =
-                                news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
-                            let rows = arrivals(&*client, &news, &fresh);
-                            // The inbox's, from the counts when they were just asked (not
-                            // when blocked mail was just swept out of it).
-                            let unread = counts
-                                .as_ref()
-                                .filter(|_| !swept)
-                                .and_then(|counts| counts.get("INBOX"))
-                                .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
-                            let alerts = pictures.map(|pictures| {
-                                let faces = faces_of(&news.named, pictures.as_ref());
-                                (news, faces)
-                            });
-                            // Snoozes and scheduled sends kept with this account, and how
-                            // many of those may have gone without the server saying so.
-                            let mut unsure = 0;
-                            let woken = store.as_ref().map_or_else(Vec::new, |store| {
-                                nimbra_core::snooze::carry_out_due_with_report(
-                                    &account,
-                                    store,
-                                    &connected,
-                                    || writes.begin(),
-                                    |report| {
-                                        if report == scheduled::SendReport::Unknown {
-                                            unsure += 1;
-                                        }
-                                    },
-                                )
-                            });
-                            let woken = (woken, unsure);
-                            anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
-                        })
-                        .await;
-                        (id, stamp, asked, checked)
+                    }
+                    let this = this.clone();
+                    let key = id.clone();
+                    let task = cx.spawn(async move |cx| {
+                        Self::check_other_account(this, cx, id, client).await;
                     });
+                    active.insert(key, task);
                 }
-                for (id, stamp, asked, checked) in futures::future::join_all(jobs).await {
-                    this.update(cx, |this, cx| {
-                        this.feed_checked(&id, checked.as_ref().err(), cx)
-                    })
-                    .ok();
-                    let Ok((at, alerts, changed, unread, (woken, unsure), rows, counts)) = checked
-                    else {
-                        continue; // offline, timed out or signed out: next time
-                    };
-                    this.update(cx, |this, cx| {
-                        // Still apply if the user switched into this account mid-flight, so
-                        // arrivals and cursor progress are never dropped on account switch.
-                        if this.client_for(Some(&id)).is_none() {
-                            return;
-                        }
-                        // Checked meanwhile from the same place by the shown account's loop
-                        // (around a switch): what came in was told there, so it is not told
-                        // twice, and the place it reached is not taken back.
-                        let told = this.notify_feeds.get(&id) != asked.as_ref();
-                        let (alerts, rows) = if told {
-                            (None, Vec::new())
-                        } else {
-                            this.notify_feeds.insert(id.clone(), at);
-                            (alerts, rows)
-                        };
-                        // Not over a change made here since it was asked.
-                        if this.tally.fresh(&id, stamp) {
-                            this.account_unread.insert(id.clone(), unread);
-                            if let Some(counts) = counts {
-                                crate::tally::keep(
-                                    &this.account_id,
-                                    &id,
-                                    counts,
-                                    &mut this.counts,
-                                    &mut this.account_counts,
-                                );
-                            }
-                            this.keep_tally(&id);
-                        }
-                        this.count_elsewhere(Some(&id), cx);
-                        if !woken.is_empty() {
-                            // Its store's list changed: the chips and Snoozed follow it.
-                            this.reread_snoozed_of(id.clone(), cx);
-                        }
-                        // Never sent again by itself: in Drafts, off the schedule.
-                        if unsure > 0 {
-                            this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
-                        }
-                        // In its inbox (and All inboxes) now, not at the next check, and
-                        // counted: the unread number above was read before it woke.
-                        for item in &woken {
-                            let whose = super::threads::owner_of(item, &id).to_string();
-                            this.woke(&whose, item, cx);
-                        }
-                        if changed {
-                            this.feed_changes += 1;
-                        }
-                        // In All inboxes first, so the notification opens a thread that is there.
-                        this.arrived(&id, rows, cx);
-                        if let Some((news, faces)) = alerts {
-                            deliver_new_mail(
-                                &this.settings,
-                                &id,
-                                &news,
-                                &faces,
-                                crate::notify::show_from,
-                            );
-                        }
-                        if this.settings.notifications {
-                            // Back from a snooze, as when the account is the one shown.
-                            for item in &woken {
-                                let whose = item.mail.account.as_deref().unwrap_or(&id);
-                                crate::notify::show(
-                                    &format!("acct:{whose}:{}", item.thread_id),
-                                    &if item.no_reply {
-                                        t!("app-mailbox-no-reply-yet")
-                                    } else {
-                                        t!("app-mailbox-back-from-snooze")
-                                    },
-                                    &item.mail.subject,
-                                    this.settings.notify_sound,
-                                );
-                            }
-                        }
-                        if changed && this.mailbox.is_every() && this.mailbox.base() != View::Search
-                        {
-                            if this.compose.is_none() && !this.fetching() {
-                                this.fetch_every(cx);
-                                this.checks.quiet();
-                            } else {
-                                this.sync_owed = true;
-                            }
-                        }
-                        cx.notify();
-                    })
-                    .ok();
-                }
-                // What the other accounts' stores sent meanwhile leaves Scheduled.
-                this.update(cx, |this, cx| this.read_scheduled_away(cx))
-                    .ok();
             }
         })
         .detach();
+    }
+
+    /// Keep the queue and feed in order for this account, without waiting
+    /// on any other account before applying its arrivals.
+    async fn check_other_account(
+        this: gpui::WeakEntity<Self>,
+        cx: &mut gpui::AsyncApp,
+        id: String,
+        client: Arc<mail::Client>,
+    ) {
+        let ready = this.update(cx, |this, _| {
+            this.others
+                .get(&id)
+                .is_some_and(|now| Arc::ptr_eq(now, &client))
+                && this.cooling_left(&id).is_none()
+        });
+        if !matches!(ready, Ok(true)) {
+            return;
+        }
+        Self::catch_up_away(&this, cx, &id, &client).await;
+        let setup = this.update(cx, |this, _| {
+            // Shown meanwhile (switched to), or signed out: not this loop's.
+            let still_away = this
+                .others
+                .get(&id)
+                .is_some_and(|now| Arc::ptr_eq(now, &client));
+            (still_away && this.cooling_left(&id).is_none()).then(|| {
+                // A store can hold scheduled mail for another account.
+                let mut connected = this.others.clone();
+                if let Some(client) = &this.connection {
+                    connected.insert(this.account_id.clone(), client.clone());
+                }
+                (
+                    connected,
+                    this.writes.clone(),
+                    this.notify_feeds.get(&id).cloned(),
+                    this.other_stores.get(&id).cloned(),
+                    this.db_of(&id),
+                    this.account_labels.get(&id).cloned(),
+                    this.tally.stamp(),
+                    this.settings
+                        .notifies_account(&id)
+                        .then(|| this.notification_pictures()),
+                    this.screens_filed(),
+                    this.notifies_filed(),
+                )
+            })
+        });
+        let Ok(Some((
+            connected,
+            writes,
+            from,
+            store,
+            db,
+            labels,
+            stamp,
+            pictures,
+            screen_filed,
+            notify_filed,
+        ))) = setup
+        else {
+            return;
+        };
+        client.watch_elsewhere(notify_filed);
+        // Not shown: none of its mailboxes is open.
+        client.watch_open(None);
+        let asked = from.clone();
+        let account = id.clone();
+        let current = client.clone();
+        let executor = cx.background_executor().clone();
+        let checked = within(&executor, move || {
+            let swept = from.is_none();
+            let (at, fresh, filed, changed) = match from {
+                None => (client.profile()?.1, Vec::new(), Vec::new(), false),
+                Some(from) => match client.history(&from) {
+                    Ok(changes) => (
+                        changes.latest.clone(),
+                        changes.new_unread_inbox,
+                        if screen_filed {
+                            changes.new_unread_elsewhere
+                        } else {
+                            Vec::new()
+                        },
+                        !changes.threads.is_empty(),
+                    ),
+                    Err(error) if error.is::<mail::HistoryExpired>() => {
+                        (client.profile()?.1, Vec::new(), Vec::new(), true)
+                    }
+                    Err(error) => return Err(error),
+                },
+            };
+            // Its labels as its store last kept them, when not listed this
+            // session (`read_labels`).
+            let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
+                store
+                    .as_ref()
+                    .and_then(|store| store.load::<Saved>("meta"))
+                    .map(|saved| saved.labels)
+                    .unwrap_or_default()
+            });
+            let ids = listing::count_ids(labels.iter().map(|l| l.id.as_str()));
+            let counts = catch_up_other(&*client, db.as_deref(), &ids, changed);
+            // Blocked senders: moved away, and no notification.
+            if swept && let Some(store) = &store {
+                crate::blocking::sweep(&*client, store);
+            }
+            let news = news_of(&*client, store.as_deref(), &fresh, filed, notify_filed);
+            let rows = arrivals(&*client, &news, &fresh);
+            // The inbox's, from the counts when they were just asked (not
+            // when blocked mail was just swept out of it).
+            let unread = counts
+                .as_ref()
+                .filter(|_| !swept)
+                .and_then(|counts| counts.get("INBOX"))
+                .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
+            let alerts = pictures.map(|pictures| {
+                let faces = faces_of(&news.named, pictures.as_ref());
+                (news, faces)
+            });
+            // Snoozes and scheduled sends kept with this account, and how
+            // many of those may have gone without the server saying so.
+            let mut unsure = 0;
+            let mut scheduled_changed = false;
+            let woken = store.as_ref().map_or_else(Vec::new, |store| {
+                nimbra_core::snooze::carry_out_due_with_report(
+                    &account,
+                    store,
+                    &connected,
+                    || writes.begin(),
+                    |report| {
+                        scheduled_changed = true;
+                        if report == scheduled::SendReport::Unknown {
+                            unsure += 1;
+                        }
+                    },
+                )
+            });
+            let woken = (woken, unsure, scheduled_changed);
+            anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
+        })
+        .await;
+        this.update(cx, |this, cx| {
+            // A switch keeps the client. A sign-out or new connection
+            // invalidates both successful results and late errors.
+            if !this
+                .client_for(Some(&id))
+                .is_some_and(|now| Arc::ptr_eq(&now, &current))
+            {
+                return;
+            }
+            this.feed_checked(&id, checked.as_ref().err(), cx);
+            let Ok((
+                at,
+                alerts,
+                changed,
+                unread,
+                (woken, unsure, scheduled_changed),
+                rows,
+                counts,
+            )) = checked
+            else {
+                return;
+            };
+            if scheduled_changed {
+                this.read_scheduled_away(cx);
+            }
+            // Checked meanwhile from the same place by the shown account's loop
+            // (around a switch): what came in was told there, so it is not told
+            // twice, and the place it reached is not taken back.
+            let told = this.notify_feeds.get(&id) != asked.as_ref();
+            let (alerts, rows) = if told {
+                (None, Vec::new())
+            } else {
+                this.notify_feeds.insert(id.clone(), at);
+                (alerts, rows)
+            };
+            // Not over a change made here since it was asked.
+            if this.tally.fresh(&id, stamp) {
+                this.account_unread.insert(id.clone(), unread);
+                if let Some(counts) = counts {
+                    crate::tally::keep(
+                        &this.account_id,
+                        &id,
+                        counts,
+                        &mut this.counts,
+                        &mut this.account_counts,
+                    );
+                }
+                this.keep_tally(&id);
+            }
+            this.count_elsewhere(Some(&id), cx);
+            if !woken.is_empty() {
+                // Its store's list changed: the chips and Snoozed follow it.
+                this.reread_snoozed_of(id.clone(), cx);
+            }
+            // Never sent again by itself: in Drafts, off the schedule.
+            if unsure > 0 {
+                this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
+            }
+            // In its inbox (and All inboxes) now, not at the next check, and
+            // counted: the unread number above was read before it woke.
+            for item in &woken {
+                let whose = super::threads::owner_of(item, &id).to_string();
+                this.woke(&whose, item, cx);
+            }
+            if changed {
+                this.feed_changes += 1;
+            }
+            // In All inboxes first, so the notification opens a thread that is there.
+            this.arrived(&id, rows, cx);
+            if let Some((news, faces)) = alerts {
+                deliver_new_mail(
+                    &this.settings,
+                    &id,
+                    &news,
+                    &faces,
+                    crate::notify::show_from,
+                );
+            }
+            if this.settings.notifications {
+                // Back from a snooze, as when the account is the one shown.
+                for item in &woken {
+                    let whose = item.mail.account.as_deref().unwrap_or(&id);
+                    crate::notify::show(
+                        &format!("acct:{whose}:{}", item.thread_id),
+                        &if item.no_reply {
+                            t!("app-mailbox-no-reply-yet")
+                        } else {
+                            t!("app-mailbox-back-from-snooze")
+                        },
+                        &item.mail.subject,
+                        this.settings.notify_sound,
+                    );
+                }
+            }
+            if changed
+                && this.mailbox.is_every()
+                && this.mailbox.base() != View::Search
+            {
+                if this.compose.is_none() && !this.fetching() {
+                    this.fetch_every(cx);
+                    this.checks.quiet();
+                } else {
+                    this.sync_owed = true;
+                }
+            }
+            cx.notify();
+        })
+        .ok();
     }
 
     pub(super) fn fetch_inbox(&mut self, cx: &mut Context<Self>) {
