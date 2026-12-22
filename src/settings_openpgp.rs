@@ -899,7 +899,7 @@ impl SettingsWindow {
         if verifying {
             let ask = t!("settings-openpgp-verify-ask", address = address.as_str());
             let confirmed = fingerprint.clone();
-            return row(
+            return person_row(
                 t,
                 &ask,
                 &format!("{print}\n{}", t!("settings-openpgp-verify-detail")),
@@ -940,7 +940,7 @@ impl SettingsWindow {
                 address = address.as_str()
             );
             let gone = fingerprint.clone();
-            return row(
+            return person_row(
                 t,
                 &ask,
                 &t!(
@@ -976,7 +976,7 @@ impl SettingsWindow {
             );
         }
         let (verify, remove) = (fingerprint.clone(), fingerprint);
-        row(
+        person_row(
             t,
             &who,
             &format!("{print}\n{state}"),
@@ -1079,6 +1079,35 @@ impl SettingsWindow {
         })
         .detach();
     }
+}
+
+/// A person's key in the list: who and the key's details on the left, wrapping in their
+/// own column, and its buttons on the right, whatever their number, as every other row
+/// of the group (`row` would put two buttons under a long fingerprint).
+fn person_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(16.))
+        .min_h(dp(48.))
+        .px(dp(16.))
+        .py(dp(10.))
+        .child(
+            div()
+                .flex_1()
+                .min_w(dp(0.))
+                .flex()
+                .flex_col()
+                .gap(dp(2.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label.to_string()),
+                )
+                .child(meta(detail.to_string(), t.text3)),
+        )
+        .child(div().flex_none().child(control))
+        .into_any_element()
 }
 
 #[derive(Clone, Copy)]

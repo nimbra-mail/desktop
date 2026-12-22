@@ -107,3 +107,28 @@ fn the_public_key_file_is_named_after_the_key() {
         "application/pgp-signature"
     ));
 }
+
+#[test]
+fn a_decrypted_thread_previews_its_own_text_in_the_list_and_search() {
+    use crate::smime::{Encryption, Security};
+    let mut mail = crate::data::inbox().remove(0);
+    mail.row.snippet = "-----BEGIN PGP MESSAGE-----".into();
+    mail.row.latest_snippet = "Went through Button and Input".into();
+    mail.row.loaded = true;
+    // Not decrypted: the list's own snippet, as before.
+    assert_eq!(
+        super::finder::found_preview(&mail, &[]),
+        "-----BEGIN PGP MESSAGE-----"
+    );
+    mail.row.header.security = Security {
+        encryption: Encryption::Decrypted,
+        scheme: Scheme::OpenPgp,
+        ..Security::default()
+    };
+    assert_eq!(
+        super::finder::found_preview(&mail, &[]),
+        "Went through Button and Input"
+    );
+    let words = vec!["button".to_string()];
+    assert!(super::finder::found_preview(&mail, &words).contains("Button"));
+}

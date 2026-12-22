@@ -68,7 +68,7 @@ impl Hit {
         Hit {
             sender: mail.sender.clone().into(),
             subject: mail.subject.clone().into(),
-            snippet: mail.snippet.clone().into(),
+            snippet: mail.preview().to_string().into(),
             time: mail.time.clone(),
             unread: mail.unread,
             mail: Box::new(mail.clone()),
@@ -584,11 +584,11 @@ pub(super) fn found_preview(mail: &Mail, words: &[String]) -> String {
         static MADE: std::cell::RefCell<HashMap<Key, String>> = Default::default();
     }
     if words.is_empty() {
-        return mail.snippet.clone();
+        return mail.preview().to_string();
     }
     let key: Key = (
         mail.id.clone(),
-        mail.snippet.clone(),
+        mail.preview().to_string(),
         mail.body.len(),
         mail.earlier.len(),
         mail.html.as_deref().map_or(0, str::len),
@@ -612,7 +612,7 @@ fn preview_of(mail: &Mail, words: &[String]) -> String {
     let says = |text: &&str| !found_ranges(text, words).is_empty();
     let messages =
         || std::iter::once(&mail.body[..]).chain(mail.earlier.iter().map(|e| &e.blocks[..]));
-    let text = found_ranges(&mail.snippet, words)
+    let text = found_ranges(mail.preview(), words)
         .is_empty()
         .then(|| {
             // A message's own text first; a quote of one only when none says them.
@@ -623,7 +623,7 @@ fn preview_of(mail: &Mail, words: &[String]) -> String {
                 .or_else(|| quoted_line(mail, words).map(|(_, line)| line))
         })
         .flatten();
-    from_found(text.as_deref().unwrap_or(&mail.snippet), words)
+    from_found(text.as_deref().unwrap_or(mail.preview()), words)
 }
 
 /// `text` with the words found in it lit up, as Gmail lights them.

@@ -436,7 +436,7 @@ impl Nimbra {
                     if bytes.len() > openpgp::MAX_KEY_BYTES {
                         anyhow::bail!("{}", openpgp::ImportError::Unreadable);
                     }
-                    openpgp::book::add(&bytes, KeyOrigin::Attached).map_err(anyhow::Error::new)
+                    openpgp::autocrypt::add_attached(&bytes).map_err(anyhow::Error::new)
                 })
                 .await;
             this.update(cx, |this, cx| {
