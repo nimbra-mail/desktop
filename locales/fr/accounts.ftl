@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Le certificat du serveur entrant (IMAP) est pour un autre nom : { $name }. Nimbra peut utiliser ce nom et vérifie le certificat comme d’habitude.
        *[outgoing] Le certificat du serveur sortant (SMTP) est pour un autre nom : { $name }. Nimbra peut utiliser ce nom et vérifie le certificat comme d’habitude.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Le serveur entrant (IMAP) de { $asked } a présenté un certificat pour { $name }, qui appartient à une autre organisation. Quelqu’un se fait peut-être passer pour votre fournisseur afin d’obtenir votre mot de passe. Ne continuez avec ce nom que si votre fournisseur vous l’a donné.
+       *[outgoing] Le serveur sortant (SMTP) de { $asked } a présenté un certificat pour { $name }, qui appartient à une autre organisation. Quelqu’un se fait peut-être passer pour votre fournisseur afin d’obtenir votre mot de passe. Ne continuez avec ce nom que si votre fournisseur vous l’a donné.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Le serveur entrant (IMAP) de cet ordinateur ({ $host }) a son propre certificat, comme Proton Mail Bridge. Ne lui faites confiance que si vous avez installé un tel programme. SHA-256 : { $fingerprint }
        *[outgoing] Le serveur sortant (SMTP) de cet ordinateur ({ $host }) a son propre certificat, comme Proton Mail Bridge. Ne lui faites confiance que si vous avez installé un tel programme. SHA-256 : { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Utiliser { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Faire confiance à ce certificat

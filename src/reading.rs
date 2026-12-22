@@ -1138,11 +1138,7 @@ impl Nimbra {
                 let Some(html) = other.html.as_deref() else {
                     continue;
                 };
-                let key = crate::mail_views::message_key(
-                    &self.original_thread(other),
-                    &other.header.message_id,
-                    0,
-                );
+                let key = crate::mail_views::message_key(&self.original_thread(other), other, 0);
                 wanted.push(crate::mail_views::Wanted {
                     light: self.light_shown.contains(&key),
                     key,
@@ -3705,7 +3701,7 @@ impl Nimbra {
                 .mail_views
                 .slot(&crate::mail_views::message_key(
                     &self.original_thread(m),
-                    &m.header.message_id,
+                    m,
                     0,
                 ))
                 .is_some_and(|slot| slot.waiting())
@@ -5942,14 +5938,13 @@ impl Nimbra {
                 (&e.blocks[..], &e.header)
             }
         };
-        let message_id = header.message_id.as_str();
         let slot = conv.emails.and_then(|(views, thread)| {
-            views.slot(&crate::mail_views::message_key(thread, message_id, index))
+            views.slot(&crate::mail_views::message_key(thread, m, index))
         });
         let thread = conv
             .emails
             .map_or_else(|| self.original_thread(m), |(_, thread)| thread.to_string());
-        let key = crate::mail_views::message_key(&thread, message_id, index);
+        let key = crate::mail_views::message_key(&thread, m, index);
         let shown = self.history_shown.contains(&key);
         // Its email's page dark, as the frame under it shows until it has painted.
         let darkened = self.darkens_mail() && !self.light_shown.contains(&key);

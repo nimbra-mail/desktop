@@ -1055,12 +1055,14 @@ impl Nimbra {
 
     /// That message's key among the web views (`mail_views::message_key`).
     pub(super) fn message_key_at(&self, at: usize) -> String {
-        let (Some(mail), Some(header)) =
-            (self.mails.get(self.selected), self.message_header_at(at))
+        let Some(mail) = self
+            .mails
+            .get(self.selected)
+            .filter(|_| self.message_header_at(at).is_some())
         else {
             return String::new();
         };
-        crate::mail_views::message_key(&self.original_thread(mail), &header.message_id, at)
+        crate::mail_views::message_key(&self.original_thread(mail), mail, at)
     }
 
     /// Whether that message has HTML: an email of its own design.

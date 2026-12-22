@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] The incoming (IMAP) server’s certificate is for another name: { $name }. Nimbra can use that name, and checks the certificate as usual.
        *[outgoing] The outgoing (SMTP) server’s certificate is for another name: { $name }. Nimbra can use that name, and checks the certificate as usual.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] The incoming (IMAP) server for { $asked } showed a certificate for { $name }, which belongs to another organization. Someone may be posing as your provider to get your password. Continue with that name only if your provider gave it to you.
+       *[outgoing] The outgoing (SMTP) server for { $asked } showed a certificate for { $name }, which belongs to another organization. Someone may be posing as your provider to get your password. Continue with that name only if your provider gave it to you.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] The incoming (IMAP) server on this computer ({ $host }) has a certificate of its own, as Proton Mail Bridge does. Trust it only if you set up such a program. SHA-256: { $fingerprint }
        *[outgoing] The outgoing (SMTP) server on this computer ({ $host }) has a certificate of its own, as Proton Mail Bridge does. Trust it only if you set up such a program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Use { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Trust this certificate

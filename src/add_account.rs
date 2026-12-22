@@ -525,7 +525,8 @@ impl Nimbra {
     /// Continue: finds the servers (unless they are typed in), checks the password with
     /// both, and keeps the account.
     /// The certificate fix shown is picked: the server's name put in its field, or its
-    /// certificate trusted, and the account checked again.
+    /// certificate trusted, and the account checked again. A name of someone else's is only
+    /// put in its field, its warning left to read: Continue is for the user to press.
     fn apply_certificate_fix(&mut self, cx: &mut Context<Self>) {
         let Some(sheet) = &mut self.account_sheet else {
             return;
@@ -541,6 +542,16 @@ impl Nimbra {
                     &sheet.smtp_host
                 };
                 field.update(cx, |input, cx| input.set(host, usize::MAX, cx));
+            }
+            CertificateFix::UseForeignHost { incoming, host, .. } => {
+                let field = if incoming {
+                    &sheet.imap_host
+                } else {
+                    &sheet.smtp_host
+                };
+                field.update(cx, |input, cx| input.set(host, usize::MAX, cx));
+                cx.notify();
+                return;
             }
             CertificateFix::Trust {
                 incoming,
@@ -2160,7 +2171,7 @@ fn explain_jmap(error: &anyhow::Error) -> SharedString {
 fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> Checked {
     let app_password = app_password(error);
     let ask_username = icloud_wants_its_address(email, &servers, app_password);
-    let fix = certificate_fix(&servers, error, which);
+    let fix = certificate_fix(email, &servers, error, which);
     let outgoing_login = which == "outgoing"
         && servers.smtp_has_own_login()
         && refused(error)
@@ -2185,9 +2196,18 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
 /// offered as a button under why it failed.
 #[derive(Clone, Debug, PartialEq)]
 enum CertificateFix {
-    /// Reach the server by `host`, a name its certificate is for. Nothing is sent to it
-    /// before the user picks it: then it is signed in to, its certificate checked again.
+    /// Reach the server by `host`, a name its certificate is for and of the same
+    /// organisation (`same_organisation`). Nothing is sent to it before the user picks it:
+    /// then it is signed in to, its certificate checked again.
     UseHost { incoming: bool, host: String },
+    /// The same for a name of another organisation than the server `asked` for. It can be
+    /// the company that hosts the mail, or anyone on the way posing as the server with a
+    /// certificate of their own, so picking it signs in to nothing.
+    UseForeignHost {
+        incoming: bool,
+        host: String,
+        asked: String,
+    },
     /// Trust the certificate of a program on this computer (Proton Mail Bridge, say), by
     /// its SHA-256 fingerprint.
     Trust {
@@ -2206,6 +2226,12 @@ impl CertificateFix {
                 which = which,
                 name = host.clone()
             ),
+            CertificateFix::UseForeignHost { host, asked, .. } => t!(
+                "accounts-certificate-foreign-name",
+                which = which,
+                name = host.clone(),
+                asked = asked.clone()
+            ),
             CertificateFix::Trust {
                 host, fingerprint, ..
             } => t!(
@@ -2220,7 +2246,7 @@ impl CertificateFix {
     /// The button's words.
     fn label(&self) -> SharedString {
         match self {
-            CertificateFix::UseHost { host, .. } => {
+            CertificateFix::UseHost { host, .. } | CertificateFix::UseForeignHost { host, .. } => {
                 t!("accounts-certificate-use-host", name = host.clone())
             }
             CertificateFix::Trust { .. } => t!("accounts-certificate-trust"),
@@ -2238,12 +2264,26 @@ fn grouped(fingerprint: &str) -> String {
         .join(":")
 }
 
+/// Whether a server's name is of the same organisation as the server `asked` for or the
+/// address, by their registered domains (`mail::organisation`). No one else can have a
+/// certificate for such a name.
+fn same_organisation(name: &str, asked: &str, email: &str) -> bool {
+    let domain = email.rsplit_once('@').map_or("", |(_, domain)| domain);
+    mail::organisation(name).is_some_and(|theirs| {
+        [asked, domain]
+            .iter()
+            .any(|ours| mail::organisation(ours).as_ref() == Some(&theirs))
+    })
+}
+
 /// The fix to offer for a certificate `which` server ("incoming" or "outgoing") showed, if
 /// there is one. For one that is for other names, the first of those names whose server
 /// can be reached with its certificate checked, as the server is (TLS from the start), or
-/// whose name is found (STARTTLS, which needs the protocol to reach). No password goes
-/// there before the user picks it. Network.
+/// whose name is found (STARTTLS, which needs the protocol to reach): one of the same
+/// organisation (`same_organisation`) before any other. No password goes there before the
+/// user picks it. Network.
 fn certificate_fix(
+    email: &str,
     servers: &Servers,
     error: &anyhow::Error,
     which: &str,
@@ -2258,15 +2298,31 @@ fn certificate_fix(
     match error.downcast_ref::<crate::tls::CertificateProblem>()? {
         crate::tls::CertificateProblem::OtherName { host, names } => {
             let kind = if incoming { "imap" } else { "smtp" };
-            crate::tls::names_to_try(names, host, kind)
+            let (ours, foreign): (Vec<_>, Vec<_>) = crate::tls::names_to_try(names, host, kind)
                 .into_iter()
+                .partition(|name| same_organisation(name, host, email));
+            ours.into_iter()
+                .chain(foreign)
                 .find(|name| match server.security {
                     Security::Tls => crate::tls::connect(name, server.port).is_ok(),
                     Security::StartTls => (name.as_str(), server.port)
                         .to_socket_addrs()
                         .is_ok_and(|mut found| found.next().is_some()),
                 })
-                .map(|host| CertificateFix::UseHost { incoming, host })
+                .map(|name| {
+                    if same_organisation(&name, host, email) {
+                        CertificateFix::UseHost {
+                            incoming,
+                            host: name,
+                        }
+                    } else {
+                        CertificateFix::UseForeignHost {
+                            incoming,
+                            host: name,
+                            asked: host.clone(),
+                        }
+                    }
+                })
         }
         crate::tls::CertificateProblem::Local { host, fingerprint } => {
             Some(CertificateFix::Trust {
@@ -4199,6 +4255,27 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_the_same_organisations_by_its_registered_domain() {
+        let ours = |name| same_organisation(name, "imap.example.org", "jo@shop.example.co.uk");
+        assert!(ours("mail.example.org"));
+        assert!(ours("example.org"));
+        // The address's own, too: its server was found under another name.
+        assert!(ours("mail.example.co.uk"));
+        for theirs in [
+            "mail.attacker.net",
+            "imap.example.org.attacker.net",
+            "notexample.org",
+            // Only the public suffix is shared.
+            "mail.attacker.co.uk",
+            "co.uk",
+            "localhost",
+        ] {
+            assert!(!ours(theirs), "{theirs}");
+        }
+        assert!(!same_organisation("localhost", "localhost", ""));
+    }
+
+    #[test]
     fn a_program_on_this_computer_with_its_own_certificate_offers_to_trust_it() {
         let servers = Servers {
             username: "me@proton.me".into(),
@@ -4574,6 +4651,48 @@ mod window_tests {
         let (_, imap, smtp, certificates) = fields(&nimbra, cx);
         assert_eq!((imap.as_str(), smtp.as_str()), ("localhost", "127.0.0.1"));
         assert_eq!(certificates, (None, None));
+    }
+
+    /// Someone between here and `imap.home.example` answers for it with a certificate that
+    /// holds, for a name of their own (`localhost` stands in for it: it is found).
+    #[test]
+    fn a_certificate_of_someone_elses_never_gets_the_password_at_one_press() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        let servers = Servers {
+            username: "me@home.example".into(),
+            imap: Server::new("imap.home.example", 143, Security::StartTls),
+            smtp: Server::new("smtp.home.example", 587, Security::StartTls),
+        };
+        let problem = anyhow::Error::new(crate::tls::CertificateProblem::OtherName {
+            host: "imap.home.example".into(),
+            names: vec!["localhost".into()],
+        });
+        let outcome = failed("me@home.example", servers, &problem, "incoming");
+        answer(&nimbra, cx, attempt, outcome);
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().expect("the sheet");
+            sheet
+                .password
+                .update(cx, |input, cx| input.set("hunter2".into(), 7, cx));
+        });
+        let warned = sheet(&nimbra, cx).0.expect("why it failed");
+        let checks = |cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |n, _| {
+                let sheet = n.account_sheet.as_ref().expect("the sheet");
+                (sheet.attempt, sheet.busy)
+            })
+        };
+        let before = checks(cx);
+        nimbra.update(cx, |n, cx| n.apply_certificate_fix(cx));
+        assert_eq!(checks(cx), before, "signed in to it with the password");
+        // The name is in its field, what is wrong with it still said, both names in it.
+        assert_eq!(fields(&nimbra, cx).1, "localhost");
+        assert_eq!(sheet(&nimbra, cx).0.as_ref(), Some(&warned));
+        assert!(warned.contains("imap.home.example"), "{warned}");
+        assert!(warned.contains("localhost"), "{warned}");
     }
 }
 

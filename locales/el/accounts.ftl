@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Το πιστοποιητικό του διακομιστή εισερχομένων (IMAP) είναι για άλλο όνομα: { $name }. Το Nimbra μπορεί να χρησιμοποιήσει αυτό το όνομα και ελέγχει το πιστοποιητικό όπως πάντα.
        *[outgoing] Το πιστοποιητικό του διακομιστή εξερχομένων (SMTP) είναι για άλλο όνομα: { $name }. Το Nimbra μπορεί να χρησιμοποιήσει αυτό το όνομα και ελέγχει το πιστοποιητικό όπως πάντα.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Ο διακομιστής εισερχομένων (IMAP) για το { $asked } έδειξε πιστοποιητικό για το { $name }, που ανήκει σε άλλον οργανισμό. Ίσως κάποιος παριστάνει τον πάροχό σας για να πάρει τον κωδικό σας. Συνεχίστε με αυτό το όνομα μόνο αν σας το έδωσε ο πάροχός σας.
+       *[outgoing] Ο διακομιστής εξερχομένων (SMTP) για το { $asked } έδειξε πιστοποιητικό για το { $name }, που ανήκει σε άλλον οργανισμό. Ίσως κάποιος παριστάνει τον πάροχό σας για να πάρει τον κωδικό σας. Συνεχίστε με αυτό το όνομα μόνο αν σας το έδωσε ο πάροχός σας.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Ο διακομιστής εισερχομένων (IMAP) σε αυτόν τον υπολογιστή ({ $host }) έχει δικό του πιστοποιητικό, όπως το Proton Mail Bridge. Εμπιστευτείτε το μόνο αν έχετε ρυθμίσει ένα τέτοιο πρόγραμμα. SHA-256: { $fingerprint }
        *[outgoing] Ο διακομιστής εξερχομένων (SMTP) σε αυτόν τον υπολογιστή ({ $host }) έχει δικό του πιστοποιητικό, όπως το Proton Mail Bridge. Εμπιστευτείτε το μόνο αν έχετε ρυθμίσει ένα τέτοιο πρόγραμμα. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Χρήση του { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Εμπιστοσύνη σε αυτό το πιστοποιητικό

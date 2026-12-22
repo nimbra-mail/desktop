@@ -1286,7 +1286,7 @@ pub fn wanted<'a>(
         .into_iter()
         .chain(earlier)
         .flat_map(|(index, header, html, open)| {
-            let key = message_key(thread, &header.message_id, index);
+            let key = message_key(thread, mail, index);
             let images = trusted(header);
             let light = light.contains(&key);
             let old = history.contains(&key).then(|| (history_key(&key), true));
@@ -1382,13 +1382,23 @@ fn picture_scale(width: f32, height: f32, scale: f32) -> Option<f32> {
     }
 }
 
-/// A message's key among the views: its thread's, and its own Message-ID, or else its
-/// place in the thread (sample mail has no ids).
-pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
-    if message_id.is_empty() {
+/// The key among the views of the message at `index` in `mail` (0 the latest, k + 1 is
+/// `earlier[k]`): its thread's and its own Message-ID, or else its place in the thread
+/// (sample mail has no ids). A Message-ID another message of the thread also has (GitHub
+/// sends a pull request's email again, the same id and all, when you're mentioned) is
+/// followed by its place too: two messages sharing one view would each place it where
+/// they are, and it would show in neither.
+pub fn message_key(thread: &str, mail: &crate::data::Row, index: usize) -> String {
+    let headers = || std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
+    let id = headers()
+        .nth(index)
+        .map_or("", |header| header.message_id.as_str());
+    if id.is_empty() {
         format!("{thread}#{index}")
+    } else if headers().filter(|h| h.message_id == id).nth(1).is_some() {
+        format!("{thread}<{id}>#{index}")
     } else {
-        format!("{thread}<{message_id}>")
+        format!("{thread}<{id}>")
     }
 }
 
@@ -1498,9 +1508,32 @@ mod tests {
 
     #[test]
     fn a_message_is_known_by_its_id_else_its_place() {
-        assert_eq!(message_key("a:t1", "<m@x>", 2), "a:t1<<m@x>>");
-        assert_eq!(message_key("a:t1", "", 2), "a:t1#2");
-        assert_ne!(message_key("a:t1", "", 1), message_key("a:t2", "", 1));
+        use nimbra_core::listing::{Earlier, Header, Row};
+        let header = |id: &str| Header {
+            message_id: id.into(),
+            ..Default::default()
+        };
+        let thread = |ids: &[&str]| Row {
+            header: header(ids[0]),
+            earlier: ids[1..]
+                .iter()
+                .map(|id| Earlier {
+                    header: header(id),
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>()
+                .into(),
+            ..Default::default()
+        };
+        let mail = thread(&["<n@x>", "", "<m@x>"]);
+        assert_eq!(message_key("a:t1", &mail, 2), "a:t1<<m@x>>");
+        assert_eq!(message_key("a:t1", &mail, 1), "a:t1#1");
+        assert_ne!(message_key("a:t1", &mail, 1), message_key("a:t2", &mail, 1));
+        // GitHub's email sent again when you're mentioned, with the same Message-ID: each
+        // has a view of its own.
+        let again = thread(&["<pr@github.com>", "<pr@github.com>"]);
+        assert_eq!(message_key("a:t1", &again, 0), "a:t1<<pr@github.com>>#0");
+        assert_eq!(message_key("a:t1", &again, 1), "a:t1<<pr@github.com>>#1");
     }
 
     #[test]

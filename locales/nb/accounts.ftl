@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Sertifikatet til den innkommende tjeneren (IMAP) gjelder et annet navn: { $name }. Nimbra kan bruke det navnet og sjekker sertifikatet som vanlig.
        *[outgoing] Sertifikatet til den utgående tjeneren (SMTP) gjelder et annet navn: { $name }. Nimbra kan bruke det navnet og sjekker sertifikatet som vanlig.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Den innkommende tjeneren (IMAP) for { $asked } viste et sertifikat for { $name }, som tilhører en annen organisasjon. Noen kan utgi seg for å være leverandøren din for å få passordet ditt. Fortsett med det navnet bare hvis leverandøren din har gitt deg det.
+       *[outgoing] Den utgående tjeneren (SMTP) for { $asked } viste et sertifikat for { $name }, som tilhører en annen organisasjon. Noen kan utgi seg for å være leverandøren din for å få passordet ditt. Fortsett med det navnet bare hvis leverandøren din har gitt deg det.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Den innkommende tjeneren (IMAP) på denne datamaskinen ({ $host }) har sitt eget sertifikat, slik Proton Mail Bridge har. Stol bare på det hvis du har satt opp et slikt program. SHA-256: { $fingerprint }
        *[outgoing] Den utgående tjeneren (SMTP) på denne datamaskinen ({ $host }) har sitt eget sertifikat, slik Proton Mail Bridge har. Stol bare på det hvis du har satt opp et slikt program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Bruk { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Stol på dette sertifikatet

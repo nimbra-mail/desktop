@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] El certificado del servidor entrante (IMAP) es para otro nombre: { $name }. Nimbra puede usar ese nombre y comprueba el certificado como siempre.
        *[outgoing] El certificado del servidor saliente (SMTP) es para otro nombre: { $name }. Nimbra puede usar ese nombre y comprueba el certificado como siempre.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] El servidor entrante (IMAP) de { $asked } mostró un certificado para { $name }, que pertenece a otra organización. Puede que alguien se esté haciendo pasar por tu proveedor para obtener tu contraseña. Continúa con ese nombre solo si te lo dio tu proveedor.
+       *[outgoing] El servidor saliente (SMTP) de { $asked } mostró un certificado para { $name }, que pertenece a otra organización. Puede que alguien se esté haciendo pasar por tu proveedor para obtener tu contraseña. Continúa con ese nombre solo si te lo dio tu proveedor.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] El servidor entrante (IMAP) de este equipo ({ $host }) tiene un certificado propio, como Proton Mail Bridge. Confía en él solo si configuraste un programa así. SHA-256: { $fingerprint }
        *[outgoing] El servidor saliente (SMTP) de este equipo ({ $host }) tiene un certificado propio, como Proton Mail Bridge. Confía en él solo si configuraste un programa así. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Usar { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Confiar en este certificado

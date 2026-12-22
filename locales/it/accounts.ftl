@@ -164,12 +164,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Il certificato del server in entrata (IMAP) è per un altro nome: { $name }. Nimbra può usare quel nome e controlla il certificato come sempre.
        *[outgoing] Il certificato del server in uscita (SMTP) è per un altro nome: { $name }. Nimbra può usare quel nome e controlla il certificato come sempre.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Il server in entrata (IMAP) per { $asked } ha mostrato un certificato per { $name }, che appartiene a un’altra organizzazione. Qualcuno potrebbe fingersi il tuo provider per ottenere la tua password. Continua con quel nome solo se te l’ha dato il tuo provider.
+       *[outgoing] Il server in uscita (SMTP) per { $asked } ha mostrato un certificato per { $name }, che appartiene a un’altra organizzazione. Qualcuno potrebbe fingersi il tuo provider per ottenere la tua password. Continua con quel nome solo se te l’ha dato il tuo provider.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Il server in entrata (IMAP) su questo computer ({ $host }) ha un certificato proprio, come Proton Mail Bridge. Fidati solo se hai configurato un programma del genere. SHA-256: { $fingerprint }
        *[outgoing] Il server in uscita (SMTP) su questo computer ({ $host }) ha un certificato proprio, come Proton Mail Bridge. Fidati solo se hai configurato un programma del genere. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Usa { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Fidati di questo certificato

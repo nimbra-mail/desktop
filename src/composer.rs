@@ -957,6 +957,14 @@ impl Bars {
         self.handles.borrow().get(&(bar, key)).cloned()
     }
 
+    /// Whether one of `bar`'s buttons has the focus.
+    fn holds(&self, bar: Bar, window: &Window) -> bool {
+        self.handles
+            .borrow()
+            .iter()
+            .any(|((b, _), handle)| *b == bar && handle.is_focused(window))
+    }
+
     /// The focus handle of `bar`'s button `key`, once drawn.
     #[cfg(test)]
     pub(super) fn handle_of(&self, bar: Bar, key: usize) -> Option<FocusHandle> {
@@ -1490,7 +1498,16 @@ impl Nimbra {
         }
         // Focus moved from the editor to one of the app's own fields (a click, Tab, ↑):
         // the web view must also give up the keyboard, or typing would still go there.
-        let focused = self.editor_focus.is_focused(window);
+        // Not to a formatting button pressed with the mouse: the press gives it the focus,
+        // and the web view would lose its cursor with the keyboard (a Mac's does), so the
+        // button's command would act at the message's start. Tab into the toolbar takes
+        // the keyboard itself (`focus_stop`).
+        let focused = self.editor_focus.is_focused(window)
+            || (self.editor_keys
+                && self
+                    .compose
+                    .as_ref()
+                    .is_some_and(|c| c.bars.holds(Bar::Toolbar, window)));
         if self.editor_keys && !focused {
             editor.blur();
         }
@@ -4779,6 +4796,8 @@ impl Nimbra {
                 if let Some(editor) = &self.editor {
                     editor.blur();
                 }
+                // Given up here, not kept for a button pressed with the mouse (`sync_editor`).
+                self.editor_keys = false;
                 let Some(composer) = &mut self.compose else {
                     return;
                 };

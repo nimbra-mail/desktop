@@ -3443,13 +3443,7 @@ impl Nimbra {
         // Only its quoted history has them: shown, as its "•••" would.
         if quoted {
             let mail = &self.mails[row];
-            let header = if k == 0 {
-                &mail.header
-            } else {
-                &mail.earlier[k - 1].header
-            };
-            let key =
-                crate::mail_views::message_key(&self.original_thread(mail), &header.message_id, k);
+            let key = crate::mail_views::message_key(&self.original_thread(mail), mail, k);
             self.history_shown.insert(key);
             // Gmail-style history is only in its HTML (the native reader leaves it out):
             // this conversation shows in its own formatting, until another is opened.
