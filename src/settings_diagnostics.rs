@@ -299,6 +299,7 @@ impl SettingsWindow {
                 WRAP.store(this.diagnostics_wrap, Relaxed);
                 cx.notify();
             }));
+        let log_title = title.clone();
         let header = self
             .fold_header(
                 t,
@@ -364,15 +365,26 @@ impl SettingsWindow {
                     cx.notify();
                 })),
             );
+        let listening = speaking();
         let lines: Option<AnyElement> = match log {
             _ if !open => None,
             None => None,
-            Some(Log::NoFile) => {
-                Some(meta(t!("settings-diagnostics-no-log"), t.text3).into_any_element())
-            }
-            Some(Log::Empty) => {
-                Some(meta(t!("settings-diagnostics-log-empty"), t.text3).into_any_element())
-            }
+            Some(Log::NoFile) => Some(
+                spoken_text(
+                    "diagnostics-no-log",
+                    t!("settings-diagnostics-no-log"),
+                    meta(t!("settings-diagnostics-no-log"), t.text3),
+                )
+                .into_any_element(),
+            ),
+            Some(Log::Empty) => Some(
+                spoken_text(
+                    "diagnostics-log-empty",
+                    t!("settings-diagnostics-log-empty"),
+                    meta(t!("settings-diagnostics-log-empty"), t.text3),
+                )
+                .into_any_element(),
+            ),
             Some(Log::Lines(lines)) => Some(
                 div()
                     .debug_selector(|| "diagnostics-log-text".into())
@@ -392,9 +404,9 @@ impl SettingsWindow {
                     .font_family(crate::theme::MONO)
                     .text_size(dp(11.))
                     .line_height(dp(16.))
-                    .children(lines.iter().map(|line| {
+                    .children(lines.iter().enumerate().map(|(i, line)| {
                         let (time, said) = diagnostics::log_line(line);
-                        div()
+                        let row = div()
                             .flex()
                             .items_start()
                             .gap(dp(10.))
@@ -417,7 +429,20 @@ impl SettingsWindow {
                                     })
                                     .text_color(t.text2)
                                     .child(said.to_string()),
-                            )
+                            );
+                        // Each line a line of text for a screen reader, its time then its
+                        // words, while one listens. The log is its last `LOG_LINES` (400)
+                        // lines, every one drawn anyway: their words are the only cost.
+                        if listening {
+                            row.id(("diagnostics-log-line", i))
+                                .role(Role::Label)
+                                .aria_label(crate::a11y::spoken_join(
+                                    time.into_iter().chain([said]),
+                                ))
+                                .into_any_element()
+                        } else {
+                            row.into_any_element()
+                        }
                     }))
                     .into_any_element(),
             ),
@@ -450,6 +475,11 @@ impl SettingsWindow {
             .when(open && log.is_none(), |d| d.child(log_skeleton(t)))
             .children(lines.map(|lines| {
                 log_block(t, "diagnostics-log-lines")
+                    // The log as a screen reader reads it: a log named as its fold, its
+                    // lines inside.
+                    .when(listening, |d| {
+                        d.role(Role::Log).aria_label(log_title.clone())
+                    })
                     .max_h(dp(LOG_HEIGHT))
                     // The lines in a column, scrolling up and down; unwrapped, sideways too,
                     // inside the block: the page never gets wider for a long line.
@@ -611,6 +641,16 @@ fn diagnostics_summary(t: &Theme, facts: &Facts) -> AnyElement {
         _ => String::new(),
     };
     let time = crate::when::local(facts.made_at, crate::when::TIME_SECONDS);
+    // Each fact's value as a screen reader says it, beside its name (the mailbox's state
+    // in words, and why): made only while one listens.
+    let said: Option<[String; 4]> = speaking().then(|| {
+        [
+            facts.version.clone(),
+            facts.system_version.clone(),
+            time.clone(),
+            crate::a11y::spoken_join([state.as_ref(), detail.as_str()]),
+        ]
+    });
     let facts_shown: [(SharedString, &str, AnyElement); 4] = [
         (
             "Nimbra".into(),
@@ -637,21 +677,40 @@ fn diagnostics_summary(t: &Theme, facts: &Facts) -> AnyElement {
         .into_iter()
         .enumerate()
         .map(|(i, (label, detail, value))| {
-            fact_row(
+            let row = fact_row(
                 t,
-                label,
+                label.clone(),
                 detail,
                 div()
                     .debug_selector(move || format!("diagnostics-fact-{i}"))
                     .min_w(dp(0.))
                     .child(value),
-            )
+            );
+            // For a screen reader, an item of the card's list: the fact's name, and its
+            // value as the description ("Nimbra", "0.1.81").
+            match &said {
+                Some(said) => div()
+                    .id(("diagnostics-fact", i))
+                    .role(Role::ListItem)
+                    .aria_label(label)
+                    .aria_description(said[i].clone())
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(said.len())
+                    .child(row)
+                    .into_any_element(),
+                None => row,
+            }
         })
         .collect();
-    div()
-        .debug_selector(|| "diagnostics-summary".into())
-        .child(group(t, None, rows))
-        .into_any_element()
+    let card = div().debug_selector(|| "diagnostics-summary".into());
+    if said.is_some() {
+        card.id("diagnostics-summary")
+            .role(Role::List)
+            .child(group(t, None, rows))
+            .into_any_element()
+    } else {
+        card.child(group(t, None, rows)).into_any_element()
+    }
 }
 
 /// An account's fill: its state's name and the colour of its dot.
@@ -745,9 +804,10 @@ fn waiting_words(waiting: &[Waiting]) -> Vec<String> {
 /// One account's row: its provider's logo, its kind (never its address), Shown for the
 /// one shown, how much of its mail is on this computer and how far back, its fill's state
 /// on the right, and under it, in amber, its last error and what waits to go out.
-fn account_fact_row(t: &Theme, i: usize, account: &AccountFacts) -> AnyElement {
+fn account_fact_row(t: &Theme, (i, of): (usize, usize), account: &AccountFacts) -> AnyElement {
     let (state, dot) = fill_state(t, account.fill.as_ref().map(|fill| fill.state));
-    let kept = account.fill.as_ref().map(|fill| {
+    // What is kept, in parts: the conversations, and how far back they go.
+    let kept_parts = account.fill.as_ref().map(|fill| {
         let conversations = t!(
             "settings-diagnostics-conversations",
             n = fill.threads,
@@ -758,32 +818,50 @@ fn account_fact_row(t: &Theme, i: usize, account: &AccountFacts) -> AnyElement {
             .oldest_ms
             .map(|oldest| crate::when::millis(oldest, crate::when::MONTH_YEAR))
             .filter(|month| !month.is_empty());
-        match month {
-            Some(month) => format!(
-                "{conversations} · {}",
-                t!("settings-diagnostics-back-to", month = month)
-            ),
-            None => conversations,
-        }
+        std::iter::once(conversations)
+            .chain(month.map(|month| t!("settings-diagnostics-back-to", month = month).to_string()))
+            .collect::<Vec<_>>()
     });
-    let mut warnings: Vec<String> = Vec::new();
+    let kept = kept_parts.as_ref().map(|parts| parts.join(" · "));
+    // The warnings, each in its parts (drawn joined by " · ", said as a phrase).
+    let mut warnings: Vec<Vec<String>> = Vec::new();
     if let Some(stalled) = account.fill.as_ref().and_then(|fill| fill.stalled) {
-        warnings.push(
+        warnings.push(vec![
             t!(
                 "settings-diagnostics-error",
                 why = stalled_words(stalled).to_string()
             )
             .to_string(),
-        );
+        ]);
     }
     if !account.waiting.is_empty() {
-        let line = std::iter::once(t!("settings-diagnostics-waiting").to_string())
-            .chain(waiting_words(&account.waiting))
-            .collect::<Vec<_>>()
-            .join(" · ");
-        warnings.push(line);
+        warnings.push(
+            std::iter::once(t!("settings-diagnostics-waiting").to_string())
+                .chain(waiting_words(&account.waiting))
+                .collect(),
+        );
     }
-    let amber = t.amber;
+    // For a screen reader: the account by its kind, and what the row shows of it, in the
+    // order it shows it (Shown, its state, what is kept, then the warnings). Only while
+    // one listens.
+    let said = speaking().then(|| {
+        let kind = crate::a11y::spoken_join(kind_name(account.kind).split(" · "));
+        let mut parts: Vec<String> = Vec::new();
+        if account.shown {
+            parts.push(t!("settings-diagnostics-shown").to_string());
+        }
+        parts.push(state.to_string());
+        parts.extend(kept_parts.iter().flatten().cloned());
+        let mut sentences = vec![crate::a11y::spoken_join(parts)];
+        sentences.extend(warnings.iter().map(crate::a11y::spoken_join));
+        (kind, crate::a11y::spoken_sentences(sentences))
+    });
+    // Amber words and their icon as they read on the card (`readable_text_on`,
+    // `readable_on`): the amber itself where it does.
+    let (amber, amber_icon) = (
+        crate::theme::readable_text_on(t.amber, t.raised, t.dark),
+        crate::theme::readable_on(t.amber, t.raised, t.dark),
+    );
     // The logo, the words beside it and the state's pill share one middle, whether the words
     // are one line or two (the kind, and what is kept). Warnings go under all three, in line
     // with the words.
@@ -843,7 +921,7 @@ fn account_fact_row(t: &Theme, i: usize, account: &AccountFacts) -> AnyElement {
                 .flex_none()
                 .child(pill(t, &state, dot)),
         );
-    div()
+    let row = div()
         .debug_selector(move || format!("diagnostics-account-{i}"))
         .flex()
         .flex_col()
@@ -858,10 +936,26 @@ fn account_fact_row(t: &Theme, i: usize, account: &AccountFacts) -> AnyElement {
                 .gap(dp(6.))
                 // In line with the kind: past the logo and its gap.
                 .pl(dp(44.))
-                .child(icon("alert", 12., amber).mt(dp(2.)))
-                .child(div().flex_1().min_w(dp(0.)).child(meta(warning, amber)))
-        }))
-        .into_any_element()
+                .child(icon("alert", 12., amber_icon).mt(dp(2.)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .child(meta(warning.join(" · "), amber)),
+                )
+        }));
+    match said {
+        // An item of the accounts' list, named by its kind, the rest as its description.
+        Some((kind, rest)) => row
+            .id(("diagnostics-account", i))
+            .role(Role::ListItem)
+            .aria_label(kind)
+            .aria_description(rest)
+            .aria_position_in_set(i + 1)
+            .aria_size_of_set(of)
+            .into_any_element(),
+        None => row.into_any_element(),
+    }
 }
 
 impl SettingsWindow {
@@ -881,7 +975,9 @@ impl SettingsWindow {
             .py(dp(6.))
             .rounded(dp(9.))
             .bg(t.rose)
-            .text_color(gpui::white())
+            // White where it reads on the rose, else the rose's own hue deep enough to
+            // (`Theme::on_swipe`, the words on a swipe's button).
+            .text_color(t.on_swipe(t.rose))
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
             .hover(|s| s.opacity(0.9))
@@ -1057,7 +1153,24 @@ impl SettingsWindow {
             .on_click(cx.listener(move |this, _, _, cx| {
                 toggle(this);
                 cx.notify();
-            }));
+            }))
+            // A screen reader's Expand or Collapse does what the click does (as the
+            // sidebar's folds: `sidebar::fold_actions`).
+            .when(speaking(), |fold| {
+                let this = cx.entity().downgrade();
+                let action = if open {
+                    gpui::AccessibleAction::Collapse
+                } else {
+                    gpui::AccessibleAction::Expand
+                };
+                fold.on_a11y_action(action, move |_, _, cx| {
+                    this.update(cx, |this, cx| {
+                        toggle(this);
+                        cx.notify();
+                    })
+                    .ok();
+                })
+            });
         div()
             .debug_selector(move || row_id.to_string())
             .flex()
@@ -1077,6 +1190,7 @@ impl SettingsWindow {
             keywords = ["diagnostics", "report"]
         )
         .label();
+        let title_said = title.clone();
         let header = self.fold_header(
             t,
             ("diagnostics-accounts-fold", "diagnostics-accounts-header"),
@@ -1093,7 +1207,12 @@ impl SettingsWindow {
             if facts.accounts.is_empty() {
                 vec![row_with(
                     t,
-                    meta(t!("settings-diagnostics-no-accounts"), t.text3).into_any_element(),
+                    spoken_text(
+                        "diagnostics-no-accounts",
+                        t!("settings-diagnostics-no-accounts"),
+                        meta(t!("settings-diagnostics-no-accounts"), t.text3),
+                    )
+                    .into_any_element(),
                     "",
                     div(),
                 )]
@@ -1102,7 +1221,7 @@ impl SettingsWindow {
                     .accounts
                     .iter()
                     .enumerate()
-                    .map(|(i, account)| account_fact_row(t, i, account))
+                    .map(|(i, account)| account_fact_row(t, (i, facts.accounts.len()), account))
                     .collect()
             }
         });
@@ -1112,9 +1231,18 @@ impl SettingsWindow {
             .gap(dp(8.))
             .child(header)
             .children(rows.map(|rows| {
-                div()
-                    .debug_selector(|| "diagnostics-accounts".into())
-                    .child(group(t, None, rows))
+                let card = div().debug_selector(|| "diagnostics-accounts".into());
+                // A list for a screen reader, named as its fold, when it has accounts (its
+                // items); the word that there are none is read as text.
+                if speaking() && !facts.accounts.is_empty() {
+                    card.id("diagnostics-accounts")
+                        .role(Role::List)
+                        .aria_label(title_said.clone())
+                        .child(group(t, None, rows))
+                        .into_any_element()
+                } else {
+                    card.child(group(t, None, rows)).into_any_element()
+                }
             }))
             .into_any_element()
     }
