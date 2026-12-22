@@ -24,9 +24,6 @@ pub(super) struct OpenPgp {
     /// People's public keys (`openpgp::book`), read off the main thread and again after
     /// each change.
     book: Vec<KnownKey>,
-    /// The standard an account with both a certificate and a key picked for new mail, when
-    /// it asks for nothing by default (its defaults say it otherwise: `scheme_for`).
-    picked: HashMap<String, Scheme>,
     /// Sample mail (`NIMBRA_DEMO`): nothing goes to the keychain or the book.
     sample: bool,
     /// Keys attached to messages (`reading::attachment_key`) being added, or added, this
@@ -42,7 +39,6 @@ impl OpenPgp {
         Self {
             keys: HashMap::from([(account.to_string(), key)]),
             book,
-            picked: HashMap::new(),
             sample: true,
             adding: Default::default(),
         }
@@ -127,23 +123,24 @@ impl Nimbra {
                 .detach();
         }
         self.openpgp.keys.remove(account);
-        self.openpgp.picked.remove(account);
-        if self.settings.set_openpgp_of(account, Protection::default()) {
+        // With one standard left, there is nothing to choose between.
+        let forgot = self.settings.set_scheme_of(account, None);
+        if self.settings.set_openpgp_of(account, Protection::default()) || forgot {
             self.save_settings(cx);
         }
         cx.notify();
     }
 
-    /// The account was removed: the engine forgot its key with it.
+    /// The account was removed: the engine forgot its key (and its choice) with it.
     pub(super) fn forget_openpgp_of(&mut self, account: &str) {
         self.openpgp.keys.remove(account);
-        self.openpgp.picked.remove(account);
     }
 
     /// The standard new mail from `account` is signed and encrypted with: the only one it
-    /// has, or, with both, the one whose defaults ask for something (OpenPGP's first, as
-    /// the engine's `protection_of`), else the one picked in Settings, else S/MIME (which
-    /// an account that had a certificate used before). `None` with neither.
+    /// has, or, with both, the one picked in Settings (`Settings::scheme_of`), else the one
+    /// whose defaults ask for something (OpenPGP's first), as the engine's `protection_of`
+    /// decides, else S/MIME (which an account that had a certificate used before). `None`
+    /// with neither.
     pub(super) fn scheme_for(&self, account: &str) -> Option<Scheme> {
         let pgp = self.openpgp_key_of(account).is_some();
         let smime = self.certificate_of(account).is_some();
@@ -151,15 +148,13 @@ impl Nimbra {
             (false, false) => None,
             (true, false) => Some(Scheme::OpenPgp),
             (false, true) => Some(Scheme::Smime),
-            (true, true) if self.settings.openpgp_of(account).any() => Some(Scheme::OpenPgp),
-            (true, true) if self.settings.smime_of(account).any() => Some(Scheme::Smime),
-            (true, true) => Some(
-                self.openpgp
-                    .picked
-                    .get(account)
-                    .copied()
-                    .unwrap_or(Scheme::Smime),
-            ),
+            (true, true) => Some(self.settings.scheme_of(account).unwrap_or(
+                if self.settings.openpgp_of(account).any() {
+                    Scheme::OpenPgp
+                } else {
+                    Scheme::Smime
+                },
+            )),
         }
     }
 
@@ -184,7 +179,7 @@ impl Nimbra {
     /// (Sign, Encrypt) move with it, so it asks for the same in the other one.
     pub(super) fn pick_scheme(&mut self, account: &str, scheme: Scheme, cx: &mut Context<Self>) {
         let asked = self.default_protection(account);
-        self.openpgp.picked.insert(account.to_string(), scheme);
+        let picked = self.settings.set_scheme_of(account, Some(scheme));
         let moved = Protection { scheme, ..asked };
         let (to, from) = match scheme {
             Scheme::OpenPgp => (
@@ -196,7 +191,7 @@ impl Nimbra {
                 self.settings.set_openpgp_of(account, Protection::default()),
             ),
         };
-        if to || from {
+        if picked || to || from {
             self.save_settings(cx);
         }
         cx.notify();

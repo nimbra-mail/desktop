@@ -77,7 +77,9 @@ impl Nimbra {
             .spawn(async move { smime::remove(&gone) })
             .detach();
         self.certificates.remove(account);
-        if self.settings.set_smime_of(account, Protection::default()) {
+        // With one standard left, there is nothing to choose between.
+        let forgot = self.settings.set_scheme_of(account, None);
+        if self.settings.set_smime_of(account, Protection::default()) || forgot {
             self.save_settings(cx);
         }
         cx.notify();

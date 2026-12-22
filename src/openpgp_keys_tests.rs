@@ -76,7 +76,27 @@ fn with_both_the_picked_standard_takes_the_defaults_with_it() {
         assert_eq!(nimbra.scheme_for(&id), Some(Scheme::OpenPgp));
         nimbra.pick_scheme(&id, Scheme::Smime, cx);
         assert_eq!(nimbra.scheme_for(&id), Some(Scheme::Smime));
+        // Kept in Settings, so it holds at the next launch.
+        assert_eq!(nimbra.settings.scheme_of(&id), Some(Scheme::Smime));
+        // Even when the other one's defaults ask for something.
+        nimbra.settings.set_openpgp_of(
+            &id,
+            Protection {
+                sign: true,
+                encrypt: false,
+                scheme: Scheme::OpenPgp,
+            },
+        );
+        assert_eq!(nimbra.scheme_for(&id), Some(Scheme::Smime));
+        assert_eq!(nimbra.settings.protection_of(&id).scheme, Scheme::Smime);
+        // With the certificate gone, nothing is left to choose between.
+        nimbra.remove_certificate(&id, cx);
+        assert_eq!(nimbra.settings.scheme_of(&id), None);
+        assert_eq!(nimbra.scheme_for(&id), Some(Scheme::OpenPgp));
     });
+    cx.run_until_parked();
+    crate::settings::flush();
+    assert_eq!(crate::settings::load().scheme_of(&id), None);
 }
 
 #[test]
