@@ -3358,7 +3358,7 @@ impl Nimbra {
                                         attached(&e.header),
                                         &when,
                                         turn,
-                                        bin_chip(t, &e.header, m.listed_in),
+                                        state_chip(t, &e.header, m.listed_in),
                                     )
                                     .px(dp(across));
                                     if !e.expanded {
@@ -4005,7 +4005,7 @@ impl Nimbra {
                                         index,
                                     ))
                                     .when(header.from.address.is_empty(), |d| {
-                                        d.children(bin_chip(t, header, mail.listed_in))
+                                        d.children(state_chip(t, header, mail.listed_in))
                                     })
                                     .when(!header.from.address.is_empty(), |d| {
                                         d.child(
@@ -4017,10 +4017,10 @@ impl Nimbra {
                                                 let rooms = self.address_room.clone();
                                                 let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
-                                                // In line after it, a deleted message's chip.
-                                                let chip = bin_chip(t, header, mail.listed_in);
-                                                let chip_w = bin_word(header, mail.listed_in)
-                                                    .map_or(0., |(_, word)| {
+                                                // In line after it, a deleted message's chip, or a draft's.
+                                                let chip = state_chip(t, header, mail.listed_in);
+                                                let chip_w = state_word(header, mail.listed_in)
+                                                    .map_or(0., |(_, word, _)| {
                                                         8. + 27. + 7.5 * word.chars().count() as f32
                                                     });
                                                 let shown = match room {
@@ -6192,20 +6192,27 @@ impl Nimbra {
     /// A message kept before `own_copy` was (false until read again) counts when it is from
     /// the account's own address.
     /// What a screen reader calls message `index` of `m` (0 the latest, `k + 1` for
-    /// `earlier[k]`): its sender and when it came. Empty while no screen reader is on.
+    /// `earlier[k]`): its sender and when it came, and that it is a draft when it was never
+    /// sent (`state_chip`). Empty while no screen reader is on.
     pub(super) fn message_said(&self, m: &Mail, index: usize) -> SharedString {
         if !listening() {
             return SharedString::default();
         }
-        let (sender, when) = match index {
-            0 => (self.latest_from(m), m.latest_time()),
+        let (sender, when, draft) = match index {
+            0 => (self.latest_from(m), m.latest_time(), m.header.draft),
             k => {
                 let (_, _, when) = m.earlier_look(k - 1);
-                let sender = m.earlier.get(k - 1).map(|e| e.sender.clone());
-                (sender.unwrap_or_default().into(), when)
+                let earlier = m.earlier.get(k - 1);
+                let sender = earlier.map(|e| e.sender.clone());
+                let draft = earlier.is_some_and(|e| e.header.draft);
+                (sender.unwrap_or_default().into(), when, draft)
             }
         };
-        t!("reading-message-a11y", sender = sender, when = when)
+        if draft {
+            t!("reading-message-draft-a11y", sender = sender, when = when)
+        } else {
+            t!("reading-message-a11y", sender = sender, when = when)
+        }
     }
 
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
@@ -7001,21 +7008,35 @@ const FULL_VIEW_WIDEST: f32 = 980.;
 /// The space between details chips.
 const CHIP_GAP: f32 = 2.;
 
-/// `bin_chip`'s icon and word.
-fn bin_word(
+/// `state_chip`'s icon and word, and whether it says the message is a draft.
+fn state_word(
     header: &crate::data::Header,
     listed_in: Option<mail::Bin>,
-) -> Option<(&'static str, SharedString)> {
-    Some(match header.bin.filter(|_| header.bin != listed_in)? {
-        mail::Bin::Trash => ("trash", t!("reading-message-deleted")),
-        mail::Bin::Spam => ("ban", t!("reading-message-in-spam")),
-    })
+) -> Option<(&'static str, SharedString, bool)> {
+    match header.bin.filter(|_| header.bin != listed_in) {
+        Some(mail::Bin::Trash) => Some(("trash", t!("reading-message-deleted"), false)),
+        Some(mail::Bin::Spam) => Some(("ban", t!("reading-message-in-spam"), false)),
+        None => header
+            .draft
+            .then(|| ("draft", t!("reading-message-draft"), true)),
+    }
 }
 
-/// A message shown among the others although it is elsewhere (in Trash or Spam, where
-/// the conversation is listed outside them): a chip saying so, as its banner does.
-fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin>) -> Option<Div> {
-    let (name, word) = bin_word(header, listed_in)?;
+/// A chip on a message that is not simply one of the conversation: it is elsewhere (in Trash
+/// or Spam, where the conversation is listed outside them), as its banner says, or it was
+/// never sent. That one has the composer's accent: a draft looks just like the user's sent
+/// messages otherwise.
+fn state_chip(
+    t: &Theme,
+    header: &crate::data::Header,
+    listed_in: Option<mail::Bin>,
+) -> Option<Div> {
+    let (name, word, draft) = state_word(header, listed_in)?;
+    let (ink, words) = if draft {
+        (t.violet, t.text2)
+    } else {
+        (t.text3, t.text3)
+    };
     Some(
         div()
             .flex()
@@ -7025,9 +7046,9 @@ fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin
             .px(dp(6.))
             .h(dp(18.))
             .rounded(dp(5.))
-            .bg(t.text3.opacity(0.14))
-            .child(icon(name, 11., t.text3))
-            .child(mono(word, t.text3)),
+            .bg(ink.opacity(0.14))
+            .child(icon(name, 11., ink))
+            .child(mono(word, words)),
     )
 }
 
@@ -8136,6 +8157,31 @@ mod tests {
         assert_eq!(
             with(Some(Bin::Spam), &[None, None]).unwrap(),
             "2 messages not in Spam"
+        );
+    }
+
+    #[test]
+    fn a_message_says_it_was_never_sent_or_is_set_aside() {
+        use mail::Bin;
+        let said = |draft: bool, bin: Option<Bin>, listed_in: Option<Bin>| {
+            let header = crate::data::Header {
+                own_copy: true,
+                draft,
+                bin,
+                ..Default::default()
+            };
+            state_word(&header, listed_in).map(|(_, word, draft)| (word.to_string(), draft))
+        };
+        assert_eq!(said(false, None, None), None, "sent");
+        assert_eq!(said(true, None, None), Some(("Draft".into(), true)));
+        let deleted = Some(("Deleted".into(), false));
+        assert_eq!(said(false, Some(Bin::Trash), None), deleted);
+        assert_eq!(said(true, Some(Bin::Trash), None), deleted);
+        // In Trash, being there goes without saying; never having gone out does not.
+        assert_eq!(said(false, Some(Bin::Trash), Some(Bin::Trash)), None);
+        assert_eq!(
+            said(true, Some(Bin::Trash), Some(Bin::Trash)),
+            Some(("Draft".into(), true))
         );
     }
 

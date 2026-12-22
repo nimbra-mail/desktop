@@ -779,6 +779,7 @@ fn sample_threads() -> Vec<Mail> {
                 from: person("Luan Gjokaj", "luan@example.com"),
                 to: vec![person("Daniel Osei", "daniel@example.com")],
                 own_copy: true,
+                draft: true,
                 ..Header::default()
             };
             m.sample = vec![(Tone::Graphite, "Wed")];

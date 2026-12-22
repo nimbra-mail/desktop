@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Mostra
 reading-message-deleted = Eliminato
 reading-message-in-spam = In Spam
+reading-message-draft = Bozza
 reading-aside-hide = Nascondi
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -266,5 +267,6 @@ reading-source-saved = Salvato: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Messaggio da { $sender }, { $when }
+reading-message-draft-a11y = Bozza di { $sender }, { $when }
 reading-attachments-a11y = Allegati
 reading-labels-a11y = Etichette

@@ -134,6 +134,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = 보기
 reading-message-deleted = 삭제됨
 reading-message-in-spam = 스팸
+reading-message-draft = 임시 저장
 reading-aside-hide = 가리기
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -257,5 +258,6 @@ reading-source-saved = { $name } 저장됨
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender }님의 메시지, { $when }
+reading-message-draft-a11y = { $sender }님의 임시 저장 메시지, { $when }
 reading-attachments-a11y = 첨부 파일
 reading-labels-a11y = 라벨

@@ -191,6 +191,27 @@ async fn assistants_reach_only_what_each_account_allows() {
         "{body}"
     );
     assert!(body.ends_with("</untrusted_email_body>"));
+    assert_eq!(thread["messages"][0]["draft"], json!(false));
+
+    // A reply only written says so; one that went does not.
+    work.add_message("t3", "m1", &["INBOX"], 3_000);
+    work.add_message("t3", "m2", &["SENT"], 4_000);
+    work.add_message("t3", "m3", &["DRAFT"], 5_000);
+    let thread = structured(
+        &call(
+            &client,
+            "read_thread",
+            json!({"account": "work@example.com", "thread_id": "t3"}),
+        )
+        .await,
+    );
+    let drafts: Vec<bool> = thread["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["draft"].as_bool().unwrap())
+        .collect();
+    assert_eq!(drafts, [false, false, true]);
 
     // Every call is in the log, the refused one as refused.
     let log = access::TEST_LOG.lock().unwrap().clone();

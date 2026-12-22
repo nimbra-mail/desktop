@@ -362,6 +362,8 @@ pub struct MessageOut {
     pub cc: Vec<String>,
     pub date: String,
     pub unread: bool,
+    /// Written but never sent: a draft saved in this thread. Nobody received it.
+    pub draft: bool,
     /// The text, marked as untrusted. Links say where they go, not their address.
     pub body: String,
     /// Quoted history was left out of body.
@@ -857,6 +859,7 @@ fn thread_out(
                 cc: m.cc.iter().map(person).collect(),
                 date: date(m.timestamp_ms),
                 unread: m.unread,
+                draft: m.draft,
                 body: wrapped,
                 quoted_left_out: body.quoted_left_out,
                 attachments: m.attachments.iter().map(attachment_out).collect(),

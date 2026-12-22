@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Göster
 reading-message-deleted = Silindi
 reading-message-in-spam = Spam’de
+reading-message-draft = Taslak
 reading-aside-hide = Gizle
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -266,5 +267,6 @@ reading-source-saved = { $name } kaydedildi
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender } kişisinden ileti, { $when }
+reading-message-draft-a11y = { $sender } kişisinin taslağı, { $when }
 reading-attachments-a11y = Ekler
 reading-labels-a11y = Etiketler

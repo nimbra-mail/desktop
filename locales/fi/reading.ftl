@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Näytä
 reading-message-deleted = Poistettu
 reading-message-in-spam = Roskapostissa
+reading-message-draft = Luonnos
 reading-aside-hide = Piilota
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -266,5 +267,6 @@ reading-source-saved = Tallennettu: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
+reading-message-draft-a11y = Luonnos käyttäjältä { $sender }, { $when }
 reading-attachments-a11y = Liitteet
 reading-labels-a11y = Tunnisteet

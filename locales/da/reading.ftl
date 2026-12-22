@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Vis
 reading-message-deleted = Slettet
 reading-message-in-spam = I spam
+reading-message-draft = Kladde
 reading-aside-hide = Skjul
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -266,5 +267,6 @@ reading-source-saved = Gemte { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Besked fra { $sender }, { $when }
+reading-message-draft-a11y = Kladde fra { $sender }, { $when }
 reading-attachments-a11y = Bilag
 reading-labels-a11y = Etiketter

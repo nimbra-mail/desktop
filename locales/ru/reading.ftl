@@ -149,6 +149,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Показать
 reading-message-deleted = Удалено
 reading-message-in-spam = В спаме
+reading-message-draft = Черновик
 reading-aside-hide = Скрыть
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -284,5 +285,6 @@ reading-source-saved = Сохранено: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Письмо от { $sender }, { $when }
+reading-message-draft-a11y = Черновик от { $sender }, { $when }
 reading-attachments-a11y = Вложения
 reading-labels-a11y = Ярлыки

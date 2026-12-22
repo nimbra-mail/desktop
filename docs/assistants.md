@@ -78,7 +78,7 @@ Accounts are named by their email address.
 | `list_mailboxes`   | Read   | Standard mailboxes and the account's labels, folders or tags.   |
 | `list_threads`     | Read   | A page of a mailbox, newest first, with a cursor.               |
 | `search_threads`   | Read   | Gmail-style search in one account or every readable one.        |
-| `read_thread`      | Read   | A thread's messages as plain text, quoted history left out.     |
+| `read_thread`      | Read   | A thread's messages as plain text, quoted history left out. One that was written but never sent has `draft` true. |
 | `get_open`         | Read   | The conversation you have open in Nimbra, and the ones picked in the list ([The email you have open](#the-email-you-have-open)). |
 | `read_link`        | Read   | The thread of the email a link names ([Links](#links-to-an-email)), from whichever allowed account has it. |
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |

@@ -142,6 +142,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Shfaq
 reading-message-deleted = I fshirë
 reading-message-in-spam = Në spam
+reading-message-draft = Skicë
 reading-aside-hide = Fshih
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -269,5 +270,6 @@ reading-source-saved = U ruajt: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Mesazh nga { $sender }, { $when }
+reading-message-draft-a11y = Skicë nga { $sender }, { $when }
 reading-attachments-a11y = Bashkëngjitjet
 reading-labels-a11y = Etiketat

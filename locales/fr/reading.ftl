@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Afficher
 reading-message-deleted = Supprimé
 reading-message-in-spam = Dans le spam
+reading-message-draft = Brouillon
 reading-aside-hide = Masquer
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -266,5 +267,6 @@ reading-source-saved = Enregistré : { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Message de { $sender }, { $when }
+reading-message-draft-a11y = Brouillon de { $sender }, { $when }
 reading-attachments-a11y = Pièces jointes
 reading-labels-a11y = Libellés
