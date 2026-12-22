@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Emails show again on Linux PCs with an NVIDIA card beside the processor's graphics.** Since 0.1.82, Nimbra draws emails on the graphics the desktop uses, and on such a PC with the desktop on the NVIDIA card every email opened blank, as its driver can't make the kind of image Nimbra reads. Nimbra now checks first, and where the card can't, draws emails as 0.1.81 did. Thanks, [Winkus-afk](https://github.com/Winkus-afk), for the report and the workaround.
 - **Emails GitHub sends again show their contents.** When a conversation held two copies of the same email, such as the pull request email GitHub sends again when you're mentioned, the open one showed a blank space where its text should be in the original view, flashing in only while the conversation folded or unfolded. Each copy now shows its own contents.
 - **Lists and formatting start where your cursor is.** On a Mac, clicking Bulleted list, Numbered list or another formatting button in the composer could apply it to the first line of the message instead of the line you were on. It now acts on the line or text you picked.
 
