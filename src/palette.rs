@@ -113,6 +113,9 @@ const RECENT_MOVES: usize = 3;
 /// (`finder::reveal_row`): the search panel's.
 const PALETTE_PAD: f32 = super::finder::FINDER_PAD;
 
+/// The height of a row of the bar.
+const PALETTE_ROW: f32 = 36.;
+
 /// How well `query` matches `text`: its characters in order, case aside, each one found
 /// as early as it can be. `None` when they are not all there; else a score (higher is
 /// better: runs of characters, the starts of words and an early first match count) and
@@ -736,109 +739,128 @@ impl Nimbra {
         cx.notify();
     }
 
-    pub(super) fn palette(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The bar's row `i`, but for the heading over the one that starts a group.
+    fn palette_line(&self, t: &Theme, i: usize, cx: &Context<Self>) -> Option<AnyElement> {
+        let row = self.palette_rows.get(i)?;
         let field = self.palette_input.read(cx).focus_handle(cx);
         let listening = crate::a11y::listening();
+        let active = i == self.palette_sel;
+        let hover = t.hover;
         let lit_color = t.violet;
-        let path_color = t.text3;
+        let lit = row
+            .lit
+            .iter()
+            .map(|&at| {
+                let end = at + row.label[at..].chars().next().map_or(1, char::len_utf8);
+                let style = HighlightStyle {
+                    color: Some(lit_color),
+                    ..Default::default()
+                };
+                (at..end, style)
+            })
+            .collect();
+        let highlights = split_path(row.path, lit, t.text3);
+        let label = StyledText::new(row.label.clone()).with_highlights(highlights);
+        // For a screen reader: its name (the group it starts and its hint said
+        // after), where it is, its key, and whether it is lit: said as focused while
+        // the field beside the rows has the keyboard (a combobox).
+        let line = div()
+            .id(("palette-row", i))
+            .debug_selector(move || format!("palette-row-{i}"))
+            .role(gpui::Role::ListBoxOption)
+            .aria_label(row.label.clone())
+            .when(listening, |d| {
+                let said = crate::a11y::spoken_join(
+                    row.head
+                        .iter()
+                        .map(|h| h.as_ref())
+                        .chain([row.hint.as_str()]),
+                );
+                d.when(!said.is_empty(), |d| d.aria_description(said))
+                    .when(!row.key.is_empty(), |d| {
+                        d.aria_keyshortcuts(crate::shortcuts::shown(&row.key))
+                    })
+            })
+            .aria_selected(active)
+            .aria_position_in_set(i + 1)
+            .aria_size_of_set(self.palette_rows.len())
+            .when(active, |d| d.aria_active_descendant_of(&field))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(10.))
+            .px(dp(12.))
+            .h(dp(PALETTE_ROW))
+            .rounded(dp(10.))
+            .cursor_pointer()
+            .when(active, |d| d.bg(t.selected))
+            .when(active && crate::ui::keyboard_focus(), |d| {
+                d.relative().child(crate::ui::focus_edge(t, 10.))
+            })
+            .when(!active, |d| d.hover(move |s| s.bg(hover)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.palette_sel = i;
+                this.run_palette(cx)
+            }))
+            .child(icon(row.icon, 16., if active { t.text } else { t.text2 }))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(dp(380.))
+                    .truncate()
+                    .when(active, |d| d.font_weight(FontWeight::MEDIUM))
+                    .child(label),
+            )
+            .child(div().flex_1())
+            .when(!row.hint.is_empty(), |d| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .max_w(dp(200.))
+                        .truncate()
+                        .child(meta(row.hint.clone(), t.text3)),
+                )
+            })
+            .when(!row.key.is_empty(), |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .gap(dp(3.))
+                        .children(row.key.split(' ').map(|k| kbd(t, k))),
+                )
+            });
+        Some(line.into_any_element())
+    }
+
+    pub(super) fn palette(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let listening = crate::a11y::listening();
         let rows = self
             .palette_rows
             .iter()
             .enumerate()
-            .map(|(i, row)| {
-                let active = i == self.palette_sel;
-                let hover = t.hover;
-                let lit = row
-                    .lit
-                    .iter()
-                    .map(|&at| {
-                        let end = at + row.label[at..].chars().next().map_or(1, char::len_utf8);
-                        let style = HighlightStyle {
-                            color: Some(lit_color),
-                            ..Default::default()
-                        };
-                        (at..end, style)
+            .filter_map(|(i, row)| {
+                // Only those in view are made, and the lit one.
+                let line = if i == self.palette_sel {
+                    self.palette_line(t, i, cx)?
+                } else {
+                    let (t, nimbra) = (*t, cx.entity());
+                    crate::ui::row_in_view(PALETTE_ROW, move |_, cx| {
+                        nimbra.update(cx, |this, cx| this.palette_line(&t, i, cx))
                     })
-                    .collect();
-                let highlights = split_path(row.path, lit, path_color);
-                let label = StyledText::new(row.label.clone()).with_highlights(highlights);
-                let head = row.head.as_ref().map(|h| {
-                    div()
-                        .pl(dp(12.))
-                        // The first heading sits on the list's own space; the others keep
-                        // a gap from the row above.
-                        .pt(dp(if i == 0 { 4. } else { 10. }))
-                        .pb(dp(4.))
-                        .child(overline(crate::i18n::upper(h), t.text3))
-                });
-                // For a screen reader: its name (the group it starts and its hint said
-                // after), where it is, its key, and whether it is lit: said as focused while
-                // the field beside the rows has the keyboard (a combobox).
-                let line = div()
-                    .id(("palette-row", i))
-                    .role(gpui::Role::ListBoxOption)
-                    .aria_label(row.label.clone())
-                    .when(listening, |d| {
-                        let said = crate::a11y::spoken_join(
-                            row.head
-                                .iter()
-                                .map(|h| h.as_ref())
-                                .chain([row.hint.as_str()]),
-                        );
-                        d.when(!said.is_empty(), |d| d.aria_description(said))
-                            .when(!row.key.is_empty(), |d| {
-                                d.aria_keyshortcuts(crate::shortcuts::shown(&row.key))
-                            })
-                    })
-                    .aria_selected(active)
-                    .aria_position_in_set(i + 1)
-                    .aria_size_of_set(self.palette_rows.len())
-                    .when(active, |d| d.aria_active_descendant_of(&field))
-                    .flex()
-                    .items_center()
-                    .gap(dp(10.))
-                    .px(dp(12.))
-                    .h(dp(36.))
-                    .rounded(dp(10.))
-                    .cursor_pointer()
-                    .when(active, |d| d.bg(t.selected))
-                    .when(active && crate::ui::keyboard_focus(), |d| {
-                        d.relative().child(crate::ui::focus_edge(t, 10.))
-                    })
-                    .when(!active, |d| d.hover(move |s| s.bg(hover)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.palette_sel = i;
-                        this.run_palette(cx)
-                    }))
-                    .child(icon(row.icon, 16., if active { t.text } else { t.text2 }))
-                    .child(
-                        div()
-                            .flex_none()
-                            .max_w(dp(380.))
-                            .truncate()
-                            .when(active, |d| d.font_weight(FontWeight::MEDIUM))
-                            .child(label),
-                    )
-                    .child(div().flex_1())
-                    .when(!row.hint.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .flex_none()
-                                .max_w(dp(200.))
-                                .truncate()
-                                .child(meta(row.hint.clone(), t.text3)),
-                        )
-                    })
-                    .when(!row.key.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .gap(dp(3.))
-                                .children(row.key.split(' ').map(|k| kbd(t, k))),
-                        )
-                    });
-                div().flex().flex_col().children(head).child(line)
+                };
+                let Some(head) = &row.head else {
+                    return Some(line);
+                };
+                let head = div()
+                    .pl(dp(12.))
+                    // The first heading sits on the list's own space; the others keep a gap
+                    // from the row above.
+                    .pt(dp(if i == 0 { 4. } else { 10. }))
+                    .pb(dp(4.))
+                    .child(overline(crate::i18n::upper(head), t.text3));
+                let headed = div().flex().flex_col().child(head).child(line);
+                Some(headed.into_any_element())
             })
             .collect::<Vec<_>>();
         let empty = self.palette_rows.is_empty();
