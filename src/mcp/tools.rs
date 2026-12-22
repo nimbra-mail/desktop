@@ -455,6 +455,30 @@ fn open_out(shown: OnScreen, readable: &[Linked]) -> OpenOut {
     }
 }
 
+/// The summaries with each one's preview as Nimbra's list shows it (`Row::preview`): a
+/// thread decrypted from OpenPGP is previewed by its own text, kept in the account's mail
+/// database once read, where the server's snippet is the encrypted message's. Assistants
+/// read decrypted mail as any other (`read_thread` gets its bodies), so its summary
+/// matches. Any other thread keeps the server's snippet. Blocking (disk).
+fn with_previews(account_id: &str, mut rows: Vec<mail::Summary>) -> Vec<mail::Summary> {
+    let Ok(store) = crate::store::Store::open(account_id) else {
+        return rows;
+    };
+    let Ok(db) = nimbra_core::mailstore::MailStore::for_store(&store) else {
+        return rows;
+    };
+    for summary in &mut rows {
+        // Only while the kept row is the thread the server lists (no newer message since).
+        if let Ok(Some(row)) = db.thread(&summary.id)
+            && row.snippet == summary.snippet
+            && row.preview() != row.snippet
+        {
+            summary.snippet = row.preview().to_string();
+        }
+    }
+    rows
+}
+
 fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
     let from = if s.sender_address.is_empty() || s.sender.eq_ignore_ascii_case(&s.sender_address) {
         text::clean(&s.sender)
@@ -605,6 +629,7 @@ impl Tools {
             let client = linked.client.clone();
             let count = limit(input.limit);
             let cursor = input.cursor.clone();
+            let account_id = linked.id.clone();
             let (threads, next) = blocking(move || {
                 let labels = if STANDARD
                     .iter()
@@ -616,7 +641,9 @@ impl Tools {
                     client.labels()?
                 };
                 let (view, label_id) = view_of(&mailbox, &labels).map_err(anyhow::Error::msg)?;
-                client.threads_page(view, label_id.as_deref(), count, cursor.as_deref())
+                let (rows, next) =
+                    client.threads_page(view, label_id.as_deref(), count, cursor.as_deref())?;
+                Ok((with_previews(&account_id, rows), next))
             })
             .await?;
             Ok(Json(ThreadsOut {
@@ -662,8 +689,11 @@ impl Tools {
                     let found = match within_limit(&email, "list", 60) {
                         Ok(()) => {
                             let client = linked.client.clone();
+                            let account_id = linked.id.clone();
                             blocking(move || {
-                                client.threads_page(View::Search, Some(&query), count, None)
+                                let (rows, next) =
+                                    client.threads_page(View::Search, Some(&query), count, None)?;
+                                Ok((with_previews(&account_id, rows), next))
                             })
                             .await
                         }
