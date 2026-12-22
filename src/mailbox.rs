@@ -3798,16 +3798,6 @@ impl Nimbra {
         if self.store_has(account, &now) {
             without_text(&mut now.row);
         }
-        let shown = self.account_id.clone();
-        for list in self.cache.values_mut() {
-            for kept in list.iter_mut().filter(|m| {
-                m.id.as_deref() == Some(thread.as_str())
-                    && m.account.as_deref().unwrap_or(&shown) == account
-            }) {
-                kept.starred = now.starred;
-                kept.unread = now.unread;
-            }
-        }
         let pending = &mut self.pending;
         for kept in pending.rows_of(account, &thread) {
             kept.starred = now.starred;
@@ -3838,28 +3828,29 @@ impl Nimbra {
         // Out of the lists kept for a return at once, not only when one is shown: a listing
         // of one of them can agree with the change (and end it in `pending`) before another
         // is shown from memory. Undo puts it back in them.
-        let key = (thread.clone(), account.to_string());
-        if matches!(change, Untrash | NotSpam | Unarchive) {
-            if let Some(taken) = self.pruned.remove(&key) {
-                crate::pending::put_back(&mut self.cache, taken);
-            }
-        } else if !out_of.is_empty() {
-            let taken = crate::pending::prune(
-                &mut self.cache,
-                out_of,
-                self.mailbox,
-                &shown,
-                account,
-                &thread,
-            );
-            if !taken.is_empty() {
-                // Kept for Undo, which is soon or not at all.
-                if self.pruned.len() >= 256 {
-                    self.pruned.clear();
-                }
-                self.pruned.entry(key).or_default().extend(taken);
-            }
+        let back = matches!(change, Untrash | NotSpam | Unarchive);
+        let changed = crate::pending::Changed {
+            thread: (thread, account.to_string()),
+            starred: now.starred,
+            unread: now.unread,
+            left: if back { &[] } else { out_of },
+            back,
+        };
+        match &mut self.reflecting {
+            Some(together) => together.push(changed),
+            None => self.reflect_kept(&[changed]),
         }
+    }
+
+    /// `reflect`'s changes in the lists kept for a return.
+    fn reflect_kept(&mut self, changes: &[crate::pending::Changed]) {
+        crate::pending::reflect(
+            &mut self.cache,
+            &mut self.pruned,
+            changes,
+            self.mailbox,
+            &self.account_id,
+        );
     }
 
     /// `sync` for a thread by its id and account, listed or not.
@@ -3986,7 +3977,14 @@ impl Nimbra {
         cx: &mut Context<Self>,
         f: impl FnOnce(&mut Self, &mut Context<Self>),
     ) {
-        self.gather_after(None, cx, f);
+        self.gather_after(None, cx, |this, cx| {
+            // The lists kept for a return are changed together too, once `f` is over:
+            // nothing it does looks at them.
+            this.reflecting.get_or_insert_default();
+            f(this, cx);
+            let together = this.reflecting.take().unwrap_or_default();
+            this.reflect_kept(&together);
+        });
     }
 
     /// `gather`, with the changes going out only once `after` is over (a move: its label

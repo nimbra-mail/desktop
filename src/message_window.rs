@@ -69,15 +69,17 @@ const REVEAL_WITHIN: std::time::Duration = std::time::Duration::from_millis(800)
 
 /// The key a thread is known by here.
 pub(super) fn key_of(mail: &Mail) -> String {
-    mail.id.clone().unwrap_or_else(|| mail.subject.to_string())
+    key(mail).to_string()
+}
+
+/// `key_of`, borrowed: for looking through a whole list.
+pub(super) fn key(mail: &Mail) -> &str {
+    mail.id.as_deref().unwrap_or(mail.subject.as_str())
 }
 
 /// Whether `mail` is known by `key` (`key_of`), without making its key.
-pub(super) fn has_key(mail: &Mail, key: &str) -> bool {
-    match &mail.id {
-        Some(id) => id == key,
-        None => mail.subject.as_str() == key,
-    }
+pub(super) fn has_key(mail: &Mail, known: &str) -> bool {
+    key(mail) == known
 }
 
 impl MessageWindow {

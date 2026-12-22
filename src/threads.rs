@@ -1375,13 +1375,13 @@ impl Nimbra {
         } else {
             self.account_labels.get(&account)
         };
-        let blocked = names
-            .into_iter()
-            .flatten()
-            .any(|l| crate::blocking::is_label(&l.name) && labels.contains(&l.id));
+        let blocked = || {
+            let mut names = names.into_iter().flatten();
+            names.any(|l| labels.contains(&l.id) && crate::blocking::is_label(&l.name))
+        };
         let elsewhere = crate::tally::elsewhere(&labels, mail.unread, inbox, folders, change);
         if elsewhere != 0
-            && !blocked
+            && !blocked()
             && let Some(count) = self.unread_elsewhere.get_mut(&account)
         {
             *count = count.saturating_add_signed(elsewhere);
@@ -1435,7 +1435,7 @@ impl Nimbra {
                 None
             };
         }
-        if self.visible().contains(&index) && self.mails[index].unread != unread {
+        if self.is_visible(index) && self.mails[index].unread != unread {
             let change = if unread {
                 mail::Change::MarkUnread
             } else {
