@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **Assistants know which email you mean.** Ask Claude or another assistant to "summarize this", "reply to this email" or "archive these", and it asks Nimbra what you have open: the conversation in the window you used last, and the ones you picked in the list. No more searching for it or pasting a link. Nimbra only answers at the moment it's asked, never follows what you open, and only names conversations in accounts you let assistants read. Thanks, [ngres](https://github.com/ngres), for the idea.
+
 ### Changed
 - **A calmer screen while an account needs you.** "Connect your inbox", "Sign in again", waiting for Google or Microsoft, a failed connection and loading now look like an empty Space: a soft glow behind Google's or Microsoft's logo (or a key, an alert or the inbox), a quieter headline and your choices under it, with a turning badge while Nimbra waits. It and the first-run welcome now fit any window, down to a narrow tile in a tiling window manager: the buttons stack, the text wraps and the screen scrolls when it's short.
 

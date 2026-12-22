@@ -1181,6 +1181,9 @@ pub struct Nimbra {
     tallies_kept: HashMap<String, crate::tally::Kept>,
     /// Conversations open in windows of their own.
     message_windows: Vec<gpui::WindowHandle<MessageWindow>>,
+    /// The message window used last, while it is the last of Nimbra's windows used (the
+    /// main window's own use clears it): where "the email I have open" is (`on_screen`).
+    front: Option<gpui::AnyWindowHandle>,
     /// Archive or Mark as Read from a notification for an account not connected yet (the
     /// banner launched Nimbra): carried out once it is.
     pending_notes: Vec<(
@@ -2436,6 +2439,7 @@ impl Nimbra {
             settings,
             settings_window: None,
             message_windows: Vec::new(),
+            front: None,
             pending_notes: Vec::new(),
             others: HashMap::new(),
             left_views: HashMap::new(),
@@ -3837,6 +3841,9 @@ impl Nimbra {
             );
             if let Ok(handle) = opened {
                 me.update(cx, |n, _| n.message_windows.push(handle));
+                handle
+                    .update(cx, |view, window, cx| view.watch_front(window, cx))
+                    .ok();
                 // Shown by now whatever it drew (`MessageWindow::reveal`).
                 cx.spawn(async move |cx| {
                     cx.background_executor()
@@ -5435,6 +5442,7 @@ impl Nimbra {
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    this.front = None;
                     #[cfg(target_os = "macos")]
                     crate::notify::refresh_settings();
                     this.apple_contacts_activated(cx);

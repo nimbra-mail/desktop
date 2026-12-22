@@ -821,6 +821,7 @@ settings-assistants-did-mailboxes = { $name } ha elencato le caselle
 settings-assistants-did-list = { $name } ha elencato le conversazioni
 settings-assistants-did-search = { $name } ha cercato nella tua posta
 settings-assistants-did-read = { $name } ha letto una conversazione
+settings-assistants-did-open = { $name } ha guardato cosa hai aperto
 settings-assistants-did-attachments = { $name } ha esaminato degli allegati
 settings-assistants-did-change = { $name } ha organizzato delle conversazioni
 settings-assistants-did-draft = { $name } ha scritto una bozza

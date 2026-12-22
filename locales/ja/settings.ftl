@@ -799,6 +799,7 @@ settings-assistants-did-mailboxes = { $name }がメールボックスを一覧�
 settings-assistants-did-list = { $name }が会話を一覧表示しました
 settings-assistants-did-search = { $name }がメールを検索しました
 settings-assistants-did-read = { $name }が会話を読みました
+settings-assistants-did-open = { $name }が開いているメールを確認しました
 settings-assistants-did-attachments = { $name }が添付ファイルを確認しました
 settings-assistants-did-change = { $name }が会話を整理しました
 settings-assistants-did-draft = { $name }が下書きを作成しました

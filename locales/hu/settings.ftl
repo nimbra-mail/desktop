@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listázta a postafiókokat
 settings-assistants-did-list = { $name } listázta a beszélgetéseket
 settings-assistants-did-search = { $name } keresett a leveleiben
 settings-assistants-did-read = { $name } elolvasott egy beszélgetést
+settings-assistants-did-open = { $name } megnézte, mi van megnyitva
 settings-assistants-did-attachments = { $name } megnézte a mellékleteket
 settings-assistants-did-change = { $name } rendszerezte a beszélgetéseket
 settings-assistants-did-draft = { $name } írt egy piszkozatot

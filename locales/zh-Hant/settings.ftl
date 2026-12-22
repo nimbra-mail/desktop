@@ -805,6 +805,7 @@ settings-assistants-did-mailboxes = { $name } 列出了信箱
 settings-assistants-did-list = { $name } 列出了對話
 settings-assistants-did-search = { $name } 搜尋了你的郵件
 settings-assistants-did-read = { $name } 閱讀了一個對話
+settings-assistants-did-open = { $name } 查看了你開啟的郵件
 settings-assistants-did-attachments = { $name } 查看了附件
 settings-assistants-did-change = { $name } 整理了對話
 settings-assistants-did-draft = { $name } 撰寫了一份草稿

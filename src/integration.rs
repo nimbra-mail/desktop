@@ -43,6 +43,9 @@ pub enum Event {
     /// The assistants' server (`mcp`) asks for the signed-in accounts and their connections.
     #[cfg_attr(test, allow(dead_code))]
     McpAccounts(oneshot::Sender<Vec<crate::mcp::Linked>>),
+    /// The assistants' server asks what the user has on screen (`get_open`).
+    #[cfg_attr(test, allow(dead_code))]
+    McpOnScreen(oneshot::Sender<crate::mcp::OnScreen>),
     /// An assistant connects for the first time: may it? Dropping `answer` is a no for now
     /// (asked again next time).
     McpPair {

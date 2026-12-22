@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listou caixas de correio
 settings-assistants-did-list = { $name } listou conversas
 settings-assistants-did-search = { $name } pesquisou o seu e-mail
 settings-assistants-did-read = { $name } leu uma conversa
+settings-assistants-did-open = { $name } viu o que tem aberto
 settings-assistants-did-attachments = { $name } consultou anexos
 settings-assistants-did-change = { $name } organizou conversas
 settings-assistants-did-draft = { $name } escreveu um rascunho

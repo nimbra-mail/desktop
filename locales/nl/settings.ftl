@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } vroeg de mappen op
 settings-assistants-did-list = { $name } vroeg gesprekken op
 settings-assistants-did-search = { $name } doorzocht je e-mail
 settings-assistants-did-read = { $name } las een gesprek
+settings-assistants-did-open = { $name } keek wat je open hebt
 settings-assistants-did-attachments = { $name } bekeek bijlagen
 settings-assistants-did-change = { $name } ordende gesprekken
 settings-assistants-did-draft = { $name } schreef een concept

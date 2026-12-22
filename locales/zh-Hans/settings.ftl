@@ -803,6 +803,7 @@ settings-assistants-did-mailboxes = { $name } 列出了邮箱
 settings-assistants-did-list = { $name } 列出了对话
 settings-assistants-did-search = { $name } 搜索了你的邮件
 settings-assistants-did-read = { $name } 阅读了一个对话
+settings-assistants-did-open = { $name } 查看了你打开的邮件
 settings-assistants-did-attachments = { $name } 查看了附件
 settings-assistants-did-change = { $name } 整理了对话
 settings-assistants-did-draft = { $name } 撰写了一份草稿

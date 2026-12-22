@@ -830,6 +830,7 @@ settings-assistants-did-mailboxes = { $name } listed mailboxes
 settings-assistants-did-list = { $name } listed conversations
 settings-assistants-did-search = { $name } searched your mail
 settings-assistants-did-read = { $name } read a conversation
+settings-assistants-did-open = { $name } looked at what you have open
 settings-assistants-did-attachments = { $name } looked at attachments
 settings-assistants-did-change = { $name } organised conversations
 settings-assistants-did-draft = { $name } wrote a draft

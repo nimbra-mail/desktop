@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = Το { $name } εμφάνισε τα γρα�
 settings-assistants-did-list = Το { $name } εμφάνισε συζητήσεις
 settings-assistants-did-search = Το { $name } έκανε αναζήτηση στα μηνύματά σας
 settings-assistants-did-read = Το { $name } διάβασε μια συζήτηση
+settings-assistants-did-open = Το { $name } είδε τι έχετε ανοιχτό
 settings-assistants-did-attachments = Το { $name } είδε συνημμένα
 settings-assistants-did-change = Το { $name } οργάνωσε συζητήσεις
 settings-assistants-did-draft = Το { $name } έγραψε ένα πρόχειρο

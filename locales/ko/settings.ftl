@@ -799,6 +799,7 @@ settings-assistants-did-mailboxes = { $name }에서 편지함 목록을 확인�
 settings-assistants-did-list = { $name }에서 대화 목록을 확인했습니다
 settings-assistants-did-search = { $name }에서 메일을 검색했습니다
 settings-assistants-did-read = { $name }에서 대화를 읽었습니다
+settings-assistants-did-open = { $name }에서 열려 있는 메일을 확인했습니다
 settings-assistants-did-attachments = { $name }에서 첨부 파일을 확인했습니다
 settings-assistants-did-change = { $name }에서 대화를 정리했습니다
 settings-assistants-did-draft = { $name }에서 임시 저장 메일을 작성했습니다

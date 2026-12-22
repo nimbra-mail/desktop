@@ -57,6 +57,8 @@ pub(super) struct MessageWindow {
     /// Where this window's Snooze button's menu drops from (its bottom-left), as last drawn.
     snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
     _observe: gpui::Subscription,
+    /// Tells the app when this window is used (`watch_front`).
+    _front: Option<gpui::Subscription>,
     /// Keeps this window's frame in `Nimbra::window_frames` as it moves (set up with the
     /// first frame): a move alone draws nothing.
     _placement: Option<gpui::Subscription>,
@@ -127,6 +129,7 @@ impl MessageWindow {
             asked: false,
             snooze_anchor: Default::default(),
             _observe: observe,
+            _front: None,
             _placement: None,
         }
     }
@@ -185,6 +188,32 @@ impl MessageWindow {
 
     pub(super) fn key(&self) -> &str {
         &self.key
+    }
+
+    /// Tells the app each time this window is used, so "the email I have open" is this
+    /// window's while it is the last of Nimbra's used (`Nimbra::front`).
+    pub(super) fn watch_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let owner = self.owner.clone();
+        self._front = Some(cx.observe_window_activation(window, move |_, window, cx| {
+            if window.is_window_active() {
+                let handle = window.window_handle();
+                owner.update(cx, |n, _| n.front = Some(handle));
+            }
+        }));
+    }
+
+    /// The conversation this window shows, as an assistant may be told of it: none for an
+    /// email opened from a file (in no account) or sample mail (no thread id).
+    pub(super) fn shown(&self, n: &Nimbra) -> Option<crate::mcp::Shown> {
+        if self.from_file {
+            return None;
+        }
+        let mail = self.found(n).unwrap_or(&self.last);
+        Some(crate::mcp::Shown {
+            account: self.account.clone(),
+            thread: mail.id.clone()?,
+            subject: mail.subject.to_string(),
+        })
     }
 
     pub(super) fn account(&self) -> &str {

@@ -829,6 +829,7 @@ settings-assistants-did-mailboxes = { $name } a listat căsuțele
 settings-assistants-did-list = { $name } a listat conversațiile
 settings-assistants-did-search = { $name } a căutat în e-mailuri
 settings-assistants-did-read = { $name } a citit o conversație
+settings-assistants-did-open = { $name } a văzut ce aveți deschis
 settings-assistants-did-attachments = { $name } a consultat atașamentele
 settings-assistants-did-change = { $name } a organizat conversații
 settings-assistants-did-draft = { $name } a scris o ciornă

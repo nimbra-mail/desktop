@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } hat Postfächer aufgelistet
 settings-assistants-did-list = { $name } hat Konversationen aufgelistet
 settings-assistants-did-search = { $name } hat deine E-Mails durchsucht
 settings-assistants-did-read = { $name } hat eine Konversation gelesen
+settings-assistants-did-open = { $name } hat nachgesehen, was du geöffnet hast
 settings-assistants-did-attachments = { $name } hat Anhänge angesehen
 settings-assistants-did-change = { $name } hat Konversationen geordnet
 settings-assistants-did-draft = { $name } hat einen Entwurf geschrieben

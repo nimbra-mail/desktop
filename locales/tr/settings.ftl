@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } posta kutularını listeledi
 settings-assistants-did-list = { $name } görüşmeleri listeledi
 settings-assistants-did-search = { $name } postalarınızda arama yaptı
 settings-assistants-did-read = { $name } bir görüşmeyi okudu
+settings-assistants-did-open = { $name } açık olanlara baktı
 settings-assistants-did-attachments = { $name } eklere baktı
 settings-assistants-did-change = { $name } görüşmeleri düzenledi
 settings-assistants-did-draft = { $name } bir taslak yazdı

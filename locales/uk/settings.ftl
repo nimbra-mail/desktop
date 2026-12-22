@@ -848,6 +848,7 @@ settings-assistants-did-mailboxes = { $name }: список поштових с�
 settings-assistants-did-list = { $name }: список розмов
 settings-assistants-did-search = { $name }: пошук у вашій пошті
 settings-assistants-did-read = { $name }: читання розмови
+settings-assistants-did-open = { $name }: перегляд відкритого
 settings-assistants-did-attachments = { $name }: перегляд вкладень
 settings-assistants-did-change = { $name }: упорядкування розмов
 settings-assistants-did-draft = { $name }: створення чернетки

@@ -894,6 +894,7 @@ settings-assistants-did-mailboxes = { $name }: vypsány schránky
 settings-assistants-did-list = { $name }: vypsány konverzace
 settings-assistants-did-search = { $name }: prohledána tvá pošta
 settings-assistants-did-read = { $name }: přečtena konverzace
+settings-assistants-did-open = { $name }: zjištěno, co máte otevřené
 settings-assistants-did-attachments = { $name }: prohlédnuty přílohy
 settings-assistants-did-change = { $name }: uspořádány konverzace
 settings-assistants-did-draft = { $name }: napsán koncept

@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listasi postilaatikot
 settings-assistants-did-list = { $name } listasi keskusteluja
 settings-assistants-did-search = { $name } haki viesteistäsi
 settings-assistants-did-read = { $name } luki keskustelun
+settings-assistants-did-open = { $name } katsoi, mitä sinulla on auki
 settings-assistants-did-attachments = { $name } katsoi liitteitä
 settings-assistants-did-change = { $name } järjesti keskusteluja
 settings-assistants-did-draft = { $name } kirjoitti luonnoksen

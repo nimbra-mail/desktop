@@ -160,6 +160,52 @@ pub(crate) fn off_badge(settings: &crate::settings::Settings, account: &str) -> 
 }
 
 impl Nimbra {
+    /// What the user has on screen, for an assistant that asks (`get_open`): the
+    /// conversation in the message window used last, else the one open in the main
+    /// window's reader; and the rows picked in the list, two or more. Sample mail (no
+    /// thread id) and an email opened from a file are never named.
+    pub(crate) fn on_screen(&self, cx: &App) -> crate::mcp::OnScreen {
+        let shown = |mail: &Mail| {
+            Some(crate::mcp::Shown {
+                account: self.account_of(mail).to_string(),
+                thread: mail.id.clone()?,
+                subject: mail.subject.to_string(),
+            })
+        };
+        let in_window = self.front.and_then(|front| {
+            let handle = self
+                .message_windows
+                .iter()
+                .find(|h| gpui::AnyWindowHandle::from(**h) == front)?;
+            handle.read(cx).ok()?.shown(self)
+        });
+        let in_own_window = in_window.is_some();
+        // The reader shows a conversation: not the list across the window, not the pane
+        // waiting for one, not the picked rows' pane.
+        let in_reader = || {
+            (!self.in_empty_space()
+                && !self.list_fills()
+                && self.picked.len() < 2
+                && !self.reader_waits())
+            .then(|| self.mails.get(self.selected))
+            .flatten()
+            .and_then(shown)
+        };
+        let picked = if self.picked.len() >= 2 {
+            self.targets()
+                .into_iter()
+                .filter_map(|row| shown(self.mails.get(row)?))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        crate::mcp::OnScreen {
+            open: in_window.or_else(in_reader),
+            in_own_window,
+            picked,
+        }
+    }
+
     pub(super) fn menu_state(&self) -> MenuState {
         // A sheet or dialog over the window: nothing under it is acted on from the menu bar
         // either.
@@ -569,6 +615,9 @@ impl Nimbra {
             Event::McpAccounts(answer) => {
                 let linked = crate::mcp::linked(&self.settings, |id| self.client_for(Some(id)));
                 let _ = answer.send(linked);
+            }
+            Event::McpOnScreen(answer) => {
+                let _ = answer.send(self.on_screen(cx));
             }
             Event::McpPair { client, answer } => {
                 // One question at a time: while another sheet is up, this one waits its
@@ -1767,6 +1816,63 @@ mod window_tests {
         let linked = answer.try_recv().expect("answered").expect("an answer");
         let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
         assert_eq!(emails, ["me@example.com"]);
+    }
+
+    /// What an assistant is told is on screen (`get_open`): (thread, subject) open, whether
+    /// in its own window, and the threads picked.
+    fn on_screen(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+    ) -> (Option<(String, String)>, bool, Vec<String>) {
+        let (tell, mut answer) = futures::channel::oneshot::channel();
+        event(nimbra, cx, Event::McpOnScreen(tell));
+        let shown = answer.try_recv().expect("answered").expect("an answer");
+        let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+        let mut all = shown.open.iter().chain(&shown.picked);
+        assert!(all.all(|s| s.account == account), "named by its account");
+        (
+            shown.open.map(|s| (s.thread, s.subject)),
+            shown.in_own_window,
+            shown.picked.into_iter().map(|s| s.thread).collect(),
+        )
+    }
+
+    #[test]
+    fn an_assistant_is_told_the_conversation_open_and_the_rows_picked() {
+        let mut app = gpui::TestAppContext::single();
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("t1", &["INBOX"], 3_000));
+        fake.add(Fake::thread("t2", &["INBOX"], 2_000));
+        fake.add(Fake::thread("t3", &["INBOX"], 1_000));
+        let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        assert_eq!(rows(&nimbra, cx), ["t1", "t2", "t3"]);
+        // Nothing open yet: the reader waits.
+        assert_eq!(on_screen(&nimbra, cx), (None, false, vec![]));
+        // The second conversation opened beside the list.
+        nimbra.update(cx, |n, cx| {
+            n.selected = n.visible()[1];
+            n.open_selected(cx);
+        });
+        cx.run_until_parked();
+        let open = Some(("t2".to_string(), "Subject t2".to_string()));
+        assert_eq!(on_screen(&nimbra, cx), (open.clone(), false, vec![]));
+        // Two rows picked: those, and no conversation open (the reader shows the picked).
+        nimbra.update(cx, |n, cx| {
+            let rows = n.visible();
+            n.picked.insert(rows[0]);
+            n.picked.insert(rows[2]);
+            cx.notify();
+        });
+        let picked = vec!["t1".to_string(), "t3".to_string()];
+        assert_eq!(on_screen(&nimbra, cx), (None, false, picked));
+        // Unpicked, and the list across the whole window: nothing is open.
+        nimbra.update(cx, |n, cx| {
+            n.picked.clear();
+            n.look.no_split = true;
+            n.list_open = true;
+            cx.notify();
+        });
+        assert_eq!(on_screen(&nimbra, cx), (None, false, vec![]));
     }
 
     #[test]

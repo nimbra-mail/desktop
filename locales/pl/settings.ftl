@@ -849,6 +849,7 @@ settings-assistants-did-mailboxes = { $name }: wyświetlono listę skrzynek
 settings-assistants-did-list = { $name }: wyświetlono listę wątków
 settings-assistants-did-search = { $name }: przeszukano twoją pocztę
 settings-assistants-did-read = { $name }: przeczytano wątek
+settings-assistants-did-open = { $name }: sprawdzono, co masz otwarte
 settings-assistants-did-attachments = { $name }: przejrzano załączniki
 settings-assistants-did-change = { $name }: uporządkowano wątki
 settings-assistants-did-draft = { $name }: napisano wersję roboczą

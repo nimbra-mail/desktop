@@ -817,6 +817,7 @@ settings-assistants-did-mailboxes = { $name } listoi kutitë postare
 settings-assistants-did-list = { $name } listoi bisedat
 settings-assistants-did-search = { $name } kërkoi në postën tuaj
 settings-assistants-did-read = { $name } lexoi një bisedë
+settings-assistants-did-open = { $name } pa çfarë keni hapur
 settings-assistants-did-attachments = { $name } pa bashkëngjitjet
 settings-assistants-did-change = { $name } organizoi bisedat
 settings-assistants-did-draft = { $name } shkroi një skicë

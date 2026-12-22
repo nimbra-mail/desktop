@@ -536,3 +536,33 @@ fn a_pecs_certified_email_opens_from_the_reading_pane_in_a_window_of_its_own() {
 fn a_pecs_certified_email_opens_from_the_pecs_window_in_a_window_of_its_own() {
     certified_email_opened_from_a_pec(true);
 }
+
+#[test]
+fn an_assistant_is_told_the_window_used_last_is_where_the_email_is_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let window = open_in_window(&nimbra, cx);
+    let shown = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |n, cx| {
+            let screen = n.on_screen(cx);
+            (screen.open.map(|s| s.thread), screen.in_own_window)
+        })
+    };
+    cx.cx
+        .update_window(window.into(), |_, window, _| window.activate_window())
+        .expect("the window is open");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (Some("w1".to_string()), true));
+    // Back in the main window: its reader's conversation (the same one here).
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (Some("w1".to_string()), false));
+    // The window used last, closed: the main window's again.
+    cx.cx
+        .update_window(window.into(), |_, window, _| window.activate_window())
+        .expect("the window is open");
+    cx.run_until_parked();
+    keys(window, cx, "e");
+    assert!(!is_open(window, cx));
+    assert!(!shown(&nimbra, cx).1);
+}

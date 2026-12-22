@@ -814,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listet opp postbokser
 settings-assistants-did-list = { $name } listet opp samtaler
 settings-assistants-did-search = { $name } søkte i e-posten din
 settings-assistants-did-read = { $name } leste en samtale
+settings-assistants-did-open = { $name } så hva du har åpent
 settings-assistants-did-attachments = { $name } så på vedlegg
 settings-assistants-did-change = { $name } organiserte samtaler
 settings-assistants-did-draft = { $name } skrev et utkast

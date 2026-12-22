@@ -1063,6 +1063,7 @@ fn did(name: &str, tool: &str) -> String {
         "list_threads" => t!("settings-assistants-did-list", name = name),
         "search_threads" => t!("settings-assistants-did-search", name = name),
         "read_thread" => t!("settings-assistants-did-read", name = name),
+        "get_open" => t!("settings-assistants-did-open", name = name),
         "list_attachments" | "get_attachment" => {
             t!("settings-assistants-did-attachments", name = name)
         }

@@ -845,6 +845,7 @@ settings-assistants-did-mailboxes = { $name }: список почтовых я�
 settings-assistants-did-list = { $name }: список цепочек
 settings-assistants-did-search = { $name }: поиск в вашей почте
 settings-assistants-did-read = { $name }: чтение цепочки
+settings-assistants-did-open = { $name }: просмотр открытого
 settings-assistants-did-attachments = { $name }: просмотр вложений
 settings-assistants-did-change = { $name }: упорядочивание цепочек
 settings-assistants-did-draft = { $name }: создание черновика
