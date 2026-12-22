@@ -5,15 +5,23 @@
 ### New
 - **Sign and encrypt mail with OpenPGP.** On an account's page in Settings, create a key in one press, or import yours (an .asc, .gpg or .key file; its passphrase is asked only if it has one, once). New messages can then be signed, encrypted, or both, with the same switches beside the paperclip as S/MIME and defaults for each account; an account with both picks which one new mail uses. Signed mail you get shows the seal by the sender with the key's fingerprint in its tooltip, and mail encrypted for you opens as any other. Export your public key, back up your secret key, and see the keys Nimbra has for the people you write to in Settings › Accounts, where you can import one, compare its fingerprint and mark it verified. Nothing changes for an account without a key.
 - **Find a key while you write.** When someone you're encrypting to has no OpenPGP key yet, the composer names them and offers Find key, which asks their own domain, and only if you ask, keys.openpgp.org. Attach my public key adds yours to a message, and a key attached to mail you get has Add key. If someone's key changes after you verified it or wrote to them, Nimbra says so and shows both fingerprints instead of swapping it in silently.
+
+### Fixed
+- **PGP-signed mail no longer shows an invalid signature.** Mail signed with OpenPGP (PGP/MIME) was checked as S/MIME and got a red "Signature invalid" seal; it now reads as signed mail should, and its signature.asc no longer shows as an attachment. Mail encrypted with OpenPGP that this computer can't open now says so, and how to read it, instead of showing an empty message with encrypted.asc attached.
+
+## [0.1.82] - 2026-12-22
+
+### New
 - **Assistants know which email you mean.** Ask Claude or another assistant to "summarize this", "reply to this email" or "archive these", and it asks Nimbra what you have open: the conversation in the window you used last, and the ones you picked in the list. No more searching for it or pasting a link. Nimbra only answers at the moment it's asked, never follows what you open, and only names conversations in accounts you let assistants read. Thanks, [ngres](https://github.com/ngres), for the idea.
 
 ### Changed
 - **A calmer screen while an account needs you.** "Connect your inbox", "Sign in again", waiting for Google or Microsoft, a failed connection and loading now look like an empty Space: a soft glow behind Google's or Microsoft's logo (or a key, an alert or the inbox), a quieter headline and your choices under it, with a turning badge while Nimbra waits. It and the first-run welcome now fit any window, down to a narrow tile in a tiling window manager: the buttons stack, the text wraps and the screen scrolls when it's short.
 
 ### Fixed
-- **PGP-signed mail no longer shows an invalid signature.** Mail signed with OpenPGP (PGP/MIME) was checked as S/MIME and got a red "Signature invalid" seal; it now reads as signed mail should, and its signature.asc no longer shows as an attachment. Mail encrypted with OpenPGP that this computer can't open now says so, and how to read it, instead of showing an empty message with encrypted.asc attached.
+- **Deleting a draft from Drafts works with conversations turned off.** With Group messages into conversations turned off in Settings › Reading, deleting a reply's draft in Drafts on an IMAP account failed with "unexpected thread id" and the draft came back, and in Gmail it stayed in Drafts without a word. Opening such a draft from Drafts could fail the same way. Both now work, as they do with it on.
 - **Add account fits a narrow window.** In a narrow tile of a tiling window manager, the first-run screen's Google, Microsoft and Another address cards ran past both sides of the window, and the Add account sheet was cut off at its edges, Make an app password running out of Gmail's box. The cards and the sheet now take the width there is, a card's description wraps onto up to three lines before it ends in "…", and a button's words end in "…" when they don't fit.
 - **Long names in the email list end in an ellipsis.** When a sender's name or a subject didn't fit its row, such as while the quick actions show under the pointer, it was cut off sharply mid-letter. It now ends in "…".
+- **Chinese and other non-Latin subjects from some websites show correctly.** Some sites send a subject and sender name in Unicode but mark them as Western European text, so Chinese, Japanese, Korean, Russian or Arabic showed as strings like "é‚®ç®±". Nimbra now reads them as they were written. Mail downloaded before keeps the text it had: remove the account and add it again to download it afresh.
 
 ## [0.1.81] - 2026-12-22
 

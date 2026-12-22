@@ -3698,8 +3698,9 @@ impl Nimbra {
                     let thread = thread.clone();
                     async move {
                         let _working = working;
+                        // A row of one message (conversations off) names its thread.
                         client
-                            .draft_for_thread(&thread)
+                            .draft_for_thread(mail::thread_of_row(&thread))
                             .and_then(|draft| client.delete_draft(&draft.id))
                     }
                 })

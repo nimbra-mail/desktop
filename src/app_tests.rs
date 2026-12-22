@@ -3002,6 +3002,44 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
 }
 
 #[test]
+fn with_conversations_off_deleting_a_draft_in_drafts_deletes_it() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    // A reply being written in t1: its draft is a message of the conversation, listed in
+    // Drafts on its own once conversations are off.
+    fake.add_message("t1", "m1", &["INBOX"], now - 120_000);
+    fake.add_message("t1", "d1", &["DRAFT"], now - 60_000);
+    let reply = mail::Outgoing {
+        to: "m1@example.com".into(),
+        subject: "Re: Subject t1".into(),
+        reply: Some(mail::ReplyTo {
+            thread_id: "t1".into(),
+            message_id: "<m1@example.com>".into(),
+            references: Vec::new(),
+        }),
+        ..Default::default()
+    };
+    mail::Provider::save_draft(&*fake, None, &reply).expect("saved");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.set_conversations(false, cx));
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    wait(cx, Duration::from_secs(1));
+    let row = mail::message_row_id("t1", "d1");
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of(&row, &n.account_id.clone()).expect("listed");
+        n.remove_selected(mail::Change::Trash, cx);
+    });
+    cx.run_until_parked();
+    // Once Undo is over, the draft is deleted from the server, not left in Drafts.
+    wait(cx, Duration::from_secs(10));
+    assert!(
+        fake.drafts.lock().unwrap().is_empty(),
+        "the draft is deleted"
+    );
+}
+
+#[test]
 fn trashing_a_conversation_whose_draft_was_deleted_before_and_undoing_it_leaves_drafts_alone() {
     let fake = Fake::new("me@example.com");
     // t1's reply draft is in Trash already, so Drafts does not count it; t2's is not.

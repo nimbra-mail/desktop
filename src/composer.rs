@@ -2678,7 +2678,8 @@ impl Nimbra {
                     match by_id {
                         Some(id) => client.draft(&id),
                         None => once_more(
-                            || client.draft_for_thread(&thread_id),
+                            // A row of one message (conversations off) names its thread.
+                            || client.draft_for_thread(mail::thread_of_row(&thread_id)),
                             mail::is_gone,
                             || std::thread::sleep(ONCE_MORE_AFTER),
                         ),
