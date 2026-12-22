@@ -714,7 +714,24 @@ mod platform {
 
     pub fn set_app_appearance(_dark: Option<bool>) {}
 
+    /// On Windows, whether a window of Nimbra's is the one in front. Not in tests: they run
+    /// with no window of theirs in front (a CI runner's service session, a terminal).
+    /// Linux has no way to ask (Wayland never says), and its notices are drawn in the main
+    /// window, so it is taken as always.
     pub fn app_is_active() -> bool {
+        #[cfg(target_os = "windows")]
+        if !cfg!(test) {
+            use windows::Win32::System::Threading::GetCurrentProcessId;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetForegroundWindow, GetWindowThreadProcessId,
+            };
+            // SAFETY: plain queries.
+            return unsafe {
+                let mut process = 0u32;
+                GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut process));
+                process == GetCurrentProcessId()
+            };
+        }
         true
     }
 

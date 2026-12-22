@@ -21,6 +21,7 @@
 - **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
 
 ### Fixed
+- **Nimbra's notices no longer pull it in front of other apps on Windows.** While you were using another app, a notice such as "Message sent" or a slow server's could bring Nimbra's window up over it. Notices now wait until you come back to Nimbra.
 - **Clicking a notification on Windows brings Nimbra to the front.** When Nimbra was minimized or in the tray, clicking a new-mail notification could leave its window behind others, or not show it at all, with only its taskbar button flashing. The window now comes forward with the email open, ready for the keyboard. Thanks, [Aerguy](https://github.com/Aerguy), for the report.
 - Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
 - **Each Space keeps to its own mail.** New mail for an account in another Space no longer shows up in the All inboxes of the Space you're in; it waits in its own Space. The same goes for a change made in another Space, such as a star or a draft, in every account's mailboxes.
