@@ -1606,6 +1606,7 @@ fn as_message(e: Earlier) -> mail::Message {
         unread: e.expanded,
         bin: h.bin,
         security: h.security,
+        protected_subject: h.protected_subject,
     }
 }
 

@@ -870,6 +870,82 @@ settings-smime-keychain = Δεν ήταν δυνατή η αποθήκευση �
         [windows] στη Διαχείριση διαπιστευτηρίων των Windows
        *[linux] στην κλειδοθήκη σύνδεσης
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Κλειδί
+settings-openpgp-key-detail = Υπογράφετε την αλληλογραφία σας και διαβάζετε μηνύματα κρυπτογραφημένα για εσάς. Δημιουργήστε ένα κλειδί ή εισαγάγετε το δικό σας ως αρχείο .asc, .gpg ή .key.
+settings-openpgp-create = Δημιουργία κλειδιού
+settings-openpgp-creating = Δημιουργία…
+settings-openpgp-import = Εισαγωγή…
+settings-openpgp-import-prompt = Εισαγωγή
+settings-openpgp-import-button = Εισαγωγή
+settings-openpgp-cancel = Ακύρωση
+settings-openpgp-passphrase = Φράση πρόσβασης για { $file }
+settings-openpgp-passphrase-detail = Αυτό το κλειδί προστατεύεται με φράση πρόσβασης. Το Nimbra τη ζητά μία φορά και φυλάσσει το κλειδί { $os ->
+        [macos] στην Κλειδοθήκη
+        [windows] στη Διαχείριση διαπιστευτηρίων των Windows
+       *[linux] στην κλειδοθήκη σύνδεσης
+    }, ποτέ το αρχείο ή τη φράση πρόσβασής του.
+settings-openpgp-passphrase-placeholder = Φράση πρόσβασης
+settings-openpgp-fingerprint = Αποτύπωμα { $fingerprint }
+settings-openpgp-details = { $algorithm }, δημιουργήθηκε { $created }
+settings-openpgp-details-expires = { $algorithm }, δημιουργήθηκε { $created }, λήγει { $expires }
+settings-openpgp-public = Δημόσιο κλειδί
+settings-openpgp-public-detail = Μοιραστείτε το, ώστε άλλοι να μπορούν να σας στέλνουν κρυπτογραφημένα μηνύματα και να ελέγχουν την υπογραφή σας.
+settings-openpgp-export = Εξαγωγή…
+settings-openpgp-backup = Αντίγραφο ασφαλείας του μυστικού κλειδιού
+settings-openpgp-backup-detail = Όποιος έχει αυτό το αρχείο μπορεί να διαβάζει μηνύματα κρυπτογραφημένα για εσάς και να υπογράφει ως εσείς. Φυλάξτε το σε ασφαλές μέρος.
+settings-openpgp-backup-button = Αντίγραφο ασφαλείας…
+settings-openpgp-backup-passphrase = Φράση πρόσβασης για το αντίγραφο ασφαλείας
+settings-openpgp-backup-passphrase-detail = Προστατεύει το αρχείο. Θα τη χρειαστείτε για να εισαγάγετε ξανά το κλειδί. Αφήστε την κενή για να αποθηκεύσετε το κλειδί χωρίς φράση πρόσβασης.
+settings-openpgp-backup-file = secret
+settings-openpgp-save = Αποθήκευση…
+settings-openpgp-saved = Αποθηκεύτηκε το { $name }.
+settings-openpgp-not-saved = Δεν ήταν δυνατή η αποθήκευση του αρχείου: { $error }
+settings-openpgp-remove = Αφαίρεση
+settings-openpgp-remove-ask = Αφαίρεση του κλειδιού OpenPGP για { $address };
+settings-openpgp-remove-detail = Τα μηνύματα που κρυπτογραφήθηκαν για αυτό δεν θα ανοίγουν σε αυτόν τον { -device } μέχρι να το εισαγάγετε ξανά. Δημιουργήστε πρώτα αντίγραφο ασφαλείας, αν αυτό είναι το μοναδικό του αντίγραφο.
+settings-openpgp-scheme = Τα νέα μηνύματα χρησιμοποιούν
+settings-openpgp-scheme-detail = Αυτός ο λογαριασμός έχει πιστοποιητικό S/MIME και κλειδί OpenPGP. Επιλέξτε με ποιο υπογράφονται και κρυπτογραφούνται τα νέα μηνύματα.
+settings-openpgp-sign = Υπογραφή νέων μηνυμάτων με OpenPGP
+settings-openpgp-sign-detail = Οι παραλήπτες βλέπουν ότι το μήνυμα είναι από εσάς και ότι δεν έχει αλλάξει.
+settings-openpgp-encrypt = Κρυπτογράφηση νέων μηνυμάτων με OpenPGP
+settings-openpgp-encrypt-detail = Μόνο οι παραλήπτες των οποίων το κλειδί OpenPGP έχει το Nimbra μπορούν να τα διαβάσουν.
+settings-openpgp-unreadable = Αυτό το αρχείο δεν είναι κλειδί OpenPGP.
+settings-openpgp-wrong-passphrase = Αυτή η φράση πρόσβασης δεν ξεκλειδώνει το κλειδί.
+settings-openpgp-no-secret = Αυτό είναι δημόσιο κλειδί. Εισαγάγετε το μυστικό κλειδί για να υπογράφετε και να διαβάζετε κρυπτογραφημένα μηνύματα.
+settings-openpgp-not-for-address = Αυτό το κλειδί είναι για άλλη διεύθυνση από αυτή του λογαριασμού.
+settings-openpgp-unusable = Αυτό το κλειδί έχει λήξει, έχει ανακληθεί ή δεν μπορεί να χρησιμοποιηθεί.
+settings-openpgp-keychain = Δεν ήταν δυνατή η αποθήκευση του κλειδιού { $os ->
+        [macos] στην Κλειδοθήκη
+        [windows] στη Διαχείριση διαπιστευτηρίων των Windows
+       *[linux] στην κλειδοθήκη σύνδεσης
+    }.
+settings-openpgp-not-created = Δεν ήταν δυνατή η δημιουργία του κλειδιού: { $error }
+settings-openpgp-people = Κλειδιά OpenPGP άλλων
+settings-openpgp-people-detail = Τα κλειδιά με τα οποία το Nimbra κρυπτογραφεί μηνύματα προς άλλους και ελέγχει τις υπογραφές τους.
+settings-openpgp-people-import-title = Εισαγωγή δημόσιου κλειδιού
+settings-openpgp-people-empty = Δεν υπάρχουν ακόμα κλειδιά
+settings-openpgp-people-empty-detail = Το Nimbra προσθέτει ένα όταν το εισαγάγετε, το βρείτε ενώ γράφετε ή το προσθέσετε από ένα μήνυμα.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Προστέθηκε { $count } κλειδί.
+       *[other] Προστέθηκαν { $count } κλειδιά.
+    }
+settings-openpgp-origin-imported = Εισαγμένο
+settings-openpgp-origin-autocrypt = Από τα μηνύματά τους
+settings-openpgp-origin-wkd = Από τον τομέα τους
+settings-openpgp-origin-keyserver = Από το keys.openpgp.org
+settings-openpgp-origin-attached = Συνημμένο σε μήνυμα
+settings-openpgp-origin-manual = Προστέθηκε από εσάς
+settings-openpgp-trust-unverified = Μη επαληθευμένο
+settings-openpgp-trust-verified = Επαληθευμένο
+settings-openpgp-trust-changed = Άλλαξε
+settings-openpgp-verify = Επαλήθευση…
+settings-openpgp-verify-ask = Συγκρίνετε αυτό το αποτύπωμα με { $address }
+settings-openpgp-verify-detail = Ζητήστε από τον κάτοχο να σας διαβάσει το δικό του, από κοντά ή σε κλήση. Επισημάνετέ το ως επαληθευμένο μόνο αν ταιριάζει κάθε ομάδα.
+settings-openpgp-mark-verified = Επισήμανση ως επαληθευμένο
+settings-openpgp-remove-key-ask = Αφαίρεση του κλειδιού για { $address };
+settings-openpgp-remove-key-detail = Τα μηνύματα προς { $address } δεν μπορούν να κρυπτογραφηθούν μέχρι το Nimbra να έχει ξανά κλειδί για αυτή τη διεύθυνση.
 settings-attachment-reminder = Υπενθύμιση συνημμένου
 settings-attachment-reminder-detail = Πριν την αποστολή, ρωτά όταν το μήνυμα αναφέρει συνημμένο αλλά δεν έχει.
 settings-compose-in-window = Άνοιγμα νέων μηνυμάτων και απαντήσεων σε νέο παράθυρο

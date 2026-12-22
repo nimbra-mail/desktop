@@ -31,6 +31,8 @@ mod notification_setup;
 
 #[path = "settings_backup.rs"]
 mod settings_backup;
+#[path = "settings_openpgp.rs"]
+mod settings_openpgp;
 #[path = "settings_smime.rs"]
 mod settings_smime;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
@@ -92,6 +94,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
+    ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
     ("settings-composing", Tab::Composing),
@@ -478,6 +481,11 @@ pub(super) struct SettingsWindow {
     smime_note: Option<(String, SharedString)>,
     /// S/MIME: the account whose Remove asks for confirmation.
     smime_removing: Option<String>,
+    /// OpenPGP: what its rows are in the middle of (`settings_openpgp`).
+    openpgp: settings_openpgp::State,
+    /// OpenPGP: a key's passphrase, asked only when it has one, or a backup's; a secure
+    /// field emptied as soon as it is used.
+    openpgp_passphrase: Entity<TextInput>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -596,8 +604,9 @@ impl SettingsWindow {
             .then(|| owner.read(cx).settings.accounts.first().cloned())
             .flatten()
             .map(|a| (a.id, a.email));
-        // NIMBRA_SCREEN=settings-smime opens the first account's page, with its S/MIME.
-        let editing_account = (screen == "settings-smime")
+        // NIMBRA_SCREEN=settings-smime (or settings-openpgp) opens the first account's
+        // page, with its S/MIME and OpenPGP.
+        let editing_account = matches!(screen.as_str(), "settings-smime" | "settings-openpgp")
             .then(|| {
                 owner
                     .read(cx)
@@ -630,6 +639,8 @@ impl SettingsWindow {
         let nickname = field(cx, SharedString::default);
         let smime_password = field(cx, || t!("settings-smime-password-placeholder"));
         smime_password.update(cx, |input, _| input.set_secret(true));
+        let openpgp_passphrase = field(cx, || t!("settings-openpgp-passphrase-placeholder"));
+        openpgp_passphrase.update(cx, |input, _| input.set_secret(true));
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let shared_address = field(cx, || "support@example.com".into());
@@ -698,6 +709,9 @@ impl SettingsWindow {
         );
         subscriptions.push(cx.subscribe(&smime_password, |this, _, event, cx| {
             this.smime_password_event(event, cx)
+        }));
+        subscriptions.push(cx.subscribe(&openpgp_passphrase, |this, _, event, cx| {
+            this.openpgp_passphrase_event(event, cx)
         }));
         subscriptions.push(cx.subscribe(&sig_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
@@ -897,6 +911,8 @@ impl SettingsWindow {
             smime_password,
             smime_note: None,
             smime_removing: None,
+            openpgp: Default::default(),
+            openpgp_passphrase,
             blocked_page: false,
             activity_page: false,
             _activation: None,
@@ -4267,7 +4283,7 @@ impl SettingsWindow {
                 }
             })
             .collect();
-        vec![
+        let mut out = vec![
             group_divided(t, None, rows),
             div()
                 .flex()
@@ -4276,7 +4292,9 @@ impl SettingsWindow {
                 .child(actions)
                 // The consequence, at the moment it matters.
                 .into_any_element(),
-        ]
+        ];
+        out.extend(self.openpgp_people(t, cx));
+        out
     }
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -6798,6 +6816,7 @@ impl SettingsWindow {
         }
         out.extend(self.mailboxes_group(t, &account, cx));
         out.push(self.smime_group(t, &account, cx));
+        out.push(self.openpgp_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
     }

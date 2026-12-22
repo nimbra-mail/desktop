@@ -270,6 +270,18 @@ reading-smime-locked-detail = Tato zpráva je zašifrovaná pro certifikát, kte
         [windows] tomto PC
        *[linux] tomto počítači
     } není. Importuj ho v Nastavení a zprávu si přečteš.
+reading-openpgp-unverified = Podepsáno, klíč neověřen
+reading-openpgp-trusted-detail = Podpis je platný a tento klíč OpenPGP máš ověřený. Zpráva se od podepsání nezměnila.
+reading-openpgp-unverified-detail = Podpis je platný. Pro jistotu, že klíč patří odesílateli, s ním porovnej otisk klíče a pak klíč v Nastavení označ jako ověřený.
+reading-openpgp-mismatch-detail = Podpis je platný, ale jeho klíč OpenPGP patří k jiné adrese, než je adresa odesílatele.
+reading-openpgp-locked-detail = Tato zpráva je zašifrovaná pomocí OpenPGP. Přidej svůj klíč OpenPGP v Nastavení a zprávu si přečteš.
+reading-openpgp-changed = Klíč OpenPGP pro { $address } se změnil. Než mu budeš důvěřovat, ověř si s majitelem, že nový otisk je jeho.
+reading-openpgp-changed-before = Dříve: { $fingerprint }
+reading-openpgp-changed-now = Nyní: { $fingerprint }
+reading-openpgp-attached-key = K této zprávě je přiložený klíč OpenPGP. Přidej ho a budeš moct jeho majiteli psát šifrovaně.
+reading-openpgp-add-key = Přidat klíč
+reading-openpgp-key-added = Klíč OpenPGP pro { $address } je přidaný.
+reading-openpgp-key-not-added = Ten klíč se nepodařilo přidat.
 
 reading-view-eml = Zobrazit zdroj
 reading-source-title = Zdroj zprávy

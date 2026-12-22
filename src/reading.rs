@@ -4291,10 +4291,27 @@ impl Nimbra {
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
             })
-            // Encrypted to a certificate that is not here: why there is nothing to read.
+            // Encrypted to a certificate (or OpenPGP key) that is not here: why there is
+            // nothing to read.
             .when(
                 header.security.encryption == crate::smime::Encryption::Locked,
-                |d| d.child(div().mt(dp(12.)).child(super::certificates::locked_note(t))),
+                |d| {
+                    d.child(
+                        div()
+                            .mt(dp(12.))
+                            .child(super::certificates::locked_note(t, header.security.scheme)),
+                    )
+                },
+            )
+            // Signed with an OpenPGP key that replaced the one the sender had: say so.
+            .children(
+                self.changed_key_note(t, &header.security, index)
+                    .map(|note| div().mt(dp(12.)).child(note)),
+            )
+            // An OpenPGP key attached: Add key, to write to its owner encrypted.
+            .children(
+                self.attached_key_note(t, mail, header, index, cx)
+                    .map(|note| div().mt(dp(12.)).child(note)),
             )
             // Writing help asked from this message's own ⋯: at the top of the message.
             .children(self.ai_message_card(

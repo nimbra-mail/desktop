@@ -1957,6 +1957,7 @@ impl Nimbra {
         self.inboxes_saved_empty.remove(account);
         // Signing out or removing it deletes its certificate (`forget_secrets_and_mail`).
         self.certificates.remove(account);
+        self.forget_openpgp_of(account);
         self.snoozed_elsewhere
             .retain(|s| s.mail.account.as_deref() != Some(account));
     }

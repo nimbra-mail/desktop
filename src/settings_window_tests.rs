@@ -696,6 +696,7 @@ fn every_titled_row_drawn_is_in_search() {
         // Groups whose every row is in search, by the group's own word too.
         "settings-backup",
         "settings-smime",
+        "settings-openpgp",
         // Privacy's Contacts (on a Mac only): its one row, Apple Contacts, has its word.
         "settings-contacts",
         // The account's own address in Addresses and Signatures: an item of their lists.

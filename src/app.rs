@@ -68,6 +68,9 @@ use settings_window::SettingsWindow;
 
 #[path = "certificates.rs"]
 mod certificates;
+#[path = "openpgp_keys.rs"]
+mod openpgp_keys;
+use openpgp_keys::WantedKeys;
 #[path = "composer.rs"]
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
@@ -187,6 +190,9 @@ mod certificates_tests;
 #[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
+#[cfg(test)]
+#[path = "openpgp_keys_tests.rs"]
+mod openpgp_keys_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
@@ -1111,6 +1117,9 @@ pub struct Nimbra {
     /// The S/MIME certificate of each account that has one on this device
     /// (`load_certificates`).
     certificates: std::collections::HashMap<String, crate::smime::Certificate>,
+    /// OpenPGP: each account's own key on this device, people's public keys, and the
+    /// standard picked for accounts with both (`openpgp_keys`).
+    openpgp: openpgp_keys::OpenPgp,
     /// The editor's page has loaded.
     editor_ready: bool,
     /// The editor page has drawn content since it was made: until then it stays hidden
@@ -2429,6 +2438,7 @@ impl Nimbra {
             editor: None,
             editor_failed: false,
             certificates: Default::default(),
+            openpgp: Default::default(),
             editor_ready: false,
             editor_painted: false,
             editor_shown: None,
@@ -3264,7 +3274,8 @@ impl Nimbra {
         if sample {
             let account = this.account_id.clone();
             this.certificates
-                .insert(account, crate::data::sample_certificate());
+                .insert(account.clone(), crate::data::sample_certificate());
+            this.openpgp = openpgp_keys::OpenPgp::sample(&account);
         } else {
             this.load_certificates(cx);
         }

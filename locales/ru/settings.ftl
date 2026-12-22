@@ -901,6 +901,84 @@ settings-smime-keychain = Не удалось сохранить сертифи�
         [windows] в диспетчере учетных данных Windows
        *[linux] в связке ключей входа
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Ключ
+settings-openpgp-key-detail = Подписывайте свои письма и читайте письма, зашифрованные для вас. Создайте ключ или импортируйте свой в виде файла .asc, .gpg или .key.
+settings-openpgp-create = Создать ключ
+settings-openpgp-creating = Создание…
+settings-openpgp-import = Импорт…
+settings-openpgp-import-prompt = Импортировать
+settings-openpgp-import-button = Импортировать
+settings-openpgp-cancel = Отменить
+settings-openpgp-passphrase = Парольная фраза для { $file }
+settings-openpgp-passphrase-detail = Этот ключ защищён парольной фразой. Nimbra спросит её один раз и сохранит ключ { $os ->
+        [macos] в связке ключей
+        [windows] в диспетчере учетных данных Windows
+       *[linux] в связке ключей входа
+    }, но никогда не хранит сам файл или его парольную фразу.
+settings-openpgp-passphrase-placeholder = Парольная фраза
+settings-openpgp-fingerprint = Отпечаток { $fingerprint }
+settings-openpgp-details = { $algorithm }, создан { $created }
+settings-openpgp-details-expires = { $algorithm }, создан { $created }, действует до { $expires }
+settings-openpgp-public = Открытый ключ
+settings-openpgp-public-detail = Поделитесь им, чтобы другие могли шифровать для вас письма и проверять вашу подпись.
+settings-openpgp-export = Экспорт…
+settings-openpgp-backup = Резервная копия секретного ключа
+settings-openpgp-backup-detail = Любой, у кого есть этот файл, сможет читать письма, зашифрованные для вас, и подписывать от вашего имени. Храните его в надёжном месте.
+settings-openpgp-backup-button = Создать копию…
+settings-openpgp-backup-passphrase = Парольная фраза для резервной копии
+settings-openpgp-backup-passphrase-detail = Защищает файл. Она понадобится, чтобы снова импортировать ключ. Оставьте поле пустым, чтобы сохранить ключ без неё.
+settings-openpgp-backup-file = secret
+settings-openpgp-save = Сохранить…
+settings-openpgp-saved = Сохранено как «{ $name }».
+settings-openpgp-not-saved = Не удалось сохранить файл: { $error }
+settings-openpgp-remove = Удалить
+settings-openpgp-remove-ask = Удалить ключ OpenPGP для { $address }?
+settings-openpgp-remove-detail = Письма, зашифрованные для него, не откроются на этом { -device }, пока вы снова его не импортируете. Если это его единственная копия, сначала создайте резервную копию.
+settings-openpgp-scheme = Для новых писем
+settings-openpgp-scheme-detail = У этого аккаунта есть сертификат S/MIME и ключ OpenPGP. Выберите, чем подписывать и шифровать новые письма.
+settings-openpgp-sign = Подписывать новые письма с помощью OpenPGP
+settings-openpgp-sign-detail = Получатели увидят, что письмо от вас и не было изменено.
+settings-openpgp-encrypt = Шифровать новые письма с помощью OpenPGP
+settings-openpgp-encrypt-detail = Прочитать их смогут только получатели, чей ключ OpenPGP есть в Nimbra.
+settings-openpgp-unreadable = Этот файл не является ключом OpenPGP.
+settings-openpgp-wrong-passphrase = Эта парольная фраза не открывает ключ.
+settings-openpgp-no-secret = Это открытый ключ. Импортируйте секретный ключ, чтобы подписывать письма и читать зашифрованную почту.
+settings-openpgp-not-for-address = Этот ключ предназначен для другого адреса, а не для адреса этого аккаунта.
+settings-openpgp-unusable = Срок действия этого ключа истёк, ключ отозван или не может использоваться.
+settings-openpgp-keychain = Не удалось сохранить ключ { $os ->
+        [macos] в связке ключей
+        [windows] в диспетчере учетных данных Windows
+       *[linux] в связке ключей входа
+    }.
+settings-openpgp-not-created = Не удалось создать ключ: { $error }
+settings-openpgp-people = Ключи OpenPGP других людей
+settings-openpgp-people-detail = Ключи, которыми Nimbra шифрует письма для других людей и проверяет их подписи.
+settings-openpgp-people-import-title = Импорт открытого ключа
+settings-openpgp-people-empty = Ключей пока нет
+settings-openpgp-people-empty-detail = Nimbra добавляет ключ, когда вы его импортируете, находите при написании письма или добавляете из письма.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Добавлен { $count } ключ.
+        [few] Добавлено { $count } ключа.
+        [many] Добавлено { $count } ключей.
+       *[other] Добавлено { $count } ключа.
+    }
+settings-openpgp-origin-imported = Импортирован
+settings-openpgp-origin-autocrypt = Из писем владельца
+settings-openpgp-origin-wkd = С домена владельца
+settings-openpgp-origin-keyserver = С keys.openpgp.org
+settings-openpgp-origin-attached = Прикреплён к письму
+settings-openpgp-origin-manual = Добавлен вами
+settings-openpgp-trust-unverified = Не проверен
+settings-openpgp-trust-verified = Проверен
+settings-openpgp-trust-changed = Изменён
+settings-openpgp-verify = Проверить…
+settings-openpgp-verify-ask = Сверьте этот отпечаток с { $address }
+settings-openpgp-verify-detail = Попросите владельца прочитать вам свой отпечаток лично или во время звонка. Отмечайте ключ как проверенный, только если совпадает каждая группа.
+settings-openpgp-mark-verified = Отметить как проверенный
+settings-openpgp-remove-key-ask = Удалить ключ для { $address }?
+settings-openpgp-remove-key-detail = Письма для { $address } нельзя будет зашифровать, пока в Nimbra снова не появится ключ для этого адреса.
 settings-attachment-reminder = Напоминание о вложении
 settings-attachment-reminder-detail = Перед отправкой спрашивает, если письмо упоминает вложение, но его нет.
 settings-compose-in-window = Открывать новые письма и ответы в новом окне

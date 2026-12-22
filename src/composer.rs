@@ -212,6 +212,9 @@ pub(super) struct Composer {
     pub(super) grab: Option<(Grab, Xy, Xy, Xy)>,
     pub(super) sending: bool,
     pub(super) error: Option<SharedString>,
+    /// OpenPGP: the recipients `error` says have no key to encrypt to, and how far finding
+    /// theirs went (`openpgp_keys`'s Find key).
+    pub(super) missing_keys: WantedKeys,
     /// The message window it was discarded in, for Undo to bring it back there.
     pub(super) discarded_in: Option<gpui::AnyWindowHandle>,
     /// Writing help on it: the selection, and the card above the message (`ai_compose.rs`).
@@ -1270,6 +1273,7 @@ impl Nimbra {
             saved: false,
             sending: false,
             error: None,
+            missing_keys: WantedKeys::default(),
             discarded_in: None,
             ai: Default::default(),
             bars: Bars::default(),
@@ -1277,10 +1281,13 @@ impl Nimbra {
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
         // An answer to mail that came encrypted goes encrypted, as it came.
-        let answers_encrypted = kind != ComposeKind::New
-            && source.as_ref().is_some_and(|source| {
+        let answers_encrypted = (kind != ComposeKind::New)
+            .then_some(source.as_ref())
+            .flatten()
+            .filter(|source| {
                 source.header.security.encryption == crate::smime::Encryption::Decrypted
-            });
+            })
+            .map(|source| source.header.security.scheme);
         if kind != ComposeKind::New
             && let Some(source) = source
         {
@@ -1331,7 +1338,14 @@ impl Nimbra {
             .clone()
             .unwrap_or_else(|| self.account_id.clone());
         composer.protection = self.new_protection(&home);
-        if answers_encrypted && self.certificate_of(&home).is_some() {
+        // In the standard it came in, when the account has it here.
+        if let Some(scheme) = answers_encrypted.filter(|scheme| self.has_scheme(&home, *scheme)) {
+            if composer.protection.scheme != scheme {
+                composer.protection = crate::smime::Protection {
+                    scheme,
+                    ..Default::default()
+                };
+            }
             composer.protection.encrypt = true;
         }
         self.compose = Some(composer);
@@ -7412,8 +7426,10 @@ impl Nimbra {
                     )
                 },
             )
-            // What went wrong, across the composer above its buttons.
+            // What went wrong, across the composer above its buttons; with Find key when
+            // recipients have no OpenPGP key.
             .when_some(composer.error.clone(), |d, error| {
+                let after = self.missing_keys_buttons(t, &composer.missing_keys, cx);
                 d.child(
                     div()
                         .flex()
@@ -7428,7 +7444,7 @@ impl Nimbra {
                                 .aria_label(error.clone())
                                 .px(dp(icons))
                                 .pt(dp(12.))
-                                .child(crate::ui::error_callout(t, &error, None)),
+                                .child(crate::ui::error_callout(t, &error, after)),
                         ),
                 )
             })
