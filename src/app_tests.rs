@@ -228,9 +228,19 @@ pub(super) fn signed_in_to<'a>(
 }
 
 /// The `mail::Provider` methods a wrapper around `Fake` (`self.0`) hands on to it as they
-/// are, but for drafts and sending, which each wrapper writes.
+/// are, but for drafts and sending, which each wrapper writes. `(but threads and downloads)`
+/// leaves reading a thread and downloading its files to the wrapper too.
 macro_rules! fake_provider {
     () => {
+        fake_provider!(but threads and downloads);
+        fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+            self.0.thread(id)
+        }
+        fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+            self.0.download(message_id, attachment_id)
+        }
+    };
+    (but threads and downloads) => {
         fn profile(&self) -> anyhow::Result<(String, String)> {
             self.0.profile()
         }
@@ -309,12 +319,6 @@ macro_rules! fake_provider {
         fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
             self.0.summary(id, recipient)
         }
-        fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
-            self.0.thread(id)
-        }
-        fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
-            self.0.download(message_id, attachment_id)
-        }
         fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
             self.0.change(id, change)
         }
@@ -365,6 +369,7 @@ macro_rules! fake_provider {
         }
     };
 }
+pub(super) use fake_provider;
 
 /// `Fake` on a server where the message being forwarded is gone: a draft or a message with
 /// files read from the server (`kept`) is neither saved nor sent, as an IMAP account answers
