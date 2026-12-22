@@ -2748,7 +2748,9 @@ impl Nimbra {
                 .map(|(order, ((id, client, label, listed, db, store), stop))| {
                     let account = id.clone();
                     let ids = counted.clone();
-                    // From the server, only so far.
+                    // As far as it was scrolled, from the server or the kept mail, but only so
+                    // far: the rows below stay (`with_rows_below`), and a depth that followed
+                    // them grew with every check.
                     let count = listing::all_inboxes_count(listed);
                     let listing = within_unless(&executor, stop, move || {
                         let (mut part, refills) = match db {
@@ -2766,7 +2768,7 @@ impl Nimbra {
                                     &account,
                                     view,
                                     label.as_deref(),
-                                    listed.max(listing::PAGE),
+                                    count,
                                     messages,
                                 )?
                             }
