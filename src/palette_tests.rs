@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::app_tests::{asked_of, launched_with, open_the_top, rows, wait};
+use crate::app::spaces_tests::launched_in_spaces;
 use gpui::{Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, VisualTestContext, point};
 use nimbra_core::testing::Fake;
 
@@ -65,6 +66,146 @@ fn words_no_command_has_search_the_mail() {
     wait(cx, Duration::from_secs(1));
     assert!(nimbra.read_with(cx, |n, _| n.mailbox.base() == View::Search));
     assert_eq!(rows(&nimbra, cx), ["old"]);
+}
+
+/// The labels ⌘K lists for the open account, or with `every` for All inboxes, by their
+/// places in its list, each with its name and how much of it is its path.
+fn labels_to_go_to(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+    every: bool,
+) -> Vec<(usize, String, usize)> {
+    let mut found: Vec<_> = nimbra.read_with(cx, |nimbra, _| {
+        let rows = nimbra.command_rows("").into_iter();
+        rows.filter_map(|row| match row.run {
+            PaletteRun::Go(SidebarRow::Mailbox(view)) if view.is_every() == every => {
+                match view.base() {
+                    View::Label(index) => Some((index, row.label, row.path)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect()
+    });
+    found.sort();
+    found
+}
+
+/// The labels Move to lists, by their ids, each with its name.
+fn labels_to_move_to(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<(String, String)> {
+    nimbra.read_with(cx, |nimbra, _| {
+        let rows = nimbra.move_rows("").into_iter();
+        rows.filter_map(|row| match row.run {
+            PaletteRun::Move(MoveTarget::Label(id)) => Some((id, row.label)),
+            _ => None,
+        })
+        .collect()
+    })
+}
+
+#[test]
+fn labels_are_listed_by_their_names_as_the_sidebar_shows_them() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    open_the_top(cx);
+    let own = |labels: Vec<mail::Label>, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |nimbra, _| nimbra.labels = labels);
+        let named = |(id, name): (String, String)| format!("{id} {name}");
+        (
+            labels_to_go_to(&nimbra, cx, false),
+            labels_to_move_to(&nimbra, cx)
+                .into_iter()
+                .map(named)
+                .collect::<Vec<_>>(),
+        )
+    };
+    let team = |id: &str, name: &str, role| mail::Label {
+        shared: Some(mail::Shared {
+            group: "shared/team".into(),
+            name: "Team".into(),
+            role,
+        }),
+        ..mail::Label::new(id, name)
+    };
+    // Kept inside the inbox: without its part, but for a shared mailbox's folders.
+    let (go, to) = own(
+        vec![
+            mail::Label::new("L1", "Home"),
+            mail::Label::new("L2", "INBOX/Work/Taxes"),
+            team("S1", "Inbox", Some(mail::Role::Inbox)),
+            team("S2", "INBOX/Old", None),
+        ],
+        cx,
+    );
+    assert_eq!(
+        go,
+        [
+            (0, "Home".to_string(), 0),
+            (1, "Work/Taxes".to_string(), 5),
+            (2, "Team/Inbox".to_string(), 5),
+            (3, "Team/INBOX/Old".to_string(), 11),
+        ]
+    );
+    assert_eq!(to, ["L1 Home", "L2 Work/Taxes"]);
+    // Inside a label named as the inbox is: the whole name.
+    let (go, to) = own(
+        vec![
+            mail::Label::new("L1", "INBOX"),
+            mail::Label::new("L2", "INBOX/Work"),
+        ],
+        cx,
+    );
+    assert_eq!(
+        go,
+        [
+            (0, "INBOX".to_string(), 0),
+            (1, "INBOX/Work".to_string(), 6)
+        ]
+    );
+    assert_eq!(to, ["L1 INBOX", "L2 INBOX/Work"]);
+    // Proton Mail Bridge's, without its Folders and Labels.
+    let bridge = |id: &str, name: &str, part| mail::Label {
+        proton: Some(part),
+        ..mail::Label::new(id, name)
+    };
+    let (go, to) = own(
+        vec![
+            bridge("F1", "Folders/Work/Clients", mail::Proton::Folders),
+            bridge("T1", "Labels/Todo", mail::Proton::Labels),
+        ],
+        cx,
+    );
+    assert_eq!(
+        go,
+        [
+            (0, "Work/Clients".to_string(), 5),
+            (1, "Todo".to_string(), 0)
+        ]
+    );
+    assert!(to.contains(&"F1 Work/Clients".to_string()), "{to:?}");
+}
+
+#[test]
+fn every_accounts_labels_are_listed_by_their_shared_names() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, ..) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |nimbra, _| {
+        assert!(nimbra.every_mode());
+        nimbra.every_labels = ["Folders/Home", "INBOX/Work"]
+            .map(|name| nimbra_core::listing::NamedLabel {
+                name: name.into(),
+                ids: vec![(ids[0].clone(), name.into())],
+            })
+            .into();
+    });
+    assert_eq!(
+        labels_to_go_to(&nimbra, cx, true),
+        [
+            (0, "Folders/Home".to_string(), 0),
+            (1, "Work".to_string(), 0),
+        ]
+    );
 }
 
 /// ⌘K on an account with `n` labels, many more rows than the bar shows at once: how many

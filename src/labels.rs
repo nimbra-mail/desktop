@@ -843,15 +843,38 @@ impl Nimbra {
         })
     }
 
-    /// All inboxes' label by its name as shown (`label_shown`). Every account's are listed
-    /// together there, Proton Mail Bridge's by their whole names (`Sidebar::proton`).
-    pub(super) fn every_label_shown<'a>(&self, name: &'a str) -> &'a str {
+    /// What the shown account's labels are kept inside, or with `every` those of All
+    /// inboxes. Every account's are listed together there, Proton Mail Bridge's by their
+    /// whole names (`Sidebar::proton`). It reads every label, so a list of them asks once.
+    pub(super) fn label_holders(&self, every: bool) -> keyboard::Holders<'_> {
+        if !every {
+            return keyboard::Holders::of(self.labels_of(&self.account_id));
+        }
         let names = self.every_labels.iter().map(|l| l.name.as_str());
-        let holders = keyboard::Holders {
+        keyboard::Holders {
             inbox: keyboard::inbox_holder(names),
             proton: false,
+        }
+    }
+
+    /// The title of the label `view`, the shown account's or All inboxes': its name as
+    /// shown, `holders` those of the labels it is among (`label_holders`).
+    pub(super) fn label_title(&self, view: View, holders: keyboard::Holders) -> SharedString {
+        let shown = |name: &str| keyboard::shown_label(name, holders).to_string().into();
+        let title = match view.base() {
+            View::Label(index) if view.is_every() => {
+                self.every_labels.get(index).map(|label| shown(&label.name))
+            }
+            // A shared mailbox's folder after the mailbox's name, as a nested label's path.
+            View::Label(index) => self.labels.get(index).map(|label| {
+                match (&label.shared, self.shared_folder_name(label)) {
+                    (Some(shared), Some(folder)) => format!("{}/{folder}", shared.name).into(),
+                    _ => shown(&label.name),
+                }
+            }),
+            _ => None,
         };
-        keyboard::shown_label(name, holders)
+        title.unwrap_or_else(|| t!("app-view-label"))
     }
 
     /// The colour given to a label of `account`: picked on this device, else as its server

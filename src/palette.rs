@@ -468,6 +468,7 @@ impl Nimbra {
                 ));
             }
         }
+        let (own, every) = (self.label_holders(false), self.label_holders(true));
         for sidebar_row in self.sidebar_now().rows() {
             let (icon, label, hint) = match &sidebar_row {
                 SidebarRow::AllInboxes => (
@@ -481,7 +482,12 @@ impl Nimbra {
                     t!("palette-account").to_string(),
                 ),
                 SidebarRow::Mailbox(view) => {
-                    let title = self.title(*view).to_string();
+                    let title = match view.base() {
+                        View::Label(_) => {
+                            self.label_title(*view, if view.is_every() { every } else { own })
+                        }
+                        _ => self.title(*view),
+                    };
                     let hint = match view.base() {
                         View::Label(_) if !self.mailbox.is_every() => {
                             self.account_address(&self.account_id)
@@ -498,7 +504,7 @@ impl Nimbra {
                         }
                         _ => view_icon(*view),
                     };
-                    (icon, title, hint)
+                    (icon, title.to_string(), hint)
                 }
                 SidebarRow::Search
                 | SidebarRow::Spaces
@@ -574,15 +580,19 @@ impl Nimbra {
         };
         labels.retain(|l| !super::labels::moved_to_as_built_in(l));
         let here = account.as_deref().and_then(|a| self.open_label(a));
+        let holders = account
+            .as_deref()
+            .map(|a| crate::keyboard::Holders::of(self.labels_of(a)))
+            .unwrap_or_default();
+        let by_id: HashMap<&str, &mail::Label> =
+            labels.iter().rev().map(|l| (l.id.as_str(), l)).collect();
         let place = |target: MoveTarget| -> Option<PaletteRow> {
             let (icon, label) = match &target {
                 MoveTarget::Inbox => ("inbox", t!("palette-inbox").to_string()),
                 MoveTarget::Spam => ("ban", t!("palette-spam").to_string()),
                 MoveTarget::Label(id) => {
-                    let label = labels.iter().find(|l| &l.id == id)?;
-                    let shown = account
-                        .as_deref()
-                        .map_or(label.name.as_str(), |a| self.label_shown(a, &label.name));
+                    let label = *by_id.get(id.as_str())?;
+                    let shown = crate::keyboard::shown_label(&label.name, holders);
                     let icon = if crate::keyboard::is_tag(label) {
                         "tag"
                     } else {

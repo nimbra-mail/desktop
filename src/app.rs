@@ -3407,13 +3407,7 @@ impl Nimbra {
             View::ALL_INBOXES => t!("app-view-all-inboxes"),
             // Every account's: named as each account's is, a label by its shared name.
             View::Every(_) => match view.base() {
-                View::Label(index) => self
-                    .every_labels
-                    .get(index)
-                    .map(|label| {
-                        SharedString::from(self.every_label_shown(&label.name).to_string())
-                    })
-                    .unwrap_or_else(|| t!("app-view-label")),
+                View::Label(_) => self.label_title(view, self.label_holders(true)),
                 base => self.title(base),
             },
             View::Inbox if self.is_demo() => t!("app-view-important"),
@@ -3434,19 +3428,7 @@ impl Nimbra {
             View::Spam => t!("app-view-spam"),
             View::Trash => t!("app-view-trash"),
             View::Search => t!("app-view-search"),
-            // A shared mailbox's folder after the mailbox's name, as a nested label's path.
-            View::Label(index) => self
-                .labels
-                .get(index)
-                .map(
-                    |label| match (&label.shared, self.shared_folder_name(label)) {
-                        (Some(shared), Some(folder)) => format!("{}/{folder}", shared.name).into(),
-                        _ => SharedString::from(
-                            self.label_shown(&self.account_id, &label.name).to_string(),
-                        ),
-                    },
-                )
-                .unwrap_or_else(|| t!("app-view-label")),
+            View::Label(_) => self.label_title(view, self.label_holders(false)),
         }
     }
 
