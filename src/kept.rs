@@ -1270,7 +1270,13 @@ impl Nimbra {
                 .counted
                 .is_none_or(|at| !at.stands(self.changes_seen()));
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
-        let depth = check_depth(self.listed_rows().count());
+        let listed = self.listed_rows().count();
+        let depth = check_depth(listed);
+        let below = self
+            .listed_rows()
+            .skip(depth)
+            .filter_map(|mail| mail.id.clone())
+            .collect();
         let messages = self.messages_in(view);
         // Once shown from the kept mail, checked against the server too, not only the
         // change feed: once a session, and at each reload.
@@ -1281,6 +1287,8 @@ impl Nimbra {
             label,
             messages,
             depth,
+            below,
+            listed,
             first,
             jmap,
             known_email,
