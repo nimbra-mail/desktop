@@ -499,6 +499,10 @@ settings-sound-hear = Posłuchaj
 settings-notification-pictures = Pokazuj zdjęcia nadawców
 settings-notification-buttons = Przyciski powiadomień
 settings-badge = Plakietka na ikonie aplikacji
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Pokazuj liczbę nieprzeczytanych na pasku menu
+settings-menu-bar-count-off = Aby tego użyć, włącz Pokazuj Nimbrę na pasku menu w sekcji Ogólne.
 settings-badge-counts = Liczby na plakietce
 settings-badge-spaces = Przestrzenie na plakietce
 

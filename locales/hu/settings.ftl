@@ -484,6 +484,10 @@ settings-sound-hear = Meghallgatás
 settings-notification-pictures = Feladók képeinek mutatása
 settings-notification-buttons = Értesítések gombjai
 settings-badge = Jelvény az alkalmazásikonon
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Olvasatlanok számának megjelenítése a menüsorban
+settings-menu-bar-count-off = Használatához kapcsold be A Nimbra megjelenítése a menüsorban beállítást az Általános részben.
 settings-badge-counts = A jelvény számlálója
 settings-badge-spaces = Terek a jelvényen
 

@@ -479,6 +479,10 @@ settings-sound-hear = 再生
 settings-notification-pictures = 送信者の画像を表示
 settings-notification-buttons = 通知のボタン
 settings-badge = アプリアイコンにバッジを表示
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = メニューバーに未読数を表示
+settings-menu-bar-count-off = 使用するには、「一般」で「メニューバーにNimbraを表示」をオンにしてください。
 settings-badge-counts = バッジの数
 settings-badge-spaces = バッジに含めるスペース
 

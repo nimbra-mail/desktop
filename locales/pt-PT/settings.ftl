@@ -484,6 +484,10 @@ settings-sound-hear = Ouvir
 settings-notification-pictures = Mostrar imagens dos remetentes
 settings-notification-buttons = Botões das notificações
 settings-badge = Indicador no ícone da app
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Mostrar não lidas na barra de menus
+settings-menu-bar-count-off = Ative Mostrar o Nimbra na barra de menus, em Geral, para usar.
 settings-badge-counts = Contagem do indicador
 settings-badge-spaces = Espaços no indicador
 

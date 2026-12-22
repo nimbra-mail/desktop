@@ -484,6 +484,10 @@ settings-sound-hear = Dinle
 settings-notification-pictures = Gönderen resimlerini göster
 settings-notification-buttons = Bildirim düğmeleri
 settings-badge = Uygulama simgesinde sayı göster
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Okunmamış sayısını menü çubuğunda göster
+settings-menu-bar-count-off = Kullanmak için Genel’de Nimbra’yı menü çubuğunda göster’i açın.
 settings-badge-counts = Sayılan klasörler
 settings-badge-spaces = Sayıdaki alanlar
 

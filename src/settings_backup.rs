@@ -40,9 +40,7 @@ impl Nimbra {
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
                 shown: crate::scrollbars::shown(),
             }),
-            tray: Some(crate::tray::TrayPrefs {
-                keep_in_tray: crate::tray::kept_in_tray(),
-            }),
+            tray: Some(crate::tray::prefs()),
             saving: Some(self.save_to.clone()),
             ai: Some(crate::ai::settings::load().for_backup()),
         })?;
@@ -118,7 +116,7 @@ impl Nimbra {
             crate::scrollbars::set_shown(prefs.shown);
         }
         if let Some(prefs) = part.tray {
-            crate::tray::set_kept_in_tray(prefs.keep_in_tray);
+            crate::tray::set_prefs(prefs);
         }
         if let Some(to) = part.saving {
             self.set_save_to(to.here(), cx);
@@ -126,6 +124,8 @@ impl Nimbra {
         if let Some(ai) = part.ai {
             crate::ai::settings::change(|here| *here = ai.restored_over(here));
         }
+        // The Dock's and the menu bar's counts, with what they count, as the file has them.
+        self.badge_changed(cx);
         cx.refresh_windows();
         cx.notify();
     }
@@ -755,6 +755,7 @@ mod tests {
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
             tray: Some(crate::tray::TrayPrefs {
                 keep_in_tray: false,
+                unread_count: true,
             }),
             saving: Some(crate::saving::SaveTo {
                 folder: Some("/srv/attachments".into()),

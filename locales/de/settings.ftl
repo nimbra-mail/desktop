@@ -484,6 +484,10 @@ settings-sound-hear = Anhören
 settings-notification-pictures = Bilder der Absender zeigen
 settings-notification-buttons = Tasten in Mitteilungen
 settings-badge = Kennzeichen am App-Symbol
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Anzahl Ungelesener in der Menüleiste zeigen
+settings-menu-bar-count-off = Schalte dafür Nimbra in der Menüleiste zeigen unter Allgemein ein.
 settings-badge-counts = Zähler im Kennzeichen
 settings-badge-spaces = Bereiche im Kennzeichen
 

@@ -892,17 +892,29 @@ impl Nimbra {
     }
 
     /// The Dock icon's number: unread conversations in every signed-in account's inbox, and
-    /// with Count: All folders in their own folders and labels too.
+    /// with Count: All folders in their own folders and labels too. The menu bar icon shows
+    /// the same number when its count is on, whether or not the Dock's is (with the Dock
+    /// hidden, it is the only one seen) and whatever macOS allows the Dock icon.
     pub(super) fn update_badge(&mut self) {
-        let count = if self.settings.dock_badge && crate::notify::badges_allowed() {
+        let dock = self.settings.dock_badge && crate::notify::badges_allowed();
+        let menu_bar = crate::tray::counts_unread();
+        let count = if dock || menu_bar {
             self.badge_count()
         } else {
             0
         };
-        if self.badge != Some(count) {
-            crate::system::set_badge(count);
-            self.badge = Some(count);
+        let on_dock = if dock { count } else { 0 };
+        if self.badge != Some(on_dock) {
+            crate::system::set_badge(on_dock);
+            self.badge = Some(on_dock);
         }
+        crate::tray::set_count(if menu_bar { count } else { 0 });
+    }
+
+    /// Whether either icon counts unread mail: Badge counts and the Spaces on the badge
+    /// apply to both.
+    pub(super) fn counts_unread(&self) -> bool {
+        self.settings.dock_badge || crate::tray::counts_unread()
     }
 
     /// The badge's number for every account connected, whatever Space is shown, leaving out
@@ -927,7 +939,7 @@ impl Nimbra {
     /// Whether the badge counts every folder now, so each account's unread outside its
     /// inbox is kept (`unread_elsewhere`).
     pub(super) fn wants_elsewhere(&self) -> bool {
-        self.settings.dock_badge && self.settings.badge_count == BadgeCount::AllFolders
+        self.counts_unread() && self.settings.badge_count == BadgeCount::AllFolders
     }
 
     /// Whether new mail filed in the user's own folders notifies (Notify about: All folders).
@@ -1008,8 +1020,8 @@ impl Nimbra {
         }
     }
 
-    /// Badge app icon or its Count changed in Settings: every account is counted at once,
-    /// or what was counted is let go.
+    /// Badge app icon, the menu bar's count or what they count changed in Settings: every
+    /// account is counted at once, or what was counted is let go.
     pub(super) fn badge_changed(&mut self, cx: &mut Context<Self>) {
         if self.wants_elsewhere() {
             self.count_elsewhere(None, cx);

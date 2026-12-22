@@ -499,6 +499,10 @@ settings-notification-pictures = Show sender pictures
 # The group of switches for the buttons on a new mail's notification.
 settings-notification-buttons = Notification buttons
 settings-badge = Badge app icon
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Show unread count in the menu bar
+settings-menu-bar-count-off = Turn on Show Nimbra in the menu bar, in General, to use it.
 settings-badge-counts = Badge counts
 settings-badge-spaces = Spaces on the badge
 

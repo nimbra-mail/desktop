@@ -511,6 +511,10 @@ settings-sound-hear = Poslechnout
 settings-notification-pictures = Zobrazovat obrázky odesílatelů
 settings-notification-buttons = Tlačítka oznámení
 settings-badge = Odznak na ikoně aplikace
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Zobrazovat počet nepřečtených v řádku nabídek
+settings-menu-bar-count-off = Pro použití zapni Zobrazovat Nimbru v řádku nabídek v části Obecné.
 settings-badge-counts = Počty v odznaku
 settings-badge-spaces = Prostory v odznaku
 

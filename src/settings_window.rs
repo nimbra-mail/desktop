@@ -9402,6 +9402,46 @@ impl SettingsWindow {
                     this.set_badge(cx, |n| n.settings.dock_badge = !n.settings.dock_badge)
                 })),
         );
+        // The same number beside the menu bar icon (macOS only, for now): its own
+        // preference (`tray`), inert while there is no icon to put it beside.
+        #[cfg(target_os = "macos")]
+        let menu_bar_row = {
+            let (on, icon) = (crate::tray::counts_unread(), crate::tray::kept_in_tray());
+            let setting = setting!(
+                Notifications,
+                "menu-bar-count",
+                "settings-menu-bar-count",
+                keywords = ["unread", "badge", "status bar", "dock"]
+            );
+            let detail = if icon {
+                SharedString::default()
+            } else {
+                t!("settings-menu-bar-count-off")
+            };
+            let control = switch(t, setting.id, on);
+            let control = if icon {
+                control
+                    .stop(self.stops.get(setting.id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        crate::tray::set_counts_unread(!on);
+                        this.owner.update(cx, |n, cx| {
+                            n.badge_changed(cx);
+                            cx.notify();
+                        });
+                    }))
+            } else {
+                control
+                    .stop(
+                        self.stops.get(setting.id, cx).tab_stop(false).round(10.5),
+                        t,
+                    )
+                    .opacity(0.45)
+                    .cursor_default()
+            };
+            row(t, &setting.label(), &detail, control)
+        };
+        #[cfg(target_os = "macos")]
+        let badge = badge || crate::tray::counts_unread();
         // What the number counts: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there is no badge.
         let options = folders;
@@ -9484,7 +9524,10 @@ impl SettingsWindow {
                 })
             })
             .collect();
-        rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
+        rows.extend([about_row, sound_row, pictures_row, badge_row]);
+        #[cfg(target_os = "macos")]
+        rows.push(menu_bar_row);
+        rows.push(counts_row);
         let mut groups = vec![group(t, None, rows)];
         // With Spaces: which count on the badge, under its own settings, and which are
         // muted, after the accounts' mutes. The same choices as a Space's right-click menu.

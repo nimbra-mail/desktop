@@ -484,6 +484,10 @@ settings-sound-hear = Ακρόαση
 settings-notification-pictures = Εμφάνιση εικόνων αποστολέων
 settings-notification-buttons = Κουμπιά γνωστοποιήσεων
 settings-badge = Σήμα στο εικονίδιο εφαρμογής
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Εμφάνιση αδιάβαστων στη γραμμή μενού
+settings-menu-bar-count-off = Ενεργοποιήστε την Εμφάνιση του Nimbra στη γραμμή μενού, στα Γενικά, για να το χρησιμοποιήσετε.
 settings-badge-counts = Πλήθος στο σήμα
 settings-badge-spaces = Χώροι στο σήμα
 

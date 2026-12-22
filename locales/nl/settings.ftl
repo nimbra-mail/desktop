@@ -484,6 +484,10 @@ settings-sound-hear = Beluister
 settings-notification-pictures = Toon foto’s van afzenders
 settings-notification-buttons = Knoppen in meldingen
 settings-badge = Badge op appsymbool
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Toon aantal ongelezen in de menubalk
+settings-menu-bar-count-off = Zet Toon Nimbra in de menubalk aan bij Algemeen om dit te gebruiken.
 settings-badge-counts = Aantal in badge
 settings-badge-spaces = Ruimtes in de badge
 

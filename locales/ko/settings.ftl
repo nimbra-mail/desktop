@@ -479,6 +479,10 @@ settings-sound-hear = 들어 보기
 settings-notification-pictures = 발신자 사진 보기
 settings-notification-buttons = 알림 버튼
 settings-badge = 앱 아이콘에 배지 표시
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = 메뉴 막대에 읽지 않은 메일 수 표시
+settings-menu-bar-count-off = 사용하려면 일반에서 메뉴 막대에 Nimbra 표시를 켜세요.
 settings-badge-counts = 배지 개수
 settings-badge-spaces = 배지에 포함할 스페이스
 

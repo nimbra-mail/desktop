@@ -484,6 +484,10 @@ settings-sound-hear = Escuchar
 settings-notification-pictures = Mostrar fotos de los remitentes
 settings-notification-buttons = Botones de las notificaciones
 settings-badge = Globo en el icono de la app
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Mostrar no leídos en la barra de menús
+settings-menu-bar-count-off = Activa Mostrar Nimbra en la barra de menús, en General, para usarlo.
 settings-badge-counts = Contar en el globo
 settings-badge-spaces = Espacios en el globo
 

@@ -487,6 +487,10 @@ settings-sound-hear = Dëgjoje
 settings-notification-pictures = Shfaq fotot e dërguesve
 settings-notification-buttons = Butonat e njoftimeve
 settings-badge = Numëruesi në ikonën e aplikacionit
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Shfaq numrin e të palexuarave në shiritin e menyve
+settings-menu-bar-count-off = Aktivizo Shfaq Nimbra-n në shiritin e menyve, te Të përgjithshme, për ta përdorur.
 settings-badge-counts = Çfarë numërohet
 settings-badge-spaces = Hapësirat në numërues
 

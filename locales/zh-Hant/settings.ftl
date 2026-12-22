@@ -485,6 +485,10 @@ settings-sound-hear = 試聽
 settings-notification-pictures = 顯示寄件人圖片
 settings-notification-buttons = 通知按鈕
 settings-badge = 在 App 圖像上顯示標記
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = 在選單列中顯示未讀數量
+settings-menu-bar-count-off = 在「一般」中開啟「在選單列中顯示 Nimbra」後即可使用。
 settings-badge-counts = 標記計數
 settings-badge-spaces = 計入標記的空間
 

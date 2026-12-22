@@ -495,6 +495,10 @@ settings-sound-hear = Прослушать
 settings-notification-pictures = Показывать фото отправителей
 settings-notification-buttons = Кнопки уведомлений
 settings-badge = Наклейка на значке приложения
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Показывать число непрочитанных в строке меню
+settings-menu-bar-count-off = Чтобы использовать, включите «Показывать Nimbra в строке меню» в разделе «Основные».
 settings-badge-counts = Число на наклейке
 settings-badge-spaces = Пространства на наклейке
 

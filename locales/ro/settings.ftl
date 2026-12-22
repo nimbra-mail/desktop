@@ -489,6 +489,10 @@ settings-sound-hear = Ascultă
 settings-notification-pictures = Afișează pozele expeditorilor
 settings-notification-buttons = Butoanele notificărilor
 settings-badge = Insignă pe pictograma aplicației
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Afișează numărul necitite în bara de meniuri
+settings-menu-bar-count-off = Activează Afișează Nimbra în bara de meniuri, în General, ca să-l folosești.
 settings-badge-counts = Numărul din insignă
 settings-badge-spaces = Spații în insignă
 
