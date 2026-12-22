@@ -36,6 +36,7 @@
 - **Long lists of names fit a narrow reading pane.** With several long names in a conversation, the line under its subject ran past the pane's edge and pushed the time out of its column. The names now shorten with "…" and the time stays in place. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Undo takes back picture sizes, alt text and text sizes.** In the composer, Undo skipped a picture's new size, its alt text, a text size or the Default colour, or took back the wrong step. Each now undoes and redoes in one step, in order with your typing. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Arrow keys move one option at a time in the Snooze menu on a Mac.** Up and Down skipped every other option, so the highlight seemed to jump around, and Esc in Pick a date closed the menu instead of going back to the quick times. Thanks, [cmer](https://github.com/cmer).
+- **Your other inboxes keep checking while one catches up.** With several accounts, one still sending changes you made offline, or a slow server, could hold up new mail and alerts in your other inboxes. Each account now checks on its own. Thanks, [MDrueke](https://github.com/MDrueke).
 
 ## [0.1.82] - 2026-12-22
 
