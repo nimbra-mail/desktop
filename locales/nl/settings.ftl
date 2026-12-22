@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopieer
 settings-diagnostics-copied = Gekopieerd. Plak het in een bericht aan { $address } of in een melding op GitHub.
 settings-diagnostics-log = Toon logbestand
 settings-diagnostics-refresh = Vernieuw
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Een rapport over hoe het met Nimbra gaat, als hulp bij een probleem zoals een account dat niet klaar wordt met laden. Het wordt op deze computer gemaakt en gaat nergens heen tot je het verstuurt of kopieert.
+settings-diagnostics-private = Adressen, wachtwoorden en inloggegevens zijn verborgen, en er staat geen e-mail van je in.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapport gemaakt
+settings-diagnostics-mailbox = Getoonde mailbox
+settings-diagnostics-state-sample = Voorbeeldmail
+settings-diagnostics-state-signed-out = Afgemeld
+settings-diagnostics-state-signing-in = Bezig met inloggen
+settings-diagnostics-state-loading = Bezig met laden
+settings-diagnostics-state-loaded = Geladen
+settings-diagnostics-state-failed = Mislukt
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Wacht op de server, 1 poging
+       *[other] Wacht op de server, { $count } pogingen
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Nog geen accounts
+settings-diagnostics-shown = Getoond
+settings-diagnostics-all-kept = Alles bewaard
+settings-diagnostics-downloading = Bezig met downloaden
+settings-diagnostics-paused = Gepauzeerd
+settings-diagnostics-stopped = Gestopt
+settings-diagnostics-not-started = Niet begonnen
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } gesprek
+       *[other] { $count } gesprekken
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = tot en met { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Laatste fout: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Wacht op verzenden
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } wijziging
+       *[other] { $count } wijzigingen
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Eén keer gestopt
+       *[other] { $count } keer op rij gestopt
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Laatste poging: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Log
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } regel
+       *[other] { $count } regels
+    }
+settings-diagnostics-no-log = Er is geen log op dit systeem.
+settings-diagnostics-log-empty = De log is leeg.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Breek regels af
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Wis log
+settings-diagnostics-clear-title = Log wissen?
+settings-diagnostics-clear-detail = De log van Nimbra op deze computer wordt leeggemaakt, en nieuwe regels beginnen vanaf nu. Dit kan niet ongedaan worden gemaakt.
+settings-diagnostics-clear-confirm = Wis
+settings-diagnostics-clear-failed = De log kon niet worden gewist.
 
 # Settings › Privacy & Security › Blocked senders
 

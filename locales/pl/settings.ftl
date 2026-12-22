@@ -41,6 +41,86 @@ settings-diagnostics-copy = Kopiuj
 settings-diagnostics-copied = Skopiowano. Wklej go w wiadomości do { $address } lub w zgłoszeniu na GitHubie.
 settings-diagnostics-log = Pokaż plik dziennika
 settings-diagnostics-refresh = Odśwież
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Raport o tym, jak działa Nimbra, pomocny przy problemie takim jak konto, które nie kończy się wczytywać. Powstaje na tym komputerze i nigdzie nie trafia, dopóki go nie wyślesz lub nie skopiujesz.
+settings-diagnostics-private = Adresy, hasła i logowania są ukryte i nie ma w nim żadnej twojej poczty.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Raport utworzony
+settings-diagnostics-mailbox = Pokazana skrzynka
+settings-diagnostics-state-sample = Przykładowa poczta
+settings-diagnostics-state-signed-out = Wylogowano
+settings-diagnostics-state-signing-in = Logowanie
+settings-diagnostics-state-loading = Wczytywanie
+settings-diagnostics-state-loaded = Wczytana
+settings-diagnostics-state-failed = Błąd
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Czeka na serwer, { $count } próba
+        [few] Czeka na serwer, { $count } próby
+        [many] Czeka na serwer, { $count } prób
+       *[other] Czeka na serwer, { $count } próby
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Nie ma jeszcze kont
+settings-diagnostics-shown = Pokazane
+settings-diagnostics-all-kept = Wszystko zachowane
+settings-diagnostics-downloading = Pobieranie
+settings-diagnostics-paused = Wstrzymane
+settings-diagnostics-stopped = Zatrzymane
+settings-diagnostics-not-started = Nie rozpoczęto
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } wątek
+        [few] { $count } wątki
+        [many] { $count } wątków
+       *[other] { $count } wątku
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = od { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Ostatni błąd: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Czeka na wysłanie
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } zmiana
+        [few] { $count } zmiany
+        [many] { $count } zmian
+       *[other] { $count } zmiany
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Zatrzymane raz
+        [few] Zatrzymane { $count } razy z rzędu
+        [many] Zatrzymane { $count } razy z rzędu
+       *[other] Zatrzymane { $count } razy z rzędu
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Ostatnia próba: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Dziennik
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } wiersz
+        [few] { $count } wiersze
+        [many] { $count } wierszy
+       *[other] { $count } wiersza
+    }
+settings-diagnostics-no-log = Na tym systemie nie ma dziennika.
+settings-diagnostics-log-empty = Dziennik jest pusty.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Zawijaj wiersze
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Wyczyść dziennik
+settings-diagnostics-clear-title = Wyczyścić dziennik?
+settings-diagnostics-clear-detail = Dziennik Nimbry na tym komputerze zostanie opróżniony, a nowe wiersze zaczną się od teraz. Tego nie można cofnąć.
+settings-diagnostics-clear-confirm = Wyczyść
+settings-diagnostics-clear-failed = Nie udało się wyczyścić dziennika.
 
 # Settings › Privacy & Security › Blocked senders
 

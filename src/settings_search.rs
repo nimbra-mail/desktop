@@ -216,6 +216,8 @@ impl SettingsWindow {
                 .update(cx, |input, cx| input.set(String::new(), 0, cx));
         }
         self.show(setting.tab, None, cx);
+        // A control in a fold on Diagnostics: the fold opened, to show it.
+        self.reveal_in_diagnostics(setting.id);
         // Use the same scroll and focus ring as keyboard navigation. Never click the control.
         crate::ui::set_keyboard_focus(true);
         let target = self.stops.handle(setting.target(self.owner.read(cx)), cx);

@@ -616,6 +616,25 @@ pub fn icon_button(t: &Theme, name: &str) -> Div {
 /// `icon_button` with its glyph moved by `dx`, `dy` points in the box, for a glyph whose
 /// weight is off its middle (the send plane's tip pulls it up and right).
 pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
+    icon_button_of(
+        t,
+        icon(name, 16., t.text2).relative().left(dp(dx)).top(dp(dy)),
+    )
+}
+
+/// `icon_button` with its glyph turning (`spinning`): while what it started is under way.
+pub fn icon_button_spinning(t: &Theme, name: &str) -> Div {
+    icon_button_of(
+        t,
+        spinning(
+            icon(name, 16., t.text2),
+            std::time::Duration::from_millis(900),
+        ),
+    )
+}
+
+/// The button around `glyph`, which brightens with the button's hover.
+fn icon_button_of(t: &Theme, glyph: Svg) -> Div {
     let (hover, bright) = (t.hover, t.text);
     div()
         .group("icon-button")
@@ -628,13 +647,7 @@ pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
         .cursor_pointer()
         .own_press()
         .hover(move |s| s.bg(hover))
-        .child(
-            icon(name, 16., t.text2)
-                .relative()
-                .left(dp(dx))
-                .top(dp(dy))
-                .group_hover("icon-button", move |s| s.text_color(bright)),
-        )
+        .child(glyph.group_hover("icon-button", move |s| s.text_color(bright)))
 }
 
 /// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the

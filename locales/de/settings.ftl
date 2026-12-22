@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopieren
 settings-diagnostics-copied = Kopiert. Füge ihn in eine Nachricht an { $address } oder in einen Bericht auf GitHub ein.
 settings-diagnostics-log = Protokolldatei zeigen
 settings-diagnostics-refresh = Aktualisieren
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Ein Bericht darüber, wie es Nimbra geht, als Hilfe bei einem Problem, etwa einem Konto, das nicht fertig lädt. Er entsteht auf diesem Computer und geht nirgendwohin, bis du ihn sendest oder kopierst.
+settings-diagnostics-private = Adressen, Passwörter und Anmeldungen sind verborgen, und keine deiner E-Mails ist darin.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Bericht erstellt
+settings-diagnostics-mailbox = Gezeigtes Postfach
+settings-diagnostics-state-sample = Beispiel-E-Mails
+settings-diagnostics-state-signed-out = Abgemeldet
+settings-diagnostics-state-signing-in = Anmeldung läuft
+settings-diagnostics-state-loading = Wird geladen
+settings-diagnostics-state-loaded = Geladen
+settings-diagnostics-state-failed = Fehlgeschlagen
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Wartet auf den Server, ein Versuch
+       *[other] Wartet auf den Server, { $count } Versuche
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Noch keine Konten
+settings-diagnostics-shown = Gezeigt
+settings-diagnostics-all-kept = Alles aufbewahrt
+settings-diagnostics-downloading = Wird geladen
+settings-diagnostics-paused = Pausiert
+settings-diagnostics-stopped = Gestoppt
+settings-diagnostics-not-started = Nicht begonnen
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } Konversation
+       *[other] { $count } Konversationen
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = ab { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Letzter Fehler: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Wartet auf Versand
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } Änderung
+       *[other] { $count } Änderungen
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Einmal angehalten
+       *[other] { $count }-mal in Folge angehalten
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Letzter Versuch: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Protokoll
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } Zeile
+       *[other] { $count } Zeilen
+    }
+settings-diagnostics-no-log = Auf diesem System gibt es kein Protokoll.
+settings-diagnostics-log-empty = Das Protokoll ist leer.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Zeilen umbrechen
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Protokoll leeren
+settings-diagnostics-clear-title = Protokoll leeren?
+settings-diagnostics-clear-detail = Das Protokoll von Nimbra auf diesem Computer wird geleert, neue Zeilen beginnen ab jetzt. Das kann nicht rückgängig gemacht werden.
+settings-diagnostics-clear-confirm = Leeren
+settings-diagnostics-clear-failed = Das Protokoll konnte nicht geleert werden.
 
 # Settings › Privacy & Security › Blocked senders
 

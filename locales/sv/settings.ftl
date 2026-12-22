@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopiera
 settings-diagnostics-copied = Kopierat. Klistra in det i ett meddelande till { $address } eller i en rapport på GitHub.
 settings-diagnostics-log = Visa loggfil
 settings-diagnostics-refresh = Uppdatera
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = En rapport om hur Nimbra mår, som hjälp vid ett problem, till exempel ett konto som aldrig blir färdigt med att läsas in. Den skapas på den här datorn och går ingenstans förrän du skickar eller kopierar den.
+settings-diagnostics-private = Adresser, lösenord och inloggningar är dolda, och ingen av din e-post finns i den.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapport skapad
+settings-diagnostics-mailbox = Visad brevlåda
+settings-diagnostics-state-sample = Exempelpost
+settings-diagnostics-state-signed-out = Utloggad
+settings-diagnostics-state-signing-in = Loggar in
+settings-diagnostics-state-loading = Läser in
+settings-diagnostics-state-loaded = Inläst
+settings-diagnostics-state-failed = Misslyckades
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Väntar på servern, 1 försök
+       *[other] Väntar på servern, { $count } försök
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Inga konton än
+settings-diagnostics-shown = Visas
+settings-diagnostics-all-kept = Allt sparat
+settings-diagnostics-downloading = Hämtar
+settings-diagnostics-paused = Pausad
+settings-diagnostics-stopped = Stoppad
+settings-diagnostics-not-started = Inte påbörjad
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } konversation
+       *[other] { $count } konversationer
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = tillbaka till { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Senaste fel: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Väntar på att skickas
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } ändring
+       *[other] { $count } ändringar
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Stoppad en gång
+       *[other] Stoppad { $count } gånger i rad
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Senaste försök: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Logg
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } rad
+       *[other] { $count } rader
+    }
+settings-diagnostics-no-log = Det finns ingen logg på det här systemet.
+settings-diagnostics-log-empty = Loggen är tom.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Radbryt
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Rensa logg
+settings-diagnostics-clear-title = Rensa loggen?
+settings-diagnostics-clear-detail = Nimbras logg på den här datorn töms, och nya rader börjar från och med nu. Det går inte att ångra.
+settings-diagnostics-clear-confirm = Rensa
+settings-diagnostics-clear-failed = Loggen kunde inte rensas.
 
 # Settings › Privacy & Security › Blocked senders
 

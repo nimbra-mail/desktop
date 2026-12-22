@@ -41,6 +41,76 @@ settings-diagnostics-copy = Αντιγραφή
 settings-diagnostics-copied = Αντιγράφηκε. Επικολλήστε το σε ένα μήνυμα προς { $address } ή σε μια αναφορά στο GitHub.
 settings-diagnostics-log = Εμφάνιση αρχείου καταγραφής
 settings-diagnostics-refresh = Ανανέωση
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Μια αναφορά για το πώς λειτουργεί το Nimbra, που βοηθά με προβλήματα όπως έναν λογαριασμό που δεν ολοκληρώνει τη φόρτωση. Δημιουργείται σε αυτόν τον υπολογιστή και δεν πηγαίνει πουθενά μέχρι να τη στείλετε ή να την αντιγράψετε.
+settings-diagnostics-private = Οι διευθύνσεις, τα συνθηματικά και οι συνδέσεις αποκρύπτονται και δεν περιέχει κανένα μήνυμά σας.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Δημιουργία αναφοράς
+settings-diagnostics-mailbox = Γραμματοκιβώτιο σε προβολή
+settings-diagnostics-state-sample = Δείγμα αλληλογραφίας
+settings-diagnostics-state-signed-out = Αποσυνδεδεμένο
+settings-diagnostics-state-signing-in = Σύνδεση
+settings-diagnostics-state-loading = Φόρτωση
+settings-diagnostics-state-loaded = Φορτώθηκε
+settings-diagnostics-state-failed = Απέτυχε
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Αναμονή για τον διακομιστή, 1 προσπάθεια
+       *[other] Αναμονή για τον διακομιστή, { $count } προσπάθειες
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Δεν υπάρχουν ακόμα λογαριασμοί
+settings-diagnostics-shown = Σε προβολή
+settings-diagnostics-all-kept = Όλα φυλαγμένα
+settings-diagnostics-downloading = Λήψη
+settings-diagnostics-paused = Σε παύση
+settings-diagnostics-stopped = Σταμάτησε
+settings-diagnostics-not-started = Δεν ξεκίνησε
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } συζήτηση
+       *[other] { $count } συζητήσεις
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = έως { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Τελευταίο σφάλμα: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Αναμένει αποστολή
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } αλλαγή
+       *[other] { $count } αλλαγές
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Σταμάτησε μία φορά
+       *[other] Σταμάτησε { $count } φορές στη σειρά
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Τελευταία προσπάθεια: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Αρχείο καταγραφής
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } γραμμή
+       *[other] { $count } γραμμές
+    }
+settings-diagnostics-no-log = Δεν υπάρχει αρχείο καταγραφής σε αυτό το σύστημα.
+settings-diagnostics-log-empty = Το αρχείο καταγραφής είναι κενό.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Αναδίπλωση γραμμών
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Εκκαθάριση αρχείου καταγραφής
+settings-diagnostics-clear-title = Εκκαθάριση του αρχείου καταγραφής;
+settings-diagnostics-clear-detail = Το αρχείο καταγραφής του Nimbra σε αυτόν τον υπολογιστή αδειάζει και οι νέες γραμμές ξεκινούν από τώρα. Αυτό δεν αναιρείται.
+settings-diagnostics-clear-confirm = Εκκαθάριση
+settings-diagnostics-clear-failed = Δεν ήταν δυνατή η εκκαθάριση του αρχείου καταγραφής.
 
 # Settings › Privacy & Security › Blocked senders
 

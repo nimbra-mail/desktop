@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopjo
 settings-diagnostics-copied = U kopjua. Ngjiteni në një mesazh për { $address } ose në një raport në GitHub.
 settings-diagnostics-log = Shfaq skedarin e regjistrit
 settings-diagnostics-refresh = Rifresko
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Një raport se si po ecën Nimbra, për të ndihmuar me një problem, si një llogari që nuk përfundon së ngarkuari. Krijohet në këtë kompjuter dhe nuk shkon askund derisa ta dërgoni ose ta kopjoni.
+settings-diagnostics-private = Adresat, fjalëkalimet dhe hyrjet fshihen, dhe asnjë nga postat tuaja nuk është në të.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Raporti u krijua
+settings-diagnostics-mailbox = Kutia e shfaqur
+settings-diagnostics-state-sample = Postë shembull
+settings-diagnostics-state-signed-out = I shkëputur
+settings-diagnostics-state-signing-in = Po hyn
+settings-diagnostics-state-loading = Po ngarkohet
+settings-diagnostics-state-loaded = E ngarkuar
+settings-diagnostics-state-failed = Dështoi
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Në pritje të serverit, 1 provë
+       *[other] Në pritje të serverit, { $count } prova
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Ende asnjë llogari
+settings-diagnostics-shown = E shfaqur
+settings-diagnostics-all-kept = Të gjitha të ruajtura
+settings-diagnostics-downloading = Po shkarkohet
+settings-diagnostics-paused = Në pauzë
+settings-diagnostics-stopped = E ndalur
+settings-diagnostics-not-started = Pa nisur
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } bisedë
+       *[other] { $count } biseda
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = deri në { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Gabimi i fundit: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Në pritje për t’u dërguar
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } ndryshim
+       *[other] { $count } ndryshime
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] U ndal një herë
+       *[other] U ndal { $count } herë rresht
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Prova e fundit: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Regjistri
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } rresht
+       *[other] { $count } rreshta
+    }
+settings-diagnostics-no-log = Në këtë sistem nuk ka regjistër.
+settings-diagnostics-log-empty = Regjistri është bosh.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Mbështill rreshtat
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Pastro regjistrin
+settings-diagnostics-clear-title = Të pastrohet regjistri?
+settings-diagnostics-clear-detail = Regjistri i Nimbra në këtë kompjuter zbrazet dhe rreshtat e rinj nisin që tani. Kjo nuk mund të zhbëhet.
+settings-diagnostics-clear-confirm = Pastro
+settings-diagnostics-clear-failed = Regjistri nuk u pastrua dot.
 
 # Settings › Privacy & Security › Blocked senders
 

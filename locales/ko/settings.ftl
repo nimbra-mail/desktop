@@ -41,6 +41,71 @@ settings-diagnostics-copy = 복사
 settings-diagnostics-copied = 복사했습니다. { $address }에 보내는 메시지나 GitHub 보고서에 붙여넣으십시오.
 settings-diagnostics-log = 로그 파일 보기
 settings-diagnostics-refresh = 새로 고침
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbra의 작동 상태에 대한 보고서로, 계정 불러오기가 끝나지 않는 등의 문제 해결에 도움이 됩니다. 이 컴퓨터에서 만들어지며, 직접 보내거나 복사하기 전에는 어디에도 전송되지 않습니다.
+settings-diagnostics-private = 주소, 암호 및 로그인 정보는 가려지며 메일 내용은 포함되지 않습니다.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = 보고서 작성
+settings-diagnostics-mailbox = 표시 중인 메일함
+settings-diagnostics-state-sample = 샘플 메일
+settings-diagnostics-state-signed-out = 로그아웃됨
+settings-diagnostics-state-signing-in = 로그인 중
+settings-diagnostics-state-loading = 불러오는 중
+settings-diagnostics-state-loaded = 불러옴
+settings-diagnostics-state-failed = 실패
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+       *[other] 서버 기다리는 중, { $count }번 시도
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = 아직 계정이 없습니다
+settings-diagnostics-shown = 표시 중
+settings-diagnostics-all-kept = 모두 보관됨
+settings-diagnostics-downloading = 다운로드 중
+settings-diagnostics-paused = 일시 정지됨
+settings-diagnostics-stopped = 중지됨
+settings-diagnostics-not-started = 시작 안 됨
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+       *[other] 대화 { $count }개
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = { $month }까지
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = 마지막 오류: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = 보내기 대기 중
+settings-diagnostics-changes =
+    { $n ->
+       *[other] 변경 { $count }개
+    }
+settings-diagnostics-stuck =
+    { $n ->
+       *[other] 연속 { $count }번 중지됨
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = 마지막 시도: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = 로그
+settings-diagnostics-lines =
+    { $n ->
+       *[other] { $count }줄
+    }
+settings-diagnostics-no-log = 이 시스템에는 로그가 없습니다.
+settings-diagnostics-log-empty = 로그가 비어 있습니다.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = 줄 바꿈
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = 로그 지우기
+settings-diagnostics-clear-title = 로그를 지우시겠습니까?
+settings-diagnostics-clear-detail = 이 컴퓨터에 있는 Nimbra 로그가 비워지고, 새 줄은 지금부터 기록됩니다. 이 작업은 되돌릴 수 없습니다.
+settings-diagnostics-clear-confirm = 지우기
+settings-diagnostics-clear-failed = 로그를 지울 수 없습니다.
 
 # Settings › Privacy & Security › Blocked senders
 

@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopyala
 settings-diagnostics-copied = Kopyalandı. { $address } adresine bir iletiye veya GitHub’daki bir sorun bildirimine yapıştırın.
 settings-diagnostics-log = Günlük dosyasını göster
 settings-diagnostics-refresh = Yenile
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbra’nın durumunu gösteren ve yüklenmeyi bitirmeyen bir hesap gibi sorunlarda yardımcı olan bir rapor. Bu bilgisayarda oluşturulur ve siz gönderene veya kopyalayana kadar hiçbir yere gitmez.
+settings-diagnostics-private = Adresler, parolalar ve oturum bilgileri gizlenir; postalarınızın hiçbiri raporda yer almaz.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapor oluşturuldu
+settings-diagnostics-mailbox = Gösterilen posta kutusu
+settings-diagnostics-state-sample = Örnek posta
+settings-diagnostics-state-signed-out = Oturum kapatıldı
+settings-diagnostics-state-signing-in = Oturum açılıyor
+settings-diagnostics-state-loading = Yükleniyor
+settings-diagnostics-state-loaded = Yüklendi
+settings-diagnostics-state-failed = Başarısız
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Sunucu bekleniyor, 1 deneme
+       *[other] Sunucu bekleniyor, { $count } deneme
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Henüz hesap yok
+settings-diagnostics-shown = Gösteriliyor
+settings-diagnostics-all-kept = Tümü tutuldu
+settings-diagnostics-downloading = İndiriliyor
+settings-diagnostics-paused = Duraklatıldı
+settings-diagnostics-stopped = Durdu
+settings-diagnostics-not-started = Başlamadı
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } görüşme
+       *[other] { $count } görüşme
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = en eski: { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Son hata: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Gönderilmeyi bekliyor
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } değişiklik
+       *[other] { $count } değişiklik
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Bir kez durdu
+       *[other] Art arda { $count } kez durdu
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Son deneme: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Günlük
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } satır
+       *[other] { $count } satır
+    }
+settings-diagnostics-no-log = Bu sistemde günlük yok.
+settings-diagnostics-log-empty = Günlük boş.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Satırları kaydır
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Günlüğü temizle
+settings-diagnostics-clear-title = Günlük temizlensin mi?
+settings-diagnostics-clear-detail = Nimbra’nın bu bilgisayardaki günlüğü boşaltılır ve yeni satırlar bundan sonra başlar. Bu işlem geri alınamaz.
+settings-diagnostics-clear-confirm = Temizle
+settings-diagnostics-clear-failed = Günlük temizlenemedi.
 
 # Settings › Privacy & Security › Blocked senders
 

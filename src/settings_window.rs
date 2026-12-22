@@ -32,6 +32,9 @@ mod notification_setup;
 mod settings_backup;
 #[path = "settings_smime.rs"]
 mod settings_smime;
+// Settings › Diagnostics: the report as a page (`super::diagnostics`).
+#[path = "settings_diagnostics.rs"]
+mod settings_diagnostics;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -108,6 +111,8 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-shortcuts-search", Tab::Shortcuts),
     ("settings-shortcuts-reset", Tab::Shortcuts),
     ("settings-about", Tab::About),
+    ("settings-diagnostics", Tab::Diagnostics),
+    ("settings-diagnostics-accounts", Tab::Diagnostics),
 ];
 
 /// The section a screenshot state opens Settings on, when it opens Settings.
@@ -429,9 +434,30 @@ pub(super) struct SettingsWindow {
     blocked_page: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
-    /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
-    /// `None` while it is made.
-    diagnostics: Option<SharedString>,
+    /// Diagnostics: what the page shows and the report made from it, made when the section
+    /// shows (`read_diagnostics`); `None` until the first is made. A new one is made while
+    /// the last stays shown, with `diagnostics_reading` on.
+    diagnostics: Option<(super::diagnostics::Facts, super::diagnostics::Report)>,
+    diagnostics_reading: bool,
+    /// Diagnostics before its first report is made: the app's state, taken as the page is
+    /// first drawn and kept for the report, so the page has its cards at once and only the
+    /// log waits.
+    diagnostics_facts: Option<super::diagnostics::Facts>,
+    /// How many reports were asked for: only the last one asked for is shown.
+    diagnostics_reads: usize,
+    /// Diagnostics: the log's lines shown (at first), and the accounts (folded at first),
+    /// as last left while the app runs (`settings_diagnostics::kept_look`).
+    diagnostics_log: bool,
+    diagnostics_accounts: bool,
+    /// Diagnostics shows the sample's report (the screenshot states).
+    diagnostics_sample: bool,
+    /// Diagnostics › Clear log asks first, in a dialog.
+    confirm_clear_log: bool,
+    /// Diagnostics › Log's lines wrap (`settings_diagnostics::wraps`).
+    diagnostics_wrap: bool,
+    /// Diagnostics › Log's block, which scrolls inside the page (to its last line when
+    /// the log is read or shown).
+    diagnostics_log_scroll: gpui::ScrollHandle,
     /// Diagnostics: what the last button did ("Copied"), or why it could not.
     diagnostics_note: Option<SharedString>,
     /// Backup: what Export or Import did last, or why it could not.
@@ -846,6 +872,17 @@ impl SettingsWindow {
             usage_reading: false,
             usage_asked: 0,
             diagnostics: None,
+            diagnostics_reading: false,
+            diagnostics_facts: None,
+            diagnostics_reads: 0,
+            diagnostics_log: settings_diagnostics::kept_look().1,
+            // NIMBRA_SCREEN=settings-diagnostics-accounts opens it with the accounts shown.
+            diagnostics_accounts: settings_diagnostics::kept_look().2
+                || screen == "settings-diagnostics-accounts",
+            diagnostics_sample: screen.starts_with("settings-diagnostics"),
+            confirm_clear_log: false,
+            diagnostics_wrap: settings_diagnostics::kept_look().0,
+            diagnostics_log_scroll: gpui::ScrollHandle::new(),
             diagnostics_note: None,
             backup_note: None,
             #[cfg(target_os = "macos")]
@@ -913,176 +950,10 @@ impl SettingsWindow {
     /// with the focus ring, as a search result shows it.
     pub(super) fn focus_setting(&mut self, id: &'static str, cx: &mut Context<Self>) {
         crate::ui::set_keyboard_focus(true);
+        self.reveal_in_diagnostics(id);
         self.pending_focus = Some(self.stops.handle(id, cx));
         self.stops.reveal();
         cx.notify();
-    }
-
-    /// Makes the Diagnostics report anew: the app's state now, and the log read off the
-    /// main thread.
-    fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
-        self.diagnostics = None;
-        self.diagnostics_note = None;
-        // Read once this update is over: the app may be the one asking (Help ›
-        // Diagnostics… with Settings open), and it cannot be read while it is updating.
-        cx.spawn(async move |this, cx| {
-            let Ok(summary) = this.update(cx, |this, cx| this.owner.read(cx).diagnostics_summary())
-            else {
-                return;
-            };
-            let report = cx
-                .background_executor()
-                .spawn(async move { super::diagnostics::report(&summary) })
-                .await;
-            this.update(cx, |this, cx| {
-                this.diagnostics = Some(report.into());
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Settings › Diagnostics: the report, and what can be done with it.
-    fn diagnostics(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let report = self.diagnostics.clone();
-        let ready = report.is_some();
-        let preview = div()
-            .id("diagnostics-report")
-            .h(dp(300.))
-            .overflow_y_scroll()
-            .px(dp(16.))
-            .py(dp(12.))
-            .font_family(crate::theme::MONO)
-            .text_size(dp(11.5))
-            .line_height(dp(17.))
-            .text_color(t.text2)
-            .child(
-                report
-                    .clone()
-                    .unwrap_or_else(|| t!("settings-diagnostics-making")),
-            );
-        let actions = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(dp(8.))
-            .child(
-                button(
-                    t,
-                    ButtonKind::Primary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-email",
-                        "settings-diagnostics-email",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-email")
-                .stop(self.stops.get("diagnostics-email", cx), t)
-                .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(report) = this.diagnostics.clone() else {
-                        return;
-                    };
-                    let sent = this
-                        .owner
-                        .update(cx, |n, cx| n.email_diagnostics(report.to_string(), cx));
-                    if sent.is_ok() {
-                        // Once the app's update is over: its window is the app's.
-                        cx.defer(super::diagnostics::show_main);
-                    }
-                    this.diagnostics_note = Some(match sent {
-                        Ok(()) => t!(
-                            "settings-diagnostics-emailed",
-                            address = super::diagnostics::SUPPORT
-                        ),
-                        Err(why) => why,
-                    });
-                    cx.notify();
-                })),
-            )
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-copy",
-                        "settings-diagnostics-copy",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-copy")
-                .stop(self.stops.get("diagnostics-copy", cx), t)
-                .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(report) = this.diagnostics.clone() else {
-                        return;
-                    };
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(report.to_string()));
-                    this.diagnostics_note = Some(t!(
-                        "settings-diagnostics-copied",
-                        address = super::diagnostics::SUPPORT
-                    ));
-                    cx.notify();
-                })),
-            )
-            .child(div().flex_1())
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-file",
-                        "settings-diagnostics-log",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-file")
-                .stop(self.stops.get("diagnostics-file", cx), t)
-                .press_soft()
-                .on_click(|_, _, _| crate::logging::reveal()),
-            )
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-refresh",
-                        "settings-diagnostics-refresh",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-refresh")
-                .stop(self.stops.get("diagnostics-refresh", cx), t)
-                .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| this.read_diagnostics(cx))),
-            );
-        vec![
-            meta(t!("settings-diagnostics-detail").to_string(), t.text3).into_any_element(),
-            group(t, None, vec![preview.into_any_element()]),
-            actions.into_any_element(),
-        ]
-        .into_iter()
-        .chain(
-            self.diagnostics_note
-                .clone()
-                .map(|note| meta(note.to_string(), t.text3).into_any_element()),
-        )
-        .collect()
     }
 
     /// Reads each account's blocked senders from its store (open stores only), off the
@@ -1686,6 +1557,7 @@ impl Render for SettingsWindow {
             .or_else(|| self.mailbox_dialog(&t, cx))
             .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
+            .or_else(|| self.clear_log_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
@@ -3190,6 +3062,7 @@ impl SettingsWindow {
             || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
+            || self.confirm_clear_log
     }
 
     /// A section from the keyboard (⌘1-9 or Ctrl+1-9), the sections keeping the focus.

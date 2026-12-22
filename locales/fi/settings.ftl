@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopioi
 settings-diagnostics-copied = Kopioitu. Liitä se viestiin osoitteeseen { $address } tai raporttiin GitHubissa.
 settings-diagnostics-log = Näytä lokitiedosto
 settings-diagnostics-refresh = Päivitä
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Raportti Nimbran tilasta avuksi ongelmiin, kuten tiliin, jonka lataus ei valmistu. Se tehdään tällä tietokoneella eikä lähde minnekään, ennen kuin lähetät tai kopioit sen.
+settings-diagnostics-private = Osoitteet, salasanat ja kirjautumiset on piilotettu, eikä siinä ole yhtään viestiäsi.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Raportti tehty
+settings-diagnostics-mailbox = Näytetty postilaatikko
+settings-diagnostics-state-sample = Esimerkkiposti
+settings-diagnostics-state-signed-out = Kirjauduttu ulos
+settings-diagnostics-state-signing-in = Kirjaudutaan
+settings-diagnostics-state-loading = Ladataan
+settings-diagnostics-state-loaded = Ladattu
+settings-diagnostics-state-failed = Epäonnistui
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Odottaa palvelinta, 1 yritys
+       *[other] Odottaa palvelinta, { $count } yritystä
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Ei vielä tilejä
+settings-diagnostics-shown = Näytetty
+settings-diagnostics-all-kept = Kaikki tallessa
+settings-diagnostics-downloading = Ladataan
+settings-diagnostics-paused = Keskeytetty
+settings-diagnostics-stopped = Pysähtynyt
+settings-diagnostics-not-started = Ei aloitettu
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } keskustelu
+       *[other] { $count } keskustelua
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = alkaen { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Viimeisin virhe: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Odottaa lähetystä
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } muutos
+       *[other] { $count } muutosta
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Pysähtyi kerran
+       *[other] Pysähtyi { $count } kertaa peräkkäin
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Viimeisin yritys: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Loki
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } rivi
+       *[other] { $count } riviä
+    }
+settings-diagnostics-no-log = Tässä järjestelmässä ei ole lokia.
+settings-diagnostics-log-empty = Loki on tyhjä.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Rivitä
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Tyhjennä loki
+settings-diagnostics-clear-title = Tyhjennetäänkö loki?
+settings-diagnostics-clear-detail = Nimbran loki tällä tietokoneella tyhjennetään, ja uudet rivit alkavat tästä hetkestä. Tätä ei voi kumota.
+settings-diagnostics-clear-confirm = Tyhjennä
+settings-diagnostics-clear-failed = Lokia ei voitu tyhjentää.
 
 # Settings › Privacy & Security › Blocked senders
 

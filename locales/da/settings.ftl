@@ -41,6 +41,76 @@ settings-diagnostics-copy = Kopiér
 settings-diagnostics-copied = Kopieret. Indsæt den i en besked til { $address } eller i en rapport på GitHub.
 settings-diagnostics-log = Vis logfil
 settings-diagnostics-refresh = Opdater
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = En rapport om, hvordan Nimbra har det, som kan hjælpe med et problem, f.eks. en konto, der ikke bliver færdig med at indlæse. Den laves på denne computer og sendes ingen steder hen, før du sender eller kopierer den.
+settings-diagnostics-private = Adresser, adgangskoder og logins er skjult, og ingen af dine mails er med.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapport lavet
+settings-diagnostics-mailbox = Viste postkasse
+settings-diagnostics-state-sample = Eksempelmail
+settings-diagnostics-state-signed-out = Logget ud
+settings-diagnostics-state-signing-in = Logger ind
+settings-diagnostics-state-loading = Indlæser
+settings-diagnostics-state-loaded = Indlæst
+settings-diagnostics-state-failed = Mislykkedes
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Venter på serveren, 1 forsøg
+       *[other] Venter på serveren, { $count } forsøg
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Ingen konti endnu
+settings-diagnostics-shown = Vist
+settings-diagnostics-all-kept = Alt gemt
+settings-diagnostics-downloading = Henter
+settings-diagnostics-paused = Sat på pause
+settings-diagnostics-stopped = Stoppet
+settings-diagnostics-not-started = Ikke startet
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } samtale
+       *[other] { $count } samtaler
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = tilbage til { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Seneste fejl: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Venter på at blive sendt
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } ændring
+       *[other] { $count } ændringer
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Stoppet én gang
+       *[other] Stoppet { $count } gange i træk
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Seneste forsøg: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Log
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } linje
+       *[other] { $count } linjer
+    }
+settings-diagnostics-no-log = Der er ingen log på dette system.
+settings-diagnostics-log-empty = Loggen er tom.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Ombryd linjer
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Ryd log
+settings-diagnostics-clear-title = Ryd loggen?
+settings-diagnostics-clear-detail = Nimbras log på denne computer tømmes, og nye linjer starter fra nu. Det kan ikke fortrydes.
+settings-diagnostics-clear-confirm = Ryd
+settings-diagnostics-clear-failed = Loggen kunne ikke ryddes.
 
 # Settings › Privacy & Security › Blocked senders
 

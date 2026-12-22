@@ -41,6 +41,71 @@ settings-diagnostics-copy = コピー
 settings-diagnostics-copied = コピーしました。{ $address }宛てのメッセージか、GitHubの報告にペーストしてください。
 settings-diagnostics-log = ログファイルを表示
 settings-diagnostics-refresh = 更新
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbraの状態をまとめたレポートです。読み込みが終わらないアカウントなどの問題の解決に役立ちます。レポートはこのコンピュータで作成され、送信またはコピーするまでどこにも送られません。
+settings-diagnostics-private = アドレス、パスワード、サインイン情報は伏せられ、メールは一切含まれません。
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = レポート作成
+settings-diagnostics-mailbox = 表示中のメールボックス
+settings-diagnostics-state-sample = サンプルメール
+settings-diagnostics-state-signed-out = サインアウト済み
+settings-diagnostics-state-signing-in = サインイン中
+settings-diagnostics-state-loading = 読み込み中
+settings-diagnostics-state-loaded = 読み込み済み
+settings-diagnostics-state-failed = 失敗
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+       *[other] サーバーを待機中（{ $count }回試行）
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = まだアカウントがありません
+settings-diagnostics-shown = 表示中
+settings-diagnostics-all-kept = すべて保存済み
+settings-diagnostics-downloading = ダウンロード中
+settings-diagnostics-paused = 一時停止中
+settings-diagnostics-stopped = 停止
+settings-diagnostics-not-started = 未開始
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+       *[other] { $count }件の会話
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = { $month }まで
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = 最後のエラー：{ $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = 送信待ち
+settings-diagnostics-changes =
+    { $n ->
+       *[other] { $count }件の変更
+    }
+settings-diagnostics-stuck =
+    { $n ->
+       *[other] { $count }回続けて停止
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = 最後の試行：{ $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = ログ
+settings-diagnostics-lines =
+    { $n ->
+       *[other] { $count }行
+    }
+settings-diagnostics-no-log = このシステムにはログがありません。
+settings-diagnostics-log-empty = ログは空です。
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = 行を折り返す
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = ログを消去
+settings-diagnostics-clear-title = ログを消去しますか？
+settings-diagnostics-clear-detail = このコンピュータにあるNimbraのログが空になり、新しい行はここから記録されます。この操作は取り消せません。
+settings-diagnostics-clear-confirm = 消去
+settings-diagnostics-clear-failed = ログを消去できませんでした。
 
 # Settings › Privacy & Security › Blocked senders
 

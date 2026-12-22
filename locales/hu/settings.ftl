@@ -41,6 +41,76 @@ settings-diagnostics-copy = Másolás
 settings-diagnostics-copied = Kimásolva. Illessze be egy üzenetbe ide: { $address }, vagy egy GitHub-jelentésbe.
 settings-diagnostics-log = Naplófájl mutatása
 settings-diagnostics-refresh = Frissítés
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Jelentés a Nimbra állapotáról, ami segít egy probléma megoldásában, például ha egy fiók nem tölt be teljesen. Ezen a számítógépen készül, és sehová sem kerül, amíg el nem küldi vagy ki nem másolja.
+settings-diagnostics-private = A címek, jelszavak és bejelentkezések rejtve vannak, és egyetlen levele sincs benne.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Jelentés ideje
+settings-diagnostics-mailbox = Megjelenített postafiók
+settings-diagnostics-state-sample = Mintalevelek
+settings-diagnostics-state-signed-out = Kijelentkezve
+settings-diagnostics-state-signing-in = Bejelentkezés
+settings-diagnostics-state-loading = Betöltés
+settings-diagnostics-state-loaded = Betöltve
+settings-diagnostics-state-failed = Sikertelen
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Várakozás a szerverre, 1 próbálkozás
+       *[other] Várakozás a szerverre, { $count } próbálkozás
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Még nincs fiók
+settings-diagnostics-shown = Megjelenítve
+settings-diagnostics-all-kept = Minden tárolva
+settings-diagnostics-downloading = Letöltés
+settings-diagnostics-paused = Szüneteltetve
+settings-diagnostics-stopped = Leállt
+settings-diagnostics-not-started = Nem indult el
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } beszélgetés
+       *[other] { $count } beszélgetés
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = eddig: { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Utolsó hiba: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Küldésre vár
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } módosítás
+       *[other] { $count } módosítás
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Egyszer leállt
+       *[other] { $count } alkalommal leállt egymás után
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Utolsó próbálkozás: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Napló
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } sor
+       *[other] { $count } sor
+    }
+settings-diagnostics-no-log = Ezen a rendszeren nincs napló.
+settings-diagnostics-log-empty = A napló üres.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Sortörés
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Napló törlése
+settings-diagnostics-clear-title = Törli a naplót?
+settings-diagnostics-clear-detail = A Nimbra naplója ezen a számítógépen kiürül, és az új sorok mostantól kezdődnek. Ez nem vonható vissza.
+settings-diagnostics-clear-confirm = Törlés
+settings-diagnostics-clear-failed = A naplót nem sikerült törölni.
 
 # Settings › Privacy & Security › Blocked senders
 

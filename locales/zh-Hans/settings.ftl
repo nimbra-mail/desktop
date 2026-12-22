@@ -41,6 +41,71 @@ settings-diagnostics-copy = 拷贝
 settings-diagnostics-copied = 已拷贝。请将其粘贴到发给 { $address } 的邮件或 GitHub 上的报告中。
 settings-diagnostics-log = 显示日志文件
 settings-diagnostics-refresh = 刷新
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = 一份关于 Nimbra 运行状况的报告，可帮助解决诸如账户无法完成载入之类的问题。报告在这台电脑上生成，在你发送或拷贝之前不会传到任何地方。
+settings-diagnostics-private = 地址、密码和登录信息均已隐藏，也不包含你的任何邮件。
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = 报告生成于
+settings-diagnostics-mailbox = 显示的邮箱
+settings-diagnostics-state-sample = 示例邮件
+settings-diagnostics-state-signed-out = 已退出登录
+settings-diagnostics-state-signing-in = 正在登录
+settings-diagnostics-state-loading = 正在载入
+settings-diagnostics-state-loaded = 已载入
+settings-diagnostics-state-failed = 失败
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+       *[other] 正在等待服务器，已尝试 { $count } 次
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = 尚无账户
+settings-diagnostics-shown = 显示中
+settings-diagnostics-all-kept = 全部已保存
+settings-diagnostics-downloading = 正在下载
+settings-diagnostics-paused = 已暂停
+settings-diagnostics-stopped = 已停止
+settings-diagnostics-not-started = 未开始
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+       *[other] { $count } 个对话
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = 最早至 { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = 上次错误：{ $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = 等待发送
+settings-diagnostics-changes =
+    { $n ->
+       *[other] { $count } 项更改
+    }
+settings-diagnostics-stuck =
+    { $n ->
+       *[other] 连续停止 { $count } 次
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = 上次尝试：{ $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = 日志
+settings-diagnostics-lines =
+    { $n ->
+       *[other] { $count } 行
+    }
+settings-diagnostics-no-log = 此系统上没有日志。
+settings-diagnostics-log-empty = 日志为空。
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = 自动换行
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = 清除日志
+settings-diagnostics-clear-title = 要清除日志吗？
+settings-diagnostics-clear-detail = 这台电脑上的 Nimbra 日志将被清空，新的记录从现在开始。此操作无法撤销。
+settings-diagnostics-clear-confirm = 清除
+settings-diagnostics-clear-failed = 无法清除日志。
 
 # Settings › Privacy & Security › Blocked senders
 

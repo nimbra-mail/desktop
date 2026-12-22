@@ -41,6 +41,86 @@ settings-diagnostics-copy = Скопировать
 settings-diagnostics-copied = Скопировано. Вставьте отчёт в письмо на { $address } или в сообщение об ошибке на GitHub.
 settings-diagnostics-log = Показать файл журнала
 settings-diagnostics-refresh = Обновить
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Отчёт о работе Nimbra, который поможет разобраться с проблемой, например с аккаунтом, который никак не догрузится. Он создаётся на этом компьютере и никуда не уходит, пока вы его не отправите или не скопируете.
+settings-diagnostics-private = Адреса, пароли и данные входа скрыты, и вашей почты в нём нет.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Отчёт создан
+settings-diagnostics-mailbox = Показанный ящик
+settings-diagnostics-state-sample = Пример почты
+settings-diagnostics-state-signed-out = Выход выполнен
+settings-diagnostics-state-signing-in = Вход
+settings-diagnostics-state-loading = Загрузка
+settings-diagnostics-state-loaded = Загружен
+settings-diagnostics-state-failed = Ошибка
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Ожидание сервера, { $count } попытка
+        [few] Ожидание сервера, { $count } попытки
+        [many] Ожидание сервера, { $count } попыток
+       *[other] Ожидание сервера, { $count } попытки
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Аккаунтов пока нет
+settings-diagnostics-shown = Показан
+settings-diagnostics-all-kept = Всё сохранено
+settings-diagnostics-downloading = Загрузка
+settings-diagnostics-paused = Приостановлено
+settings-diagnostics-stopped = Остановлено
+settings-diagnostics-not-started = Не начато
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } цепочка
+        [few] { $count } цепочки
+        [many] { $count } цепочек
+       *[other] { $count } цепочки
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = с { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Последняя ошибка: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Ожидает отправки
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } изменение
+        [few] { $count } изменения
+        [many] { $count } изменений
+       *[other] { $count } изменения
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Остановлено { $count } раз подряд
+        [few] Остановлено { $count } раза подряд
+        [many] Остановлено { $count } раз подряд
+       *[other] Остановлено { $count } раза подряд
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Последняя попытка: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Журнал
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } строка
+        [few] { $count } строки
+        [many] { $count } строк
+       *[other] { $count } строки
+    }
+settings-diagnostics-no-log = В этой системе нет журнала.
+settings-diagnostics-log-empty = Журнал пуст.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Переносить строки
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Очистить журнал
+settings-diagnostics-clear-title = Очистить журнал?
+settings-diagnostics-clear-detail = Журнал Nimbra на этом компьютере будет очищен, новые строки начнутся с этого момента. Это действие нельзя отменить.
+settings-diagnostics-clear-confirm = Очистить
+settings-diagnostics-clear-failed = Не удалось очистить журнал.
 
 # Settings › Privacy & Security › Blocked senders
 
