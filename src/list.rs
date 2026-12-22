@@ -1706,8 +1706,6 @@ impl Nimbra {
                 (0., widths[0])
             }
         };
-        let (to_x, to_w) = spot(self.unread_only);
-        let (from_x, from_w) = spot(!self.unread_only);
         // The active one has the look a toolbar action has while it is pressed.
         let pill = div()
             .absolute()
@@ -1716,23 +1714,14 @@ impl Nimbra {
             .rounded(dp(8.))
             .bg(t.selected);
         // Only right after a switch (not again each time the list is drawn anew).
-        let switching = self
-            .filter_switched
-            .is_some_and(|at| at.elapsed() < Duration::from_millis(260))
-            && !crate::system::reduces_motion();
-        let pill = if self.filter_gen == 0 || !switching {
-            pill.left(dp(to_x)).w(dp(to_w)).into_any_element()
-        } else {
-            pill.with_animation(
-                ("filter-pill", self.filter_gen),
-                Animation::new(Duration::from_millis(260)).with_easing(ease_out_quint()),
-                move |d, delta| {
-                    d.left(dp(from_x + (to_x - from_x) * delta))
-                        .w(dp(from_w + (to_w - from_w) * delta))
-                },
-            )
-            .into_any_element()
-        };
+        let pill = crate::ui::sliding_pill(
+            pill,
+            ("filter-pill", self.filter_gen),
+            0.,
+            spot(!self.unread_only),
+            spot(self.unread_only),
+            self.filter_switched.filter(|_| self.filter_gen > 0),
+        );
 
         div()
             .flex()

@@ -2712,7 +2712,6 @@ impl SettingsWindow {
         const SIZE: f32 = 12.5;
         const H: f32 = 22.;
         const GAP: f32 = 2.;
-        const SLIDE: Duration = Duration::from_millis(260);
         // Each option is as wide as its label (measured) plus padding, so the highlight
         // can move between known places.
         let widths: Vec<f32> = options
@@ -2739,7 +2738,6 @@ impl SettingsWindow {
             return self.choice_tree(t, id, named, disabled, options, None, selected, cx, pick);
         }
         let (name, detail) = choice_words(id, named);
-        let (to_x, to_w) = spot(selected.min(options.len() - 1));
         let pill = div()
             .absolute()
             .top(dp(2.))
@@ -2754,23 +2752,20 @@ impl SettingsWindow {
                 3.,
                 0.,
             )]);
-        let pill = match self.slides.get(id) {
-            Some(&(from, at, n))
-                if at.elapsed() < SLIDE && from != selected && !crate::system::reduces_motion() =>
-            {
-                let (from_x, from_w) = spot(from.min(options.len() - 1));
-                pill.with_animation(
-                    (id, n),
-                    Animation::new(SLIDE).with_easing(ease_out_quint()),
-                    move |d, delta| {
-                        d.left(dp(2. + from_x + (to_x - from_x) * delta))
-                            .w(dp(from_w + (to_w - from_w) * delta))
-                    },
-                )
-                .into_any_element()
-            }
-            _ => pill.left(dp(2. + to_x)).w(dp(to_w)).into_any_element(),
-        };
+        // Slides from the option picked before, right after a switch.
+        let last = options.len() - 1;
+        let (from, switched, n) = self
+            .slides
+            .get(id)
+            .map_or((selected, None, 0), |&(from, at, n)| (from, Some(at), n));
+        let pill = crate::ui::sliding_pill(
+            pill,
+            (id, n),
+            2.,
+            spot(from.min(last)),
+            spot(selected.min(last)),
+            switched,
+        );
         let hover = t.hover;
         let count = options.len();
         // One stop for the whole control: ← and → pick the option beside the one picked.

@@ -813,6 +813,41 @@ pub fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
     }
 }
 
+/// How long a segmented control's highlight takes to slide to the option picked.
+pub const PILL_SLIDE: std::time::Duration = std::time::Duration::from_millis(260);
+
+/// A segmented control's highlight (the list's All / Unread, Settings' choices, the
+/// shortcuts' tabs, the source view's switch): `pill`, placed absolutely in the control,
+/// `inset` from its left (the control's padding), at `to` (its left and width among the
+/// options). Within `PILL_SLIDE` of `switched` (when the option changed) it slides there
+/// from `from`, easing out; otherwise, and at once with Reduce motion, it is just there.
+/// `key` keys the slide: give each switch a new one, so it starts again from `from`.
+pub fn sliding_pill(
+    pill: Div,
+    key: impl Into<gpui::ElementId>,
+    inset: f32,
+    from: (f32, f32),
+    to: (f32, f32),
+    switched: Option<std::time::Instant>,
+) -> gpui::AnyElement {
+    let sliding = from != to
+        && switched.is_some_and(|at| at.elapsed() < PILL_SLIDE)
+        && !crate::system::reduces_motion();
+    if !sliding {
+        return pill.left(dp(inset + to.0)).w(dp(to.1)).into_any_element();
+    }
+    let ((from_x, from_w), (to_x, to_w)) = (from, to);
+    pill.with_animation(
+        key,
+        gpui::Animation::new(PILL_SLIDE).with_easing(gpui::ease_out_quint()),
+        move |d, delta| {
+            d.left(dp(inset + from_x + (to_x - from_x) * delta))
+                .w(dp(from_w + (to_w - from_w) * delta))
+        },
+    )
+    .into_any_element()
+}
+
 /// A dialog's row of buttons: `leading` alone at the left (a way out that throws away, as
 /// Discard), and `trailing` together at the right (Cancel, then what the dialog is for).
 /// Where the dialog is too narrow for one row, the trailing buttons go to a line of their

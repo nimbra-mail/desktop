@@ -21,7 +21,7 @@ const PAD: f32 = 28.;
 /// The window without its table: padding, title and hint, tab bar, and the gaps between.
 const CARD_CHROME: f32 = PAD_TOP + PAD + 39. + 6. + 22. + 20. + (TAB_H + 2. * TAB_INSET + 2.) + 20.;
 /// How long a switch of tab moves the highlight and the table's height.
-const SWITCH: Duration = Duration::from_millis(260);
+const SWITCH: Duration = crate::ui::PILL_SLIDE;
 
 /// A tab's table height: its head and rows, and the border.
 fn table_height(tab: usize) -> f32 {
@@ -109,7 +109,6 @@ impl ShortcutsSheet {
             let x: f32 = widths[..tab].iter().map(|w| w + TAB_GAP).sum();
             (x, widths[tab])
         };
-        let ((to_x, to_w), (from_x, from_w)) = (spot(self.tab), spot(self.from_tab));
         let pill = div()
             .absolute()
             .top(dp(TAB_INSET))
@@ -124,21 +123,14 @@ impl ShortcutsSheet {
                 3.,
                 0.,
             )]);
-        let pill = if self.switching() {
-            pill.with_animation(
-                ("shortcut-tab-pill", self.switches),
-                Animation::new(SWITCH).with_easing(ease_out_quint()),
-                move |d, delta| {
-                    d.left(dp(TAB_INSET + from_x + (to_x - from_x) * delta))
-                        .w(dp(from_w + (to_w - from_w) * delta))
-                },
-            )
-            .into_any_element()
-        } else {
-            pill.left(dp(TAB_INSET + to_x))
-                .w(dp(to_w))
-                .into_any_element()
-        };
+        let pill = crate::ui::sliding_pill(
+            pill,
+            ("shortcut-tab-pill", self.switches),
+            TAB_INSET,
+            spot(self.from_tab),
+            spot(self.tab),
+            self.switched,
+        );
         div()
             .id("shortcut-tabs")
             .role(gpui::Role::TabList)

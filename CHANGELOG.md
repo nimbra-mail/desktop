@@ -26,6 +26,7 @@
 - **Switches slide.** Turning a setting on or off in Settings now slides its switch across and fades its colour, instead of jumping. With Reduce motion on, it changes at once. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Snappier IMAP accounts, and lighter long newsletters.** A mail check that finds nothing new no longer saves an IMAP account's whole index again, which on a large mailbox wrote megabytes every 30 seconds and made opening a page or a conversation wait for it. And an email's HTML is now shared by every copy of its row instead of copied for each, so a list of long newsletters takes less memory. Thanks, [nils-fl](https://github.com/nils-fl).
 - **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
+- **The source view's switch slides.** Whole message and Headers in an email's source now slide between them like every other switch, at once with Reduce motion on.
 
 ### Fixed
 - **The text cursor is the same height in every field.** In most fields, such as Search shortcuts in Settings, the blinking cursor was taller than the text. It is now as tall as the text, as in the search fields.

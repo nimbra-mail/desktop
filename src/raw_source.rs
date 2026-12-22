@@ -11,6 +11,14 @@ pub(super) const CLIPBOARD_LIMIT: usize = 10 * 1024 * 1024;
 
 const COPY_FEEDBACK_MS: u64 = 1400;
 
+/// The Whole message / Headers switch: its options' height, text size and padding beside
+/// each label, and the space around and between them.
+const SEG_H: f32 = 26.;
+const SEG_TEXT: f32 = 12.5;
+const SEG_PAD: f32 = 12.;
+const SEG_INSET: f32 = 3.;
+const SEG_GAP: f32 = 2.;
+
 /// Which slice of the raw message the viewer shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SourceTab {
@@ -86,6 +94,11 @@ pub(super) struct RawSource {
     pub(super) subject: String,
     pub(super) from: String,
     pub(super) tab: SourceTab,
+    /// The tab shown before the last switch, when that was, and how many switches so far:
+    /// the switch's highlight slides from the old tab once (`ui::sliding_pill`).
+    pub(super) from_tab: SourceTab,
+    pub(super) switched: Option<std::time::Instant>,
+    pub(super) switches: usize,
     pub(super) state: SourceState,
     pub(super) notice: Option<(SharedString, bool)>,
     pub(super) scroll: gpui::ScrollHandle,
@@ -297,6 +310,9 @@ impl Nimbra {
             subject,
             from,
             tab: SourceTab::Full,
+            from_tab: SourceTab::Full,
+            switched: None,
+            switches: 0,
             state,
             notice: None,
             scroll: gpui::ScrollHandle::new(),
@@ -390,7 +406,10 @@ impl Nimbra {
         if let Some(source) = self.raw_source.as_mut()
             && source.tab != tab
         {
+            source.from_tab = source.tab;
             source.tab = tab;
+            source.switched = Some(std::time::Instant::now());
+            source.switches += 1;
             source.notice = None;
             source.scroll.set_offset(gpui::point(px(0.), px(0.)));
             cx.notify();
@@ -598,6 +617,41 @@ impl Nimbra {
         let card_w = (viewport.0 - 64.).clamp(320., 860.);
         let card_h = (viewport.1 - 64.).clamp(240., 760.);
 
+        // The switch's options, each as wide as its label and padding, so its highlight can
+        // slide between known places (`ui::sliding_pill`), as the shortcuts' tabs do.
+        let (full_label, headers_label) = (
+            t!("reading-source-tab-full"),
+            t!("reading-source-tab-headers"),
+        );
+        let seg_w = |label: &str| {
+            (text_width(label, SEG_TEXT, crate::theme::SANS, cx) + 2. * SEG_PAD + 2.).ceil()
+        };
+        let seg_widths = [seg_w(&full_label), seg_w(&headers_label)];
+        let spot = |tab: SourceTab| match tab {
+            SourceTab::Full => (0., seg_widths[0]),
+            SourceTab::Headers => (seg_widths[0] + SEG_GAP, seg_widths[1]),
+        };
+        let pill = crate::ui::sliding_pill(
+            div()
+                .absolute()
+                .top(dp(SEG_INSET))
+                .h(dp(SEG_H))
+                .rounded(dp(7.))
+                .bg(t.raised)
+                .border_1()
+                .border_color(t.border)
+                .shadow(vec![shadow(
+                    c(0x000000, if t.dark { 0.25 } else { 0.08 }),
+                    1.,
+                    3.,
+                    0.,
+                )]),
+            ("raw-source-tab-pill", source.switches),
+            SEG_INSET,
+            spot(source.from_tab),
+            spot(tab),
+            source.switched,
+        );
         let seg_button = |id: &'static str, label: SharedString, target: SourceTab| {
             let active = tab == target;
             div()
@@ -608,24 +662,13 @@ impl Nimbra {
                 .flex()
                 .items_center()
                 .justify_center()
-                .h(dp(26.))
-                .px(dp(12.))
+                .w(dp(spot(target).1))
+                .h(dp(SEG_H))
                 .rounded(dp(7.))
                 .cursor_pointer()
-                .text_size(dp(12.5))
+                .text_size(dp(SEG_TEXT))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(if active { t.text } else { t.text3 })
-                .when(active, |d| {
-                    d.bg(t.raised)
-                        .border_1()
-                        .border_color(t.border)
-                        .shadow(vec![shadow(
-                            c(0x000000, if t.dark { 0.25 } else { 0.08 }),
-                            1.,
-                            3.,
-                            0.,
-                        )])
-                })
                 .when(!active, |d| d.hover(move |s| s.text_color(t.text2)))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_raw_source_tab(target, cx)))
                 .child(label)
@@ -826,22 +869,24 @@ impl Nimbra {
                                     .id("raw-source-tabs")
                                     .role(gpui::Role::TabList)
                                     .aria_label(t!("reading-source-title"))
+                                    .relative()
                                     .flex()
                                     .flex_none()
-                                    .gap(dp(2.))
-                                    .p(dp(3.))
+                                    .gap(dp(SEG_GAP))
+                                    .p(dp(SEG_INSET))
                                     .rounded(dp(10.))
                                     .bg(t.hover)
                                     .border_1()
                                     .border_color(t.border)
+                                    .child(pill)
                                     .child(seg_button(
                                         "raw-source-tab-full",
-                                        t!("reading-source-tab-full"),
+                                        full_label,
                                         SourceTab::Full,
                                     ))
                                     .child(seg_button(
                                         "raw-source-tab-headers",
-                                        t!("reading-source-tab-headers"),
+                                        headers_label,
                                         SourceTab::Headers,
                                     )),
                             )
