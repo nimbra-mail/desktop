@@ -91,6 +91,11 @@ gpui_platform_linux (dependencies): ashpd 0.14, on zbus 6, so the portals and th
 D-Bus share one zbus. Its flags are bitflags now (InhibitFlags::SUSPEND, no BitFlags), and
 zbus 6's proxy builder setters return the builder, their errors kept for build() (power.rs).
 
+gpui_platform_linux (platform.rs): compositor_gpu() gives the device of the GPU the display
+server draws with (the Wayland dmabuf feedback's main device, or X11's DRI3 one), which GPUI
+already reads to pick the GPU its windows draw on, so the app can draw its WebKit views on
+the same one (src/webview/wpe/gpu.rs).
+
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
 
@@ -544,8 +549,30 @@ index 58286d27e63ce8c3de2c679a4a2631d0fc942797..03c2335954ff81943af4bed7fdb9a9f1
  features = [
      "async-io",
      "inhibit",
+diff --git a/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs b/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
+index a5390e77f87710f448cabda4d802253a66ea74ee..b3d9246adfc232024b62fbb8d9fd8551ff917b7c 100644
+--- a/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
++++ b/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
+@@ -1,4 +1,4 @@
+ #![cfg(any(target_os = "linux", target_os = "freebsd"))]
+ mod linux;
+ 
+-pub use linux::{current_platform, linux_platform};
++pub use linux::{compositor_gpu, current_platform, linux_platform};
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux.rs b/third_party/gpui/gpui_platform_linux/src/linux.rs
+index 7d434d8b67db1a0e5b3712fd99ccf57d008b7dda..a9a409e6743e9839780a4b4eb84be62dc19d5133 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux.rs
+@@ -21,6 +21,7 @@ pub(crate) use display_connection::{Backend, DisplayConnection, select_backend};
+ pub(crate) use headless::*;
+ pub(crate) use keyboard::*;
+ pub(crate) use platform::*;
++pub use platform::compositor_gpu;
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ pub(crate) use text_system::*;
+ #[cfg(feature = "wayland")]
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
-index f5d8bcccb0aec7895d5322220b81195c3c71081e..a29a4d6cac8d9585ae7762c85e581946e8cc124c 100644
+index f5d8bcccb0aec7895d5322220b81195c3c71081e..0edd2dbfdbc099448bf5595989494f4ec9cb20ba 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
 @@ -14,12 +14,9 @@ use std::{io::Read as _, os::fd::AsRawFd};
@@ -564,7 +591,27 @@ index f5d8bcccb0aec7895d5322220b81195c3c71081e..a29a4d6cac8d9585ae7762c85e581946
  };
  use calloop::{EventLoop, LoopHandle, LoopSignal, channel::Sender};
  use futures::channel::oneshot;
-@@ -1720,7 +1717,7 @@ async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Res
+@@ -1673,10 +1670,19 @@ pub(super) fn capslock_from_xkb(keymap_state: &State) -> gpui::Capslock {
+ /// Resolve a Linux `dev_t` to PCI vendor/device IDs via sysfs, returning a
+ /// [`CompositorGpuHint`] that the GPU adapter selection code can use to
+ /// prioritize the compositor's rendering device.
++/// The device (`dev_t`) of the GPU the display server draws with, once the platform has
++/// asked it: what windows are drawn on unless `GPUI_DEVICE_ID` picks another.
++pub fn compositor_gpu() -> Option<u64> {
++    COMPOSITOR_GPU.get().copied()
++}
++
++static COMPOSITOR_GPU: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
++
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ pub(super) fn compositor_gpu_hint_from_dev_t(
+     dev: u64,
+ ) -> Option<gpui_renderer_wgpu::CompositorGpuHint> {
++    let _ = COMPOSITOR_GPU.set(dev);
+     fn dev_major(dev: u64) -> u32 {
+         ((dev >> 8) & 0xfff) as u32 | (((dev >> 32) & !0xfff) as u32)
+     }
+@@ -1720,7 +1726,7 @@ async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Res
      let request = proxy
          .inhibit(
              None,

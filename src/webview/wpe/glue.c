@@ -15,7 +15,14 @@
 
 #include <wpe/webkit.h>
 #include <wpe/wpe-platform.h>
+#include <poll.h>
+#include <stdio.h>
 #include <string.h>
+
+// DRM's 32-bit BGRA (drm_fourcc.h's DRM_FORMAT_ARGB8888), rows one after the other
+// (DRM_FORMAT_MOD_LINEAR): the frames' format when WebKit draws on a GPU it was told.
+#define NIMBRA_FORMAT_ARGB8888 0x34325241u
+#define NIMBRA_MODIFIER_LINEAR 0ull
 
 // What the app is told, on WebKit's thread. `ctx` is the view's own, from `nimbra_wpe_view_new`.
 typedef struct {
@@ -72,6 +79,8 @@ struct _NimbraDisplay {
     WPEDisplay parent;
     WPEKeymap *keymap;
     WPEClipboard *clipboard;
+    // The GPU WebKit draws on, when the app chose one (`gpu.rs`); NULL leaves it to WebKit.
+    WPEDRMDevice *drm;
 };
 G_DEFINE_FINAL_TYPE(NimbraDisplay, nimbra_display, WPE_TYPE_DISPLAY)
 
@@ -135,8 +144,30 @@ static void nimbra_clipboard_init(NimbraClipboard *clipboard) {}
 static gboolean view_render_buffer(WPEView *view, WPEBuffer *buffer, const WPERectangle *damage,
                                    guint n_damage, GError **error) {
     NimbraView *self = NIMBRA_VIEW(view);
+    // Said once, for the log (Settings › Diagnostics): which way frames come.
+    static gsize told = 0;
+    if (g_once_init_enter(&told))
+        g_once_init_leave(&told, (fprintf(stderr, "nimbra: emails' frames come in %s\n",
+                                          WPE_IS_BUFFER_DMA_BUF(buffer) ? "GPU buffers" : "shared memory"),
+                                  1));
+    // A GPU buffer is read once the GPU has drawn it (the buffer keeps the fence).
+    int fence = wpe_buffer_get_rendering_fence(buffer);
+    if (fence >= 0) {
+        struct pollfd done = {.fd = fence, .events = POLLIN};
+        poll(&done, 1, 1000);
+    }
     // Transfer none: the buffer keeps the bytes.
-    GBytes *pixels = wpe_buffer_import_to_pixels(buffer, NULL);
+    GError *failure = NULL;
+    GBytes *pixels = wpe_buffer_import_to_pixels(buffer, &failure);
+    if (failure) {
+        // Said once: a view that stays empty says why in the log.
+        static gsize said = 0;
+        if (g_once_init_enter(&said))
+            g_once_init_leave(&said, (fprintf(stderr, "nimbra: an email's frame couldn't be read: %s\n",
+                                              failure->message),
+                                      1));
+        g_error_free(failure);
+    }
     int width = wpe_buffer_get_width(buffer), height = wpe_buffer_get_height(buffer);
     if (pixels && self->ctx && host.frame && width > 0 && height > 0) {
         gsize size = 0;
@@ -210,10 +241,26 @@ static WPEInputMethodContext *display_create_input_method_context(WPEDisplay *di
     return nimbra_input_method_context_new ? nimbra_input_method_context_new(display, view) : NULL;
 }
 
+static WPEDRMDevice *display_get_drm_device(WPEDisplay *display) { return NIMBRA_DISPLAY(display)->drm; }
+
+// With a GPU (the app's, or WPE_DRM_DEVICE's), WebKit hands frames over as GPU buffers in a
+// format the display gives: one the processor can read as it reads shared memory, which
+// `view_render_buffer` copies the same way. Without one, WebKit uses shared memory.
+static WPEBufferFormats *display_get_preferred_buffer_formats(WPEDisplay *display) {
+    WPEDRMDevice *device = wpe_display_get_drm_device(display);
+    if (!device)
+        return NULL;
+    WPEBufferFormatsBuilder *builder = wpe_buffer_formats_builder_new(device);
+    wpe_buffer_formats_builder_append_group(builder, NULL, WPE_BUFFER_FORMAT_USAGE_MAPPING);
+    wpe_buffer_formats_builder_append_format(builder, NIMBRA_FORMAT_ARGB8888, NIMBRA_MODIFIER_LINEAR);
+    return wpe_buffer_formats_builder_end(builder);
+}
+
 static void display_dispose(GObject *object) {
     NimbraDisplay *self = NIMBRA_DISPLAY(object);
     g_clear_object(&self->keymap);
     g_clear_object(&self->clipboard);
+    g_clear_pointer(&self->drm, wpe_drm_device_unref);
     G_OBJECT_CLASS(nimbra_display_parent_class)->dispose(object);
 }
 
@@ -225,6 +272,8 @@ static void nimbra_display_class_init(NimbraDisplayClass *klass) {
     display->get_keymap = display_get_keymap;
     display->get_clipboard = display_get_clipboard;
     display->create_input_method_context = display_create_input_method_context;
+    display->get_drm_device = display_get_drm_device;
+    display->get_preferred_buffer_formats = display_get_preferred_buffer_formats;
 }
 static void nimbra_display_init(NimbraDisplay *display) {}
 
@@ -241,15 +290,18 @@ static void download_started(WebKitNetworkSession *s, WebKitDownload *download, 
     webkit_download_cancel(download);
 }
 
-// Starts WebKit's side: once, on WebKit's thread, before any view. Returns 0 when it could
-// not.
-int nimbra_wpe_init(const NimbraWpeHost *callbacks) {
+// Starts WebKit's side: once, on WebKit's thread, before any view. `render_node` (and
+// `primary_node`, NULL when unknown) name the GPU WebKit is to draw on; NULL leaves the
+// choice to WebKit. Returns 0 when it could not.
+int nimbra_wpe_init(const NimbraWpeHost *callbacks, const char *primary_node, const char *render_node) {
     if (display)
         return 1;
     if (!callbacks)
         return 0;
     host = *callbacks;
     display = g_object_new(NIMBRA_TYPE_DISPLAY, NULL);
+    if (render_node)
+        NIMBRA_DISPLAY(display)->drm = wpe_drm_device_new(primary_node, render_node);
     if (!wpe_display_connect(display, NULL)) {
         g_clear_object(&display);
         return 0;

@@ -154,6 +154,9 @@ flate2 = "1"
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
 gio = "0.22"
 glib = "0.22"
+# The GPU the display server draws with (`compositor_gpu`, Nimbra's patch), for WebKit's
+# (`src/webview/wpe/gpu.rs`).
+gpui_platform_linux = "0.3.0"
 libc = "0.2"
 x11rb = "0.13"
 zbus = "6"

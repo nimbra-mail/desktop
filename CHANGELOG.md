@@ -37,6 +37,7 @@
 - **Mail sent from Outlook and Microsoft 365 shows once in Sent, and sends faster.** Microsoft puts a copy of what you send in Sent itself, so the one Nimbra added made two of each. Nimbra no longer adds its own, and no longer waits a few seconds for Microsoft's copy before the message counts as sent.
 - **Some signed emails show their text and files again.** A signed email whose parts were marked in a certain way, as some certified mail (PEC) providers may do, showed no text or attachments and said its signature was invalid. It now opens whole, with its signature checked.
 - **Clicking an attached email always opens it, or says why not.** In a conversation where several messages have attachments in the same place, such as a PEC (posta elettronica certificata) message with its receipts, clicking postacert.eml could do nothing while another message's attachment was still downloading. And when an attached email couldn't be opened from a message in its own window, the reason showed only in the main window, which might be hidden behind it. It now opens, and if it can't, the message window says why.
+- **No more graphics resets on Linux PCs with two GPUs.** On a computer with a graphics card beside the processor's own graphics, emails and the message you're writing could be drawn on the processor's graphics while the rest of Nimbra used the card, and there they could make that GPU hang and reset again and again. They're now drawn on the same GPU as Nimbra's windows. Computers with one GPU work as before.
 
 ## [0.1.80] - 2026-12-21
 

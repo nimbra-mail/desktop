@@ -69,7 +69,7 @@ macro_rules! functions {
 }
 
 functions! {
-    nimbra_wpe_init: fn(*const Host) -> c_int;
+    nimbra_wpe_init: fn(*const Host, *const c_char, *const c_char) -> c_int;
     nimbra_wpe_set_dark: fn(c_int);
     nimbra_wpe_set_clipboard_text: fn(*const c_char);
     nimbra_wpe_set_clipboard_rich: fn(*const c_char, *const c_char, *const c_char, *const u8, usize);

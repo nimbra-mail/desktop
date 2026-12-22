@@ -303,6 +303,16 @@ empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), 
 set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
 first when there is one. Physical hardware never reports that vendor, so nothing changes there.
 
+WPE WebKit draws the emails and the editor on a GPU of its own choosing unless the app names
+one, and its choice (Mesa's default render node) can be the processor's graphics on a PC that
+also has a graphics card. With more than one GPU, the app names the windows' one
+(`webview::wpe::gpu`): `GPUI_DEVICE_ID`'s when set, else the display server's (GPUI's
+`compositor_gpu`, Nimbra's patch). WebKit then hands frames over as linear ARGB8888 GPU
+buffers (`glue.c` offers that one format) instead of shared memory, read the same way. With
+one GPU nothing is named and frames come in shared memory, as before. The log says which
+(`emails' frames come in …`). WebKit's own `WPE_DRM_DEVICE=/dev/dri/renderD128` forces the
+GPU-buffer path on any machine, to try it.
+
 ### Wayland
 
 In a Wayland session the app's windows are Wayland ones (`hyprctl clients` says

@@ -10,6 +10,7 @@
 
 mod editor;
 mod frames;
+mod gpu;
 pub mod keys;
 mod loader;
 mod sandbox;
@@ -76,6 +77,17 @@ fn context() -> Option<&'static glib::MainContext> {
     CONTEXT
         .get_or_init(|| {
             let fns = fns()?;
+            // The GPU WebKit draws on, where there is a choice (`gpu`): asked here, after
+            // the platform has asked the display server for its own.
+            let device = gpu::for_webkit().map(|device| {
+                let path = |path: &std::path::Path| {
+                    std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).ok()
+                };
+                (
+                    device.primary.as_deref().and_then(path),
+                    path(&device.render),
+                )
+            });
             let context = glib::MainContext::new();
             let (started, start) = std::sync::mpsc::channel();
             let own = context.clone();
@@ -85,9 +97,15 @@ fn context() -> Option<&'static glib::MainContext> {
                     // Its own context, the thread's default before WebKit's first call: WebKit
                     // runs its loop on the context it finds there.
                     let _ = own.with_thread_default(|| {
-                        // SAFETY: `HOST` lives for the program; WebKit's thread, as the glue
-                        // asks.
-                        let ok = unsafe { (fns.nimbra_wpe_init)(&HOST) } != 0;
+                        let (primary, render) = device.unwrap_or_default();
+                        let pointer = |path: &Option<std::ffi::CString>| {
+                            path.as_ref().map_or(std::ptr::null(), |path| path.as_ptr())
+                        };
+                        // SAFETY: `HOST` lives for the program, the paths for the call (the
+                        // glue copies them); WebKit's thread, as the glue asks.
+                        let ok = unsafe {
+                            (fns.nimbra_wpe_init)(&HOST, pointer(&primary), pointer(&render))
+                        } != 0;
                         let _ = started.send(ok);
                         if ok {
                             glib::MainLoop::new(Some(&own), false).run();
