@@ -61,8 +61,12 @@ const ICON: &[u8] = include_bytes!("../assets/app-icon.png");
 
 /// Sets Windows up for Nimbra's toasts, once: its name in the registry, the link that brings
 /// a click back, and the window that takes one from a second Nimbra. A link Nimbra was
-/// started with is acted on too.
+/// started with is acted on too. Not in tests: this user's clicks would go to the test program,
+/// not to the Nimbra they have installed, until that one starts again.
 pub fn show_while_active() {
+    if cfg!(test) {
+        return;
+    }
     static SET: std::sync::Once = std::sync::Once::new();
     SET.call_once(|| {
         // SAFETY: sets this process's own id, before any window shows.
@@ -621,6 +625,15 @@ mod tests {
     #[test]
     fn tests_never_reach_the_real_notifications() {
         assert!(notifier().is_none());
+    }
+
+    #[test]
+    fn tests_leave_the_notifications_of_the_installed_nimbra_alone() {
+        use windows::Win32::UI::Shell::GetCurrentProcessExplicitAppUserModelID;
+        show_while_active();
+        // The first thing set up, and seen by this process only.
+        // SAFETY: a plain query; the id, if there is one, is left to the process's end.
+        assert!(unsafe { GetCurrentProcessExplicitAppUserModelID() }.is_err());
     }
 
     #[test]
