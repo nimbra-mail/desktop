@@ -2965,7 +2965,12 @@ impl Nimbra {
                                 }),
                             ),
                     )
-                    .child(meta(m.participants.clone(), t.text3).flex_1())
+                    .child(
+                        meta(m.participants.clone(), t.text3)
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate(),
+                    )
                     .child(mono(m.time.clone(), t.text3))
                     .into_any_element(),
             );
