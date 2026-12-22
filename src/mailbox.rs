@@ -1233,8 +1233,11 @@ impl Nimbra {
         if view == View::Inbox {
             self.inbox_saved_empty = mails.as_ref().is_some_and(Vec::is_empty);
         }
-        for job in unsent {
+        for job in unsent.jobs {
             self.pick_up_send(job, cx);
+        }
+        if unsent.incomplete {
+            self.tell_failure(t!("sending-recovery-incomplete"));
         }
         if !self.outbox.changes.is_empty() || self.waiting_mail().next().is_some() {
             self.went_offline(cx);
@@ -5126,7 +5129,7 @@ pub(super) struct StoreOpened {
     mails: Option<Vec<Mail>>,
     next: Option<String>,
     db: Option<Arc<nimbra_core::mailstore::MailStore>>,
-    unsent: Vec<Arc<Job>>,
+    unsent: nimbra_core::sending::Recovery,
     later: Vec<Scheduled>,
     snoozed: Vec<Snooze>,
     /// The open email as it was last drawn (`mail_views::FirstLook`).
@@ -5254,7 +5257,7 @@ impl StoreRead {
         if let Some(client) = &client {
             client.keep_rows_in(&store);
         }
-        let unsent = client.map_or_else(Vec::new, |client| {
+        let unsent = client.map_or_else(Default::default, |client| {
             if let Some(mut older) = store.load::<Outbox>("outbox")
                 && !older.mail.is_empty()
             {
@@ -5269,7 +5272,7 @@ impl StoreRead {
                     eprintln!("nimbra: could not move the offline queue over");
                 }
             }
-            Job::left_behind(&account, &client, &store)
+            Job::recover(&account, &client, &store)
         });
         let first_look = store
             .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
@@ -5550,6 +5553,31 @@ fn page_still_next(next: Option<&String>, asked: &str) -> bool {
 /// A check of a mailbox already shown, even an empty one, waits its turn.
 fn first_page_waited_on(view: View, jmap: bool, first_load: bool) -> bool {
     view.base() == View::Search || (jmap && first_load)
+}
+
+#[cfg(test)]
+#[test]
+fn opening_the_store_reports_incomplete_send_recovery() {
+    let store = Arc::new(crate::store::Store::temp());
+    store.save("sending-unreadable", &42_u32).unwrap();
+    let read = StoreRead {
+        account: String::new(),
+        view: View::Inbox,
+        view_record: "inbox".into(),
+        kept_label: None,
+        messages: false,
+        window: Default::default(),
+        client: Some(nimbra_core::testing::Fake::new("me@example.com")),
+        open: Some(OpenStore {
+            store: store.clone(),
+            db: None,
+        }),
+        others: Vec::new(),
+    };
+    let opened = read.read_own(None).unwrap();
+    assert!(opened.unsent.incomplete);
+    assert!(opened.unsent.jobs.is_empty());
+    assert_eq!(store.load::<u32>("sending-unreadable"), Some(42));
 }
 
 #[cfg(test)]
