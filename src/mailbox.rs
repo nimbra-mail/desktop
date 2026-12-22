@@ -1438,6 +1438,7 @@ impl Nimbra {
             .zip(&self.done)
             .filter(|(_, done)| !**done)
             .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
+            .take(listing::KEEP_THREADS)
             .map(|(mail, _)| super::outgoing::kept_row(&mail.row))
             .collect();
         let rows = listing::kept(keepable.iter().map(|row| &**row));

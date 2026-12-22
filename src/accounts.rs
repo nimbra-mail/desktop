@@ -1575,7 +1575,10 @@ impl Nimbra {
             &self.mails,
             fresh,
             &self.history,
-            |m| self.thread_key(m),
+            |m| {
+                let elsewhere = m.account.as_deref().filter(|account| *account != shown);
+                (message_window::key(m), elsewhere)
+            },
             |m| m.timestamp_ms,
         );
         // The open conversation as the reader shows it, should it be listed anew below.

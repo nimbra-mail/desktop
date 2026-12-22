@@ -208,7 +208,6 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     if let Some(account) = account {
         mail.account = Some(account.to_string());
     }
-    mail.refresh_time();
     mail
 }
 
