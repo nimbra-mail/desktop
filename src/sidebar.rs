@@ -208,12 +208,14 @@ impl Nimbra {
             .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
     }
 
-    /// A sidebar section title that folds its section away and back (remembered).
+    /// A sidebar section title that folds its section away and back (remembered): with a
+    /// click, or Return with the keys on it (`cursor`, ringed as a row is).
     fn section_toggle(
         &self,
         t: &Theme,
         key: &'static str,
         label: SharedString,
+        cursor: &Option<SidebarRow>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let open = self.section_open(key);
@@ -230,17 +232,37 @@ impl Nimbra {
             .group("section")
             .flex()
             .items_center()
-            .gap(dp(4.))
-            .pl(dp(10.))
-            .pt(dp(18.))
-            .pb(dp(8.))
+            // With the title's own room below: 10 in, 18 over and 8 under it in all.
+            .pl(dp(10. - TITLE_PAD.0))
+            .pt(dp(18. - TITLE_PAD.1))
+            .pb(dp(8. - TITLE_PAD.1))
             .cursor_pointer()
-            .child(overline(label, t.text3).group_hover("section", move |s| s.text_color(bright)))
-            .child(fold_chevron(
-                icon("down", 11., t.text3).group_hover("section", move |s| s.text_color(bright)),
-                open,
-                self.fold_moving(key).map(|n| ("section-arrow", n)),
-            ))
+            .child(
+                self.cursor_on(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(4.))
+                        .px(dp(TITLE_PAD.0))
+                        .py(dp(TITLE_PAD.1))
+                        .rounded(dp(TITLE_RADIUS))
+                        .child(
+                            overline(label, t.text3)
+                                .group_hover("section", move |s| s.text_color(bright)),
+                        )
+                        .child(fold_chevron(
+                            icon("down", 11., t.text3)
+                                .group_hover("section", move |s| s.text_color(bright)),
+                            open,
+                            self.fold_moving(key).map(|n| ("section-arrow", n)),
+                        )),
+                    t,
+                    cursor,
+                    SidebarRow::Section(key),
+                    true,
+                    TITLE_RADIUS,
+                ),
+            )
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key, cx)));
         fold_actions(row, open, cx, move |this, cx| this.toggle_fold(key, cx))
     }
@@ -409,6 +431,7 @@ impl Nimbra {
                 self.labels.iter().map(|l| l.shared.clone()).collect()
             },
             spaces: self.spaces_shown(),
+            keeps_tags: !every && self.keeps_tags(&self.account_id),
         }
     }
 
@@ -655,6 +678,12 @@ impl Nimbra {
             return;
         };
         let row = row.clone();
+        // A section's title folds it, the keys staying on it.
+        if let SidebarRow::Section(key) = row {
+            self.toggle_fold(key, cx);
+            self.reveal_cursor.set(true);
+            return;
+        }
         self.leave_sidebar(cx);
         self.go_to_row(row, cx);
     }
@@ -670,6 +699,7 @@ impl Nimbra {
             SidebarRow::Account(id) => self.switch_account(id, cx),
             SidebarRow::Spaces => self.open_band_item(cx),
             SidebarRow::Settings => self.open_shown_account_settings(cx),
+            SidebarRow::Section(key) => self.toggle_fold(key, cx),
         }
     }
 
@@ -1546,12 +1576,11 @@ impl Nimbra {
             .map(|(_, total)| *total)
             .filter(|n| *n > 0)
             .map(|n| n.to_string());
-        let split_toggle = self.section_toggle(t, "split", t!("sidebar-section-split"), cx);
-        // An IMAP account: its inbox heads MAILBOX, and its labels are folders. Under All
-        // inboxes, only when every account is.
-        let folders = !demo && bar.folders;
-        // Not under All inboxes: that is every account's inbox already.
-        let split_titled = !folders && !self.every_mode();
+        let split_toggle =
+            self.section_toggle(t, "split", t!("sidebar-section-split"), &cursor, cx);
+        // Titled only where it is not every account's inbox already (All inboxes), and not
+        // for an IMAP account, whose inbox heads MAILBOX (`keyboard::Sidebar::titled`).
+        let split_titled = bar.titled("split");
         // How deep a section's rows are in the sidebar's tree, for a screen reader: a level
         // in from its title, or at the top where it has none (Split Inbox's, at times).
         let level = |section: &str| {
@@ -1573,8 +1602,9 @@ impl Nimbra {
         // too, as the Dock counts them, so mail filed away in another account shows (the
         // Spaces' dots count the same, `space_unread`).
         let row_unread = |id: &str| self.account_row_unread(id);
-        let accounts_toggle =
-            many.then(|| self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), cx));
+        let accounts_toggle = many.then(|| {
+            self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), &cursor, cx)
+        });
         let account_rows: Vec<AnyElement> = if many {
             self.settings
                 .space_accounts()
@@ -1752,7 +1782,8 @@ impl Nimbra {
         } else {
             Vec::new()
         };
-        let mailbox_toggle = self.section_toggle(t, "mailbox", t!("sidebar-section-mailbox"), cx);
+        let mailbox_toggle =
+            self.section_toggle(t, "mailbox", t!("sidebar-section-mailbox"), &cursor, cx);
         let say_folder = self.shows_folders();
         let labels_toggle = self.section_toggle(
             t,
@@ -1762,6 +1793,7 @@ impl Nimbra {
             } else {
                 t!("sidebar-section-labels")
             },
+            &cursor,
             cx,
         );
         // Labels kept inside the inbox ("INBOX/Work"): under the Inbox row of this section,
@@ -1784,15 +1816,16 @@ impl Nimbra {
         let (label_lines, tag_lines): (Vec<LabelLine>, Vec<LabelLine>) = label_lines
             .into_iter()
             .partition(|(row, ..)| !row.label.tag);
-        // An IMAP account that keeps tags has the section with none yet, to make the first.
-        let imap_tags = !demo
-            && !proton
-            && (bar.has_tags() || (!bar.every && self.keeps_tags(&self.account_id)));
-        let tags_toggle = if proton {
-            Some(self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx))
-        } else {
-            imap_tags.then(|| self.section_toggle(t, "tags", t!("sidebar-section-tags"), cx))
-        };
+        // An IMAP account that keeps tags has the section with none yet, to make the first
+        // (`keyboard::Sidebar::titled`).
+        let tags_toggle = bar.titled("tags").then(|| {
+            let title = if proton {
+                t!("sidebar-section-labels")
+            } else {
+                t!("sidebar-section-tags")
+            };
+            self.section_toggle(t, "tags", title, &cursor, cx)
+        });
         // The shared mailboxes the account can open, in a Shared section of their own after
         // its labels: each under a row of its own that folds its folders away.
         let shared = if demo {
@@ -1800,8 +1833,9 @@ impl Nimbra {
         } else {
             bar.shared_groups()
         };
-        let shared_toggle = (!shared.is_empty())
-            .then(|| self.section_toggle(t, "shared", t!("sidebar-section-shared"), cx));
+        let shared_toggle = bar
+            .titled("shared")
+            .then(|| self.section_toggle(t, "shared", t!("sidebar-section-shared"), &cursor, cx));
         // An open label inside the inbox keeps the Inbox row with it in a folded section.
         let inbox_kept = inbox_lines.iter().any(|(row, ..)| row.kept);
         let inbox_head = (!demo && holds.is_none() && bar.inbox_has_labels()).then(|| {
@@ -2921,6 +2955,12 @@ pub(super) const SIDEBAR_TOP: f32 = 40.;
 
 /// The room past the first (or last) thing scrolled within which the sidebar's fades go.
 pub(super) const SIDEBAR_CLEAR: f32 = 12.;
+
+/// The room around a section's title inside its keyboard ring (across, up and down).
+const TITLE_PAD: (f32, f32) = (6., 3.);
+
+/// The ring's corners around a section's title.
+const TITLE_RADIUS: f32 = 6.;
 
 /// The room under the sidebar's last row with the sidebar scrolled to its end.
 pub(super) const SIDEBAR_END: f32 = 10.;

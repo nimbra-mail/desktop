@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### New
+- **Fold the sidebar's sections from the keyboard.** The arrow keys now also stop on a section's title, such as Mailbox or Labels, and Return folds its rows away or brings them back.
 - **Accessible to everyone.** Nimbra now works with VoiceOver, Narrator, NVDA and Orca: every screen says what it is and what state it's in, from the sidebar and the email list to the reader, Settings, menus, search and the composer, and changes such as "Saving…" or an error are announced. On a Mac and on Linux the screen reader reaches the message you're writing and an email's original view too. Thanks, [theeseuus](https://github.com/theeseuus), for the idea.
 - **Everything from the keyboard.** Tab moves into the open email and through its links, attachments and buttons, Shift+F10 or the Menu key (⌃↩ on a Mac) opens the menu of the row you're on, ⌥ arrows move and nest mailboxes and labels in the sidebar, ⇧U shows unread only, and ⇧⌘⌫ discards a draft. In the composer, Tab also reaches the formatting bar, the attachments and the buttons at the bottom.
 - **Nimbra follows your system's accessibility settings.** Increase Contrast (or Settings › Appearance › Contrast › Increased) makes text and edges stronger, Windows contrast themes use their own colours, Reduce transparency makes the sidebar solid on a Mac, and reduced motion is followed on Windows and Linux too. Interface size goes up to 200%, and Follow the system's text size, off until you turn it on, takes Windows' and GNOME's text size.
@@ -27,6 +28,7 @@
 - **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
 
 ### Fixed
+- **The sidebar stays put as the keys move through it.** With the sidebar only a little taller than the window, moving through it with the arrow keys jumped it up and down at nearly every step. It now scrolls only to bring the row you move to out from under its edges.
 - **A file dropped on a message after typing is attached.** Dragging a file from another app onto the message you were writing did nothing the first time after you had typed or used a shortcut, so on Linux it looked as if dropping files never worked. It is now attached at once, and the message shows where it will land while you drag.
 - **The way back sits at the top of About.** In a narrow Settings window, the Settings link on the About page now sits at the top-left, where every other page has it, instead of floating in the middle above the logo. The page stays centred.
 - **Nimbra's notices no longer pull it in front of other apps on Windows.** While you were using another app, a notice such as "Message sent" or a slow server's could bring Nimbra's window up over it. Notices now wait until you come back to Nimbra.

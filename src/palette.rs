@@ -497,7 +497,10 @@ impl Nimbra {
                     };
                     (icon, title, hint)
                 }
-                SidebarRow::Search | SidebarRow::Spaces | SidebarRow::Settings => continue,
+                SidebarRow::Search
+                | SidebarRow::Spaces
+                | SidebarRow::Settings
+                | SidebarRow::Section(_) => continue,
             };
             let mut go_row = row(
                 icon,
