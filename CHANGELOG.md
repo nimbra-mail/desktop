@@ -17,6 +17,7 @@
 - **Your mail stays when its database can't open for a moment.** If another program held Nimbra's mail database for a moment, the disk was full or access was refused, Nimbra could delete it and download all your mail again. It now does that only for a database that is really damaged. And if the key to an account's mail went missing from the system keychain, its mail, messages waiting to send among it, is now set aside instead of deleted.
 - **JMAP accounts can be added on Windows.** Looking up a mail server's records failed on Windows, so servers found that way, such as Twake's, could not be added. Nimbra now asks Windows' own resolver.
 - **PGP-signed mail no longer shows an invalid signature.** Mail signed with OpenPGP (PGP/MIME) was checked as S/MIME and got a red "Signature invalid" seal; it now reads as signed mail should, and its signature.asc no longer shows as an attachment. Mail encrypted with OpenPGP that this computer can't open now says so, and how to read it, instead of showing an empty message with encrypted.asc attached.
+- **Nimbra tells you when it can't check every message waiting to send.** If a message waiting to go couldn't be read when Nimbra opened, it was skipped without a word. Nimbra now says so and asks you to check Sent and Drafts before sending again; it never sends or deletes anything on its own. Thanks, [MDrueke](https://github.com/MDrueke).
 
 ## [0.1.82] - 2026-12-22
 
