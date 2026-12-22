@@ -372,7 +372,7 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 if added.is_err() {
-                    this.tell(t!("scheduling-not-saved"));
+                    this.tell_failure(t!("scheduling-not-saved"));
                 }
                 this.reread_scheduled(cx);
                 this.watch_schedule(cx);
@@ -419,7 +419,7 @@ impl Nimbra {
                         .await;
                     this.update(cx, |this, cx| {
                         if removed.is_err() {
-                            this.tell(t!("scheduling-not-cancelled"));
+                            this.tell_failure(t!("scheduling-not-cancelled"));
                         }
                         this.reread_scheduled(cx);
                     })
@@ -536,13 +536,15 @@ impl Nimbra {
                     Some(SendReport::Sent(_)) => {
                         this.notice = Some(t!("scheduling-sent-now", subject = &subject))
                     }
-                    Some(SendReport::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
+                    Some(SendReport::Gone) => {
+                        this.tell_failure(t!("scheduling-gone", subject = &subject))
+                    }
                     // Never sent again by itself: it is in Drafts, off the schedule.
                     Some(SendReport::Unknown) => {
-                        this.tell(super::outgoing::maybe_sent_notice(&subject))
+                        this.tell_failure(super::outgoing::maybe_sent_notice(&subject))
                     }
                     Some(SendReport::NotSaved) | None => {
-                        this.tell(t!("scheduling-not-sent", subject = &subject))
+                        this.tell_failure(t!("scheduling-not-sent", subject = &subject))
                     }
                 }
                 this.reread_scheduled(cx);

@@ -61,6 +61,10 @@ typedef struct {
     // The spelling suggestions of a right-click, one a line, just before `menu`; picked
     // with `nimbra_wpe_view_menu_guess`.
     void (*guesses)(void *ctx, const char *words);
+
+    // Any view's: the page's accessible in its web process, for screen readers, as
+    // "<bus name>:<object path>" on the accessibility bus (a new one each web process).
+    void (*accessible)(void *ctx, const char *plug);
 } NimbraWpeHost;
 
 enum {
@@ -97,10 +101,27 @@ struct _NimbraView {
     WPEView parent;
     // The app's, until the view is freed (then NULL: a late frame goes nowhere).
     void *ctx;
+    // What WebKit hands the page's accessible to (`get_accessible`), made at its first ask.
+    WPEViewAccessible *accessible;
     // The last tag `nimbra_wpe_view_scroll_to` applied.
     double tag;
 };
 G_DEFINE_FINAL_TYPE(NimbraView, nimbra_view, WPE_TYPE_VIEW)
+
+// The view's side of the screen reader's link to its page (WPE's WPEViewAccessible, as
+// GTK's AtkSocket): WebKit's web process puts the page on the accessibility bus and hands
+// over where (`bind`); the app lists it under the view's node in the window's tree, which
+// tells the page its parent (the patched accesskit_unix, `set_embedded_child`).
+#define NIMBRA_TYPE_ACCESSIBLE (nimbra_accessible_get_type())
+G_DECLARE_FINAL_TYPE(NimbraAccessible, nimbra_accessible, NIMBRA, ACCESSIBLE, GObject)
+struct _NimbraAccessible {
+    GObject parent;
+    // The view that owns it (not a reference: the view frees it first).
+    NimbraView *view;
+};
+static void nimbra_accessible_iface_init(WPEViewAccessibleInterface *iface);
+G_DEFINE_FINAL_TYPE_WITH_CODE(NimbraAccessible, nimbra_accessible, G_TYPE_OBJECT,
+                              G_IMPLEMENT_INTERFACE(WPE_TYPE_VIEW_ACCESSIBLE, nimbra_accessible_iface_init))
 
 #define NIMBRA_TYPE_CLIPBOARD (nimbra_clipboard_get_type())
 G_DECLARE_FINAL_TYPE(NimbraClipboard, nimbra_clipboard, NIMBRA, CLIPBOARD, WPEClipboard)
@@ -202,9 +223,43 @@ static void view_set_cursor_from_name(WPEView *view, const char *name) {
         host.cursor(self->ctx, name);
 }
 
+static void accessible_bind(WPEViewAccessible *accessible, const char *plug) {
+    NimbraView *view = NIMBRA_ACCESSIBLE(accessible)->view;
+    if (view && view->ctx && host.accessible && plug)
+        host.accessible(view->ctx, plug);
+}
+static void nimbra_accessible_iface_init(WPEViewAccessibleInterface *iface) {
+    iface->bind = accessible_bind;
+}
+static void nimbra_accessible_class_init(NimbraAccessibleClass *klass) {}
+static void nimbra_accessible_init(NimbraAccessible *accessible) {}
+
+// Asked once a page is made, whether or not a screen reader is on: the object is all it
+// costs.
+static WPEViewAccessible *view_get_accessible(WPEView *view) {
+    NimbraView *self = NIMBRA_VIEW(view);
+    if (!self->accessible) {
+        NimbraAccessible *accessible = g_object_new(NIMBRA_TYPE_ACCESSIBLE, NULL);
+        accessible->view = self;
+        self->accessible = WPE_VIEW_ACCESSIBLE(accessible);
+    }
+    return self->accessible;
+}
+
+static void view_dispose(GObject *object) {
+    NimbraView *self = NIMBRA_VIEW(object);
+    if (self->accessible) {
+        NIMBRA_ACCESSIBLE(self->accessible)->view = NULL;
+        g_clear_object(&self->accessible);
+    }
+    G_OBJECT_CLASS(nimbra_view_parent_class)->dispose(object);
+}
+
 static void nimbra_view_class_init(NimbraViewClass *klass) {
+    G_OBJECT_CLASS(klass)->dispose = view_dispose;
     WPE_VIEW_CLASS(klass)->render_buffer = view_render_buffer;
     WPE_VIEW_CLASS(klass)->set_cursor_from_name = view_set_cursor_from_name;
+    WPE_VIEW_CLASS(klass)->get_accessible = view_get_accessible;
 }
 static void nimbra_view_init(NimbraView *view) {}
 

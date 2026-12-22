@@ -68,6 +68,7 @@
 - **Funciona con tu asistente.** Claude, Cursor o cualquier app MCP, en las cuentas que permitas.
 - **Claro y oscuro,** con los correos oscurecidos a juego.
 - **Habla tu idioma,** el mismo que tu sistema.
+- **Accesible para todos.** VoiceOver, Narrador, NVDA y Orca leen cada pantalla, y cada acción funciona con el teclado. [Más información](https://nimbra.me/accessibility)
 
 [Todo lo que hace](../../docs/guide.md#features)
 

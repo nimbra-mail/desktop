@@ -78,7 +78,7 @@ impl SettingsWindow {
                     .child(div().font_weight(FontWeight::MEDIUM).child(picture.label()))
                     // Why the picture chosen didn't work, said when it shows.
                     .child(
-                        meta(note.clone(), t.rose)
+                        meta(note.clone(), t.error)
                             .id("sig-picture-note")
                             .role(Role::Alert)
                             .aria_live(gpui::Live::Assertive)

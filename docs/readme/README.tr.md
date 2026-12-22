@@ -69,6 +69,7 @@
 - **Asistanınızla çalışır.** Claude, Cursor ya da herhangi bir MCP uygulaması, izin verdiğiniz hesaplarda.
 - **Açık ve koyu,** e-postalar da uyumlu şekilde koyulaşır.
 - **Sizin dilinizi konuşur,** sisteminizin dilini izleyerek.
+- **Herkes için erişilebilir.** VoiceOver, Ekran Okuyucusu, NVDA ve Orca her ekranı okur, her eylem klavyeyle de yapılır. [Ayrıntılar](https://nimbra.me/accessibility)
 
 [Yapabildiği her şey](../../docs/guide.md#features)
 

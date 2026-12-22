@@ -36,6 +36,7 @@ actions-menu-checking = A verificar o Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Ignorar
+actions-notice-in-palette-a11y = { $action } também está na paleta de comandos, { $key }.
 actions-menu-undo = Desfazer
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Eliminar pasta…
 actions-menu-new-label-inside = Nova etiqueta dentro…
 actions-menu-delete-label = Eliminar etiqueta…
 actions-menu-delete-tag = Eliminar marcador…
+actions-menu-move-up = Mover para cima
+actions-menu-move-down = Mover para baixo
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Mostrar na barra lateral

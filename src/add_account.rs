@@ -16,7 +16,7 @@ use crate::imap_mail::Credential;
 use crate::mail::AppPasswordProvider;
 use crate::servers::{Secret, Security, Server, Servers};
 use crate::settings::{AccountRef, Settings};
-use crate::ui::{error_callout, primary_fill, warning_callout};
+use crate::ui::{error_callout, warning_callout};
 use gpui::{Role, Toggled};
 use nimbra_core::accounts::Kind;
 
@@ -946,7 +946,7 @@ impl Nimbra {
                             }
                             _ => {
                                 this.status = Status::SignedOut;
-                                this.notice = Some(error);
+                                this.say_failure(error);
                             }
                         }
                         cx.notify();
@@ -2612,7 +2612,7 @@ fn provider_fan(t: &Theme) -> AnyElement {
             .border_color(t.border_strong)
             .child(logo);
         let tile = if front {
-            tile.bg(primary_fill(0.)).shadow(vec![
+            tile.bg(crate::ui::brand_fill()).shadow(vec![
                 shadow(
                     c(crate::theme::primary().0, if t.dark { 0.55 } else { 0.4 }),
                     12.,

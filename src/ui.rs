@@ -17,49 +17,89 @@ use gpui::{
 /// The interface's scale, as `f32` bits (1.0 until the settings say otherwise).
 static ZOOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: each test's own zoom (they run side by side, and one drawing at 200% must not
+    /// change the sizes another checks).
+    static TEST_ZOOM: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+
 /// The interface's scale (1 is its own size).
 pub fn zoom() -> f32 {
+    #[cfg(test)]
+    if cfg!(test) {
+        return TEST_ZOOM.with(std::cell::Cell::get);
+    }
     f32::from_bits(ZOOM.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Sets the scale every window draws at from its next frame.
 pub fn set_zoom(zoom: f32) {
+    #[cfg(test)]
+    TEST_ZOOM.with(|z| z.set(zoom));
     ZOOM.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The main window's smallest size, in design points: narrow enough for half of a
 /// 1920-wide screen (tiling, split view), with the sidebar and the list at their widths and
-/// the reading pane taking what is left. In screen points it grows with the zoom, so a large
-/// interface size is offered only where it fits (`sizes_that_fit`). Tiling window managers
-/// on Linux make it smaller still: the panes then give way (`list::Narrow`).
+/// the reading pane taking what is left. In screen points it grows with the zoom, up to
+/// what the screen has room for (`min_window_size`): below it the panes give way
+/// (`list::Narrow`), as they do for tiling window managers on Linux.
 pub const MIN_WINDOW: (f32, f32) = (900., 720.);
 
-/// Whether the main window at its smallest fits `room` (screen points) at `percent`.
-fn fits(percent: u16, room: gpui::Size<Pixels>) -> bool {
-    let zoom = f32::from(percent) / 100.;
-    MIN_WINDOW.0 * zoom <= f32::from(room.width) && MIN_WINDOW.1 * zoom <= f32::from(room.height)
+/// The interface sizes on offer, in percent (Settings › Appearance › Interface size). All of
+/// them on every screen: past what the main window fits at, its panes give way. 200% is the
+/// app's own: core's `ZOOM_STEPS` stop at 175%, and an older version reads 200 as 175.
+pub const ZOOM_STEPS: [u16; 7] = [90, 100, 110, 125, 150, 175, 200];
+
+/// The least and the most the interface is drawn at, the system's text size included: the
+/// smallest interface size, and three times its own size.
+const ZOOM_RANGE: (f32, f32) = (0.9, 3.);
+
+/// The interface size saved (`Settings::interface_zoom`) as one of `ZOOM_STEPS`: the nearest,
+/// so a value edited by hand can't draw it at a size it was never laid out for.
+pub fn interface_size(saved: u16) -> u16 {
+    ZOOM_STEPS
+        .into_iter()
+        .min_by_key(|step| step.abs_diff(saved))
+        .unwrap_or(100)
 }
 
-/// The interface sizes on offer (percent) on a screen with `room`: 100% and smaller always,
-/// a larger one only where the main window at its smallest fits; all of them when the
-/// screen is not known.
-pub fn sizes_that_fit(room: Option<gpui::Size<Pixels>>) -> Vec<u16> {
-    crate::settings::ZOOM_STEPS
-        .into_iter()
-        .filter(|&step| step <= 100 || room.is_none_or(|room| fits(step, room)))
-        .collect()
+/// The zoom the interface is drawn at: the interface size times the system's text size
+/// (both in percent), within `ZOOM_RANGE`.
+pub fn zoom_for(size: u16, text_scale: u16) -> f32 {
+    let zoom = f32::from(interface_size(size)) / 100. * f32::from(text_scale) / 100.;
+    zoom.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1)
 }
 
-/// The zoom to draw at: the size picked (`wanted`), or the largest that fits below it on a
-/// screen with `room`. What was picked stays saved, for a larger screen.
-pub fn zoom_that_fits(wanted: f32, room: Option<gpui::Size<Pixels>>) -> f32 {
-    let wanted = (wanted * 100.).round() as u16;
-    let step = sizes_that_fit(room)
-        .into_iter()
-        .filter(|&step| step <= wanted)
-        .max()
-        .unwrap_or(wanted);
-    f32::from(step) / 100.
+/// Draws every window at the interface size saved, times the system's text size while it
+/// is followed (`display_prefs::text_scale`), from their next frame. Whether it changed.
+pub fn apply_interface_size(saved: u16) -> bool {
+    let zoom = zoom_for(saved, crate::display_prefs::text_scale());
+    let changed = zoom != self::zoom();
+    set_zoom(zoom);
+    changed
+}
+
+/// A window's smallest size in screen points: `design` (its smallest in design points) at
+/// `zoom`, but never more than `room` (the screen's, when known), so a large interface
+/// size never asks for a window larger than the screen.
+pub fn min_window_size(
+    design: (f32, f32),
+    zoom: f32,
+    room: Option<gpui::Size<Pixels>>,
+) -> gpui::Size<Pixels> {
+    let wanted = gpui::size(px(design.0 * zoom), px(design.1 * zoom));
+    match room {
+        Some(room) => gpui::size(wanted.width.min(room.width), wanted.height.min(room.height)),
+        None => wanted,
+    }
+}
+
+/// A window's size in screen points for `design` (in design points) at the zoom, no larger
+/// than the main window's screen has room for: what a window opens at, and its smallest.
+pub fn window_size(design: (f32, f32), cx: &gpui::App) -> gpui::Size<Pixels> {
+    min_window_size(design, zoom(), main_screen_room(cx))
 }
 
 thread_local! {
@@ -68,8 +108,8 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-/// Notes the display the main window is on (as it draws and moves), so the room for the
-/// interface sizes is known without asking the window, which may be busy.
+/// Notes the display the main window is on (as it draws and moves), so the room on its
+/// screen is known without asking the window, which may be busy.
 pub fn note_main_display(display: Option<gpui::DisplayId>) {
     MAIN_DISPLAY.with(|d| d.set(display));
 }
@@ -85,12 +125,6 @@ pub fn main_screen_room(cx: &gpui::App) -> Option<gpui::Size<Pixels>> {
             .map(|d| d.id())
     });
     crate::popup::usable_size(display, cx)
-}
-
-/// Draws at the size picked, or the largest that fits the main window's screen below it.
-pub fn set_zoom_to_fit(wanted: f32, cx: &gpui::App) {
-    let room = main_screen_room(cx);
-    set_zoom(zoom_that_fits(wanted, room));
 }
 
 /// A colour to pick: none first (a dashed ring: the app's own, or a label's automatic
@@ -195,6 +229,16 @@ pub fn app_window(
 /// for WebView2), so its content is opaque whatever this says: blurred, only the system's
 /// title bar took the acrylic, and over a light desktop it turned pale under the white
 /// buttons dark mode gives it, which then could not be seen.
+/// How far the window server blurs what is behind the main window, under the sidebar's
+/// glass (macOS): none once the sidebar is opaque (`display_prefs::opaque_sidebar`).
+pub fn sidebar_blur() -> i64 {
+    if crate::display_prefs::opaque_sidebar() {
+        0
+    } else {
+        40
+    }
+}
+
 pub fn main_window_background() -> gpui::WindowBackgroundAppearance {
     if cfg!(target_os = "macos") {
         gpui::WindowBackgroundAppearance::Blurred
@@ -350,10 +394,13 @@ pub fn search_frame(t: &Theme, on: bool, focused: bool) -> Div {
         .border_1()
         .map(|d| {
             let edge = if focused {
-                t.violet
+                t.focus
             } else if on {
                 t.mint
             } else {
+                // The light border the other edges have, not `control_edge`: the field
+                // is told apart without its edge (its fill, the magnifier, the
+                // placeholder and the key), which is what WCAG 1.4.11 asks.
                 return d.border_color(t.border);
             };
             d.border_color(edge).shadow(vec![BoxShadow {
@@ -369,20 +416,49 @@ pub fn search_frame(t: &Theme, on: bool, focused: bool) -> Div {
         .flex_none()
 }
 
-/// The ✕ at the end of a search field (`search_frame`) that ends its search: the same size
-/// in every search field.
-pub fn search_end(t: &Theme) -> Div {
-    let selected = t.selected;
+/// The least a pointer target is across, in points (WCAG 2.5.8).
+pub const TARGET: f32 = 24.;
+
+/// The group a `small_target` pad names, for its drawn part's `group_hover`.
+pub const TARGET_GROUP: &str = "small-target";
+
+/// The pad of a small control drawn `drawn` points across (a ✕): `TARGET` across, centred
+/// on what is drawn and invisible, taking the pointer there; negative margins keep the
+/// control's place in the layout as it was. Give the pad the id, role, cursor and click,
+/// and put the drawn part (`small_target_face`) inside it.
+pub fn small_target(drawn: f32) -> Div {
+    let pad = ((TARGET - drawn) / 2.).max(0.);
+    div()
+        .group(TARGET_GROUP)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(drawn.max(TARGET)))
+        .m(dp(-pad))
+}
+
+/// What a `small_target` draws: `drawn` across, centred, as the control always looked. Its
+/// hover look follows the pointer anywhere on the pad (`group_hover(TARGET_GROUP, …)`).
+pub fn small_target_face(drawn: f32) -> Div {
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(dp(20.))
-        .rounded(dp(5.))
-        .cursor_pointer()
-        .hover(move |s| s.bg(selected))
-        .child(icon("x", 13., t.text3))
+        .size(dp(drawn))
+}
+
+/// The ✕ at the end of a search field (`search_frame`) that ends its search: the same size
+/// in every search field, drawn 20 points across and taking the pointer over `TARGET`.
+pub fn search_end(t: &Theme) -> Div {
+    let selected = t.selected;
+    small_target(20.).cursor_pointer().child(
+        small_target_face(20.)
+            .rounded(dp(5.))
+            .group_hover(TARGET_GROUP, move |s| s.bg(selected))
+            .child(icon("x", 13., t.text3)),
+    )
 }
 
 pub fn kbd(t: &Theme, key: &str) -> Div {
@@ -683,6 +759,19 @@ pub fn set_keyboard_focus(on: bool) -> bool {
     KEYBOARD_FOCUS.swap(on, std::sync::atomic::Ordering::Relaxed) != on
 }
 
+/// Where the keyboard is, on a row or a control with `radius` corners: two points of the
+/// focus colour inside its own shape, drawn over it rather than as its border (which would
+/// take up space and move what is in it). The sidebar's cursor, the list's row, a menu's,
+/// the palette's and the search's active row.
+pub fn focus_edge(t: &Theme, radius: f32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(dp(radius))
+        .border_2()
+        .border_color(t.focus)
+}
+
 /// A control keeps a left press to itself: it never reaches what holds the control. Two
 /// quick clicks on a button in a top bar are not a double-click on the title bar
 /// (`app::drag_or_zoom`, which would zoom the window), and a press on a button in a row
@@ -771,12 +860,14 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
         .cursor_pointer()
         .own_press()
         .font_weight(FontWeight::SEMIBOLD);
-    let (hover, strong, selected) = (t.hover, t.border_strong, t.selected);
+    // A secondary button keeps the theme's own border, not `control_edge`: its words show
+    // it is a button, which is all WCAG 1.4.11 asks of its edge.
+    let (hover, edge, selected) = (t.hover, t.border_strong, t.selected);
     match kind {
         ButtonKind::Primary => base
-            // Brighter on hover, eased in and out by `glow`.
+            // Deeper on hover, eased in and out by `glow`.
             .bg(primary_fill(0.))
-            .text_color(gpui::white())
+            .text_color(crate::theme::primary_words())
             .child(label.to_string())
             .children(key.map(|k| {
                 div()
@@ -784,13 +875,13 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
                     .py(dp(2.))
                     .rounded(dp(5.))
                     .bg(c(0xffffff, 0.18))
-                    .child(key_label(k, gpui::white()))
+                    .child(key_label(k, crate::theme::primary_words()))
             })),
         ButtonKind::Secondary => base
             .bg(t.hover)
             .border_1()
-            .border_color(t.border_strong)
-            .hover(move |s| s.bg(selected).border_color(strong))
+            .border_color(edge)
+            .hover(move |s| s.bg(selected).border_color(edge))
             .text_color(t.text)
             .child(label.to_string())
             .children(key.map(|k| kbd(t, k))),
@@ -802,21 +893,18 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
     }
 }
 
-/// The primary button's gradient, from at rest (0) to hovered (1): brighter on hover,
-/// inside the button. (A glow around it would spill onto whatever is behind.)
+/// The primary button's gradient, from at rest (0) to hovered (1): deeper on hover, so its
+/// white words read better, inside the button. (A glow around it would spill onto whatever
+/// is behind.)
 pub fn primary_fill(level: f32) -> gpui::Background {
-    // A fifth of the way to white when hovered.
     let mix = |rest: u32| {
-        let a = gpui::rgb(rest);
-        let lerp = |x: f32| x + (1. - x) * 0.21 * level;
-        gpui::Hsla::from(gpui::Rgba {
-            r: lerp(a.r),
-            g: lerp(a.g),
-            b: lerp(a.b),
-            a: 1.,
-        })
+        crate::theme::mixed(
+            c(rest, 1.),
+            gpui::black(),
+            crate::theme::PRIMARY_HOVER_DARKEN * level,
+        )
     };
-    let (from, to) = crate::theme::primary();
+    let (from, to) = crate::theme::primary_button();
     gradient(90., mix(from), mix(to))
 }
 
@@ -827,8 +915,15 @@ pub fn bar_fill(t: &Theme) -> gpui::Background {
     match crate::theme::colors() {
         crate::theme::Colors::Mono => t.text.into(),
         crate::theme::Colors::Custom => c(crate::theme::primary().0, 1.).into(),
-        _ => primary_fill(0.),
+        _ => brand_fill(),
     }
+}
+
+/// The brand's gradient (`theme::primary`), for what carries it without words (a tile, the
+/// progress bar): the primary button's is deeper, for its white words (`primary_fill`).
+pub fn brand_fill() -> gpui::Background {
+    let (from, to) = crate::theme::primary();
+    gradient(90., c(from, 1.), c(to, 1.))
 }
 
 /// A progress bar `height` tall, its fill moving smoothly from `from` to `to` (each done of
@@ -1443,38 +1538,52 @@ mod zoom_tests {
     }
 
     #[test]
-    fn larger_sizes_are_offered_only_where_the_window_fits() {
-        // A 13-inch MacBook Air, clear of the menu bar and the Dock.
-        assert_eq!(sizes_that_fit(screen(1470., 890.)), [90, 100, 110]);
-        assert_eq!(sizes_that_fit(screen(1470., 920.)), [90, 100, 110, 125]);
-        // A 1440p screen, and a 4K one at 1.5.
-        assert_eq!(
-            sizes_that_fit(screen(2560., 1360.)),
-            [90, 100, 110, 125, 150, 175]
-        );
-        assert_eq!(
-            sizes_that_fit(screen(2560., 1200.)),
-            [90, 100, 110, 125, 150]
-        );
-        // 100% and smaller stay, even where nothing fits.
-        assert_eq!(sizes_that_fit(screen(800., 600.)), [90, 100]);
-        // Not known: all of them.
-        assert_eq!(
-            sizes_that_fit(None).len(),
-            crate::settings::ZOOM_STEPS.len()
-        );
+    fn every_size_up_to_200_is_on_offer_and_saved_ones_keep_to_a_step() {
+        assert_eq!(ZOOM_STEPS.first(), Some(&90));
+        assert_eq!(ZOOM_STEPS.last(), Some(&200));
+        // Core's steps are all here, so what an older version saved still draws as saved.
+        for step in crate::settings::ZOOM_STEPS {
+            assert!(ZOOM_STEPS.contains(&step));
+            assert_eq!(interface_size(step), step);
+        }
+        assert_eq!(interface_size(200), 200);
+        assert_eq!(interface_size(190), 200);
+        assert_eq!(interface_size(500), 200);
+        assert_eq!(interface_size(0), 90);
+        assert_eq!(interface_size(120), 125);
     }
 
     #[test]
-    fn a_size_that_does_not_fit_draws_at_the_largest_below_it() {
-        let small = screen(1470., 890.);
-        assert_eq!(zoom_that_fits(1.75, small), 1.1);
-        assert_eq!(zoom_that_fits(1.75, screen(2560., 1200.)), 1.5);
-        assert_eq!(zoom_that_fits(1.75, screen(2560., 1360.)), 1.75);
-        // What fits, or is smaller, is drawn as picked.
-        assert_eq!(zoom_that_fits(1.1, small), 1.1);
-        assert_eq!(zoom_that_fits(0.9, small), 0.9);
-        assert_eq!(zoom_that_fits(1., screen(800., 600.)), 1.);
+    fn the_systems_text_size_scales_the_interface_size() {
+        // As picked when the system's text is at its own size.
+        assert_eq!(zoom_for(100, 100), 1.);
+        assert_eq!(zoom_for(175, 100), 1.75);
+        assert_eq!(zoom_for(200, 100), 2.);
+        // Windows' Text size at 150%, GNOME's Large Text (125%).
+        assert_eq!(zoom_for(100, 150), 1.5);
+        assert_eq!(zoom_for(110, 125), 1.375);
+        assert_eq!(zoom_for(200, 225), 3.);
+        // Never smaller than the smallest size, nor past three times its own.
+        assert_eq!(zoom_for(90, 50), 0.9);
+        assert_eq!(zoom_for(200, 300), 3.);
+    }
+
+    #[test]
+    fn a_window_is_never_asked_to_be_larger_than_the_screen() {
+        // At 200% a 1080p screen (clear of the taskbar) has no room for 1800 by 1440.
+        let least = min_window_size(MIN_WINDOW, 2., screen(1920., 1032.));
+        assert_eq!(least, gpui::size(px(1800.), px(1032.)));
+        let small = min_window_size(MIN_WINDOW, 2., screen(1366., 728.));
+        assert_eq!(small, gpui::size(px(1366.), px(728.)));
+        // Where it fits, it is as before; the screen not known, too.
+        assert_eq!(
+            min_window_size(MIN_WINDOW, 1., screen(1920., 1032.)),
+            gpui::size(px(900.), px(720.))
+        );
+        assert_eq!(
+            min_window_size(MIN_WINDOW, 1.5, None),
+            gpui::size(px(1350.), px(1080.))
+        );
     }
 }
 

@@ -28,6 +28,7 @@ const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
 const SAVING: &str = "saving";
 const AI: &str = "ai";
+const DISPLAY: &str = "display";
 
 impl Nimbra {
     /// This Mac's backup file, as bytes.
@@ -44,6 +45,10 @@ impl Nimbra {
             tray: Some(crate::tray::prefs()),
             saving: Some(self.save_to.clone()),
             ai: Some(crate::ai::settings::load().for_backup()),
+            display: Some(DisplayPart {
+                prefs: crate::display_prefs::current(),
+                interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
+            }),
         })?;
         backup::export(&self.settings, app)
     }
@@ -124,6 +129,14 @@ impl Nimbra {
         }
         if let Some(ai) = part.ai {
             crate::ai::settings::change(|here| *here = ai.restored_over(here));
+        }
+        if let Some(display) = part.display {
+            // The engine keeps interface sizes to its own steps (175% at most): the app's
+            // own part has the size as it was picked.
+            if let Some(size) = display.interface_size {
+                self.set_interface_zoom(size, cx);
+            }
+            self.set_display_prefs(display.prefs, cx);
         }
         // The Dock's and the menu bar's counts, with what they count, as the file has them.
         self.badge_changed(cx);
@@ -439,6 +452,20 @@ struct AppPart {
     saving: Option<crate::saving::SaveTo>,
     /// AI without this computer's own parts (`ai::settings::Settings::for_backup`).
     ai: Option<crate::ai::settings::Settings>,
+    /// Settings › Appearance: the system's text size followed, the contrast, and the
+    /// interface size as picked (`display_prefs.rs`).
+    display: Option<DisplayPart>,
+}
+
+/// The app's part of Appearance that follows the system's display settings.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct DisplayPart {
+    #[serde(flatten)]
+    prefs: crate::display_prefs::DisplayPrefs,
+    /// Settings › Appearance › Interface size, in percent: kept here too, as the engine's
+    /// part keeps it to the engine's steps (up to 175%), and 200% is the app's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interface_size: Option<u16>,
 }
 
 /// The app's part of a backup, as `backup_file` writes it: each part that is set.
@@ -458,6 +485,7 @@ fn app_values(
         (TRAY, json(&part.tray)?),
         (SAVING, json(&part.saving)?),
         (AI, json(&part.ai)?),
+        (DISPLAY, json(&part.display)?),
     ];
     Ok(parts
         .into_iter()
@@ -487,6 +515,7 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         tray: read(app, TRAY),
         saving: read(app, SAVING),
         ai: read(app, AI),
+        display: read(app, DISPLAY),
     }
 }
 
@@ -792,7 +821,41 @@ mod tests {
                 limit: 50_000,
                 ..Default::default()
             }),
+            display: Some(DisplayPart {
+                prefs: crate::display_prefs::DisplayPrefs {
+                    follow_text_size: false,
+                    contrast: crate::display_prefs::Contrast::Increased,
+                },
+                interface_size: Some(200),
+            }),
         }
+    }
+
+    #[test]
+    fn the_display_part_keeps_200_percent_and_an_older_file_reads_without_it() {
+        let app = app_values(&every_part()).unwrap();
+        assert_eq!(
+            app[DISPLAY],
+            serde_json::json!({
+                "follow_text_size": false,
+                "contrast": "increased",
+                "interface_size": 200
+            })
+        );
+        // Only the choices: the size comes from the engine's part.
+        let mut only = std::collections::BTreeMap::new();
+        only.insert(
+            DISPLAY.to_string(),
+            serde_json::json!({ "contrast": "increased" }),
+        );
+        let display = app_part(&only).display.unwrap();
+        assert_eq!(display.interface_size, None);
+        // A missing choice is its default: Follow the system's text size off.
+        assert!(!display.prefs.follow_text_size);
+        assert_eq!(
+            display.prefs.contrast,
+            crate::display_prefs::Contrast::Increased
+        );
     }
 
     #[test]

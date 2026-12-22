@@ -248,9 +248,15 @@ settings-custom-low-contrast = Parte del texto puede ser difícil de leer sobre 
 settings-custom-send = Enviar
 settings-interface-size = Tamaño de la interfaz
 settings-interface-size-detail = Todo lo que hay en las ventanas de Nimbra ({ -alt }{ -mod }+ y { -alt }{ -mod }−)
+settings-follow-text-size = Seguir el tamaño de texto del sistema
+settings-follow-text-size-detail = El tamaño de la interfaz crece con el tamaño de texto elegido en los ajustes de accesibilidad del sistema
 settings-text-size = Tamaño del texto del correo
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = El texto de tus correos: { $size } ({ -mod }+ y { -mod }−)
+settings-contrast = Contraste
+settings-contrast-detail = Aumentado dibuja el texto y los bordes con más fuerza. Sistema sigue los ajustes de accesibilidad del sistema.
+settings-contrast-system = Sistema
+settings-contrast-increased = Aumentado
 settings-scrollbars = Mostrar barras de desplazamiento
 settings-scrollbars-detail = Una barra junto a cada lista y correo que se desplaza, para ver dónde estás y arrastrarla.
 settings-app-icon = Icono de la app

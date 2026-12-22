@@ -36,6 +36,7 @@ actions-menu-checking = Po kontrollohet Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Hiq
+actions-notice-in-palette-a11y = { $action } gjendet edhe te paleta e komandave, { $key }.
 actions-menu-undo = Zhbëj
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Fshi dosjen…
 actions-menu-new-label-inside = Etiketë e re brenda…
 actions-menu-delete-label = Fshi etiketën…
 actions-menu-delete-tag = Fshi shenjën…
+actions-menu-move-up = Ngrije lart
+actions-menu-move-down = Ule poshtë
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Shfaq në shiritin anësor

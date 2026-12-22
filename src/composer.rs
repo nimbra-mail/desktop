@@ -216,6 +216,8 @@ pub(super) struct Composer {
     pub(super) discarded_in: Option<gpui::AnyWindowHandle>,
     /// Writing help on it: the selection, and the card above the message (`ai_compose.rs`).
     pub(super) ai: super::ai_compose::ComposeAi,
+    /// Its rows of buttons the arrows walk (the toolbar, the files, the footer).
+    pub(super) bars: Bars,
     pub(super) _subscriptions: Vec<gpui::Subscription>,
 }
 
@@ -881,8 +883,95 @@ actions!(
         /// Space or Return on it: show Cc and Bcc and go into Cc (From and Reply / Reply
         /// all: open its menu).
         PillOpen,
+        /// ← on a button of the toolbar, the files or the footer: the one before.
+        BarLeft,
+        /// →: the next one.
+        BarRight,
+        /// ⌫ or ⌦ on an attached file's button: the file comes off.
+        BarRemove,
     ]
 );
+
+/// The composer's rows of buttons that are one Tab stop each, the arrows going along them
+/// (as a toolbar does for a screen reader): Return or Space presses the one the keys are on,
+/// as a click (GPUI clicks a focused element on either).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) enum Bar {
+    Toolbar,
+    Files,
+    Footer,
+}
+
+impl Bar {
+    fn stop(self) -> Stop {
+        match self {
+            Bar::Toolbar => Stop::Toolbar,
+            Bar::Files => Stop::Files,
+            Bar::Footer => Stop::Footer,
+        }
+    }
+}
+
+/// Each bar's buttons, kept from one frame to the next: their focus handles by key, their
+/// order as last drawn, and the one the keys were last on.
+#[derive(Default)]
+pub(super) struct Bars {
+    handles: std::cell::RefCell<HashMap<(Bar, usize), FocusHandle>>,
+    order: std::cell::RefCell<HashMap<Bar, Vec<usize>>>,
+    lit: std::cell::RefCell<HashMap<Bar, usize>>,
+}
+
+impl Bars {
+    /// A new frame: the bars are listed again as they are drawn.
+    fn begin(&self) {
+        self.order.borrow_mut().clear();
+    }
+
+    /// The button `key` of `bar`, drawn now: its focus handle.
+    fn drawn(&self, bar: Bar, key: usize, cx: &App) -> FocusHandle {
+        self.order.borrow_mut().entry(bar).or_default().push(key);
+        self.handles
+            .borrow_mut()
+            .entry((bar, key))
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
+    }
+
+    /// Whether `bar` has a button now.
+    pub(super) fn has(&self, bar: Bar) -> bool {
+        self.order
+            .borrow()
+            .get(&bar)
+            .is_some_and(|keys| !keys.is_empty())
+    }
+
+    /// The button of `bar` the keys go to: the one they were last on, or its first.
+    fn lit_handle(&self, bar: Bar) -> Option<FocusHandle> {
+        let order = self.order.borrow();
+        let keys = order.get(&bar)?;
+        let lit = self.lit.borrow().get(&bar).copied();
+        let key = lit.filter(|k| keys.contains(k)).or(keys.first().copied())?;
+        self.handles.borrow().get(&(bar, key)).cloned()
+    }
+
+    /// The focus handle of `bar`'s button `key`, once drawn.
+    #[cfg(test)]
+    pub(super) fn handle_of(&self, bar: Bar, key: usize) -> Option<FocusHandle> {
+        self.handles.borrow().get(&(bar, key)).cloned()
+    }
+
+    /// The button `by` along from `key` in `bar` (round from the end), now lit.
+    fn step(&self, bar: Bar, key: usize, by: isize) -> Option<FocusHandle> {
+        let next = {
+            let order = self.order.borrow();
+            let keys = order.get(&bar)?;
+            let at = keys.iter().position(|k| *k == key)? as isize;
+            keys[(at + by).rem_euclid(keys.len() as isize) as usize]
+        };
+        self.lit.borrow_mut().insert(bar, next);
+        self.handles.borrow().get(&(bar, next)).cloned()
+    }
+}
 
 /// The keys of the composer's "Cc Bcc", Reply / Reply all and From buttons. In their own
 /// context, the deepest there, so they win over the app's (Space pages the reader).
@@ -896,6 +985,16 @@ pub(crate) fn pill_bindings() -> Vec<gpui::KeyBinding> {
             gpui::KeyBinding::new("enter", PillOpen, context),
         ]);
     }
+    // A row of buttons: Tab leaves it, the arrows go along it (Return and Space click).
+    let bar = Some("ComposeBar");
+    keys.extend([
+        gpui::KeyBinding::new("tab", PillNext, bar),
+        gpui::KeyBinding::new("shift-tab", PillPrev, bar),
+        gpui::KeyBinding::new("left", BarLeft, bar),
+        gpui::KeyBinding::new("right", BarRight, bar),
+        gpui::KeyBinding::new("backspace", BarRemove, bar),
+        gpui::KeyBinding::new("delete", BarRemove, bar),
+    ]);
     // From is a pop-up button: ↑ and ↓ open its menu too, as on the Mac.
     keys.push(gpui::KeyBinding::new("down", PillOpen, Some("ComposeFrom")));
     keys.push(gpui::KeyBinding::new("up", PillOpen, Some("ComposeFrom")));
@@ -915,11 +1014,17 @@ pub(super) enum Stop {
     Cc,
     Bcc,
     Subject,
+    /// The formatting toolbar over the message: one stop, ← and → along its buttons.
+    Toolbar,
     Body,
+    /// The attached files' buttons: ← and → along them, ⌫ takes a file off.
+    Files,
+    /// The footer's buttons (Attach, Discard, Send later, Send): ← and → along them.
+    Footer,
 }
 
 /// What the Tab order depends on.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct Places {
     /// From can change (more than one account).
     pub(super) from: bool,
@@ -927,6 +1032,11 @@ pub(super) struct Places {
     pub(super) cc: bool,
     /// The reply has a Reply / Reply all switch.
     pub(super) answer: bool,
+    /// The formatting toolbar shows (a rich message), and files are attached: with the
+    /// footer, rows of buttons Tab stops on (`Bar`).
+    pub(super) toolbar: bool,
+    pub(super) files: bool,
+    pub(super) footer: bool,
 }
 
 impl Stop {
@@ -941,7 +1051,10 @@ impl Stop {
             (Stop::Cc, places.cc),
             (Stop::Bcc, places.cc),
             (Stop::Subject, true),
+            (Stop::Toolbar, buttons && places.toolbar),
             (Stop::Body, true),
+            (Stop::Files, buttons && places.files),
+            (Stop::Footer, buttons && places.footer),
         ]
         .into_iter()
         .filter_map(|(stop, shown)| shown.then_some(stop))
@@ -1159,6 +1272,7 @@ impl Nimbra {
             error: None,
             discarded_in: None,
             ai: Default::default(),
+            bars: Bars::default(),
             _subscriptions: vec![s1, s2, s3, s4, s5],
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
@@ -1610,6 +1724,7 @@ impl Nimbra {
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
+            EditorEvent::Discard => self.discard_compose(cx),
             // The menu opens in the window, which this event does not come with.
             EditorEvent::SendLater => {
                 if let Some(handle) = self.editor_window {
@@ -1961,6 +2076,12 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                // The Discard button's key (`keyboard_menus`).
+                .on_action(
+                    cx.listener(|this, _: &super::keyboard_menus::DiscardDraft, _, cx| {
+                        this.discard_compose(cx)
+                    }),
+                )
                 .on_action(
                     cx.listener(|this, _: &AiCompose, window, cx| this.toggle_ai_menu(window, cx)),
                 )
@@ -2070,11 +2191,11 @@ impl Nimbra {
         cx.defer(move |cx| {
             // Over the main window, on its display.
             let (display_id, bounds) =
-                crate::popup::over_main_window(gpui::size(to_screen(820.), to_screen(700.)), cx);
+                crate::popup::over_main_window(crate::ui::window_size((820., 700.), cx), cx);
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
+                    window_min_size: Some(crate::ui::window_size((520., 420.), cx)),
                     ..crate::ui::app_window(
                         t!("compose-new-message"),
                         gpui::WindowBounds::Windowed(bounds),
@@ -4098,7 +4219,7 @@ impl Nimbra {
     }
 
     /// The Discard button: closes the composer and deletes its draft, unless undone.
-    fn discard_compose(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn discard_compose(&mut self, cx: &mut Context<Self>) {
         self.compose_ask = false;
         self.pending_focus = Some(self.focus.clone());
         // A reply in a message window comes back there on Undo (not one in a window of its
@@ -4634,6 +4755,26 @@ impl Nimbra {
             Stop::Bcc => Field::Bcc,
             Stop::Subject => Field::Subject,
             Stop::Body => Field::Line(0),
+            Stop::Toolbar | Stop::Files | Stop::Footer => {
+                let bar = match stop {
+                    Stop::Toolbar => Bar::Toolbar,
+                    Stop::Files => Bar::Files,
+                    _ => Bar::Footer,
+                };
+                if let Some(editor) = &self.editor {
+                    editor.blur();
+                }
+                let Some(composer) = &mut self.compose else {
+                    return;
+                };
+                composer.suggest = None;
+                if let Some(handle) = composer.bars.lit_handle(bar) {
+                    crate::ui::set_keyboard_focus(true);
+                    self.pending_focus = Some(handle);
+                }
+                cx.notify();
+                return;
+            }
             Stop::From | Stop::Answer | Stop::ShowCc => {
                 if let Some(editor) = &self.editor {
                     editor.blur();
@@ -4672,8 +4813,98 @@ impl Nimbra {
             from: self.can_change_from(),
             cc: composer.show_cc,
             answer: composer.answered.is_some(),
+            toolbar: composer.rich && composer.bars.has(Bar::Toolbar),
+            files: composer.bars.has(Bar::Files),
+            footer: composer.bars.has(Bar::Footer),
         };
         self.focus_stop(from.step(places, buttons, by), cx)
+    }
+
+    /// `el`, the button `key` of `bar`: a Tab stop of the composer whose arrows go along
+    /// the bar, with the focus colour's ring while the keyboard is on it.
+    fn bar_item(
+        &self,
+        el: Stateful<Div>,
+        bar: Bar,
+        key: usize,
+        t: &Theme,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let Some(composer) = &self.compose else {
+            return el;
+        };
+        let handle = composer.bars.drawn(bar, key, cx);
+        el.track_focus(&handle)
+            .key_context("ComposeBar")
+            .child(super::keyboard_menus::focus_ring(
+                handle.clone(),
+                7.,
+                t.focus,
+            ))
+            .on_action(cx.listener(move |this, _: &BarLeft, window, cx| {
+                this.step_bar(bar, key, -1, window, cx)
+            }))
+            .on_action(cx.listener(move |this, _: &BarRight, window, cx| {
+                this.step_bar(bar, key, 1, window, cx)
+            }))
+            .on_action(
+                cx.listener(move |this, _: &PillNext, _, cx| {
+                    this.step_stop(bar.stop(), 1, true, cx)
+                }),
+            )
+            .on_action(cx.listener(move |this, _: &PillPrev, _, cx| {
+                this.step_stop(bar.stop(), -1, true, cx)
+            }))
+            .when(bar == Bar::Files, |d| {
+                d.on_action(cx.listener(move |this, _: &BarRemove, _, cx| {
+                    this.remove_attachment(key / 2, cx);
+                    // The keys stay on the files while there are any.
+                    this.focus_stop(Stop::Files, cx);
+                }))
+            })
+    }
+
+    /// ← or → on a bar's button `key`: the one beside it takes the keys.
+    fn step_bar(
+        &mut self,
+        bar: Bar,
+        key: usize,
+        by: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(handle) = self
+            .compose
+            .as_ref()
+            .and_then(|c| c.bars.step(bar, key, by))
+        else {
+            return;
+        };
+        crate::ui::set_keyboard_focus(true);
+        window.focus(&handle, cx);
+        cx.notify();
+    }
+
+    /// Takes the attached file `chip` off (its × or ⌫ on it): the files picked, then from
+    /// 1000 those kept from the message answered or forwarded.
+    pub(super) fn remove_attachment(&mut self, chip: usize, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        let removed = if chip >= 1000 {
+            let i = chip - 1000;
+            (i < composer.kept.len()).then(|| {
+                composer.kept.remove(i);
+            })
+        } else {
+            (chip < composer.files.len()).then(|| {
+                composer.files.remove(chip);
+            })
+        };
+        if removed.is_some() {
+            self.composer_changed(cx);
+            cx.notify();
+        }
     }
 
     /// Send later's menu, as its button opens it (the keys only open it: nothing is sent
@@ -4979,7 +5210,7 @@ impl Nimbra {
             }
             Err(error) => {
                 composer.moving_to = None;
-                self.notice = Some(t!("compose-from-not-changed", error = error.to_string()));
+                self.say_failure(t!("compose-from-not-changed", error = error.to_string()));
             }
         }
         cx.notify();
@@ -5116,6 +5347,7 @@ impl Nimbra {
         let Some(composer) = &self.compose else {
             return div().into_any_element();
         };
+        composer.bars.begin();
         let full = composer.full;
         let pointing = composer.pointing;
         // A screen reader listens: what only it needs is built.
@@ -5338,7 +5570,8 @@ impl Nimbra {
                             })
                         })
                         .child(
-                            div()
+                            // Drawn 16 across, taking the pointer over 24.
+                            crate::ui::small_target(16.)
                                 .id(("remove-recipient", slot * 1000 + i))
                                 .role(gpui::Role::Button)
                                 .when(listening, |d| {
@@ -5347,16 +5580,16 @@ impl Nimbra {
                                         address = address.as_str()
                                     ))
                                 })
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .justify_center()
-                                .size(dp(16.))
-                                .rounded_full()
                                 .cursor_pointer()
-                                .text_color(t.text3)
-                                .hover(move |s| s.bg(hover))
-                                .child("×")
+                                .child(
+                                    // The kit's `x` icon, centred in its circle as the
+                                    // search field's is: a "×" letter sits on the text's
+                                    // baseline, a little off the middle.
+                                    crate::ui::small_target_face(16.)
+                                        .rounded_full()
+                                        .group_hover(crate::ui::TARGET_GROUP, move |s| s.bg(hover))
+                                        .child(crate::ui::icon("x", 10., t.text3)),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(composer) = &mut this.compose
                                         && i < composer.chips[slot].len()
@@ -5531,34 +5764,44 @@ impl Nimbra {
             let card = t.raised;
             // Solid, so the line under it does not show through; the hover tint is a layer
             // inside it, as the app's other icon buttons have theirs (`ui::icon_button`).
+            // Drawn 22 across, taking the pointer over 24 (`ui::small_target`): the pad
+            // reaches a point past it on each side.
+            let pad = (crate::ui::TARGET - 22.) / 2.;
             div()
                 .id("hide-cc")
                 .group("hide-cc")
                 .absolute()
-                .top(dp(-12.))
+                .top(dp(-12. - pad))
                 // The footer's side space, so it ends in line with Send (and the attachment
                 // row's arrow).
-                .right(dp(14.))
-                .size(dp(22.))
-                .rounded_full()
-                .bg(card)
-                .border_1()
-                .border_color(t.border)
+                .right(dp(14. - pad))
+                .size(dp(crate::ui::TARGET))
+                .flex()
+                .items_center()
+                .justify_center()
                 .cursor_pointer()
-                .hover(move |s| s.border_color(ring))
                 .role(gpui::Role::Button)
                 .labelled_tip(t.dark, t!("compose-hide-cc-bcc"), "")
                 .child(
                     div()
-                        .size_full()
+                        .size(dp(22.))
                         .rounded_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .group_hover("hide-cc", move |s| s.bg(hover))
+                        .bg(card)
+                        .border_1()
+                        .border_color(t.border)
+                        .group_hover("hide-cc", move |s| s.border_color(ring))
                         .child(
-                            icon("up", 12., t.text3)
-                                .group_hover("hide-cc", move |s| s.text_color(bright)),
+                            div()
+                                .size_full()
+                                .rounded_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .group_hover("hide-cc", move |s| s.bg(hover))
+                                .child(
+                                    icon("up", 12., t.text3)
+                                        .group_hover("hide-cc", move |s| s.text_color(bright)),
+                                ),
                         ),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -5692,15 +5935,27 @@ impl Nimbra {
                         // user picked on this computer, or one already in the account.
                         .when(cfg!(target_os = "macos"), |d| {
                             d.child(
-                                button("preview-file", t!("compose-preview-file"))
-                                    .child(icon("eye", 13., t.text3))
-                                    .on_click(preview),
+                                self.bar_item(
+                                    button("preview-file", t!("compose-preview-file")),
+                                    Bar::Files,
+                                    2 * id,
+                                    t,
+                                    cx,
+                                )
+                                .child(icon("eye", 13., t.text3))
+                                .on_click(preview),
                             )
                         })
                         .child(
-                            button("remove-file", t!("compose-remove-file"))
-                                .child(icon("x", 13., t.text3))
-                                .on_click(remove),
+                            self.bar_item(
+                                button("remove-file", t!("compose-remove-file")),
+                                Bar::Files,
+                                2 * id + 1,
+                                t,
+                                cx,
+                            )
+                            .child(icon("x", 13., t.text3))
+                            .on_click(remove),
                         ),
                 )
         };
@@ -5725,15 +5980,7 @@ impl Nimbra {
                             this.preview_file(name, bytes, cx)
                         }
                     })),
-                    Box::new(cx.listener(move |this, _, _, cx| {
-                        if let Some(composer) = &mut this.compose
-                            && i < composer.files.len()
-                        {
-                            composer.files.remove(i);
-                            this.composer_changed(cx);
-                            cx.notify();
-                        }
-                    })),
+                    Box::new(cx.listener(move |this, _, _, cx| this.remove_attachment(i, cx))),
                 )
                 .into_any_element()
             })
@@ -5754,15 +6001,9 @@ impl Nimbra {
                             cx,
                         )
                     })),
-                    Box::new(cx.listener(move |this, _, _, cx| {
-                        if let Some(composer) = &mut this.compose
-                            && i < composer.kept.len()
-                        {
-                            composer.kept.remove(i);
-                            this.composer_changed(cx);
-                            cx.notify();
-                        }
-                    })),
+                    Box::new(
+                        cx.listener(move |this, _, _, cx| this.remove_attachment(1000 + i, cx)),
+                    ),
                 )
                 .into_any_element()
             }))
@@ -6364,6 +6605,29 @@ impl Nimbra {
                 let editor = self.editor.clone();
                 let drawn = self.editor.clone();
                 let editor_focus = self.editor_focus.clone();
+                // On a Mac the editor's page is in the window's accessibility tree, inside
+                // the body's element (`appkit::name_for_a11y`): VoiceOver reads and writes
+                // the message there, so the element holds no copy of its text.
+                // The body's element as the page's host: the `accessibility_id` it takes,
+                // and whether the page is read there.
+                #[cfg(target_os = "macos")]
+                let hosted = self
+                    .editor
+                    .as_ref()
+                    .filter(|_| !self.editor_failed)
+                    .map(|editor| (editor.a11y_id(), true));
+                // On Linux the element takes the page's id once WPE binds it, and Orca reads
+                // it there once the page has answered on the accessibility bus
+                // (`webview::wpe::a11y`); the copy stays until then.
+                #[cfg(target_os = "linux")]
+                let hosted = self
+                    .editor
+                    .as_ref()
+                    .filter(|_| !self.editor_failed)
+                    .and_then(|editor| editor.a11y_host());
+                #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+                let hosted: Option<(SharedString, bool)> = None;
+                let in_place = hosted.as_ref().is_some_and(|(_, read)| *read);
                 let origin = self.editor_origin.clone();
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
@@ -6392,8 +6656,7 @@ impl Nimbra {
                             | "insertUnorderedList"
                             | "insertOrderedList"
                     );
-                    div()
-                        .id(("format", id))
+                    self.bar_item(div().id(("format", id)), Bar::Toolbar, id, t, cx)
                         .when(listening, |d| d.accessibility_id(format!("format-{command}")))
                         .press(t)
                         .flex()
@@ -6430,8 +6693,7 @@ impl Nimbra {
                     |id: usize, name: &'static str, label: &'static str, menu: &'static str| {
                         let origin = menu_origin.clone();
                         let hover = t.hover;
-                        div()
-                            .id(("format", id))
+                        self.bar_item(div().id(("format", id)), Bar::Toolbar, id, t, cx)
                             .when(listening, |d| d.accessibility_id(format!("format-{menu}")))
                             .press(t)
                             .flex()
@@ -6451,10 +6713,21 @@ impl Nimbra {
                             .labelled_tip(t.dark, crate::i18n::lookup(label, None), "")
                             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                                 // Window points, as the page's are; a little left of the
-                                // pointer, about where the button starts.
-                                let x = f32::from(event.position().x) - origin.get().0 - 12.;
+                                // pointer, about where the button starts (a key: its left).
+                                let keys = matches!(event, gpui::ClickEvent::Keyboard(_));
+                                let x = f32::from(event.position().x)
+                                    - origin.get().0
+                                    - if keys { 0. } else { 12. };
                                 if let Some(editor) = &this.editor {
-                                    editor.exec(&format!("menu:{menu}:{}", x.max(0.).round()));
+                                    // Opened by a key, the menu takes the keys (`toggleMenu`).
+                                    let keys = if keys { ":keys" } else { "" };
+                                    editor.exec(&format!(
+                                        "menu:{menu}:{}{keys}",
+                                        x.max(0.).round()
+                                    ));
+                                    if !keys.is_empty() {
+                                        editor.focus();
+                                    }
                                 }
                                 this.pending_focus = Some(this.editor_focus.clone());
                                 cx.notify();
@@ -6608,9 +6881,14 @@ impl Nimbra {
                                 .when(ai_on, |d| {
                                     let hover = t.hover;
                                     d.child(gap()).child(
-                                        div()
-                                            .id(("format", 19u32))
-                                            .press(t)
+                                        self.bar_item(
+                                            div().id(("format", 19u32)),
+                                            Bar::Toolbar,
+                                            19,
+                                            t,
+                                            cx,
+                                        )
+                                        .press(t)
                                             .flex()
                                             .flex_none()
                                             .items_center()
@@ -6650,18 +6928,32 @@ impl Nimbra {
                         .id("compose-body")
                         // For a screen reader, the message's text field, with its text (the
                         // editor's own page may not reach it: on Linux it is drawn by the
-                        // app). Focused from there, the editor takes the keyboard.
-                        .role(gpui::Role::MultilineTextInput)
+                        // app; on Windows it is a pane beside the app's tree, not here).
+                        // Focused from there, the editor takes the keyboard.
+                        .role(if in_place {
+                            gpui::Role::Group
+                        } else {
+                            gpui::Role::MultilineTextInput
+                        })
                         .aria_label(t!("compose-body-a11y"))
-                        .when(listening, |d| {
+                        .when(listening && !in_place, |d| {
                             let text = composer
                                 .spoken
                                 .borrow_mut()
                                 .get_or_insert_with(|| SharedString::from(composer.text.clone()))
                                 .clone();
-                            d.aria_value(text)
+                            // A copy of the editor's text: read, not typed into here.
+                            // Its text runs are what Orca reads on Linux.
+                            let runs = text.clone();
+                            d.aria_value(text).aria_readonly(true).a11y_synthetic_children(
+                                move |builder| {
+                                    crate::input::text_runs(builder, &runs, 0..0, false, false)
+                                },
+                            )
                         })
-                        .accessibility_id("compose-body")
+                        .accessibility_id(
+                            hosted.map_or_else(|| "compose-body".into(), |(author, _)| author),
+                        )
                         .on_a11y_action(gpui::AccessibleAction::Focus, {
                             let this = cx.weak_entity();
                             move |_, _, cx| {
@@ -7180,9 +7472,14 @@ impl Nimbra {
                                 .size_full(),
                             )
                             .child(
-                                icon_button(t, "clip")
-                                    .id("attach")
-                                    .accessibility_id("compose-attach-files")
+                                self.bar_item(
+                                    icon_button(t, "clip").id("attach"),
+                                    Bar::Footer,
+                                    0,
+                                    t,
+                                    cx,
+                                )
+                                .accessibility_id("compose-attach-files")
                                     .press(t)
                                     .role(gpui::Role::Button)
                                     .labelled_tip(
@@ -7219,12 +7516,21 @@ impl Nimbra {
                                     .child(status),
                             )
                             .child(
-                                icon_button(t, "trash")
-                                    .id("discard")
-                                    .accessibility_id("compose-discard")
+                                self.bar_item(
+                                    icon_button(t, "trash").id("discard"),
+                                    Bar::Footer,
+                                    1,
+                                    t,
+                                    cx,
+                                )
+                                .accessibility_id("compose-discard")
                                     .press(t)
                                     .role(gpui::Role::Button)
-                                    .labelled_tip(t.dark, t!("compose-discard-draft"), "")
+                                    .labelled_tip(
+                                        t.dark,
+                                        t!("compose-discard-draft"),
+                                        crate::shortcuts::label("discard-draft"),
+                                    )
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.discard_compose(cx)),
                                     ),
@@ -7237,6 +7543,7 @@ impl Nimbra {
                                     later_key.as_deref().filter(|_| foot_keys),
                                 )
                                 .id("send-later")
+                                .map(|d| self.bar_item(d, Bar::Footer, 2, t, cx))
                                 .accessibility_id("compose-send-later")
                                 .a11y_button(t!("compose-send-later"))
                                 .aria_description(t!("compose-send-later-tip"))
@@ -7257,6 +7564,7 @@ impl Nimbra {
                                     foot_keys.then_some("⌘↵"),
                                 )
                                 .id("send")
+                                .map(|d| self.bar_item(d, Bar::Footer, 3, t, cx))
                                 .accessibility_id("compose-send")
                                 .a11y_button(t!("compose-send"))
                                 .aria_keyshortcuts(crate::shortcuts::shown("⌘↵"))
@@ -8187,6 +8495,7 @@ mod tests {
                 from,
                 cc,
                 answer: false,
+                ..Default::default()
             },
             by,
         )
@@ -8218,11 +8527,13 @@ mod tests {
                 from: false,
                 cc: false,
                 answer: false,
+                ..Default::default()
             },
             Places {
                 from: true,
                 cc: true,
                 answer: false,
+                ..Default::default()
             },
         );
         assert_eq!(To.step(one, true, -1), Body);
@@ -8239,6 +8550,7 @@ mod tests {
             from: false,
             cc,
             answer: true,
+            ..Default::default()
         };
         assert_eq!(
             tab_walk_with(reply(false), 1),
@@ -8263,11 +8575,13 @@ mod tests {
             from: true,
             cc: false,
             answer: false,
+            ..Default::default()
         };
         let shown = Places {
             from: true,
             cc: true,
             answer: false,
+            ..Default::default()
         };
         assert_eq!(To.step(hidden, false, 1), Subject);
         assert_eq!(To.step(shown, false, 1), Cc);

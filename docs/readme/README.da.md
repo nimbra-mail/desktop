@@ -69,6 +69,7 @@
 - **Virker med din assistent.** Claude, Cursor eller enhver MCP-app, i de konti, du giver lov til.
 - **Lys og mørk,** med mails, der bliver gjort mørke, så de passer.
 - **Taler dit sprog,** det samme som dit system.
+- **Tilgængelig for alle.** VoiceOver, Oplæser, NVDA og Orca læser hver skærm op, og alle handlinger fungerer fra tastaturet. [Sådan gør du](https://nimbra.me/accessibility)
 
 [Alt, hvad den kan](../../docs/guide.md#features)
 

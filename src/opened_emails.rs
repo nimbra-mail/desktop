@@ -94,7 +94,7 @@ impl Nimbra {
                             "download failed"
                         };
                         eprintln!("nimbra: could not open an attached message: {kind}");
-                        this.say_in(
+                        this.say_failure_in(
                             shown_in,
                             t!("reading-download-failed", error = error_text(&error)),
                         );

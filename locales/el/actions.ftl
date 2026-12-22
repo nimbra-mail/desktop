@@ -36,6 +36,7 @@ actions-menu-checking = Έλεγχος Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Παράβλεψη
+actions-notice-in-palette-a11y = Το { $action } υπάρχει και στην παλέτα εντολών, { $key }.
 actions-menu-undo = Αναίρεση
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Διαγραφή φακέλου…
 actions-menu-new-label-inside = Νέα ετικέτα μέσα…
 actions-menu-delete-label = Διαγραφή ετικέτας…
 actions-menu-delete-tag = Διαγραφή σήμανσης…
+actions-menu-move-up = Μετακίνηση πάνω
+actions-menu-move-down = Μετακίνηση κάτω
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Εμφάνιση στην πλαϊνή στήλη

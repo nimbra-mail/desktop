@@ -491,7 +491,7 @@ impl Nimbra {
     pub(super) fn snooze(&mut self, choice: SnoozeChoice, cx: &mut Context<Self>) {
         if self.connection.is_some() && self.store.is_none() {
             // It would leave the Inbox with nothing to bring it back.
-            self.notice = Some(crate::app::store_unavailable());
+            self.say_failure(crate::app::store_unavailable());
             cx.notify();
             return;
         }

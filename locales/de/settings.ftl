@@ -248,9 +248,15 @@ settings-custom-low-contrast = Mancher Text ist auf seinem Hintergrund schwer le
 settings-custom-send = Senden
 settings-interface-size = Größe der Oberfläche
 settings-interface-size-detail = Alles in Nimbras Fenstern ({ -alt }{ -mod }+ und { -alt }{ -mod }−)
+settings-follow-text-size = Textgröße des Systems folgen
+settings-follow-text-size-detail = Die Größe der Oberfläche wächst mit der Textgröße aus den Bedienungshilfen des Systems
 settings-text-size = Textgröße der E-Mails
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Der Text deiner E-Mails: { $size } ({ -mod }+ und { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Erhöht zeichnet Text und Kanten kräftiger. System folgt den Bedienungshilfen des Systems.
+settings-contrast-system = System
+settings-contrast-increased = Erhöht
 settings-scrollbars = Rollbalken anzeigen
 settings-scrollbars-detail = Ein Balken neben jeder Liste und E-Mail, die scrollt: zeigt, wo du bist, und lässt sich ziehen.
 settings-app-icon = App-Symbol

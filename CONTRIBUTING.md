@@ -77,6 +77,31 @@ Things review checks on every UI change:
   function.
 - **Hints tell the truth.** A key hint shows only while that key would do something.
 - **Every account.** A change to a mailbox works in All inboxes too, for an account that isn't the one shown.
+- **Every person.** It works with a screen reader and without a mouse (see [It's accessible](#its-accessible)).
+
+### It's accessible
+
+Nimbra is used with VoiceOver, Narrator, NVDA and Orca, and by people who never touch a mouse. Every new screen,
+control and feature stays usable for them, in the same pull request:
+
+- **Screen readers see it.** An element a person can read or use gets an `.id(..)`, a `.role(..)` and a name from
+  `t!(..)`, with its state (selected, expanded, on or off, disabled) as a property, not a word in the name. Purely
+  visual layers get no role. `src/a11y.rs` has the helpers and the patterns: an icon button says what its tooltip
+  says, a text field is named, a status that changes is a live region and an error is announced.
+- **Mail stays mail.** Names, subjects and message text go into a label as `{ $placeables }` or a value, never as a
+  message key.
+- **The keyboard reaches it.** Every action has a way in without a mouse: a key, a menu entry, or a focus stop that
+  Return or Space presses. Nothing works only on hover, by dragging, or on right-click. A notice someone has to act
+  on waits for them.
+- **You can see where the keyboard is,** with the theme's focus colour, shown once a key has moved the focus.
+- **It can be read.** Colours come from `src/theme.rs`, never new values: text reaches 4.5:1 against its background,
+  focus indicators and control edges 3:1, in every preset and both themes (a test checks the theme). Colour is never
+  the only sign of a state.
+- **No cost when nobody listens.** Words that only a screen reader needs are built while one is connected
+  (`window.is_a11y_active()`, or `a11y::listening()` where no window is at hand), never on every frame otherwise.
+- **Tested.** `src/a11y_tests.rs` turns on a screen reader in tests: assert the roles, names and states your change
+  adds, and press its controls with `press(..)` the way a screen reader does. If you can, try it with the screen
+  reader of your system too, and say what it read in the pull request.
 
 ### It's simple
 
@@ -150,31 +175,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2613 of 2613 | 100% |
-| Deutsch (`de`) | 2613 of 2613 | 100% |
-| Français (`fr`) | 2613 of 2613 | 100% |
-| Español (`es`) | 2613 of 2613 | 100% |
-| Italiano (`it`) | 2613 of 2613 | 100% |
-| Português (Brasil) (`pt-BR`) | 2613 of 2613 | 100% |
-| Português (Portugal) (`pt-PT`) | 2613 of 2613 | 100% |
-| Shqip (`sq`) | 2613 of 2613 | 100% |
-| Nederlands (`nl`) | 2613 of 2613 | 100% |
-| Dansk (`da`) | 2613 of 2613 | 100% |
-| Svenska (`sv`) | 2613 of 2613 | 100% |
-| Norsk bokmål (`nb`) | 2613 of 2613 | 100% |
-| Polski (`pl`) | 2613 of 2613 | 100% |
-| Čeština (`cs`) | 2613 of 2613 | 100% |
-| Türkçe (`tr`) | 2613 of 2613 | 100% |
-| Русский (`ru`) | 2613 of 2613 | 100% |
-| Українська (`uk`) | 2613 of 2613 | 100% |
-| 日本語 (`ja`) | 2613 of 2613 | 100% |
-| 한국어 (`ko`) | 2613 of 2613 | 100% |
-| 简体中文 (`zh-Hans`) | 2613 of 2613 | 100% |
-| 繁體中文 (`zh-Hant`) | 2613 of 2613 | 100% |
-| Suomi (`fi`) | 2613 of 2613 | 100% |
-| Magyar (`hu`) | 2613 of 2613 | 100% |
-| Română (`ro`) | 2613 of 2613 | 100% |
-| Ελληνικά (`el`) | 2613 of 2613 | 100% |
+| English (`en-US`) | 2686 of 2686 | 100% |
+| Deutsch (`de`) | 2686 of 2686 | 100% |
+| Français (`fr`) | 2686 of 2686 | 100% |
+| Español (`es`) | 2686 of 2686 | 100% |
+| Italiano (`it`) | 2686 of 2686 | 100% |
+| Português (Brasil) (`pt-BR`) | 2686 of 2686 | 100% |
+| Português (Portugal) (`pt-PT`) | 2686 of 2686 | 100% |
+| Shqip (`sq`) | 2686 of 2686 | 100% |
+| Nederlands (`nl`) | 2686 of 2686 | 100% |
+| Dansk (`da`) | 2686 of 2686 | 100% |
+| Svenska (`sv`) | 2686 of 2686 | 100% |
+| Norsk bokmål (`nb`) | 2686 of 2686 | 100% |
+| Polski (`pl`) | 2686 of 2686 | 100% |
+| Čeština (`cs`) | 2686 of 2686 | 100% |
+| Türkçe (`tr`) | 2686 of 2686 | 100% |
+| Русский (`ru`) | 2686 of 2686 | 100% |
+| Українська (`uk`) | 2686 of 2686 | 100% |
+| 日本語 (`ja`) | 2686 of 2686 | 100% |
+| 한국어 (`ko`) | 2686 of 2686 | 100% |
+| 简体中文 (`zh-Hans`) | 2686 of 2686 | 100% |
+| 繁體中文 (`zh-Hant`) | 2686 of 2686 | 100% |
+| Suomi (`fi`) | 2686 of 2686 | 100% |
+| Magyar (`hu`) | 2686 of 2686 | 100% |
+| Română (`ro`) | 2686 of 2686 | 100% |
+| Ελληνικά (`el`) | 2686 of 2686 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

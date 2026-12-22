@@ -142,9 +142,10 @@ impl SettingsWindow {
                 )
                 .id("diagnostics-email")
                 .debug_selector(|| "diagnostics-email".into())
+                .map(|b| setting_button(b, "diagnostics-email"))
                 .stop(self.stops.get("diagnostics-email", cx), t)
                 .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
+                .when(!ready, |b| b.aria_disabled(true).opacity(0.6))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let Some((_, report)) = &this.diagnostics else {
                         return;
@@ -182,9 +183,10 @@ impl SettingsWindow {
                 )
                 .id("diagnostics-copy")
                 .debug_selector(|| "diagnostics-copy".into())
+                .map(|b| setting_button(b, "diagnostics-copy"))
                 .stop(self.stops.get("diagnostics-copy", cx), t)
                 .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
+                .when(!ready, |b| b.aria_disabled(true).opacity(0.6))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let Some((_, report)) = &this.diagnostics else {
                         return;
@@ -198,11 +200,15 @@ impl SettingsWindow {
                 })),
             );
         page.push(actions.into_any_element());
-        page.extend(
-            self.diagnostics_note
-                .clone()
-                .map(|note| meta(note, t.text3).into_any_element()),
-        );
+        page.extend(self.diagnostics_note.clone().map(|note| {
+            meta(note.clone(), t.text3)
+                .id("diagnostics-note")
+                // Said as it changes.
+                .role(Role::Status)
+                .aria_live(gpui::Live::Polite)
+                .aria_label(note)
+                .into_any_element()
+        }));
         page
     }
 
@@ -245,8 +251,7 @@ impl SettingsWindow {
             .stop(stop, t)
             .press(t)
             .role(gpui::Role::Button)
-            .aria_label(label.clone())
-            .tooltip(tip(t.dark, label, ""))
+            .labelled_tip(t.dark, label, "")
         };
         let wrap_label = setting!(
             Diagnostics,
@@ -278,13 +283,12 @@ impl SettingsWindow {
             })
             .press(t)
             .role(gpui::Role::Button)
-            .aria_label(wrap_label.clone())
             .aria_toggled(if wrap {
                 gpui::Toggled::True
             } else {
                 gpui::Toggled::False
             })
-            .tooltip(tip(t.dark, wrap_label, ""))
+            .labelled_tip(t.dark, wrap_label, "")
             .child(icon(
                 "align-left",
                 16.,
@@ -540,19 +544,22 @@ fn diagnostics_intro(t: &Theme) -> AnyElement {
         .flex()
         .flex_col()
         .gap(dp(8.))
-        .child(meta(t!("settings-diagnostics-intro"), t.text3))
+        .child(spoken_text(
+            "diagnostics-intro",
+            t!("settings-diagnostics-intro"),
+            meta(t!("settings-diagnostics-intro"), t.text3),
+        ))
         .child(
             div()
                 .flex()
                 .items_start()
                 .gap(dp(6.))
                 .child(icon("lock", 12., t.text3).mt(dp(2.)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(dp(0.))
-                        .child(meta(t!("settings-diagnostics-private"), t.text3)),
-                ),
+                .child(div().flex_1().min_w(dp(0.)).child(spoken_text(
+                    "diagnostics-private",
+                    t!("settings-diagnostics-private"),
+                    meta(t!("settings-diagnostics-private"), t.text3),
+                ))),
         )
         .into_any_element()
 }
@@ -866,6 +873,7 @@ impl SettingsWindow {
         let danger = div()
             .id("confirm-clear-log")
             .debug_selector(|| "confirm-clear-log".into())
+            .a11y_button(t!("settings-diagnostics-clear-confirm"))
             .flex()
             .flex_none()
             .items_center()
@@ -910,6 +918,10 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id("clear-log-dialog")
+                        // A question for a screen reader: the log goes, Cancel or Clear.
+                        .role(Role::AlertDialog)
+                        .aria_label(t!("settings-diagnostics-clear-title"))
+                        .aria_description(t!("settings-diagnostics-clear-detail"))
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -946,6 +958,7 @@ impl SettingsWindow {
                                     button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-clear-log")
                                         .debug_selector(|| "cancel-clear-log".into())
+                                        .a11y_button(t!("settings-cancel"))
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(

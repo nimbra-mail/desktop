@@ -35,6 +35,7 @@ actions-menu-checking = 正在检查 Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = 关闭
+actions-notice-in-palette-a11y = { $action } 也在命令面板中（{ $key }）。
 actions-menu-undo = 撤销
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -76,6 +77,8 @@ actions-menu-delete-folder = 删除文件夹…
 actions-menu-new-label-inside = 在其中新建标签…
 actions-menu-delete-label = 删除标签…
 actions-menu-delete-tag = 删除标记…
+actions-menu-move-up = 上移
+actions-menu-move-down = 下移
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 在边栏中显示

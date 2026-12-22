@@ -278,8 +278,14 @@ impl A11yNode {
         self.text("role").unwrap_or_default()
     }
     /// The name a screen reader speaks.
+    /// Its name, as a screen reader gets it: a Label is named by its value (AccessKit's
+    /// rule; GPUI puts a Label's `aria_label` there), everything else by its label.
     pub(crate) fn label(&self) -> Option<&str> {
-        self.text("label")
+        if self.role() == "Label" {
+            self.text("label").or_else(|| self.text("value"))
+        } else {
+            self.text("label")
+        }
     }
     pub(crate) fn description(&self) -> Option<&str> {
         self.text("description")

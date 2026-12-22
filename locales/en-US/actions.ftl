@@ -37,6 +37,8 @@ actions-menu-checking = Checking Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Dismiss
+# Said to a screen reader after a notice that has a button: the same button is a row of the command palette. $action is the button (Sign in again), $key the palette's key (⌘K).
+actions-notice-in-palette-a11y = { $action } is also in the command palette, { $key }.
 actions-menu-undo = Undo
 actions-menu-undo-key = { -mod }Z
 # In the pill of a message being sent: send it without waiting out the Undo send delay.
@@ -82,6 +84,8 @@ actions-menu-delete-folder = Delete folder…
 actions-menu-new-label-inside = New label inside…
 actions-menu-delete-label = Delete label…
 actions-menu-delete-tag = Delete tag…
+actions-menu-move-up = Move up
+actions-menu-move-down = Move down
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Show in sidebar

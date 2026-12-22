@@ -69,6 +69,7 @@
 - **Együttműködik az asszisztensével.** A Claude, a Cursor vagy bármely MCP-alkalmazás, az Ön által engedélyezett fiókokban.
 - **Világos és sötét,** a levelek is ehhez igazodva sötétednek.
 - **Az Ön nyelvén beszél,** a rendszeréhez igazodva.
+- **Mindenki számára elérhető.** A VoiceOver, a Narrátor, az NVDA és az Orca minden képernyőt felolvas, és minden művelet billentyűzetről is működik. [Részletek](https://nimbra.me/accessibility)
 
 [Minden, amire képes](../../docs/guide.md#features)
 

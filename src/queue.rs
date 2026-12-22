@@ -1819,7 +1819,7 @@ pub(super) fn queue_card(
                     .text_ellipsis()
                     .text_size(dp(12.))
                     .line_height(dp(16.))
-                    .text_color(if row.alert { t.rose } else { t.text3 })
+                    .text_color(if row.alert { t.error } else { t.text3 })
                     .child(text.clone())
                     .into_any_element(),
             ),
@@ -2157,7 +2157,7 @@ fn detail_view<B: IntoElement>(
         counts = counts.child(
             div()
                 .flex_none()
-                .text_color(if *alert { t.rose } else { t.text2 })
+                .text_color(if *alert { t.error } else { t.text2 })
                 .child(text),
         );
     }
@@ -2233,7 +2233,7 @@ fn detail_view<B: IntoElement>(
                 ItemState::Cancelled => icon("undo", 16., t.text3).into_any_element(),
             };
             let note = match &item.state {
-                ItemState::Failed(reason) if !reason.is_empty() => Some((reason.clone(), t.rose)),
+                ItemState::Failed(reason) if !reason.is_empty() => Some((reason.clone(), t.error)),
                 ItemState::Cancelled => Some((t!("queue-put-back").to_string(), t.faint)),
                 _ => None,
             };

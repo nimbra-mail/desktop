@@ -248,9 +248,15 @@ settings-custom-low-contrast = Noe tekst kan være vanskelig å lese på bakgrun
 settings-custom-send = Send
 settings-interface-size = Grensesnittstørrelse
 settings-interface-size-detail = Alt i vinduene til Nimbra ({ -alt }{ -mod }+ og { -alt }{ -mod }−)
+settings-follow-text-size = Følg systemets tekststørrelse
+settings-follow-text-size-detail = Grensesnittstørrelsen vokser med tekststørrelsen som er valgt i systemets tilgjengelighetsinnstillinger
 settings-text-size = Tekststørrelse i e-post
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i e-postene dine: { $size } ({ -mod }+ og { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Økt tegner tekst og kanter kraftigere. System følger systemets tilgjengelighetsinnstillinger.
+settings-contrast-system = System
+settings-contrast-increased = Økt
 settings-scrollbars = Vis rullefelt
 settings-scrollbars-detail = Et felt ved hver liste og e-post som kan rulles, så du ser hvor du er og kan dra for å flytte deg.
 settings-app-icon = Appsymbol

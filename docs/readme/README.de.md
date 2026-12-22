@@ -68,6 +68,7 @@
 - **Arbeitet mit deinem Assistenten.** Claude, Cursor oder jede MCP-App, in den Konten, die du freigibst.
 - **Hell und dunkel,** mit passend abgedunkelten E-Mails.
 - **Spricht deine Sprache,** die deines Systems.
+- **Für alle zugänglich.** VoiceOver, Sprachausgabe, NVDA und Orca lesen jeden Bildschirm vor, und jede Aktion funktioniert per Tastatur. [So geht's](https://nimbra.me/accessibility)
 
 [Alles, was es kann](../../docs/guide.md#features)
 

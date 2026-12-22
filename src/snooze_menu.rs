@@ -610,10 +610,12 @@ impl SnoozeMenu {
             Mode::List => match key {
                 "escape" => self.dismiss(window, cx),
                 "down" | "tab" if !(key == "tab" && shift) => {
+                    crate::ui::set_keyboard_focus(true);
                     self.sel = (self.sel + 1) % self.rows();
                     cx.notify();
                 }
                 "up" | "tab" => {
+                    crate::ui::set_keyboard_focus(true);
                     self.sel = (self.sel + self.rows() - 1) % self.rows();
                     cx.notify();
                 }
@@ -693,8 +695,12 @@ impl SnoozeMenu {
                 .rounded(dp(8.))
                 .cursor_pointer()
                 .when(lit, |d| d.bg(hover))
+                // Where the keys are, once they moved it: the list's edge.
+                .when(lit && crate::ui::keyboard_focus(), |d| {
+                    d.relative().child(crate::ui::focus_edge(t, 8.))
+                })
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                    if *hovered && this.sel != index {
+                    if *hovered && (crate::ui::set_keyboard_focus(false) || this.sel != index) {
                         this.sel = index;
                         cx.notify();
                     }
@@ -1037,7 +1043,7 @@ impl SnoozeMenu {
                         })
                         .child(div().flex_1().child(self.typed.clone()))
                         .when(self.typed_bad, |d| {
-                            d.child(meta(t!("snooze-menu-not-a-time"), t.rose))
+                            d.child(meta(t!("snooze-menu-not-a-time"), t.error))
                         }),
                 )
                 .child(

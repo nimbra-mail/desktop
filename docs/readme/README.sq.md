@@ -69,6 +69,7 @@
 - **Punon me asistentin tuaj.** Claude, Cursor ose çdo aplikacion MCP, në llogaritë që lejoni.
 - **E çelët dhe e errët,** me email-et e errësuara për t’u përshtatur.
 - **Flet gjuhën tuaj,** atë të sistemit tuaj.
+- **I qasshëm për të gjithë.** VoiceOver, Narrator, NVDA dhe Orca lexojnë çdo ekran, dhe çdo veprim funksionon nga tastiera. [Mëso më shumë](https://nimbra.me/accessibility)
 
 [Gjithçka që bën](../../docs/guide.md#features)
 

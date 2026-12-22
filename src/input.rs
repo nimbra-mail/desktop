@@ -376,8 +376,30 @@ impl TextInput {
     /// The field as a screen reader sees it: a text field (a password field for a secret)
     /// named by its label, its text as the value, focusable. Its placeholder is said only
     /// when it is not already the name. Cheap enough to set on every frame: the strings
-    /// are shared.
-    fn accessible(&self, root: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+    /// are shared. While a screen reader listens (`listening`), its text also goes in as text
+    /// runs with the caret or selection on them (`text_runs`): Orca reads and follows a
+    /// field only through those (AT-SPI's Text interface), not through the value.
+    fn accessible(
+        &self,
+        root: gpui::Stateful<gpui::Div>,
+        listening: bool,
+    ) -> gpui::Stateful<gpui::Div> {
+        let root = self.described(root);
+        if !listening {
+            return root;
+        }
+        let text = self.shown();
+        let selected = self.shown_offset(self.selected_range.start)
+            ..self.shown_offset(self.selected_range.end);
+        let reversed = self.selection_reversed;
+        let secret = self.secret;
+        root.a11y_synthetic_children(move |builder| {
+            text_runs(builder, &text, selected, reversed, secret)
+        })
+    }
+
+    /// The field's role, name, placeholder and value.
+    fn described(&self, root: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
         let placeholder = self
             .hint
             .map_or_else(|| self.placeholder.clone(), |hint| hint());
@@ -1148,7 +1170,7 @@ impl Render for TextInput {
             self.focused = false;
             let root = div().id("text-input");
             return self
-                .accessible(root)
+                .accessible(root, window.is_a11y_active())
                 .flex()
                 .track_focus(&self.focus_handle(cx))
                 .w_full()
@@ -1166,7 +1188,7 @@ impl Render for TextInput {
             self.hold_cursor(cx);
         }
         let root = div().id("text-input");
-        self.accessible(root)
+        self.accessible(root, window.is_a11y_active())
             .flex()
             .key_context("TextInput")
             .track_focus(&self.focus_handle(cx))
@@ -1469,6 +1491,139 @@ fn word_map(text: &str) -> Vec<(usize, bool)> {
     words
 }
 
+/// The most characters in one text run: AccessKit keeps a run's word starts as bytes.
+const RUN_CHARACTERS: usize = 255;
+
+/// One run's share of a text: its bytes, each character's length in bytes and the
+/// characters that start a word (both as AccessKit keeps them, in bytes).
+#[derive(Debug, PartialEq)]
+pub(crate) struct RunPlan {
+    pub(crate) bytes: Range<usize>,
+    pub(crate) character_lengths: Vec<u8>,
+    pub(crate) word_starts: Vec<u8>,
+}
+
+/// `text` cut into AccessKit's characters and runs. Each character is a grapheme, as the
+/// arrow keys move, except a grapheme over 255 bytes (a letter under a pile of combining
+/// marks, "zalgo" text): AccessKit keeps a character's length in a byte and slices the
+/// run's text by those lengths, so such a grapheme becomes several characters of at most
+/// 255 bytes, cut between its chars. The lengths of a run always add up to its bytes.
+/// Returns the runs and each character's byte offset.
+pub(crate) fn plan_text_runs(text: &str, secret: bool) -> (Vec<RunPlan>, Vec<usize>) {
+    let words = if secret { Vec::new() } else { word_map(text) };
+    let starts_word = |i: usize| words.get(i).is_some_and(|w| w.1) && (i == 0 || !words[i - 1].1);
+    // Each character: its offset, its length, whether it starts a word and whether it ends
+    // a line.
+    let mut characters: Vec<(usize, usize, bool, bool)> = Vec::new();
+    for (i, (at, g)) in text.grapheme_indices(true).enumerate() {
+        let mut from = 0;
+        while from < g.len() {
+            let mut to = g.len();
+            if to - from > u8::MAX as usize {
+                to = from + u8::MAX as usize;
+                while !g.is_char_boundary(to) {
+                    to -= 1;
+                }
+            }
+            let last = to == g.len();
+            characters.push((
+                at + from,
+                to - from,
+                from == 0 && starts_word(i),
+                last && g.ends_with('\n'),
+            ));
+            from = to;
+        }
+    }
+    // Each run's characters (`first..last`); an empty text still has one (empty) run, for
+    // the caret to sit on.
+    let mut runs: Vec<Range<usize>> = Vec::new();
+    let mut first = 0;
+    for (i, c) in characters.iter().enumerate() {
+        if c.3 || i + 1 - first == RUN_CHARACTERS {
+            runs.push(first..i + 1);
+            first = i + 1;
+        }
+    }
+    // The rest; and after a last line break, the empty line it starts.
+    let ends_line = characters.last().is_some_and(|c| c.3);
+    if first < characters.len() || runs.is_empty() || ends_line {
+        runs.push(first..characters.len());
+    }
+    let offset = |i: usize| characters.get(i).map_or(text.len(), |c| c.0);
+    let plans = runs
+        .iter()
+        .map(|range| RunPlan {
+            bytes: offset(range.start)..offset(range.end),
+            character_lengths: characters[range.clone()]
+                .iter()
+                .map(|c| c.1 as u8)
+                .collect(),
+            word_starts: range
+                .clone()
+                .filter(|&i| characters[i].2)
+                .map(|i| (i - range.start) as u8)
+                .collect(),
+        })
+        .collect();
+    (plans, characters.iter().map(|c| c.0).collect())
+}
+
+/// `text` (as drawn: dots for a password) as AccessKit's text runs under the current
+/// node, and the caret or selection (`selected`, in bytes of `text`; `reversed` when it
+/// was made leftwards) on that node. Orca reads and follows a field only through these
+/// (AT-SPI's Text interface). Characters and runs are `plan_text_runs`'; words start
+/// where `word_map`'s do (a password is one word). A run ends after each line break, as
+/// AccessKit wants, or after `RUN_CHARACTERS`.
+pub(crate) fn text_runs(
+    builder: &mut gpui::A11ySubtreeBuilder,
+    text: &str,
+    selected: Range<usize>,
+    reversed: bool,
+    secret: bool,
+) {
+    use gpui::accesskit::{Node, Role, TextPosition, TextSelection};
+    let (plans, offsets) = plan_text_runs(text, secret);
+    let mut ids = Vec::with_capacity(plans.len());
+    for (n, plan) in plans.iter().enumerate() {
+        let id = builder.synthetic_node_id(("text-run", n));
+        let mut run = Node::new(Role::TextRun);
+        run.set_value(&text[plan.bytes.clone()]);
+        run.set_character_lengths(plan.character_lengths.clone());
+        run.set_word_starts(plan.word_starts.clone());
+        builder.push_child(id, run);
+        ids.push(id);
+    }
+    // A byte offset as a run and a character in it: the start of the next line is on that
+    // line, the end of the text after the last run's last character.
+    let mut starts = Vec::with_capacity(plans.len());
+    let mut count = 0;
+    for plan in &plans {
+        starts.push(count..count + plan.character_lengths.len());
+        count += plan.character_lengths.len();
+    }
+    let position = |offset: usize| {
+        let index = offsets.iter().take_while(|at| **at < offset).count();
+        let n = starts
+            .iter()
+            .position(|range| index < range.end)
+            .unwrap_or(starts.len() - 1);
+        TextPosition {
+            node: ids[n],
+            character_index: index - starts[n].start,
+        }
+    };
+    let (anchor, focus) = if reversed {
+        (selected.end, selected.start)
+    } else {
+        (selected.start, selected.end)
+    };
+    builder.parent_node().set_text_selection(TextSelection {
+        anchor: position(anchor),
+        focus: position(focus),
+    });
+}
+
 /// Punctuation and the like, which ends a word. Letters and digits never are.
 fn is_punctuation(c: char) -> bool {
     !c.is_alphanumeric()
@@ -1512,6 +1667,62 @@ mod tests {
             at = next;
         }
         (right, left)
+    }
+
+    /// Each run's text cut by its character lengths, as AccessKit does when a screen
+    /// reader reads it (slicing panics off a char boundary).
+    fn run_characters(text: &str, secret: bool) -> Vec<Vec<String>> {
+        let (plans, offsets) = plan_text_runs(text, secret);
+        let mut all = Vec::new();
+        for plan in &plans {
+            let value = &text[plan.bytes.clone()];
+            let total: usize = plan.character_lengths.iter().map(|&n| n as usize).sum();
+            assert_eq!(total, value.len(), "lengths must add up to the run's text");
+            let mut at = 0;
+            let mut characters = Vec::new();
+            for &n in &plan.character_lengths {
+                assert!(n > 0);
+                characters.push(value[at..at + n as usize].to_string());
+                at += n as usize;
+            }
+            all.push(characters);
+        }
+        assert_eq!(offsets.len(), all.iter().map(Vec::len).sum::<usize>());
+        all
+    }
+
+    #[test]
+    fn a_grapheme_over_255_bytes_is_cut_into_characters_that_fit() {
+        // A letter under 300 combining acute accents: one 601-byte grapheme.
+        let zalgo = format!("a{}", "\u{301}".repeat(300));
+        assert_eq!(zalgo.graphemes(true).count(), 1);
+        let text = format!("Hi {zalgo} there\n{zalgo}");
+        let runs = run_characters(&text, false);
+        assert_eq!(runs.len(), 2);
+        // "Hi ", the grapheme in three pieces, " there\n".
+        assert_eq!(runs[0].len(), 3 + 3 + 7);
+        assert_eq!(runs[0][3..6].concat(), zalgo);
+        assert!(runs[0][3..6].iter().all(|c| c.len() <= 255));
+        assert_eq!(runs[1].concat(), zalgo);
+        // Its word starts once, at its first piece.
+        let (plans, _) = plan_text_runs(&text, false);
+        assert_eq!(plans[0].word_starts, vec![0, 3, 7]);
+        assert_eq!(plans[1].word_starts, vec![0]);
+    }
+
+    #[test]
+    fn text_runs_end_after_each_line_and_keep_an_empty_last_line() {
+        assert_eq!(run_characters("", false), vec![Vec::<String>::new()]);
+        let runs = run_characters("one\ntwo\n", false);
+        assert_eq!(runs.len(), 3);
+        assert_eq!(runs[0].concat(), "one\n");
+        assert!(runs[2].is_empty());
+        let long = "x".repeat(600);
+        let runs = run_characters(&long, true);
+        assert_eq!(
+            runs.iter().map(Vec::len).collect::<Vec<_>>(),
+            vec![255, 255, 90]
+        );
     }
 
     #[test]

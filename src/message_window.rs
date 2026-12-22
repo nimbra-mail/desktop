@@ -40,6 +40,10 @@ pub(super) struct MessageWindow {
     scrolled: crate::mail_views::Scrolled,
     /// A reply was just docked here (`reading::ToLatest`).
     to_latest: super::reading::ToLatest,
+    /// What can be pressed in the conversation, for Tab (`reader_keys`).
+    stops: super::reader_keys::Scope,
+    /// Gives the keys back to the window when the stop that had them goes.
+    _stop_lost: Option<gpui::Subscription>,
     /// The line under the toolbar while the thread or its emails load, as in the main
     /// window (`ui::LoadingLine`).
     loading_line: crate::ui::LoadingLine,
@@ -115,6 +119,8 @@ impl MessageWindow {
             scroll: gpui::ScrollHandle::new(),
             scrolled: Default::default(),
             to_latest: Default::default(),
+            stops: Default::default(),
+            _stop_lost: None,
             loading_line: Default::default(),
             line_timer: None,
             unseen_since: Some(std::time::Instant::now()),
@@ -907,6 +913,7 @@ impl Render for MessageWindow {
                 fold_lead: &self.fold_lead,
                 scrolling: self.scrolled.moving(),
                 to_latest: (&self.scroll, &self.to_latest),
+                stops: &self.stops,
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.
@@ -987,6 +994,16 @@ impl Render for MessageWindow {
         // the window's own view takes it, so its keys work again.
         let reply_gone =
             std::mem::replace(&mut self.had_reply, compose.is_some()) && compose.is_none();
+        if self._stop_lost.is_none() {
+            self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
+                if window
+                    .focused(cx)
+                    .is_some_and(|focus| this.stops.owns(&focus))
+                {
+                    window.focus(&this.focus, cx);
+                }
+            }));
+        }
         if !self.focused_once || reply_gone {
             self.focused_once = true;
             window.focus(&self.focus, cx);
@@ -997,6 +1014,12 @@ impl Render for MessageWindow {
             n.selection_watch(self.layouts.clone(), cx)
                 .into_any_element()
         });
+        // The notice over this window, said from here: its pop-up never has the focus
+        // (`menus::notices`).
+        let said = self
+            .owner
+            .read(cx)
+            .window_notice_echo(window.window_handle());
         let root = div()
             // The node that has the keyboard (`track_focus`), so a screen reader has the
             // window's focus somewhere; what is in it is named by its own nodes.
@@ -1009,6 +1032,7 @@ impl Render for MessageWindow {
             .flex_col()
             .size_full()
             .child(watch)
+            .children(said)
             .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy(cx)))
             // The same single-letter keys as in the main window, unless a reply is open here.
             .key_context(if raw_source.is_some() {
@@ -1019,11 +1043,51 @@ impl Render for MessageWindow {
                 "Mail"
             })
             .track_focus(&self.focus)
+            // Tab into the conversation and through it, as in the main window
+            // (`reader_keys`); Esc on a stop gives the keys back to the window.
+            .on_action(
+                cx.listener(|this, _: &super::reader_keys::IntoReader, window, cx| {
+                    this.stops.enter(true, window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &super::reader_keys::IntoReaderLast, window, cx| {
+                    this.stops.enter(false, window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &super::reader_keys::StopNext, window, cx| {
+                    if !this.stops.step(true, window, cx) {
+                        window.focus(&this.focus, cx);
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &super::reader_keys::StopPrev, window, cx| {
+                    if !this.stops.step(false, window, cx) {
+                        window.focus(&this.focus, cx);
+                    }
+                }),
+            )
+            .capture_any_mouse_down(|_, window, _| {
+                if crate::ui::set_keyboard_focus(false) {
+                    window.refresh();
+                }
+            })
+            .capture_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                if this.stops.has_focus(window) {
+                    window.focus(&this.focus, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
                 let here = window.window_handle();
                 this.owner.update(cx, |n, cx| {
                     if n.raw_source_in(here) {
                         n.close_raw_source(cx);
+                    } else {
+                        // The notice over this window (`menus::notices`).
+                        n.dismiss_window_notice(here, cx);
                     }
                 });
             }))

@@ -743,7 +743,7 @@ impl Nimbra {
                     if kept {
                         self.notice = Some(t!("sending-offline-queued"));
                     } else {
-                        self.tell(t!("sending-offline-not-kept"));
+                        self.tell_failure(t!("sending-offline-not-kept"));
                     }
                     self.went_offline(cx);
                 } else {
@@ -772,7 +772,7 @@ impl Nimbra {
                 if let Some(action) = sign_in {
                     let text: SharedString = error_text(&error).into();
                     self.notice_action = Some((text.clone(), action));
-                    self.notice = Some(text);
+                    self.say_failure(text);
                 }
             }
             // Not one to send again with a keystroke, or no room to show it.
@@ -886,7 +886,7 @@ impl Nimbra {
                 if let Some(action) = action {
                     this.notice_action = Some((said.clone(), action));
                 }
-                this.tell(said);
+                this.tell_failure(said);
                 cx.notify();
             })
             .ok();
@@ -1290,7 +1290,7 @@ impl Nimbra {
             self.notice_action = Some((text.clone(), NoticeAction::ViewScheduled));
             self.notice = Some(text);
         } else {
-            self.tell(t!("scheduling-not-scheduled", subject = subject));
+            self.tell_failure(t!("scheduling-not-scheduled", subject = subject));
         }
         if added && self.account_id == owner {
             self.read_scheduled(true, cx);
@@ -1403,10 +1403,10 @@ impl Nimbra {
                             this.notice = Some(t!("scheduling-sent", subject = &subject));
                         }
                         Some(SendReport::Gone) => {
-                            this.tell(t!("scheduling-gone", subject = subject))
+                            this.tell_failure(t!("scheduling-gone", subject = subject))
                         }
                         // Never sent again by itself: it is in Drafts, off the schedule.
-                        Some(SendReport::Unknown) => this.tell(maybe_sent_notice(&subject)),
+                        Some(SendReport::Unknown) => this.tell_failure(maybe_sent_notice(&subject)),
                         // Offline and the like (or not marked as on its way): tried again
                         // on the next check.
                         Some(SendReport::NotSaved) | None => {}

@@ -1043,6 +1043,15 @@ impl Nimbra {
                 .when(keyed == Some(i), |d| {
                     d.when(!shown, |d| d.bg(hover))
                         .child(super::list::cursor_ring(t, ITEM_RADIUS))
+                        .child(super::keyboard_menus::keyed_place(
+                            super::keyboard_menus::Keyed::Space(i),
+                        ))
+                })
+                // Its menu from a screen reader, as from Shift+F10 (`keyboard_menus`).
+                .map(|d| {
+                    super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                        this.open_space_menu_by_keys(i, window, cx)
+                    })
                 })
                 // The keys on it: what a screen reader is told has the focus.
                 .when(keyed == Some(i) && self.sidebar_claims_focus(), |d| {

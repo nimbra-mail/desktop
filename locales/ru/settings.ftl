@@ -258,9 +258,15 @@ settings-custom-low-contrast = Часть текста может плохо ч�
 settings-custom-send = Отправить
 settings-interface-size = Размер интерфейса
 settings-interface-size-detail = Всё в окнах Nimbra ({ -alt }{ -mod }+ и { -alt }{ -mod }−)
+settings-follow-text-size = Следовать размеру текста в системе
+settings-follow-text-size-detail = Размер интерфейса растёт вместе с размером текста из настроек универсального доступа системы
 settings-text-size = Размер текста писем
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Текст ваших писем: { $size } ({ -mod }+ и { -mod }−)
+settings-contrast = Контраст
+settings-contrast-detail = Повышенный рисует текст и края чётче. «Как в системе» следует настройкам универсального доступа системы.
+settings-contrast-system = Как в системе
+settings-contrast-increased = Повышенный
 settings-scrollbars = Показывать полосы прокрутки
 settings-scrollbars-detail = Полоса рядом с каждым прокручиваемым списком и письмом: видно, где вы, и её можно перетаскивать.
 settings-app-icon = Значок приложения

@@ -243,9 +243,15 @@ settings-custom-low-contrast = 部分文字在其背景上可能难以阅读
 settings-custom-send = 发送
 settings-interface-size = 界面大小
 settings-interface-size-detail = Nimbra 窗口中的所有内容（{ -alt }{ -mod }+ 和 { -alt }{ -mod }−）
+settings-follow-text-size = 跟随系统文字大小
+settings-follow-text-size-detail = 界面大小随系统辅助功能设置中的文字大小一起变大
 settings-text-size = 邮件文字大小
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 邮件的文字：{ $size }（{ -mod }+ 和 { -mod }−）
+settings-contrast = 对比度
+settings-contrast-detail = 增强会以更鲜明的方式绘制文字和边缘。跟随系统会遵循系统的辅助功能设置。
+settings-contrast-system = 跟随系统
+settings-contrast-increased = 增强
 settings-scrollbars = 显示滚动条
 settings-scrollbars-detail = 在每个可滚动的列表和邮件旁显示滚动条，可看到当前位置并拖动浏览。
 settings-app-icon = App 图标

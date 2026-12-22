@@ -244,7 +244,7 @@ impl SettingsWindow {
                         .border_1()
                         .border_color(t.border)
                         .child(div().w_full().child(self.smime_password.clone()))
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .child(
                     button(t, ButtonKind::Ghost, &t!("settings-smime-cancel"), None)

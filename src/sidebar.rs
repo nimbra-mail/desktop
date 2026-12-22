@@ -189,21 +189,22 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let hover = t.hover;
-        div()
+        // Drawn 22 across, taking the pointer over 24 (`ui::small_target`), in its place.
+        let pad = (crate::ui::TARGET - 22.) / 2.;
+        crate::ui::small_target(22.)
             .id(id)
-            .mt(dp(10.))
-            .mr(dp(4.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(dp(22.))
-            .rounded(dp(6.))
+            .mt(dp(10. - pad))
+            .mr(dp(4. - pad))
             .cursor_pointer()
-            .text_color(t.text3)
-            .hover(move |s| s.bg(hover))
             .role(gpui::Role::Button)
             .labelled_tip(t.dark, tooltip, "")
-            .child("+")
+            .child(
+                crate::ui::small_target_face(22.)
+                    .rounded(dp(6.))
+                    .text_color(t.text3)
+                    .group_hover(crate::ui::TARGET_GROUP, move |s| s.bg(hover))
+                    .child("+"),
+            )
             .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
     }
 
@@ -1291,24 +1292,10 @@ impl Nimbra {
                 )
             })
             .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
-            // Right-click: rename or delete the label; under All inboxes, delete it
-            // from the accounts picked. Not one the server keeps (`Label::fixed`).
-            .when(role.is_none() && !self.label_row_fixed(own, index), |d| {
-                d.on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
-                        this.menu_at =
-                            (from_screen(event.position.x), from_screen(event.position.y));
-                        this.menu_dismissed = None;
-                        let menu = if own {
-                            Menu::Label(index)
-                        } else {
-                            Menu::EveryLabel(index)
-                        };
-                        this.toggle_menu(menu, window, cx);
-                    }),
-                )
-            })
+            // Right-click (or Shift+F10 on it): rename, move or delete the label; under All
+            // inboxes, delete it from the accounts picked. Not one the server keeps
+            // (`Label::fixed`), nor a shared mailbox's own Inbox or Sent.
+            .map(|d| self.menu_row(d, view, cursor, cx))
             .press(t);
         let row = draggable(
             row,
@@ -1403,6 +1390,37 @@ impl Nimbra {
         } else {
             el
         }
+    }
+
+    /// A mailbox's or label's row with its menu (`Nimbra::sidebar_menu`): a right-click
+    /// opens it at the pointer, a screen reader's Show Menu and Shift+F10 at the row, whose
+    /// place is noted while the keys are on it.
+    fn menu_row(
+        &self,
+        row: Stateful<Div>,
+        view: View,
+        cursor: &Option<SidebarRow>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let keyed = cursor.as_ref() == Some(&SidebarRow::Mailbox(view));
+        row.when(keyed, |d| {
+            d.child(super::keyboard_menus::keyed_place(
+                super::keyboard_menus::Keyed::Sidebar(view),
+            ))
+        })
+        .when(self.sidebar_menu(view).is_some(), |d| {
+            d.on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    this.open_sidebar_menu(view, event.position, window, cx);
+                }),
+            )
+            .map(|d| {
+                super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                    this.open_sidebar_menu_by_keys(view, window, cx)
+                })
+            })
+        })
     }
 
     /// The sidebar's search field, at the top of its rows (an empty Space's too): click or
@@ -1625,7 +1643,7 @@ impl Nimbra {
                         .children(
                             count
                                 .clone()
-                                .map(|n| mono(n, if shown { t.violet } else { t.text3 })),
+                                .map(|n| mono(n, if shown { t.accent_text } else { t.text3 })),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if id == this.account_id {
@@ -1647,6 +1665,7 @@ impl Nimbra {
                         let color = account.color.clone();
                         std::rc::Rc::new(move || {
                             let t = Theme::of(dark).with_account_color(color.as_deref());
+                            let counted = if shown { t.accent_text } else { t.text3 };
                             div()
                                 .flex()
                                 .flex_none()
@@ -1670,11 +1689,7 @@ impl Nimbra {
                                         .text_color(if shown { t.text } else { t.text2 })
                                         .child(name.clone()),
                                 )
-                                .children(
-                                    count
-                                        .clone()
-                                        .map(|n| mono(n, if shown { t.violet } else { t.text3 })),
-                                )
+                                .children(count.clone().map(|n| mono(n, counted)))
                                 .into_any_element()
                         })
                     };
@@ -1898,16 +1913,9 @@ impl Nimbra {
                 // Shown only while its section shows what it hides.
                 .when(hidden, |d| d.opacity(0.5))
                 .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
-                // Right-click: hide it, or put the section back as it was.
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
-                        this.menu_at =
-                            (from_screen(event.position.x), from_screen(event.position.y));
-                        this.menu_dismissed = None;
-                        this.toggle_menu(Menu::Mailbox(view), window, cx);
-                    }),
-                );
+                // Right-click (or Shift+F10 on it): hide it, move it, or put the section back
+                // as it was.
+                .map(|d| self.menu_row(d, view, &cursor, cx));
             let row = draggable(
                 row,
                 DraggedView {
@@ -3267,7 +3275,7 @@ pub(super) fn nav_in(
                 .children(after),
         )
         // The open one's icon and count in the accent, on its tint (the Figma kit's NavItem).
-        .children(count.map(|n| mono(n, if selected { t.violet } else { t.text3 })))
+        .children(count.map(|n| mono(n, if selected { t.accent_text } else { t.text3 })))
 }
 
 /// A sidebar row as a screen reader has it: an item of the sidebar's tree, named `name`

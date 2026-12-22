@@ -1002,7 +1002,7 @@ fn activity_row(t: &Theme, entry: &Entry, full: bool) -> AnyElement {
     let outcome = match entry.outcome {
         Outcome::Done => None,
         Outcome::Refused => Some((t!("settings-assistants-was-refused"), t.text3)),
-        Outcome::Failed => Some((t!("settings-assistants-failed"), t.rose)),
+        Outcome::Failed => Some((t!("settings-assistants-failed"), t.error)),
     };
     // One entry for a screen reader: what was done, then the account, when, and how it
     // ended when it didn't go through.

@@ -36,6 +36,7 @@ actions-menu-checking = Kontrollerar Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Stäng
+actions-notice-in-palette-a11y = { $action } finns också i kommandopaletten, { $key }.
 actions-menu-undo = Ångra
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Radera mapp…
 actions-menu-new-label-inside = Ny etikett i den…
 actions-menu-delete-label = Radera etikett…
 actions-menu-delete-tag = Radera tagg…
+actions-menu-move-up = Flytta upp
+actions-menu-move-down = Flytta ned
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Visa i sidofältet

@@ -36,6 +36,7 @@ actions-menu-checking = Nimbra { $version } controleren…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Sluit
+actions-notice-in-palette-a11y = { $action } staat ook in het opdrachtenpalet, { $key }.
 actions-menu-undo = Herstel
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Verwijder map…
 actions-menu-new-label-inside = Nieuw label hierin…
 actions-menu-delete-label = Verwijder label…
 actions-menu-delete-tag = Verwijder tag…
+actions-menu-move-up = Omhoog
+actions-menu-move-down = Omlaag
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Toon in navigatiekolom

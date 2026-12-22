@@ -1187,7 +1187,7 @@ impl Nimbra {
         else {
             eprintln!("nimbra: mail store unavailable; continuing without it");
             self.inbox_saved_empty = false;
-            self.tell(store_unavailable());
+            self.tell_failure(store_unavailable());
             if !self.outbox.changes.is_empty() {
                 self.went_offline(cx);
             }
@@ -2304,7 +2304,7 @@ impl Nimbra {
                         }
                         // Never sent again by itself: in Drafts, off the schedule.
                         if unsure > 0 {
-                            this.tell(t!("scheduling-maybe-sent", n = unsure));
+                            this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
                         }
                         // In its inbox (and All inboxes) now, not at the next check, and
                         // counted: the unread number above was read before it woke.
@@ -3001,7 +3001,7 @@ impl Nimbra {
         if quiet {
             self.sync_owed = true;
         } else if done && listing.failed > 0 {
-            self.notice = Some(t!("app-mailbox-not-checked", n = listing.failed));
+            self.say_failure(t!("app-mailbox-not-checked", n = listing.failed));
         }
         // Count only; never addresses or subjects.
         eprintln!(
@@ -3713,7 +3713,7 @@ impl Nimbra {
                 {
                     // Listed again in Drafts, where it still is.
                     this.pending.forget(View::Drafts, &account, &thread);
-                    this.notice = Some(t!(
+                    this.say_failure(t!(
                         "app-mailbox-draft-not-deleted",
                         error = error_text(&error)
                     ));

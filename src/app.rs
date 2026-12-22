@@ -53,6 +53,12 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 #[path = "settings_keys.rs"]
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
+pub(crate) use settings_keys::paint_ring;
+
+// The open conversation from the keyboard: Tab, Shift-Tab, Return and Esc in the reader.
+#[path = "reader_keys.rs"]
+pub(crate) mod reader_keys;
+pub(crate) use reader_keys::bindings as reader_key_bindings;
 
 #[path = "empty_space.rs"]
 mod empty_space;
@@ -66,6 +72,7 @@ mod certificates;
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
+pub(crate) use labels::sheet_bindings as label_sheet_bindings;
 
 #[path = "outgoing.rs"]
 mod outgoing;
@@ -109,6 +116,9 @@ mod diagnostics;
 // Labels and folders dragged among the sidebar's.
 #[path = "drag_labels.rs"]
 mod drag_labels;
+// Right-click menus and dragging in the sidebar, from the keyboard.
+#[path = "keyboard_menus.rs"]
+pub(crate) mod keyboard_menus;
 // Conversations dragged from the list onto the sidebar.
 #[path = "drag_threads.rs"]
 mod drag_threads;
@@ -183,6 +193,9 @@ mod place_tests;
 #[cfg(test)]
 #[path = "pull_tests.rs"]
 mod pull_tests;
+#[cfg(test)]
+#[path = "reader_keys_tests.rs"]
+mod reader_keys_tests;
 #[cfg(test)]
 #[path = "sample_spaces_tests.rs"]
 mod sample_spaces_tests;
@@ -1337,6 +1350,18 @@ pub struct Nimbra {
     /// The button the notice with this text offers; any other notice has none.
     notice_action: Option<(SharedString, NoticeAction)>,
     notice_gen: usize,
+    /// The notice with this text reports a failure (`say_failure`): it stays until put away, and
+    /// a screen reader is told it at once (`menus::notices`). Forgotten once no notice has
+    /// these words any more (`forget_gone_failure`).
+    notice_failure: Option<SharedString>,
+    /// The time the main window's notice, the one over a message window, and the Undo
+    /// pill have left on screen (`menus::notices`).
+    notice_clock: menus::NoticeClock,
+    window_notice_clock: menus::NoticeClock,
+    undo_clock: menus::NoticeClock,
+    /// What the Undo pill says, said from the main window when the pill is a pop-up of its
+    /// own (`undo_echo`); `None` for an action's, whose progress changes all the time.
+    undo_said: Option<SharedString>,
     /// A notice about something done in a message window, shown over that window rather
     /// than the main one, which it may cover (`say_in`, `sync_window_notice`); the one
     /// showing, and its pop-up.
@@ -1538,6 +1563,8 @@ pub struct Nimbra {
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
     label_picking: bool,
+    /// The label sheet's controls' focus handles, for its keys (`labels::SheetStop`).
+    label_stops: labels::SheetStops,
     /// The colour picked in the label sheet (`#rrggbb`, `label_colors::PALETTE`), or none
     /// for the automatic one.
     label_color: Option<String>,
@@ -1873,6 +1900,13 @@ pub struct Nimbra {
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
+    /// The open conversation's stops for the keyboard: Tab from the list (`reader_keys`).
+    reader_stops: reader_keys::Scope,
+    /// The stops of the conversation being drawn: the reading pane's or a message window's.
+    stops_now: std::cell::RefCell<Option<reader_keys::Scope>>,
+    /// Gives the keys back to the window when the stop that had them goes with its
+    /// conversation (`reader_keys`).
+    _stop_lost: Option<gpui::Subscription>,
     /// Whether it is scrolling, for its emails (`mail_views::Scrolled`).
     reader_scrolled: crate::mail_views::Scrolled,
     /// The conversation `reader_scroll` is scrolled in: another one opens at its top
@@ -2011,7 +2045,7 @@ impl Nimbra {
             // Signature pictures taken out or changed in an earlier run.
             settings.forget_unused_pictures();
         }
-        crate::ui::set_zoom_to_fit(settings.zoom(), cx);
+        crate::ui::apply_interface_size(settings.interface_zoom);
         crate::usage::opened(settings.usage_counts);
         crate::data::note_picked_tones(&settings);
         // Screenshots show the sample account with signatures of its own.
@@ -2305,6 +2339,11 @@ impl Nimbra {
             notice_shown: None,
             notice_action: None,
             notice_gen: 0,
+            notice_failure: None,
+            notice_clock: Default::default(),
+            window_notice_clock: Default::default(),
+            undo_clock: Default::default(),
+            undo_said: None,
             window_notice: None,
             window_notice_shown: None,
             window_notice_popup: None,
@@ -2373,6 +2412,7 @@ impl Nimbra {
             label_parent: None,
             label_color: None,
             label_picking: false,
+            label_stops: Default::default(),
             label_account: None,
             _new_label_subscription: None,
             move_targets: Vec::new(),
@@ -2670,6 +2710,9 @@ impl Nimbra {
             space_revealed: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
+            reader_stops: Default::default(),
+            stops_now: Default::default(),
+            _stop_lost: None,
             reader_scrolled: Default::default(),
             reader_scrolled_for: None,
             found_scroll: Default::default(),
@@ -3731,7 +3774,7 @@ impl Nimbra {
         let offset = self.message_windows.len() as f32 * 24.;
         // Opened after this update: the new window reads the app as it draws.
         cx.defer(move |cx| {
-            let size = gpui::size(to_screen(900.), to_screen(780.));
+            let size = crate::ui::window_size((900., 780.), cx);
             // Over the main window, on its display, each further one a step down and right.
             let (display_id, mut bounds) = crate::popup::over_main_window(size, cx);
             bounds.origin.x += to_screen(offset);
@@ -3739,7 +3782,7 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
+                    window_min_size: Some(crate::ui::window_size((520., 420.), cx)),
                     ..crate::ui::app_window(
                         mail.subject.clone(),
                         gpui::WindowBounds::Windowed(bounds),
@@ -3990,11 +4033,11 @@ impl Nimbra {
         cx.defer(move |cx| {
             // Over the main window, on its display.
             let (display_id, bounds) =
-                crate::popup::over_main_window(gpui::size(to_screen(860.), to_screen(620.)), cx);
+                crate::popup::over_main_window(crate::ui::window_size((860., 620.), cx), cx);
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
+                    window_min_size: Some(crate::ui::window_size((720., 480.), cx)),
                     ..crate::ui::app_window(
                         t!("app-settings-window"),
                         gpui::WindowBounds::Windowed(bounds),
@@ -4069,7 +4112,7 @@ impl Nimbra {
                 .iter()
                 .find(|a| a.id == out.account)
                 .map(|a| a.email.clone());
-            self.notice = Some(match whose {
+            self.say_failure(match whose {
                 Some(whose) => t!("app-other-sign-in-expired", whose = whose),
                 None => t!("app-another-sign-in-expired"),
             });
@@ -4110,7 +4153,7 @@ impl Nimbra {
             self.selected = 0;
             self.palette = false;
             self.status = Status::SignedOut;
-            self.notice = Some(if self.is_microsoft(&self.account_id) {
+            self.say_failure(if self.is_microsoft(&self.account_id) {
                 t!("app-microsoft-expired")
             } else if self.jmap_password(&self.account_id) {
                 t!("app-password-refused")
@@ -4130,7 +4173,7 @@ impl Nimbra {
             self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
         } else if !self.limited(&self.account_id, &error) {
-            self.notice = Some(error_text(&error).into());
+            self.say_failure(error_text(&error));
         }
         cx.notify();
     }
@@ -4255,6 +4298,8 @@ impl Nimbra {
     }
 
     fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        // A key moved the keys: where they are shows (`ui::focus_edge`) until a click.
+        crate::ui::set_keyboard_focus(true);
         if self.palette {
             self.palette_step(delta, cx);
         } else if self.pane == Pane::Sidebar {
@@ -5033,6 +5078,16 @@ impl Nimbra {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.fit_panes(window, cx);
+        if self._stop_lost.is_none() {
+            self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
+                if window
+                    .focused(cx)
+                    .is_some_and(|focus| this.reader_stops.owns(&focus))
+                {
+                    window.focus(&this.focus, cx);
+                }
+            }));
+        }
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
@@ -5214,6 +5269,7 @@ impl Nimbra {
             .filter(|_| crate::integration::app_is_active() && crate::blur::is_visible(window));
         if notice != self.notice_shown {
             self.notice_shown = notice.clone();
+            self.forget_gone_failure();
             let room = from_screen(window.bounds().size.width);
             let action = self
                 .notice_action
@@ -5406,6 +5462,42 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &First, _, cx| this.step_to_end(false, cx)))
             .on_action(cx.listener(|this, _: &Last, _, cx| this.step_to_end(true, cx)))
             .on_action(cx.listener(|this, _: &FocusSidebar, _, cx| this.focus_sidebar(cx)))
+            // The context menu, the Unread filter and the sidebar's order by key.
+            .map(|d| keyboard_menus::on_keys(d, cx))
+            // Tab: into the open conversation and through it (`reader_keys`).
+            // The reading pane is drawn again for its ring (it is a cached view).
+            .on_action(
+                cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
+                    if this.reader_stops.enter(true, window, cx) {
+                        this.notify_reader(cx);
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &reader_keys::IntoReaderLast, window, cx| {
+                    if this.reader_stops.enter(false, window, cx) {
+                        this.notify_reader(cx);
+                    }
+                }),
+            )
+            .on_action(cx.listener(|this, _: &reader_keys::StopNext, window, cx| {
+                if !this.reader_stops.step(true, window, cx) {
+                    window.focus(&this.focus, cx);
+                }
+                this.notify_reader(cx);
+            }))
+            .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
+                if !this.reader_stops.step(false, window, cx) {
+                    window.focus(&this.focus, cx);
+                }
+                this.notify_reader(cx);
+            }))
+            // A click puts the reader's focus ring away until a key moves the keys again.
+            .capture_any_mouse_down(|_, window, _| {
+                if crate::ui::set_keyboard_focus(false) {
+                    window.refresh();
+                }
+            })
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
                 if this.space_band_cursor().is_some() && !this.palette {
                     // In the Space switcher: the next Space.
@@ -5675,6 +5767,12 @@ impl Nimbra {
                     this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
+                } else if this.dismiss_notice(cx) {
+                    // The notice at the bottom, before the panes (`menus::notices`).
+                } else if this.reader_stops.has_focus(window) {
+                    // On a stop in the open conversation: the keys go back to the list.
+                    window.focus(&this.focus, cx);
+                    this.notify_reader(cx);
                 } else if this.pane == Pane::Sidebar && !this.palette {
                     this.leave_sidebar(cx);
                 } else if !this.picked.is_empty() && !this.palette {

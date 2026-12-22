@@ -35,6 +35,7 @@ actions-menu-checking = Nimbra { $version }を確認中…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = 閉じる
+actions-notice-in-palette-a11y = { $action } はコマンドパレット ({ $key }) にもあります。
 actions-menu-undo = 取り消す
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -76,6 +77,8 @@ actions-menu-delete-folder = フォルダを削除…
 actions-menu-new-label-inside = 中に新規ラベル…
 actions-menu-delete-label = ラベルを削除…
 actions-menu-delete-tag = タグを削除…
+actions-menu-move-up = 上へ移動
+actions-menu-move-down = 下へ移動
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = サイドバーに表示

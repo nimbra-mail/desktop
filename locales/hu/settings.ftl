@@ -248,9 +248,15 @@ settings-custom-low-contrast = Egyes szövegek nehezen olvashatók a hátterük�
 settings-custom-send = Küldés
 settings-interface-size = Felület mérete
 settings-interface-size-detail = Minden a Nimbra ablakaiban ({ -alt }{ -mod }+ és { -alt }{ -mod }−)
+settings-follow-text-size = A rendszer szövegméretének követése
+settings-follow-text-size-detail = A felület mérete a rendszer akadálymentességi beállításaiban megadott szövegmérettel együtt nő
 settings-text-size = Levelek betűmérete
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Az e-mailek szövege: { $size } ({ -mod }+ és { -mod }−)
+settings-contrast = Kontraszt
+settings-contrast-detail = A Fokozott erősebben rajzolja a szöveget és a széleket. A Rendszer a rendszer akadálymentességi beállításait követi.
+settings-contrast-system = Rendszer
+settings-contrast-increased = Fokozott
 settings-scrollbars = Görgetősávok megjelenítése
 settings-scrollbars-detail = Sáv minden görgethető lista és e-mail mellett: látod, hol tartasz, és húzással mozoghatsz.
 settings-app-icon = Alkalmazásikon

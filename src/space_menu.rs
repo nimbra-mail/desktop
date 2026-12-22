@@ -164,6 +164,14 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Opened by a key (`keyboard_menus`): the keys on its first row, as a screen reader
+    /// says it.
+    pub(super) fn space_menu_from_keys(&mut self) {
+        if let Some(menu) = &mut self.space_menu {
+            menu.active = Some(0);
+        }
+    }
+
     pub(super) fn close_space_menu(&mut self, cx: &mut Context<Self>) {
         if self.space_menu.take().is_some() {
             cx.notify();

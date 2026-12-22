@@ -248,9 +248,15 @@ settings-custom-low-contrast = Κάποιο κείμενο ίσως διαβάζ
 settings-custom-send = Αποστολή
 settings-interface-size = Μέγεθος περιβάλλοντος
 settings-interface-size-detail = Όλα όσα υπάρχουν στα παράθυρα του Nimbra ({ -alt }{ -mod }+ και { -alt }{ -mod }−)
+settings-follow-text-size = Ακολούθηση μεγέθους κειμένου συστήματος
+settings-follow-text-size-detail = Το μέγεθος περιβάλλοντος μεγαλώνει με το μέγεθος κειμένου που ορίζεται στις ρυθμίσεις προσβασιμότητας του συστήματος
 settings-text-size = Μέγεθος κειμένου μηνυμάτων
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Το κείμενο των email σας: { $size } ({ -mod }+ και { -mod }−)
+settings-contrast = Αντίθεση
+settings-contrast-detail = Η αυξημένη σχεδιάζει κείμενο και περιγράμματα πιο έντονα. Το Σύστημα ακολουθεί τις ρυθμίσεις προσβασιμότητας του συστήματος.
+settings-contrast-system = Σύστημα
+settings-contrast-increased = Αυξημένη
 settings-scrollbars = Εμφάνιση γραμμών κύλισης
 settings-scrollbars-detail = Μια γραμμή δίπλα σε κάθε λίστα και email που κυλά, για να βλέπετε πού βρίσκεστε και να τη σύρετε.
 settings-app-icon = Εικονίδιο εφαρμογής

@@ -36,6 +36,7 @@ actions-menu-checking = Ellenőrzés: Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Elvetés
+actions-notice-in-palette-a11y = A(z) { $action } a parancspalettán is megtalálható, { $key }.
 actions-menu-undo = Visszavonás
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Mappa törlése…
 actions-menu-new-label-inside = Új címke ezen belül…
 actions-menu-delete-label = Címke törlése…
 actions-menu-delete-tag = Kulcsszó törlése…
+actions-menu-move-up = Feljebb
+actions-menu-move-down = Lejjebb
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Megjelenítés az oldalsávban

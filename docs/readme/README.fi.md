@@ -69,6 +69,7 @@
 - **Toimii avustajasi kanssa.** Claude, Cursor tai mikä tahansa MCP-sovellus, sallimillasi tileillä.
 - **Vaalea ja tumma,** ja sähköpostit tummennetaan sopimaan.
 - **Puhuu kieltäsi,** samaa kuin järjestelmäsi.
+- **Kaikille saavutettava.** VoiceOver, Lukija, NVDA ja Orca lukevat jokaisen näkymän, ja jokainen toiminto onnistuu näppäimistöllä. [Näin se toimii](https://nimbra.me/accessibility)
 
 [Kaikki, mitä se osaa](../../docs/guide.md#features)
 

@@ -266,9 +266,15 @@ settings-custom-low-contrast = Některý text může být na svém pozadí špat
 settings-custom-send = Odeslat
 settings-interface-size = Velikost rozhraní
 settings-interface-size-detail = Vše v oknech Nimbry ({ -alt }{ -mod }+ a { -alt }{ -mod }−)
+settings-follow-text-size = Řídit se velikostí textu systému
+settings-follow-text-size-detail = Velikost rozhraní roste s velikostí textu nastavenou v systémových předvolbách zpřístupnění
 settings-text-size = Velikost textu pošty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Text tvých e-mailů: { $size } ({ -mod }+ a { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Zvýšený kreslí text a okraje výrazněji. Systém se řídí systémovými předvolbami zpřístupnění.
+settings-contrast-system = Systém
+settings-contrast-increased = Zvýšený
 settings-scrollbars = Zobrazit posuvníky
 settings-scrollbars-detail = Pruh vedle každého seznamu a e-mailu, který se posouvá: ukáže, kde jsi, a tažením se posuneš.
 settings-app-icon = Ikona aplikace

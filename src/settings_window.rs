@@ -2317,7 +2317,8 @@ fn switch_at(t: &Theme, at: f32) -> Div {
             a: t.hover.a + (t.violet.a - t.hover.a) * at,
             ..crate::theme::mixed(t.hover, t.violet, at)
         })
-        .border_color(t.border_strong.opacity(1. - at))
+        // Off, its edge shows it is there (`control_edge`), fading as it turns on.
+        .border_color(t.control_edge.opacity(1. - at))
         .child(
             div()
                 // The track's inside (32) less the knob.
@@ -2325,6 +2326,10 @@ fn switch_at(t: &Theme, at: f32) -> Div {
                 .size(dp(17.))
                 .rounded_full()
                 .bg(gpui::white())
+                // In light, the white knob on a near-white track: outlined too while off.
+                .when(!t.dark, |d| {
+                    d.border_1().border_color(t.control_edge.opacity(1. - at))
+                })
                 // All round, not dropped below it, so it doesn't look set high.
                 .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
@@ -2968,7 +2973,7 @@ impl SettingsWindow {
                         this.owner.update(cx, |n, cx| {
                             match crate::system::set_open_at_login(!n.login_item) {
                                 Ok(()) => n.login_item = !n.login_item,
-                                Err(message) => n.notice = Some(message.into()),
+                                Err(message) => n.say_failure(message),
                             }
                             cx.notify();
                         });
@@ -3714,7 +3719,7 @@ impl SettingsWindow {
                                     )
                                     .child(meta(provider.clone(), t.text3))
                                     .children(error.clone().map(|error| {
-                                        div().text_size(dp(12.5)).text_color(t.rose).child(error)
+                                        div().text_size(dp(12.5)).text_color(t.error).child(error)
                                     }))
                                     .children(hint.clone().map(|hint| {
                                         div().text_size(dp(12.5)).text_color(t.text3).child(hint)
@@ -3826,26 +3831,30 @@ impl SettingsWindow {
                     )
                     .when(has_chosen, |d| {
                         d.child(
+                            // Drawn 18 across, taking the pointer over 24 (`ui::small_target`).
                             div()
                                 .id(("remove-picture", i))
                                 .role(Role::Button)
                                 .aria_description(shown_name.clone())
                                 .absolute()
-                                .right(dp(-4.))
-                                .bottom(dp(-4.))
+                                .right(dp(-4. - (crate::ui::TARGET - 18.) / 2.))
+                                .bottom(dp(-4. - (crate::ui::TARGET - 18.) / 2.))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .size(dp(18.))
-                                .rounded_full()
-                                .bg(t.raised)
-                                .border_1()
-                                .border_color(t.border_strong)
+                                .size(dp(crate::ui::TARGET))
                                 .cursor_pointer()
                                 .invisible()
                                 .group_hover(hover_group, |s| s.visible())
                                 .labelled_tip(t.dark, t!("settings-account-remove-picture"), "")
-                                .child(icon("x", 10., t.text2))
+                                .child(
+                                    crate::ui::small_target_face(18.)
+                                        .rounded_full()
+                                        .bg(t.raised)
+                                        .border_1()
+                                        .border_color(t.border_strong)
+                                        .child(icon("x", 10., t.text2)),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     // The photo under it would choose a picture.
                                     cx.stop_propagation();
@@ -3948,7 +3957,7 @@ impl SettingsWindow {
                     )
                     .child(details)
                     .when_some(error, |d, error| {
-                        d.child(div().text_size(dp(12.5)).text_color(t.rose).child(error))
+                        d.child(div().text_size(dp(12.5)).text_color(t.error).child(error))
                     })
                     .when_some(hint, |d, hint| {
                         d.child(div().text_size(dp(12.5)).text_color(t.text3).child(hint))
@@ -4283,8 +4292,8 @@ impl SettingsWindow {
             n.settings.dark_emails,
             n.settings.theme_colors,
             n.settings.reader_text,
-            // The size drawn at: what was picked, or the largest that fits below it.
-            (crate::ui::zoom() * 100.).round() as u16,
+            // The size picked (the system's text size scales it, `ui::zoom_for`).
+            crate::ui::interface_size(n.settings.interface_zoom),
             n.settings.newest_first,
             n.settings.subject_own_line,
             n.look,
@@ -4484,8 +4493,8 @@ impl SettingsWindow {
                     },
                 )),
         );
-        // Only the sizes the main window fits on its screen at (`ui::sizes_that_fit`).
-        let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
+        // Every size on every screen: past what the main window fits, its panes give way.
+        let steps = crate::ui::ZOOM_STEPS;
         let labels: Vec<String> = steps.iter().map(|s| format!("{s}%")).collect();
         let zoom_setting = setting!(
             Appearance,
@@ -4714,6 +4723,71 @@ impl SettingsWindow {
                     }))
             },
         );
+        // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
+        // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
+        let display = crate::display_prefs::current();
+        let follow_setting = setting!(
+            Appearance,
+            "follow-text-size",
+            "settings-follow-text-size",
+            "settings-follow-text-size-detail",
+            keywords = ["zoom", "scale", "accessibility", "large text"],
+            available = |_| !cfg!(target_os = "macos")
+        );
+        let follow_row = (!cfg!(target_os = "macos")).then(|| {
+            self.setting_row(t, follow_setting, |id| {
+                switch(t, id, display.follow_text_size)
+                    .stop(self.stops.get(id, cx).tab_stop(true).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let prefs = crate::display_prefs::DisplayPrefs {
+                            follow_text_size: !display.follow_text_size,
+                            ..display
+                        };
+                        this.owner
+                            .update(cx, |n, cx| n.set_display_prefs(prefs, cx));
+                        cx.notify();
+                    }))
+            })
+        });
+        // As the system asks (macOS Increase Contrast, a Windows contrast theme, a Linux
+        // desktop's high contrast), or always increased where the desktop has no such
+        // setting.
+        let contrast_setting = setting!(
+            Appearance,
+            "contrast",
+            "settings-contrast",
+            "settings-contrast-detail",
+            keywords = ["contrast", "accessibility", "high contrast"]
+        );
+        let contrasts = [
+            crate::display_prefs::Contrast::System,
+            crate::display_prefs::Contrast::Increased,
+        ];
+        let contrast_row = self.setting_row(t, contrast_setting, |id| {
+            self.choice_with(
+                t,
+                id,
+                &contrast_setting.label(),
+                &[
+                    t!("settings-contrast-system").as_ref(),
+                    t!("settings-contrast-increased").as_ref(),
+                ],
+                contrasts
+                    .iter()
+                    .position(|c| *c == display.contrast)
+                    .unwrap_or(0),
+                cx,
+                move |this, i, cx| {
+                    let prefs = crate::display_prefs::DisplayPrefs {
+                        contrast: contrasts[i],
+                        ..display
+                    };
+                    this.owner
+                        .update(cx, |n, cx| n.set_display_prefs(prefs, cx));
+                    cx.notify();
+                },
+            )
+        });
         // Every window draws them, or not, from its next frame (`scrollbars.rs`).
         let scrollbars = crate::scrollbars::shown();
         let scrollbars_row = self.setting_row(
@@ -4818,7 +4892,14 @@ impl SettingsWindow {
                     )
                     .collect(),
             ),
-            group(t, None, vec![zoom_row, size_row, scrollbars_row]),
+            group(
+                t,
+                None,
+                std::iter::once(zoom_row)
+                    .chain(follow_row)
+                    .chain([size_row, contrast_row, scrollbars_row])
+                    .collect(),
+            ),
         ]
         .into_iter()
         .chain(icons)
@@ -5315,7 +5396,7 @@ impl SettingsWindow {
             .border_color(t.border)
             .font_family(crate::theme::MONO)
             .child(div().w_full().child(self.custom_hex.clone()))
-            .child(self.stops.reveal_for(&focus));
+            .child(self.stops.reveal_for(&focus, 9., t));
         let hex_row = div()
             .flex()
             .flex_col()
@@ -5337,7 +5418,7 @@ impl SettingsWindow {
                         .flex()
                         .items_center()
                         .gap(dp(6.))
-                        .text_color(t.rose)
+                        .text_color(t.error)
                         .id("custom-low-contrast")
                         .role(Role::Status)
                         .aria_live(gpui::Live::Polite)
@@ -6541,7 +6622,7 @@ impl SettingsWindow {
                 .border_1()
                 .border_color(t.border)
                 .child(div().w_full().child(self.nickname.clone()))
-                .child(self.stops.reveal_for(&focus)),
+                .child(self.stops.reveal_for(&focus, 9., t)),
         );
         let swatches = {
             let id = account.id.clone();
@@ -7204,7 +7285,7 @@ impl SettingsWindow {
                                     t.border
                                 })
                                 .child(div().w_full().child(self.shared_address.clone()))
-                                .child(self.stops.reveal_for(&focus)),
+                                .child(self.stops.reveal_for(&focus, 9., t)),
                         )
                         .child(
                             button(t, ButtonKind::Secondary, &add_label, None)
@@ -7221,7 +7302,7 @@ impl SettingsWindow {
                 )
                 .children(error.map(|why| {
                     // Why it was not added, said as it shows.
-                    meta(why.clone(), t.rose)
+                    meta(why.clone(), t.error)
                         .id("shared-error")
                         .role(Role::Alert)
                         .aria_live(gpui::Live::Assertive)
@@ -7645,7 +7726,7 @@ impl SettingsWindow {
                     .border_1()
                     .border_color(t.border)
                     .child(div().w_full().child(self.own_name.clone()))
-                    .child(self.stops.reveal_for(&focus)),
+                    .child(self.stops.reveal_for(&focus, 9., t)),
             ));
         }
         // Gmail's reply-to address for the account's own address.
@@ -7875,14 +7956,14 @@ impl SettingsWindow {
                                 .flex_1()
                                 .min_w(dp(0.))
                                 .relative()
-                                .child(self.stops.reveal_for(&address_focus)),
+                                .child(self.stops.reveal_for(&address_focus, 9., t)),
                         )
                         .child(
                             input(&self.alias_name, false)
                                 .flex_none()
                                 .w(dp(150.))
                                 .relative()
-                                .child(self.stops.reveal_for(&name_focus)),
+                                .child(self.stops.reveal_for(&name_focus, 9., t)),
                         )
                         .child(
                             button(
@@ -7901,7 +7982,7 @@ impl SettingsWindow {
                 )
                 .children(error.map(|refused| {
                     // Why the address was refused, said as it shows.
-                    meta(alias_refused(refused), t.rose)
+                    meta(alias_refused(refused), t.error)
                         .id("alias-error")
                         .role(Role::Alert)
                         .aria_live(gpui::Live::Assertive)
@@ -8534,7 +8615,7 @@ impl SettingsWindow {
                     .relative()
                     .child(
                         self.stops
-                            .reveal_for(&self.sig_name.read(cx).focus_handle(cx)),
+                            .reveal_for(&self.sig_name.read(cx).focus_handle(cx), 10., t),
                     ),
             )
             .into_any_element()
@@ -8770,7 +8851,7 @@ impl SettingsWindow {
                     .key_context("Editor")
                     .track_focus(&self.sig_editor_focus)
                     .relative()
-                    .child(self.stops.reveal_for(&self.sig_editor_focus))
+                    .child(self.stops.reveal_for(&self.sig_editor_focus, 10., t))
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
@@ -10575,10 +10656,11 @@ impl SettingsWindow {
                         .child(icon("search", 15., t.text3))
                         .child(div().flex_1().min_w(dp(0.)).child(self.sc_search.clone()))
                         .relative()
-                        .child(
-                            self.stops
-                                .reveal_for(&self.sc_search.read(cx).focus_handle(cx)),
-                        )
+                        .child(self.stops.reveal_for(
+                            &self.sc_search.read(cx).focus_handle(cx),
+                            10.,
+                            t,
+                        ))
                         .when(searching, |d| {
                             d.child(
                                 div()
@@ -10874,7 +10956,7 @@ impl SettingsWindow {
                         .bg(crate::ui::primary_fill(0.))
                         .hover(|d| d.bg(crate::ui::primary_fill(1.)))
                         .press_soft()
-                        .child(icon("done", 16., gpui::white()))
+                        .child(icon("done", 16., crate::theme::primary_words()))
                         .labelled_tip(t.dark, t!("settings-shortcuts-replace"), "")
                         .on_click(cx.listener(|this, _, _, cx| this.confirm_ask(cx))),
                 )
@@ -10892,7 +10974,7 @@ impl SettingsWindow {
                     .aria_label(why.clone())
                     .mx(dp(16.))
                     .mb(dp(10.))
-                    .child(meta(why.to_string(), t.rose))
+                    .child(meta(why.to_string(), t.error))
             });
         div()
             .flex()
@@ -12522,6 +12604,10 @@ mod window_tests;
 #[cfg(test)]
 #[path = "settings_a11y_tests.rs"]
 mod a11y_tests;
+
+#[cfg(test)]
+#[path = "display_tests.rs"]
+mod display_tests;
 
 #[cfg(test)]
 mod switch_tests {

@@ -36,6 +36,7 @@ actions-menu-checking = Vérification de Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Ignorer
+actions-notice-in-palette-a11y = { $action } est aussi dans la palette de commandes, { $key }.
 actions-menu-undo = Annuler
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Supprimer le dossier…
 actions-menu-new-label-inside = Nouveau libellé à l’intérieur…
 actions-menu-delete-label = Supprimer le libellé…
 actions-menu-delete-tag = Supprimer l’étiquette…
+actions-menu-move-up = Monter
+actions-menu-move-down = Descendre
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Afficher dans la barre latérale

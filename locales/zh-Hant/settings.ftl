@@ -246,9 +246,15 @@ settings-custom-low-contrast = 部分文字在其背景上可能難以閱讀
 settings-custom-send = 傳送
 settings-interface-size = 介面大小
 settings-interface-size-detail = Nimbra 視窗中的所有內容（{ -alt }{ -mod }+ 和 { -alt }{ -mod }−）
+settings-follow-text-size = 跟隨系統文字大小
+settings-follow-text-size-detail = 介面大小會隨系統輔助使用設定中的文字大小一起變大
 settings-text-size = 郵件文字大小
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 你的郵件文字：{ $size }（{ -mod }+ 和 { -mod }−）
+settings-contrast = 對比
+settings-contrast-detail = 增強會以更鮮明的方式繪製文字和邊緣。系統會遵循系統的輔助使用設定。
+settings-contrast-system = 系統
+settings-contrast-increased = 增強
 settings-scrollbars = 顯示捲軸
 settings-scrollbars-detail = 在每個可捲動的列表和郵件旁顯示捲軸，可看到目前位置並拖曳瀏覽。
 settings-app-icon = App 圖像

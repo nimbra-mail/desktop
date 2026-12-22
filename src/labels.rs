@@ -1186,10 +1186,12 @@ impl Nimbra {
             t!("labels-label-name")
         };
         let input = cx.new(|cx| TextInput::new(cx, &name, t.faint, t.violet));
-        let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Enter) {
-                this.create_label(cx);
-            }
+        let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Enter => this.create_label(cx),
+            // Tab and Shift-Tab go through the sheet (`SheetStop`).
+            InputEvent::Tab => this.sheet_step(SheetStop::Name, 1, cx),
+            InputEvent::BackTab => this.sheet_step(SheetStop::Name, -1, cx),
+            _ => {}
         });
         self.pending_focus = Some(input.read(cx).focus_handle(cx));
         self.new_label = Some(input);
@@ -1510,6 +1512,7 @@ impl Nimbra {
                         [
                             (button(t, ButtonKind::Ghost, &t!("labels-cancel"), None)
                                 .id("label-cancel")
+                                .map(|d| self.sheet_stop(d, SheetStop::Cancel, t, cx))
                                 .a11y_button(t!("labels-cancel"))
                                 .press_soft()
                                 .on_click(cx.listener(|this, _, _, cx| this.close_new_label(cx))))
@@ -1517,6 +1520,7 @@ impl Nimbra {
                             (crate::ui::glow(
                                 button(t, ButtonKind::Primary, &confirm, Some("↵"))
                                     .id("label-create")
+                                    .map(|d| self.sheet_stop(d, SheetStop::Create, t, cx))
                                     .a11y_button(confirm.clone())
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))),
@@ -1527,6 +1531,22 @@ impl Nimbra {
                         ],
                     )),
             )
+    }
+
+    /// The sheet's account picked (a pill clicked, or ← → on the row): it starts at the top,
+    /// as the labels to nest it under are those of the accounts picked.
+    fn pick_label_account(&mut self, pick: LabelAccounts, cx: &mut Context<Self>) {
+        if self.label_account.as_ref() == Some(&pick) {
+            return;
+        }
+        self.label_account = Some(pick);
+        // At the top, or on Proton Mail Bridge (which has no top) in its Folders, as a new
+        // one from its sidebar starts.
+        self.label_parent = self
+            .sheet_on_proton()
+            .then(|| keyboard::Proton::Folders.holder().to_string());
+        self.label_picking = false;
+        cx.notify();
     }
 
     /// The sheet's "Account" (a label made from All inboxes' sidebar), as Search's row of
@@ -1554,16 +1574,7 @@ impl Nimbra {
                 if this.pill_dragged {
                     return;
                 }
-                if this.label_account.as_ref() != Some(&pick) {
-                    this.label_account = Some(pick.clone());
-                    // At the top, or on Proton Mail Bridge (which has no top) in its
-                    // Folders, as a new one from its sidebar starts.
-                    this.label_parent = this
-                        .sheet_on_proton()
-                        .then(|| keyboard::Proton::Folders.holder().to_string());
-                    this.label_picking = false;
-                    cx.notify();
-                }
+                this.pick_label_account(pick.clone(), cx);
             }))
         };
         let mut pills = vec![pill(
@@ -1590,14 +1601,21 @@ impl Nimbra {
             .flex_col()
             .gap(dp(6.))
             .child(meta(t!("labels-account"), t.text3))
-            .child(self.account_pill_row(
-                t,
-                "label-accounts",
-                &self.label_account_scroll,
-                0.,
-                pills,
-                cx,
-            ))
+            .child(
+                div()
+                    .id("label-accounts-stop")
+                    .map(|d| self.sheet_stop(d, SheetStop::Accounts, t, cx))
+                    .role(gpui::Role::RadioGroup)
+                    .aria_label(t!("labels-account"))
+                    .child(self.account_pill_row(
+                        t,
+                        "label-accounts",
+                        &self.label_account_scroll,
+                        0.,
+                        pills,
+                        cx,
+                    )),
+            )
     }
 
     /// Makes the label `name` in every account that has no label by that name (in any
@@ -1710,6 +1728,7 @@ impl Nimbra {
             .child(
                 swatches
                     .id("label-color-swatches")
+                    .map(|d| self.sheet_stop(d, SheetStop::Color, t, cx))
                     .role(gpui::Role::RadioGroup)
                     .aria_label(t!("labels-color")),
             )
@@ -1767,9 +1786,10 @@ impl Nimbra {
         in_scope(labels, None)
     }
 
-    /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
-    /// it can go inside as a tree (not itself, nor one inside it), to pick from.
-    fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The choices of the sheet's "Nest under", in order: none (the top, but on Proton Mail
+    /// Bridge), then each label it can go inside, by whole name, with how deep it is and
+    /// its own name.
+    fn nest_rows(&self) -> Vec<(Option<String>, usize, String)> {
         let editing = match &self.label_sheet {
             LabelSheet::Edit(id) => self
                 .labels
@@ -1779,6 +1799,36 @@ impl Nimbra {
             LabelSheet::EditEvery(name) => Some(name.clone()),
             LabelSheet::New { .. } => None,
         };
+        let labels = self.nest_labels();
+        let none = if self.sheet_folders() {
+            t!("labels-no-parent-folder")
+        } else {
+            t!("labels-no-parent-label")
+        };
+        let inbox = t!("app-view-inbox").to_string();
+        let proton = self.sheet_on_proton();
+        let mut rows = if proton {
+            Vec::new()
+        } else {
+            vec![(None, 0, none.to_string())]
+        };
+        rows.extend(
+            nest_choices(&labels, editing.as_deref(), &inbox)
+                .into_iter()
+                .filter(|(whole, _, _)| !proton || bridge_nest_ok(whole, editing.as_deref()))
+                .map(
+                    |(whole, depth, own)| match keyboard::Proton::named(&whole) {
+                        Some(place) if proton => (Some(whole), depth, proton_shown(place)),
+                        _ => (Some(whole), depth, own),
+                    },
+                ),
+        );
+        rows
+    }
+
+    /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
+    /// it can go inside as a tree (not itself, nor one inside it), to pick from.
+    fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let labels = self.nest_labels();
         let labels = labels.as_slice();
         let (none, glyph) = if self.sheet_folders() {
@@ -1814,6 +1864,7 @@ impl Nimbra {
         let hover = t.hover;
         let field = div()
             .id("nest-under")
+            .map(|d| self.sheet_stop(d, SheetStop::Nest, t, cx))
             // A choice that opens its list: what it is, and the label picked.
             .role(gpui::Role::ComboBox)
             .aria_label(t!("labels-nest-under"))
@@ -1846,23 +1897,7 @@ impl Nimbra {
             }));
         let mut choices: Vec<AnyElement> = Vec::new();
         if picking {
-            let mut rows = if proton {
-                Vec::new()
-            } else {
-                vec![(None, 0, none.to_string())]
-            };
-            rows.extend(
-                nest_choices(labels, editing.as_deref(), &inbox)
-                    .into_iter()
-                    .filter(|(whole, _, _)| !proton || bridge_nest_ok(whole, editing.as_deref()))
-                    .map(
-                        |(whole, depth, own)| match keyboard::Proton::named(&whole) {
-                            Some(place) if proton => (Some(whole), depth, proton_shown(place)),
-                            _ => (Some(whole), depth, own),
-                        },
-                    ),
-            );
-            for (n, (whole, depth, own)) in rows.into_iter().enumerate() {
+            for (n, (whole, depth, own)) in self.nest_rows().into_iter().enumerate() {
                 let chosen = whole == picked;
                 choices.push(
                     div()
@@ -3606,5 +3641,181 @@ mod moved_folder_tests {
             nimbra.put_listed_labels(&account, listed, "Tech/Bank", "Bank", cx);
             assert_eq!(nimbra.settings.sidebar_order[&key], order);
         });
+    }
+}
+
+actions!(
+    label_sheet,
+    [
+        /// Tab on a control of the label sheet: the next one.
+        SheetNext,
+        /// Shift-Tab: the one before.
+        SheetPrev,
+        /// ← or ↑ on a row of choices (accounts, colours, Nest under): the choice before.
+        SheetBack,
+        /// → or ↓: the next choice.
+        SheetOn,
+    ]
+);
+
+/// The label sheet's keys, on its controls (`SheetStop`): Tab and Shift-Tab go through
+/// them, the arrows through a row's choices; Return or Space press a button (GPUI clicks a
+/// focused element on either), and open or close Nest under's list.
+pub(crate) fn sheet_bindings() -> Vec<gpui::KeyBinding> {
+    let stop = Some("LabelSheetStop");
+    vec![
+        gpui::KeyBinding::new("tab", SheetNext, stop),
+        gpui::KeyBinding::new("shift-tab", SheetPrev, stop),
+        gpui::KeyBinding::new("left", SheetBack, stop),
+        gpui::KeyBinding::new("up", SheetBack, stop),
+        gpui::KeyBinding::new("right", SheetOn, stop),
+        gpui::KeyBinding::new("down", SheetOn, stop),
+    ]
+}
+
+/// A place the keyboard can be in the label sheet, in the order Tab goes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) enum SheetStop {
+    Name,
+    /// The accounts' row (a label made from All inboxes): one stop, ← → pick.
+    Accounts,
+    /// Nest under: ↑ ↓ pick the label it goes in, Return or Space open or close its list.
+    Nest,
+    /// The colours: one stop, ← → pick.
+    Color,
+    Cancel,
+    Create,
+}
+
+/// The sheet's controls' focus handles, made once each.
+#[derive(Default)]
+pub(super) struct SheetStops {
+    handles: std::cell::RefCell<HashMap<SheetStop, gpui::FocusHandle>>,
+}
+
+impl SheetStops {
+    pub(super) fn handle(&self, stop: SheetStop, cx: &App) -> gpui::FocusHandle {
+        self.handles
+            .borrow_mut()
+            .entry(stop)
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
+    }
+}
+
+impl Nimbra {
+    /// The sheet's places, in Tab order, as it shows them now.
+    fn sheet_order(&self) -> Vec<SheetStop> {
+        [
+            (SheetStop::Name, true),
+            (SheetStop::Accounts, self.label_account.is_some()),
+            (SheetStop::Nest, !self.sheet_tag()),
+            (SheetStop::Color, true),
+            (SheetStop::Cancel, true),
+            (SheetStop::Create, true),
+        ]
+        .into_iter()
+        .filter_map(|(stop, shown)| shown.then_some(stop))
+        .collect()
+    }
+
+    /// Tab (`by` 1) or Shift-Tab from `from`: the keys to the sheet's next place, round.
+    pub(super) fn sheet_step(&mut self, from: SheetStop, by: isize, cx: &mut Context<Self>) {
+        let order = self.sheet_order();
+        let at = order.iter().position(|s| *s == from).unwrap_or(0) as isize;
+        let to = order[(at + by).rem_euclid(order.len() as isize) as usize];
+        self.label_picking = false;
+        crate::ui::set_keyboard_focus(true);
+        self.pending_focus = match to {
+            SheetStop::Name => self.new_label.as_ref().map(|i| i.read(cx).focus_handle(cx)),
+            stop => Some(self.label_stops.handle(stop, cx)),
+        };
+        cx.notify();
+    }
+
+    /// `el` as the sheet's place `stop`: focusable, the focus ring round it once a key moved
+    /// there (`keyboard_menus::focus_ring`), Tab and the arrows on it.
+    fn sheet_stop(
+        &self,
+        el: Stateful<Div>,
+        stop: SheetStop,
+        t: &Theme,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let focus = self.label_stops.handle(stop, cx);
+        // The controls' corners: the colours' and accounts' rows are rounder.
+        let radius = match stop {
+            SheetStop::Accounts | SheetStop::Color => 13.,
+            _ => 10.,
+        };
+        el.track_focus(&focus)
+            .key_context("LabelSheetStop")
+            .child(super::keyboard_menus::focus_ring(
+                focus.clone(),
+                radius,
+                t.focus,
+            ))
+            .on_action(cx.listener(move |this, _: &SheetNext, _, cx| this.sheet_step(stop, 1, cx)))
+            .on_action(cx.listener(move |this, _: &SheetPrev, _, cx| this.sheet_step(stop, -1, cx)))
+            .on_action(
+                cx.listener(move |this, _: &SheetBack, _, cx| this.sheet_arrow(stop, -1, cx)),
+            )
+            .on_action(cx.listener(move |this, _: &SheetOn, _, cx| this.sheet_arrow(stop, 1, cx)))
+    }
+
+    /// An arrow on the sheet's `stop`: the choice `by` along (accounts, colours, the label
+    /// to nest it under), picked as a click on it picks it.
+    pub(super) fn sheet_arrow(&mut self, stop: SheetStop, by: isize, cx: &mut Context<Self>) {
+        let along = |at: Option<usize>, n: usize| -> Option<usize> {
+            let at = at.map_or(if by > 0 { -1 } else { n as isize }, |a| a as isize);
+            let to = at + by;
+            (0..n as isize).contains(&to).then_some(to as usize)
+        };
+        match stop {
+            SheetStop::Color => {
+                let colors: Vec<Option<&str>> = std::iter::once(None)
+                    .chain(
+                        nimbra_core::label_colors::PALETTE
+                            .iter()
+                            .map(|(_, c)| Some(*c)),
+                    )
+                    .collect();
+                let at = colors
+                    .iter()
+                    .position(|c| *c == self.label_color.as_deref());
+                if let Some(to) = along(at, colors.len()) {
+                    self.label_color = colors[to].map(str::to_string);
+                    cx.notify();
+                }
+            }
+            SheetStop::Accounts => {
+                let picks: Vec<LabelAccounts> = std::iter::once(LabelAccounts::Every)
+                    .chain(
+                        self.settings
+                            .space_accounts()
+                            .map(|a| LabelAccounts::One(a.id.clone())),
+                    )
+                    .collect();
+                let at = picks
+                    .iter()
+                    .position(|p| Some(p) == self.label_account.as_ref());
+                if let Some(to) = along(at, picks.len()) {
+                    self.pick_label_account(picks[to].clone(), cx);
+                }
+            }
+            SheetStop::Nest => {
+                let rows = self.nest_rows();
+                let at = rows
+                    .iter()
+                    .position(|(whole, ..)| *whole == self.label_parent);
+                // Its list shows while the arrows go through it.
+                self.label_picking = true;
+                if let Some(to) = along(at, rows.len()) {
+                    self.label_parent = rows[to].0.clone();
+                }
+                cx.notify();
+            }
+            SheetStop::Name | SheetStop::Cancel | SheetStop::Create => {}
+        }
     }
 }

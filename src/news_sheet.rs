@@ -202,7 +202,7 @@ impl Nimbra {
             .items_center()
             .justify_center()
             .rounded(dp(12.))
-            .bg(crate::ui::primary_fill(0.))
+            .bg(crate::ui::brand_fill())
             .shadow(vec![shadow(c(0x8b7cff, 0.4), 8., 22., -6.)])
             .child(icon(if done { "done" } else { "news" }, 20., gpui::white()));
         let heading = div()
@@ -336,7 +336,7 @@ impl Nimbra {
                         .child(div().flex_1().min_w_0().child(sheet.input.clone())),
                 )
                 .children(problem.map(|problem| {
-                    meta(problem.clone(), t.rose)
+                    meta(problem.clone(), t.error)
                         .id("news-problem")
                         .role(gpui::Role::Alert)
                         .aria_live(gpui::Live::Assertive)

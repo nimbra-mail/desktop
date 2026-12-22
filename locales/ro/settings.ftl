@@ -253,9 +253,15 @@ settings-custom-low-contrast = Unele texte pot fi greu de citit pe fundalul lor
 settings-custom-send = Trimite
 settings-interface-size = Mărimea interfeței
 settings-interface-size-detail = Tot ce este în ferestrele Nimbra ({ -alt }{ -mod }+ și { -alt }{ -mod }−)
+settings-follow-text-size = Urmează mărimea textului din sistem
+settings-follow-text-size-detail = Mărimea interfeței crește odată cu mărimea textului aleasă în setările de accesibilitate ale sistemului
 settings-text-size = Mărimea textului din e-mailuri
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Textul e-mailurilor: { $size } ({ -mod }+ și { -mod }−)
+settings-contrast = Contrast
+settings-contrast-detail = Mărit desenează textul și marginile mai puternic. Sistem urmează setările de accesibilitate ale sistemului.
+settings-contrast-system = Sistem
+settings-contrast-increased = Mărit
 settings-scrollbars = Afișează barele de derulare
 settings-scrollbars-detail = O bară lângă fiecare listă și e-mail care se derulează, ca să vezi unde ești și s-o tragi.
 settings-app-icon = Pictograma aplicației

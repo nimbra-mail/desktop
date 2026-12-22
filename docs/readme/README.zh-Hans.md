@@ -68,6 +68,7 @@
 - **配合你的助手。** Claude、Cursor 或任何 MCP App，在你允许的账户里。
 - **浅色和深色，** 邮件也会随之变暗。
 - **说你的语言，** 跟随系统设置。
+- **人人可用。** VoiceOver、讲述人、NVDA 和 Orca 会朗读每个屏幕，每项操作也都能用键盘完成。 [了解详情](https://nimbra.me/accessibility)
 
 [它能做的一切](../../docs/guide.md#features)
 

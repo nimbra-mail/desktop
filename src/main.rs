@@ -22,6 +22,11 @@ mod composer_place;
 mod csd;
 mod data;
 mod daylight;
+// How the interface follows the system's text size and contrast (Settings › Appearance).
+mod display_prefs;
+// Windows' accessibility display settings, read and watched.
+#[cfg(target_os = "windows")]
+mod display_windows;
 mod drag_scroll;
 mod edge_scroll;
 mod editor;
@@ -698,8 +703,11 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.clear_key_bindings();
     input::bind_keys(cx);
     cx.bind_keys(app::compose_pill_bindings());
+    cx.bind_keys(app::label_sheet_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
+    // Tab into the open conversation and through it; before the table, as below.
+    cx.bind_keys(app::reader_key_bindings());
     // ⌃1 to ⌃9 (Alt off a Mac), only while there are Spaces, and before the table: a key a
     // preset or the user gave to something else stays theirs.
     if app::spaces::space_keys_on() {
@@ -881,9 +889,10 @@ fn main() {
         shortcuts::set_current(shortcuts::load());
         apply_shortcuts(cx);
 
-        // The interface zoom and colours, before anything is sized or drawn.
-        // The size picked, or the largest below it that fits the screen.
-        crate::ui::set_zoom_to_fit(settings.zoom(), cx);
+        // The interface zoom and colours, before anything is sized or drawn: the size
+        // picked, times the system's text size unless that is not followed.
+        crate::display_prefs::init();
+        crate::ui::apply_interface_size(settings.interface_zoom);
         crate::theme::set_colors(settings.theme_colors);
         crate::theme::set_custom(settings.custom_colors.clone());
         crate::scrollbars::init();
@@ -925,7 +934,14 @@ fn main() {
 /// Opens the main window, around `app` when it comes back from the tray (Linux and
 /// Windows: `tray`), else around a new app.
 pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) {
-    const MIN_SIZE: (f32, f32) = crate::ui::MIN_WINDOW;
+    // At the zoom, but never larger than the screen it opens on (a large interface size on
+    // a small screen): the panes give way below it.
+    let least = crate::ui::min_window_size(
+        crate::ui::MIN_WINDOW,
+        crate::ui::zoom(),
+        crate::ui::main_screen_room(cx),
+    );
+    let min_size = (f32::from(least.width), f32::from(least.height));
     // Back where it was, on the same display, if that is still connected.
     let saved = window_frame::load().and_then(|saved| {
         let display = cx
@@ -942,10 +958,16 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
         };
         Some((
             display.id(),
-            window_frame::clamp(saved.frame, &[whole], MIN_SIZE)?,
+            window_frame::clamp(saved.frame, &[whole], min_size)?,
         ))
     });
-    let mut bounds = Bounds::centered(None, size(to_screen(1480.), to_screen(920.)), cx);
+    // Its own size, or the screen's at a large interface size.
+    let first = crate::ui::min_window_size(
+        (1480., 920.),
+        crate::ui::zoom(),
+        crate::ui::main_screen_room(cx),
+    );
+    let mut bounds = Bounds::centered(None, first, cx);
     // NIMBRA_SHIFT=<px> nudges the window sideways (used to test the backdrop blur).
     if let Some(shift) = std::env::var("NIMBRA_SHIFT")
         .ok()
@@ -971,7 +993,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
         .open_window_sync(
             WindowOptions {
                 window_background: crate::ui::main_window_background(),
-                window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
+                window_min_size: Some(least),
                 ..crate::ui::app_window(
                     "Nimbra",
                     window_bounds,
@@ -980,7 +1002,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
                 )
             },
             |window, cx| {
-                blur::apply(window, 40);
+                blur::apply(window, crate::ui::sidebar_blur());
                 // The desktop switching between light and dark (macOS tells the app
                 // through AppKit, `integration`).
                 #[cfg(not(target_os = "macos"))]
@@ -1018,6 +1040,8 @@ mod tests {
     fn keymap() -> Keymap {
         let mut keymap = Keymap::new(input::bindings());
         keymap.add_bindings(app::compose_pill_bindings());
+        keymap.add_bindings(app::label_sheet_bindings());
+        keymap.add_bindings(app::reader_key_bindings());
         keymap.add_bindings(shortcuts::bindings(&Default::default()));
         keymap.add_bindings(fixed_bindings());
         keymap

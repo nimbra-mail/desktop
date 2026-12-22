@@ -39,8 +39,13 @@ pub(super) enum PaletteRun {
     Move(MoveTarget),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
+    /// Edit or delete the open label, as its menu in the sidebar does.
+    LabelAction(super::keyboard_menus::SideAction),
     /// Searches mail for the words.
     Search(String),
+    /// The button of the notice showing (Sign in again, View): the keyboard's way to it
+    /// (`notices`).
+    Notice(NoticeAction),
 }
 
 /// A row of the bar.
@@ -87,8 +92,11 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("find-with", "users", true),
     ("find-subject", "file-text", true),
     ("reader-images", "image", true),
+    // The menu a right-click on the open conversation's row opens, at the row.
+    ("context-menu", "list", true),
     ("compose", "draft", false),
     ("undo", "back", false),
+    ("unread-only", "mail-dot", false),
     ("focus-search", "search", false),
     ("reload", "reload", false),
     ("toggle-sidebar", "sidebar", false),
@@ -288,6 +296,7 @@ impl Nimbra {
     }
 
     pub(super) fn palette_step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
         let rows = self.palette_rows.len();
         if rows == 0 {
             return;
@@ -386,6 +395,36 @@ impl Nimbra {
         }
         // New Space, among the app's commands.
         let mut app = app;
+        // The open label's Edit and Delete, as its menu in the sidebar has them.
+        if let Some(menu) = self.open_label_menu() {
+            use super::keyboard_menus::SideAction;
+            let t = self.theme();
+            let hint = self.title(self.mailbox).to_string();
+            for action in [SideAction::Edit, SideAction::Delete] {
+                let (icon, words, _) = self.side_item(menu, action, &t);
+                // "Edit…" alone would not say what it edits.
+                let words = match action {
+                    SideAction::Edit if self.shows_folders() && !self.is_tag_view(self.mailbox) => {
+                        t!("labels-edit-folder")
+                    }
+                    SideAction::Edit if self.is_tag_view(self.mailbox) => t!("labels-edit-tag"),
+                    SideAction::Edit => t!("labels-edit-label"),
+                    _ => words,
+                };
+                app.push((
+                    false,
+                    PaletteRow {
+                        hint: hint.clone(),
+                        ..row(
+                            icon,
+                            words.to_string(),
+                            SharedString::default(),
+                            PaletteRun::LabelAction(action),
+                        )
+                    },
+                ));
+            }
+        }
         if !self.is_demo() {
             app.push((
                 false,
@@ -475,12 +514,24 @@ impl Nimbra {
         }
         let words = query.trim();
         let mut rows = Vec::new();
+        // The notice's button, first while the notice shows (`notices`).
+        let notice = self.shown_notice_action().map(|(text, action)| PaletteRow {
+            hint: short(&text, 48).to_string(),
+            ..row(
+                "bell",
+                action.label().to_string(),
+                SharedString::default(),
+                PaletteRun::Notice(action),
+            )
+        });
         if words.is_empty() {
+            rows.extend(notice);
             rows.extend(headed(strip(this), t!("palette-head-conversation")));
             rows.extend(headed(strip(app), t!("palette-head-commands")));
             rows.extend(headed(go, t!("palette-head-go-to")));
         } else {
-            let mut commands: Vec<PaletteRow> = strip(this);
+            let mut commands: Vec<PaletteRow> = notice.into_iter().collect();
+            commands.extend(strip(this));
             commands.extend(strip(app));
             rows.extend(headed(ranked(commands, words), t!("palette-head-commands")));
             rows.extend(headed(ranked(go, words), t!("palette-head-go-to")));
@@ -653,6 +704,7 @@ impl Nimbra {
                     this.toggle_menu(Menu::Labels, window, cx)
                 }));
             }
+            PaletteRun::LabelAction(action) => self.run_open_label_action(action, cx),
             PaletteRun::ViewSource => self.view_message_source(0, None, cx),
             PaletteRun::CopySource => self.copy_message_source(0, cx),
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
@@ -675,6 +727,7 @@ impl Nimbra {
                 self.focus_search(cx);
                 self.search_for(&words, None, cx);
             }
+            PaletteRun::Notice(action) => self.notice_acted(action, cx),
             PaletteRun::MoveMode => {}
         }
         cx.notify();
@@ -746,6 +799,9 @@ impl Nimbra {
                     .rounded(dp(10.))
                     .cursor_pointer()
                     .when(active, |d| d.bg(t.selected))
+                    .when(active && crate::ui::keyboard_focus(), |d| {
+                        d.relative().child(crate::ui::focus_edge(t, 10.))
+                    })
                     .when(!active, |d| d.hover(move |s| s.bg(hover)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.palette_sel = i;

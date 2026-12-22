@@ -949,7 +949,8 @@ impl Nimbra {
     ) -> Stateful<Div> {
         const ICON: f32 = 16.;
         const LABEL_FROM: f32 = 56.;
-        let on = t.on_accent();
+        // White, or the fill's own hue deepened where white would not read on it.
+        let on = t.on_swipe(button.color);
         let shown = ((width - LABEL_FROM) / (swipe::BUTTON_W - LABEL_FROM)).clamp(0., 1.);
         // Room for the word under the icon: the icon, a gap and a line, with some air.
         let tall = height >= ICON + 4. + 14. + 12.;

@@ -36,6 +36,7 @@ actions-menu-checking = Nimbra { $version } kontrol ediliyor…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Kapat
+actions-notice-in-palette-a11y = { $action } komut paletinde de var, { $key }.
 actions-menu-undo = Geri al
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Klasörü sil…
 actions-menu-new-label-inside = İçinde yeni etiket…
 actions-menu-delete-label = Etiketi sil…
 actions-menu-delete-tag = İşareti sil…
+actions-menu-move-up = Yukarı taşı
+actions-menu-move-down = Aşağı taşı
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Kenar çubuğunda göster

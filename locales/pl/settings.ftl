@@ -258,9 +258,15 @@ settings-custom-low-contrast = Część tekstu może być trudna do odczytania n
 settings-custom-send = Wyślij
 settings-interface-size = Rozmiar interfejsu
 settings-interface-size-detail = Wszystko w oknach Nimbry ({ -alt }{ -mod }+ i { -alt }{ -mod }−)
+settings-follow-text-size = Używaj rozmiaru tekstu systemu
+settings-follow-text-size-detail = Rozmiar interfejsu rośnie wraz z rozmiarem tekstu ustawionym w ustawieniach dostępności systemu
 settings-text-size = Rozmiar tekstu poczty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Tekst twoich wiadomości: { $size } ({ -mod }+ i { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Zwiększony rysuje tekst i krawędzie wyraźniej. Systemowy działa według ustawień dostępności systemu.
+settings-contrast-system = Systemowy
+settings-contrast-increased = Zwiększony
 settings-scrollbars = Pokazuj paski przewijania
 settings-scrollbars-detail = Pasek obok każdej przewijanej listy i wiadomości: widać, gdzie jesteś, a przeciągając go, przewijasz.
 settings-app-icon = Ikona aplikacji

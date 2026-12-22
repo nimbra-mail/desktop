@@ -386,7 +386,7 @@ impl Nimbra {
                         };
                         this.update_status = Some(status);
                         if told {
-                            this.notice = Some(notice);
+                            this.say_failure(notice);
                         }
                     }
                 }
@@ -495,7 +495,7 @@ impl Nimbra {
         .detach();
     }
 
-    fn on_system_event(&mut self, event: Event, cx: &mut Context<Self>) {
+    pub(super) fn on_system_event(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Tray(crate::tray::Clicked::Open) => {}
             Event::Tray(crate::tray::Clicked::Check) => {
@@ -559,7 +559,7 @@ impl Nimbra {
                 cx.notify();
             }
             Event::Woke | Event::Online => self.check_when_settled(cx),
-            Event::DisplayOptions => cx.refresh_windows(),
+            Event::DisplayOptions => self.display_options_changed(cx),
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.
             Event::BadgeSetting => {
@@ -825,7 +825,7 @@ impl Nimbra {
             } else if since.elapsed() < NOTE_WAIT {
                 self.pending_notes.push((since, account, thread, action));
             } else {
-                self.notice = Some(match action {
+                self.say_failure(match action {
                     NoteAction::MarkRead => t!("system-notification-mark-read-failed"),
                     NoteAction::Trash => t!("system-notification-trash-failed"),
                     _ => t!("system-notification-archive-failed"),
@@ -1031,16 +1031,22 @@ impl Nimbra {
         self.update_badge();
     }
 
-    /// Light, Dark, or following the Mac; remembered.
     /// Settings › Appearance › Interface size, ⌥⌘+, ⌥⌘- and ⌥⌘0: draws every window at
-    /// `percent` (kept to a step, see `Settings::zoom`).
+    /// `percent` (kept to a step, `ui::interface_size`), times the system's text size while
+    /// it is followed.
     pub(super) fn set_interface_zoom(&mut self, percent: u16, cx: &mut Context<Self>) {
-        self.settings.interface_zoom = percent;
-        crate::ui::set_zoom_to_fit(self.settings.zoom(), cx);
-        grow_to_fit_zoom(cx);
-        // Menus and toasts are their own windows, sized for the zoom they opened at.
-        self.close_menu_window(cx);
+        self.settings.interface_zoom = crate::ui::interface_size(percent);
+        crate::ui::apply_interface_size(self.settings.interface_zoom);
+        self.zoom_changed(cx);
         self.save_settings(cx);
+    }
+
+    /// Every window at the zoom now set: the main window grown to its smallest size at it
+    /// (as far as the screen has room), menus and toasts closed (their own windows, sized
+    /// for the zoom they opened at), all drawn again.
+    fn zoom_changed(&mut self, cx: &mut Context<Self>) {
+        grow_to_fit_zoom(cx);
+        self.close_menu_window(cx);
         cx.refresh_windows();
         cx.notify();
     }
@@ -1059,27 +1065,53 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The main window moved to another screen: draws at the size picked, or the largest
-    /// below it that fits there.
+    /// The zoom drawn at again, from the interface size and the system's text size (which
+    /// may have changed, or stopped being followed): every window redrawn if it changed.
+    /// The main window moving to another screen asks too: the zoom is the same on every
+    /// screen, but kept for when it isn't.
     pub(super) fn refit_zoom(&mut self, cx: &mut Context<Self>) {
-        let was = crate::ui::zoom();
-        crate::ui::set_zoom_to_fit(self.settings.zoom(), cx);
-        if crate::ui::zoom() != was {
-            grow_to_fit_zoom(cx);
-            self.close_menu_window(cx);
-            cx.refresh_windows();
-            cx.notify();
+        if crate::ui::apply_interface_size(self.settings.interface_zoom) {
+            self.zoom_changed(cx);
         }
     }
 
-    /// ⌥⌘+ and ⌥⌘-: the next interface size up or down that fits the screen, stopping at
-    /// either end.
+    /// ⌥⌘+ and ⌥⌘-: the next interface size up or down, stopping at either end.
     pub(super) fn step_zoom(&mut self, by: isize, cx: &mut Context<Self>) {
-        let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
-        let now = (crate::ui::zoom() * 100.).round() as u16;
+        let steps = crate::ui::ZOOM_STEPS;
+        let now = crate::ui::interface_size(self.settings.interface_zoom);
         let at = steps.iter().position(|s| *s == now).unwrap_or(1) as isize;
         let to = (at + by).clamp(0, steps.len() as isize - 1) as usize;
         self.set_interface_zoom(steps[to], cx);
+    }
+
+    /// Settings › Appearance: whether the system's text size is followed, and the contrast;
+    /// remembered (`display.json`), and followed at once.
+    pub(super) fn set_display_prefs(
+        &mut self,
+        prefs: crate::display_prefs::DisplayPrefs,
+        cx: &mut Context<Self>,
+    ) {
+        crate::display_prefs::set(prefs);
+        self.display_options_changed(cx);
+    }
+
+    /// The system's accessibility display settings changed (`Event::DisplayOptions`), or
+    /// how they are followed did (Settings › Appearance): read again, then the zoom, the
+    /// sidebar's glass, the colours and every window follow.
+    pub(super) fn display_options_changed(&mut self, cx: &mut Context<Self>) {
+        crate::integration::read_display_options();
+        self.refit_zoom(cx);
+        // After this update: the main window's view is this one, already being updated.
+        if let Some(main) = crate::main_window(cx) {
+            cx.defer(move |cx| {
+                main.update(cx, |_, window, _| {
+                    crate::blur::apply(window, crate::ui::sidebar_blur());
+                })
+                .ok();
+            });
+        }
+        self.apply_theme(cx);
+        cx.refresh_windows();
     }
 
     pub(super) fn set_theme(&mut self, choice: ThemeChoice, cx: &mut Context<Self>) {
@@ -1194,7 +1226,13 @@ impl Nimbra {
         if APPLIED.with(|applied| applied.replace(Some(forced))) != Some(forced) {
             crate::integration::set_app_appearance(forced);
         }
-        self.dark = forced.unwrap_or_else(|| system_is_dark(cx));
+        // A Windows contrast theme is light or dark whatever was picked: its colours are
+        // the interface's (`theme::forced`).
+        let contrast_theme = crate::integration::display_options().forced_colors;
+        self.dark = match contrast_theme {
+            Some(colors) => colors.dark(),
+            None => forced.unwrap_or_else(|| system_is_dark(cx)),
+        };
         crate::theme::set_dark(self.dark);
         crate::integration::set_menu_check(
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
@@ -1343,20 +1381,18 @@ pub(super) fn update_notice(version: &str) -> SharedString {
     t!("system-update-card-ready", version = version)
 }
 
-/// A main window smaller than its smallest size at the zoom grows to it (it fits: only sizes
-/// that fit the screen are drawn at), so nothing is cut at a larger size. Deferred: it is
+/// A main window smaller than its smallest size at the zoom grows to it, as far as its
+/// screen has room (`ui::min_window_size`): past that its panes give way. Deferred: it is
 /// asked for while the app is being updated, and a resize tells the app again.
 fn grow_to_fit_zoom(cx: &mut gpui::App) {
     cx.defer(|cx| {
         let Some(main) = crate::main_window(cx) else {
             return;
         };
+        let room = crate::ui::main_screen_room(cx);
         main.update(cx, |_, window, _| {
             let now = window.bounds().size;
-            let least = gpui::size(
-                crate::ui::to_screen(crate::ui::MIN_WINDOW.0),
-                crate::ui::to_screen(crate::ui::MIN_WINDOW.1),
-            );
+            let least = crate::ui::min_window_size(crate::ui::MIN_WINDOW, crate::ui::zoom(), room);
             if !window.is_maximized() && (now.width < least.width || now.height < least.height) {
                 window.resize(gpui::size(
                     now.width.max(least.width),

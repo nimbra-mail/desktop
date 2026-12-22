@@ -406,11 +406,11 @@ impl SettingsWindow {
                 .child(
                     field_box(t, !valid)
                         .child(self.ai.base.clone())
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .when(!valid, |d| {
                     d.child(
-                        meta(t!("settings-ai-address-invalid"), t.rose)
+                        meta(t!("settings-ai-address-invalid"), t.error)
                             .id("ai-address-invalid")
                             .role(Role::Alert)
                             .aria_live(gpui::Live::Assertive)
@@ -476,7 +476,7 @@ impl SettingsWindow {
                         .flex_1()
                         .min_w(dp(0.))
                         .child(self.ai.key.clone())
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .child(
                     button(t, ButtonKind::Secondary, &t!("settings-ai-key-save"), None)

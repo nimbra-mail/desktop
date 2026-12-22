@@ -38,6 +38,7 @@ actions-menu-checking = Ověřování Nimbry { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Zavřít
+actions-notice-in-palette-a11y = { $action } najdete také v paletě příkazů, { $key }.
 actions-menu-undo = Zpět
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -79,6 +80,8 @@ actions-menu-delete-folder = Smazat složku…
 actions-menu-new-label-inside = Nový vnořený štítek…
 actions-menu-delete-label = Smazat štítek…
 actions-menu-delete-tag = Smazat značku…
+actions-menu-move-up = Posunout nahoru
+actions-menu-move-down = Posunout dolů
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Zobrazit v postranním panelu

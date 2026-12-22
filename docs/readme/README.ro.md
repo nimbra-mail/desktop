@@ -69,6 +69,7 @@
 - **Funcționează cu asistentul dvs.** Claude, Cursor sau orice aplicație MCP, în conturile pe care le permiteți.
 - **Temă luminoasă și întunecată,** cu e-mailurile întunecate pe măsură.
 - **Vorbește limba dvs.,** după cea a sistemului.
+- **Accesibil pentru toți.** VoiceOver, Narator, NVDA și Orca citesc fiecare ecran, iar fiecare acțiune funcționează de la tastatură. [Află cum](https://nimbra.me/accessibility)
 
 [Tot ce poate face](../../docs/guide.md#features)
 

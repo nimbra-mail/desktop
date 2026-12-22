@@ -243,9 +243,15 @@ settings-custom-low-contrast = 일부 텍스트가 배경 위에서 읽기 어�
 settings-custom-send = 보내기
 settings-interface-size = 인터페이스 크기
 settings-interface-size-detail = Nimbra 윈도우의 모든 요소({ -alt }{ -mod }+ 및 { -alt }{ -mod }−)
+settings-follow-text-size = 시스템 텍스트 크기 따르기
+settings-follow-text-size-detail = 시스템 손쉬운 사용 설정의 텍스트 크기에 맞춰 인터페이스 크기가 커집니다
 settings-text-size = 메일 텍스트 크기
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 이메일의 텍스트: { $size }({ -mod }+ 및 { -mod }−)
+settings-contrast = 대비
+settings-contrast-detail = 높게는 텍스트와 테두리를 더 진하게 그립니다. 시스템은 시스템의 손쉬운 사용 설정을 따릅니다.
+settings-contrast-system = 시스템
+settings-contrast-increased = 높게
 settings-scrollbars = 스크롤 막대 표시
 settings-scrollbars-detail = 스크롤되는 모든 목록과 이메일 옆에 막대가 표시되어 위치를 보고 드래그해 이동할 수 있습니다.
 settings-app-icon = 앱 아이콘

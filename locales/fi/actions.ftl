@@ -36,6 +36,7 @@ actions-menu-checking = Tarkistetaan: Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Hylkää
+actions-notice-in-palette-a11y = { $action } löytyy myös komentopaletista, { $key }.
 actions-menu-undo = Kumoa
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Poista kansio…
 actions-menu-new-label-inside = Uusi tunniste tämän alle…
 actions-menu-delete-label = Poista tunniste…
 actions-menu-delete-tag = Poista avainsana…
+actions-menu-move-up = Siirrä ylös
+actions-menu-move-down = Siirrä alas
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Näytä sivupalkissa

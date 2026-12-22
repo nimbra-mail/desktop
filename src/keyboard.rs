@@ -997,7 +997,10 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "keyboard-search",
             ),
             (&[a("toggle-original")], "keyboard-original"),
-            (&[RIGHT_CLICK], "keyboard-more-actions"),
+            (
+                &[a("context-menu"), w("/"), RIGHT_CLICK],
+                "keyboard-more-actions",
+            ),
         ],
     ),
     (
@@ -1008,6 +1011,17 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("forward-message")], "keyboard-forward"),
             (&[a("undo")], "keyboard-undo-send"),
             (&[a("send-scheduled-now")], "keyboard-send-scheduled"),
+            (&[a("unread-only")], "keyboard-unread-only"),
+            (
+                &[a("sidebar-move-up"), w("/"), a("sidebar-move-down")],
+                "keyboard-sidebar-order",
+            ),
+            (
+                &[a("sidebar-nest"), w("/"), a("sidebar-unnest")],
+                "keyboard-sidebar-nest",
+            ),
+            // In the open conversation (`reader_keys`); the Move tab has its ten rows.
+            (&[k("⇥"), w("/"), k("⇧⇥")], "keyboard-reader-tab"),
         ],
     ),
     (
@@ -1017,6 +1031,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("send-later")], "keyboard-send-later"),
             (&[a("save-draft")], "keyboard-save-draft"),
             (&[a("attach-files")], "keyboard-attach"),
+            (&[a("discard-draft")], "keyboard-discard"),
             (&[k("⇥"), w("/"), k("⇧⇥")], "keyboard-next-field"),
             (&[a("full-compose")], "keyboard-full-compose"),
             (&[a("bold"), a("italic"), a("underline")], "keyboard-format"),

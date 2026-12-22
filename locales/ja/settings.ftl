@@ -243,9 +243,15 @@ settings-custom-low-contrast = 背景によっては読みにくいテキスト�
 settings-custom-send = 送信
 settings-interface-size = インターフェイスのサイズ
 settings-interface-size-detail = Nimbraのウインドウ内のすべて（{ -alt }{ -mod }+と{ -alt }{ -mod }−）
+settings-follow-text-size = システムの文字サイズに合わせる
+settings-follow-text-size-detail = システムのアクセシビリティ設定の文字サイズに合わせてインターフェイスのサイズが大きくなります
 settings-text-size = メールの文字サイズ
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = メール本文の文字：{ $size }（{ -mod }+と{ -mod }−）
+settings-contrast = コントラスト
+settings-contrast-detail = 高くすると文字と境界線がよりはっきり描かれます。システムはシステムのアクセシビリティ設定に従います。
+settings-contrast-system = システム
+settings-contrast-increased = 高く
 settings-scrollbars = スクロールバーを表示
 settings-scrollbars-detail = スクロールするリストやメールの横にバーを表示します。位置がわかり、ドラッグして移動できます。
 settings-app-icon = アプリのアイコン

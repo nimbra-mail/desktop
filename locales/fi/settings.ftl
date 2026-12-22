@@ -248,9 +248,15 @@ settings-custom-low-contrast = Osa tekstistä voi olla vaikealukuista taustaansa
 settings-custom-send = Lähetä
 settings-interface-size = Käyttöliittymän koko
 settings-interface-size-detail = Kaikki Nimbran ikkunoissa ({ -alt }{ -mod }+ ja { -alt }{ -mod }−)
+settings-follow-text-size = Seuraa järjestelmän tekstikokoa
+settings-follow-text-size-detail = Käyttöliittymän koko kasvaa järjestelmän esteettömyysasetuksissa valitun tekstikoon mukana
 settings-text-size = Viestien tekstin koko
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Viestiesi teksti: { $size } ({ -mod }+ ja { -mod }−)
+settings-contrast = Kontrasti
+settings-contrast-detail = Lisätty piirtää tekstin ja reunat voimakkaammin. Järjestelmä seuraa järjestelmän esteettömyysasetuksia.
+settings-contrast-system = Järjestelmä
+settings-contrast-increased = Lisätty
 settings-scrollbars = Näytä vierityspalkit
 settings-scrollbars-detail = Palkki jokaisen vieritettävän listan ja viestin vieressä: näet, missä olet, ja voit vetää sitä.
 settings-app-icon = Sovelluksen kuvake

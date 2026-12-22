@@ -251,9 +251,15 @@ settings-custom-low-contrast = Disa tekste mund të lexohen me vështirësi mbi 
 settings-custom-send = Dërgo
 settings-interface-size = Madhësia e ndërfaqes
 settings-interface-size-detail = Gjithçka në dritaret e Nimbra-s ({ -alt }{ -mod }+ dhe { -alt }{ -mod }−)
+settings-follow-text-size = Ndiq madhësinë e tekstit të sistemit
+settings-follow-text-size-detail = Madhësia e ndërfaqes rritet me madhësinë e tekstit të zgjedhur te cilësimet e aksesueshmërisë së sistemit
 settings-text-size = Madhësia e tekstit të postës
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksti i mesazheve tuaja: { $size } ({ -mod }+ dhe { -mod }−)
+settings-contrast = Kontrasti
+settings-contrast-detail = I shtuar e vizaton tekstin dhe skajet më fort. Sistemi ndjek cilësimet e aksesueshmërisë së sistemit.
+settings-contrast-system = Sistemi
+settings-contrast-increased = I shtuar
 settings-scrollbars = Shfaq shiritat e lëvizjes
 settings-scrollbars-detail = Një shirit pranë çdo liste dhe mesazhi që lëviz, për të parë ku je dhe për ta tërhequr.
 settings-app-icon = Ikona e aplikacionit

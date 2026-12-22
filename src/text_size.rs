@@ -163,18 +163,22 @@ fn slider_in<V: 'static>(
             me.update(cx, |this, cx| pick(this, size.step(by), cx)).ok();
         }
     };
+    // Only the popover's track is the slider: Settings' row is one around it already
+    // (`settings-text-size-keys`), and two would be said twice.
     let track = div()
         .id((id, 100usize))
-        .role(gpui::Role::Slider)
-        .aria_label(t!("reading-text-size"))
-        .aria_value(size_name(size))
-        .aria_numeric_value(at as f64)
-        .aria_min_numeric_value(0.)
-        .aria_max_numeric_value(last as f64)
-        .aria_numeric_value_step(1.)
-        .on_a11y_action(gpui::AccessibleAction::Increment, step(1))
-        .on_a11y_action(gpui::AccessibleAction::Decrement, step(-1))
-        .when(keys, |d| d.aria_active_descendant())
+        .when(keys, |d| {
+            d.role(gpui::Role::Slider)
+                .aria_label(t!("reading-text-size"))
+                .aria_value(size_name(size))
+                .aria_numeric_value(at as f64)
+                .aria_min_numeric_value(0.)
+                .aria_max_numeric_value(last as f64)
+                .aria_numeric_value_step(1.)
+                .on_a11y_action(gpui::AccessibleAction::Increment, step(1))
+                .on_a11y_action(gpui::AccessibleAction::Decrement, step(-1))
+                .aria_active_descendant()
+        })
         .flex_1()
         .h(dp(18.))
         .px(dp(INSET))

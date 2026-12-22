@@ -69,6 +69,7 @@
 - **Spolupracuje s tvým asistentem.** Claude, Cursor nebo jakákoli aplikace MCP, v účtech, které povolíš.
 - **Světlý i tmavý vzhled,** s e-maily ztmavenými tak, aby ladily.
 - **Mluví tvým jazykem,** podle tvého systému.
+- **Přístupné všem.** VoiceOver, Předčítání, NVDA a Orca přečtou každou obrazovku a každá akce funguje z klávesnice. [Jak na to](https://nimbra.me/accessibility)
 
 [Všechno, co umí](../../docs/guide.md#features)
 

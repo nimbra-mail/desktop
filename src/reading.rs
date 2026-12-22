@@ -1,6 +1,7 @@
 //! The reading pane: a thread and its messages, their headers and attachments, the original
 //! HTML view beside the native one, printing and unsubscribing.
 
+use super::reader_keys::AsStop;
 use super::selection::BLOCK_IDS;
 use super::*;
 use crate::a11y::listening;
@@ -334,10 +335,22 @@ fn shown_start(blocks: &[Block]) -> Option<Vec<Block>> {
     None
 }
 
+/// Follows a link in a message's text, clicked or pressed with Return on its stop: a
+/// `mailto:` writes from `account`, anything else opens in the browser. Only http, https
+/// and mailto links reach the reader's text.
+fn open_mail_link(link: &str, account: &str, window: &mut Window, cx: &mut App) {
+    let from = Some(account.to_string());
+    let here = Some(window.window_handle());
+    if !crate::integration::mailto_from_mail(link, from, here) {
+        cx.open_url(link);
+    }
+}
+
 /// Under the start of a long message: that the rest is left out, with a button to show it.
 fn clipped_note(
     t: &Theme,
     id: impl Into<gpui::ElementId>,
+    stop: Option<super::reader_keys::Stop>,
     show: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
     card(t)
@@ -365,6 +378,7 @@ fn clipped_note(
                 None,
             )
             .id(id)
+            .reader_stop(stop, 9., t.violet)
             .a11y_button(t!("reading-show-whole-message"))
             .aria_description(t!("reading-long-message"))
             .flex_none()
@@ -1336,7 +1350,7 @@ impl Nimbra {
             if crate::webview::wpe::chosen() {
                 self.print_with_wpe(print::document(&page), subject.to_string(), cx);
             } else {
-                self.notice = Some(t!("reading-print-failed"));
+                self.say_failure(t!("reading-print-failed"));
                 cx.notify();
             }
         }
@@ -1512,7 +1526,7 @@ impl Nimbra {
             this.update(cx, |this, cx| match result {
                 Ok(path) => quick_look(&path),
                 Err(error) => {
-                    this.notice = Some(t!("reading-preview-failed", error = error.to_string()));
+                    this.say_failure(t!("reading-preview-failed", error = error.to_string()));
                     cx.notify();
                 }
             })
@@ -1560,7 +1574,7 @@ impl Nimbra {
             match path {
                 Ok(path) => cx.open_with_system(&path),
                 Err(error) => {
-                    self.say_in(
+                    self.say_failure_in(
                         shown_in,
                         t!("reading-preview-failed", error = error.to_string()),
                     );
@@ -1603,7 +1617,7 @@ impl Nimbra {
             Fetch::Save | Fetch::Show => match downloads_dir() {
                 Ok(downloads) => Some(self.save_to.place(&downloads)),
                 Err(error) => {
-                    self.say_in(
+                    self.say_failure_in(
                         shown_in,
                         t!("reading-save-failed", error = error.to_string()),
                     );
@@ -1640,7 +1654,7 @@ impl Nimbra {
                         Ok(Ok(None)) | Err(_) => return,
                         Ok(Err(error)) => {
                             this.update(cx, |this, cx| {
-                                this.say_in(
+                                this.say_failure_in(
                                     shown_in,
                                     t!("reading-ask-save-failed", error = error.to_string()),
                                 );
@@ -1709,7 +1723,7 @@ impl Nimbra {
                     Err(error) if error.is::<NotWhatItSays>() => {
                         this.say_in(shown_in, t!("reading-open-not-what-it-says"))
                     }
-                    Err(error) => this.say_in(
+                    Err(error) => this.say_failure_in(
                         shown_in,
                         t!("reading-download-failed", error = error.to_string()),
                     ),
@@ -2275,24 +2289,54 @@ impl Nimbra {
             // Links open in the system browser; only http, https and mailto get this far.
             let (ranges, urls): (Vec<_>, Vec<_>) = links.iter().cloned().unzip();
             let account = account.to_string();
-            let inner = gpui::InteractiveText::new(("link-text", id), styled).on_click(
-                ranges,
-                move |index, window, cx| {
-                    let link = &urls[index];
-                    let from = Some(account.clone());
-                    let here = Some(window.window_handle());
-                    if !crate::integration::mailto_from_mail(link, from, here) {
-                        cx.open_url(link);
-                    }
-                },
-            );
+            // Each link is a stop for the keyboard of its own (`reader_keys`), which Return
+            // follows as a click does; a screen reader then has the stops as its links.
+            let stops = self.stops_now.borrow().clone();
+            let link_stops: Vec<AnyElement> = stops
+                .as_ref()
+                .map(|stops| {
+                    links
+                        .iter()
+                        .enumerate()
+                        .map(|(k, (range, link))| {
+                            let label = words
+                                .get(range.clone())
+                                .map(str::trim)
+                                .filter(|l| !l.is_empty())
+                                .unwrap_or(link.as_str());
+                            let label: String = label.chars().take(300).collect();
+                            let (link, account) = (link.clone(), account.clone());
+                            super::reader_keys::link_stop(
+                                stops,
+                                gpui::ElementId::NamedChild(
+                                    Arc::new(("link", id).into()),
+                                    k.to_string().into(),
+                                ),
+                                label.into(),
+                                range.clone(),
+                                layout.clone(),
+                                std::rc::Rc::new(move |window, cx| {
+                                    open_mail_link(&link, &account, window, cx)
+                                }),
+                                t.violet,
+                                cx,
+                            )
+                            .into_any_element()
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let inner = gpui::InteractiveText::new(("link-text", id), styled)
+                .on_click(ranges, move |index, window, cx| {
+                    open_mail_link(&urls[index], &account, window, cx)
+                });
             // Where the link under the pointer goes, shown at the foot of the pane.
             let place = selectable.place.clone();
             // Its text is the `InteractiveText`'s node; its links follow it, saying where
             // they go (the reader's own text opens them).
             let links_only: Vec<Spoken> = spoken_links
                 .into_iter()
-                .filter(|piece| piece.role == gpui::Role::Link)
+                .filter(|piece| piece.role == gpui::Role::Link && link_stops.is_empty())
                 .collect();
             block
                 .id(("link-block", id))
@@ -2319,6 +2363,7 @@ impl Nimbra {
                     }
                 }))
                 .child(inner)
+                .children(link_stops)
                 .into_any_element()
         };
 
@@ -2814,6 +2859,7 @@ impl Nimbra {
             layouts: self.reader_layouts.clone(),
         };
         let conversation = Conversation {
+            stops: &self.reader_stops,
             mail: m,
             emails: original.then_some((&self.mail_views, thread.as_str())),
             selectable: &selectable,
@@ -3113,7 +3159,27 @@ impl Nimbra {
     /// which fold to their lines and open again (a single message is drawn on its own).
     /// `under` goes under the banners (what only the reading pane shows), and `reply`, a
     /// reply being written, under the message at its place (`reply_place`).
+    ///
+    /// What can be pressed in it is a stop for the keyboard of the place's (`conv.stops`,
+    /// `reader_keys`): Tab walks them.
     pub(super) fn conversation(
+        &self,
+        t: &Theme,
+        conv: &Conversation,
+        under: Vec<AnyElement>,
+        reply: Option<(usize, AnyElement)>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let (id, account) = self.thread_key(conv.mail);
+        conv.stops
+            .begin(&format!("{account}\n{id}"), conv.to_latest.0);
+        let before = self.stops_now.replace(Some(conv.stops.clone()));
+        let drawn = self.conversation_drawn(t, conv, under, reply, cx);
+        *self.stops_now.borrow_mut() = before;
+        drawn
+    }
+
+    fn conversation_drawn(
         &self,
         t: &Theme,
         conv: &Conversation,
@@ -3410,7 +3476,12 @@ impl Nimbra {
                                         cx,
                                     )
                                     .when(!m.loaded, |d| {
-                                        d.child(self.loading_line(t, m, cx.entity()))
+                                        d.child(self.loading_line(
+                                            t,
+                                            m,
+                                            cx.entity(),
+                                            self.key_stop("message-retry", cx),
+                                        ))
                                     })
                                     .when(no_content(m), |d| d.child(no_content_line(t))),
                                 )
@@ -3486,7 +3557,14 @@ impl Nimbra {
                             ),
                             cx,
                         )
-                        .when(!m.loaded, |d| d.child(self.loading_line(t, m, cx.entity())))
+                        .when(!m.loaded, |d| {
+                            d.child(self.loading_line(
+                                t,
+                                m,
+                                cx.entity(),
+                                self.key_stop("message-retry", cx),
+                            ))
+                        })
                         .when(no_content(m), |d| d.child(no_content_line(t))),
                     )
                     .when(!m.header.attachments.is_empty(), |d| {
@@ -3508,6 +3586,87 @@ impl Nimbra {
             })
     }
 
+    /// Control `id`'s stop for the keyboard in the conversation being drawn
+    /// (`reader_keys`); none outside one.
+    pub(super) fn key_stop(
+        &self,
+        id: impl Into<gpui::ElementId>,
+        cx: &App,
+    ) -> Option<super::reader_keys::Stop> {
+        self.stops_now
+            .borrow()
+            .as_ref()
+            .map(|stops| stops.stop(id, cx))
+    }
+
+    /// The links of an email shown in its own formatting, as stops for the keyboard in the
+    /// conversation being drawn (`reader_keys::page_link_stop`): Return follows one as a
+    /// click on it does, from the account of `mail`. `spoken`: named for a screen reader,
+    /// while the page itself isn't read in its place (`hosted`).
+    fn page_link_stops(
+        &self,
+        slot: &std::rc::Rc<crate::mail_views::Slot>,
+        id: (&'static str, usize),
+        spoken: bool,
+        mail: &Mail,
+        cx: &App,
+    ) -> Vec<AnyElement> {
+        let Some(stops) = self.stops_now.borrow().clone() else {
+            return Vec::new();
+        };
+        let zoom = slot.zoom().max(0.1);
+        let account = SharedString::from(self.account_of(mail).to_string());
+        let violet = self.theme().violet.to_rgb();
+        let color = (
+            (violet.r * 255.).round() as u8,
+            (violet.g * 255.).round() as u8,
+            (violet.b * 255.).round() as u8,
+        );
+        slot.links()
+            .iter()
+            .map(|link| {
+                let at = gpui::Bounds::new(
+                    gpui::point(px(link.x * zoom), px(link.y * zoom)),
+                    gpui::size(px(link.width * zoom), px(link.height * zoom)),
+                );
+                // Only for a screen reader; a pointer's copy either way.
+                let label = spoken.then(|| {
+                    if link.text.is_empty() {
+                        link.href.clone()
+                    } else {
+                        link.text.clone()
+                    }
+                });
+                let (index, ring_slot) = (link.index, slot.clone());
+                let ring = std::rc::Rc::new(move |on: bool| {
+                    if on {
+                        ring_slot.mark_link(Some(index), color);
+                    } else if ring_slot.marked_link() == Some(index) {
+                        ring_slot.mark_link(None, color);
+                    }
+                });
+                let (href, account) = (link.href.clone(), account.clone());
+                let open = std::rc::Rc::new(move |window: &mut Window, _: &mut App| {
+                    crate::webview::follow_pressed_link(
+                        &href,
+                        Some(account.to_string()),
+                        window.window_handle(),
+                    )
+                });
+                super::reader_keys::page_link_stop(
+                    &stops,
+                    gpui::ElementId::NamedChild(Arc::new(id.into()), link.index.to_string().into()),
+                    label,
+                    at,
+                    ring,
+                    open,
+                    cx,
+                )
+                .into_any_element()
+            })
+            .collect()
+    }
+
     /// Shown while an email's content is on its way, or could not be fetched.
     pub(super) fn loading_pane(&self, t: &Theme, mail: &Mail, owner: gpui::Entity<Self>) -> Div {
         let pane = div()
@@ -3520,7 +3679,7 @@ impl Nimbra {
             .gap(dp(12.));
         // On its way, the line under the toolbar says so (`reader_loading`).
         if self.body_failed.contains(&self.thread_key(mail)) {
-            return pane.child(self.loading_line(t, mail, owner));
+            return pane.child(self.loading_line(t, mail, owner, None));
         }
         pane
     }
@@ -3553,7 +3712,14 @@ impl Nimbra {
     }
 
     /// The same in words, with a way to try again when it failed.
-    fn loading_line(&self, t: &Theme, mail: &Mail, owner: gpui::Entity<Self>) -> Div {
+    /// `stop`: the button's stop for the keyboard, in a conversation (`reader_keys`).
+    fn loading_line(
+        &self,
+        t: &Theme,
+        mail: &Mail,
+        owner: gpui::Entity<Self>,
+        stop: Option<super::reader_keys::Stop>,
+    ) -> Div {
         let line = div().flex().items_center().gap(dp(12.)).text_color(t.text3);
         let key = self.thread_key(mail);
         // Still on its way: the line under the toolbar says so.
@@ -3563,6 +3729,7 @@ impl Nimbra {
         line.child(t!("reading-load-failed")).child(
             button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                 .id("message-retry")
+                .reader_stop(stop, 9., t.violet)
                 .a11y_button(t!("reading-try-again"))
                 .aria_description(t!("reading-load-failed"))
                 .press_soft()
@@ -3704,6 +3871,7 @@ impl Nimbra {
             |name: &'static str, tip_text: SharedString, kind: ComposeKind, id: usize| {
                 icon_button(t, name)
                     .id(("message-action", id))
+                    .reader_stop(self.key_stop(("message-action", id), cx), 8., t.violet)
                     .press(t)
                     .role(gpui::Role::Button)
                     .labelled_tip(t.dark, tip_text, "")
@@ -3755,6 +3923,7 @@ impl Nimbra {
             .child(
                 div()
                     .id(("header-row", index))
+                    .reader_stop(self.key_stop(("header-row", index), cx), 8., t.violet)
                     // From whom and when; an open earlier message folds from here.
                     .role(gpui::Role::Group)
                     .aria_label(from_said)
@@ -3903,6 +4072,11 @@ impl Nimbra {
                             .child(
                                 div()
                                     .id(("recipients", index))
+                                    .reader_stop(
+                                        self.key_stop(("recipients", index), cx),
+                                        7.,
+                                        t.violet,
+                                    )
                                     // Who it went to; with an address, a button that
                                     // opens the details card.
                                     .map(|d| {
@@ -4013,6 +4187,11 @@ impl Nimbra {
                                 d.child(
                                     icon_button(t, "more")
                                         .id(("message-more", index))
+                                        .reader_stop(
+                                            self.key_stop(("message-more", index), cx),
+                                            8.,
+                                            t.violet,
+                                        )
                                         .relative()
                                         .child(menus::anchor_for(
                                             &self.menu_anchors,
@@ -4354,6 +4533,11 @@ impl Nimbra {
                 });
             let chip = div()
                 .id(("detail-person", serial))
+                .reader_stop(
+                    self.key_stop(("detail-person", serial), cx),
+                    f32::INFINITY,
+                    t.violet,
+                )
                 // Copies the address: named by whom it is.
                 .role(gpui::Role::Button)
                 .aria_label(person(p))
@@ -4534,6 +4718,11 @@ impl Nimbra {
                         .child(
                             div()
                                 .id(("detail-date", index))
+                                .reader_stop(
+                                    self.key_stop(("detail-date", index), cx),
+                                    7.,
+                                    t.violet,
+                                )
                                 .role(gpui::Role::Button)
                                 .aria_label(text.clone())
                                 .aria_description(t!("reading-copy-date"))
@@ -4577,6 +4766,11 @@ impl Nimbra {
                         d.child(
                             div()
                                 .id(("detail-view-source", index))
+                                .reader_stop(
+                                    self.key_stop(("detail-view-source", index), cx),
+                                    7.,
+                                    t.violet,
+                                )
                                 .a11y_button(t!("reading-view-eml"))
                                 .flex()
                                 .items_center()
@@ -4611,6 +4805,11 @@ impl Nimbra {
                     .child(
                         div()
                             .id(("detail-copy-all", index))
+                            .reader_stop(
+                                self.key_stop(("detail-copy-all", index), cx),
+                                7.,
+                                t.violet,
+                            )
                             .a11y_button(if all_done {
                                 t!("reading-copied")
                             } else {
@@ -4718,6 +4917,11 @@ impl Nimbra {
                     .child(
                         div()
                             .id(("attachment-open", base + i))
+                            .reader_stop(
+                                self.key_stop(("attachment-open", base + i), cx),
+                                8.,
+                                t.violet,
+                            )
                             .debug_selector(move || format!("attachment-open-{}", base + i))
                             .flex()
                             .flex_1()
@@ -4801,6 +5005,11 @@ impl Nimbra {
                                 let busy = self.attachment_busy.get(&key) == Some(&look);
                                 attachment_button(t, glyph, busy, false)
                                     .id(("attachment-preview", base + i))
+                                    .reader_stop(
+                                        self.key_stop(("attachment-preview", base + i), cx),
+                                        8.,
+                                        t.violet,
+                                    )
                                     .press(t)
                                     .role(gpui::Role::Button)
                                     .labelled_tip(t.dark, label, "")
@@ -4834,6 +5043,11 @@ impl Nimbra {
                                     saved,
                                 )
                                 .id(("attachment-save", base + i))
+                                .reader_stop(
+                                    self.key_stop(("attachment-save", base + i), cx),
+                                    8.,
+                                    t.violet,
+                                )
                                 .press(t)
                                 .role(gpui::Role::Button)
                                 .labelled_tip(t.dark, label, "")
@@ -4929,22 +5143,31 @@ impl Nimbra {
                                     .child(div().size(dp(6.)).rounded_full().bg(tint))
                                     .child(meta(short(name, 30), t.text2))
                                     .child(
-                                        div()
+                                        // Drawn 16 across, taking the pointer over 24.
+                                        crate::ui::small_target(16.)
                                             .id(("remove-label", index))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .size(dp(16.))
-                                            .rounded_full()
+                                            .reader_stop(
+                                                self.key_stop(("remove-label", index), cx),
+                                                f32::INFINITY,
+                                                t.violet,
+                                            )
                                             .cursor_pointer()
-                                            .text_color(t.text3)
-                                            .hover(move |s| s.bg(hover))
                                             .role(gpui::Role::Button)
                                             .labelled_tip(t.dark, t!("reading-remove-label"), "")
                                             .when(listening(), |d| {
                                                 d.aria_description(name.to_string())
                                             })
-                                            .child("×")
+                                            .child(
+                                                // The kit's `x` icon, centred as the
+                                                // recipient chip's (a "×" letter sits low).
+                                                crate::ui::small_target_face(16.)
+                                                    .rounded_full()
+                                                    .group_hover(
+                                                        crate::ui::TARGET_GROUP,
+                                                        move |s| s.bg(hover),
+                                                    )
+                                                    .child(crate::ui::icon("x", 10., t.text3)),
+                                            )
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 if let Some(row) =
                                                     this.row_to_act_on(&key, &account, cx)
@@ -5002,6 +5225,7 @@ impl Nimbra {
                                 None,
                             )
                             .id("show-aside")
+                            .reader_stop(self.key_stop("show-aside", cx), 9., t.violet)
                             .a11y_button(if showing {
                                 t!("reading-aside-hide")
                             } else {
@@ -5052,6 +5276,7 @@ impl Nimbra {
                         .child(
                             button(t, ButtonKind::Secondary, &t!("reading-restore"), None)
                                 .id("restore")
+                                .reader_stop(self.key_stop("restore", cx), 9., t.violet)
                                 .a11y_button(t!("reading-restore"))
                                 .flex_none()
                                 .press_soft()
@@ -5089,6 +5314,7 @@ impl Nimbra {
                         .child(
                             button(t, ButtonKind::Secondary, &t!("reading-not-spam"), None)
                                 .id("not-spam")
+                                .reader_stop(self.key_stop("not-spam", cx), 9., t.violet)
                                 .a11y_button(t!("reading-not-spam"))
                                 .flex_none()
                                 .press_soft()
@@ -5193,6 +5419,7 @@ impl Nimbra {
                 )
                 .child(
                     copy.id("copy-code")
+                        .reader_stop(self.key_stop("copy-code", cx), 9., t.violet)
                         .a11y_button(if copied {
                             t!("reading-copied")
                         } else {
@@ -5420,6 +5647,7 @@ impl Nimbra {
                         };
                         line(glyph, tint, number.clone())
                             .id(("event-phone", i))
+                            .reader_stop(self.key_stop(("event-phone", i), cx), 6., t.violet)
                             .self_start()
                             .px(dp(4.))
                             .mx(dp(-4.))
@@ -5448,6 +5676,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id(("event-join", i))
+                                    .reader_stop(self.key_stop(("event-join", i), cx), 9., t.violet)
                                     .a11y_button(t!("reading-event-join"))
                                     .aria_description(link.clone())
                                     .press_soft()
@@ -5463,6 +5692,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id(("event-add", i))
+                                    .reader_stop(self.key_stop(("event-add", i), cx), 9., t.violet)
                                     .a11y_button(t!("reading-add-to-calendar"))
                                     .press_soft()
                                     .on_click(cx.listener(
@@ -5597,6 +5827,7 @@ impl Nimbra {
             };
             button(t, ButtonKind::Secondary, &fit.label, None)
                 .id("unsubscribe")
+                .reader_stop(self.key_stop("unsubscribe", cx), 9., t.violet)
                 .a11y_button(t!("reading-unsubscribe"))
                 .aria_description(hint.clone())
                 .justify_center()
@@ -5646,6 +5877,7 @@ impl Nimbra {
                 d.child(
                     icon_button(t, name)
                         .id("open-all")
+                        .reader_stop(self.key_stop("open-all", cx), 8., t.violet)
                         .press(t)
                         .when(beside, |b| b.ml(dp(ICON_GAP - GAP)))
                         // Its icon over the messages' arrows (`fold_arrow`), at the edge.
@@ -5701,7 +5933,12 @@ impl Nimbra {
         let shown = self.history_shown.contains(&key);
         // Its email's page dark, as the frame under it shows until it has painted.
         let darkened = self.darkens_mail() && !self.light_shown.contains(&key);
-        let frame = |slot, gaps, line| {
+        let frame = |slot: std::rc::Rc<crate::mail_views::Slot>, gaps, line| {
+            // Its Try again, when its page never drew: a stop for the keyboard.
+            let retry = slot
+                .failed()
+                .then(|| self.key_stop(("email-retry", slot.id() as usize), cx))
+                .flatten();
             let frame = email_frame(
                 slot,
                 ORIGINAL_SIDE,
@@ -5712,6 +5949,7 @@ impl Nimbra {
                 self.folds_moving() || conv.scrolling,
                 line,
                 t,
+                retry,
             );
             match conv.emails {
                 Some((views, _)) => views.under_emails(frame),
@@ -5755,8 +5993,11 @@ impl Nimbra {
             Some(slot) => {
                 let has = slot.has_history();
                 // The email's words for a screen reader, its own and its quoted history's
-                // apart as its views show them: the web view itself is not in the
-                // window's tree on every system (`speak`).
+                // apart as its views show them, wherever the page itself is not read in its
+                // place: on Windows the web view is a pane beside the window's tree, not here
+                // (`webview::windows::name_for_screen_readers`); on a Mac and on Linux the
+                // page is in the tree under its element once it is hosted (`hosted`, below),
+                // and then none of its words are copied.
                 let cut = (has && listening())
                     .then(|| self.text_cuts.history(&key, blocks))
                     .flatten();
@@ -5764,37 +6005,82 @@ impl Nimbra {
                     Some(cut) => (&blocks[..cut], &blocks[cut..]),
                     None => (blocks, &blocks[..0]),
                 };
-                let email = |frame: Div, id: &'static str, part: &str, words: &[Block]| {
-                    let said =
-                        listening().then(|| self.text_cuts.spoken(&format!("{key}#{part}"), words));
+                // Each view's element as the page's host: the `accessibility_id` it takes,
+                // and whether the page is read there (no words of it copied then).
+                // On a Mac the web view's page itself is in the window's tree, inside its
+                // element (`appkit::name_for_a11y`): VoiceOver reads the email there, links,
+                // headings and tables as the page has them.
+                #[cfg(all(target_os = "macos", not(test)))]
+                let hosted =
+                    |slot: &std::rc::Rc<crate::mail_views::Slot>| Some((slot.view.a11y_id(), true));
+                // On Linux the element takes the page's id once WPE binds it, and Orca reads
+                // it there once the page has answered on the accessibility bus
+                // (`webview::wpe::a11y`); the copy stays until then.
+                #[cfg(target_os = "linux")]
+                let hosted = |slot: &std::rc::Rc<crate::mail_views::Slot>| slot.view.a11y_host();
+                #[cfg(not(any(all(target_os = "macos", not(test)), target_os = "linux")))]
+                let hosted =
+                    |_: &std::rc::Rc<crate::mail_views::Slot>| None::<(gpui::SharedString, bool)>;
+                let email = |frame: Div,
+                             id: &'static str,
+                             part: &str,
+                             words: &[Block],
+                             hosted: Option<(gpui::SharedString, bool)>,
+                             links: Vec<AnyElement>| {
+                    let in_place = hosted.as_ref().is_some_and(|(_, read)| *read);
+                    let said = (listening() && !in_place)
+                        .then(|| self.text_cuts.spoken(&format!("{key}#{part}"), words));
                     frame
+                        // Its links, stops for the keyboard (`page_link_stops`).
+                        .children(links)
                         .id((id, index))
                         .role(gpui::Role::Document)
                         .aria_label(t!("reading-print-message"))
+                        .when_some(hosted, |d, (author, _)| d.accessibility_id(author))
                         .when_some(said, |d, said| {
                             d.a11y_synthetic_children(move |builder| speak(builder, &said))
                         })
                 };
                 // With history, the gap under the message is under its toggle instead.
                 let found = slot.found();
+                let own_host = hosted(&slot);
+                let own_read = own_host.as_ref().is_some_and(|(_, read)| *read);
+                let own_links =
+                    self.page_link_stops(&slot, ("email-link", index), !own_read, m, cx);
                 let own = frame(slot, (gaps.0, if has { 0. } else { gaps.1 }), true);
                 let own = match found {
                     Some(y) => own.relative().child(self.found_mark(y)),
                     None => own,
                 };
-                let own = email(own, "email", "own", own_blocks);
+                let own = email(own, "email", "own", own_blocks, own_host, own_links);
                 let old = conv
                     .emails
                     .filter(|_| shown)
                     .and_then(|(views, _)| views.slot(&crate::mail_views::history_key(&key)))
                     .map(|slot| {
                         let found = slot.found();
+                        let old_host = hosted(&slot);
+                        let old_read = old_host.as_ref().is_some_and(|(_, read)| *read);
+                        let old_links = self.page_link_stops(
+                            &slot,
+                            ("email-history-link", index),
+                            !old_read,
+                            m,
+                            cx,
+                        );
                         let old = frame(slot, (FOLD_LINE_PAD, gaps.1), false);
                         let old = match found {
                             Some(y) => old.relative().child(self.found_mark(y)),
                             None => old,
                         };
-                        email(old, "email-history", "history", old_blocks)
+                        email(
+                            old,
+                            "email-history",
+                            "history",
+                            old_blocks,
+                            old_host,
+                            old_links,
+                        )
                     });
                 (own, has.then_some(old), 0.)
             }
@@ -5829,6 +6115,7 @@ impl Nimbra {
                     return body(&start, index * BLOCK_IDS).child(clipped_note(
                         t,
                         ("show-whole", index),
+                        self.key_stop(("show-whole", index), cx),
                         show_whole,
                     ));
                 }
@@ -5854,6 +6141,8 @@ impl Nimbra {
         let toggle = div()
             // Another id once clicked, so its tooltip goes and comes back with the new hint.
             .id(("quoted-history", 2 * index + usize::from(shown)))
+            // One stop whichever way it is, so the keys stay on it as it opens.
+            .reader_stop(self.key_stop(("quoted-history", index), cx), 7., t.violet)
             .flex()
             .items_center()
             .px(dp(5.))
@@ -6126,6 +6415,7 @@ impl Nimbra {
         let (count, bright) = (hidden.len(), t.text);
         div()
             .id("hidden-messages")
+            .reader_stop(self.key_stop("hidden-messages", cx), 8., t.violet)
             // Opens them: how many, and from whom.
             .role(gpui::Role::Button)
             .aria_label(t!("reading-hidden-messages", n = count))
@@ -6220,6 +6510,7 @@ impl Nimbra {
         let target = target.clone();
         line.relative()
             .id(("earlier", k))
+            .reader_stop(self.key_stop(("earlier", k), cx), 8., self.theme().violet)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.fold(&target, k, false, cx)))
             .child(
@@ -6493,6 +6784,8 @@ pub(super) struct Conversation<'a> {
     /// Where it scrolls, and whether a reply was just docked under it: then it brings its
     /// latest message's start into view (`latest_mark`).
     pub(super) to_latest: (&'a gpui::ScrollHandle, &'a ToLatest),
+    /// The place's stops for the keyboard (`reader_keys`).
+    pub(super) stops: &'a super::reader_keys::Scope,
 }
 
 /// A reply was just docked under a conversation, which is to show the start of the message
@@ -6871,6 +7164,7 @@ pub(super) fn email_frame(
     moving: bool,
     line: bool,
     t: &Theme,
+    retry: Option<super::reader_keys::Stop>,
 ) -> Div {
     // How far the pane is still to slide by the next frame, measured in design points: in
     // window points, as the view and `px` take it.
@@ -6919,6 +7213,7 @@ pub(super) fn email_frame(
                 .child(
                     button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                         .id(("email-retry", id))
+                        .reader_stop(retry, 9., t.violet)
                         .a11y_button(t!("reading-try-again"))
                         .press_soft()
                         .on_click(move |_, _, _| slot.retry()),

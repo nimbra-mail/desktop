@@ -248,9 +248,15 @@ settings-custom-low-contrast = Bazı metinler arka planında zor okunabilir
 settings-custom-send = Gönder
 settings-interface-size = Arayüz boyutu
 settings-interface-size-detail = Nimbra pencerelerindeki her şey ({ -alt }{ -mod }+ ve { -alt }{ -mod }−)
+settings-follow-text-size = Sistemin metin boyutunu izle
+settings-follow-text-size-detail = Arayüz boyutu, sistemin erişilebilirlik ayarlarında seçilen metin boyutuyla birlikte büyür
 settings-text-size = Posta metin boyutu
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = E-postalarınızın metni: { $size } ({ -mod }+ ve { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Artırılmış, metni ve kenarları daha belirgin çizer. Sistem, sistemin erişilebilirlik ayarlarını izler.
+settings-contrast-system = Sistem
+settings-contrast-increased = Artırılmış
 settings-scrollbars = Kaydırma çubuklarını göster
 settings-scrollbars-detail = Kayan her listenin ve e-postanın yanında, nerede olduğunuzu gösteren ve sürüklenebilen bir çubuk.
 settings-app-icon = Uygulama Simgesi

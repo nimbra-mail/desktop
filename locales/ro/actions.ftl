@@ -37,6 +37,7 @@ actions-menu-checking = Se verifică Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Închide
+actions-notice-in-palette-a11y = { $action } se află și în paleta de comenzi, { $key }.
 actions-menu-undo = Anulează
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -78,6 +79,8 @@ actions-menu-delete-folder = Șterge dosarul…
 actions-menu-new-label-inside = Etichetă nouă în interior…
 actions-menu-delete-label = Șterge eticheta…
 actions-menu-delete-tag = Șterge marcajul…
+actions-menu-move-up = Mută în sus
+actions-menu-move-down = Mută în jos
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Afișează în bara laterală

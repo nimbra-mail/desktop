@@ -197,7 +197,7 @@ impl Nimbra {
                         };
                         if let Err(error) = kept {
                             this.status = Status::SignedOut;
-                            this.notice = Some(error);
+                            this.say_failure(error);
                         }
                         cx.notify();
                     })
@@ -318,7 +318,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }
@@ -1511,7 +1511,7 @@ impl Nimbra {
                                 this.check_photo_again(cx);
                             }
                             Err(error) => {
-                                this.notice = Some(t!(
+                                this.say_failure(t!(
                                     "accounts-photo-not-added",
                                     error = error_text(&error)
                                 ));
@@ -1523,7 +1523,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }
@@ -1709,7 +1709,7 @@ impl Nimbra {
                                 }
                             }
                             Err(error) => {
-                                this.notice = Some(t!(
+                                this.say_failure(t!(
                                     "accounts-nothing-deleted",
                                     error = error_text(&error)
                                 ));
@@ -1721,7 +1721,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }

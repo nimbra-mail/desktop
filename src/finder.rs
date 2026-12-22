@@ -1740,6 +1740,7 @@ impl Nimbra {
     }
 
     pub(super) fn finder_step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
         let empty = self.finder.read(cx).text().trim().is_empty();
         let rows = if empty {
             self.settings.recent_searches.len() + SEARCH_TIPS.len()
@@ -1956,6 +1957,9 @@ impl Nimbra {
                 .rounded(dp(10.))
                 .cursor_pointer()
                 .when(active, |d| d.bg(t.selected))
+                .when(active && crate::ui::keyboard_focus(), |d| {
+                    d.relative().child(crate::ui::focus_edge(t, 10.))
+                })
                 .when(!active, |d| d.hover(move |s| s.bg(hover)))
                 .press(t)
         };

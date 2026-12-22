@@ -39,6 +39,7 @@ pub struct Host {
     pub im_reset: extern "C" fn(ctx: *mut c_void),
     pub copied_html: extern "C" fn(html: *const c_char),
     pub guesses: extern "C" fn(ctx: *mut c_void, words: *const c_char),
+    pub accessible: extern "C" fn(ctx: *mut c_void, plug: *const c_char),
 }
 
 /// A view of the glue's (`NimbraWpeView`), only ever touched on WebKit's thread.

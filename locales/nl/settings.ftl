@@ -248,9 +248,15 @@ settings-custom-low-contrast = Sommige tekst is mogelijk moeilijk leesbaar op de
 settings-custom-send = Versturen
 settings-interface-size = Interfacegrootte
 settings-interface-size-detail = Alles in de vensters van Nimbra ({ -alt }{ -mod }+ en { -alt }{ -mod }−)
+settings-follow-text-size = Tekstgrootte van het systeem volgen
+settings-follow-text-size-detail = De interfacegrootte groeit mee met de tekstgrootte uit de toegankelijkheidsinstellingen van het systeem
 settings-text-size = Tekstgrootte van e-mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = De tekst van je e-mails: { $size } ({ -mod }+ en { -mod }−)
+settings-contrast = Contrast
+settings-contrast-detail = Verhoogd tekent tekst en randen krachtiger. Systeem volgt de toegankelijkheidsinstellingen van het systeem.
+settings-contrast-system = Systeem
+settings-contrast-increased = Verhoogd
 settings-scrollbars = Schuifbalken tonen
 settings-scrollbars-detail = Een balk naast elke lijst en e-mail die scrolt, om te zien waar je bent en te slepen.
 settings-app-icon = Appsymbool

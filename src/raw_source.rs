@@ -370,7 +370,7 @@ impl Nimbra {
                     },
                     Err(error) => {
                         let detail = error_text(&error);
-                        this.notice = Some(t!("reading-source-failed", error = detail));
+                        this.say_failure(t!("reading-source-failed", error = detail));
                     }
                 }
                 cx.notify();
@@ -688,7 +688,7 @@ impl Nimbra {
                 .items_center()
                 .justify_center()
                 .px(dp(24.))
-                .text_color(t.rose)
+                .text_color(t.error)
                 .text_size(dp(13.))
                 .child(message.clone())
                 .into_any_element(),
@@ -955,7 +955,7 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(if *is_error { t.rose } else { t.border })
                                 .text_size(dp(12.))
-                                .text_color(if *is_error { t.rose } else { t.text2 })
+                                .text_color(if *is_error { t.error } else { t.text2 })
                                 .child(message.clone()),
                         )
                     })

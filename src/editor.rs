@@ -49,6 +49,8 @@ pub enum EditorEvent {
     Send,
     SendLater,
     Attach,
+    /// ⇧⌘⌫ (or the key Settings gives Discard draft): the composer's Discard.
+    Discard,
     Save,
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
@@ -229,6 +231,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "save" => EditorEvent::Save,
             "later" => EditorEvent::SendLater,
             "attach" => EditorEvent::Attach,
+            "discard" => EditorEvent::Discard,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
             "ai" => EditorEvent::Ai,
@@ -368,6 +371,20 @@ fn page(nonce: &str) -> String {
         ("__COLOR_BACK__", t!("compose-color-background")),
         ("__COLOR_TEXT__", t!("compose-color-text")),
         ("__COLOR_DEFAULT__", t!("compose-color-default")),
+        // The toolbar's menus and the colours' names, for a screen reader.
+        ("__MENU_FONT__", t!("compose-format-font")),
+        ("__MENU_SIZE__", t!("compose-format-size")),
+        ("__MENU_COLOR__", t!("compose-format-color")),
+        ("__MENU_ALIGN__", t!("compose-format-align")),
+        ("__COLOR_GRAY__", t!("spaces-color-gray")),
+        ("__COLOR_RED__", t!("spaces-color-red")),
+        ("__COLOR_ORANGE__", t!("spaces-color-orange")),
+        ("__COLOR_YELLOW__", t!("spaces-color-yellow")),
+        ("__COLOR_GREEN__", t!("spaces-color-green")),
+        ("__COLOR_TEAL__", t!("spaces-color-teal")),
+        ("__COLOR_BLUE__", t!("spaces-color-blue")),
+        ("__COLOR_PURPLE__", t!("spaces-color-purple")),
+        ("__COLOR_PINK__", t!("spaces-color-pink")),
         ("__ALIGN_LEFT__", t!("compose-align-left")),
         ("__ALIGN_CENTER__", t!("compose-align-center")),
         ("__ALIGN_RIGHT__", t!("compose-align-right")),
@@ -425,6 +442,9 @@ mod platform {
         /// Shown (`set_visible`), and cut away for being scrolled past the top of its clip.
         shown: std::cell::Cell<bool>,
         cut: std::cell::Cell<bool>,
+        /// The web view's id in the window's accessibility tree (`a11y_id`).
+        #[cfg(target_os = "macos")]
+        a11y_id: gpui::SharedString,
     }
 
     impl NativeEditor {
@@ -479,20 +499,27 @@ mod platform {
             let view =
                 gpui_platform_windows::hold_main_thread_tasks(|| builder.build_as_child(window))
                     .ok()?;
+            // Its pane in UI Automation's tree, named as the message's field (`composer`).
+            #[cfg(target_os = "windows")]
+            {
+                use wry::WebViewExtWindows as _;
+                crate::webview::name_for_screen_readers(view.hwnd(), &t!("compose-body-a11y"));
+            }
             #[cfg(target_os = "macos")]
             let view = builder.build_as_child(window).ok()?;
             #[cfg(target_os = "macos")]
-            {
+            let a11y_id = {
                 use wry::WebViewExtMacOS as _;
                 let webview = view.webview();
+                let webview = &*webview as *const _ as *mut objc2::runtime::AnyObject;
                 // SAFETY: main thread, the WKWebView wry has just made.
-                unsafe {
-                    crate::webkeys::mark_editor(
-                        &*webview as *const _ as *mut objc2::runtime::AnyObject,
-                    )
-                };
-            }
+                unsafe { crate::webkeys::mark_editor(webview) };
+                // SAFETY: as above.
+                unsafe { crate::appkit::name_for_a11y(webview, "editor") }
+            };
             Some(Self {
+                #[cfg(target_os = "macos")]
+                a11y_id,
                 view,
                 #[cfg(target_os = "windows")]
                 scale: std::cell::Cell::new(1.),
@@ -544,6 +571,14 @@ mod platform {
             if focus {
                 self.take_keyboard();
             }
+        }
+
+        /// The id that puts the editor's page in the window's accessibility tree at the
+        /// element with this `accessibility_id` (`appkit::name_for_a11y`), where VoiceOver
+        /// reads and writes it.
+        #[cfg(target_os = "macos")]
+        pub fn a11y_id(&self) -> gpui::SharedString {
+            self.a11y_id.clone()
         }
 
         /// Puts the keyboard in the editor.
@@ -866,6 +901,13 @@ mod drawn {
                 view,
                 zoom: std::cell::Cell::new(1.),
             })
+        }
+
+        /// The body element once the page is bound (`webview::wpe::a11y::host`): the
+        /// `accessibility_id` it takes, and whether Orca reads and follows the message
+        /// there, so the element holds no copy of its text. `None` until bound.
+        pub fn a11y_host(&self) -> Option<(gpui::SharedString, bool)> {
+            self.view.a11y_host()
         }
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {

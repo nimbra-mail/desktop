@@ -248,9 +248,15 @@ settings-custom-low-contrast = Noget tekst kan være svær at læse på sin bagg
 settings-custom-send = Send
 settings-interface-size = Størrelse på brugerflade
 settings-interface-size-detail = Alt i Nimbras vinduer ({ -alt }{ -mod }+ og { -alt }{ -mod }−)
+settings-follow-text-size = Følg systemets tekststørrelse
+settings-follow-text-size-detail = Størrelse på brugerflade vokser med den tekststørrelse, der er valgt i systemets tilgængelighedsindstillinger
 settings-text-size = Tekststørrelse i mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i dine mails: { $size } ({ -mod }+ og { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Øget tegner tekst og kanter kraftigere. System følger systemets tilgængelighedsindstillinger.
+settings-contrast-system = System
+settings-contrast-increased = Øget
 settings-scrollbars = Vis rullepaneler
 settings-scrollbars-detail = En bjælke ved hver liste og mail, der kan rulles, så du kan se, hvor du er, og trække for at flytte dig.
 settings-app-icon = Appsymbol

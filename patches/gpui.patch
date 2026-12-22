@@ -1,7 +1,8 @@
-Nimbra's patch to GPUI.
+Nimbra's patch to GPUI, and to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use).
 
 Base: GPUI 0.3.0 from crates.io: gpui, gpui_platform_apple, gpui_platform_linux,
-gpui_platform_macos, gpui_platform_windows and gpui_renderer_d3d11 (checksums in scripts/gpui-patch.sh).
+gpui_platform_macos, gpui_platform_windows and gpui_renderer_d3d11; and accesskit_unix 0.22.1
+(versions and checksums in scripts/gpui-patch.sh).
 scripts/gpui-patch.sh sync unpacks each into third_party/gpui/<crate> (gitignored) and applies
 this patch; Cargo uses those folders through [patch.crates-io] in Cargo.toml.
 
@@ -126,11 +127,1053 @@ platform), for screen readers in Nimbra's windows:
   readers ask it to follow their cursor. Virtualized lists (uniform_list, list) draw no nodes
   for their rows out of view, so there is nothing there to scroll to.
 
+gpui_platform_macos (window/a11y_hosts.rs, a11y_init in window.rs), for VoiceOver in
+embedded web views (the message editor, an email's original view): AccessKit's
+SubclassingAdapter gives the window's content view accessibilityChildren built from GPUI's
+tree alone, so the WKWebViews in the window were out of VoiceOver's reach, and AccessKit
+(0.24, accesskit_macos 0.26) has no way to put a native view in its tree. A node whose
+accessibility id starts with NATIVE_VIEW_ID_PREFIX ("native-view:") now hosts the view in
+its window with the same accessibilityIdentifier: the view (its unignored children, if it is
+ignored) follows the node's children, and the view's accessibility parent is the node. This
+replaces, at runtime and once per class, keeping and first calling each original:
+accessibilityChildren and accessibilityChildrenInNavigationOrder of accesskit_macos' node
+class (AccessKitNode); and accessibilityHitTest: (a hit on a host node continues in its view)
+and accessibilityFocusedUIElement (a hosted view that is first responder answers with its own
+focused element) of the class accesskit_macos makes for the content view
+(AccessKitSubclassOf…). A missing class or method, or one only inherited, is left alone, and
+AccessKit then behaves as it did. It depends on those private names and methods: check them
+again on every accesskit_macos update, and drop it once AccessKit can host native views.
+
+accesskit_unix 0.22.1 (embed.rs, atspi/interfaces/accessible.rs, atspi/bus.rs, context.rs,
+adapter.rs), for Orca in embedded web views on Linux (the message editor, an email's original
+view): WPE WebKit's web process puts each page on the accessibility bus and hands the app its
+bus name and object path (WPEViewAccessible's bind; src/webview/wpe/glue.c), but AccessKit
+can only list its own nodes as children, and the page learns its parent only from a
+org.a11y.atspi.Socket.Embedded call made on the parent's own connection (the sender is the
+parent's bus name), which only the adapter has. set_embedded_child(author id, plug) now lists
+that page as the last child of the node with that author id (ChildCount, GetChildren,
+GetChildAtIndex), and the adapter's event loop calls Embedded(<node's path>) on the page
+(no reply waited for) and sends children-changed, again when the node's path changes, after
+the adapter's bus connects again, and with children-changed:remove when the plug goes. This
+is what GTK's AtkSocket does for WebKitGTK. With no plug set nothing is looked up or walked;
+the walk for a plug's node runs only while a screen reader has the adapter active. Send it
+upstream (github.com/AccessKit/accesskit) and drop it once AccessKit can embed a foreign
+AT-SPI object.
+
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
 
 To change the patch: run sync, edit third_party/gpui, then scripts/gpui-patch.sh write.
 
+diff --git a/third_party/gpui/accesskit_atspi_common/src/node.rs b/third_party/gpui/accesskit_atspi_common/src/node.rs
+index ce197b15e28ab1ebb80be4383c08cb51b06b3a6b..bdce091fe9df7f0ad80e90c084232b48a7fb05d3 100644
+--- a/third_party/gpui/accesskit_atspi_common/src/node.rs
++++ b/third_party/gpui/accesskit_atspi_common/src/node.rs
+@@ -370,10 +370,24 @@ impl NodeWrapper<'_> {
+             _ => {}
+         }
+ 
+-        if state.is_read_only_supported() && state.is_read_only_or_disabled() {
+-            atspi_state.insert(State::ReadOnly);
+-        } else {
+-            atspi_state.insert(State::Enabled | State::Sensitive);
++        // Backport of AccessKit #788: a disabled node is neither enabled nor sensitive,
++        // whatever its role (before, only roles that support read-only lost them).
++        if !state.is_disabled() {
++            if state.is_read_only_supported() && state.is_read_only() {
++                atspi_state.insert(State::ReadOnly);
++            } else {
++                atspi_state.insert(State::Enabled | State::Sensitive);
++            }
++        }
++
++        // Disclosure state (a tree item, a menu button, a combo box's list).
++        if let Some(expanded) = state.data().is_expanded() {
++            atspi_state.insert(State::Expandable);
++            atspi_state.insert(if expanded {
++                State::Expanded
++            } else {
++                State::Collapsed
++            });
+         }
+ 
+         if self.is_focused() {
+@@ -416,6 +430,24 @@ impl NodeWrapper<'_> {
+         if let Some(size_of_set) = self.size_of_set() {
+             attributes.insert("setsize", size_of_set);
+         }
++        // Object attributes as Gecko and Chromium expose them (Core-AAM).
++        if let Some(level) = self.0.level() {
++            attributes.insert("level", level.to_string());
++        }
++        if let Some(shortcut) = self.0.data().keyboard_shortcut() {
++            attributes.insert("keyshortcuts", shortcut.to_string());
++        }
++        let own_live = self.0.data().live();
++        if let Some(live) = own_live {
++            attributes.insert("live", live_token(live).into());
++            if self.0.is_live_atomic() {
++                attributes.insert("atomic", "true".into());
++            }
++        }
++        let container_live = self.0.live();
++        if container_live != Live::Off {
++            attributes.insert("container-live", live_token(container_live).into());
++        }
+         if let Some(label) = self.braille_label() {
+             attributes.insert("braillelabel", label.to_string());
+         }
+@@ -431,7 +463,21 @@ impl NodeWrapper<'_> {
+     }
+ 
+     fn supports_action(&self) -> bool {
+-        self.0.is_clickable(&filter)
++        !self.action_list().is_empty()
++    }
++
++    /// The actions offered through the Action interface, by index: the AT-SPI name and the
++    /// AccessKit action it runs. "show-context-menu" is the name Orca tries first for a
++    /// right click (then "menu").
++    fn action_list(&self) -> Vec<(&'static str, Action)> {
++        let mut actions = Vec::new();
++        if self.0.is_clickable(&filter) {
++            actions.push(("click", Action::Click));
++        }
++        if self.0.supports_action(Action::ShowContextMenu, &filter) {
++            actions.push(("show-context-menu", Action::ShowContextMenu));
++        }
++        actions
+     }
+ 
+     fn supports_component(&self) -> bool {
+@@ -451,7 +497,7 @@ impl NodeWrapper<'_> {
+     }
+ 
+     fn supports_value(&self) -> bool {
+-        self.current_value().is_some()
++        self.current_value().is_some() || self.value_text().is_some()
+     }
+ 
+     pub(crate) fn interfaces(&self) -> InterfaceSet {
+@@ -487,18 +533,15 @@ impl NodeWrapper<'_> {
+     }
+ 
+     fn n_actions(&self) -> i32 {
+-        if self.0.is_clickable(&filter) { 1 } else { 0 }
++        self.action_list().len() as i32
+     }
+ 
+     fn get_action_name(&self, index: i32) -> String {
+-        if index != 0 {
+-            return String::new();
+-        }
+-        String::from(if self.0.is_clickable(&filter) {
+-            "click"
+-        } else {
+-            ""
+-        })
++        usize::try_from(index)
++            .ok()
++            .and_then(|index| self.action_list().get(index).map(|(name, _)| *name))
++            .unwrap_or_default()
++            .into()
+     }
+ 
+     fn raw_bounds_and_transform(&self) -> (Option<Rect>, Affine) {
+@@ -535,6 +578,15 @@ impl NodeWrapper<'_> {
+         self.0.numeric_value()
+     }
+ 
++    /// A node's value as words, for the Value interface's Text: a combo box's choice, a
++    /// tab's count. Not a Label's (it is its name) nor a text field's (it is its text).
++    fn value_text(&self) -> Option<String> {
++        if self.0.label_comes_from_value() || self.0.is_text_input() {
++            return None;
++        }
++        self.0.value()
++    }
++
+     pub(crate) fn notify_changes(
+         &self,
+         window_bounds: &WindowBounds,
+@@ -611,6 +663,12 @@ impl NodeWrapper<'_> {
+                     ObjectEvent::PropertyChanged(Property::Value(value)),
+                 );
+             }
++        } else if self.value_text() != old.value_text() {
++            // A value in words changed: no number to send, the AT reads Value.Text.
++            adapter.emit_object_event(
++                self.id(),
++                ObjectEvent::PropertyChanged(Property::Value(0.0)),
++            );
+         }
+     }
+ 
+@@ -1032,11 +1090,17 @@ impl PlatformNode {
+     }
+ 
+     pub fn do_action(&self, index: i32) -> Result<bool> {
+-        if index != 0 {
++        let action = self.resolve(|node| {
++            let wrapper = NodeWrapper(&node);
++            Ok(usize::try_from(index)
++                .ok()
++                .and_then(|index| wrapper.action_list().get(index).map(|(_, action)| *action)))
++        })?;
++        let Some(action) = action else {
+             return Ok(false);
+-        }
++        };
+         self.do_action_internal(self.id, |_, _, target_node, target_tree| ActionRequest {
+-            action: Action::Click,
++            action,
+             target_tree,
+             target_node,
+             data: None,
+@@ -1655,6 +1719,13 @@ impl PlatformNode {
+         })
+     }
+ 
++    pub fn value_text(&self) -> Result<String> {
++        self.resolve(|node| {
++            let wrapper = NodeWrapper(&node);
++            Ok(wrapper.value_text().unwrap_or_default())
++        })
++    }
++
+     pub fn set_current_value(&self, value: f64) -> Result<()> {
+         self.do_action_internal(self.id, |_, _, target_node, target_tree| ActionRequest {
+             action: Action::SetValue,
+@@ -1942,3 +2013,11 @@ pub struct CacheNode {
+     pub role: AtspiRole,
+     pub states: StateSet,
+ }
++
++fn live_token(live: Live) -> &'static str {
++    match live {
++        Live::Off => "off",
++        Live::Polite => "polite",
++        Live::Assertive => "assertive",
++    }
++}
+diff --git a/third_party/gpui/accesskit_atspi_common/src/simplified.rs b/third_party/gpui/accesskit_atspi_common/src/simplified.rs
+index 9ff3580c15982219883dd183755fdea27435625b..5731030146b7352cad25b0116491c5351a082456 100644
+--- a/third_party/gpui/accesskit_atspi_common/src/simplified.rs
++++ b/third_party/gpui/accesskit_atspi_common/src/simplified.rs
+@@ -570,6 +570,13 @@ impl Accessible {
+             Self::Root(_) => Err(Error::UnsupportedInterface),
+         }
+     }
++
++    pub fn value_text(&self) -> Result<String> {
++        match self {
++            Self::Node(node) => node.value_text(),
++            Self::Root(_) => Err(Error::UnsupportedInterface),
++        }
++    }
+ }
+ 
+ pub struct Cache {
+diff --git a/third_party/gpui/accesskit_unix/src/adapter.rs b/third_party/gpui/accesskit_unix/src/adapter.rs
+index afca31f829433e697939c6a4a95e43373e691359..fb4f9db27975911df708430484cb61539b028bb8 100644
+--- a/third_party/gpui/accesskit_unix/src/adapter.rs
++++ b/third_party/gpui/accesskit_unix/src/adapter.rs
+@@ -190,6 +190,8 @@ impl Adapter {
+     /// a full tree.
+     pub fn update_if_active(&mut self, update_factory: impl FnOnce() -> TreeUpdate) {
+         let mut state = self.state.lock().unwrap();
++        // Nimbra: whether the update brings the node a plug waits for (crate::embed).
++        let mut replug = false;
+         match &mut *state {
+             AdapterState::Inactive { .. } => (),
+             AdapterState::Pending {
+@@ -198,6 +200,7 @@ impl Adapter {
+                 action_handler,
+             } => {
+                 let initial_state = update_factory();
++                replug = brings_wanted_node(&initial_state);
+                 let r#impl = AdapterImpl::with_wrapped_action_handler(
+                     self.id,
+                     get_or_init_app_context(),
+@@ -209,7 +212,15 @@ impl Adapter {
+                 );
+                 *state = AdapterState::Active(r#impl);
+             }
+-            AdapterState::Active(r#impl) => r#impl.update(update_factory()),
++            AdapterState::Active(r#impl) => {
++                let update = update_factory();
++                replug = brings_wanted_node(&update);
++                r#impl.update(update);
++            }
++        }
++        drop(state);
++        if replug {
++            self.send_message(Message::PlugsChanged);
+         }
+     }
+ 
+@@ -232,6 +243,12 @@ impl Adapter {
+     }
+ }
+ 
++/// Nimbra: whether `update` has a node with the author id of a plug whose node was not
++/// found yet (crate::embed): only then are the trees walked for it, not on every update.
++fn brings_wanted_node(update: &TreeUpdate) -> bool {
++    crate::embed::any_wanted(update.nodes.iter().filter_map(|(_, node)| node.author_id()))
++}
++
+ impl Drop for Adapter {
+     fn drop(&mut self) {
+         self.send_message(Message::RemoveAdapter { id: self.id });
+@@ -239,6 +256,18 @@ impl Drop for Adapter {
+ }
+ 
+ pub(crate) enum Message {
++    /// Nimbra: a plug was set or removed, or an update brought the node one waits for
++    /// (crate::embed).
++    PlugsChanged,
++    /// Nimbra: the plug under node `node_id` of adapter `adapter_id` answered `Embedded`
++    /// (`answered`), or failed to (crate::embed).
++    PlugAnswered {
++        author_id: String,
++        plug: crate::embed::Plug,
++        adapter_id: usize,
++        node_id: NodeId,
++        answered: bool,
++    },
+     AddAdapter {
+         id: usize,
+         activation_handler: Box<dyn ActivationHandler + Send>,
+@@ -269,3 +298,59 @@ pub(crate) enum Message {
+         node_id: NodeId,
+     },
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::brings_wanted_node;
++    use accesskit::{Node, NodeId, Role, Tree, TreeId, TreeUpdate};
++
++    fn update(author_ids: &[Option<&str>]) -> TreeUpdate {
++        let mut root = Node::new(Role::Window);
++        root.set_children(
++            (1..=author_ids.len() as u64)
++                .map(NodeId)
++                .collect::<Vec<_>>(),
++        );
++        let mut nodes = vec![(NodeId(0), root)];
++        for (n, author_id) in author_ids.iter().enumerate() {
++            let mut node = Node::new(Role::Document);
++            if let Some(id) = author_id {
++                node.set_author_id(id.to_string());
++            }
++            nodes.push((NodeId(n as u64 + 1), node));
++        }
++        TreeUpdate {
++            nodes,
++            tree: Some(Tree::new(NodeId(0))),
++            tree_id: TreeId::ROOT,
++            focus: NodeId(0),
++        }
++    }
++
++    #[test]
++    fn only_an_update_with_a_missing_plugs_node_walks_the_trees() {
++        let id = "adapter-test-web-1";
++        let with = update(&[None, Some("other"), Some(id)]);
++        let without = update(&[None, Some("other")]);
++        // No plug: no update walks.
++        assert!(!brings_wanted_node(&with));
++        crate::embed::set_quietly(
++            id,
++            Some(crate::embed::Plug {
++                bus_name: ":1.9".into(),
++                path: "/org/a11y/webkit/accessible/root".into(),
++            }),
++        );
++        // A plug not found yet: only the update with its node.
++        assert!(brings_wanted_node(&with));
++        assert!(!brings_wanted_node(&without));
++        // Found: no update walks again, its node drawn or not.
++        crate::embed::found(id, true);
++        assert!(!brings_wanted_node(&with));
++        // Its node went: the next update that has it walks.
++        crate::embed::found(id, false);
++        assert!(brings_wanted_node(&with));
++        crate::embed::set_quietly(id, None);
++        assert!(!brings_wanted_node(&with));
++    }
++}
+diff --git a/third_party/gpui/accesskit_unix/src/atspi/bus.rs b/third_party/gpui/accesskit_unix/src/atspi/bus.rs
+index 7d5333032cf360eb40897b48a4d3de8a1fef494b..2124d32abfff5bd3bccd405820c94e325eb0595a 100644
+--- a/third_party/gpui/accesskit_unix/src/atspi/bus.rs
++++ b/third_party/gpui/accesskit_unix/src/atspi/bus.rs
+@@ -392,6 +392,82 @@ impl Bus {
+             .await
+     }
+ 
++    /// Nimbra: the call that tells `plug` its parent is the node `node_id` (crate::embed),
++    /// then says the node has a new child: a future to spawn, so a plug whose process hangs
++    /// never holds up the event loop. It comes to whether the plug answered (its page is
++    /// on the bus, reachable); one whose process has gone gets an error from the bus.
++    /// `None` for a plug with no address.
++    pub(crate) fn embed_plug(
++        &self,
++        adapter_id: usize,
++        node_id: NodeId,
++        plug: &crate::embed::Plug,
++    ) -> Option<impl std::future::Future<Output = bool> + Send + 'static> {
++        let address = plug.address()?;
++        let target = ObjectId::Node {
++            adapter: adapter_id,
++            node: node_id,
++        };
++        let conn = self.conn.clone();
++        let plug = plug.clone();
++        Some(async move {
++            let parent = target.path();
++            let called = conn
++                .call_method(
++                    Some(plug.bus_name.as_str()),
++                    plug.path.as_str(),
++                    Some("org.a11y.atspi.Socket"),
++                    "Embedded",
++                    &(parent.as_str(),),
++                )
++                .await;
++            if called.is_err() {
++                return false;
++            }
++            let mut body = EventBodyBorrowed::default();
++            body.kind = "add";
++            body.detail1 = -1;
++            body.any_data = address.into();
++            let _ = conn
++                .emit_signal(
++                    Option::<BusName>::None,
++                    parent,
++                    InterfaceName::from_str_unchecked("org.a11y.atspi.Event.Object"),
++                    MemberName::from_str_unchecked("ChildrenChanged"),
++                    &body,
++                )
++                .await;
++            true
++        })
++    }
++
++    /// Nimbra: says the node `node_id` no longer has `plug` as a child (crate::embed).
++    pub(crate) async fn unembed_plug(
++        &self,
++        adapter_id: usize,
++        node_id: NodeId,
++        plug: &crate::embed::Plug,
++    ) -> Result<()> {
++        let Some(address) = plug.address() else {
++            return Ok(());
++        };
++        let target = ObjectId::Node {
++            adapter: adapter_id,
++            node: node_id,
++        };
++        let mut body = EventBodyBorrowed::default();
++        body.kind = "remove";
++        body.detail1 = -1;
++        body.any_data = address.into();
++        self.emit_event(
++            target,
++            "org.a11y.atspi.Event.Object",
++            "ChildrenChanged",
++            body,
++        )
++        .await
++    }
++
+     pub(crate) async fn emit_cache_add(&self, node: PlatformNode) -> Result<()> {
+         let Ok(item) = cache_item_for_node(self.unique_name().inner(), &node) else {
+             return Ok(());
+diff --git a/third_party/gpui/accesskit_unix/src/atspi/interfaces/accessible.rs b/third_party/gpui/accesskit_unix/src/atspi/interfaces/accessible.rs
+index ad61060cd8bfdf85ef4e8039e41d1d2adca0bbae..c5acd1e39e0374e92a902d7a99f357593617f2a9 100644
+--- a/third_party/gpui/accesskit_unix/src/atspi/interfaces/accessible.rs
++++ b/third_party/gpui/accesskit_unix/src/atspi/interfaces/accessible.rs
+@@ -28,6 +28,15 @@ impl NodeAccessibleInterface {
+     fn map_error(&self) -> impl '_ + FnOnce(accesskit_atspi_common::Error) -> fdo::Error {
+         |error| crate::util::map_error_from_node(&self.node, error)
+     }
++
++    /// Nimbra: the other process's object listed as this node's last child (crate::embed).
++    fn plug(&self) -> Option<OwnedObjectAddress> {
++        if !crate::embed::any() {
++            return None;
++        }
++        let author_id = self.node.accessible_id().ok()?;
++        crate::embed::plug_for(&author_id)?.address()
++    }
+ }
+ 
+ #[interface(name = "org.a11y.atspi.Accessible")]
+@@ -58,7 +67,8 @@ impl NodeAccessibleInterface {
+ 
+     #[zbus(property)]
+     fn child_count(&self) -> fdo::Result<i32> {
+-        self.node.child_count().map_err(self.map_error())
++        let count = self.node.child_count().map_err(self.map_error())?;
++        Ok(count + i32::from(self.plug().is_some()))
+     }
+ 
+     #[zbus(property)]
+@@ -83,11 +93,20 @@ impl NodeAccessibleInterface {
+                 adapter: self.node.adapter_id(),
+                 node: child,
+             });
++        if child.is_none() {
++            if let Some(plug) = self.plug() {
++                let count = self.node.child_count().map_err(self.map_error())?;
++                if usize::try_from(count).is_ok_and(|count| count == index) {
++                    return Ok((plug,));
++                }
++            }
++        }
+         Ok(super::optional_object_address(&self.bus_name, child))
+     }
+ 
+     fn get_children(&self) -> fdo::Result<Vec<OwnedObjectAddress>> {
+-        self.node
++        let mut children: Vec<OwnedObjectAddress> = self
++            .node
+             .map_children(|child| {
+                 ObjectId::Node {
+                     adapter: self.node.adapter_id(),
+@@ -95,7 +114,9 @@ impl NodeAccessibleInterface {
+                 }
+                 .to_address(self.bus_name.inner())
+             })
+-            .map_err(self.map_error())
++            .map_err(self.map_error())?;
++        children.extend(self.plug());
++        Ok(children)
+     }
+ 
+     fn get_index_in_parent(&self) -> fdo::Result<i32> {
+diff --git a/third_party/gpui/accesskit_unix/src/atspi/interfaces/value.rs b/third_party/gpui/accesskit_unix/src/atspi/interfaces/value.rs
+index e410acdf32877b29b0dce7ff7cf2201cebaf425f..61c746596b016dcd580a2d6942068d830d1863a6 100644
+--- a/third_party/gpui/accesskit_unix/src/atspi/interfaces/value.rs
++++ b/third_party/gpui/accesskit_unix/src/atspi/interfaces/value.rs
+@@ -46,4 +46,10 @@ impl ValueInterface {
+     fn set_current_value(&mut self, value: f64) -> fdo::Result<()> {
+         self.node.set_current_value(value).map_err(self.map_error())
+     }
++
++    /// The value in words (AT-SPI 2.46's Value.Text): a combo box's choice, a tab's count.
++    #[zbus(property)]
++    fn text(&self) -> fdo::Result<String> {
++        self.node.value_text().map_err(self.map_error())
++    }
+ }
+diff --git a/third_party/gpui/accesskit_unix/src/atspi/object_address.rs b/third_party/gpui/accesskit_unix/src/atspi/object_address.rs
+index 8acd0ec5db1ba4f27584bb69bd3e3ff587c9b933..879c6071f75d06b203d0f9faf95bb9d91feae3b1 100644
+--- a/third_party/gpui/accesskit_unix/src/atspi/object_address.rs
++++ b/third_party/gpui/accesskit_unix/src/atspi/object_address.rs
+@@ -27,6 +27,15 @@ impl OwnedObjectAddress {
+         }
+     }
+ 
++    /// Nimbra: another process's object (crate::embed), or `None` for an invalid path.
++    pub(crate) fn foreign(bus_name: &str, path: &str) -> Option<Self> {
++        let path = ObjectPath::try_from(path).ok()?;
++        Some(Self {
++            bus_name: bus_name.to_owned(),
++            path: path.into(),
++        })
++    }
++
+     pub(crate) fn null() -> Self {
+         Self {
+             bus_name: String::new(),
+diff --git a/third_party/gpui/accesskit_unix/src/context.rs b/third_party/gpui/accesskit_unix/src/context.rs
+index 5a990886fff31f2c8795579accc66d2fa46ab9f8..a83ce828b4be23cc780221d8f85f8bd748d00cd7 100644
+--- a/third_party/gpui/accesskit_unix/src/context.rs
++++ b/third_party/gpui/accesskit_unix/src/context.rs
+@@ -4,13 +4,14 @@
+ // the LICENSE-MIT file), at your option.
+ 
+ use accesskit::{ActivationHandler, DeactivationHandler};
+-use accesskit_atspi_common::{Adapter as AdapterImpl, AppContext, Event};
++use accesskit_atspi_common::{Adapter as AdapterImpl, AppContext, Event, NodeId};
+ #[cfg(not(feature = "tokio"))]
+ use async_channel::{Receiver, Sender};
+ use atspi::proxy::bus::StatusProxy;
+ #[cfg(not(feature = "tokio"))]
+ use futures_util::{StreamExt, pin_mut as pin, select};
+ use std::{
++    collections::HashMap,
+     sync::{Arc, Mutex, OnceLock, RwLock},
+     thread,
+ };
+@@ -193,29 +194,203 @@ async fn run_event_loop(
+ 
+     let mut atspi_bus = None;
+     let mut adapters: Vec<AdapterEntry> = Vec::new();
++    let mut embedded = Embedded::new();
+ 
+     loop {
+         select! {
+             change = changes.next() => {
+                 atspi_bus = bus_after_status_change(change, &session_bus, executor).await?;
+                 sync_adapters(&mut adapters, &atspi_bus);
+-
++                // A new connection, or none: every plug is told its parent again, and is
++                // unanswered until it answers on the new one.
++                for (id, _) in embedded.drain() {
++                    crate::embed::answer(&id, false);
++                }
++                sync_plugs(executor, &atspi_bus, &adapters, &mut embedded).await?;
+             }
+             message = messages.next() => {
+                 if let Some(message) = message {
++                    // Nimbra: when to look for the plugs' nodes (crate::embed): a plug set,
++                    // an adapter come, a node with a plug's author id that was not found
++                    // yet (PlugsChanged from an update), or the node a plug was under gone.
++                    let replug = match &message {
++                        Message::PlugsChanged | Message::AddAdapter { .. } => true,
++                        Message::RegisterInterfaces { node, .. } => {
++                            crate::embed::any()
++                                && node.accessible_id().is_ok_and(|id| {
++                                    crate::embed::any_wanted(std::iter::once(id.as_str()))
++                                })
++                        }
++                        Message::EmitCacheRemove {
++                            adapter_id,
++                            node_id,
++                        } => lose_plugs(&mut embedded, |a, n| (a, n) == (*adapter_id, *node_id)),
++                        Message::RemoveAdapter { id } => {
++                            lose_plugs(&mut embedded, |a, _| a == *id)
++                        }
++                        Message::PlugAnswered {
++                            author_id,
++                            plug,
++                            adapter_id,
++                            node_id,
++                            answered,
++                        } => {
++                            // Only for the plug and node it is under now.
++                            if embedded.get(author_id) == Some(&(plug.clone(), *adapter_id, *node_id)) {
++                                crate::embed::answer(author_id, *answered);
++                            }
++                            false
++                        }
++                        _ => false,
++                    };
+                     process_adapter_message(&atspi_bus, &mut adapters, message).await?;
++                    if replug {
++                        sync_plugs(executor, &atspi_bus, &adapters, &mut embedded).await?;
++                    }
+                 }
+             }
+         }
+     }
+ }
+ 
++/// Nimbra: forgets the plugs under the nodes `gone` says are gone (a node removed, or a
++/// whole adapter): unanswered, and looked for again. Whether there were any.
++fn lose_plugs(embedded: &mut Embedded, gone: impl Fn(usize, NodeId) -> bool) -> bool {
++    let lost: Vec<String> = embedded
++        .iter()
++        .filter(|(_, (_, adapter_id, node_id))| gone(*adapter_id, *node_id))
++        .map(|(id, _)| id.clone())
++        .collect();
++    for id in &lost {
++        embedded.remove(id);
++        crate::embed::answer(id, false);
++        crate::embed::found(id, false);
++    }
++    !lost.is_empty()
++}
++
++/// Nimbra: each plug told its parent (crate::embed), by author id: the plug and the node
++/// (adapter id, node id) it was embedded under.
++type Embedded = HashMap<String, (crate::embed::Plug, usize, NodeId)>;
++
++/// Nimbra: the first node in an active tree whose author id is `author_id`, as
++/// (adapter id, node id). Walks the trees only while a plug is set.
++fn find_node(adapters: &[AdapterEntry], author_id: &str) -> Option<(usize, NodeId)> {
++    for entry in adapters {
++        let state = entry.state.lock().unwrap();
++        let AdapterState::Active(r#impl) = &*state else {
++            continue;
++        };
++        let mut stack = vec![r#impl.root_id()];
++        while let Some(id) = stack.pop() {
++            let node = r#impl.platform_node(id);
++            if node.accessible_id().is_ok_and(|id| id == author_id) {
++                return Some((entry.id, id));
++            }
++            if let Ok(children) = node.map_children::<Vec<NodeId>, _>(|child| child) {
++                stack.extend(children.into_iter().rev());
++            }
++        }
++    }
++    None
++}
++
++/// Nimbra: whether node `node_id` of adapter `adapter_id` is still in its tree with this
++/// author id.
++fn node_has_id(
++    adapters: &[AdapterEntry],
++    adapter_id: usize,
++    node_id: NodeId,
++    author_id: &str,
++) -> bool {
++    adapters
++        .iter()
++        .filter(|entry| entry.id == adapter_id)
++        .any(|entry| {
++            let state = entry.state.lock().unwrap();
++            let AdapterState::Active(r#impl) = &*state else {
++                return false;
++            };
++            r#impl
++                .platform_node(node_id)
++                .accessible_id()
++                .is_ok_and(|id| id == author_id)
++        })
++}
++
++/// Nimbra: tells each plug its parent when it is new or its node changed, and says when one
++/// went away (crate::embed). A plug whose node is in no tree is noted as missing: it is
++/// looked for again only when an update brings a node with its author id
++/// (`Adapter::update_if_active`), not on every update.
++async fn sync_plugs(
++    executor: &Executor<'_>,
++    atspi_bus: &Option<Bus>,
++    adapters: &[AdapterEntry],
++    embedded: &mut Embedded,
++) -> zbus::Result<()> {
++    let Some(bus) = atspi_bus else {
++        return Ok(());
++    };
++    let plugs = crate::embed::all();
++    let gone: Vec<String> = embedded
++        .keys()
++        .filter(|id| !plugs.contains_key(*id))
++        .cloned()
++        .collect();
++    for id in gone {
++        if let Some((plug, adapter_id, node_id)) = embedded.remove(&id) {
++            bus.unembed_plug(adapter_id, node_id, &plug).await?;
++        }
++    }
++    for (id, plug) in plugs {
++        // Still under the same node: nothing to walk or say.
++        if let Some((embedded_plug, adapter_id, node_id)) = embedded.get(&id)
++            && *embedded_plug == plug
++            && node_has_id(adapters, *adapter_id, *node_id, &id)
++        {
++            continue;
++        }
++        let Some((adapter_id, node_id)) = find_node(adapters, &id) else {
++            crate::embed::found(&id, false);
++            continue;
++        };
++        crate::embed::found(&id, true);
++        let current = (plug.clone(), adapter_id, node_id);
++        if embedded.get(&id) == Some(&current) {
++            continue;
++        }
++        // Under another node, or a new plug: unanswered until it answers there.
++        crate::embed::answer(&id, false);
++        if let Some(call) = bus.embed_plug(adapter_id, node_id, &plug) {
++            let (author_id, answer) = (id.clone(), current.clone());
++            executor
++                .spawn(
++                    async move {
++                        let answered = call.await;
++                        crate::embed::post(Message::PlugAnswered {
++                            author_id,
++                            plug: answer.0,
++                            adapter_id: answer.1,
++                            node_id: answer.2,
++                            answered,
++                        });
++                    },
++                    "accesskit_embed_plug",
++                )
++                .detach();
++        }
++        embedded.insert(id, current);
++    }
++    Ok(())
++}
++
+ async fn process_adapter_message(
+     atspi_bus: &Option<Bus>,
+     adapters: &mut Vec<AdapterEntry>,
+     message: Message,
+ ) -> zbus::Result<()> {
+     match message {
++        Message::PlugsChanged | Message::PlugAnswered { .. } => (),
+         Message::AddAdapter {
+             id,
+             activation_handler,
+diff --git a/third_party/gpui/accesskit_unix/src/embed.rs b/third_party/gpui/accesskit_unix/src/embed.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..235902528b798a6938d07f586c17086bba71ca63
+--- /dev/null
++++ b/third_party/gpui/accesskit_unix/src/embed.rs
+@@ -0,0 +1,240 @@
++// Nimbra: another process's AT-SPI object as the last child of a node (a "plug" in a
++// "socket", as ATK's AtkSocket does), for web views whose page lives in a web process.
++//
++// The app names the node by its author id (`Node::set_author_id`) and gives the plug's bus
++// name and object path. The node then lists the plug as its last child, and the plug is told
++// its parent by `org.a11y.atspi.Socket.Embedded(<node's path>)`, sent from this adapter's
++// own connection (the plug takes the parent's bus name from the sender). Nothing here runs
++// while no plug is set.
++//
++// Finding the node walks the trees, so it is done only when it may succeed: when a plug is
++// set, when an adapter or the accessibility bus comes, when an update brings a node with
++// the author id of a plug not found yet (`missing`), and when the node a plug was under is
++// removed (it may have moved). Never on every update.
++//
++// A plug that answered `Embedded` on this connection is `answered`: its page is on the
++// bus, reachable, and something listens (this connection exists only while AT-SPI is
++// enabled, a screen reader on). The app keeps its own copy of the page's text until then.
++
++use std::{
++    collections::{HashMap, HashSet},
++    sync::{Mutex, OnceLock},
++};
++
++use crate::atspi::OwnedObjectAddress;
++
++/// A plug: the bus name and object path of another process's accessible.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct Plug {
++    pub(crate) bus_name: String,
++    pub(crate) path: String,
++}
++
++impl Plug {
++    pub(crate) fn address(&self) -> Option<OwnedObjectAddress> {
++        OwnedObjectAddress::foreign(&self.bus_name, &self.path)
++    }
++}
++
++/// The plugs, by author id, and where each stands.
++#[derive(Default, Debug)]
++struct State {
++    plugs: HashMap<String, Plug>,
++    /// Plugs whose node is in no active tree, as last looked for (or not looked for yet).
++    missing: HashSet<String>,
++    /// Plugs that answered `Embedded` under the node they are under now.
++    answered: HashSet<String>,
++}
++
++impl State {
++    /// Sets or removes a plug; whether anything changed (a removal of none changes nothing).
++    /// A plug set again is looked for again, and is unanswered until it answers again.
++    fn set(&mut self, author_id: &str, plug: Option<Plug>) -> bool {
++        match plug {
++            Some(plug) => {
++                self.plugs.insert(author_id.to_owned(), plug);
++                self.missing.insert(author_id.to_owned());
++                self.answered.remove(author_id);
++                true
++            }
++            None => {
++                self.missing.remove(author_id);
++                self.answered.remove(author_id);
++                self.plugs.remove(author_id).is_some()
++            }
++        }
++    }
++
++    /// Whether a plug with this author id waits for its node.
++    fn wanted(&self, author_id: &str) -> bool {
++        self.missing.contains(author_id) && self.plugs.contains_key(author_id)
++    }
++
++    /// The plug's node was found (`true`), or is in no tree.
++    fn found(&mut self, author_id: &str, found: bool) {
++        if found {
++            self.missing.remove(author_id);
++        } else if self.plugs.contains_key(author_id) {
++            self.missing.insert(author_id.to_owned());
++        }
++    }
++
++    /// The plug answered `Embedded` (`true`), or is no longer known to have; whether that
++    /// changed.
++    fn answer(&mut self, author_id: &str, answered: bool) -> bool {
++        if answered && self.plugs.contains_key(author_id) {
++            self.answered.insert(author_id.to_owned())
++        } else if !answered {
++            self.answered.remove(author_id)
++        } else {
++            false
++        }
++    }
++}
++
++fn state() -> &'static Mutex<State> {
++    static STATE: OnceLock<Mutex<State>> = OnceLock::new();
++    STATE.get_or_init(Default::default)
++}
++
++type Observer = Box<dyn Fn(&str) + Send + Sync>;
++
++fn observer() -> &'static OnceLock<Observer> {
++    static OBSERVER: OnceLock<Observer> = OnceLock::new();
++    &OBSERVER
++}
++
++pub(crate) fn post(message: crate::adapter::Message) {
++    let messages = crate::context::get_or_init_messages();
++    #[cfg(not(feature = "tokio"))]
++    let _ = messages.try_send(message);
++    #[cfg(feature = "tokio")]
++    let _ = messages.send(message);
++}
++
++/// Makes the accessible at `path` on `bus_name` (another process's, such as a web
++/// process's document) the last child of the node whose author id is `author_id`, or with
++/// `None` removes it. The plug is told its parent as soon as the node is in an active tree.
++/// An id held by more than one node puts the plug under the first one found.
++pub fn set_embedded_child(author_id: &str, plug: Option<(&str, &str)>) {
++    let plug = plug.map(|(bus_name, path)| Plug {
++        bus_name: bus_name.to_owned(),
++        path: path.to_owned(),
++    });
++    if state().lock().unwrap().set(author_id, plug) {
++        post(crate::adapter::Message::PlugsChanged);
++    }
++}
++
++/// Whether the plug under the node with this author id answered `Embedded` on the
++/// accessibility bus: its page is reachable there, and a screen reader (or another
++/// assistive technology) has AT-SPI on. False again once AT-SPI goes off, the node goes,
++/// or the plug is set again or removed.
++pub fn embedded_child_answered(author_id: &str) -> bool {
++    state().lock().unwrap().answered.contains(author_id)
++}
++
++/// Calls `observer` with a plug's author id whenever `embedded_child_answered` changes for
++/// it, on the adapter's own thread. Once; a second observer is ignored.
++pub fn on_embedded_child_answered(observer_fn: impl Fn(&str) + Send + Sync + 'static) {
++    let _ = observer().set(Box::new(observer_fn));
++}
++
++/// Whether any plug is set: the cheap check before anything looks at author ids.
++pub(crate) fn any() -> bool {
++    !state().lock().unwrap().plugs.is_empty()
++}
++
++/// The plug under the node with this author id, if any.
++pub(crate) fn plug_for(author_id: &str) -> Option<Plug> {
++    if author_id.is_empty() {
++        return None;
++    }
++    state().lock().unwrap().plugs.get(author_id).cloned()
++}
++
++/// Every plug, by author id.
++pub(crate) fn all() -> HashMap<String, Plug> {
++    state().lock().unwrap().plugs.clone()
++}
++
++/// Whether any of `author_ids` is a plug's that waits for its node: one lock for them all.
++pub(crate) fn any_wanted<'a>(author_ids: impl Iterator<Item = &'a str>) -> bool {
++    let state = state().lock().unwrap();
++    if state.missing.is_empty() {
++        return false;
++    }
++    author_ids.into_iter().any(|id| state.wanted(id))
++}
++
++/// The plug's node was found, or is in no tree (looked for again when one comes).
++pub(crate) fn found(author_id: &str, found: bool) {
++    state().lock().unwrap().found(author_id, found);
++}
++
++/// The plug answered `Embedded`, or is no longer known to have; the observer hears of a
++/// change.
++pub(crate) fn answer(author_id: &str, answered: bool) {
++    let changed = state().lock().unwrap().answer(author_id, answered);
++    if changed && let Some(observer) = observer().get() {
++        observer(author_id);
++    }
++}
++
++/// Tests: sets a plug without telling the event loop (which would start it).
++#[cfg(test)]
++pub(crate) fn set_quietly(author_id: &str, plug: Option<Plug>) {
++    state().lock().unwrap().set(author_id, plug);
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{Plug, State};
++
++    fn plug(n: u8) -> Option<Plug> {
++        Some(Plug {
++            bus_name: format!(":1.{n}"),
++            path: "/org/a11y/webkit/accessible/root".into(),
++        })
++    }
++
++    #[test]
++    fn a_plug_is_looked_for_until_found_and_again_once_its_node_goes() {
++        let mut state = State::default();
++        assert!(!state.wanted("web-1"));
++        assert!(state.set("web-1", plug(1)));
++        assert!(state.wanted("web-1"), "new: looked for");
++        state.found("web-1", true);
++        assert!(!state.wanted("web-1"), "found: no update looks again");
++        state.found("web-1", false);
++        assert!(state.wanted("web-1"), "its node went: looked for again");
++        // Unknown ids are never wanted, even after a miss.
++        state.found("other", false);
++        assert!(!state.wanted("other"));
++        assert!(state.set("web-1", None));
++        assert!(!state.wanted("web-1"));
++        assert!(!state.set("web-1", None), "removing none changes nothing");
++    }
++
++    #[test]
++    fn a_plug_is_answered_only_after_it_answers_and_until_it_is_set_again() {
++        let mut state = State::default();
++        // An answer for a plug that isn't set counts for nothing.
++        assert!(!state.answer("web-1", true));
++        state.set("web-1", plug(1));
++        assert!(!state.answered.contains("web-1"), "bound is not answered");
++        assert!(state.answer("web-1", true));
++        assert!(!state.answer("web-1", true), "no change the second time");
++        assert!(state.answered.contains("web-1"));
++        // Its web process again (a new plug): unanswered until it answers.
++        state.set("web-1", plug(2));
++        assert!(!state.answered.contains("web-1"));
++        state.answer("web-1", true);
++        // AT-SPI off, or its node gone.
++        assert!(state.answer("web-1", false));
++        assert!(!state.answered.contains("web-1"));
++        state.answer("web-1", true);
++        state.set("web-1", None);
++        assert!(!state.answered.contains("web-1"));
++    }
++}
+diff --git a/third_party/gpui/accesskit_unix/src/lib.rs b/third_party/gpui/accesskit_unix/src/lib.rs
+index d7c558c57c600346d78cc5d09171ef84d8268a8c..6248c7d2217e7af48c7a0bbe41de2996c4e61295 100644
+--- a/third_party/gpui/accesskit_unix/src/lib.rs
++++ b/third_party/gpui/accesskit_unix/src/lib.rs
+@@ -21,7 +21,9 @@ compile_error!(
+ mod adapter;
+ mod atspi;
+ mod context;
++mod embed;
+ mod executor;
+ mod util;
+ 
+ pub use adapter::Adapter;
++pub use embed::{embedded_child_answered, on_embedded_child_answered, set_embedded_child};
 diff --git a/third_party/gpui/gpui/examples/image/image.rs b/third_party/gpui/gpui/examples/image/image.rs
 index a2a9030d35c4bc60793131bac8e7b9924162e0f6..8fc1221e037bb49b12639426aa27f26b88f9a7d4 100644
 --- a/third_party/gpui/gpui/examples/image/image.rs
@@ -216,7 +1259,7 @@ index e81be0c5482a07537ca3d12467581d2f87cc7abe..1173cd74452de3bcec6248b24292c5b3
                              pushed_a11y_node = window.a11y.nodes.push(node_id, node);
                              #[cfg(debug_assertions)]
 diff --git a/third_party/gpui/gpui/src/elements/div.rs b/third_party/gpui/gpui/src/elements/div.rs
-index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb6eeb5f22 100644
+index 7d67693d128285165dba673c886d3674cf29dcd1..78f8c5892731466f4a0ffd143d531bc2ae6026a3 100644
 --- a/third_party/gpui/gpui/src/elements/div.rs
 +++ b/third_party/gpui/gpui/src/elements/div.rs
 @@ -1419,6 +1419,22 @@ pub trait StatefulInteractiveElement: InteractiveElement {
@@ -242,7 +1285,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
      /// Contribute synthetic accessibility nodes — nodes that don't correspond
      /// to any element — as children of this element's a11y node. For example,
      /// text runs describing an editor's text content.
-@@ -1448,6 +1464,25 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1448,6 +1464,32 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -252,6 +1295,13 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
 +    /// handling input.
 +    fn aria_disabled(mut self, disabled: bool) -> Self {
 +        self.interactivity().aria.disabled = Some(disabled);
++        self
++    }
++
++    /// Set whether this element's value can be read and selected but not
++    /// changed, as a text field showing text that can't be edited.
++    fn aria_readonly(mut self, read_only: bool) -> Self {
++        self.interactivity().aria.read_only = Some(read_only);
 +        self
 +    }
 +
@@ -268,16 +1318,37 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
      /// Set the toggled state for this element.
      fn aria_toggled(mut self, toggled: accesskit::Toggled) -> Self {
          self.interactivity().aria.toggled = Some(toggled);
-@@ -2200,6 +2235,8 @@ pub(crate) struct AriaProperties {
+@@ -1505,13 +1547,17 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+         self
+     }
+ 
+-    /// Set the position in set of this element.
++    /// Set the position of this item in its set (a list row, a tab, a menu
++    /// item), counting from 1 as ARIA's `aria-posinset` does. AccessKit
++    /// counts from 0; GPUI converts.
+     fn aria_position_in_set(mut self, position: usize) -> Self {
+         self.interactivity().aria.position_in_set = Some(position);
+         self
+     }
+ 
+-    /// Set the size of set for this element.
++    /// Set the number of items in this item's set, as ARIA's `aria-setsize`
++    /// does on each item. AccessKit reads the size from the item's container,
++    /// so GPUI also gives it to the item's parent node.
+     fn aria_size_of_set(mut self, size: usize) -> Self {
+         self.interactivity().aria.size_of_set = Some(size);
+         self
+@@ -2200,6 +2246,9 @@ pub(crate) struct AriaProperties {
      pub(crate) selected: Option<bool>,
      pub(crate) expanded: Option<bool>,
      pub(crate) toggled: Option<accesskit::Toggled>,
 +    pub(crate) disabled: Option<bool>,
++    pub(crate) read_only: Option<bool>,
 +    pub(crate) live: Option<accesskit::Live>,
      pub(crate) numeric_value: Option<f64>,
      pub(crate) min_numeric_value: Option<f64>,
      pub(crate) max_numeric_value: Option<f64>,
-@@ -2284,6 +2321,7 @@ pub struct Interactivity {
+@@ -2284,6 +2333,7 @@ pub struct Interactivity {
          Vec<(accesskit::Action, crate::window::a11y::A11yActionListener)>,
      pub(crate) a11y_synthetic_children: Option<Box<dyn FnOnce(&mut crate::A11ySubtreeBuilder)>>,
      pub(crate) report_active_descendant_focus: bool,
@@ -285,7 +1356,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
      pub(crate) override_role: Option<accesskit::Role>,
      pub(crate) aria: AriaProperties,
  
-@@ -2441,6 +2479,15 @@ impl Interactivity {
+@@ -2441,6 +2491,15 @@ impl Interactivity {
                      .set_active_descendant(global_id.accesskit_node_id());
              }
          }
@@ -301,7 +1372,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
          window.with_optional_element_state::<InteractiveElementState, _>(
              global_id,
              |element_state, window| {
-@@ -2496,11 +2543,32 @@ impl Interactivity {
+@@ -2496,11 +2555,32 @@ impl Interactivity {
                                      .set(hitbox.bounds.intersect(&hitbox.content_mask.bounds));
                              }
  
@@ -335,7 +1406,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
                              (result, element_state)
                          },
                      )
-@@ -2543,7 +2611,7 @@ impl Interactivity {
+@@ -2543,7 +2623,7 @@ impl Interactivity {
          style: &Style,
          window: &mut Window,
          _cx: &mut App,
@@ -344,7 +1415,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
          fn round_to_two_decimals(pixels: Pixels) -> Pixels {
              const ROUNDING_FACTOR: f32 = 100.0;
              (pixels * ROUNDING_FACTOR).round() / ROUNDING_FACTOR
-@@ -2604,9 +2672,9 @@ impl Interactivity {
+@@ -2604,9 +2684,9 @@ impl Interactivity {
                  scroll_handle_state.bounds = bounds;
              }
  
@@ -356,7 +1427,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
          }
      }
  
-@@ -2673,6 +2741,7 @@ impl Interactivity {
+@@ -2673,6 +2753,7 @@ impl Interactivity {
                                          if let Some(focus_handle) = &self.tracked_focus_handle {
                                              window.next_frame.tab_stops.insert(focus_handle);
                                          }
@@ -364,7 +1435,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
                                          if let Some(hitbox) = hitbox {
                                              #[cfg(debug_assertions)]
                                              self.paint_debug_info(
-@@ -2700,6 +2769,27 @@ impl Interactivity {
+@@ -2700,6 +2781,27 @@ impl Interactivity {
                                                  );
                                              }
  
@@ -392,7 +1463,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
                                              self.paint_mouse_listeners(
                                                  hitbox,
                                                  element_state.as_mut(),
-@@ -2726,7 +2816,13 @@ impl Interactivity {
+@@ -2726,7 +2828,13 @@ impl Interactivity {
                                              }
                                          }
  
@@ -406,12 +1477,30 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
  
                                          if let Some(_hitbox) = hitbox {
                                              #[cfg(any(feature = "inspector", debug_assertions))]
-@@ -3673,6 +3769,12 @@ impl Interactivity {
+@@ -3656,7 +3764,13 @@ impl Interactivity {
+             node.set_author_id(id.to_string());
+         }
+         if let Some(label) = &self.aria.label {
+-            node.set_label(label.to_string());
++            // AccessKit names a Label by its value, not its label: without a
++            // value, the label is the text it says.
++            if self.override_role == Some(accesskit::Role::Label) && self.aria.value.is_none() {
++                node.set_value(label.to_string());
++            } else {
++                node.set_label(label.to_string());
++            }
+         }
+         if let Some(description) = &self.aria.description {
+             node.set_description(description.to_string());
+@@ -3673,6 +3787,15 @@ impl Interactivity {
          if let Some(toggled) = self.aria.toggled {
              node.set_toggled(toggled);
          }
 +        if self.aria.disabled == Some(true) {
 +            node.set_disabled();
++        }
++        if self.aria.read_only == Some(true) {
++            node.set_read_only();
 +        }
 +        if let Some(live) = self.aria.live {
 +            node.set_live(live);
@@ -419,7 +1508,16 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
          if let Some(value) = self.aria.numeric_value {
              node.set_numeric_value(value);
          }
-@@ -4569,6 +4671,7 @@ impl ScrollHandle {
+@@ -3698,7 +3821,7 @@ impl Interactivity {
+             node.set_level(level);
+         }
+         if let Some(position) = self.aria.position_in_set {
+-            node.set_position_in_set(position);
++            node.set_position_in_set(position.saturating_sub(1));
+         }
+         if let Some(size) = self.aria.size_of_set {
+             node.set_size_of_set(size);
+@@ -4569,6 +4692,7 @@ impl ScrollHandle {
  #[cfg(test)]
  mod tests {
      use super::*;
@@ -427,7 +1525,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
      use crate::{
          AnyWindowHandle, AppContext as _, Context, GestureTuning, InputEvent, IntoElement,
          Keystroke, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId, canvas,
-@@ -5622,6 +5725,24 @@ mod tests {
+@@ -5622,6 +5746,24 @@ mod tests {
          assert_eq!(node.numeric_value_step(), Some(1.0));
      }
  
@@ -452,7 +1550,7 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
      /// Two focusable, clickable elements ("a" and "b") used to exercise the
      /// Enter/Space -> synthesized click press/release pairing.
      struct KeyboardActivationTest {
-@@ -6016,4 +6137,353 @@ mod tests {
+@@ -6016,4 +6158,433 @@ mod tests {
          assert_eq!(bounds("cell-1").origin.x, px(100.));
          assert_eq!(bounds("cell-2").origin.x, px(300.));
      }
@@ -470,6 +1568,86 @@ index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb
 +                (accesskit::NodeId(id), node.clone())
 +            })
 +        })
++    }
++
++    // `aria_position_in_set` counts from 1 as ARIA does; AccessKit from 0.
++    #[test]
++    fn test_position_in_set_is_converted_to_accesskit_index() {
++        let mut interactivity = Interactivity::default();
++        interactivity.aria.position_in_set = Some(1);
++        interactivity.aria.size_of_set = Some(3);
++        let mut node = accesskit::Node::new(accesskit::Role::ListBoxOption);
++        interactivity.write_a11y_info(&mut node);
++        assert_eq!(node.position_in_set(), Some(0));
++        assert_eq!(node.size_of_set(), Some(3));
++    }
++
++    // A Label is named by its value in AccessKit: its label goes there.
++    #[test]
++    fn test_label_role_says_its_label_as_value() {
++        let mut interactivity = Interactivity::default();
++        interactivity.override_role = Some(accesskit::Role::Label);
++        interactivity.aria.label = Some("Default mail app".into());
++        let mut node = accesskit::Node::new(accesskit::Role::Label);
++        interactivity.write_a11y_info(&mut node);
++        assert_eq!(node.value(), Some("Default mail app"));
++        assert_eq!(node.label(), None);
++
++        // With a value of its own, the label stays a label; other roles too.
++        interactivity.aria.value = Some("Nimbra".into());
++        let mut node = accesskit::Node::new(accesskit::Role::Label);
++        interactivity.write_a11y_info(&mut node);
++        assert_eq!(node.value(), Some("Nimbra"));
++        assert_eq!(node.label(), Some("Default mail app"));
++        interactivity.override_role = Some(accesskit::Role::Button);
++        interactivity.aria.value = None;
++        let mut node = accesskit::Node::new(accesskit::Role::Button);
++        interactivity.write_a11y_info(&mut node);
++        assert_eq!(node.label(), Some("Default mail app"));
++        assert_eq!(node.value(), None);
++    }
++
++    #[test]
++    fn test_aria_readonly_sets_read_only() {
++        let mut interactivity = Interactivity::default();
++        interactivity.aria.read_only = Some(true);
++        let mut node = accesskit::Node::new(accesskit::Role::MultilineTextInput);
++        interactivity.write_a11y_info(&mut node);
++        assert!(node.is_read_only());
++    }
++
++    struct SetOfThree;
++
++    impl Render for SetOfThree {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            div()
++                .id("set")
++                .role(accesskit::Role::ListBox)
++                .aria_label("Set")
++                .size_full()
++                .children((1..=3).map(|i| {
++                    div()
++                        .id(("item", i))
++                        .role(accesskit::Role::ListBoxOption)
++                        .aria_label(format!("Item {i}"))
++                        .aria_position_in_set(i)
++                        .aria_size_of_set(3)
++                }))
++        }
++    }
++
++    // The items' set size reaches their container, where AccessKit reads it;
++    // the tree's JSON keeps positions counted from 1.
++    #[gpui::test]
++    fn test_set_size_reaches_the_container(cx: &mut TestAppContext) {
++        let (_, cx) = cx.add_window_view(|_, _| SetOfThree);
++        cx.simulate_accessibility_activation();
++        cx.update(|window, _| window.refresh());
++        cx.run_until_parked();
++        let (_, set) = a11y_node(cx, "Set").expect("the set's node");
++        assert_eq!(set["aria"]["size_of_set"].as_u64(), Some(3));
++        let (_, first) = a11y_node(cx, "Item 1").expect("the first item");
++        assert_eq!(first["aria"]["position_in_set"].as_u64(), Some(1));
 +    }
 +
 +    /// The node the last frame reported as focused: its label.
@@ -1196,7 +2374,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a596624
      #[cfg(any(feature = "inspector", debug_assertions))]
      pub fn toggle_inspector(&mut self, cx: &mut App) {
 diff --git a/third_party/gpui/gpui/src/window/a11y.rs b/third_party/gpui/gpui/src/window/a11y.rs
-index 882e661f1f94c4df14d8aee90b31371be5032cd6..e92180b1ff7cf9fa62d8d176248e6cd8341e305d 100644
+index 882e661f1f94c4df14d8aee90b31371be5032cd6..60f4e5fba19313419e664324ff9fd80bf86402e0 100644
 --- a/third_party/gpui/gpui/src/window/a11y.rs
 +++ b/third_party/gpui/gpui/src/window/a11y.rs
 @@ -108,7 +108,9 @@ use crate::{App, Bounds, FocusId, Pixels, SharedString, Window};
@@ -1303,7 +2481,34 @@ index 882e661f1f94c4df14d8aee90b31371be5032cd6..e92180b1ff7cf9fa62d8d176248e6cd8
          self.nodes.begin_frame(self.window_title.as_ref());
      }
  
-@@ -904,4 +967,67 @@ mod tests {
+@@ -301,6 +364,18 @@ impl A11y {
+     }
+ }
+ 
++/// An item's set size (`aria_size_of_set`, set on each item as ARIA does) also
++/// goes on its container, the only place AccessKit's adapters read it from. A
++/// container that sets its own size keeps it.
++fn give_set_size_to_container(container: &mut accesskit::Node, item: &accesskit::Node) {
++    if container.size_of_set().is_none()
++        && item.position_in_set().is_some()
++        && let Some(size) = item.size_of_set()
++    {
++        container.set_size_of_set(size);
++    }
++}
++
+ /// Builder API for synthetic children. See the docs for
+ /// [`Element::a11y_synthetic_children`].
+ pub struct A11ySubtreeBuilder<'a> {
+@@ -435,6 +510,7 @@ impl A11yNodeBuilder {
+ 
+         if let Some(parent) = self.nodes_stack.last_mut() {
+             parent.push_child(id);
++            give_set_size_to_container(parent, &node);
+         }
+         self.ids_stack.push(id);
+         self.nodes_stack.push(node);
+@@ -904,4 +980,67 @@ mod tests {
          let update = a11y.end_frame(Default::default());
          assert_eq!(update.focus, a);
      }
@@ -1372,7 +2577,7 @@ index 882e661f1f94c4df14d8aee90b31371be5032cd6..e92180b1ff7cf9fa62d8d176248e6cd8
 +    }
  }
 diff --git a/third_party/gpui/gpui/src/window/a11y/debug.rs b/third_party/gpui/gpui/src/window/a11y/debug.rs
-index e184c3f5536c2351f83327e6f119cd9432afe781..07f767b7ef156702078923c18fe2d43c43c9287d 100644
+index e184c3f5536c2351f83327e6f119cd9432afe781..aef03660a44635b2b24d1604055a7bdaa66b14cc 100644
 --- a/third_party/gpui/gpui/src/window/a11y/debug.rs
 +++ b/third_party/gpui/gpui/src/window/a11y/debug.rs
 @@ -215,6 +215,10 @@ fn node_to_json(
@@ -1386,12 +2591,15 @@ index e184c3f5536c2351f83327e6f119cd9432afe781..07f767b7ef156702078923c18fe2d43c
  
      // Which action types the node supports. AccessKit keeps these in a private
      // bitset with no getter or iterator, so we probe each variant. `Action::n`
-@@ -273,6 +277,12 @@ fn node_to_json(
+@@ -273,6 +277,15 @@ fn node_to_json(
      if let Some(v) = node.orientation() {
          aria.insert("orientation".into(), json!(format!("{v:?}")));
      }
 +    if node.is_disabled() {
 +        aria.insert("disabled".into(), json!(true));
++    }
++    if node.is_read_only() {
++        aria.insert("read_only".into(), json!(true));
 +    }
 +    if let Some(v) = node.live() {
 +        aria.insert("live".into(), json!(format!("{v:?}")));
@@ -1399,6 +2607,17 @@ index e184c3f5536c2351f83327e6f119cd9432afe781..07f767b7ef156702078923c18fe2d43c
  
      // Numeric properties.
      if let Some(v) = node.numeric_value() {
+@@ -292,8 +305,9 @@ fn node_to_json(
+     if let Some(v) = node.level() {
+         aria.insert("level".into(), json!(v));
+     }
++    // Counted from 1, as `aria_position_in_set` takes it (AccessKit counts from 0).
+     if let Some(v) = node.position_in_set() {
+-        aria.insert("position_in_set".into(), json!(v));
++        aria.insert("position_in_set".into(), json!(v + 1));
+     }
+     if let Some(v) = node.size_of_set() {
+         aria.insert("size_of_set".into(), json!(v));
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 index 72f4643735e328de3c14b7de7143b794fe757399..a98cab1fb065053a10fe3069b6c22b919ea47f56 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
@@ -3894,6 +5113,21 @@ index 82b7c96312b3b0bdc95b42fd8acbd7b93acbfb06..e5ffb36cadde76289d06b9a553b4eb12
              x11rb::protocol::xproto::KEY_PRESS_EVENT => {
                  self.last_callback_event = Some(XimCallbackEvent::XimXEvent(Event::KeyPress(xev)));
              }
+diff --git a/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs b/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs
+index c117e0ce99a832abf374b2cdb415b42c06d7ec21..e3cbd995ea7b676684c8ee9c3e28d185a8b4040c 100644
+--- a/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs
++++ b/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs
+@@ -44,6 +44,10 @@ pub(crate) use platform::*;
+ pub(crate) use window::*;
+ 
+ pub use platform::MacPlatform;
++/// An accessibility id that starts with this makes the node host the native view (in
++/// the same window) whose `accessibilityIdentifier` is the same string, so VoiceOver
++/// reaches the view there.
++pub use window::NATIVE_VIEW_ID_PREFIX;
+ 
+ trait BoolExt {
+     fn to_objc(self) -> Bool;
 diff --git a/third_party/gpui/gpui_platform_macos/src/platform.rs b/third_party/gpui/gpui_platform_macos/src/platform.rs
 index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c6197a3a11b3 100644
 --- a/third_party/gpui/gpui_platform_macos/src/platform.rs
@@ -3916,10 +5150,22 @@ index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c619
                      let item = NSMenuItem::new(self.1);
                      let submenu = NSMenu::new(self.1);
 diff --git a/third_party/gpui/gpui_platform_macos/src/window.rs b/third_party/gpui/gpui_platform_macos/src/window.rs
-index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..bed859e978505b51dc3e10f37b36d781cc118a0a 100644
+index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..9b35bbcb440f55576295ac75291b2947e5a25cba 100644
 --- a/third_party/gpui/gpui_platform_macos/src/window.rs
 +++ b/third_party/gpui/gpui_platform_macos/src/window.rs
-@@ -2255,6 +2255,10 @@ impl PlatformWindow for MacWindow {
+@@ -74,8 +74,11 @@ use std::{
+     time::Duration,
+ };
+ 
++mod a11y_hosts;
+ mod native_views;
+ 
++pub use a11y_hosts::NATIVE_VIEW_ID_PREFIX;
++
+ const WINDOW_STATE_IVAR: &CStr = c"windowState";
+ 
+ static RESTORES_WORKSPACE_AT_LAUNCH_DEFAULT: Once = Once::new();
+@@ -2255,6 +2258,10 @@ impl PlatformWindow for MacWindow {
          }
          let mut this = self.0.lock();
          let native_view_layout = native_views::plan_layout(&this, scene);
@@ -3930,7 +5176,20 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..bed859e978505b51dc3e10f37b36d781
          native_views::update_background(&mut this, scene);
          native_views::scene_drawn(&mut this, scene);
          this.renderer.draw(scene);
-@@ -3753,7 +3757,12 @@ extern "C" fn step(view: *mut c_void) {
+@@ -2621,6 +2628,12 @@ impl PlatformWindow for MacWindow {
+         };
+ 
+         lock.accesskit_adapter = Some(adapter);
++        // SAFETY: the window's live content view, which the adapter has just
++        // subclassed, on the main thread.
++        unsafe {
++            let content_view: *mut AnyObject = msg_send![lock.native_window, contentView];
++            a11y_hosts::install(content_view);
++        }
+     }
+ 
+     fn a11y_tree_update(&self, tree_update: accesskit::TreeUpdate) {
+@@ -3753,7 +3766,12 @@ extern "C" fn step(view: *mut c_void) {
              signal_source,
              ..Default::default()
          });
@@ -3944,7 +5203,7 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..bed859e978505b51dc3e10f37b36d781
          native_views::check_pointer_after_frame(&window_state);
      }
  }
-@@ -3775,8 +3784,17 @@ fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
+@@ -3775,8 +3793,17 @@ fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
          signal_source: FrameRequestSource::NativeCallback,
          ..Default::default()
      });
@@ -3964,6 +5223,371 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..bed859e978505b51dc3e10f37b36d781
      native_views::check_pointer_after_frame(window_state);
  }
  
+diff --git a/third_party/gpui/gpui_platform_macos/src/window/a11y_hosts.rs b/third_party/gpui/gpui_platform_macos/src/window/a11y_hosts.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e12cd5d4b27a3292f03af5c48e8a9d6dd1114eef
+--- /dev/null
++++ b/third_party/gpui/gpui_platform_macos/src/window/a11y_hosts.rs
+@@ -0,0 +1,359 @@
++//! Native views inside the window's accessibility tree.
++//!
++//! AccessKit's `SubclassingAdapter` gives the window's content view its own
++//! `accessibilityChildren`, built from GPUI's tree alone, so the platform views
++//! in the window (an app's web views) are out of VoiceOver's reach. AccessKit
++//! has no way to put a native view in its tree, so this hooks its classes:
++//!
++//! - A node whose author id ([`NATIVE_VIEW_ID_PREFIX`] followed by anything,
++//!   set with GPUI's `accessibility_id`) hosts the view in the same window whose
++//!   `accessibilityIdentifier` is the same string: the view (or, when the view
++//!   itself is ignored, its unignored children) follows the node's own children,
++//!   and the view's accessibility parent becomes the node.
++//! - A hit test that lands on such a node continues in the view.
++//! - While the view (or a view in it) is first responder, the window's focused
++//!   element is the view's.
++//!
++//! The methods replaced, each keeping the one it replaces and calling it first:
++//! `accessibilityChildren` and `accessibilityChildrenInNavigationOrder` of
++//! AccessKit's node class (`AccessKitNode`), and `accessibilityHitTest:` and
++//! `accessibilityFocusedUIElement` of the class AccessKit makes for the content
++//! view (`AccessKitSubclassOf…`). This depends on those names and methods of
++//! accesskit_macos (0.26): check them again whenever it is updated. A class or
++//! method that is not there, or that only inherits the method, is left alone,
++//! and AccessKit then behaves as it does without this.
++
++use objc2::{
++    class, msg_send,
++    runtime::{AnyClass, AnyObject, Bool, Imp, Sel},
++    sel,
++};
++use objc2_foundation::{NSPoint, NSString};
++use std::ptr;
++
++/// The start of an accessibility id that makes a node host the native view with
++/// the same `accessibilityIdentifier`.
++pub const NATIVE_VIEW_ID_PREFIX: &str = "native-view:";
++
++/// How deep under the content view a hosted view is looked for: the GPUI view,
++/// a clipping view of the app's, and the view itself.
++const SEARCH_DEPTH: usize = 4;
++
++#[link(name = "AppKit", kind = "framework")]
++unsafe extern "C" {
++    fn NSAccessibilityUnignoredChildrenForOnlyChild(element: *mut AnyObject) -> *mut AnyObject;
++}
++
++/// A replaced method: the class it was replaced on, and what it was.
++struct Replaced {
++    class: usize,
++    sel: Sel,
++    original: Imp,
++}
++
++// SAFETY: the class pointer is only compared, and `Imp` is a function pointer.
++unsafe impl Send for Replaced {}
++
++static REPLACED: parking_lot::Mutex<Vec<Replaced>> = parking_lot::Mutex::new(Vec::new());
++
++/// Hooks AccessKit's classes for the window whose content view AccessKit has
++/// just subclassed. Each method is replaced once per class, however many
++/// windows there are.
++///
++/// # Safety
++///
++/// `content_view` must be the live content view the adapter subclassed, and this
++/// must be called on the main thread.
++pub(super) unsafe fn install(content_view: *mut AnyObject) {
++    if let Some(node_class) = AnyClass::get(c"AccessKitNode") {
++        // SAFETY: both replacements have the signature of the methods they replace.
++        unsafe {
++            replace(
++                node_class,
++                sel!(accessibilityChildren),
++                children_imp(node_children),
++            );
++            replace(
++                node_class,
++                sel!(accessibilityChildrenInNavigationOrder),
++                children_imp(node_children),
++            );
++        }
++    }
++    if content_view.is_null() {
++        return;
++    }
++    // SAFETY: a live object; `object_getClass` reads its isa, which AccessKit set
++    // to its subclass.
++    let view_class = unsafe { objc2::ffi::object_getClass(content_view) };
++    // SAFETY: a class pointer from a live object.
++    let Some(view_class) = (unsafe { view_class.as_ref() }) else {
++        return;
++    };
++    if !view_class
++        .name()
++        .to_bytes()
++        .starts_with(b"AccessKitSubclassOf")
++    {
++        return;
++    }
++    // SAFETY: as above.
++    unsafe {
++        replace(
++            view_class,
++            sel!(accessibilityHitTest:),
++            hit_test_imp(view_hit_test),
++        );
++        replace(
++            view_class,
++            sel!(accessibilityFocusedUIElement),
++            children_imp(view_focused_element),
++        );
++    }
++}
++
++/// Replaces `class`'s own `sel` with `replacement`, once.
++///
++/// # Safety
++///
++/// `replacement` must have the method's signature, and look the original up
++/// with [`original`].
++unsafe fn replace(class: &'static AnyClass, sel: Sel, replacement: Imp) {
++    let mut replaced = REPLACED.lock();
++    let key = class as *const AnyClass as usize;
++    if replaced.iter().any(|r| r.class == key && r.sel == sel) {
++        return;
++    }
++    let Some(method) = class.instance_method(sel) else {
++        return;
++    };
++    // Only a method the class defines itself: changing an inherited one would
++    // change it for every class that inherits it (NSView's, say).
++    let inherited = class
++        .superclass()
++        .and_then(|superclass| superclass.instance_method(sel))
++        .is_some_and(|inherited| ptr::eq(inherited, method));
++    if inherited {
++        return;
++    }
++    // SAFETY: the caller guarantees the signature.
++    let original = unsafe { method.set_implementation(replacement) };
++    replaced.push(Replaced {
++        class: key,
++        sel,
++        original,
++    });
++}
++
++/// The method that `sel` was before it was replaced on `this`'s class or one of
++/// its superclasses.
++fn original(this: &AnyObject, sel: Sel) -> Option<Imp> {
++    let replaced = REPLACED.lock();
++    let mut class = Some(this.class());
++    while let Some(current) = class {
++        let key = current as *const AnyClass as usize;
++        if let Some(r) = replaced.iter().find(|r| r.class == key && r.sel == sel) {
++            return Some(r.original);
++        }
++        class = current.superclass();
++    }
++    None
++}
++
++/// The native view `node` hosts, if its id asks for one that is in its window
++/// and not hidden.
++///
++/// # Safety
++///
++/// `node` must be a live accessibility element, on the main thread.
++unsafe fn hosted_view(node: &AnyObject) -> Option<&AnyObject> {
++    // SAFETY: the caller guarantees `node`; every object here is live while
++    // its window is.
++    unsafe {
++        let responds: Bool = msg_send![node, respondsToSelector: sel!(accessibilityIdentifier)];
++        if !responds.as_bool() {
++            return None;
++        }
++        let id: *mut NSString = msg_send![node, accessibilityIdentifier];
++        let id = id.as_ref()?;
++        let prefix = NSString::from_str(NATIVE_VIEW_ID_PREFIX);
++        if !id.hasPrefix(&prefix) {
++            return None;
++        }
++        let window: *mut AnyObject = msg_send![node, accessibilityWindow];
++        let window = window.as_ref()?;
++        let is_window: Bool = msg_send![window, isKindOfClass: class!(NSWindow)];
++        if !is_window.as_bool() {
++            return None;
++        }
++        let content_view: *mut AnyObject = msg_send![window, contentView];
++        let view = find_view(content_view.as_ref()?, id, SEARCH_DEPTH)?;
++        let hidden: Bool = msg_send![view, isHiddenOrHasHiddenAncestor];
++        (!hidden.as_bool()).then_some(view)
++    }
++}
++
++/// The view under `view` (not `view` itself) whose identifier is `id`.
++///
++/// # Safety
++///
++/// `view` must be a live view, on the main thread.
++unsafe fn find_view<'a>(view: &'a AnyObject, id: &NSString, depth: usize) -> Option<&'a AnyObject> {
++    if depth == 0 {
++        return None;
++    }
++    // SAFETY: the caller guarantees `view`; its subviews live as long as it does.
++    unsafe {
++        let subviews: *mut AnyObject = msg_send![view, subviews];
++        let subviews = subviews.as_ref()?;
++        let count: usize = msg_send![subviews, count];
++        for index in 0..count {
++            let subview: *mut AnyObject = msg_send![subviews, objectAtIndex: index];
++            let Some(subview) = subview.as_ref() else {
++                continue;
++            };
++            let own: *mut NSString = msg_send![subview, accessibilityIdentifier];
++            if own.as_ref().is_some_and(|own| own.isEqualToString(id)) {
++                return Some(subview);
++            }
++            if let Some(found) = find_view(subview, id, depth - 1) {
++                return Some(found);
++            }
++        }
++        None
++    }
++}
++
++type ChildrenImp = unsafe extern "C-unwind" fn(*mut AnyObject, Sel) -> *mut AnyObject;
++type HitTestImp = unsafe extern "C-unwind" fn(*mut AnyObject, Sel, NSPoint) -> *mut AnyObject;
++
++/// `f` as the untyped implementation the runtime stores.
++fn children_imp(f: ChildrenImp) -> Imp {
++    // SAFETY: function pointers of every signature have the same size; the
++    // runtime calls it back with the signature of the method it implements.
++    unsafe { std::mem::transmute::<ChildrenImp, Imp>(f) }
++}
++
++/// `f` as the untyped implementation the runtime stores.
++fn hit_test_imp(f: HitTestImp) -> Imp {
++    // SAFETY: as in `children_imp`.
++    unsafe { std::mem::transmute::<HitTestImp, Imp>(f) }
++}
++
++/// A node's children, followed by the view it hosts.
++unsafe extern "C-unwind" fn node_children(this: *mut AnyObject, cmd: Sel) -> *mut AnyObject {
++    // SAFETY: AppKit calls this on the main thread with a live node, and the
++    // original has this signature.
++    unsafe {
++        let Some(node) = this.as_ref() else {
++            return ptr::null_mut();
++        };
++        let Some(original) = original(node, cmd) else {
++            return ptr::null_mut();
++        };
++        let original: ChildrenImp = std::mem::transmute(original);
++        let children = original(this, cmd);
++        let Some(view) = hosted_view(node) else {
++            return children;
++        };
++        // Up from the view (or from what is inside it) is the node.
++        let _: () = msg_send![view, setAccessibilityParent: node];
++        let hosted =
++            NSAccessibilityUnignoredChildrenForOnlyChild(view as *const AnyObject as *mut _);
++        let all: *mut AnyObject = if children.is_null() {
++            msg_send![class!(NSMutableArray), array]
++        } else {
++            msg_send![class!(NSMutableArray), arrayWithArray: children]
++        };
++        if all.is_null() {
++            return children;
++        }
++        if !hosted.is_null() {
++            let _: () = msg_send![all, addObjectsFromArray: hosted];
++        }
++        all
++    }
++}
++
++/// AccessKit's hit test, continued in the view a node hosts.
++unsafe extern "C-unwind" fn view_hit_test(
++    this: *mut AnyObject,
++    cmd: Sel,
++    point: NSPoint,
++) -> *mut AnyObject {
++    // SAFETY: AppKit calls this on the main thread with the live content view,
++    // and the original has this signature.
++    unsafe {
++        let Some(view) = this.as_ref() else {
++            return ptr::null_mut();
++        };
++        let Some(original) = original(view, cmd) else {
++            return ptr::null_mut();
++        };
++        let original: HitTestImp = std::mem::transmute(original);
++        let found = original(this, cmd, point);
++        let Some(node) = found.as_ref() else {
++            return found;
++        };
++        let Some(hosted) = hosted_view(node) else {
++            return found;
++        };
++        let inside: *mut AnyObject = msg_send![hosted, accessibilityHitTest: point];
++        if inside.is_null() { found } else { inside }
++    }
++}
++
++/// The focused element of the hosted view that is first responder, else
++/// AccessKit's.
++unsafe extern "C-unwind" fn view_focused_element(this: *mut AnyObject, cmd: Sel) -> *mut AnyObject {
++    // SAFETY: AppKit calls this on the main thread with the live content view,
++    // and the original has this signature.
++    unsafe {
++        let Some(view) = this.as_ref() else {
++            return ptr::null_mut();
++        };
++        if let Some(focused) = hosted_focus(view) {
++            return focused;
++        }
++        let Some(original) = original(view, cmd) else {
++            return ptr::null_mut();
++        };
++        let original: ChildrenImp = std::mem::transmute(original);
++        original(this, cmd)
++    }
++}
++
++/// The focused element inside the window's first responder, when that is a
++/// hosted view or inside one (a view with a native view id, under `content_view`).
++///
++/// # Safety
++///
++/// `content_view` must be live, on the main thread.
++unsafe fn hosted_focus(content_view: &AnyObject) -> Option<*mut AnyObject> {
++    // SAFETY: the caller guarantees `content_view`; the responders are live.
++    unsafe {
++        let window: *mut AnyObject = msg_send![content_view, window];
++        let window = window.as_ref()?;
++        let responder: *mut AnyObject = msg_send![window, firstResponder];
++        let responder = responder.as_ref()?;
++        let is_view: Bool = msg_send![responder, isKindOfClass: class!(NSView)];
++        if !is_view.as_bool() {
++            return None;
++        }
++        let prefix = NSString::from_str(NATIVE_VIEW_ID_PREFIX);
++        let mut current: *const AnyObject = responder;
++        while let Some(view) = current.as_ref() {
++            if ptr::eq(view, content_view) {
++                return None;
++            }
++            let id: *mut NSString = msg_send![view, accessibilityIdentifier];
++            if id.as_ref().is_some_and(|id| id.hasPrefix(&prefix)) {
++                let focused: *mut AnyObject = msg_send![responder, accessibilityFocusedUIElement];
++                return (!focused.is_null()).then_some(focused);
++            }
++            let superview: *mut AnyObject = msg_send![view, superview];
++            current = superview;
++        }
++        None
++    }
++}
 diff --git a/third_party/gpui/gpui_platform_macos/src/window/native_views.rs b/third_party/gpui/gpui_platform_macos/src/window/native_views.rs
 index ac7407c7374c6895aa38dbc08c357ed217cc1a80..a1e5c5fa9cd670af4fd2b57579006e594f92d2fc 100644
 --- a/third_party/gpui/gpui_platform_macos/src/window/native_views.rs

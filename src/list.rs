@@ -350,6 +350,8 @@ impl Nimbra {
                 title_text(&self.inbox_name(), 28., t.text)
                     .id("idle-title")
                     .role(gpui::Role::Heading)
+                    // In the reader, standing for a conversation's subject (level 1).
+                    .aria_level(1)
                     .aria_label(self.inbox_name()),
                 empty_line(line.clone(), t.text2)
                     .id("idle-line")
@@ -463,6 +465,7 @@ impl Nimbra {
                 title_text(&t!("list-bulk-selected", n = count), 28., t.text)
                     .id("bulk-title")
                     .role(gpui::Role::Heading)
+                    .aria_level(1)
                     .aria_label(t!("list-bulk-selected", n = count))
                     .px(dp(EMPTY_SIDE))
                     .text_center(),
@@ -848,8 +851,8 @@ impl Nimbra {
         // Settings sits below the scrolled rows, always in view.
         let scrolled = !matches!(row, SidebarRow::Settings | SidebarRow::Spaces);
         let el = if open { el } else { el.bg(t.hover) };
-        // Its edge, two points of violet on the row's own shape: as Settings rings what
-        // the keyboard is on, and as a search field shows a search on.
+        // Its edge, two points of the focus colour on the row's own shape: as Settings rings
+        // what the keyboard is on, and as a search field shows a search on.
         let el = el.relative().child(cursor_ring(t, radius));
         if !scrolled {
             return el;
@@ -1259,7 +1262,7 @@ impl Nimbra {
             .gap(dp(ROW_PAD))
             .px(dp(ROW_PAD))
             .py(dp(text.pad))
-            .rounded(dp(12.))
+            .rounded(dp(ROW_RADIUS))
             .when(!saving, |d| d.cursor_pointer())
             .when(saving, |d| {
                 d.cursor_default()
@@ -1275,7 +1278,7 @@ impl Nimbra {
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded(dp(12.))
+                        .rounded(dp(ROW_RADIUS))
                         .border_1()
                         .border_color(t.violet.opacity(0.5)),
                 )
@@ -1287,6 +1290,18 @@ impl Nimbra {
                     this.open_row_menu(i, event.position, window, cx)
                 }),
             )
+            // The same menu from a screen reader, or Shift+F10 on the row the keys are on
+            // (`keyboard_menus`), at the row.
+            .map(|d| {
+                super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                    this.open_row_menu_by_keys(i, window, cx)
+                })
+            })
+            .when(i == self.selected, |d| {
+                d.child(super::keyboard_menus::keyed_place(
+                    super::keyboard_menus::Keyed::Row(i),
+                ))
+            })
             // A right-click does not light it as held: the menu's own window takes the
             // release that would end that.
             .capture_any_mouse_down(|event, window, _| {
@@ -2000,7 +2015,10 @@ impl Nimbra {
             div()
                 .id(("list-heading", spoken.unwrap_or(usize::MAX)))
                 .when(spoken.is_some(), |d| {
-                    d.role(gpui::Role::Heading).aria_label(age.heading())
+                    // A day's section in the list, under the reader's level 1.
+                    d.role(gpui::Role::Heading)
+                        .aria_level(2)
+                        .aria_label(age.heading())
                 })
                 .debug_selector(move || format!("list-heading-{age:?}"))
                 .flex()
@@ -2058,6 +2076,10 @@ impl Nimbra {
             0
         };
         let keyed = (start.is_some() || !self.aimless()) && self.list_has_keys();
+        // Where the keys are, once a key moved them (`ui::keyboard_focus`), and only while
+        // the list has them (not the sidebar, nor the reader's stops): the sidebar's own
+        // 2 pt edge (`cursor_on`) on the row.
+        let edged = keyed && crate::ui::keyboard_focus() && !self.reader_stops.has_focus(window);
         // The section the first entry built is in, for a folding section's rows.
         let mut section = slots[..first].iter().rev().find_map(|s| match *s {
             Slot::Section(section) => Some(section),
@@ -2122,8 +2144,11 @@ impl Nimbra {
                                     size: set_size,
                                     active: keyed && i == target,
                                 });
-                                let row =
-                                    self.row(t, i, striped, start, picked.as_ref(), spoken, cx);
+                                let row = self
+                                    .row(t, i, striped, start, picked.as_ref(), spoken, cx)
+                                    .when(edged && i == target, |row| {
+                                        row.child(crate::ui::focus_edge(t, ROW_RADIUS))
+                                    });
                                 self.swipe_row(t, i, row, window, cx)
                             }
                             // More is on its way: placeholder rows that breathe while the next
@@ -3950,6 +3975,9 @@ fn row_button_id(button: RowButton) -> &'static str {
     }
 }
 
+/// A row's corners.
+const ROW_RADIUS: f32 = 12.;
+
 impl Nimbra {
     /// Whether the list has the keyboard for a screen reader: its pane is the one the keys
     /// move in, and nothing over the window (a menu, search, the palette, a sheet) claims
@@ -4142,16 +4170,10 @@ impl Nimbra {
 }
 
 /// The keyboard's cursor in the sidebar, laid over what it is on (with `relative`): two
-/// points of violet on its own shape, `radius` round. Its rows (`Nimbra::cursor_on`) and the
-/// Space switcher's items wear the same.
+/// points of the focus colour on its own shape (`ui::focus_edge`), `radius` round. Its rows
+/// (`Nimbra::cursor_on`) and the Space switcher's items wear the same.
 pub(super) fn cursor_ring(t: &Theme, radius: f32) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .rounded(dp(radius))
-        .border_2()
-        .border_color(t.violet)
-        .debug_selector(|| "sidebar-cursor".into())
+    crate::ui::focus_edge(t, radius).debug_selector(|| "sidebar-cursor".into())
 }
 
 #[cfg(test)]
