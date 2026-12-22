@@ -410,9 +410,11 @@ pub fn revealed(
 }
 
 /// As `revealed`, for a view whose ends fade (`margins` deep) while anything is past them:
-/// never leaves a sliver, less than a fade deep, past either end. Where that would be, it
-/// goes all the way to that end, where the fade is gone, if the item still shows clear of
-/// the other fade there; else a whole fade's depth past it.
+/// never scrolls to leave a sliver, less than a fade deep, past either end. Where that would
+/// be, it goes all the way to that end, where the fade is gone, if the item still shows
+/// clear of the other fade there; else a whole fade's depth past it. An item already clear
+/// of the fades stays where it is: in a view that scrolls less than a fade's depth, either
+/// end leaves a sliver at the other, and each step of the keys jumped it from end to end.
 pub fn revealed_clear(
     offset: f32,
     view: (f32, f32),
@@ -422,6 +424,9 @@ pub fn revealed_clear(
 ) -> f32 {
     let max = max.max(0.);
     let x = revealed(offset, view, item, max, margins);
+    if (x - offset).abs() < 0.5 {
+        return offset;
+    }
     let (top, bottom) = margins;
     if x < 0. && -x < top {
         // At the start the item rests where it is laid out.
@@ -469,6 +474,20 @@ mod tests {
             revealed_clear(0., view, (250., 280.), 500., (28., 28.)),
             -28.
         );
+    }
+
+    #[test]
+    fn a_view_scrolled_a_little_moves_only_for_an_item_under_a_fade() {
+        // The sidebar a few points taller than its window: it scrolls 9.
+        let (view, max, margins) = ((0., 300.), 9., (28., 28.));
+        // An item clear of both fades stays put, scrolled or not.
+        assert_eq!(revealed_clear(-9., view, (100., 130.), max, margins), -9.);
+        assert_eq!(revealed_clear(0., view, (100., 130.), max, margins), 0.);
+        assert_eq!(revealed_clear(-4., view, (150., 180.), max, margins), -4.);
+        // The first item, under the top fade: all the way up.
+        assert_eq!(revealed_clear(-9., view, (0., 30.), max, margins), 0.);
+        // The last, under the bottom one: all the way down.
+        assert_eq!(revealed_clear(0., view, (270., 300.), max, margins), -9.);
     }
 
     #[test]
