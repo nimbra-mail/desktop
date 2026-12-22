@@ -460,13 +460,21 @@ fn open_out(shown: OnScreen, readable: &[Linked]) -> OpenOut {
 /// database once read, where the server's snippet is the encrypted message's. Assistants
 /// read decrypted mail as any other (`read_thread` gets its bodies), so its summary
 /// matches. Any other thread keeps the server's snippet. Blocking (disk).
-fn with_previews(account_id: &str, mut rows: Vec<mail::Summary>) -> Vec<mail::Summary> {
+fn with_previews(account_id: &str, rows: Vec<mail::Summary>) -> Vec<mail::Summary> {
     let Ok(store) = crate::store::Store::open(account_id) else {
         return rows;
     };
     let Ok(db) = nimbra_core::mailstore::MailStore::for_store(&store) else {
         return rows;
     };
+    previews_from(&db, rows)
+}
+
+/// `with_previews`, from the account's mail database `db`.
+fn previews_from(
+    db: &nimbra_core::mailstore::MailStore,
+    mut rows: Vec<mail::Summary>,
+) -> Vec<mail::Summary> {
     for summary in &mut rows {
         // Only while the kept row is the thread the server lists (no newer message since).
         if let Ok(Some(row)) = db.thread(&summary.id)
@@ -918,6 +926,54 @@ impl ServerHandler for Tools {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_decrypted_thread_is_summarized_by_its_own_text() {
+        use mail::Provider as _;
+        use nimbra_core::protection::{Encryption, Scheme, Security};
+        use nimbra_core::testing::Fake;
+        let now = chrono::Utc::now().timestamp_millis();
+        let fake = Fake::new("me@x.test");
+        fake.add(Fake::thread("secret", &["INBOX"], now));
+        fake.add(Fake::thread("plain", &["INBOX"], now - 1_000));
+        let db = nimbra_core::mailstore::MailStore::temp();
+        nimbra_core::mailstore::page(&*fake, &db, View::Inbox, None, None, 10).unwrap();
+        // Both read: one decrypted from OpenPGP, whose server snippet is the ciphertext's.
+        let mut secret = fake.thread("secret").unwrap();
+        let latest = secret.last_mut().unwrap();
+        latest.snippet = "Went through Button and Input".into();
+        latest.security = Security {
+            encryption: Encryption::Decrypted,
+            scheme: Scheme::OpenPgp,
+            ..Security::default()
+        };
+        assert!(db.keep_thread("secret", secret).unwrap());
+        assert!(
+            db.keep_thread("plain", fake.thread("plain").unwrap())
+                .unwrap()
+        );
+
+        let listed = fake.threads_page(View::Inbox, None, 10, None).unwrap().0;
+        let summaries = previews_from(&db, listed.clone());
+        let snippet = |id: &str| {
+            let summary = summaries.iter().find(|s| s.id == id).unwrap();
+            summary_out("me@x.test", summary.clone()).snippet
+        };
+        assert_eq!(snippet("secret"), "Went through Button and Input");
+        assert_eq!(snippet("plain"), "Snippet plain");
+
+        // A newer message the database hasn't kept yet: the server's snippet, not an old
+        // preview.
+        let mut newer = listed;
+        newer.iter_mut().find(|s| s.id == "secret").unwrap().snippet = "Newer".into();
+        let summaries = previews_from(&db, newer);
+        let secret = summaries.iter().find(|s| s.id == "secret").unwrap();
+        assert_eq!(secret.snippet, "Newer");
+        db.close();
+        if let Some(folder) = db.path().parent() {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
 
     #[test]
     fn threads_and_messages_carry_the_link_to_their_email() {
