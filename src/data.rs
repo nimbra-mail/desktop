@@ -468,6 +468,7 @@ fn sample_threads() -> Vec<Mail> {
                 delivered_to: Vec::new(),
                 bin: None,
                 protected_subject: None,
+                draft: false,
                 // Signed, so the sample shows S/MIME's badge.
                 security: smime::Security {
                     signature: Some(smime::Signature {
