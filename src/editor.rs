@@ -334,6 +334,10 @@ fn page(nonce: &str) -> String {
     // Filled in last, so nothing in a translation is taken for one of the page's own marks.
     let words = [
         ("__BODY_PLACEHOLDER__", t!("compose-body-placeholder")),
+        // What a screen reader calls the editable parts.
+        ("__BODY_LABEL__", t!("compose-body-a11y")),
+        ("__SIGNATURE_LABEL__", t!("compose-signature-a11y")),
+        ("__QUOTE_LABEL__", t!("compose-quoted-a11y")),
         (
             "__SOURCE_PLACEHOLDER__",
             t!("compose-editor-source-placeholder"),
@@ -578,6 +582,13 @@ mod platform {
             self.call("placeholder", &[text.into()]);
         }
 
+        /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
+        /// unless given another, as Settings' signature editor would.
+        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        pub fn label(&self, text: &str) {
+            self.call("label", &[text.into()]);
+        }
+
         /// Keeps the selection as it is now (writing help's menu opening) for
         /// `replace_selection`, whatever the selection does while the menu and the card are up.
         pub fn pin_selection(&self) {
@@ -773,6 +784,8 @@ mod platform {
         pub fn reveal(&self) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
+        #[allow(dead_code)]
+        pub fn label(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
         pub fn pin_selection(&self) {}
@@ -889,6 +902,13 @@ mod drawn {
 
         pub fn placeholder(&self, text: &str) {
             self.call("placeholder", &[text.into()]);
+        }
+
+        /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
+        /// unless given another, as Settings' signature editor would.
+        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        pub fn label(&self, text: &str) {
+            self.call("label", &[text.into()]);
         }
 
         pub fn pin_selection(&self) {

@@ -221,3 +221,12 @@ actions-menu-send-now = Dërgo tani
 
 actions-menu-view-source = Shfaq burimin
 actions-menu-appearance = Pamja
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Veprimet e bisedës
+actions-menu-mailbox-a11y = Veprime për kutinë
+actions-menu-label-a11y = Veprime për etiketën
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Muaji i mëparshëm
+actions-snooze-next-month-a11y = Muaji tjetër

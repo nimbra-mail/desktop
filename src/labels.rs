@@ -595,6 +595,15 @@ impl Nimbra {
                 };
                 div()
                     .id(("label-account", i))
+                    // A box to tick: the account, and what deleting it there does.
+                    .role(gpui::Role::CheckBox)
+                    .aria_label(email.clone())
+                    .aria_description(detail.clone())
+                    .aria_toggled(if on {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
                     .flex()
                     .items_center()
                     .gap(dp(12.))
@@ -1413,6 +1422,19 @@ impl Nimbra {
         let everywhere = self.label_account == Some(LabelAccounts::Every);
         let folders = self.sheet_folders();
         let tag = self.sheet_tag();
+        let title = match (self.label_sheet.edits(), folders) {
+            _ if tag && self.label_sheet.edits() => t!("labels-edit-tag"),
+            _ if tag => t!("labels-new-tag"),
+            (true, true) => t!("labels-edit-folder"),
+            (true, false) => t!("labels-edit-label"),
+            (false, true) => t!("labels-new-folder"),
+            (false, false) => t!("labels-new-label"),
+        };
+        let confirm = if self.label_sheet.edits() {
+            t!("labels-save")
+        } else {
+            t!("labels-create")
+        };
         div()
             .id("new-label-scrim")
             .absolute()
@@ -1429,6 +1451,8 @@ impl Nimbra {
             .child(
                 div()
                     .id("new-label")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(title.clone())
                     .w(dp(400.))
                     .flex()
                     .flex_col()
@@ -1445,18 +1469,7 @@ impl Nimbra {
                         -10.,
                     )])
                     .own_press()
-                    .child(title_text(
-                        &match (self.label_sheet.edits(), folders) {
-                            _ if tag && self.label_sheet.edits() => t!("labels-edit-tag"),
-                            _ if tag => t!("labels-new-tag"),
-                            (true, true) => t!("labels-edit-folder"),
-                            (true, false) => t!("labels-edit-label"),
-                            (false, true) => t!("labels-new-folder"),
-                            (false, false) => t!("labels-new-label"),
-                        },
-                        20.,
-                        t.text,
-                    ))
+                    .child(title_text(&title, 20., t.text))
                     .child(
                         div()
                             .px(dp(12.))
@@ -1497,23 +1510,16 @@ impl Nimbra {
                         [
                             (button(t, ButtonKind::Ghost, &t!("labels-cancel"), None)
                                 .id("label-cancel")
+                                .a11y_button(t!("labels-cancel"))
                                 .press_soft()
                                 .on_click(cx.listener(|this, _, _, cx| this.close_new_label(cx))))
                             .into_any_element(),
                             (crate::ui::glow(
-                                button(
-                                    t,
-                                    ButtonKind::Primary,
-                                    &if self.label_sheet.edits() {
-                                        t!("labels-save")
-                                    } else {
-                                        t!("labels-create")
-                                    },
-                                    Some("↵"),
-                                )
-                                .id("label-create")
-                                .press_soft()
-                                .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))),
+                                button(t, ButtonKind::Primary, &confirm, Some("↵"))
+                                    .id("label-create")
+                                    .a11y_button(confirm.clone())
+                                    .press_soft()
+                                    .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))),
                                 "label-create",
                                 true,
                             ))
@@ -1533,24 +1539,32 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let pill = |n: usize, pick: LabelAccounts, face: AnyElement, label: SharedString| {
-            account_pill(t, ("label-account", n), *chosen == pick, face, label).on_click(
-                cx.listener(move |this, _, _, cx| {
-                    // Let go after dragging the row: that picked nothing.
-                    if this.pill_dragged {
-                        return;
-                    }
-                    if this.label_account.as_ref() != Some(&pick) {
-                        this.label_account = Some(pick.clone());
-                        // At the top, or on Proton Mail Bridge (which has no top) in its
-                        // Folders, as a new one from its sidebar starts.
-                        this.label_parent = this
-                            .sheet_on_proton()
-                            .then(|| keyboard::Proton::Folders.holder().to_string());
-                        this.label_picking = false;
-                        cx.notify();
-                    }
-                }),
+            account_pill(
+                t,
+                ("label-account", n),
+                *chosen == pick,
+                face,
+                label.clone(),
             )
+            .role(gpui::Role::RadioButton)
+            .aria_label(label)
+            .aria_selected(*chosen == pick)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                // Let go after dragging the row: that picked nothing.
+                if this.pill_dragged {
+                    return;
+                }
+                if this.label_account.as_ref() != Some(&pick) {
+                    this.label_account = Some(pick.clone());
+                    // At the top, or on Proton Mail Bridge (which has no top) in its
+                    // Folders, as a new one from its sidebar starts.
+                    this.label_parent = this
+                        .sheet_on_proton()
+                        .then(|| keyboard::Proton::Folders.holder().to_string());
+                    this.label_picking = false;
+                    cx.notify();
+                }
+            }))
         };
         let mut pills = vec![pill(
             0,
@@ -1693,7 +1707,12 @@ impl Nimbra {
             .flex_col()
             .gap(dp(8.))
             .child(meta(t!("labels-color"), t.text3))
-            .child(swatches)
+            .child(
+                swatches
+                    .id("label-color-swatches")
+                    .role(gpui::Role::RadioGroup)
+                    .aria_label(t!("labels-color")),
+            )
             .when_some(self.color_kept_here(), |d, note| {
                 d.child(meta(note, t.text3))
             })
@@ -1795,6 +1814,11 @@ impl Nimbra {
         let hover = t.hover;
         let field = div()
             .id("nest-under")
+            // A choice that opens its list: what it is, and the label picked.
+            .role(gpui::Role::ComboBox)
+            .aria_label(t!("labels-nest-under"))
+            .aria_value(picked_shown.clone().unwrap_or_else(|| none.to_string()))
+            .aria_expanded(picking)
             .flex()
             .items_center()
             .gap(dp(8.))
@@ -1843,6 +1867,10 @@ impl Nimbra {
                 choices.push(
                     div()
                         .id(("nest-choice", n))
+                        .role(gpui::Role::ListBoxOption)
+                        .aria_label(own.clone())
+                        .aria_level(depth + 1)
+                        .aria_selected(chosen)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -1889,6 +1917,8 @@ impl Nimbra {
                 d.child(
                     div()
                         .id("nest-choices")
+                        .role(gpui::Role::ListBox)
+                        .aria_label(t!("labels-nest-under"))
                         .max_h(dp(220.))
                         .overflow_y_scroll()
                         .flex()

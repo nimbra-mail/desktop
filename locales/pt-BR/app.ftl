@@ -262,3 +262,8 @@ app-cooldown-now = Tentando de novo…
 # The notification when that starts.
 app-cooldown-title = Sincronização pausada
 app-cooldown-body = { $account } atingiu o limite do seu serviço de e-mail. O Nimbra tenta de novo sozinho em { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversas

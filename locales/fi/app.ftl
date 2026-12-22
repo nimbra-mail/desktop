@@ -262,3 +262,8 @@ app-cooldown-now = Yritetään uudelleen…
 # The notification when that starts.
 app-cooldown-title = Synkronointi keskeytetty
 app-cooldown-body = { $account } saavutti sähköpostipalvelunsa rajan. Nimbra yrittää itse uudelleen { $time } kuluttua.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Keskustelut

@@ -199,7 +199,7 @@ impl Nimbra {
     /// Threads picked with no split: the reading toolbar's actions, done to all of
     /// them, with how many are picked and ways to pick all or none. It takes the list
     /// header's place, where the reader's toolbar is when one is open, `width` wide.
-    fn bulk_bar(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Div {
+    fn bulk_bar(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let targets = self.targets();
         let all = targets.len() >= self.visible().len();
         let starred = targets.iter().all(|i| self.mails[*i].starred);
@@ -236,7 +236,8 @@ impl Nimbra {
                 icon_button(t, "x")
                     .id("clear-picked")
                     .press(t)
-                    .tooltip(tip(t.dark, t!("list-clear-selection"), "esc"))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("list-clear-selection"), "esc")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.picked.clear();
                         cx.notify();
@@ -252,16 +253,21 @@ impl Nimbra {
                         .ml(dp(-9.))
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             t!("list-select-all"),
                             crate::shortcuts::label("select-all"),
-                        ))
+                        )
                         .on_click(cx.listener(|this, _, _, cx| this.select_all(cx))),
                 )
             })
             .child(div().flex_1())
             .map(|d| self.last_actions(d, t, starred, cx))
+            // The picked conversations' toolbar, for a screen reader, named by how many.
+            .id("list-bulk-bar")
+            .role(gpui::Role::Toolbar)
+            .aria_label(count)
     }
 
     /// ⌘A: every thread of the mailbox is picked, not only those listed so far: the rest
@@ -341,8 +347,14 @@ impl Nimbra {
             .child(empty_tile(t, super::palette::view_icon(self.mailbox)))
             .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
-                title_text(&self.inbox_name(), 28., t.text),
-                empty_line(line, t.text2),
+                title_text(&self.inbox_name(), 28., t.text)
+                    .id("idle-title")
+                    .role(gpui::Role::Heading)
+                    .aria_label(self.inbox_name()),
+                empty_line(line.clone(), t.text2)
+                    .id("idle-line")
+                    .role(gpui::Role::Paragraph)
+                    .aria_label(line),
             ))
             .child(div().h(dp(28.)).flex_none())
             .child(
@@ -366,6 +378,7 @@ impl Nimbra {
         let action = |id: &'static str, name: &'static str, label: SharedString| {
             button(t, ButtonKind::Secondary, &label, None)
                 .id(id)
+                .a11y_button(label.clone())
                 .press_soft()
                 .child(icon(name, 14., t.text2))
         };
@@ -448,6 +461,9 @@ impl Nimbra {
             )
             .child(
                 title_text(&t!("list-bulk-selected", n = count), 28., t.text)
+                    .id("bulk-title")
+                    .role(gpui::Role::Heading)
+                    .aria_label(t!("list-bulk-selected", n = count))
                     .px(dp(EMPTY_SIDE))
                     .text_center(),
             )
@@ -542,6 +558,7 @@ impl Nimbra {
                     Some("esc"),
                 )
                 .id("bulk-clear")
+                .a11y_button(t!("list-clear-selection"))
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.picked.clear();
@@ -959,7 +976,9 @@ impl Nimbra {
         crate::theme::hex_color(hex)
     }
 
-    /// Row `i`, `striped` when it is every other one of a striped list.
+    /// Row `i`, `striped` when it is every other one of a striped list; `spoken`, its place
+    /// for a screen reader while one listens.
+    #[allow(clippy::too_many_arguments)]
     fn row(
         &self,
         t: &Theme,
@@ -967,6 +986,7 @@ impl Nimbra {
         striped: bool,
         start: Option<usize>,
         picked_threads: Option<&Rc<[ThreadKey]>>,
+        spoken: Option<RowSpoken>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
@@ -1039,6 +1059,21 @@ impl Nimbra {
             )
         });
         let past = (past > 0).then(|| format!("+{past}"));
+        // For a screen reader, only while one listens: the row in words (`row_words`).
+        let listening = spoken.is_some();
+        let spoken = spoken.map(|set| {
+            let shown = place
+                .iter()
+                .map(|(_, name)| name.clone())
+                .chain(
+                    [tag.as_ref(), second.as_ref()]
+                        .into_iter()
+                        .flatten()
+                        .map(|(l, _)| l.clone()),
+                )
+                .collect::<Vec<_>>();
+            (set, shown)
+        });
         let tag_chars = [tag.as_ref(), second.as_ref()]
             .into_iter()
             .flatten()
@@ -1177,6 +1212,19 @@ impl Nimbra {
 
         // Its draft being saved: dimmed, and it does not open until the save is answered.
         let saving = self.draft_saving(m);
+        let spoken = spoken.map(|(set, shown)| {
+            let words = self.row_words(
+                m,
+                RowState {
+                    snoozed: snoozed.as_ref().map(|(name, when)| (*name, when.clone())),
+                    scheduled_at,
+                    saving,
+                    attached,
+                },
+                &shown,
+            );
+            (set, words)
+        });
         // The row's own colour, solid: what parts two stacked faces (`row_faces`).
         let ring = if selected || picked {
             t.surface.blend(t.selected)
@@ -1187,6 +1235,19 @@ impl Nimbra {
         };
         div()
             .id(("row", row_id(m, self.account_of(m))))
+            // An option of the list for a screen reader: the row in words, where it is in
+            // the list, and whether it is lit; the one the keyboard is on is announced as
+            // focused while the window keeps its focus.
+            .when_some(spoken, |d, (set, words)| {
+                d.role(gpui::Role::ListBoxOption)
+                    .aria_label(words)
+                    // Its draft being saved: it does not open until that is answered.
+                    .aria_disabled(saving)
+                    .aria_selected(selected || picked)
+                    .aria_position_in_set(set.position)
+                    .aria_size_of_set(set.size)
+                    .when(set.active, |d| d.aria_active_descendant())
+            })
             .group("row")
             .press(t)
             .relative()
@@ -1432,6 +1493,7 @@ impl Nimbra {
                                         )
                                 };
                                 let buttons = self.row_buttons(i, m);
+                                let this = cx.entity().downgrade();
                                 d.relative().child(
                                     div()
                                         .absolute()
@@ -1439,11 +1501,45 @@ impl Nimbra {
                                         .top(dp(-1.))
                                         .flex()
                                         .gap(dp(2.))
-                                        .invisible()
-                                        .group_hover("row", |s| s.visible())
+                                        // Shown under the pointer. While a screen reader
+                                        // listens, clear rather than hidden: GPUI paints no
+                                        // hidden element, and its press would fall through
+                                        // to the row (opening it). The same look and mouse.
+                                        .map(|d| {
+                                            if listening {
+                                                d.opacity(0.).group_hover("row", |s| s.opacity(1.))
+                                            } else {
+                                                d.invisible().group_hover("row", |s| s.visible())
+                                            }
+                                        })
                                         .children(buttons.into_iter().map(
                                             |(button, name, label, key)| {
+                                                let this = this.clone();
                                                 quick(row_button_id(button), name)
+                                                    // Shown only under the pointer: a screen
+                                                    // reader presses it without one, on the
+                                                    // row it belongs to.
+                                                    .when(listening, |d| {
+                                                        d.role(gpui::Role::Button)
+                                                            .aria_label(label.clone())
+                                                            .when(!key.is_empty(), |d| {
+                                                                d.aria_keyshortcuts(
+                                                                    crate::shortcuts::shown(&key),
+                                                                )
+                                                            })
+                                                            .on_a11y_action(
+                                                                gpui::AccessibleAction::Click,
+                                                                move |_, window, cx| {
+                                                                    this.update(cx, |this, cx| {
+                                                                        this.press_row_button(
+                                                                            i, button, None,
+                                                                            window, cx,
+                                                                        )
+                                                                    })
+                                                                    .ok();
+                                                                },
+                                                            )
+                                                    })
                                                     .tooltip(tip(t.dark, label, key))
                                                     .on_click(cx.listener(
                                                         move |this,
@@ -1454,7 +1550,7 @@ impl Nimbra {
                                                             this.press_row_button(
                                                                 i,
                                                                 button,
-                                                                event.position(),
+                                                                Some(event.position()),
                                                                 window,
                                                                 cx,
                                                             );
@@ -1501,6 +1597,8 @@ impl Nimbra {
         if unread == 0 {
             self.leave_empty_unread(false, cx);
         }
+        // Words only a screen reader needs, looked up only while one listens.
+        let listening = window.is_a11y_active();
         let slots = self.list_slots(&self.visible());
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
@@ -1668,6 +1766,10 @@ impl Nimbra {
             } else {
                 // One row on the top line (y = 25): the filters, then Offline and Compose.
                 div()
+                    .id("list-header")
+                    .role(gpui::Role::Toolbar)
+                    .when(listening, |d| d.aria_label(self.inbox_name()))
+                    .accessibility_id("list-header")
                     .flex()
                     .flex_none()
                     .items_center()
@@ -1691,6 +1793,9 @@ impl Nimbra {
                     })
                     .child(
                         div()
+                            .id("list-filters")
+                            .role(gpui::Role::TabList)
+                            .when(listening, |d| d.aria_label(t!("list-filters-a11y")))
                             .relative()
                             .flex()
                             .flex_none()
@@ -1706,6 +1811,9 @@ impl Nimbra {
                                     widths[0],
                                 )
                                 .id("filter-all")
+                                .role(gpui::Role::Tab)
+                                .aria_label(all_text.clone())
+                                .aria_selected(!self.unread_only)
                                 .when(!labels, |d| {
                                     d.tooltip(tip(t.dark, named(&all_text, None), ""))
                                 })
@@ -1724,6 +1832,12 @@ impl Nimbra {
                                     widths[1],
                                 )
                                 .id("filter-unread")
+                                .role(gpui::Role::Tab)
+                                .aria_label(unread_word.clone())
+                                .when_some(unread_text.clone(), |d, n| d.aria_value(n))
+                                .aria_selected(self.unread_only)
+                                // Nothing unread: it can't be picked.
+                                .aria_disabled(unread_off)
                                 .when(!labels, |d| {
                                     d.tooltip(tip(
                                         t.dark,
@@ -1740,14 +1854,21 @@ impl Nimbra {
                                 }),
                             )
                             .when(self.is_demo(), |d| {
-                                d.child(segment(
-                                    "reply",
-                                    &t!("list-filter-needs-reply"),
-                                    Some(("2", t.rose)),
-                                    false,
-                                    false,
-                                    if labels { 140. } else { FILTER_ICON_W },
-                                ))
+                                d.child(
+                                    segment(
+                                        "reply",
+                                        &t!("list-filter-needs-reply"),
+                                        Some(("2", t.rose)),
+                                        false,
+                                        false,
+                                        if labels { 140. } else { FILTER_ICON_W },
+                                    )
+                                    .id("filter-needs-reply")
+                                    .role(gpui::Role::Tab)
+                                    .aria_label(t!("list-filter-needs-reply"))
+                                    .aria_value("2")
+                                    .aria_selected(false),
+                                )
                             }),
                     )
                     // Beside All and Unread; a click opens Actions.
@@ -1763,6 +1884,17 @@ impl Nimbra {
                         d.child(
                             super::queue::pill_view(t, &pill, fit.words)
                                 .id("queue-pill")
+                                // What it shows, and (with words) what its tooltip adds.
+                                .role(gpui::Role::Button)
+                                .aria_label(pill.label())
+                                .when(fit.words, |d| d.aria_description(label.clone()))
+                                // How far the actions are, said as it changes; what could
+                                // not move, at once.
+                                .aria_live(match pill {
+                                    super::queue::Pill::Failed { .. } => gpui::Live::Assertive,
+                                    _ => gpui::Live::Polite,
+                                })
+                                .accessibility_id("queue-pill")
                                 .relative()
                                 .press(t)
                                 .tooltip(tip(t.dark, label, ""))
@@ -1787,13 +1919,15 @@ impl Nimbra {
                         let worded = fit.compose != ComposeLook::Icon;
                         super::reading::action_button(t, "draft", &t!("list-compose"), worded)
                             .id("compose")
+                            .accessibility_id("compose")
                             .mr(dp(if worded { -9. } else { -7. }))
                             .press(t)
-                            .tooltip(tip(
+                            .role(gpui::Role::Button)
+                            .labelled_tip(
                                 t.dark,
                                 t!("list-new-message"),
                                 crate::shortcuts::label("compose"),
-                            ))
+                            )
                             .on_click(
                                 cx.listener(|this, _, _, cx| {
                                     this.open_compose(ComposeKind::New, cx)
@@ -1860,8 +1994,14 @@ impl Nimbra {
         let (range, above, below) =
             window_of(slots, scroll - OVERDRAW, scroll + tallest + OVERDRAW, row_h);
         let lines = self.look.separation == Separation::Lines;
-        let group = |age: Age| {
+        // A date's heading, `spoken` (its slot) as a heading for a screen reader; the copy
+        // pinned at the top is not.
+        let group = |age: Age, spoken: Option<usize>| {
             div()
+                .id(("list-heading", spoken.unwrap_or(usize::MAX)))
+                .when(spoken.is_some(), |d| {
+                    d.role(gpui::Role::Heading).aria_label(age.heading())
+                })
                 .debug_selector(move || format!("list-heading-{age:?}"))
                 .flex()
                 .flex_none()
@@ -1890,7 +2030,7 @@ impl Nimbra {
                 .top(dp(top))
                 .left(dp(LIST_LEFT))
                 .right(dp(LIST_RIGHT))
-                .child(div().bg(t.surface).child(group(age)))
+                .child(div().bg(t.surface).child(group(age, None)))
                 // Rows fade out under it rather than end at a hard edge.
                 .child(div().h(dp(PINNED_FADE)).bg(crate::theme::gradient(
                     180.,
@@ -1903,6 +2043,21 @@ impl Nimbra {
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
         let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
+        // For a screen reader: each row's place among the rows (headings not counted), and
+        // the one the keyboard is on, announced as it moves. Counted only while one listens.
+        let listening = window.is_a11y_active();
+        let is_row = |s: &Slot| matches!(s, Slot::Row(_));
+        let set_size = if listening {
+            slots.iter().filter(|s| is_row(s)).count()
+        } else {
+            0
+        };
+        let mut position = if listening {
+            slots[..first].iter().filter(|s| is_row(s)).count()
+        } else {
+            0
+        };
+        let keyed = (start.is_some() || !self.aimless()) && self.list_has_keys();
         // The section the first entry built is in, for a folding section's rows.
         let mut section = slots[..first].iter().rev().find_map(|s| match *s {
             Slot::Section(section) => Some(section),
@@ -1910,6 +2065,10 @@ impl Nimbra {
         });
         let rows = div()
             .id("rows")
+            // The conversations, for a screen reader: a list named after the mailbox.
+            .role(gpui::Role::ListBox)
+            .when(listening, |d| d.aria_label(self.inbox_name()))
+            .accessibility_id("thread-rows")
             .flex()
             .flex_col()
             .flex_1()
@@ -1954,10 +2113,17 @@ impl Nimbra {
                                     matches!(slots.get(first + n + 1), Some(Slot::Header(_)));
                                 self.section_heading(t, section, lines && !dated, cx)
                             }
-                            Slot::Header(age) => group(age).into_any_element(),
+                            Slot::Header(age) => group(age, Some(first + n)).into_any_element(),
                             Slot::Row(i) => {
                                 let striped = separation == Separation::Stripes && striped[n];
-                                let row = self.row(t, i, striped, start, picked.as_ref(), cx);
+                                position += 1;
+                                let spoken = listening.then_some(RowSpoken {
+                                    position,
+                                    size: set_size,
+                                    active: keyed && i == target,
+                                });
+                                let row =
+                                    self.row(t, i, striped, start, picked.as_ref(), spoken, cx);
                                 self.swipe_row(t, i, row, window, cx)
                             }
                             // More is on its way: placeholder rows that breathe while the next
@@ -2070,6 +2236,10 @@ impl Nimbra {
         let bright = t.text2;
         div()
             .id(("list-section", section as usize))
+            // Folds its rows away, as a sidebar section does.
+            .role(gpui::Role::Button)
+            .aria_label(section.title())
+            .aria_expanded(!self.folded(section))
             .group("list-section")
             .flex()
             .flex_none()
@@ -2274,6 +2444,12 @@ impl Nimbra {
             )
         };
         div()
+            // Said to a screen reader as it comes: the mailbox is empty, and why.
+            .id("list-empty")
+            .role(gpui::Role::Status)
+            .aria_live(gpui::Live::Polite)
+            .aria_label(title.clone())
+            .aria_description(line.clone())
             .flex_1()
             .min_w(dp(0.))
             .h_full()
@@ -2587,96 +2763,106 @@ impl Nimbra {
             div().h(dp(BODY)).flex_none()
         };
 
-        div().flex_1().min_w(dp(0.)).h_full().bg(t.surface).child(
-            div()
-                .relative()
-                .flex()
-                .flex_col()
-                .items_center()
-                .size_full()
-                .overflow_hidden()
-                .bg(c(SKY, 1.))
-                .children(AURORA.map(|(index, angle, color, alpha, end)| {
-                    layer(index, angle, color, alpha, end)
-                }))
-                .children(stars)
-                .children(falling)
-                .when(!classic, |d| d.child(self.daylight(body, height, cx)))
-                // Two halves with the horizon between: each holds its content in its middle.
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .w_full()
-                        .h(relative(HORIZON))
-                        .child(settle(
-                            div()
-                                .relative()
-                                .child(overline(today, c(0xffffff, 0.55)))
-                                .children(self.clock_hover.map(|hover| {
-                                    // Above the date, clear of it, and laid out apart from
-                                    // it so the date never moves.
-                                    let time = crate::i18n::upper(&crate::when::local(
-                                        chrono::Local::now(),
-                                        crate::when::TIME_SECONDS,
-                                    ));
+        div()
+            // Said to a screen reader as it comes: Inbox zero.
+            .id("inbox-zero")
+            .role(gpui::Role::Status)
+            .aria_label(t!("list-inbox-zero"))
+            .flex_1()
+            .min_w(dp(0.))
+            .h_full()
+            .bg(t.surface)
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .size_full()
+                    .overflow_hidden()
+                    .bg(c(SKY, 1.))
+                    .children(AURORA.map(|(index, angle, color, alpha, end)| {
+                        layer(index, angle, color, alpha, end)
+                    }))
+                    .children(stars)
+                    .children(falling)
+                    .when(!classic, |d| d.child(self.daylight(body, height, cx)))
+                    // Two halves with the horizon between: each holds its content in its middle.
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .w_full()
+                            .h(relative(HORIZON))
+                            .child(settle(
+                                div()
+                                    .relative()
+                                    .child(overline(today, c(0xffffff, 0.55)))
+                                    .children(self.clock_hover.map(|hover| {
+                                        // Above the date, clear of it, and laid out apart from
+                                        // it so the date never moves.
+                                        let time = crate::i18n::upper(&crate::when::local(
+                                            chrono::Local::now(),
+                                            crate::when::TIME_SECONDS,
+                                        ));
+                                        div()
+                                            .absolute()
+                                            .left(dp(-200.))
+                                            .right(dp(-200.))
+                                            .bottom(relative(1.))
+                                            .pb(dp(10.))
+                                            .flex()
+                                            .justify_center()
+                                            .opacity(hover.shown())
+                                            .child(
+                                                overline(time, c(0xffffff, 0.55))
+                                                    .whitespace_nowrap(),
+                                            )
+                                    })),
+                                arrival.date(),
+                            ))
+                            .child(div().h(dp(18.)).flex_none())
+                            .child(middle)
+                            .child(div().h(dp(14.)).flex_none())
+                            // As a real account shows it: the date and the headline; the day's
+                            // thought is below the horizon.
+                            .child(settle(div(), arrival.line())),
+                    )
+                    // Drawn out from the middle, and fading towards both ends. While it is
+                    // checked again, a light runs back and forth over it.
+                    .child(
+                        horizon_line()
+                            .relative()
+                            .flex_none()
+                            .w(relative(arrival.horizon()))
+                            // Over it, the loading bar, fading in and out.
+                            .when(waiting, |d| {
+                                d.child(
                                     div()
                                         .absolute()
-                                        .left(dp(-200.))
-                                        .right(dp(-200.))
-                                        .bottom(relative(1.))
-                                        .pb(dp(10.))
-                                        .flex()
-                                        .justify_center()
-                                        .opacity(hover.shown())
-                                        .child(
-                                            overline(time, c(0xffffff, 0.55)).whitespace_nowrap(),
-                                        )
-                                })),
-                            arrival.date(),
-                        ))
-                        .child(div().h(dp(18.)).flex_none())
-                        .child(middle)
-                        .child(div().h(dp(14.)).flex_none())
-                        // As a real account shows it: the date and the headline; the day's
-                        // thought is below the horizon.
-                        .child(settle(div(), arrival.line())),
-                )
-                // Drawn out from the middle, and fading towards both ends. While it is
-                // checked again, a light runs back and forth over it.
-                .child(
-                    horizon_line()
-                        .relative()
-                        .flex_none()
-                        .w(relative(arrival.horizon()))
-                        // Over it, the loading bar, fading in and out.
-                        .when(waiting, |d| {
-                            d.child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .right_0()
-                                    .top(dp(-0.5))
-                                    .child(self.zero_line.bar_only(t, "zero-waiting")),
-                            )
-                        }),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .items_center()
-                        .justify_center()
-                        .w_full()
-                        .gap(dp(18.))
-                        .child(settle(below, arrival.below())),
-                )
-                .child(self.zero_compose(arrival, cx)),
-        )
+                                        .left_0()
+                                        .right_0()
+                                        .top(dp(-0.5))
+                                        .child(self.zero_line.bar_only(t, "zero-waiting")),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .items_center()
+                            .justify_center()
+                            .w_full()
+                            .gap(dp(18.))
+                            .child(settle(below, arrival.below())),
+                    )
+                    .child(self.zero_compose(arrival, cx)),
+            )
     }
 
     /// Compose on Inbox zero: the list and its bar are gone, so a glass button in the top
@@ -2687,6 +2873,11 @@ impl Nimbra {
         let key = crate::shortcuts::label("compose");
         div()
             .id("zero-compose")
+            .role(gpui::Role::Button)
+            .aria_label(t!("list-new-message"))
+            .when(!key.is_empty(), |d| {
+                d.aria_keyshortcuts(crate::shortcuts::shown(&key))
+            })
             .absolute()
             .top(dp(10. + drop_for(shown)))
             .right(dp(16.))
@@ -3681,6 +3872,13 @@ pub(super) fn line_between(t: &Theme, text: RowText) -> Div {
 fn waiting_row(t: &Theme, n: usize) -> AnyElement {
     let bar = |w: f32| div().h(dp(9.)).w(dp(w)).rounded_full().bg(t.hover);
     div()
+        .id(("list-waiting", n))
+        // Said once for a screen reader, on the first: the rest are its look.
+        .when(n == 0, |d| {
+            d.role(gpui::Role::Status)
+                .aria_label(t!("list-loading-more-a11y"))
+                .aria_live(gpui::Live::Polite)
+        })
         .flex()
         .flex_none()
         .h(dp(WAITING_H))
@@ -3719,6 +3917,26 @@ const BODY: f32 = 104.;
 /// of its place under the date (date, gaps and place centred together).
 const BODY_DROP: f32 = 8.;
 
+/// A row's place in the list for a screen reader (1-based, headings not counted), and
+/// whether it is the one the keyboard is on.
+#[derive(Clone, Copy)]
+struct RowSpoken {
+    position: usize,
+    size: usize,
+    active: bool,
+}
+
+/// What a row shows beside its words, for `row_words`.
+struct RowState {
+    /// Snoozed: the chip's icon (a bell for a reminder) and when it comes back.
+    snoozed: Option<(&'static str, SharedString)>,
+    /// A draft scheduled to send, when.
+    scheduled_at: Option<i64>,
+    /// Its draft being saved.
+    saving: bool,
+    attached: Attached,
+}
+
 /// The id of a row button's element (each row's own with its index).
 fn row_button_id(button: RowButton) -> &'static str {
     match button {
@@ -3733,6 +3951,88 @@ fn row_button_id(button: RowButton) -> &'static str {
 }
 
 impl Nimbra {
+    /// Whether the list has the keyboard for a screen reader: its pane is the one the keys
+    /// move in, and nothing over the window (a menu, search, the palette, a sheet) claims
+    /// the focus a screen reader announces instead (`panes_claim_a11y_focus`). Its row then
+    /// claims it (`aria_active_descendant`): only one may, in a frame.
+    fn list_has_keys(&self) -> bool {
+        self.pane == Pane::List && self.panes_claim_a11y_focus()
+    }
+
+    /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,
+    /// snoozed…), who, what, when, how many messages, what is attached, the labels it
+    /// `shows`, and how it starts. Mail content goes in as placeables, never as a key.
+    fn row_words(&self, m: &Mail, state: RowState, shows: &[SharedString]) -> SharedString {
+        let mut parts: Vec<String> = Vec::new();
+        if state.saving {
+            parts.push(t!("list-saving-to-drafts").to_string());
+        }
+        if m.unread {
+            parts.push(t!("list-row-unread-a11y").to_string());
+        }
+        if m.starred {
+            parts.push(t!("list-row-starred-a11y").to_string());
+        }
+        let (sender, more) = self.row_names(m);
+        let sender = match more
+            .as_deref()
+            .and_then(|more| more.trim_start_matches('+').parse::<usize>().ok())
+        {
+            Some(n) => t!(
+                "list-row-more-people-a11y",
+                sender = sender.to_string(),
+                n = n
+            )
+            .to_string(),
+            None => sender.to_string(),
+        };
+        parts.push(
+            t!(
+                "list-row-a11y",
+                sender = sender,
+                subject = m.shown_subject().to_string(),
+                time = m.time.to_string()
+            )
+            .to_string(),
+        );
+        if let Some((name, when)) = &state.snoozed {
+            let when = when.to_string();
+            parts.push(if *name == "bell" {
+                t!("list-row-reminder-a11y", when = when).to_string()
+            } else {
+                t!("list-row-snoozed-a11y", when = when).to_string()
+            });
+        } else if let Some(at) = state.scheduled_at {
+            parts.push(
+                t!(
+                    "scheduling-sends",
+                    when = crate::scheduled_box::when(at).to_string()
+                )
+                .to_string(),
+            );
+        }
+        if let Some(n) = m
+            .thread
+            .as_deref()
+            .and_then(|n| n.trim().parse::<usize>().ok())
+        {
+            parts.push(t!("list-row-messages-a11y", n = n).to_string());
+        }
+        if state.attached.invite {
+            parts.push(t!("list-row-invite-a11y").to_string());
+        }
+        if state.attached.files {
+            parts.push(t!("list-row-attachments-a11y").to_string());
+        }
+        parts.extend(shows.iter().map(|label| label.to_string()));
+        let preview = found_preview(m, &[]);
+        let preview = preview.trim();
+        if !preview.is_empty() {
+            parts.push(preview.to_string());
+        }
+        crate::a11y::spoken_join(&parts).into()
+    }
+
     /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
     /// Appearance chose them, each with its icon, tooltip and key: only those that apply
     /// to it where it is.
@@ -3804,7 +4104,7 @@ impl Nimbra {
         &mut self,
         i: usize,
         button: RowButton,
-        at: gpui::Point<gpui::Pixels>,
+        at: Option<gpui::Point<gpui::Pixels>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -3825,7 +4125,7 @@ impl Nimbra {
                 self.selected = i;
                 self.picked.clear();
                 self.open_selected(cx);
-                self.open_snooze(Some(at), window, cx);
+                self.open_snooze(at, window, cx);
                 return;
             }
             RowButton::Remind => {
@@ -4418,3 +4718,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "list_a11y_tests.rs"]
+mod list_a11y_tests;

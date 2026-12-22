@@ -221,3 +221,12 @@ actions-menu-send-now = Αποστολή τώρα
 
 actions-menu-view-source = Προβολή πηγαίου κώδικα
 actions-menu-appearance = Εμφάνιση
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Ενέργειες συζήτησης
+actions-menu-mailbox-a11y = Ενέργειες γραμματοκιβωτίου
+actions-menu-label-a11y = Ενέργειες ετικέτας
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Προηγούμενος μήνας
+actions-snooze-next-month-a11y = Επόμενος μήνας

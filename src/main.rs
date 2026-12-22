@@ -5,6 +5,7 @@
 // First: `t!` is declared there, for every module after it.
 #[macro_use]
 mod i18n;
+mod a11y;
 mod about;
 mod activation;
 mod ai;

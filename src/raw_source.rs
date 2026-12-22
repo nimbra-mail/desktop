@@ -602,6 +602,9 @@ impl Nimbra {
             let active = tab == target;
             div()
                 .id(id)
+                .role(gpui::Role::Tab)
+                .aria_label(label.clone())
+                .aria_selected(active)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -642,6 +645,7 @@ impl Nimbra {
             };
             div()
                 .id(id)
+                .a11y_button(label.clone())
                 .flex()
                 .items_center()
                 .gap(dp(6.))
@@ -662,6 +666,10 @@ impl Nimbra {
 
         let content = match &source.state {
             SourceState::Loading => div()
+                .id("raw-source-loading")
+                .role(gpui::Role::Status)
+                .aria_live(gpui::accesskit::Live::Polite)
+                .aria_label(t!("reading-source-loading"))
                 .size_full()
                 .flex()
                 .items_center()
@@ -671,6 +679,10 @@ impl Nimbra {
                 .child(t!("reading-source-loading"))
                 .into_any_element(),
             SourceState::Failed(message) => div()
+                .id("raw-source-failed")
+                .role(gpui::Role::Alert)
+                .aria_live(gpui::accesskit::Live::Assertive)
+                .aria_label(message.clone())
                 .size_full()
                 .flex()
                 .items_center()
@@ -684,6 +696,12 @@ impl Nimbra {
                 let (preview, _) = raw.preview_for(tab);
                 div()
                     .id("raw-source-scroll")
+                    // The source as text, for a screen reader to read line by line.
+                    .role(gpui::Role::Document)
+                    .aria_label(match tab {
+                        SourceTab::Full => t!("reading-source-tab-full"),
+                        SourceTab::Headers => t!("reading-source-tab-headers"),
+                    })
                     .size_full()
                     .overflow_y_scroll()
                     .overflow_x_scroll()
@@ -691,6 +709,9 @@ impl Nimbra {
                     .p(dp(14.))
                     .child(
                         div()
+                            .id("raw-source-text")
+                            .role(gpui::Role::Label)
+                            .aria_value(preview.clone())
                             .font_family(crate::theme::MONO)
                             .text_size(dp(11.5))
                             .line_height(dp(17.))
@@ -718,6 +739,11 @@ impl Nimbra {
             .child(
                 div()
                     .id("raw-source-card")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(t!("reading-source-title"))
+                    .when(!subtitle.is_empty(), |d| {
+                        d.aria_description(subtitle.clone())
+                    })
                     .w(dp(card_w))
                     .h(dp(card_h))
                     .flex()
@@ -780,7 +806,8 @@ impl Nimbra {
                                 icon_button(t, "x")
                                     .id("raw-source-close")
                                     .press(t)
-                                    .tooltip(tip(t.dark, t!("palette-hint-close"), "Esc"))
+                                    .role(gpui::Role::Button)
+                                    .labelled_tip(t.dark, t!("palette-hint-close"), "Esc")
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.close_raw_source(cx)),
                                     ),
@@ -796,6 +823,9 @@ impl Nimbra {
                             .gap(dp(10.))
                             .child(
                                 div()
+                                    .id("raw-source-tabs")
+                                    .role(gpui::Role::TabList)
+                                    .aria_label(t!("reading-source-title"))
                                     .flex()
                                     .flex_none()
                                     .gap(dp(2.))
@@ -886,6 +916,9 @@ impl Nimbra {
                     .when(truncated, |d| {
                         d.child(
                             div()
+                                .id("raw-source-truncated")
+                                .role(gpui::Role::Label)
+                                .aria_value(t!("reading-source-truncated"))
                                 .flex_none()
                                 .px(dp(12.))
                                 .py(dp(8.))
@@ -901,6 +934,19 @@ impl Nimbra {
                     .when_some(source.notice.as_ref(), |d, (message, is_error)| {
                         d.child(
                             div()
+                                // Said as it comes (an error, or Saved).
+                                .id("raw-source-notice")
+                                .role(if *is_error {
+                                    gpui::Role::Alert
+                                } else {
+                                    gpui::Role::Status
+                                })
+                                .aria_live(if *is_error {
+                                    gpui::accesskit::Live::Assertive
+                                } else {
+                                    gpui::accesskit::Live::Polite
+                                })
+                                .aria_label(message.clone())
                                 .flex_none()
                                 .px(dp(12.))
                                 .py(dp(8.))

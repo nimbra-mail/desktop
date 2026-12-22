@@ -134,6 +134,11 @@ pub struct TextInput {
     /// The placeholder in the language shown, for a field that outlives a change of
     /// language (`translated`): looked up as it draws, in place of `placeholder`.
     hint: Option<fn() -> SharedString>,
+    /// What a screen reader calls the field (`set_label`); the placeholder when unset.
+    label: Option<SharedString>,
+    /// Whether the field's suggestions are open, for a field that offers them
+    /// (`set_expanded`): a screen reader then hears it as a combo box.
+    expanded: Option<bool>,
     /// Colours for the placeholder, the cursor and the selection.
     pub muted: Hsla,
     pub accent: Hsla,
@@ -197,6 +202,8 @@ impl TextInput {
             content: "".into(),
             placeholder: placeholder.to_string().into(),
             hint: None,
+            label: None,
+            expanded: None,
             muted,
             accent,
             selected_range: 0..0,
@@ -346,6 +353,50 @@ impl TextInput {
         let mut input = Self::new(cx, &hint(), muted, accent);
         input.hint = Some(hint);
         input
+    }
+
+    /// What a screen reader calls the field ("To", "Search"), a `t!` message. Without one it
+    /// is called by its placeholder, which suits a field whose placeholder names it.
+    // For the areas' fields whose placeholder does not name them (the composer's To).
+    pub fn set_label(&mut self, label: impl Into<SharedString>) {
+        self.label = Some(label.into());
+    }
+
+    /// For a field that offers suggestions under it (the composer's To): whether they are
+    /// open now. A screen reader hears the field as an editable combo box, expanded or
+    /// collapsed; `None` (the default) is a plain text field. Mark the suggestion the
+    /// arrows are on with `aria_active_descendant_of` and this field's focus handle.
+    pub fn set_expanded(&mut self, expanded: Option<bool>, cx: &mut Context<Self>) {
+        if self.expanded != expanded {
+            self.expanded = expanded;
+            cx.notify();
+        }
+    }
+
+    /// The field as a screen reader sees it: a text field (a password field for a secret)
+    /// named by its label, its text as the value, focusable. Its placeholder is said only
+    /// when it is not already the name. Cheap enough to set on every frame: the strings
+    /// are shared.
+    fn accessible(&self, root: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+        let placeholder = self
+            .hint
+            .map_or_else(|| self.placeholder.clone(), |hint| hint());
+        let root = root
+            .role(if self.secret {
+                gpui::Role::PasswordInput
+            } else if self.expanded.is_some() {
+                gpui::Role::EditableComboBox
+            } else {
+                gpui::Role::TextInput
+            })
+            .when_some(self.expanded, |d, expanded| d.aria_expanded(expanded));
+        let root = match &self.label {
+            Some(label) => root
+                .aria_label(label.clone())
+                .when(!placeholder.is_empty(), |d| d.aria_placeholder(placeholder)),
+            None => root.aria_label(placeholder),
+        };
+        root.aria_value(self.shown())
     }
 
     /// The grey hint shown while the field is empty.
@@ -1095,7 +1146,9 @@ impl Render for TextInput {
         if self.disabled {
             // Its cursor's blink ends (`hold_cursor`), and starts again once it is on.
             self.focused = false;
-            return div()
+            let root = div().id("text-input");
+            return self
+                .accessible(root)
                 .flex()
                 .track_focus(&self.focus_handle(cx))
                 .w_full()
@@ -1112,7 +1165,8 @@ impl Render for TextInput {
         if self.focused && !self.blinking && window_in_front(window, cx) {
             self.hold_cursor(cx);
         }
-        div()
+        let root = div().id("text-input");
+        self.accessible(root)
             .flex()
             .key_context("TextInput")
             .track_focus(&self.focus_handle(cx))

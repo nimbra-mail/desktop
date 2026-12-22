@@ -3,6 +3,7 @@
 
 use super::selection::BLOCK_IDS;
 use super::*;
+use crate::a11y::listening;
 use crate::data::Header;
 use crate::print;
 use crate::ui::ATTACHED_GAP;
@@ -364,6 +365,8 @@ fn clipped_note(
                 None,
             )
             .id(id)
+            .a11y_button(t!("reading-show-whole-message"))
+            .aria_description(t!("reading-long-message"))
             .flex_none()
             .press_soft()
             .on_click(show),
@@ -670,6 +673,10 @@ fn image_strip(
         .child(
             button(t, ButtonKind::Secondary, label, None)
                 .id(id.clone())
+                // What the strip says is the button's description: the strip has no
+                // node of its own.
+                .a11y_button(label.to_string())
+                .aria_description(says.to_string())
                 .flex_none()
                 .press_soft()
                 .on_click(press),
@@ -714,6 +721,8 @@ fn image_strip(
                 }
                 .into(),
             ))
+            // Its whole words, though the button may cut them short.
+            .a11y_button(says.clone())
             .flex_none()
             .press_soft()
             .on_click(move |_, window, cx| choose(whole, window, cx))
@@ -2024,7 +2033,7 @@ impl Nimbra {
         header: &Header,
         thread: &str,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let sources = rich::image_sources(blocks);
         let shown = self.reader_images_shown(thread);
         let asked = shown && !self.settings.reader_images;
@@ -2053,6 +2062,10 @@ impl Nimbra {
         let switch =
             !sources.is_empty() && !pending && (!shown || shown != self.settings.reader_images);
         div()
+            // The message's text, block by block (`block`), for a screen reader.
+            .id(("message-text", base))
+            .role(gpui::Role::Group)
+            .aria_label(t!("reading-print-message"))
             .flex()
             .flex_col()
             .gap(dp(12.))
@@ -2178,6 +2191,18 @@ impl Nimbra {
         images: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // What a screen reader is told the block is: its text, a heading under the
+        // subject's level 1, or a paragraph whose links follow its text (`spoken`).
+        let words: SharedString = block.text.clone().into();
+        let heading = match block.kind {
+            Kind::Heading(level) => Some(usize::from(level).clamp(1, 5) + 1),
+            _ => None,
+        };
+        // A list item's text after its marker ("1.", "•"), as it is drawn.
+        let said: SharedString = match &block.kind {
+            Kind::Item { marker, .. } if listening() => format!("{marker} {words}").into(),
+            _ => words.clone(),
+        };
         let text = |color: Hsla| {
             let highlights: Vec<_> = block
                 .spans
@@ -2219,18 +2244,32 @@ impl Nimbra {
                 .and_then(|s| s.in_block(id, block.text.len()));
             let highlights =
                 super::selection::with_selection(highlights, selected, t.violet.opacity(0.3));
-            let styled = StyledText::new(block.text.clone()).with_highlights(highlights);
+            let styled = StyledText::new(words.clone()).with_highlights(highlights);
             let layout = styled.layout().clone();
             let links: Vec<(std::ops::Range<usize>, String)> = block
                 .spans
                 .iter()
                 .filter_map(|span| Some((span.range.clone(), span.link.clone()?)))
                 .collect();
+            let spoken_links = if !links.is_empty() && listening() {
+                spoken(std::slice::from_ref(block))
+            } else {
+                Vec::new()
+            };
             let block = self
                 .select_on_press(id, layout.clone(), selectable, cx)
                 .relative()
                 .children(mark);
             if links.is_empty() {
+                // A paragraph's text, or a heading with its level.
+                let block = block.id(("text-block", id));
+                let block = match heading {
+                    Some(level) => block
+                        .role(gpui::Role::Heading)
+                        .aria_level(level)
+                        .aria_label(words.clone()),
+                    None => block.role(gpui::Role::Label).aria_value(said.clone()),
+                };
                 return block.child(styled).into_any_element();
             }
             // Links open in the system browser; only http, https and mailto get this far.
@@ -2249,8 +2288,22 @@ impl Nimbra {
             );
             // Where the link under the pointer goes, shown at the foot of the pane.
             let place = selectable.place.clone();
+            // Its text is the `InteractiveText`'s node; its links follow it, saying where
+            // they go (the reader's own text opens them).
+            let links_only: Vec<Spoken> = spoken_links
+                .into_iter()
+                .filter(|piece| piece.role == gpui::Role::Link)
+                .collect();
             block
                 .id(("link-block", id))
+                .map(|d| match heading {
+                    Some(level) => d
+                        .role(gpui::Role::Heading)
+                        .aria_level(level)
+                        .aria_label(words.clone()),
+                    None => d.role(gpui::Role::Paragraph),
+                })
+                .a11y_synthetic_children(move |builder| speak(builder, &links_only))
                 .on_mouse_move(cx.listener({
                     let place = place.clone();
                     move |this, event: &gpui::MouseMoveEvent, _, cx| {
@@ -2269,8 +2322,8 @@ impl Nimbra {
                 .into_any_element()
         };
 
-        let element = match &block.kind {
-            Kind::Paragraph => div().child(text(t.text)),
+        let element: AnyElement = match &block.kind {
+            Kind::Paragraph => div().child(text(t.text)).into_any_element(),
             Kind::Heading(level) => {
                 let size = match level {
                     1 => 24.,
@@ -2284,6 +2337,7 @@ impl Nimbra {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text)
                     .child(text(t.text))
+                    .into_any_element()
             }
             Kind::Item { marker, depth } => div()
                 .flex()
@@ -2296,7 +2350,8 @@ impl Nimbra {
                         .text_color(t.text3)
                         .child(marker.clone()),
                 )
-                .child(div().flex_1().min_w(dp(0.)).child(text(t.text))),
+                .child(div().flex_1().min_w(dp(0.)).child(text(t.text)))
+                .into_any_element(),
             Kind::Code => div()
                 .px(dp(14.))
                 .py(dp(10.))
@@ -2307,8 +2362,9 @@ impl Nimbra {
                 .font_family(crate::theme::MONO)
                 .text_size(dp(12.5))
                 .line_height(dp(20.))
-                .child(text(t.text)),
-            Kind::Rule => div().h(dp(1.)).my(dp(6.)).bg(t.border),
+                .child(text(t.text))
+                .into_any_element(),
+            Kind::Rule => div().h(dp(1.)).my(dp(6.)).bg(t.border).into_any_element(),
             Kind::Image {
                 src,
                 alt,
@@ -2325,14 +2381,25 @@ impl Nimbra {
                     if let Some(height) = height {
                         picture = picture.h(dp(*height as f32));
                     }
-                    div().child(picture)
+                    // A picture, named by its description when it has one.
+                    div()
+                        .id(("image-block", id))
+                        .role(gpui::Role::Image)
+                        .when(!alt.trim().is_empty(), |d| {
+                            d.aria_label(alt.trim().to_string())
+                        })
+                        .child(picture)
+                        .into_any_element()
                 }
                 // Not loaded (held back, on its way or failed): nothing, unless it has
                 // words of its own. The strip above says the images are held back.
-                None if alt.trim().is_empty() => div(),
+                None if alt.trim().is_empty() => div().into_any_element(),
                 // A long description wraps in the column, under itself, beside the icon
                 // (set on its first line).
                 None => div()
+                    .id(("image-block", id))
+                    .role(gpui::Role::Image)
+                    .aria_label(alt.trim().to_string())
                     .flex()
                     .items_start()
                     .gap(dp(8.))
@@ -2350,7 +2417,8 @@ impl Nimbra {
                             .flex_1()
                             .min_w(dp(0.))
                             .child(t!("reading-image-alt", alt = alt)),
-                    ),
+                    )
+                    .into_any_element(),
             },
         };
         // Quoted text gets a bar on the left, one step per nesting level.
@@ -2364,7 +2432,7 @@ impl Nimbra {
                 .child(element)
                 .into_any_element()
         } else {
-            element.into_any_element()
+            element
         }
     }
 
@@ -2533,12 +2601,14 @@ impl Nimbra {
         d.child(
             action_button(t, "done", &t!("reading-done"), !narrow)
                 .id("mark-done")
+                .accessibility_id("reader-mark-done")
                 .press(t)
-                .tooltip(tip(
+                .role(gpui::Role::Button)
+                .labelled_tip(
                     t.dark,
                     t!("reading-mark-done"),
                     crate::shortcuts::label("mark-done"),
-                ))
+                )
                 .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
         )
         .child({
@@ -2550,12 +2620,14 @@ impl Nimbra {
             };
             action_button(t, "trash", &t!("reading-delete"), !narrow)
                 .id("trash")
+                .accessibility_id("reader-trash")
                 .press(t)
-                .tooltip(tip(
+                .role(gpui::Role::Button)
+                .labelled_tip(
                     t.dark,
                     crate::i18n::lookup(trash, None),
                     crate::shortcuts::label("trash"),
-                ))
+                )
                 .on_click(cx.listener(|this, _, _, cx| this.trash(cx)))
         })
         .child({
@@ -2563,13 +2635,15 @@ impl Nimbra {
             let anchor = self.snooze_anchor.clone();
             action_button(t, "clock", &t!("reading-snooze"), !narrow)
                 .id("snooze")
+                .accessibility_id("reader-snooze")
                 .relative()
                 .press(t)
-                .tooltip(tip(
+                .role(gpui::Role::Button)
+                .labelled_tip(
                     t.dark,
                     t!("reading-snooze"),
                     crate::shortcuts::label("snooze"),
-                ))
+                )
                 .child(
                     gpui::canvas(
                         move |bounds, _, _| {
@@ -2620,24 +2694,28 @@ impl Nimbra {
             d.child(
                 icon_button(t, read_icon)
                     .id("toggle-read")
+                    .accessibility_id("reader-toggle-read")
                     .press(t)
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         crate::i18n::lookup(read_key, None),
                         crate::shortcuts::label("mark-unread"),
-                    ))
+                    )
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_unread(cx))),
             )
         })
         .child(
             icon_button(t, if starred { "star-fill" } else { "star" })
                 .id("star")
+                .accessibility_id("reader-star")
                 .press(t)
-                .tooltip(tip(
+                .role(gpui::Role::Button)
+                .labelled_tip(
                     t.dark,
                     crate::i18n::lookup(star, None),
                     crate::shortcuts::label("toggle-star"),
-                ))
+                )
                 .when(starred, |d| d.bg(t.selected))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
         )
@@ -2645,14 +2723,17 @@ impl Nimbra {
             d.child(
                 icon_button(t, "tag")
                     .id("label")
+                    .accessibility_id("reader-label")
+                    .aria_expanded(self.menu == Some(Menu::Labels))
                     .relative()
                     .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
                     .press(t)
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         t!("reading-add-label"),
                         crate::shortcuts::label("label"),
-                    ))
+                    )
                     .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_menu(Menu::Labels, window, cx)
@@ -2662,10 +2743,13 @@ impl Nimbra {
         .child(
             icon_button(t, "folder-input")
                 .id("move-to")
+                .accessibility_id("reader-move-to")
+                .aria_expanded(self.menu == Some(Menu::MoveTo))
                 .relative()
                 .child(menus::anchor_for(&self.menu_anchors, Menu::MoveTo))
                 .press(t)
-                .tooltip(tip(t.dark, t!("reading-move-to"), ""))
+                .role(gpui::Role::Button)
+                .labelled_tip(t.dark, t!("reading-move-to"), "")
                 .on_click(
                     cx.listener(|this, _, window, cx| this.toggle_menu(Menu::MoveTo, window, cx)),
                 ),
@@ -2673,10 +2757,13 @@ impl Nimbra {
         .child(
             icon_button(t, "more")
                 .id("more")
+                .accessibility_id("reader-more")
+                .aria_expanded(self.menu == Some(Menu::More))
                 .relative()
                 .child(menus::anchor_for(&self.menu_anchors, Menu::More))
                 .press(t)
-                .tooltip(tip(t.dark, t!("reading-more-actions"), ""))
+                .role(gpui::Role::Button)
+                .labelled_tip(t.dark, t!("reading-more-actions"), "")
                 .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
                 .on_click(
                     cx.listener(|this, _, window, cx| this.toggle_menu(Menu::More, window, cx)),
@@ -2874,8 +2961,10 @@ impl Nimbra {
                         };
                         icon_button(t, glyph)
                             .id("toggle-list")
+                            .accessibility_id("reader-toggle-list")
                             .press(t)
-                            .tooltip(tip(t.dark, crate::i18n::lookup(what, None), keys))
+                            .role(gpui::Role::Button)
+                            .labelled_tip(t.dark, crate::i18n::lookup(what, None), keys)
                             .when(!self.list_open && !self.no_split(), |d| d.bg(t.selected))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_list(cx)))
                     })
@@ -2887,6 +2976,9 @@ impl Nimbra {
                                 .child(crate::ui::glow(
                                     button(t, ButtonKind::Primary, &t!("reading-edit-draft"), None)
                                         .id("edit-draft")
+                                        .accessibility_id("reader-edit-draft")
+                                        .a11y_button(t!("reading-edit-draft"))
+                                        .aria_description(t!("reading-edit-draft-tip"))
                                         .press_soft()
                                         .tooltip(tip(t.dark, t!("reading-edit-draft-tip"), ""))
                                         .on_hover(|hovered: &bool, window, _| {
@@ -2916,29 +3008,39 @@ impl Nimbra {
                                 .child(
                                     icon_button(t, "up")
                                         .id("prev")
+                                        .accessibility_id("reader-prev")
                                         .press(t)
-                                        .tooltip(tip(
+                                        .role(gpui::Role::Button)
+                                        .labelled_tip(
                                             t.dark,
                                             t!("reading-previous-thread"),
                                             crate::shortcuts::label("prev"),
-                                        ))
+                                        )
                                         .when(pos <= 1, |d| d.opacity(0.4))
+                                        .aria_disabled(pos <= 1)
                                         .on_click(cx.listener(|this, _, _, cx| this.step(-1, cx))),
                                 )
                                 .child(
                                     icon_button(t, "down")
                                         .id("next")
+                                        .accessibility_id("reader-next")
                                         .press(t)
-                                        .tooltip(tip(
+                                        .role(gpui::Role::Button)
+                                        .labelled_tip(
                                             t.dark,
                                             t!("reading-next-thread"),
                                             crate::shortcuts::label("next"),
-                                        ))
+                                        )
                                         .when(pos >= visible.len(), |d| d.opacity(0.4))
+                                        .aria_disabled(pos >= visible.len())
                                         .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
                                 )
                         })
-                    }),
+                    })
+                    // The conversation's actions, for a screen reader.
+                    .id("reader-toolbar")
+                    .role(gpui::Role::Toolbar)
+                    .aria_label(t!("actions-menu-conversation-a11y")),
             )
             // While the message loads, the line the list has while mail is checked.
             .child(self.reader_line.view(t, "reader-loading"))
@@ -3055,8 +3157,12 @@ impl Nimbra {
             self.folded_line(t, column, face, name, snippet, files, when, turn, chip)
         };
 
-        let attachment = |name: &str, info: &str, from: u32, to: u32| {
+        let attachment = |name: &'static str, info: &'static str, from: u32, to: u32| {
             card(t)
+                .id(name)
+                .role(gpui::Role::ListItem)
+                .aria_label(name)
+                .aria_description(info)
                 .flex()
                 .items_center()
                 .gap(dp(10.))
@@ -3086,6 +3192,9 @@ impl Nimbra {
         // The sample's files, under its latest message.
         let sample_files = || {
             div()
+                .id("sample-files")
+                .role(gpui::Role::List)
+                .aria_label(t!("reading-attachments-a11y"))
                 .flex()
                 .gap(dp(10.))
                 .pl(dp(attachments_indent(original && m.html.is_some())))
@@ -3193,10 +3302,24 @@ impl Nimbra {
                                     if !e.expanded {
                                         return Some(
                                             self.folded_message(line, &target, k, cx)
+                                                // A folded message: a button that opens
+                                                // it, saying whose it is and its start.
+                                                .role(gpui::Role::Button)
+                                                .aria_label(self.message_said(m, k + 1))
+                                                .when(listening(), |d| {
+                                                    d.aria_description(e.snippet.clone())
+                                                })
+                                                .aria_expanded(false)
                                                 .into_any_element(),
                                         );
                                     }
                                     let body = div()
+                                        // An open message: an article, folding again from
+                                        // its header (`message_header`).
+                                        .id(("message", k + 1))
+                                        .role(gpui::Role::Article)
+                                        .aria_label(self.message_said(m, k + 1))
+                                        .aria_expanded(true)
                                         .flex()
                                         .flex_col()
                                         .gap(dp(12.))
@@ -3259,6 +3382,9 @@ impl Nimbra {
                                 .collect();
                             // The latest, always open, laid out as the earlier ones are.
                             let latest_entry = div()
+                                .id(("message", 0usize))
+                                .role(gpui::Role::Article)
+                                .aria_label(self.message_said(m, 0))
                                 .flex()
                                 .flex_col()
                                 .gap(dp(12.))
@@ -3336,6 +3462,9 @@ impl Nimbra {
             .when(m.earlier.is_empty() && !original, |d| d.child(divider()))
             .when(m.earlier.is_empty(), |d| {
                 let body = div()
+                    .id(("message", 0usize))
+                    .role(gpui::Role::Article)
+                    .aria_label(self.message_said(m, 0))
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
@@ -3434,6 +3563,8 @@ impl Nimbra {
         line.child(t!("reading-load-failed")).child(
             button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                 .id("message-retry")
+                .a11y_button(t!("reading-try-again"))
+                .aria_description(t!("reading-load-failed"))
                 .press_soft()
                 .on_click(move |_, _, cx| {
                     let (id, account) = key.clone();
@@ -3536,13 +3667,46 @@ impl Nimbra {
                 None => summary.to_string(),
             }
         };
+        // For a screen reader: who sent it, when, and everyone it went to by name and
+        // address (the line under the name is cut short to fit; these are not).
+        let (from_said, date_said, to_said) = if listening() {
+            let whole = |p: &mail::Person| {
+                let name = label(p);
+                match p.address.trim() {
+                    "" => name,
+                    address if name.is_empty() || name == address => address.to_string(),
+                    address => format!("{name} <{address}>"),
+                }
+            };
+            let names =
+                |people: &[mail::Person]| people.iter().map(whole).collect::<Vec<_>>().join(", ");
+            let from = if header.from.address.is_empty() {
+                sender.to_string()
+            } else {
+                format!("{sender} <{}>", header.from.address.trim())
+            };
+            let to = [
+                (!header.to.is_empty())
+                    .then(|| t!("reading-copied-to", value = names(&header.to)).to_string()),
+                (!header.cc.is_empty())
+                    .then(|| t!("reading-copied-cc", value = names(&header.cc)).to_string()),
+            ];
+            (
+                t!("reading-copied-from", value = from),
+                t!("reading-copied-date", value = time.clone()),
+                SharedString::from(to.into_iter().flatten().collect::<Vec<_>>().join("\n")),
+            )
+        } else {
+            Default::default()
+        };
         let source_index = index;
         let reply_button =
             |name: &'static str, tip_text: SharedString, kind: ComposeKind, id: usize| {
                 icon_button(t, name)
                     .id(("message-action", id))
                     .press(t)
-                    .tooltip(tip(t.dark, tip_text, ""))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, tip_text, "")
                     .on_click(cx.listener(move |this, _, window, cx| {
                         // Not a click on the header row (which folds the message).
                         cx.stop_propagation();
@@ -3591,6 +3755,10 @@ impl Nimbra {
             .child(
                 div()
                     .id(("header-row", index))
+                    // From whom and when; an open earlier message folds from here.
+                    .role(gpui::Role::Group)
+                    .aria_label(from_said)
+                    .aria_description(date_said)
                     .flex()
                     // The avatar, the buttons and the time are in line with the name, as in
                     // a folded message's line, so a message opens without them moving.
@@ -3735,6 +3903,21 @@ impl Nimbra {
                             .child(
                                 div()
                                     .id(("recipients", index))
+                                    // Who it went to; with an address, a button that
+                                    // opens the details card.
+                                    .map(|d| {
+                                        let said = d.aria_label(summary.clone());
+                                        let said = if to_said.is_empty() {
+                                            said
+                                        } else {
+                                            said.aria_description(to_said)
+                                        };
+                                        if has_details {
+                                            said.role(gpui::Role::Button).aria_expanded(open)
+                                        } else {
+                                            said.role(gpui::Role::Label)
+                                        }
+                                    })
                                     .relative()
                                     .flex()
                                     .items_center()
@@ -3837,7 +4020,9 @@ impl Nimbra {
                                         ))
                                         .child(text_size::anchor(&self.text_size_anchors, index))
                                         .press(t)
-                                        .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
+                                        .role(gpui::Role::Button)
+                                        .labelled_tip(t.dark, t!("reading-message-actions"), "")
+                                        .aria_expanded(self.menu == Some(Menu::Message(index)))
                                         .when(
                                             self.menu == Some(Menu::Message(index))
                                                 || (self.text_size_window.is_some()
@@ -4169,6 +4354,10 @@ impl Nimbra {
                 });
             let chip = div()
                 .id(("detail-person", serial))
+                // Copies the address: named by whom it is.
+                .role(gpui::Role::Button)
+                .aria_label(person(p))
+                .aria_description(t!("reading-copy-address"))
                 .relative()
                 .flex()
                 .flex_none()
@@ -4345,6 +4534,9 @@ impl Nimbra {
                         .child(
                             div()
                                 .id(("detail-date", index))
+                                .role(gpui::Role::Button)
+                                .aria_label(text.clone())
+                                .aria_description(t!("reading-copy-date"))
                                 .flex()
                                 .items_center()
                                 .whitespace_nowrap()
@@ -4385,6 +4577,7 @@ impl Nimbra {
                         d.child(
                             div()
                                 .id(("detail-view-source", index))
+                                .a11y_button(t!("reading-view-eml"))
                                 .flex()
                                 .items_center()
                                 .gap(dp(6.))
@@ -4418,6 +4611,11 @@ impl Nimbra {
                     .child(
                         div()
                             .id(("detail-copy-all", index))
+                            .a11y_button(if all_done {
+                                t!("reading-copied")
+                            } else {
+                                t!("reading-copy-all")
+                            })
                             .flex()
                             .items_center()
                             .gap(dp(6.))
@@ -4456,11 +4654,16 @@ impl Nimbra {
         width: f32,
         account: Option<&str>,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         // The room for a name: the card's widest, or the row's width when that is less,
         // less the card's fixed parts.
         let name_room = width.min(CARD_MAX) - CARD_FIXED;
+        let count = attachments.len();
         div()
+            // The message's files, each with its name, kind and size, and its buttons.
+            .id(("attachments", base))
+            .role(gpui::Role::List)
+            .aria_label(t!("reading-attachments-a11y"))
             .flex()
             .flex_wrap()
             .gap(dp(10.))
@@ -4488,7 +4691,21 @@ impl Nimbra {
                         || t!("reading-attachment-kind-file").to_string(),
                         |e| e.to_uppercase(),
                     );
+                let size = file_size(att.size);
+                // Its kind and size for a screen reader, in its language's words.
+                let said = listening().then(|| crate::a11y::spoken_join([&kind, &size]));
+                let about = [kind, size]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · ");
                 card(t)
+                    .id(("attachment", base + i))
+                    .role(gpui::Role::ListItem)
+                    .aria_label(att.name.clone())
+                    .when_some(said, |d, said| d.aria_description(said))
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(count)
                     .flex()
                     .items_center()
                     .gap(dp(10.))
@@ -4509,7 +4726,10 @@ impl Nimbra {
                             .gap(dp(10.))
                             .when(opens, |d| {
                                 let accent = t.violet;
-                                d.cursor_pointer()
+                                // Opens the file: named by it.
+                                d.role(gpui::Role::Button)
+                                    .aria_label(att.name.clone())
+                                    .cursor_pointer()
                                     .hover(move |s| s.text_color(accent))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.fetch_attachment(
@@ -4557,14 +4777,7 @@ impl Nimbra {
                                             .overflow_hidden()
                                             .child(fit_name(&att.name, name_room, cx)),
                                     )
-                                    .child(meta(
-                                        [kind, file_size(att.size)]
-                                            .into_iter()
-                                            .filter(|s| !s.is_empty())
-                                            .collect::<Vec<_>>()
-                                            .join(" · "),
-                                        t.text3,
-                                    )),
+                                    .child(meta(about, t.text3)),
                             ),
                     )
                     // Preview (or Show in Folder) and Save side by side, closer to each
@@ -4589,7 +4802,8 @@ impl Nimbra {
                                 attachment_button(t, glyph, busy, false)
                                     .id(("attachment-preview", base + i))
                                     .press(t)
-                                    .tooltip(tip(t.dark, label, ""))
+                                    .role(gpui::Role::Button)
+                                    .labelled_tip(t.dark, label, "")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.fetch_attachment(
                                             preview.clone(),
@@ -4621,7 +4835,8 @@ impl Nimbra {
                                 )
                                 .id(("attachment-save", base + i))
                                 .press(t)
-                                .tooltip(tip(t.dark, label, ""))
+                                .role(gpui::Role::Button)
+                                .labelled_tip(t.dark, label, "")
                                 .on_click(cx.listener(
                                     move |this, _, window, cx| {
                                         this.fetch_attachment(
@@ -4679,53 +4894,67 @@ impl Nimbra {
             .flex_col()
             .gap(dp(10.))
             .when(!labels.is_empty(), |d| {
+                let count = labels.len();
                 d.child(
                     div()
+                        // The conversation's labels, each with its remove button.
+                        .id("thread-labels")
+                        .role(gpui::Role::List)
+                        .aria_label(t!("reading-labels-a11y"))
                         .flex()
                         .flex_wrap()
                         .gap(dp(6.))
-                        .children(labels.into_iter().map(|(index, label, tint)| {
-                            let hover = t.hover;
-                            let id = label.id.clone();
-                            let (key, account) = thread.clone();
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(dp(6.))
-                                .pl(dp(8.))
-                                .pr(dp(3.))
-                                .py(dp(2.))
-                                .rounded_full()
-                                .bg(t.hover)
-                                .border_1()
-                                .border_color(t.border)
-                                .child(div().size(dp(6.)).rounded_full().bg(tint))
-                                .child(meta(
-                                    short(self.label_shown(&account, &label.name), 30),
-                                    t.text2,
-                                ))
-                                .child(
-                                    div()
-                                        .id(("remove-label", index))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(dp(16.))
-                                        .rounded_full()
-                                        .cursor_pointer()
-                                        .text_color(t.text3)
-                                        .hover(move |s| s.bg(hover))
-                                        .tooltip(tip(t.dark, t!("reading-remove-label"), ""))
-                                        .child("×")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if let Some(row) =
-                                                this.row_to_act_on(&key, &account, cx)
-                                            {
-                                                this.remove_label(row, id.clone(), cx)
-                                            }
-                                        })),
-                                )
-                        })),
+                        .children(labels.into_iter().enumerate().map(
+                            |(n, (index, label, tint))| {
+                                let hover = t.hover;
+                                let id = label.id.clone();
+                                let (key, account) = thread.clone();
+                                let name = self.label_shown(&account, &label.name);
+                                div()
+                                    .id(("thread-label", index))
+                                    .role(gpui::Role::ListItem)
+                                    .when(listening(), |d| d.aria_label(name.to_string()))
+                                    .aria_position_in_set(n + 1)
+                                    .aria_size_of_set(count)
+                                    .flex()
+                                    .items_center()
+                                    .gap(dp(6.))
+                                    .pl(dp(8.))
+                                    .pr(dp(3.))
+                                    .py(dp(2.))
+                                    .rounded_full()
+                                    .bg(t.hover)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .child(div().size(dp(6.)).rounded_full().bg(tint))
+                                    .child(meta(short(name, 30), t.text2))
+                                    .child(
+                                        div()
+                                            .id(("remove-label", index))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(dp(16.))
+                                            .rounded_full()
+                                            .cursor_pointer()
+                                            .text_color(t.text3)
+                                            .hover(move |s| s.bg(hover))
+                                            .role(gpui::Role::Button)
+                                            .labelled_tip(t.dark, t!("reading-remove-label"), "")
+                                            .when(listening(), |d| {
+                                                d.aria_description(name.to_string())
+                                            })
+                                            .child("×")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                if let Some(row) =
+                                                    this.row_to_act_on(&key, &account, cx)
+                                                {
+                                                    this.remove_label(row, id.clone(), cx)
+                                                }
+                                            })),
+                                    )
+                            },
+                        )),
                 )
             })
             // What the conversation sets aside here (deleted, in Spam, or elsewhere when it is
@@ -4752,7 +4981,15 @@ impl Nimbra {
                             15.,
                             t.text3,
                         ))
-                        .child(div().flex_1().min_w(dp(0.)).child(line))
+                        .child(
+                            div()
+                                .id("aside-note")
+                                .role(gpui::Role::Label)
+                                .aria_value(line.clone())
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .child(line),
+                        )
                         .child(
                             button(
                                 t,
@@ -4765,6 +5002,12 @@ impl Nimbra {
                                 None,
                             )
                             .id("show-aside")
+                            .a11y_button(if showing {
+                                t!("reading-aside-hide")
+                            } else {
+                                t!("reading-aside-show")
+                            })
+                            .aria_expanded(showing)
                             .flex_none()
                             .press_soft()
                             .on_click(cx.listener(
@@ -4792,14 +5035,24 @@ impl Nimbra {
                         .border_color(t.border)
                         .child(icon("trash", 15., t.text3))
                         // The sentence wraps; the button keeps its size and stays inside.
-                        .child(div().flex_1().min_w(dp(0.)).child(if self.own_servers() {
-                            t!("reading-in-trash-own-server")
-                        } else {
-                            t!("reading-in-trash-gmail")
-                        }))
+                        .child({
+                            let note = if self.own_servers() {
+                                t!("reading-in-trash-own-server")
+                            } else {
+                                t!("reading-in-trash-gmail")
+                            };
+                            div()
+                                .id("in-trash-note")
+                                .role(gpui::Role::Label)
+                                .aria_value(note.clone())
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .child(note)
+                        })
                         .child(
                             button(t, ButtonKind::Secondary, &t!("reading-restore"), None)
                                 .id("restore")
+                                .a11y_button(t!("reading-restore"))
                                 .flex_none()
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -4824,10 +5077,19 @@ impl Nimbra {
                         .border_1()
                         .border_color(t.rose.opacity(0.4))
                         .child(icon("bell", 15., t.rose))
-                        .child(div().flex_1().min_w(dp(0.)).child(t!("reading-in-spam")))
+                        .child(
+                            div()
+                                .id("in-spam-note")
+                                .role(gpui::Role::Label)
+                                .aria_value(t!("reading-in-spam"))
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .child(t!("reading-in-spam")),
+                        )
                         .child(
                             button(t, ButtonKind::Secondary, &t!("reading-not-spam"), None)
                                 .id("not-spam")
+                                .a11y_button(t!("reading-not-spam"))
                                 .flex_none()
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -4917,6 +5179,11 @@ impl Nimbra {
                 .border_color(t.border)
                 .child(
                     div()
+                        // The code itself, named "Verification code".
+                        .id("code-value")
+                        .role(gpui::Role::Label)
+                        .aria_label(t!("reading-code"))
+                        .aria_value(code.clone())
                         .flex()
                         .flex_col()
                         .gap(dp(8.))
@@ -4924,9 +5191,18 @@ impl Nimbra {
                         .child(meta(t!("reading-code"), t.text3))
                         .child(div().flex().gap(dp(5.)).children(code.chars().map(digit))),
                 )
-                .child(copy.id("copy-code").press_soft().on_click(cx.listener(
-                    move |this, _, _, cx| this.copy_text(key.clone(), code.clone(), cx),
-                ))),
+                .child(
+                    copy.id("copy-code")
+                        .a11y_button(if copied {
+                            t!("reading-copied")
+                        } else {
+                            t!("reading-copy-code")
+                        })
+                        .press_soft()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.copy_text(key.clone(), code.clone(), cx)
+                        })),
+                ),
         )
     }
 
@@ -4984,7 +5260,7 @@ impl Nimbra {
         att: &mail::Attachment,
         i: usize,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         use crate::invite::When;
         use crate::when::{self, Pattern};
         use chrono::Datelike as _;
@@ -5036,7 +5312,27 @@ impl Nimbra {
         let invitation = att.clone();
         let phone_key = format!("event-phone-{i}");
         let copied = self.copied.as_ref().is_some_and(|(k, _)| *k == phone_key);
+        // For a screen reader: the event by its title, with when, where, and whether it
+        // was called off.
+        let title = event.title.clone().unwrap_or_else(|| m.subject.to_string());
+        let about = listening().then(|| {
+            crate::a11y::spoken_join(
+                [
+                    event
+                        .cancelled
+                        .then(|| t!("reading-event-cancelled").to_string()),
+                    Some(span.clone()),
+                    event.location.clone(),
+                ]
+                .into_iter()
+                .flatten(),
+            )
+        });
         card(t)
+            .id(("event", i))
+            .role(gpui::Role::Group)
+            .aria_label(title.clone())
+            .when_some(about, |d, about| d.aria_description(about))
             .flex()
             .items_start()
             .gap(dp(14.))
@@ -5093,12 +5389,7 @@ impl Nimbra {
                                     .min_w(dp(0.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .when(event.cancelled, |d| d.line_through().text_color(t.text3))
-                                    .child(
-                                        event
-                                            .title
-                                            .clone()
-                                            .unwrap_or_else(|| m.subject.to_string()),
-                                    ),
+                                    .child(title),
                             )
                             .when(event.cancelled, |d| {
                                 d.child(
@@ -5135,7 +5426,9 @@ impl Nimbra {
                             .cursor_pointer()
                             .rounded(dp(6.))
                             .hover(move |s| s.bg(hover))
-                            .tooltip(tip(t.dark, t!("reading-event-copy-phone"), ""))
+                            .role(gpui::Role::Button)
+                            .labelled_tip(t.dark, t!("reading-event-copy-phone"), "")
+                            .aria_description(number.clone())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.copy_text(key.clone(), number.clone(), cx)
                             }))
@@ -5155,6 +5448,8 @@ impl Nimbra {
                                         None,
                                     )
                                     .id(("event-join", i))
+                                    .a11y_button(t!("reading-event-join"))
+                                    .aria_description(link.clone())
                                     .press_soft()
                                     // Where it goes, before it is followed.
                                     .tooltip(tip(t.dark, link.clone(), ""))
@@ -5168,6 +5463,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id(("event-add", i))
+                                    .a11y_button(t!("reading-add-to-calendar"))
                                     .press_soft()
                                     .on_click(cx.listener(
                                         move |this, _, window, cx| {
@@ -5301,6 +5597,8 @@ impl Nimbra {
             };
             button(t, ButtonKind::Secondary, &fit.label, None)
                 .id("unsubscribe")
+                .a11y_button(t!("reading-unsubscribe"))
+                .aria_description(hint.clone())
                 .justify_center()
                 .w(dp(fit.width))
                 .h(dp(BUTTON_H))
@@ -5323,6 +5621,13 @@ impl Nimbra {
             .gap(dp(GAP))
             .child(
                 self.select_on_press(id, layout, selectable, cx)
+                    // The conversation's title for a screen reader: its one heading at
+                    // level 1, the messages' own headings under it.
+                    .id("subject")
+                    .role(gpui::Role::Heading)
+                    .aria_level(1)
+                    .aria_label(mail.shown_subject())
+                    .accessibility_id("reader-subject")
                     .flex_1()
                     .min_w(dp(0.))
                     .child(subject_title(styled, size, t.text)),
@@ -5345,7 +5650,8 @@ impl Nimbra {
                         .when(beside, |b| b.ml(dp(ICON_GAP - GAP)))
                         // Its icon over the messages' arrows (`fold_arrow`), at the edge.
                         .mr(dp(-OUT))
-                        .tooltip(tip(t.dark, hint, ""))
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, hint, "")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_all(&target, &expanded, open, cx)
                         })),
@@ -5375,7 +5681,7 @@ impl Nimbra {
         index: usize,
         gaps: (f32, f32),
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let m = conv.mail;
         let (blocks, header) = match index {
             0 => (self.latest_blocks(m), &m.header),
@@ -5421,6 +5727,7 @@ impl Nimbra {
             .and_then(|(views, _)| views.first_look_for(&key));
         if let Some((picture, seen, height)) = first {
             return div()
+                .id(("email-picture", index))
                 .ml(dp(-ORIGINAL_SIDE))
                 .mr(dp(-ORIGINAL_SIDE))
                 .mt(dp(FOLD_LINE_PAD - gaps.0))
@@ -5447,6 +5754,27 @@ impl Nimbra {
         let (body, history, indent) = match slot {
             Some(slot) => {
                 let has = slot.has_history();
+                // The email's words for a screen reader, its own and its quoted history's
+                // apart as its views show them: the web view itself is not in the
+                // window's tree on every system (`speak`).
+                let cut = (has && listening())
+                    .then(|| self.text_cuts.history(&key, blocks))
+                    .flatten();
+                let (own_blocks, old_blocks) = match cut {
+                    Some(cut) => (&blocks[..cut], &blocks[cut..]),
+                    None => (blocks, &blocks[..0]),
+                };
+                let email = |frame: Div, id: &'static str, part: &str, words: &[Block]| {
+                    let said =
+                        listening().then(|| self.text_cuts.spoken(&format!("{key}#{part}"), words));
+                    frame
+                        .id((id, index))
+                        .role(gpui::Role::Document)
+                        .aria_label(t!("reading-print-message"))
+                        .when_some(said, |d, said| {
+                            d.a11y_synthetic_children(move |builder| speak(builder, &said))
+                        })
+                };
                 // With history, the gap under the message is under its toggle instead.
                 let found = slot.found();
                 let own = frame(slot, (gaps.0, if has { 0. } else { gaps.1 }), true);
@@ -5454,6 +5782,7 @@ impl Nimbra {
                     Some(y) => own.relative().child(self.found_mark(y)),
                     None => own,
                 };
+                let own = email(own, "email", "own", own_blocks);
                 let old = conv
                     .emails
                     .filter(|_| shown)
@@ -5461,10 +5790,11 @@ impl Nimbra {
                     .map(|slot| {
                         let found = slot.found();
                         let old = frame(slot, (FOLD_LINE_PAD, gaps.1), false);
-                        match found {
+                        let old = match found {
                             Some(y) => old.relative().child(self.found_mark(y)),
                             None => old,
-                        }
+                        };
+                        email(old, "email-history", "history", old_blocks)
                     });
                 (own, has.then_some(old), 0.)
             }
@@ -5533,7 +5863,9 @@ impl Nimbra {
             .bg(t.border)
             .hover(|s| s.bg(t.border_strong))
             .child(icon("more", 16., t.text2))
-            .tooltip(tip(t.dark, hint, ""))
+            .role(gpui::Role::Button)
+            .labelled_tip(t.dark, hint, "")
+            .aria_expanded(shown)
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.history_shown.remove(&key) {
                     this.history_shown.insert(key.clone());
@@ -5541,6 +5873,7 @@ impl Nimbra {
                 cx.notify();
             }));
         div()
+            .id(("message-body", index))
             .flex()
             .flex_col()
             .gap(dp(12.))
@@ -5554,6 +5887,23 @@ impl Nimbra {
     /// the message it quotes (`own_part`); what is kept, edited and sent is unchanged.
     /// A message kept before `own_copy` was (false until read again) counts when it is from
     /// the account's own address.
+    /// What a screen reader calls message `index` of `m` (0 the latest, `k + 1` for
+    /// `earlier[k]`): its sender and when it came. Empty while no screen reader is on.
+    pub(super) fn message_said(&self, m: &Mail, index: usize) -> SharedString {
+        if !listening() {
+            return SharedString::default();
+        }
+        let (sender, when) = match index {
+            0 => (self.latest_from(m), m.latest_time()),
+            k => {
+                let (_, _, when) = m.earlier_look(k - 1);
+                let sender = m.earlier.get(k - 1).map(|e| e.sender.clone());
+                (sender.unwrap_or_default().into(), when)
+            }
+        };
+        t!("reading-message-a11y", sender = sender, when = when)
+    }
+
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
         let account = self.account_of(m);
         let from = m.header.from.address.trim();
@@ -5776,6 +6126,11 @@ impl Nimbra {
         let (count, bright) = (hidden.len(), t.text);
         div()
             .id("hidden-messages")
+            // Opens them: how many, and from whom.
+            .role(gpui::Role::Button)
+            .aria_label(t!("reading-hidden-messages", n = count))
+            .aria_description(t!("reading-hidden-from", names = from.clone()))
+            .aria_expanded(false)
             .group("hidden-messages")
             .flex()
             .items_center()
@@ -5860,7 +6215,7 @@ impl Nimbra {
         target: &ThreadKey,
         k: usize,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> Stateful<Div> {
         let height = self.fold_line.clone();
         let target = target.clone();
         line.relative()
@@ -5887,7 +6242,7 @@ impl Nimbra {
     fn fold_block(
         &self,
         key: (ThreadKey, usize),
-        body: Div,
+        body: impl IntoElement,
         line: Div,
         lead: &FoldLead,
     ) -> AnyElement {
@@ -6005,6 +6360,8 @@ struct TextCut {
     of: TextOf,
     history: Option<Option<usize>>,
     start: Option<Option<std::rc::Rc<[Block]>>>,
+    /// Its text for a screen reader (`spoken`), worked out once a screen reader is on.
+    spoken: Option<std::rc::Rc<[Spoken]>>,
 }
 
 /// Which text a cut was worked out from: a hash of what the cuts read of each block, its
@@ -6048,12 +6405,14 @@ impl TextCuts {
             of,
             history: None,
             start: None,
+            spoken: None,
         });
         if cut.of != of {
             *cut = TextCut {
                 of,
                 history: None,
                 start: None,
+                spoken: None,
             };
         }
         f(cut)
@@ -6064,6 +6423,16 @@ impl TextCuts {
         self.with(key, blocks, |cut| {
             *cut.history
                 .get_or_insert_with(|| crate::quoted::history_block(blocks))
+        })
+    }
+
+    /// `spoken` of a message's blocks, worked out once. `key` names the part (its own
+    /// text, its quoted history) as well as the message.
+    pub(super) fn spoken(&self, key: &str, blocks: &[Block]) -> std::rc::Rc<[Spoken]> {
+        self.with(key, blocks, |cut| {
+            cut.spoken
+                .get_or_insert_with(|| spoken(blocks).into())
+                .clone()
         })
     }
 
@@ -6550,6 +6919,7 @@ pub(super) fn email_frame(
                 .child(
                     button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
                         .id(("email-retry", id))
+                        .a11y_button(t!("reading-try-again"))
                         .press_soft()
                         .on_click(move |_, _, _| slot.retry()),
                 ),
@@ -6969,6 +7339,102 @@ pub(super) fn download_attachment(
     let message_id = att.rfc_message_id.as_deref().unwrap_or_default();
     download_found(client, &att.message_id, message_id, &att.attachment_id)
 }
+
+/// One piece of a message's text as a screen reader is told it: a paragraph (a `Label`
+/// with the text as its value), a heading, a picture's description or a link.
+#[derive(Clone, Debug)]
+pub(super) struct Spoken {
+    role: gpui::Role,
+    text: SharedString,
+    level: Option<usize>,
+    url: Option<SharedString>,
+}
+
+/// A message's text for a screen reader, block by block: the words the reader draws, or,
+/// in the original view, the words of the email its web view shows (a system web view is
+/// not reachable from the window's accessibility tree on every system: `speak`). Each
+/// paragraph's links follow it.
+pub(super) fn spoken(blocks: &[Block]) -> Vec<Spoken> {
+    let mut out = Vec::new();
+    for block in blocks {
+        let words = block.text.trim();
+        match &block.kind {
+            Kind::Rule => {}
+            Kind::Image { alt, .. } => {
+                let alt = alt.trim();
+                if !alt.is_empty() {
+                    out.push(Spoken {
+                        role: gpui::Role::Image,
+                        text: alt.to_string().into(),
+                        level: None,
+                        url: None,
+                    });
+                }
+            }
+            _ if words.is_empty() => {}
+            Kind::Heading(level) => out.push(Spoken {
+                role: gpui::Role::Heading,
+                text: words.to_string().into(),
+                // Under the subject's level 1.
+                level: Some(usize::from(*level).clamp(1, 5) + 1),
+                url: None,
+            }),
+            kind => {
+                let text = match kind {
+                    Kind::Item { marker, .. } => format!("{marker} {words}"),
+                    _ => words.to_string(),
+                };
+                out.push(Spoken {
+                    role: gpui::Role::Label,
+                    text: text.into(),
+                    level: None,
+                    url: None,
+                });
+                for span in &block.spans {
+                    let Some(link) = &span.link else { continue };
+                    let named = block.text.get(span.range.clone()).map(str::trim);
+                    out.push(Spoken {
+                        role: gpui::Role::Link,
+                        text: named
+                            .filter(|n| !n.is_empty())
+                            .unwrap_or(link)
+                            .to_string()
+                            .into(),
+                        level: None,
+                        url: Some(link.clone().into()),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Hands `spoken` to a screen reader as the children of the element building `builder`.
+/// The links say where they go; a screen reader opens them as the pointer would only from
+/// the reader's own text (`InteractiveText`), not from these.
+pub(super) fn speak(builder: &mut gpui::A11ySubtreeBuilder, spoken: &[Spoken]) {
+    for (i, piece) in spoken.iter().enumerate() {
+        let mut node = gpui::accesskit::Node::new(piece.role);
+        if piece.role == gpui::Role::Label {
+            node.set_value(piece.text.to_string());
+        } else {
+            node.set_label(piece.text.to_string());
+        }
+        if let Some(level) = piece.level {
+            node.set_level(level);
+        }
+        if let Some(url) = &piece.url {
+            node.set_url(url.to_string());
+        }
+        let id = builder.synthetic_node_id(i);
+        builder.push_child(id, node);
+    }
+}
+
+#[cfg(test)]
+#[path = "reading_a11y_tests.rs"]
+mod a11y_tests;
 
 #[cfg(test)]
 mod tests {

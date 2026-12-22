@@ -262,3 +262,8 @@ app-cooldown-now = Νέα προσπάθεια…
 # The notification when that starts.
 app-cooldown-title = Ο συγχρονισμός σε παύση
 app-cooldown-body = Ο λογαριασμός { $account } έφτασε το όριο της υπηρεσίας αλληλογραφίας του. Το Nimbra θα ξαναπροσπαθήσει μόνο του σε { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Συζητήσεις

@@ -16,6 +16,7 @@ settings-tab-assistants = Asistentët MCP
 settings-tab-shortcuts = Shkurtoret
 settings-tab-about = Rreth Nimbra-s
 settings-tab-diagnostics = Diagnostikimi
+settings-sections-a11y = Seksionet e preferencave
 
 settings-cancel = Anulo
 
@@ -438,6 +439,7 @@ settings-signature-delete = Fshi nënshkrimin
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Pamje paraprake
+settings-signature-mode-a11y = Formati i nënshkrimit
 settings-signature-text-hint = I formatuar si mesazh: { -mod }B, { -mod }I, { -mod }U dhe { -mod }K për lidhjet.
 settings-signature-html-hint = Skriptet, formularët dhe lidhjet e pasigurta hiqen kur ruhet.
 settings-signature-preview-hint = Imazhet mbahen në këtë { -device }.

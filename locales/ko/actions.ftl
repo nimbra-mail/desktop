@@ -217,3 +217,12 @@ actions-menu-send-now = 지금 보내기
 
 actions-menu-view-source = 원본 보기
 actions-menu-appearance = 화면 모드
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = 대화 동작
+actions-menu-mailbox-a11y = 메일함 동작
+actions-menu-label-a11y = 라벨 동작
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = 이전 달
+actions-snooze-next-month-a11y = 다음 달

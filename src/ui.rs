@@ -96,6 +96,10 @@ pub fn set_zoom_to_fit(wanted: f32, cx: &gpui::App) {
 /// A colour to pick: none first (a dashed ring: the app's own, or a label's automatic
 /// one), then each of `label_colors::PALETTE`, the one `picked` ringed. They wrap onto
 /// another line where the row is too narrow. `on_pick(color)` makes each one's click.
+///
+/// Each is a radio button named by its colour (as the Space sheet names them), the picked
+/// one selected. The caller makes the row their group and names it:
+/// `.id("label-color-swatches").role(Role::RadioGroup).aria_label(..)`.
 pub fn color_swatches(
     t: &crate::theme::Theme,
     id: &'static str,
@@ -105,17 +109,19 @@ pub fn color_swatches(
     )
         -> Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>,
 ) -> Div {
-    let colors = std::iter::once(None).chain(
+    let colors = std::iter::once((None, None)).chain(
         nimbra_core::label_colors::PALETTE
             .iter()
-            .map(|(_, color)| Some(*color)),
+            .map(|(name, color)| (Some(*color), Some(*name))),
     );
+    // Their names are looked up only for a screen reader.
+    let listening = crate::a11y::listening();
     div()
         .flex()
         .flex_wrap()
         .items_center()
         .gap(dp(6.))
-        .children(colors.enumerate().map(|(n, color)| {
+        .children(colors.enumerate().map(move |(n, (color, name))| {
             let selected = picked == color;
             let dot = div().size(dp(20.)).rounded_full();
             let dot = match color {
@@ -126,6 +132,18 @@ pub fn color_swatches(
             let click = on_pick(color);
             div()
                 .id((id, n))
+                .when(listening, |d| {
+                    let name = match name {
+                        Some(name) => {
+                            let key = format!("spaces-color-{}", name.to_lowercase());
+                            crate::i18n::lookup(&key, None)
+                        }
+                        None => t!("color-automatic-a11y"),
+                    };
+                    d.role(gpui::Role::RadioButton)
+                        .aria_label(name)
+                        .aria_selected(selected)
+                })
                 .size(dp(26.))
                 .flex()
                 .items_center()
@@ -608,7 +626,9 @@ pub fn attachment_pill(t: &Theme, what: Attached) -> Div {
 }
 
 /// A square icon button. On hover the background lights up and the icon brightens; give it
-/// an id and `.press(t)` for the pressed state.
+/// an id and `.press(t)` for the pressed state, and a name for screen readers (its glyph
+/// has none): `.id("archive").a11y_button(label)`, or with its tooltip
+/// `.role(Role::Button).labelled_tip(t.dark, label, key)` (`a11y::Accessible`).
 pub fn icon_button(t: &Theme, name: &str) -> Div {
     icon_button_nudged(t, name, 0., 0.)
 }
@@ -736,6 +756,8 @@ pub enum ButtonKind {
     Ghost,
 }
 
+/// A text button. Its words are drawn, not read out: give it an id and the same words for
+/// screen readers, `.id("save").a11y_button(label)` (`a11y::Accessible`).
 pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Div {
     let base = div()
         .flex()
@@ -810,10 +832,16 @@ pub fn bar_fill(t: &Theme) -> gpui::Background {
 }
 
 /// A progress bar `height` tall, its fill moving smoothly from `from` to `to` (each done of
-/// all; `id` names the bar), not jumping.
+/// all; `id` names the bar), not jumping. A screen reader hears it as a progress indicator
+/// at `to`, in percent; the text beside it says what it is.
 pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height: f32) -> Div {
     let (from, to) = (from.clamp(0., 1.), to.clamp(0., 1.));
-    div()
+    let track = div()
+        .id(id)
+        .role(gpui::Role::ProgressIndicator)
+        .aria_numeric_value(f64::from(to * 100.).round())
+        .aria_min_numeric_value(0.)
+        .aria_max_numeric_value(100.)
         .w_full()
         .h(dp(height))
         .rounded_full()
@@ -829,7 +857,9 @@ pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height:
                         .with_easing(gpui::ease_in_out),
                     move |fill, delta| fill.w(gpui::relative(from + (to - from) * delta)),
                 ),
-        )
+        );
+    // A `Div` still, as its callers take it.
+    div().w_full().child(track)
 }
 
 /// Each primary button's glow, by key: whether the pointer is on it, and the fade toward
@@ -915,7 +945,9 @@ pub fn glow(button: Stateful<Div>, key: &'static str, listen: bool) -> Stateful<
     )
 }
 
-/// Builds the tooltip for a button. Pass an empty `key` when there is no shortcut.
+/// Builds the tooltip for a button. Pass an empty `key` when there is no shortcut. A screen
+/// reader never sees a tooltip: `a11y::Accessible::labelled_tip` sets it and names the
+/// element with the same words.
 pub fn tip(
     dark: bool,
     label: impl Into<SharedString>,
@@ -1141,12 +1173,66 @@ impl LoadingLine {
 /// A soft box in `tone` with an alert icon, the message and `after` under it on the right
 /// (a button): the error callout's look, still, for a warning that stays (an alias's mail
 /// that may be treated as spam, in amber).
+///
+/// A screen reader finds it as a note saying the message, with `after` inside it.
+#[track_caller]
 pub fn callout(
     t: &crate::theme::Theme,
     tone: gpui::Hsla,
     message: impl Into<SharedString>,
     after: Option<gpui::AnyElement>,
 ) -> gpui::Div {
+    let at = std::panic::Location::caller();
+    callout_as(t, tone, message.into(), after, gpui::Role::Note, at)
+}
+
+/// `callout`, its message (with `after`) a node of `role` for screen readers, named by the
+/// message: a `Note`, or an `Alert` for an error, which is also announced as it appears
+/// (assertive). Only for a screen reader (`a11y::listening`): then its id is keyed by the
+/// message and where it was asked for (`at`), so two callouts side by side don't share one.
+fn callout_as(
+    t: &crate::theme::Theme,
+    tone: gpui::Hsla,
+    message: SharedString,
+    after: Option<gpui::AnyElement>,
+    role: gpui::Role,
+    at: &'static std::panic::Location<'static>,
+) -> gpui::Div {
+    let message = sentence(message);
+    let column = div()
+        .flex_1()
+        .min_w(dp(0.))
+        .flex()
+        .flex_col()
+        .gap(dp(8.))
+        .child(
+            div()
+                .text_size(dp(12.5))
+                .line_height(dp(18.))
+                // Read from the left, even in a centred place (the welcome screen).
+                .text_left()
+                .text_color(t.text)
+                .child(message.clone()),
+        )
+        .children(after.map(|after| div().flex().justify_end().child(after)));
+    let column = if crate::a11y::listening() {
+        let key = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            (message.as_ref(), at.file(), at.line(), at.column()).hash(&mut hasher);
+            hasher.finish() as usize
+        };
+        column
+            .id(("callout", key))
+            .role(role)
+            .aria_label(message)
+            .when(role == gpui::Role::Alert, |d| {
+                d.aria_live(gpui::Live::Assertive)
+            })
+            .into_any_element()
+    } else {
+        column.into_any_element()
+    };
     div()
         // Read left to right wherever it sits, also in a centered column.
         .text_left()
@@ -1160,24 +1246,7 @@ pub fn callout(
         .border_1()
         .border_color(tone.opacity(0.3))
         .child(div().pt(dp(1.)).child(icon("alert", 15., tone)))
-        .child(
-            div()
-                .flex_1()
-                .min_w(dp(0.))
-                .flex()
-                .flex_col()
-                .gap(dp(8.))
-                .child(
-                    div()
-                        .text_size(dp(12.5))
-                        .line_height(dp(18.))
-                        // Read from the left, even in a centred place (the welcome screen).
-                        .text_left()
-                        .text_color(t.text)
-                        .child(sentence(message.into())),
-                )
-                .children(after.map(|after| div().flex().justify_end().child(after))),
-        )
+        .child(column)
 }
 
 /// `text` starting with a capital, as a sentence does: an error's own words start lowercase
@@ -1196,32 +1265,38 @@ pub fn sentence(text: SharedString) -> SharedString {
 /// What went wrong, in a soft rose box with an alert icon (the Add account sheet, Settings ›
 /// Privacy & Security › Contacts). It opens over a moment (its height and opacity) so what
 /// holds it grows smoothly instead of jumping. `after`, if any, sits under the message on
-/// the right (a button).
+/// the right (a button). A screen reader finds it as an alert saying the message.
+#[track_caller]
 pub fn error_callout(
     t: &crate::theme::Theme,
     error: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    opening_callout(t, t.rose, error, after)
+    opening_callout(t, t.rose, error, after, gpui::Role::Alert)
 }
 
 /// The error callout in amber: nothing failed, there is a choice to make first (a
-/// certificate to use or trust, with its button under the message).
+/// certificate to use or trust, with its button under the message). A note for a screen
+/// reader, as `callout`.
+#[track_caller]
 pub fn warning_callout(
     t: &crate::theme::Theme,
     warning: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    opening_callout(t, t.amber, warning, after)
+    opening_callout(t, t.amber, warning, after, gpui::Role::Note)
 }
 
+#[track_caller]
 fn opening_callout(
     t: &crate::theme::Theme,
     tone: gpui::Hsla,
     error: &SharedString,
     after: Option<gpui::AnyElement>,
+    role: gpui::Role,
 ) -> gpui::AnyElement {
-    let callout = callout(t, tone, error.clone(), after);
+    let at = std::panic::Location::caller();
+    let callout = callout_as(t, tone, error.clone(), after, role, at);
     if crate::system::reduces_motion() {
         return callout.into_any_element();
     }

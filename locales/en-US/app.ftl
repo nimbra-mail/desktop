@@ -272,3 +272,8 @@ app-cooldown-now = Retrying…
 # The notification when that starts.
 app-cooldown-title = Sync paused
 app-cooldown-body = { $account } reached its mail service's limit. Nimbra retries by itself in { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversations

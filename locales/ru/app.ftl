@@ -286,3 +286,8 @@ app-cooldown-now = Повторная попытка…
 # The notification when that starts.
 app-cooldown-title = Синхронизация приостановлена
 app-cooldown-body = { $account } достиг лимита своего почтового сервиса. Nimbra сама повторит попытку через { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Цепочки

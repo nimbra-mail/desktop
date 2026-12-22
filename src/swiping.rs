@@ -1015,11 +1015,13 @@ impl Nimbra {
             })
             .when(clickable, |d| {
                 d.cursor_pointer()
-                    .tooltip(tip(
+                    // Its full name and key for a screen reader too, as its tooltip says.
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         button.name,
                         crate::shortcuts::label(button.shortcut),
-                    ))
+                    )
                     .own_press()
                     .on_click(
                         cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {

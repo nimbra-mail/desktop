@@ -16,6 +16,7 @@ settings-tab-assistants = Asystenci MCP
 settings-tab-shortcuts = Skróty
 settings-tab-about = Informacje
 settings-tab-diagnostics = Diagnostyka
+settings-sections-a11y = Sekcje ustawień
 
 settings-cancel = Anuluj
 
@@ -452,6 +453,7 @@ settings-signature-delete = Usuń podpis
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Podgląd
+settings-signature-mode-a11y = Format podpisu
 settings-signature-text-hint = Formatowany jak wiadomość: { -mod }B, { -mod }I, { -mod }U oraz { -mod }K dla linków.
 settings-signature-html-hint = Skrypty, formularze i niebezpieczne linki są usuwane przy zapisie.
 settings-signature-preview-hint = Obrazy są przechowywane na tym { -device }.

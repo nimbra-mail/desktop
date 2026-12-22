@@ -512,6 +512,9 @@ fn toolbar_width(worded: bool, cx: &App) -> f32 {
 
 impl Render for MessageWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Before anything is built: whether to build what only a screen reader needs (the
+        // conversation's text, `reading::speak`), as the main window does.
+        crate::a11y::note_listening(window);
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         // Messages that have finished folding here are folded, and the last frame's fold
@@ -656,7 +659,8 @@ impl Render for MessageWindow {
             super::reading::action_button(&t, name, &word, worded)
                 .id(("message-window-action", id))
                 .press(&t)
-                .tooltip(tip(
+                .role(gpui::Role::Button)
+                .labelled_tip(
                     t.dark,
                     label,
                     crate::shortcuts::label(match id {
@@ -664,9 +668,12 @@ impl Render for MessageWindow {
                         5 => "snooze",
                         _ => "mark-done",
                     }),
-                ))
+                )
         };
         let toolbar = div()
+            .id("message-window-toolbar")
+            .role(gpui::Role::Toolbar)
+            .aria_label(t!("actions-menu-conversation-a11y"))
             .flex()
             .flex_none()
             .items_center()
@@ -739,12 +746,14 @@ impl Render for MessageWindow {
                 };
                 icon_button(&t, glyph)
                     .id("message-window-read")
+                    .accessibility_id("message-window-read")
                     .press(&t)
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         crate::i18n::lookup(key, None),
                         crate::shortcuts::label("mark-unread"),
-                    ))
+                    )
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, _, cx| n.toggle_unread(cx))
                     }))
@@ -752,12 +761,19 @@ impl Render for MessageWindow {
             .child(
                 icon_button(&t, if m.starred { "star-fill" } else { "star" })
                     .id("message-window-star")
+                    .accessibility_id("message-window-star")
+                    .aria_toggled(if m.starred {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
                     .press(&t)
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         t!("reading-star"),
                         crate::shortcuts::label("toggle-star"),
-                    ))
+                    )
                     .when(m.starred, |d| d.bg(t.selected))
                     .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
             )
@@ -766,14 +782,16 @@ impl Render for MessageWindow {
                 d.child(
                     icon_button(&t, "tag")
                         .id("message-window-label")
+                        .accessibility_id("message-window-label")
                         .relative()
                         .child(menus::anchor_for(&anchors, Menu::Labels))
                         .press(&t)
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             t!("reading-add-label"),
                             crate::shortcuts::label("label"),
-                        ))
+                        )
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.on_thread(window, cx, |n, window, cx| {
                                 n.toggle_menu(Menu::Labels, window, cx)
@@ -784,10 +802,12 @@ impl Render for MessageWindow {
             .child(
                 icon_button(&t, "folder-input")
                     .id("message-window-move")
+                    .accessibility_id("message-window-move")
                     .relative()
                     .child(menus::anchor_for(&anchors, Menu::MoveTo))
                     .press(&t)
-                    .tooltip(tip(t.dark, t!("reading-move-to"), ""))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("reading-move-to"), "")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::MoveTo, window, cx)
@@ -797,10 +817,12 @@ impl Render for MessageWindow {
             .child(
                 icon_button(&t, "more")
                     .id("message-window-more")
+                    .accessibility_id("message-window-more")
                     .relative()
                     .child(menus::anchor_for(&anchors, Menu::More))
                     .press(&t)
-                    .tooltip(tip(t.dark, t!("reading-more-actions"), ""))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("reading-more-actions"), "")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::More, window, cx)
@@ -813,6 +835,9 @@ impl Render for MessageWindow {
         // ever.
         let toolbar = if self.from_file {
             div()
+                .id("message-window-toolbar")
+                .role(gpui::Role::Toolbar)
+                .aria_label(t!("actions-menu-conversation-a11y"))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -833,12 +858,14 @@ impl Render for MessageWindow {
                 .child(
                     icon_button(&t, "printer")
                         .id("message-window-print")
+                        .accessibility_id("message-window-print")
                         .press(&t)
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             t!("actions-menu-print"),
                             crate::shortcuts::label("print"),
-                        ))
+                        )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.print(crate::print::Scope::Message, cx)
                         })),
@@ -846,8 +873,10 @@ impl Render for MessageWindow {
                 .child(
                     icon_button(&t, "file-code")
                         .id("message-window-source")
+                        .accessibility_id("message-window-source")
                         .press(&t)
-                        .tooltip(tip(t.dark, t!("actions-menu-view-source"), ""))
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, t!("actions-menu-view-source"), "")
                         .on_click(cx.listener(|this, _, window, cx| this.view_source(window, cx))),
                 )
         } else {
@@ -931,6 +960,10 @@ impl Render for MessageWindow {
             });
             let scroll = div()
                 .id("message-window-scroll")
+                // The window's content: the conversation, named by its subject.
+                .role(gpui::Role::Main)
+                .aria_label(m.shown_subject())
+                .accessibility_id("message-window-reader")
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
@@ -965,6 +998,10 @@ impl Render for MessageWindow {
                 .into_any_element()
         });
         let root = div()
+            // The node that has the keyboard (`track_focus`), so a screen reader has the
+            // window's focus somewhere; what is in it is named by its own nodes.
+            .id("message-window")
+            .role(gpui::Role::Group)
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
             .relative()

@@ -16,6 +16,7 @@ settings-tab-assistants = Asszisztensek MCP
 settings-tab-shortcuts = Billentyűparancsok
 settings-tab-about = Névjegy
 settings-tab-diagnostics = Diagnosztika
+settings-sections-a11y = Beállítások részei
 
 settings-cancel = Mégsem
 
@@ -435,6 +436,7 @@ settings-signature-delete = Aláírás törlése
 settings-signature-text = Szöveg
 settings-signature-html = HTML
 settings-signature-preview = Előnézet
+settings-signature-mode-a11y = Aláírás formátuma
 settings-signature-text-hint = Úgy formázható, mint egy üzenet: { -mod }B, { -mod }I, { -mod }U, és { -mod }K a hivatkozásokhoz.
 settings-signature-html-hint = A szkriptek, űrlapok és nem biztonságos hivatkozások mentéskor eltávolításra kerülnek.
 settings-signature-preview-hint = A képek ezen a { -device } vannak tárolva.

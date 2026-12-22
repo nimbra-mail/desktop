@@ -262,3 +262,8 @@ app-cooldown-now = Yeniden deneniyor…
 # The notification when that starts.
 app-cooldown-title = Eşitleme duraklatıldı
 app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra { $time } sonra kendiliğinden yeniden dener.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Görüşmeler

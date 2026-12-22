@@ -217,3 +217,12 @@ actions-menu-send-now = 今すぐ送信
 
 actions-menu-view-source = ソースを表示
 actions-menu-appearance = 外観
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = 会話の操作
+actions-menu-mailbox-a11y = メールボックスのアクション
+actions-menu-label-a11y = ラベルのアクション
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = 前の月
+actions-snooze-next-month-a11y = 次の月

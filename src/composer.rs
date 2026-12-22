@@ -87,6 +87,12 @@ pub(super) struct Composer {
     /// The editor's content, as HTML and as plain text.
     pub(super) html: String,
     pub(super) text: String,
+    /// `text` as a screen reader is given it (the body's value): made as it is drawn while
+    /// one listens, then shared until the text changes, so a frame only counts a reference.
+    pub(super) spoken: std::cell::RefCell<Option<SharedString>>,
+    /// A screen reader listens in the window it is drawn in (`sync_editor` notes it before
+    /// each draw): what only one needs is built only then.
+    pub(super) listening: bool,
     /// Inline pasted or reopened draft images keyed by placeholder id (`nimbra-img:<id>`).
     pub(super) inline_images: HashMap<String, crate::paste_media::InlineImage>,
     /// The signature under what is written, kept apart from it: its id (empty for one a
@@ -975,7 +981,19 @@ impl Nimbra {
     ) -> (Entity<TextInput>, gpui::Subscription) {
         let t = self.theme();
         let placeholder = placeholder.to_string();
-        let input = cx.new(|cx| TextInput::new(cx, &placeholder, t.faint, t.violet));
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new(cx, &placeholder, t.faint, t.violet);
+            // Named for a screen reader by its field (its placeholder is an example address,
+            // or nothing): each plain line is the message's.
+            input.set_label(match field {
+                Field::To => t!("compose-to"),
+                Field::Cc => t!("compose-cc"),
+                Field::Bcc => t!("compose-bcc"),
+                Field::Subject => t!("compose-subject"),
+                Field::Line(_) => t!("compose-body-a11y"),
+            });
+            input
+        });
         // Lines move around as the body is edited, so events look their line up by entity.
         let subscription = cx.subscribe(&input, move |this, input, event: &InputEvent, cx| {
             let field = match field {
@@ -1080,6 +1098,8 @@ impl Nimbra {
             rich: !self.editor_failed,
             html: String::new(),
             text: String::new(),
+            spoken: Default::default(),
+            listening: false,
             inline_images: HashMap::new(),
             signature: None,
             show_signature: true,
@@ -1244,6 +1264,24 @@ impl Nimbra {
 
     /// Creates, fills, shows or hides the message editor to match the composer.
     pub(super) fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Called before each draw of the window the composer is in.
+        if let Some(composer) = &mut self.compose {
+            composer.listening = window.is_a11y_active();
+            // While a screen reader listens, the field (To, Cc or Bcc) whose suggestions
+            // show is a combo box, expanded; otherwise a plain text field. (Nobody else
+            // hears it: with none, nothing is done.)
+            if composer.listening {
+                for field in [Field::To, Field::Cc, Field::Bcc] {
+                    let open = composer
+                        .suggest
+                        .as_ref()
+                        .is_some_and(|s| s.field == field && !s.people.is_empty());
+                    if let Some(input) = composer.input(field) {
+                        input.update(cx, |input, cx| input.set_expanded(open.then_some(true), cx));
+                    }
+                }
+            }
+        }
         // The editor is a native view, drawn over everything GPUI draws and taking the
         // keyboard from it: under a question, a sheet or a dialog it steps aside, so that
         // shows whole and nothing typed there reaches the message.
@@ -1527,6 +1565,7 @@ impl Nimbra {
                     crate::paste_media::ingest_data_images(&html, &mut composer.inline_images);
                 let differs = composer.html != html;
                 composer.html = html;
+                composer.spoken.take();
                 composer.text = text;
                 if edited && differs && on_screen {
                     if let Some(composer) = &mut self.compose {
@@ -4541,6 +4580,18 @@ impl Nimbra {
         .detach();
     }
 
+    /// A screen reader's press on the From or the answer pill (they act on mouse down, so
+    /// GPUI offers no Click of its own): its menu opens or closes, under it.
+    fn open_pill_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        if menu == Menu::Answer
+            && let Some(composer) = &self.compose
+        {
+            let (left, bottom) = composer.answer_anchor.get();
+            self.menu_at = (left, bottom + 4.);
+        }
+        self.toggle_menu(menu, window, cx);
+    }
+
     fn focus_field(&mut self, field: Field, cursor: Option<usize>, cx: &mut Context<Self>) {
         let Some(composer) = &self.compose else {
             return;
@@ -5067,6 +5118,8 @@ impl Nimbra {
         };
         let full = composer.full;
         let pointing = composer.pointing;
+        // A screen reader listens: what only it needs is built.
+        let listening = composer.listening;
         let docked = self.compose_docked();
         let (width, height) = composer.size;
         let height = if docked {
@@ -5125,19 +5178,29 @@ impl Nimbra {
             drawn <= 0.
                 || drawn >= foot_needs(switches.len(), later_key.as_deref(), icons, side, cx)
         };
+        // A recipients' row (`group`: its id) is a group named as its field, holding the
+        // recipients' pills and the field, for a screen reader.
         let field = |label: &str,
+                     group: Option<&'static str>,
                      input: &Entity<TextInput>,
                      lead: Vec<AnyElement>,
                      trailing: Option<AnyElement>,
                      below: Option<AnyElement>| {
+            let row = column(div()).id(group.unwrap_or("compose-field"));
+            let row = match group {
+                Some(group) => row
+                    .role(gpui::Role::Group)
+                    .aria_label(SharedString::from(label.to_string()))
+                    .accessibility_id(group),
+                None => row,
+            };
             div()
                 .flex()
                 .justify_center()
                 .border_b_1()
                 .border_color(t.border)
                 .child(
-                    column(div())
-                        .relative()
+                    row.relative()
                         .flex()
                         .items_center()
                         .gap(dp(12.))
@@ -5185,6 +5248,7 @@ impl Nimbra {
             let Some(slot) = Composer::slot(field) else {
                 return Vec::new();
             };
+            let count = composer.chips[slot].len();
             composer.chips[slot]
                 .iter()
                 .enumerate()
@@ -5212,8 +5276,13 @@ impl Nimbra {
                         .recipient_mark
                         .filter(|m| m.0 == slot && m.1 == i && cx.has_active_drag());
                     let accent = t.violet;
+                    let spoken = SharedString::from(address.clone());
                     recipient_pill(t, face(), address)
                         .id(("recipient", slot * 1000 + i))
+                        .role(gpui::Role::ListItem)
+                        .aria_label(spoken.clone())
+                        .aria_position_in_set(i + 1)
+                        .aria_size_of_set(count)
                         .debug_selector(move || format!("recipient-{slot}-{i}"))
                         .relative()
                         .on_drag(dragged, |dragged, grab, window, cx| {
@@ -5271,6 +5340,13 @@ impl Nimbra {
                         .child(
                             div()
                                 .id(("remove-recipient", slot * 1000 + i))
+                                .role(gpui::Role::Button)
+                                .when(listening, |d| {
+                                    d.aria_label(t!(
+                                        "compose-remove-recipient-a11y",
+                                        address = address.as_str()
+                                    ))
+                                })
                                 .flex()
                                 .flex_none()
                                 .items_center()
@@ -5317,7 +5393,9 @@ impl Nimbra {
                 .hover(move |s| s.bg(hover).border_color(ring).text_color(bright))
                 .active(move |s| s.bg(held))
                 .focus(move |s| s.border_color(accent).text_color(bright))
-                .tooltip(tip(t.dark, t!("compose-add-cc-bcc"), ""))
+                .role(gpui::Role::Button)
+                .labelled_tip(t.dark, t!("compose-add-cc-bcc"), "")
+                .aria_expanded(false)
                 .child(t!("compose-cc-bcc"))
                 .on_action(cx.listener(|this, _: &PillOpen, _, cx| this.open_cc(cx)))
                 .on_action(cx.listener(|this, _: &PillNext, _, cx| {
@@ -5344,8 +5422,18 @@ impl Nimbra {
             let accent = t.violet;
             let anchor = composer.answer_anchor.clone();
             let (name, label) = answer_label(kind);
+            let this = cx.weak_entity();
             div()
                 .id("reply-kind")
+                // A pop-up button: what it is now, and its menu.
+                .role(gpui::Role::ComboBox)
+                .aria_label(t!("compose-answer-tip"))
+                .aria_value(label.clone())
+                .aria_expanded(self.menu == Some(Menu::Answer))
+                .on_a11y_action(gpui::AccessibleAction::Click, move |_, window, cx| {
+                    this.update(cx, |this, cx| this.open_pill_menu(Menu::Answer, window, cx))
+                        .ok();
+                })
                 .debug_selector(|| "reply-kind".into())
                 // A Tab stop, as "Cc Bcc" is: Space or Return opens its menu.
                 .key_context("ComposePill")
@@ -5458,7 +5546,8 @@ impl Nimbra {
                 .border_color(t.border)
                 .cursor_pointer()
                 .hover(move |s| s.border_color(ring))
-                .tooltip(tip(t.dark, t!("compose-hide-cc-bcc"), ""))
+                .role(gpui::Role::Button)
+                .labelled_tip(t.dark, t!("compose-hide-cc-bcc"), "")
                 .child(
                     div()
                         .size_full()
@@ -5504,12 +5593,45 @@ impl Nimbra {
             )
             .w(dp(suggest_popup::SUGGEST_WIDTH))
             .h(dp(1.));
+            // The list is a window of its own that never has the keyboard, so a screen
+            // reader would not hear it: the suggestion Return takes is said from here, as
+            // it changes. Nothing drawn, and only while one listens.
+            let heard = s.people.get(s.selected).filter(|_| listening).map(|p| {
+                let (position, count) = (s.selected + 1, s.people.len());
+                let said = if p.name.is_empty() {
+                    t!(
+                        "compose-suggestion-address-a11y",
+                        address = p.address.as_str(),
+                        position = position,
+                        count = count
+                    )
+                } else {
+                    t!(
+                        "compose-suggestion-a11y",
+                        name = p.name.as_str(),
+                        address = p.address.as_str(),
+                        position = position,
+                        count = count
+                    )
+                };
+                div()
+                    .id("compose-suggestion")
+                    .role(gpui::Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(said)
+                    .absolute()
+                    .size(dp(0.))
+                    .overflow_hidden()
+            });
             // Takes no room: the fields below stay where they are.
-            let strip = div()
-                .h(dp(0.))
-                .flex()
-                .justify_center()
-                .child(column(div()).pl(dp(side + 64.)).pr(dp(side)).child(anchor));
+            let strip = div().h(dp(0.)).flex().justify_center().child(
+                column(div())
+                    .relative()
+                    .pl(dp(side + 64.))
+                    .pr(dp(side))
+                    .child(anchor)
+                    .children(heard),
+            );
             (s.field, strip.into_any_element())
         });
         let mut drop_for = |f: Field| -> Option<AnyElement> {
@@ -5537,9 +5659,16 @@ impl Nimbra {
                     .cursor_pointer()
                     .text_color(t.text3)
                     .hover(move |s| s.bg(hover))
-                    .tooltip(tip(t.dark, label, ""))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, label, "")
             };
+            // For a screen reader, an item of the attachments' list named by the file, its
+            // size said after.
             div()
+                .id(("attachment", id))
+                .role(gpui::Role::ListItem)
+                .aria_label(SharedString::from(name.to_string()))
+                .when(size > 0, |d| d.aria_description(file_size(size)))
                 .flex()
                 .items_center()
                 .gap(dp(6.))
@@ -5646,6 +5775,22 @@ impl Nimbra {
         } else {
             None
         };
+        let kind = title.clone().unwrap_or_else(|| t!("compose-new-message"));
+        // What is happening, in the footer. What went wrong is in the callout above it.
+        let status = if composer.sending {
+            t!("compose-status-sending")
+        } else if composer.saving {
+            t!("compose-status-saving")
+        } else if composer.saved {
+            t!("compose-status-saved")
+        } else if self.connection.is_none() {
+            t!("compose-status-sample")
+        } else if attached {
+            // The row above says what is attached.
+            SharedString::default()
+        } else {
+            t!("compose-status-drop")
+        };
         // What it is, and the buttons for the card. Floating, they end its header row; in
         // its own window they sit in the top right corner, level with the traffic lights.
         let controls = div()
@@ -5661,7 +5806,8 @@ impl Nimbra {
                     icon_button(t, if docked { "pop-out" } else { "dock" })
                         .id("compose-dock")
                         .press(t)
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             if docked {
                                 t!("compose-pop-out")
@@ -5669,7 +5815,13 @@ impl Nimbra {
                                 t!("compose-dock")
                             },
                             "",
-                        ))
+                        )
+                        .on_a11y_action(gpui::AccessibleAction::Click, {
+                            let this = cx.weak_entity();
+                            move |_, _, cx| {
+                                this.update(cx, |this, cx| this.toggle_dock(cx)).ok();
+                            }
+                        })
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -5684,11 +5836,18 @@ impl Nimbra {
                     icon_button(t, "detach")
                         .id("compose-detach")
                         .press(t)
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             t!("compose-open-window"),
                             crate::shortcuts::label("full-compose"),
-                        ))
+                        )
+                        .on_a11y_action(gpui::AccessibleAction::Click, {
+                            let this = cx.weak_entity();
+                            move |_, _, cx| {
+                                this.update(cx, |this, cx| this.detach_compose(cx)).ok();
+                            }
+                        })
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -5705,7 +5864,15 @@ impl Nimbra {
                     icon_button(t, "x")
                         .id("compose-close")
                         .press(t)
-                        .tooltip(tip(t.dark, t!("compose-close"), "esc"))
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, t!("compose-close"), "esc")
+                        .on_a11y_action(gpui::AccessibleAction::Click, {
+                            let this = cx.weak_entity();
+                            move |_, _, cx| {
+                                this.update(cx, |this, cx| this.request_close_compose(cx))
+                                    .ok();
+                            }
+                        })
                         // On press, not release: a press that takes the
                         // keyboard from the editor (a native view) can lose
                         // its release, which made a click need doing twice.
@@ -5723,11 +5890,18 @@ impl Nimbra {
                     icon_button(t, "attach")
                         .id("compose-attach")
                         .press(t)
-                        .tooltip(tip(
+                        .role(gpui::Role::Button)
+                        .labelled_tip(
                             t.dark,
                             t!("compose-back-into-window"),
                             crate::shortcuts::label("full-compose"),
-                        ))
+                        )
+                        .on_a11y_action(gpui::AccessibleAction::Click, {
+                            let this = cx.weak_entity();
+                            move |_, _, cx| {
+                                this.update(cx, |this, cx| this.attach_compose(cx)).ok();
+                            }
+                        })
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -5747,8 +5921,25 @@ impl Nimbra {
         } else {
             (Some(controls), None)
         };
+        // For a screen reader: named by its subject, or by what it is while it has none.
+        // The subject is read only while one listens.
+        let subject = listening
+            .then(|| composer.subject.read(cx).text())
+            .filter(|subject| !subject.trim().is_empty());
+        let (name, about) = match subject {
+            Some(subject) => (SharedString::from(subject), Some(kind)),
+            None => (kind, None),
+        };
         let card = div()
             .id("compose-card")
+            .role(if full || docked {
+                gpui::Role::Region
+            } else {
+                gpui::Role::Dialog
+            })
+            .aria_label(name)
+            .when_some(about, |d, about| d.aria_description(about))
+            .accessibility_id("compose")
             .flex()
             .flex_col()
             .bg(t.raised)
@@ -5864,6 +6055,19 @@ impl Nimbra {
                                             return d.child(label).child(
                                                 div()
                                                     .id("compose-add-account")
+                                                    .a11y_button(t!("compose-add-account"))
+                                                    .on_a11y_action(
+                                                        gpui::AccessibleAction::Click,
+                                                        {
+                                                            let this = cx.weak_entity();
+                                                            move |_, _, cx| {
+                                                                this.update(cx, |this, cx| {
+                                                                    this.open_shown_account_settings(cx)
+                                                                })
+                                                                .ok();
+                                                            }
+                                                        },
+                                                    )
                                                     .flex()
                                                     .items_center()
                                                     .px(dp(7.))
@@ -5939,6 +6143,37 @@ impl Nimbra {
                                             .child(
                                                 div()
                                                     .id("compose-from")
+                                                    .accessibility_id("compose-from")
+                                                    // A pop-up button with the address it is
+                                                    // from; with one address, just that.
+                                                    .map(|d| {
+                                                        let shown = SharedString::from(email.clone());
+                                                        if !changes {
+                                                            return d
+                                                                .role(gpui::Role::Label)
+                                                                .aria_label(shown)
+                                                                .aria_description(t!("compose-from"));
+                                                        }
+                                                        let this = cx.weak_entity();
+                                                        d.role(gpui::Role::ComboBox)
+                                                            .aria_label(t!("compose-from"))
+                                                            .aria_value(shown)
+                                                            .aria_description(t!("compose-from-tip"))
+                                                            .aria_expanded(self.menu == Some(Menu::From))
+                                                            .on_a11y_action(
+                                                                gpui::AccessibleAction::Click,
+                                                                move |_, window, cx| {
+                                                                    this.update(cx, |this, cx| {
+                                                                        this.open_pill_menu(
+                                                                            Menu::From,
+                                                                            window,
+                                                                            cx,
+                                                                        )
+                                                                    })
+                                                                    .ok();
+                                                                },
+                                                            )
+                                                    })
                                                     .flex()
                                                     .items_center()
                                                     .relative()
@@ -6073,6 +6308,7 @@ impl Nimbra {
                     .child(takes(
                         field(
                             &t!("compose-to"),
+                            Some("compose-to"),
                             &composer.to,
                             pills(Field::To, cx),
                             to_trailing,
@@ -6086,6 +6322,7 @@ impl Nimbra {
                         d.child(takes(
                             field(
                                 &t!("compose-cc"),
+                                Some("compose-cc"),
                                 &composer.cc,
                                 pills(Field::Cc, cx),
                                 None,
@@ -6100,6 +6337,7 @@ impl Nimbra {
                         .child(takes(
                             field(
                                 &t!("compose-bcc"),
+                                Some("compose-bcc"),
                                 &composer.bcc,
                                 pills(Field::Bcc, cx),
                                 cc_fold,
@@ -6113,6 +6351,7 @@ impl Nimbra {
                     .child(
                         field(
                             &t!("compose-subject"),
+                            None,
                             &composer.subject,
                             Vec::new(),
                             None,
@@ -6143,8 +6382,19 @@ impl Nimbra {
                             command: &'static str,
                             active: bool| {
                     let hover = t.hover;
+                    // Those that stay on at the cursor (bold, a list) say whether they are.
+                    let toggles = matches!(
+                        command,
+                        "bold"
+                            | "italic"
+                            | "underline"
+                            | "strikeThrough"
+                            | "insertUnorderedList"
+                            | "insertOrderedList"
+                    );
                     div()
                         .id(("format", id))
+                        .when(listening, |d| d.accessibility_id(format!("format-{command}")))
                         .press(t)
                         .flex()
                         .flex_none()
@@ -6156,7 +6406,15 @@ impl Nimbra {
                         .hover(move |s| s.bg(hover))
                         .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
                         .child(icon(name, 15., if active { t.text } else { t.text2 }))
-                        .tooltip(tip(t.dark, crate::i18n::lookup(label, None), key))
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, crate::i18n::lookup(label, None), key)
+                        .when(toggles, |d| {
+                            d.aria_toggled(if active {
+                                gpui::Toggled::True
+                            } else {
+                                gpui::Toggled::False
+                            })
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(editor) = &this.editor {
                                 editor.exec(command);
@@ -6174,6 +6432,7 @@ impl Nimbra {
                         let hover = t.hover;
                         div()
                             .id(("format", id))
+                            .when(listening, |d| d.accessibility_id(format!("format-{menu}")))
                             .press(t)
                             .flex()
                             .flex_none()
@@ -6187,7 +6446,9 @@ impl Nimbra {
                             .hover(move |s| s.bg(hover))
                             .child(icon(name, 15., t.text2))
                             .child(icon("down", 10., t.text3))
-                            .tooltip(tip(t.dark, crate::i18n::lookup(label, None), ""))
+                            // Its menu is the page's, under it.
+                            .role(gpui::Role::Button)
+                            .labelled_tip(t.dark, crate::i18n::lookup(label, None), "")
                             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                                 // Window points, as the page's are; a little left of the
                                 // pointer, about where the button starts.
@@ -6211,6 +6472,10 @@ impl Nimbra {
                         .border_color(t.border)
                         .child(
                             column(div())
+                                .id("compose-toolbar")
+                                .role(gpui::Role::Toolbar)
+                                .aria_label(t!("compose-toolbar-a11y"))
+                                .accessibility_id("compose-toolbar")
                                 .flex()
                                 // A narrow composer takes them on two lines.
                                 .flex_wrap()
@@ -6324,6 +6589,7 @@ impl Nimbra {
                                         "undo",
                                         false,
                                     )
+                                    .aria_disabled(!f[6])
                                     .when(!f[6], dim),
                                 )
                                 .child(
@@ -6335,6 +6601,7 @@ impl Nimbra {
                                         "redo",
                                         false,
                                     )
+                                    .aria_disabled(!f[7])
                                     .when(!f[7], dim),
                                 )
                                 // Writing help's menu, when it's on (⌘J either way).
@@ -6353,11 +6620,12 @@ impl Nimbra {
                                             .cursor_pointer()
                                             .hover(move |s| s.bg(hover))
                                             .child(icon("sparkles", 15., t.mint))
-                                            .tooltip(tip(
+                                            .role(gpui::Role::Button)
+                                            .labelled_tip(
                                                 t.dark,
                                                 t!("ai-compose-tip"),
                                                 crate::shortcuts::label("ai-compose"),
-                                            ))
+                                            )
                                             .on_click(cx.listener(
                                                 |this, event: &gpui::ClickEvent, window, cx| {
                                                     let at = event.position();
@@ -6380,6 +6648,29 @@ impl Nimbra {
                 .child(
                     div()
                         .id("compose-body")
+                        // For a screen reader, the message's text field, with its text (the
+                        // editor's own page may not reach it: on Linux it is drawn by the
+                        // app). Focused from there, the editor takes the keyboard.
+                        .role(gpui::Role::MultilineTextInput)
+                        .aria_label(t!("compose-body-a11y"))
+                        .when(listening, |d| {
+                            let text = composer
+                                .spoken
+                                .borrow_mut()
+                                .get_or_insert_with(|| SharedString::from(composer.text.clone()))
+                                .clone();
+                            d.aria_value(text)
+                        })
+                        .accessibility_id("compose-body")
+                        .on_a11y_action(gpui::AccessibleAction::Focus, {
+                            let this = cx.weak_entity();
+                            move |_, _, cx| {
+                                this.update(cx, |this, cx| {
+                                    this.focus_field(Field::Line(0), None, cx)
+                                })
+                                .ok();
+                            }
+                        })
                         .relative()
                         .flex_1()
                         .min_h(dp(BODY_MIN))
@@ -6461,6 +6752,10 @@ impl Nimbra {
                 d.children(card_plain).child(
                     div()
                         .id("compose-body")
+                        // One field per line, together the message.
+                        .role(gpui::Role::Group)
+                        .aria_label(t!("compose-body-a11y"))
+                        .accessibility_id("compose-body")
                         .flex()
                         .justify_center()
                         .flex_1()
@@ -6480,6 +6775,8 @@ impl Nimbra {
                                         div().flex().pt(dp(10.)).child(
                                             div()
                                                 .id("toggle-quoted")
+                                                .a11y_button(t!("compose-editor-quote-tip"))
+                                                .aria_expanded(composer.show_quoted)
                                                 .px(dp(8.))
                                                 .rounded(dp(6.))
                                                 .bg(t.hover)
@@ -6505,8 +6802,14 @@ impl Nimbra {
                                     .when(
                                         composer.show_quoted,
                                         |d| {
+                                            let quoted = short(&quoted, 6000);
                                             d.child(
                                                 div()
+                                                    .id("compose-quoted")
+                                                    .when(listening, |d| {
+                                                        d.role(gpui::Role::Label)
+                                                            .aria_label(quoted.clone())
+                                                    })
                                                     .mt(dp(10.))
                                                     .pl(dp(14.))
                                                     .border_l_2()
@@ -6514,7 +6817,7 @@ impl Nimbra {
                                                     .text_size(dp(14.))
                                                     .line_height(dp(22.))
                                                     .text_color(t.text3)
-                                                    .child(short(&quoted, 6000)),
+                                                    .child(quoted),
                                             )
                                         },
                                     )
@@ -6568,6 +6871,10 @@ impl Nimbra {
                 let noted = fold.clone();
                 let hover = t.hover;
                 let lines = div()
+                    .id("compose-files")
+                    .role(gpui::Role::List)
+                    .aria_label(t!("compose-attachments-a11y"))
+                    .accessibility_id("compose-files")
                     .relative()
                     .flex_none()
                     .flex()
@@ -6684,7 +6991,8 @@ impl Nimbra {
                     .rounded(dp(8.))
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover))
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
                         t.dark,
                         if open {
                             t!("compose-files-fold")
@@ -6692,7 +7000,8 @@ impl Nimbra {
                             t!("compose-files-unfold")
                         },
                         "",
-                    ))
+                    )
+                    .aria_expanded(open)
                     .child(fold_arrow(turn, t.text3))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(c) = &mut this.compose {
@@ -6755,6 +7064,7 @@ impl Nimbra {
                     .clone()
                     .filter(|_| composer.files.is_empty() && composer.kept.is_empty()),
                 |d, (word, at)| {
+                    let said = t!("compose-forgot-attachment", word = word.as_str());
                     let buttons = div()
                         .flex()
                         .gap(dp(8.))
@@ -6762,6 +7072,7 @@ impl Nimbra {
                         .child(
                             button(t, ButtonKind::Secondary, &t!("compose-attach-files"), None)
                                 .id("forgot-attach")
+                                .a11y_button(t!("compose-attach-files"))
                                 .press_soft()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if let Some(composer) = &mut this.compose {
@@ -6773,6 +7084,7 @@ impl Nimbra {
                         .child(
                             button(t, ButtonKind::Primary, &t!("compose-send-anyway"), None)
                                 .id("forgot-send")
+                                .a11y_button(t!("compose-send-anyway"))
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(composer) = &mut this.compose {
@@ -6791,13 +7103,20 @@ impl Nimbra {
                             .justify_center()
                             .border_t_1()
                             .border_color(t.border)
-                            .child(column(div()).px(dp(icons)).pt(dp(12.)).child(
-                                crate::ui::warning_callout(
-                                    t,
-                                    &t!("compose-forgot-attachment", word = word),
-                                    Some(buttons.into_any_element()),
-                                ),
-                            )),
+                            .child(
+                                column(div())
+                                    .id("compose-forgot")
+                                    .role(gpui::Role::Alert)
+                                    .aria_live(gpui::Live::Assertive)
+                                    .aria_label(said.clone())
+                                    .px(dp(icons))
+                                    .pt(dp(12.))
+                                    .child(crate::ui::warning_callout(
+                                        t,
+                                        &said,
+                                        Some(buttons.into_any_element()),
+                                    )),
+                            ),
                     )
                 },
             )
@@ -6811,6 +7130,10 @@ impl Nimbra {
                         .border_color(t.border)
                         .child(
                             column(div())
+                                .id("compose-error")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(error.clone())
                                 .px(dp(icons))
                                 .pt(dp(12.))
                                 .child(crate::ui::error_callout(t, &error, None)),
@@ -6859,17 +7182,20 @@ impl Nimbra {
                             .child(
                                 icon_button(t, "clip")
                                     .id("attach")
+                                    .accessibility_id("compose-attach-files")
                                     .press(t)
-                                    .tooltip(tip(
+                                    .role(gpui::Role::Button)
+                                    .labelled_tip(
                                         t.dark,
                                         t!("compose-attach-files"),
                                         crate::shortcuts::label("attach-files"),
-                                    ))
+                                    )
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
                             .children(switches)
                             .child(
                                 div()
+                                    .id("compose-status")
                                     .flex_1()
                                     .min_w(dp(0.))
                                     .pl(dp(4.))
@@ -6879,27 +7205,26 @@ impl Nimbra {
                                     .overflow_hidden()
                                     .whitespace_nowrap()
                                     .text_ellipsis()
-                                    // What went wrong is in the callout above.
-                                    .child(if composer.sending {
-                                        t!("compose-status-sending")
-                                    } else if composer.saving {
-                                        t!("compose-status-saving")
-                                    } else if composer.saved {
-                                        t!("compose-status-saved")
-                                    } else if self.connection.is_none() {
-                                        t!("compose-status-sample")
-                                    } else if attached {
-                                        // The row above says what is attached.
-                                        SharedString::default()
-                                    } else {
-                                        t!("compose-status-drop")
-                                    }),
+                                    // Said in full to a screen reader, as a status.
+                                    .map(|d| {
+                                        let status = status.clone();
+                                        if status.is_empty() {
+                                            d
+                                        } else {
+                                            d.role(gpui::Role::Status)
+                                                .aria_live(gpui::Live::Polite)
+                                                .aria_label(status)
+                                        }
+                                    })
+                                    .child(status),
                             )
                             .child(
                                 icon_button(t, "trash")
                                     .id("discard")
+                                    .accessibility_id("compose-discard")
                                     .press(t)
-                                    .tooltip(tip(t.dark, t!("compose-discard-draft"), ""))
+                                    .role(gpui::Role::Button)
+                                    .labelled_tip(t.dark, t!("compose-discard-draft"), "")
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.discard_compose(cx)),
                                     ),
@@ -6912,6 +7237,12 @@ impl Nimbra {
                                     later_key.as_deref().filter(|_| foot_keys),
                                 )
                                 .id("send-later")
+                                .accessibility_id("compose-send-later")
+                                .a11y_button(t!("compose-send-later"))
+                                .aria_description(t!("compose-send-later-tip"))
+                                .when_some(later_key.clone(), |d, key| {
+                                    d.aria_keyshortcuts(crate::shortcuts::shown(&key))
+                                })
                                 .press_soft()
                                 .tooltip(tip(t.dark, t!("compose-send-later-tip"), ""))
                                 .on_click(cx.listener(
@@ -6926,7 +7257,12 @@ impl Nimbra {
                                     foot_keys.then_some("⌘↵"),
                                 )
                                 .id("send")
+                                .accessibility_id("compose-send")
+                                .a11y_button(t!("compose-send"))
+                                .aria_keyshortcuts(crate::shortcuts::shown("⌘↵"))
                                 .press_soft()
+                                // Greyed while it is sending.
+                                .aria_disabled(composer.sending)
                                 .when(composer.sending, |d| d.opacity(0.5))
                                 .on_click(cx.listener(|this, _, _, cx| this.send_mail(cx))),
                                 "send",
@@ -7014,6 +7350,9 @@ impl Nimbra {
                 d.child(
                     div()
                         .id("compose-ask")
+                        .role(gpui::Role::AlertDialog)
+                        .aria_label(t!("compose-save-title"))
+                        .aria_description(t!("compose-save-detail"))
                         // The keyboard is here while the question shows: Esc cancels (back
                         // to writing), Return saves the draft and ⌘⌫ discards it, as the
                         // buttons say.
@@ -7092,6 +7431,8 @@ impl Nimbra {
                                                 Some("⌘⌫"),
                                             )
                                             .id("ask-discard")
+                                            .a11y_button(t!("compose-discard"))
+                                            .aria_keyshortcuts(crate::shortcuts::shown("⌘⌫"))
                                             .press_soft()
                                             .text_color(t.rose)
                                             .on_click(cx.listener(|this, _, _, cx| {
@@ -7107,6 +7448,8 @@ impl Nimbra {
                                                 Some("esc"),
                                             )
                                             .id("ask-cancel")
+                                            .a11y_button(t!("compose-cancel"))
+                                            .aria_keyshortcuts("Esc")
                                             .press_soft()
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.request_close_compose(cx)
@@ -7120,6 +7463,8 @@ impl Nimbra {
                                                     Some("↵"),
                                                 )
                                                 .id("ask-save")
+                                                .a11y_button(t!("compose-save-draft"))
+                                                .aria_keyshortcuts(crate::shortcuts::shown("↵"))
                                                 .press_soft()
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(true, cx)
@@ -8533,3 +8878,7 @@ mod window_tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "composer_a11y_tests.rs"]
+mod a11y_tests;

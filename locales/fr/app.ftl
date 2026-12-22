@@ -262,3 +262,8 @@ app-cooldown-now = Nouvel essai…
 # The notification when that starts.
 app-cooldown-title = Synchronisation suspendue
 app-cooldown-body = { $account } a atteint la limite de son service de messagerie. Nimbra réessaie de lui-même dans { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversations

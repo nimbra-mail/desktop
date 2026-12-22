@@ -256,3 +256,8 @@ app-cooldown-now = 다시 시도하는 중…
 # The notification when that starts.
 app-cooldown-title = 동기화 일시 중지됨
 app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했습니다. Nimbra가 { $time } 후 자동으로 다시 시도합니다.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 대화

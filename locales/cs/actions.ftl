@@ -229,3 +229,12 @@ actions-menu-send-now = Odeslat hned
 
 actions-menu-view-source = Zobrazit zdroj
 actions-menu-appearance = Vzhled
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Akce konverzace
+actions-menu-mailbox-a11y = Akce schránky
+actions-menu-label-a11y = Akce štítku
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Předchozí měsíc
+actions-snooze-next-month-a11y = Další měsíc

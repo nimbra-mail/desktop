@@ -262,3 +262,8 @@ app-cooldown-now = Prøver igjen…
 # The notification when that starts.
 app-cooldown-title = Synkronisering satt på pause
 app-cooldown-body = { $account } har nådd grensen til e-posttjenesten sin. Nimbra prøver igjen av seg selv om { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Samtaler

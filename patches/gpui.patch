@@ -96,6 +96,36 @@ server draws with (the Wayland dmabuf feedback's main device, or X11's DRI3 one)
 already reads to pick the GPU its windows draw on, so the app can draw its WebKit views on
 the same one (src/webview/wpe/gpu.rs).
 
+gpui (accessibility: view.rs, element.rs, elements/div.rs, window.rs, window/a11y.rs, the test
+platform), for screen readers in Nimbra's windows:
+- A cached view is drawn again, not reused, while assistive technology is connected. The
+  tree is built each frame from the elements prepainted in it, and reusing a view's last
+  prepaint added none of its nodes: its whole subtree (with its nodes' bounds, focus and
+  actions) dropped out of the tree on any frame where only something else changed, so the
+  main window's panes vanished for VoiceOver as soon as one of them scrolled.
+- aria_disabled(bool) (AccessKit's disabled: a greyed-out button announced as dimmed) and
+  aria_live(Live) (a live region, whose changes are announced without focus: saving, search
+  results, errors), with Live re-exported beside Role and Toggled. Both show in
+  debug_a11y_tree_json, as does each node's bounds (so a test can tell a node is out of view).
+- aria_active_descendant_of(&FocusHandle): an active descendant honored while that handle is
+  focused, wherever the claimer sits. aria_active_descendant needs the focused element to be
+  an ancestor, so a combobox (focus in a text field, the selected result in a list beside it:
+  the finder, the command palette, Settings' search) announced nothing as the arrows moved.
+  The same rules hold: one claim a frame, never the focused node itself.
+- VisualTestContext::simulate_a11y_action(node, action) hands an action request to the test
+  window's accessibility callback, as a platform adapter does, so tests press and focus
+  nodes the way a screen reader does (the node's on_a11y_action listener, else GPUI's
+  click at its center). NodeId is re-exported as AccessibleNodeId for it.
+- A screen reader's Click on an element with click listeners runs them directly, as a real
+  click on it would (a left click at its centre, then the clickable elements around it unless
+  one stops propagation), instead of a mouse click at its centre: that hit nothing once the
+  element was scrolled out of view (a switch far down a Settings page). An element with no
+  click listener (mouse-down handlers) still gets the mouse click.
+- ScrollIntoView: a node inside a scrolling div offers it, and it scrolls each scrolling div
+  around the node, innermost first, just enough to show it, as the wheel would. Screen
+  readers ask it to follow their cursor. Virtualized lists (uniform_list, list) draw no nodes
+  for their rows out of view, so there is nothing there to scroll to.
+
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
 
@@ -140,6 +170,657 @@ index f1a55cb5ca1072fa240d45749ed747b538642663..c668e815bfd925d1ac3666dcdf2bf944
          &mut self,
          options: crate::WindowOptions,
          build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+diff --git a/third_party/gpui/gpui/src/app/test_context.rs b/third_party/gpui/gpui/src/app/test_context.rs
+index 2a48c82887d932ea6517152502a32b46ee8f391a..498a157d07f76e24e558f4691ad8025986ba7e16 100644
+--- a/third_party/gpui/gpui/src/app/test_context.rs
++++ b/third_party/gpui/gpui/src/app/test_context.rs
+@@ -1071,6 +1071,22 @@ impl VisualTestContext {
+         self.background_executor.run_until_parked();
+     }
+ 
++    /// Simulates assistive technology performing `action` on the accessibility
++    /// node `node` (its id as [`Window::debug_a11y_tree_json`] gives it), the
++    /// way the platform's adapter does: through the window's action callback,
++    /// so the node's `on_a11y_action` listeners run, or else the built-in
++    /// handling (a click at the node's center for `Click`, focus for `Focus`).
++    pub fn simulate_a11y_action(&mut self, node: accesskit::NodeId, action: accesskit::Action) {
++        self.test_window(self.window)
++            .simulate_a11y_action(accesskit::ActionRequest {
++                action,
++                target_tree: accesskit::TreeId::ROOT,
++                target_node: node,
++                data: None,
++            });
++        self.run_until_parked();
++    }
++
+     /// Draw an element to the window. Useful for simulating events or actions
+     pub fn draw<E>(
+         &mut self,
+diff --git a/third_party/gpui/gpui/src/element.rs b/third_party/gpui/gpui/src/element.rs
+index e81be0c5482a07537ca3d12467581d2f87cc7abe..1173cd74452de3bcec6248b24292c5b3c7863690 100644
+--- a/third_party/gpui/gpui/src/element.rs
++++ b/third_party/gpui/gpui/src/element.rs
+@@ -453,6 +453,13 @@ impl<E: Element> Drawable<E> {
+                                 y1: ((bounds.origin.y.0 + bounds.size.height.0) * scale) as f64,
+                             });
+                             self.element.write_a11y_info(&mut node);
++                            if let Some(container) = window.a11y.scroll_stack.last().copied() {
++                                window
++                                    .a11y
++                                    .node_scroll_containers
++                                    .insert(node_id, container);
++                                node.add_action(accesskit::Action::ScrollIntoView);
++                            }
+                             window.a11y.node_bounds.insert(node_id, bounds);
+                             pushed_a11y_node = window.a11y.nodes.push(node_id, node);
+                             #[cfg(debug_assertions)]
+diff --git a/third_party/gpui/gpui/src/elements/div.rs b/third_party/gpui/gpui/src/elements/div.rs
+index 7d67693d128285165dba673c886d3674cf29dcd1..ad3624d989dbbccb54c6a908a9241cbb6eeb5f22 100644
+--- a/third_party/gpui/gpui/src/elements/div.rs
++++ b/third_party/gpui/gpui/src/elements/div.rs
+@@ -1419,6 +1419,22 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+         self
+     }
+ 
++    /// Like [`aria_active_descendant`][Self::aria_active_descendant], but
++    /// honored while `focus_handle` is focused, wherever this element sits
++    /// relative to the focused element.
++    ///
++    /// This is the combobox pattern: keyboard focus stays in a text input
++    /// while the arrow keys move a selection through a list of results beside
++    /// it, not inside it. Set this on the selected result with the input's
++    /// focus handle so assistive technology announces the result as focused.
++    ///
++    /// The same rules apply: at most one element may claim the active
++    /// descendant in a frame, and never the focused element itself.
++    fn aria_active_descendant_of(mut self, focus_handle: &FocusHandle) -> Self {
++        self.interactivity().active_descendant_of = Some(focus_handle.clone());
++        self
++    }
++
+     /// Contribute synthetic accessibility nodes — nodes that don't correspond
+     /// to any element — as children of this element's a11y node. For example,
+     /// text runs describing an editor's text content.
+@@ -1448,6 +1464,25 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+         self
+     }
+ 
++    /// Set whether this element is disabled: shown but unavailable, as a
++    /// greyed-out button. Assistive technology announces it as dimmed or
++    /// unavailable. This only describes the element; it does not stop it from
++    /// handling input.
++    fn aria_disabled(mut self, disabled: bool) -> Self {
++        self.interactivity().aria.disabled = Some(disabled);
++        self
++    }
++
++    /// Make this element a live region: assistive technology announces changes
++    /// to its label, value or text when they happen, without the element being
++    /// focused. Use [`accesskit::Live::Polite`] for status updates (saving,
++    /// search results) and [`accesskit::Live::Assertive`] for errors that must
++    /// interrupt.
++    fn aria_live(mut self, live: accesskit::Live) -> Self {
++        self.interactivity().aria.live = Some(live);
++        self
++    }
++
+     /// Set the toggled state for this element.
+     fn aria_toggled(mut self, toggled: accesskit::Toggled) -> Self {
+         self.interactivity().aria.toggled = Some(toggled);
+@@ -2200,6 +2235,8 @@ pub(crate) struct AriaProperties {
+     pub(crate) selected: Option<bool>,
+     pub(crate) expanded: Option<bool>,
+     pub(crate) toggled: Option<accesskit::Toggled>,
++    pub(crate) disabled: Option<bool>,
++    pub(crate) live: Option<accesskit::Live>,
+     pub(crate) numeric_value: Option<f64>,
+     pub(crate) min_numeric_value: Option<f64>,
+     pub(crate) max_numeric_value: Option<f64>,
+@@ -2284,6 +2321,7 @@ pub struct Interactivity {
+         Vec<(accesskit::Action, crate::window::a11y::A11yActionListener)>,
+     pub(crate) a11y_synthetic_children: Option<Box<dyn FnOnce(&mut crate::A11ySubtreeBuilder)>>,
+     pub(crate) report_active_descendant_focus: bool,
++    pub(crate) active_descendant_of: Option<FocusHandle>,
+     pub(crate) override_role: Option<accesskit::Role>,
+     pub(crate) aria: AriaProperties,
+ 
+@@ -2441,6 +2479,15 @@ impl Interactivity {
+                     .set_active_descendant(global_id.accesskit_node_id());
+             }
+         }
++        if let Some(focus_handle) = self.active_descendant_of.as_ref()
++            && window.a11y.is_active()
++            && focus_handle.is_focused(window)
++            && let Some(global_id) = global_id
++        {
++            window
++                .a11y
++                .set_active_descendant_of_focused(global_id.accesskit_node_id());
++        }
+         window.with_optional_element_state::<InteractiveElementState, _>(
+             global_id,
+             |element_state, window| {
+@@ -2496,11 +2543,32 @@ impl Interactivity {
+                                     .set(hitbox.bounds.intersect(&hitbox.content_mask.bounds));
+                             }
+ 
+-                            let scroll_offset =
++                            let (scroll_offset, scroll_max) =
+                                 self.clamp_scroll_position(bounds, &style, window, cx);
++                            // Nodes inside can be scrolled into view (ScrollIntoView).
++                            let mut a11y_scroll_container = false;
++                            if window.a11y.is_active()
++                                && let Some(offset) = self.scroll_offset.clone()
++                            {
++                                let container = crate::window::a11y::A11yScrollContainer {
++                                    offset,
++                                    bounds,
++                                    max: scroll_max,
++                                    overflow: style.overflow,
++                                    view: window.current_view(),
++                                    parent: window.a11y.scroll_stack.last().copied(),
++                                };
++                                let a11y = &mut window.a11y;
++                                a11y.scroll_stack.push(a11y.scroll_containers.len());
++                                a11y.scroll_containers.push(container);
++                                a11y_scroll_container = true;
++                            }
+                             let result = window.with_element_opacity(style.opacity, |window| {
+                                 f(&style, scroll_offset, hitbox, window, cx)
+                             });
++                            if a11y_scroll_container {
++                                window.a11y.scroll_stack.pop();
++                            }
+                             (result, element_state)
+                         },
+                     )
+@@ -2543,7 +2611,7 @@ impl Interactivity {
+         style: &Style,
+         window: &mut Window,
+         _cx: &mut App,
+-    ) -> Point<Pixels> {
++    ) -> (Point<Pixels>, Point<Pixels>) {
+         fn round_to_two_decimals(pixels: Pixels) -> Pixels {
+             const ROUNDING_FACTOR: f32 = 100.0;
+             (pixels * ROUNDING_FACTOR).round() / ROUNDING_FACTOR
+@@ -2604,9 +2672,9 @@ impl Interactivity {
+                 scroll_handle_state.bounds = bounds;
+             }
+ 
+-            *scroll_offset
++            (*scroll_offset, scroll_max)
+         } else {
+-            Point::default()
++            Default::default()
+         }
+     }
+ 
+@@ -2673,6 +2741,7 @@ impl Interactivity {
+                                         if let Some(focus_handle) = &self.tracked_focus_handle {
+                                             window.next_frame.tab_stops.insert(focus_handle);
+                                         }
++                                        let mut a11y_click_node = None;
+                                         if let Some(hitbox) = hitbox {
+                                             #[cfg(debug_assertions)]
+                                             self.paint_debug_info(
+@@ -2700,6 +2769,27 @@ impl Interactivity {
+                                                 );
+                                             }
+ 
++                                            // A screen reader's Click runs these listeners
++                                            // directly (Window::handle_a11y_action).
++                                            if window.a11y.is_active()
++                                                && element_state.is_some()
++                                                && !self.click_listeners.is_empty()
++                                                && let Some(global_id) = global_id
++                                            {
++                                                let node_id = global_id.accesskit_node_id();
++                                                let parent =
++                                                    window.a11y.click_stack.last().copied();
++                                                window.a11y.click_targets.insert(
++                                                    node_id,
++                                                    crate::window::a11y::A11yClickTarget {
++                                                        listeners: self.click_listeners.clone(),
++                                                        bounds: hitbox.bounds,
++                                                        parent,
++                                                    },
++                                                );
++                                                a11y_click_node = Some(node_id);
++                                            }
++
+                                             self.paint_mouse_listeners(
+                                                 hitbox,
+                                                 element_state.as_mut(),
+@@ -2726,7 +2816,13 @@ impl Interactivity {
+                                             }
+                                         }
+ 
++                                        if let Some(node_id) = a11y_click_node {
++                                            window.a11y.click_stack.push(node_id);
++                                        }
+                                         f(&style, window, cx);
++                                        if a11y_click_node.is_some() {
++                                            window.a11y.click_stack.pop();
++                                        }
+ 
+                                         if let Some(_hitbox) = hitbox {
+                                             #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -3673,6 +3769,12 @@ impl Interactivity {
+         if let Some(toggled) = self.aria.toggled {
+             node.set_toggled(toggled);
+         }
++        if self.aria.disabled == Some(true) {
++            node.set_disabled();
++        }
++        if let Some(live) = self.aria.live {
++            node.set_live(live);
++        }
+         if let Some(value) = self.aria.numeric_value {
+             node.set_numeric_value(value);
+         }
+@@ -4569,6 +4671,7 @@ impl ScrollHandle {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    use crate::VisualTestContext;
+     use crate::{
+         AnyWindowHandle, AppContext as _, Context, GestureTuning, InputEvent, IntoElement,
+         Keystroke, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId, canvas,
+@@ -5622,6 +5725,24 @@ mod tests {
+         assert_eq!(node.numeric_value_step(), Some(1.0));
+     }
+ 
++    #[test]
++    fn test_aria_disabled_and_live_write_their_properties() {
++        let mut element = div()
++            .id("saving")
++            .aria_disabled(true)
++            .aria_live(accesskit::Live::Polite);
++        let mut node = accesskit::Node::new(accesskit::Role::Status);
++        element.interactivity().write_a11y_info(&mut node);
++        assert!(node.is_disabled());
++        assert_eq!(node.live(), Some(accesskit::Live::Polite));
++
++        let mut element = div().id("enabled").aria_disabled(false);
++        let mut node = accesskit::Node::new(accesskit::Role::Button);
++        element.interactivity().write_a11y_info(&mut node);
++        assert!(!node.is_disabled());
++        assert_eq!(node.live(), None);
++    }
++
+     /// Two focusable, clickable elements ("a" and "b") used to exercise the
+     /// Enter/Space -> synthesized click press/release pairing.
+     struct KeyboardActivationTest {
+@@ -6016,4 +6137,353 @@ mod tests {
+         assert_eq!(bounds("cell-1").origin.x, px(100.));
+         assert_eq!(bounds("cell-2").origin.x, px(300.));
+     }
++
++    /// The last frame's accessibility node labelled `label`: its id and JSON.
++    fn a11y_node(
++        cx: &mut crate::VisualTestContext,
++        label: &str,
++    ) -> Option<(accesskit::NodeId, serde_json::Value)> {
++        let json = cx.update(|window, _| window.debug_a11y_tree_json())?;
++        let tree: serde_json::Value = serde_json::from_str(&json).unwrap();
++        tree["nodes"].as_object()?.values().find_map(|node| {
++            (node["aria"]["label"].as_str() == Some(label)).then(|| {
++                let id = node["accesskit_id"].as_str().unwrap().parse().unwrap();
++                (accesskit::NodeId(id), node.clone())
++            })
++        })
++    }
++
++    /// The node the last frame reported as focused: its label.
++    fn a11y_focus_label(cx: &mut crate::VisualTestContext) -> Option<String> {
++        let json = cx.update(|window, _| window.debug_a11y_tree_json())?;
++        let tree: serde_json::Value = serde_json::from_str(&json).unwrap();
++        let key = tree["active_descendant_focus"]
++            .as_str()
++            .or(tree["gpui_focus"].as_str())?;
++        tree["nodes"][key]["aria"]["label"]
++            .as_str()
++            .map(str::to_string)
++    }
++
++    struct CachedChild;
++
++    impl Render for CachedChild {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            div().size_full().child(
++                div()
++                    .id("inside")
++                    .role(accesskit::Role::Button)
++                    .aria_label("Inside"),
++            )
++        }
++    }
++
++    struct CachedParent {
++        child: Entity<CachedChild>,
++    }
++
++    impl Render for CachedParent {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            div()
++                .size_full()
++                .child(
++                    div()
++                        .id("outside")
++                        .role(accesskit::Role::Button)
++                        .aria_label("Outside"),
++                )
++                .child(
++                    div().size(px(100.)).child(
++                        self.child
++                            .clone()
++                            .cached(StyleRefinement::default().size_full()),
++                    ),
++                )
++        }
++    }
++
++    // A cached view drawn again only around it (its parent notified, not
++    // itself) keeps its nodes in the accessibility tree.
++    #[gpui::test]
++    fn test_cached_view_keeps_its_a11y_nodes(cx: &mut TestAppContext) {
++        let (parent, cx) = cx.add_window_view(|_, cx| CachedParent {
++            child: cx.new(|_| CachedChild),
++        });
++        cx.simulate_accessibility_activation();
++        cx.update(|window, _| window.refresh());
++        cx.run_until_parked();
++        assert!(a11y_node(cx, "Inside").is_some());
++
++        parent.update(cx, |_, cx| cx.notify());
++        cx.run_until_parked();
++        assert!(a11y_node(cx, "Outside").is_some());
++        assert!(
++            a11y_node(cx, "Inside").is_some(),
++            "the cached view's node is still in the tree"
++        );
++    }
++
++    struct Combobox {
++        input: FocusHandle,
++        selected: usize,
++    }
++
++    impl Render for Combobox {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            div()
++                .size_full()
++                .child(
++                    div()
++                        .id("input")
++                        .role(accesskit::Role::TextInput)
++                        .aria_label("Search")
++                        .track_focus(&self.input)
++                        .h(px(20.)),
++                )
++                .child(
++                    div()
++                        .id("results")
++                        .role(accesskit::Role::ListBox)
++                        .aria_label("Results")
++                        .children((0..3).map(|ix| {
++                            div()
++                                .id(ix)
++                                .role(accesskit::Role::ListBoxOption)
++                                .aria_label(format!("Result {ix}"))
++                                .h(px(20.))
++                                .when(ix == self.selected, |d| {
++                                    d.aria_selected(true).aria_active_descendant_of(&self.input)
++                                })
++                        })),
++                )
++        }
++    }
++
++    // A result beside a focused input, not inside it, is announced as focused
++    // while the input is; once the input loses focus, the claim is dropped.
++    #[gpui::test]
++    fn test_active_descendant_of_a_focus_handle(cx: &mut TestAppContext) {
++        let (view, cx) = cx.add_window_view(|_, cx| Combobox {
++            input: cx.focus_handle(),
++            selected: 1,
++        });
++        cx.simulate_accessibility_activation();
++        let input = view.read_with(cx, |view, _| view.input.clone());
++        cx.update(|window, cx| window.focus(&input, cx));
++        cx.run_until_parked();
++        assert_eq!(a11y_focus_label(cx).as_deref(), Some("Result 1"));
++
++        view.update(cx, |view, cx| {
++            view.selected = 2;
++            cx.notify();
++        });
++        cx.run_until_parked();
++        assert_eq!(a11y_focus_label(cx).as_deref(), Some("Result 2"));
++
++        cx.update(|window, cx| window.blur(cx));
++        cx.update(|window, _| window.refresh());
++        cx.run_until_parked();
++        assert_ne!(a11y_focus_label(cx).as_deref(), Some("Result 2"));
++    }
++
++    struct Actions {
++        clicks: Rc<Cell<usize>>,
++        increments: Rc<Cell<usize>>,
++    }
++
++    impl Render for Actions {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            let (clicks, increments) = (self.clicks.clone(), self.increments.clone());
++            div()
++                .size_full()
++                .child(
++                    div()
++                        .id("press")
++                        .role(accesskit::Role::Button)
++                        .aria_label("Press")
++                        .size(px(30.))
++                        .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
++                )
++                .child(
++                    div()
++                        .id("count")
++                        .role(accesskit::Role::SpinButton)
++                        .aria_label("Count")
++                        .size(px(30.))
++                        .on_a11y_action(accesskit::Action::Increment, move |_, _, _| {
++                            increments.set(increments.get() + 1)
++                        }),
++                )
++        }
++    }
++
++    // An action asked through the window's accessibility callback reaches the
++    // node's own listener, or else falls back to a click at its center.
++    #[gpui::test]
++    fn test_simulated_a11y_actions_reach_listeners_and_clicks(cx: &mut TestAppContext) {
++        let (clicks, increments) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
++        let (_, cx) = cx.add_window_view({
++            let (clicks, increments) = (clicks.clone(), increments.clone());
++            move |_, _| Actions { clicks, increments }
++        });
++        cx.simulate_accessibility_activation();
++        cx.update(|window, _| window.refresh());
++        cx.run_until_parked();
++
++        let (press, _) = a11y_node(cx, "Press").unwrap();
++        cx.simulate_a11y_action(press, accesskit::Action::Click);
++        assert_eq!(clicks.get(), 1);
++
++        let (count, node) = a11y_node(cx, "Count").unwrap();
++        assert!(
++            node["aria"]["on_action"]
++                .as_array()
++                .unwrap()
++                .iter()
++                .any(|action| action == "Increment")
++        );
++        cx.simulate_a11y_action(count, accesskit::Action::Increment);
++        assert_eq!(increments.get(), 1);
++        assert_eq!(clicks.get(), 1);
++    }
++
++    #[derive(Default)]
++    struct Presses {
++        outer: Cell<usize>,
++        far: Cell<usize>,
++        stopping: Cell<usize>,
++        down: Cell<usize>,
++    }
++
++    struct Scroller {
++        presses: Rc<Presses>,
++        scroll: ScrollHandle,
++    }
++
++    impl Render for Scroller {
++        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
++            let presses = self.presses.clone();
++            div()
++                .size_full()
++                .child({
++                    let presses = presses.clone();
++                    div()
++                        .id("down")
++                        .role(accesskit::Role::Button)
++                        .aria_label("Down")
++                        .h(px(20.))
++                        .on_mouse_down(MouseButton::Left, move |_, _, _| {
++                            presses.down.set(presses.down.get() + 1)
++                        })
++                })
++                .child({
++                    let outer = presses.clone();
++                    div()
++                        .id("scroller")
++                        .track_scroll(&self.scroll)
++                        .overflow_y_scroll()
++                        .h(px(100.))
++                        .on_click(move |_, _, _| outer.outer.set(outer.outer.get() + 1))
++                        .children((0..30).map(|ix| {
++                            let presses = presses.clone();
++                            div()
++                                .id(ix)
++                                .role(accesskit::Role::Button)
++                                .aria_label(format!("Row {ix}"))
++                                .h(px(50.))
++                                .flex_none()
++                                .on_click(move |event, _, cx| {
++                                    assert!(!event.is_keyboard());
++                                    assert!(event.standard_click());
++                                    assert_eq!(event.click_count(), 1);
++                                    match ix {
++                                        28 => presses.far.set(presses.far.get() + 1),
++                                        29 => {
++                                            presses.stopping.set(presses.stopping.get() + 1);
++                                            cx.stop_propagation();
++                                        }
++                                        _ => {}
++                                    }
++                                })
++                        }))
++                })
++        }
++    }
++
++    fn scroller(cx: &mut TestAppContext) -> (Rc<Presses>, ScrollHandle, &mut VisualTestContext) {
++        let presses = Rc::new(Presses::default());
++        let scroll = ScrollHandle::new();
++        let (_, cx) = cx.add_window_view({
++            let (presses, scroll) = (presses.clone(), scroll.clone());
++            move |_, _| Scroller { presses, scroll }
++        });
++        cx.simulate_accessibility_activation();
++        cx.update(|window, _| window.refresh());
++        cx.run_until_parked();
++        (presses, scroll, cx)
++    }
++
++    // A screen reader's Click runs the element's click listeners even when it
++    // is scrolled out of view (a click at its centre would hit nothing), and
++    // propagates to the clickable elements around it as a real click does.
++    // Without click listeners, it is still a click at the element's centre.
++    #[gpui::test]
++    fn test_a11y_click_runs_click_listeners_out_of_view(cx: &mut TestAppContext) {
++        let (presses, scroll, cx) = scroller(cx);
++
++        let (far, _) = a11y_node(cx, "Row 28").unwrap();
++        cx.simulate_a11y_action(far, accesskit::Action::Click);
++        assert_eq!(presses.far.get(), 1);
++        assert_eq!(presses.outer.get(), 1, "the click propagates");
++
++        let (stopping, _) = a11y_node(cx, "Row 29").unwrap();
++        cx.simulate_a11y_action(stopping, accesskit::Action::Click);
++        assert_eq!(presses.stopping.get(), 1);
++        assert_eq!(presses.outer.get(), 1, "stop_propagation holds");
++        assert_eq!(scroll.offset(), Point::default(), "a click doesn't scroll");
++
++        let (down, _) = a11y_node(cx, "Down").unwrap();
++        cx.simulate_a11y_action(down, accesskit::Action::Click);
++        assert_eq!(presses.down.get(), 1);
++    }
++
++    // A screen reader's ScrollIntoView scrolls the node's scroll container just
++    // enough to show it.
++    #[gpui::test]
++    fn test_a11y_scroll_into_view(cx: &mut TestAppContext) {
++        let (_, scroll, cx) = scroller(cx);
++        let visible = |cx: &mut VisualTestContext, label: &str| {
++            let (node, _) = a11y_node(cx, label).unwrap();
++            let bounds = cx.update(|window, _| window.a11y.node_bounds[&node]);
++            let view = scroll.bounds();
++            bounds.top() >= view.top() && bounds.bottom() <= view.bottom()
++        };
++
++        let (row, json) = a11y_node(cx, "Row 20").unwrap();
++        assert!(
++            json["aria"]["on_action"]
++                .as_array()
++                .unwrap()
++                .iter()
++                .any(|action| action == "ScrollIntoView")
++        );
++        assert!(!visible(cx, "Row 20"));
++        cx.simulate_a11y_action(row, accesskit::Action::ScrollIntoView);
++        assert!(visible(cx, "Row 20"));
++        // Just enough: the row sits at the container's bottom edge.
++        assert_eq!(scroll.offset().y, px(-(21. * 50. - 100.)));
++
++        let (row, _) = a11y_node(cx, "Row 0").unwrap();
++        cx.simulate_a11y_action(row, accesskit::Action::ScrollIntoView);
++        assert!(visible(cx, "Row 0"));
++        assert_eq!(scroll.offset().y, px(0.));
++
++        // Nothing outside a scroll container offers it.
++        let (_, json) = a11y_node(cx, "Down").unwrap();
++        assert!(
++            !json["aria"]["on_action"]
++                .as_array()
++                .is_some_and(|actions| actions.iter().any(|action| action == "ScrollIntoView"))
++        );
++    }
+ }
+diff --git a/third_party/gpui/gpui/src/gpui.rs b/third_party/gpui/gpui/src/gpui.rs
+index 012d6a1d0aa98b6cb2cccf22329257b7bc92afce..7b167b37bbdd1ceda5b0428471144cb700d712cf 100644
+--- a/third_party/gpui/gpui/src/gpui.rs
++++ b/third_party/gpui/gpui/src/gpui.rs
+@@ -109,7 +109,9 @@ pub mod private {
+ #[cfg(any(target_os = "windows", target_os = "linux", target_family = "wasm"))]
+ pub use queue::{PriorityQueueReceiver, PriorityQueueSender};
+ 
+-pub use accesskit::{Action as AccessibleAction, Orientation, Role, Toggled};
++pub use accesskit::{
++    Action as AccessibleAction, Live, NodeId as AccessibleNodeId, Orientation, Role, Toggled,
++};
+ pub use action::*;
+ pub use anyhow::Result;
+ pub use app::*;
 diff --git a/third_party/gpui/gpui/src/keymap/binding.rs b/third_party/gpui/gpui/src/keymap/binding.rs
 index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff63574311da2f 100644
 --- a/third_party/gpui/gpui/src/keymap/binding.rs
@@ -288,8 +969,48 @@ index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a7
          });
          assert_eq!(
              match &submenu {
+diff --git a/third_party/gpui/gpui/src/platform/test/window.rs b/third_party/gpui/gpui/src/platform/test/window.rs
+index 23603daa0e51476c8a06324efec6af87e09ed873..1a059c14d0aae05ac4ab912cb4a3398ee32ccfda 100644
+--- a/third_party/gpui/gpui/src/platform/test/window.rs
++++ b/third_party/gpui/gpui/src/platform/test/window.rs
+@@ -99,6 +99,17 @@ impl TestWindow {
+         }
+     }
+ 
++    /// Hands `request` to the window's accessibility action callback, as the
++    /// platform's adapter does when assistive technology acts on a node.
++    #[cfg(any(test, feature = "test-support"))]
++    pub(crate) fn simulate_a11y_action(&self, request: accesskit::ActionRequest) {
++        let callbacks = self.0.lock().a11y_callbacks.take();
++        if let Some(callbacks) = callbacks {
++            (callbacks.action)(request);
++            self.0.lock().a11y_callbacks = Some(callbacks);
++        }
++    }
++
+     #[cfg(any(test, feature = "test-support"))]
+     pub(crate) fn simulate_accessibility_activation(&self) {
+         let callbacks = self.0.lock().a11y_callbacks.take();
+diff --git a/third_party/gpui/gpui/src/view.rs b/third_party/gpui/gpui/src/view.rs
+index 8173b28fdd4f641830333013764d2547be1651f1..36e21f7c40dce20507455b8c16801923023720f4 100644
+--- a/third_party/gpui/gpui/src/view.rs
++++ b/third_party/gpui/gpui/src/view.rs
+@@ -548,6 +548,13 @@ fn prepaint_view(
+                     && element_state.cache_key.opacity.to_bits() == opacity.to_bits()
+                     && !window.dirty_views.contains(&entity_id)
+                     && !window.refreshing
++                    // The accessibility tree is built anew each frame from the
++                    // elements prepainted in it, and reusing the last frame's
++                    // prepaint adds no nodes: a reused view would drop its
++                    // subtree from the tree (and its nodes' bounds, focus and
++                    // actions with it). While assistive technology is
++                    // connected, draw the view again instead.
++                    && !window.a11y.is_active()
+                 {
+                     let prepaint_start = window.prepaint_index();
+                     window.reuse_prepaint(element_state.prepaint_range.clone());
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..1eac08ff442d22f335c7ffc97cf54d519d52691c 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a59662426f85bb1 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
 @@ -3454,17 +3454,24 @@ impl Window {
@@ -350,6 +1071,334 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..1eac08ff442d22f335c7ffc97cf54d51
      /// Requests that the operating system draw attention to this window.
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
+@@ -8088,7 +8111,16 @@ impl Window {
+ 
+         // Fall back to built-in action handling.
+         match request.action {
++            accesskit::Action::Click
++                if self.a11y.click_targets.contains_key(&request.target_node) =>
++            {
++                self.a11y_click(request.target_node, cx);
++            }
++            accesskit::Action::ScrollIntoView => {
++                self.a11y_scroll_into_view(request.target_node, cx);
++            }
+             accesskit::Action::Click => {
++                // No click listeners (mouse-down handlers, say): a click at its centre.
+                 if let Some(bounds) = self.a11y.node_bounds.get(&request.target_node).copied() {
+                     let center = bounds.center();
+                     let mouse_down = PlatformInput::MouseDown(crate::MouseDownEvent {
+@@ -8128,6 +8160,106 @@ impl Window {
+         }
+     }
+ 
++    /// A screen reader's Click on an element with click listeners: runs them as
++    /// a real click on the element would (a mouse click at its centre), then
++    /// those of the clickable elements around it, unless a listener stops
++    /// propagation. Unlike a synthetic mouse click, it works on an element
++    /// scrolled out of view.
++    fn a11y_click(&mut self, target: accesskit::NodeId, cx: &mut App) {
++        let mut chain = Vec::new();
++        let mut next = Some(target);
++        while let Some(node_id) = next
++            && let Some(click_target) = self.a11y.click_targets.get(&node_id)
++        {
++            chain.push(click_target.listeners.clone());
++            next = click_target.parent;
++        }
++        let Some(bounds) = self.a11y.click_targets.get(&target).map(|t| t.bounds) else {
++            return;
++        };
++        let position = bounds.center();
++        let event = crate::ClickEvent::Mouse(crate::MouseClickEvent {
++            down: crate::MouseDownEvent {
++                button: MouseButton::Left,
++                position,
++                modifiers: Modifiers::default(),
++                click_count: 1,
++                first_mouse: false,
++            },
++            up: MouseUpEvent {
++                button: MouseButton::Left,
++                position,
++                modifiers: Modifiers::default(),
++                click_count: 1,
++            },
++        });
++        cx.propagate_event = true;
++        'chain: for listeners in chain {
++            for listener in listeners {
++                listener(&event, self, cx);
++            }
++            if !cx.propagate_event {
++                break 'chain;
++            }
++        }
++        cx.propagate_event = true;
++        self.refresh();
++    }
++
++    /// A screen reader's ScrollIntoView: scrolls each scroll container around
++    /// the node, innermost first, just enough to show it (its start, when it
++    /// is larger than the container), as a scroll wheel would.
++    fn a11y_scroll_into_view(&mut self, target: accesskit::NodeId, cx: &mut App) {
++        let Some(mut rect) = self.a11y.node_bounds.get(&target).copied() else {
++            return;
++        };
++        let mut next = self.a11y.node_scroll_containers.get(&target).copied();
++        let mut scrolled = false;
++        while let Some(index) = next {
++            let container = &self.a11y.scroll_containers[index];
++            let shift = |start: Pixels, len: Pixels, view_start: Pixels, view_len: Pixels| {
++                if len > view_len || start < view_start {
++                    view_start - start
++                } else if start + len > view_start + view_len {
++                    view_start + view_len - (start + len)
++                } else {
++                    Pixels::ZERO
++                }
++            };
++            let mut offset = container.offset.borrow_mut();
++            let old = *offset;
++            if container.overflow.x == crate::Overflow::Scroll {
++                let delta = shift(
++                    rect.origin.x,
++                    rect.size.width,
++                    container.bounds.origin.x,
++                    container.bounds.size.width,
++                );
++                offset.x = (offset.x + delta).clamp(-container.max.x, Pixels::ZERO);
++            }
++            if container.overflow.y == crate::Overflow::Scroll {
++                let delta = shift(
++                    rect.origin.y,
++                    rect.size.height,
++                    container.bounds.origin.y,
++                    container.bounds.size.height,
++                );
++                offset.y = (offset.y + delta).clamp(-container.max.y, Pixels::ZERO);
++            }
++            let moved = *offset - old;
++            drop(offset);
++            if moved != Point::default() {
++                rect.origin += moved;
++                cx.notify(container.view);
++                scrolled = true;
++            }
++            next = container.parent;
++        }
++        if scrolled {
++            self.refresh();
++        }
++    }
++
+     /// Toggles the inspector mode on this window.
+     #[cfg(any(feature = "inspector", debug_assertions))]
+     pub fn toggle_inspector(&mut self, cx: &mut App) {
+diff --git a/third_party/gpui/gpui/src/window/a11y.rs b/third_party/gpui/gpui/src/window/a11y.rs
+index 882e661f1f94c4df14d8aee90b31371be5032cd6..e92180b1ff7cf9fa62d8d176248e6cd8341e305d 100644
+--- a/third_party/gpui/gpui/src/window/a11y.rs
++++ b/third_party/gpui/gpui/src/window/a11y.rs
+@@ -108,7 +108,9 @@ use crate::{App, Bounds, FocusId, Pixels, SharedString, Window};
+ use accesskit::{Action, NodeId, TreeUpdate};
+ use gpui_util::collections::{FxHashMap, FxHashSet};
+ use smallvec::SmallVec;
++use std::cell::RefCell;
+ use std::hash::{Hash, Hasher};
++use std::rc::Rc;
+ use std::sync::{
+     Arc,
+     atomic::{AtomicBool, Ordering},
+@@ -121,6 +123,31 @@ pub(crate) const ROOT_NODE_ID: NodeId = NodeId(0);
+ pub(crate) type A11yActionListener =
+     Box<dyn FnMut(Option<&accesskit::ActionData>, &mut Window, &mut App) + 'static>;
+ 
++/// An element's click listeners, kept for a screen reader's Click: run
++/// directly, as a real click on the element would run them, so a control
++/// scrolled out of view (where a click at its centre hits nothing) still works.
++pub(crate) struct A11yClickTarget {
++    pub(crate) listeners: Vec<ClickListener>,
++    /// The element's hitbox bounds, for the click's position.
++    pub(crate) bounds: Bounds<Pixels>,
++    /// The nearest enclosing element with click listeners: a click on this
++    /// one reaches it too unless a listener stops propagation.
++    pub(crate) parent: Option<NodeId>,
++}
++
++/// A scrolling element (overflow scroll), kept so a screen reader's
++/// ScrollIntoView can scroll a node inside it into view.
++pub(crate) struct A11yScrollContainer {
++    pub(crate) offset: Rc<RefCell<Point<Pixels>>>,
++    pub(crate) bounds: Bounds<Pixels>,
++    pub(crate) max: Point<Pixels>,
++    pub(crate) overflow: Point<Overflow>,
++    /// The view to notify when the offset changes, as a scroll wheel does.
++    pub(crate) view: EntityId,
++    /// The enclosing scroll container, as an index into `scroll_containers`.
++    pub(crate) parent: Option<usize>,
++}
++
+ /// Per-window accessibility state.
+ ///
+ /// Manages the AccessKit tree that is built each frame and the mappings
+@@ -151,6 +178,14 @@ pub(crate) struct A11y {
+     pub(crate) focus_ids: FxHashMap<NodeId, FocusId>,
+     pub(crate) node_bounds: FxHashMap<NodeId, Bounds<Pixels>>,
+     pub(crate) action_listeners: FxHashMap<NodeId, Vec<(Action, A11yActionListener)>>,
++    pub(crate) click_targets: FxHashMap<NodeId, A11yClickTarget>,
++    /// The clickable elements being painted, innermost last.
++    pub(crate) click_stack: Vec<NodeId>,
++    pub(crate) scroll_containers: Vec<A11yScrollContainer>,
++    /// The scroll containers being prepainted, innermost last.
++    pub(crate) scroll_stack: Vec<usize>,
++    /// Each node's nearest scroll container.
++    pub(crate) node_scroll_containers: FxHashMap<NodeId, usize>,
+     /// The window's title, used to label the root node so assistive
+     /// technology can tell windows apart.
+     window_title: Option<SharedString>,
+@@ -179,6 +214,11 @@ impl A11y {
+             focus_ids: FxHashMap::default(),
+             node_bounds: FxHashMap::default(),
+             action_listeners: FxHashMap::default(),
++            click_targets: FxHashMap::default(),
++            click_stack: Vec::new(),
++            scroll_containers: Vec::new(),
++            scroll_stack: Vec::new(),
++            node_scroll_containers: FxHashMap::default(),
+             window_title,
+             last_focus_without_node: None,
+             debug: debug::A11yDebug::default(),
+@@ -273,11 +313,34 @@ impl A11y {
+         }
+     }
+ 
++    /// Claims the active descendant for `node_id` on behalf of a focus handle
++    /// the caller has checked is focused (`aria_active_descendant_of`), so the
++    /// claim holds wherever the node sits relative to the focused one. The
++    /// other rules of [`Self::set_active_descendant`] still apply.
++    pub(crate) fn set_active_descendant_of_focused(&mut self, node_id: NodeId) {
++        if self.nodes.node_is_focused(node_id) {
++            if cfg!(debug_assertions) {
++                panic!("set_active_descendant called on the focused node");
++            } else {
++                log::warn!("a11y: set_active_descendant called on the focused node ({node_id:?})");
++            }
++            return;
++        }
++        if self.nodes.has_node(node_id) {
++            self.nodes.set_active_descendant(node_id);
++        }
++    }
++
+     /// Clear per-frame state and push the root node to start a new frame.
+     pub(crate) fn begin_frame(&mut self) {
+         self.focus_ids.clear();
+         self.node_bounds.clear();
+         self.action_listeners.clear();
++        self.click_targets.clear();
++        self.click_stack.clear();
++        self.scroll_containers.clear();
++        self.scroll_stack.clear();
++        self.node_scroll_containers.clear();
+         self.nodes.begin_frame(self.window_title.as_ref());
+     }
+ 
+@@ -904,4 +967,67 @@ mod tests {
+         let update = a11y.end_frame(Default::default());
+         assert_eq!(update.focus, a);
+     }
++
++    // A combobox: the input (A) is focused, and a result (C) in a sibling list
++    // (B) claims the active descendant on the input's behalf
++    // (`aria_active_descendant_of`). The claim holds though A is not C's
++    // ancestor.
++    #[test]
++    fn active_descendant_of_focused_handle_outside_the_focused_subtree() {
++        let mut a11y = new_a11y();
++        let a = NodeId(1);
++        let b = NodeId(2);
++        let c = NodeId(3);
++
++        assert!(a11y.nodes.push(a, test_node()));
++        a11y.set_focusable(a, FocusId::default());
++        a11y.set_focus(a);
++        a11y.nodes.pop(); // a
++
++        assert!(a11y.nodes.push(b, test_node()));
++        assert!(a11y.nodes.push(c, test_node()));
++        a11y.set_active_descendant_of_focused(c);
++        a11y.nodes.pop(); // c
++        a11y.nodes.pop(); // b
++
++        let update = a11y.end_frame(Default::default());
++        assert_eq!(update.focus, c);
++    }
++
++    // The focused node cannot claim itself through its own focus handle either.
++    #[test]
++    #[cfg_attr(debug_assertions, should_panic(expected = "on the focused node"))]
++    fn active_descendant_of_focused_handle_on_the_focused_node() {
++        let mut a11y = new_a11y();
++        let node = NodeId(1);
++        assert!(a11y.nodes.push(node, test_node()));
++        a11y.set_focusable(node, FocusId::default());
++        a11y.set_focus(node);
++        a11y.set_active_descendant_of_focused(node);
++    }
++
++    // A second claim in the same frame, one of each kind, is the same bug as
++    // two ordinary claims.
++    #[test]
++    #[cfg_attr(
++        debug_assertions,
++        should_panic(expected = "active descendant claimed by multiple nodes")
++    )]
++    fn active_descendant_of_focused_handle_and_another_claim() {
++        let mut a11y = new_a11y();
++        let input = NodeId(1);
++        let first = NodeId(2);
++        let second = NodeId(3);
++
++        assert!(a11y.nodes.push(input, test_node()));
++        a11y.set_focusable(input, FocusId::default());
++        a11y.set_focus(input);
++        assert!(a11y.nodes.push(first, test_node()));
++        a11y.set_active_descendant(first);
++        a11y.nodes.pop(); // first
++        a11y.nodes.pop(); // input
++
++        assert!(a11y.nodes.push(second, test_node()));
++        a11y.set_active_descendant_of_focused(second);
++    }
+ }
+diff --git a/third_party/gpui/gpui/src/window/a11y/debug.rs b/third_party/gpui/gpui/src/window/a11y/debug.rs
+index e184c3f5536c2351f83327e6f119cd9432afe781..07f767b7ef156702078923c18fe2d43c43c9287d 100644
+--- a/third_party/gpui/gpui/src/window/a11y/debug.rs
++++ b/third_party/gpui/gpui/src/window/a11y/debug.rs
+@@ -215,6 +215,10 @@ fn node_to_json(
+     // Accessibility semantics for this node, grouped together.
+     let mut aria = serde_json::Map::new();
+     aria.insert("role".into(), json!(format!("{:?}", node.role())));
++    // Where it is in the window, in device pixels: [x0, y0, x1, y1].
++    if let Some(r) = node.bounds() {
++        aria.insert("bounds".into(), json!([r.x0, r.y0, r.x1, r.y1]));
++    }
+ 
+     // Which action types the node supports. AccessKit keeps these in a private
+     // bitset with no getter or iterator, so we probe each variant. `Action::n`
+@@ -273,6 +277,12 @@ fn node_to_json(
+     if let Some(v) = node.orientation() {
+         aria.insert("orientation".into(), json!(format!("{v:?}")));
+     }
++    if node.is_disabled() {
++        aria.insert("disabled".into(), json!(true));
++    }
++    if let Some(v) = node.live() {
++        aria.insert("live".into(), json!(format!("{v:?}")));
++    }
+ 
+     // Numeric properties.
+     if let Some(v) = node.numeric_value() {
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 index 72f4643735e328de3c14b7de7143b794fe757399..a98cab1fb065053a10fe3069b6c22b919ea47f56 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
@@ -1439,6 +2488,8 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
              }
 +            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
+-                let bounds = Bounds {
+-                    origin: Point {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
 +                // the window's place inside its frame (0,32 below the title bar), and only one
@@ -1449,18 +2500,17 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
 +                let synthetic = event.response_type & 0x80 != 0;
 +                let origin = if synthetic {
 +                    Some(Point {
-+                        x: event.x.into(),
-+                        y: event.y.into(),
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
 +                    })
 +                } else {
 +                    window.root_origin()
 +                };
-                 let bounds = Bounds {
--                    origin: Point {
++                let bounds = Bounds {
 +                    origin: origin.unwrap_or(Point {
-                         x: event.x.into(),
-                         y: event.y.into(),
--                    },
++                        x: event.x.into(),
++                        y: event.y.into(),
 +                    }),
                      size: Size {
                          width: event.width.into(),

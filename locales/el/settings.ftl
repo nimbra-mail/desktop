@@ -16,6 +16,7 @@ settings-tab-assistants = Βοηθοί MCP
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες
 settings-tab-diagnostics = Διαγνωστικά
+settings-sections-a11y = Ενότητες ρυθμίσεων
 
 settings-cancel = Ακύρωση
 
@@ -435,6 +436,7 @@ settings-signature-delete = Διαγραφή υπογραφής
 settings-signature-text = Κείμενο
 settings-signature-html = HTML
 settings-signature-preview = Προεπισκόπηση
+settings-signature-mode-a11y = Μορφή υπογραφής
 settings-signature-text-hint = Μορφοποίηση όπως σε μήνυμα: { -mod }B, { -mod }I, { -mod }U και { -mod }K για συνδέσμους.
 settings-signature-html-hint = Τα σενάρια, οι φόρμες και οι μη ασφαλείς σύνδεσμοι αφαιρούνται κατά την αποθήκευση.
 settings-signature-preview-hint = Οι εικόνες φυλάσσονται σε αυτόν τον { -device }.

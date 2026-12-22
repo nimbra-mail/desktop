@@ -16,6 +16,7 @@ settings-tab-assistants = Assistenter MCP
 settings-tab-shortcuts = Genveje
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnosticering
+settings-sections-a11y = Indstillingernes sektioner
 
 settings-cancel = Annuller
 
@@ -435,6 +436,7 @@ settings-signature-delete = Slet signatur
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Eksempel
+settings-signature-mode-a11y = Signaturformat
 settings-signature-text-hint = Formateres som en besked: { -mod }B, { -mod }I, { -mod }U og { -mod }K til links.
 settings-signature-html-hint = Scripts, formularer og usikre links fjernes, når den gemmes.
 settings-signature-preview-hint = Billeder gemmes på denne { -device }.

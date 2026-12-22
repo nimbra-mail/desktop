@@ -120,6 +120,11 @@ impl Nimbra {
         let header = div()
             .id("empty-space-header")
             .debug_selector(|| "empty-space-header".into())
+            // For a screen reader, the Space's name over what the sidebar has (nothing yet).
+            .role(gpui::Role::Heading)
+            .aria_level(2)
+            .aria_label(space.name.clone())
+            .aria_description(t!("spaces-empty-sidebar"))
             .flex()
             .items_center()
             .gap(dp(10.))
@@ -175,6 +180,9 @@ impl Nimbra {
         ));
         let hero = self.empty_hero(t, &space, color, layout);
         let lede = div()
+            .id("empty-space-line")
+            .role(gpui::Role::Paragraph)
+            .aria_label(t!("spaces-empty-line"))
             .max_w(dp(if layout.wide { 460. } else { 420. }))
             .text_size(dp(15.))
             .line_height(dp(24.))
@@ -186,10 +194,18 @@ impl Nimbra {
             .flex_col()
             .gap(dp(8.))
             .w(dp(layout.column))
-            .child(div().pb(dp(4.)).child(overline(
-                crate::i18n::upper(&t!("spaces-empty-add")),
-                t.text3,
-            )))
+            .child(
+                div()
+                    .id("empty-space-add")
+                    .role(gpui::Role::Heading)
+                    .aria_level(2)
+                    .aria_label(t!("spaces-empty-add"))
+                    .pb(dp(4.))
+                    .child(overline(
+                        crate::i18n::upper(&t!("spaces-empty-add")),
+                        t.text3,
+                    )),
+            )
             .child(self.account_choice_cards(t, t.raised, cx));
         let moves = self.empty_moves(t, &space, layout, cx);
         let columns = div()
@@ -336,7 +352,11 @@ impl Nimbra {
                     t.text,
                 )
                 .text_center()
-                .max_w(dp(COLUMN)),
+                .max_w(dp(COLUMN))
+                .id("empty-space-title")
+                .role(gpui::Role::Heading)
+                .aria_level(1)
+                .aria_label(t!("spaces-empty-title", name = space.name.as_str())),
             )
     }
 
@@ -387,6 +407,7 @@ impl Nimbra {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.text2)
                 .role(gpui::Role::Button)
+                .aria_label(t!("spaces-empty-show-all", n = total))
                 .child(t!("spaces-empty-show-all", n = total))
                 .child(icon("down", 14., t.text3))
                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -400,10 +421,18 @@ impl Nimbra {
                 .flex_col()
                 .gap(dp(2.))
                 .w(dp(layout.column))
-                .child(div().pb(dp(8.)).child(overline(
-                    crate::i18n::upper(&t!("spaces-empty-move-heading")),
-                    t.text3,
-                )))
+                .child(
+                    div()
+                        .id("empty-space-move-heading")
+                        .role(gpui::Role::Heading)
+                        .aria_level(2)
+                        .aria_label(t!("spaces-empty-move-heading"))
+                        .pb(dp(8.))
+                        .child(overline(
+                            crate::i18n::upper(&t!("spaces-empty-move-heading")),
+                            t.text3,
+                        )),
+                )
                 .children(rows)
                 .children(more.map(|m| div().flex().child(m))),
         )
@@ -505,6 +534,8 @@ impl Nimbra {
                 address = account.email.as_str(),
                 space = here.name.as_str()
             ))
+            // The Space it is in now.
+            .aria_description(from.name.clone())
             .child(face)
             .child(
                 div()

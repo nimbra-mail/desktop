@@ -20,6 +20,7 @@ settings-tab-assistants = Asistenti MCP
 settings-tab-shortcuts = Zkratky
 settings-tab-about = O aplikaci
 settings-tab-diagnostics = Diagnostika
+settings-sections-a11y = Sekce nastavení
 
 settings-cancel = Zrušit
 
@@ -460,6 +461,7 @@ settings-signature-delete = Smazat podpis
 settings-signature-text = Text
 settings-signature-html = HTML
 settings-signature-preview = Náhled
+settings-signature-mode-a11y = Formát podpisu
 settings-signature-text-hint = Formátování jako ve zprávě: { -mod }B, { -mod }I, { -mod }U a { -mod }K pro odkazy.
 settings-signature-html-hint = Skripty, formuláře a nebezpečné odkazy se při uložení odstraní.
 settings-signature-preview-hint = Obrázky se ukládají na { $os ->

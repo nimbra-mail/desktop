@@ -298,3 +298,8 @@ app-cooldown-now = Zkouším znovu…
 # The notification when that starts.
 app-cooldown-title = Synchronizace pozastavena
 app-cooldown-body = Účet { $account } dosáhl limitu své poštovní služby. Nimbra to sama zkusí znovu za { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Konverzace

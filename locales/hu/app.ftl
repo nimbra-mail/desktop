@@ -262,3 +262,8 @@ app-cooldown-now = Újrapróbálkozás…
 # The notification when that starts.
 app-cooldown-title = A szinkronizálás szünetel
 app-cooldown-body = A(z) { $account } elérte a levelezőszolgáltatása korlátját. A Nimbra { $time } múlva magától újrapróbálkozik.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Beszélgetések

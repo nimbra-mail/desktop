@@ -16,6 +16,7 @@ settings-tab-assistants = Асистенти MCP
 settings-tab-shortcuts = Скорочення
 settings-tab-about = Про програму
 settings-tab-diagnostics = Діагностика
+settings-sections-a11y = Розділи параметрів
 
 settings-cancel = Скасувати
 
@@ -447,6 +448,7 @@ settings-signature-delete = Видалити підпис
 settings-signature-text = Текст
 settings-signature-html = HTML
 settings-signature-preview = Перегляд
+settings-signature-mode-a11y = Формат підпису
 settings-signature-text-hint = Форматується як лист: { -mod }B, { -mod }I, { -mod }U і { -mod }K для посилань.
 settings-signature-html-hint = Скрипти, форми й небезпечні посилання вилучаються під час збереження.
 settings-signature-preview-hint = Зображення зберігаються на цьому { -device }.

@@ -255,3 +255,8 @@ app-cooldown-now = 再試行中…
 # The notification when that starts.
 app-cooldown-title = 同期を一時停止しました
 app-cooldown-body = { $account } がメールサービスの上限に達しました。Nimbraは { $time } 後に自動的に再試行します。
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 会話

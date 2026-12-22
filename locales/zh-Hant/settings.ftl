@@ -16,6 +16,7 @@ settings-tab-assistants = 助理 MCP
 settings-tab-shortcuts = 快速鍵
 settings-tab-about = 關於
 settings-tab-diagnostics = 診斷
+settings-sections-a11y = 設定分區
 
 settings-cancel = 取消
 
@@ -432,6 +433,7 @@ settings-signature-delete = 刪除簽名
 settings-signature-text = 文字
 settings-signature-html = HTML
 settings-signature-preview = 預覽
+settings-signature-mode-a11y = 簽名格式
 settings-signature-text-hint = 格式與郵件相同：{ -mod }B、{ -mod }I、{ -mod }U，以及用於連結的 { -mod }K。
 settings-signature-html-hint = 儲存時會移除指令碼、表單和不安全的連結。
 settings-signature-preview-hint = 圖片會保存在這部{ -device }上。

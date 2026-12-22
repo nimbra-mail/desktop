@@ -255,3 +255,8 @@ app-cooldown-now = 正在重试…
 # The notification when that starts.
 app-cooldown-title = 同步已暂停
 app-cooldown-body = { $account } 已达到其邮件服务的限制。Nimbra 会在 { $time } 后自动重试。
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 对话

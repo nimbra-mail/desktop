@@ -16,6 +16,7 @@ settings-tab-assistants = Avustajat MCP
 settings-tab-shortcuts = Pikanäppäimet
 settings-tab-about = Tietoja
 settings-tab-diagnostics = Diagnostiikka
+settings-sections-a11y = Asetusten osiot
 
 settings-cancel = Peruuta
 
@@ -435,6 +436,7 @@ settings-signature-delete = Poista allekirjoitus
 settings-signature-text = Teksti
 settings-signature-html = HTML
 settings-signature-preview = Esikatselu
+settings-signature-mode-a11y = Allekirjoituksen muoto
 settings-signature-text-hint = Muotoillaan kuten viesti: { -mod }B, { -mod }I, { -mod }U ja { -mod }K linkeille.
 settings-signature-html-hint = Skriptit, lomakkeet ja vaaralliset linkit poistetaan tallennettaessa.
 settings-signature-preview-hint = Kuvat säilytetään tässä { -device }.

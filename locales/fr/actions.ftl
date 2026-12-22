@@ -221,3 +221,12 @@ actions-menu-send-now = Envoyer maintenant
 
 actions-menu-view-source = Afficher la source
 actions-menu-appearance = Apparence
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Actions sur la conversation
+actions-menu-mailbox-a11y = Actions sur la boîte
+actions-menu-label-a11y = Actions sur le libellé
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Mois précédent
+actions-snooze-next-month-a11y = Mois suivant

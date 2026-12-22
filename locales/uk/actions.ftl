@@ -227,3 +227,12 @@ actions-menu-send-now = Надіслати зараз
 
 actions-menu-view-source = Показати вихідний код
 actions-menu-appearance = Оформлення
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Дії з розмовою
+actions-menu-mailbox-a11y = Дії зі скринькою
+actions-menu-label-a11y = Дії з міткою
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Попередній місяць
+actions-snooze-next-month-a11y = Наступний місяць

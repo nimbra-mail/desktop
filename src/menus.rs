@@ -105,6 +105,55 @@ impl RowAction {
     }
 }
 
+impl RowAction {
+    /// The key that does the same, as a screen reader is told it (empty for none).
+    fn key(self) -> SharedString {
+        let id = match self {
+            RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
+            RowAction::Star | RowAction::Unstar => "toggle-star",
+            RowAction::Done => "mark-done",
+            RowAction::Trash => "trash",
+            RowAction::ReportSpam => "report-spam",
+            RowAction::MoveTo => "move-to",
+            RowAction::Label => "label",
+            RowAction::Find(super::finder::Related::From) => "find-from",
+            RowAction::Find(super::finder::Related::With) => "find-with",
+            RowAction::Find(super::finder::Related::Subject) => "find-subject",
+            RowAction::MoveToInbox
+            | RowAction::DeleteForever
+            | RowAction::OpenInGmail
+            | RowAction::CopyLink => return SharedString::default(),
+        };
+        let key = crate::shortcuts::label(id);
+        if key.is_empty() {
+            key
+        } else {
+            crate::shortcuts::shown(&key).into()
+        }
+    }
+}
+
+impl Menu {
+    /// What a screen reader calls the menu: the words of what opens it, where it has them.
+    pub(super) fn a11y_name(self) -> SharedString {
+        match self {
+            Menu::Labels => t!("reading-add-label"),
+            Menu::More | Menu::Message(_) => t!("reading-more-actions"),
+            Menu::From => t!("compose-from"),
+            Menu::MoveTo => t!("reading-move-to"),
+            Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
+            Menu::Row(_) => t!("actions-menu-conversation-a11y"),
+            Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
+            Menu::Signature => t!("settings-signatures"),
+            Menu::Answer => t!("compose-answer-tip"),
+            Menu::Copy | Menu::Email => t!("actions-menu-copy"),
+            Menu::Ai(_) => t!("settings-ai-on"),
+            Menu::Queue => t!("queue-title"),
+            Menu::AvatarColor(_) => t!("actions-menu-avatar-color"),
+        }
+    }
+}
+
 /// The icon of a Find Related item, in the menu and the command palette.
 pub(super) fn related_icon(related: super::finder::Related) -> &'static str {
     match related {
@@ -705,6 +754,10 @@ pub(super) fn account_list(
 pub(super) struct MenuPopup {
     /// Drawn in the main window (`NOTICES_IN_WINDOW`), not in a window of its own.
     pub(super) inline: bool,
+    /// In a window of its own that takes the keyboard, the menu holds the focus there
+    /// (keys still reach it through `_keys`): the node its lit item is said as focused
+    /// under. Drawn in the main window, the window's own focus is that node.
+    pub(super) focus: gpui::FocusHandle,
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
@@ -730,6 +783,11 @@ pub(super) struct MenuPopup {
     pub(super) colors: Option<(usize, Option<String>, crate::side_scroll::SideScroll)>,
     /// Opened beside a row's menu, as its submenu (`Nimbra::row_sub`).
     pub(super) sub: bool,
+    /// A row's menu: each item's key, as a screen reader says it (empty for none).
+    pub(super) keys: Vec<SharedString>,
+    /// A row's menu: the item whose menu it last opened beside it (Move to, Label), while
+    /// it is lit: said as expanded.
+    pub(super) sub_shown: Option<usize>,
     /// A row's menu: where the pointer is and was a move before (window points), and the
     /// row it is over but not lit while it heads for the menu beside (`aiming`).
     pub(super) pointer: Option<gpui::Point<f32>>,
@@ -1547,6 +1605,7 @@ impl MenuPopup {
                     owner.sub_window = None;
                     owner.sub_inline = None;
                     owner.sub_keys = false;
+                    owner.sub_closed(cx);
                 } else {
                     owner.menu_window = None;
                     owner.menu_dismissed = Some((menu, std::time::Instant::now()));
@@ -1748,9 +1807,11 @@ impl MenuPopup {
             return;
         }
         if self.arrows.contains(&index) {
+            self.sub_shown = Some(index);
             self.owner
                 .update(cx, |owner, cx| owner.row_sub(index, true, cx))
                 .ok();
+            cx.notify();
             return;
         }
         // Writing help's languages: what was typed, for the row that takes it.
@@ -1811,7 +1872,18 @@ impl MenuPopup {
             let owner = self.owner.clone();
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SUB_DELAY).await;
-                let still = this.read_with(cx, |this, _| this.active == Some(index));
+                let still = this.update(cx, |this, cx| {
+                    let still = this.active == Some(index);
+                    if still {
+                        // Opened beside it, or closed for another row.
+                        let shown = this.arrows.contains(&index).then_some(index);
+                        if this.sub_shown != shown {
+                            this.sub_shown = shown;
+                            cx.notify();
+                        }
+                    }
+                    still
+                });
                 if still.unwrap_or(false) {
                     owner.update(cx, |o, cx| o.row_sub(index, false, cx)).ok();
                 }
@@ -1946,6 +2018,8 @@ impl MenuPopup {
         let (_, label, _) = &self.items[index];
         div()
             .id(("menu-item", index))
+            .role(gpui::Role::RadioGroup)
+            .aria_label(label.clone())
             .flex()
             .flex_none()
             .flex_col()
@@ -2032,8 +2106,28 @@ impl MenuPopup {
                         .into_any_element(),
                 );
             }
+            let (spoken, on) = match row {
+                FromRow::Account { email, on, .. } => (SharedString::from(email.clone()), *on),
+                FromRow::Alias {
+                    address, name, on, ..
+                } if !name.is_empty() => (format!("{name} <{address}>").into(), *on),
+                FromRow::Alias { address, on, .. } => (SharedString::from(address.clone()), *on),
+                FromRow::Edit => (t!("actions-menu-edit-addresses"), false),
+            };
             let line = div()
                 .id(("menu-from", index))
+                .map(|d| match row {
+                    FromRow::Edit => d.role(gpui::Role::MenuItem),
+                    _ => d.role(gpui::Role::MenuItemRadio).aria_toggled(if on {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    }),
+                })
+                .aria_label(spoken)
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(self.from.len())
+                .when(active == Some(index), |d| d.aria_active_descendant())
                 .flex()
                 .flex_none()
                 .items_center()
@@ -2113,10 +2207,22 @@ impl Render for MenuPopup {
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
         if !self.from.is_empty() {
-            return self.draw_from(&t, cx).into_any_element();
+            return self
+                .draw_from(&t, cx)
+                .id("menu-popup")
+                .track_focus(&self.focus)
+                .role(gpui::Role::Menu)
+                .aria_label(self.menu.a11y_name())
+                .into_any_element();
         }
         if self.menu == Menu::Queue {
-            return self.draw_queue(&t, window).into_any_element();
+            return self
+                .draw_queue(&t, window)
+                .id("menu-popup")
+                .track_focus(&self.focus)
+                .role(gpui::Role::Dialog)
+                .aria_label(self.menu.a11y_name())
+                .into_any_element();
         }
         let card = div()
             .flex()
@@ -2149,6 +2255,10 @@ impl Render for MenuPopup {
             })),
         };
         div()
+            .id("menu-popup")
+            .track_focus(&self.focus)
+            .role(gpui::Role::Menu)
+            .aria_label(self.menu.a11y_name())
             .size_full()
             .p(dp(MENU_MARGIN))
             .font_family(crate::theme::SANS)
@@ -2202,11 +2312,45 @@ impl MenuPopup {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let (icon_name, label, tint) = &self.items[index];
+        // A screen reader is told the item's whole name, not the one cut to the row.
+        let spoken = label.clone();
         let label = name.map_or_else(|| label.clone(), SharedString::from);
         let enabled = self.enabled;
         let hover = t.hover;
+        let key = self.keys.get(index).filter(|k| !k.is_empty()).cloned();
+        let switch = self
+            .switch
+            .filter(|(row, _)| *row == index)
+            .map(|(_, light)| light);
         div()
             .id(("menu-item", index))
+            .role(gpui::Role::MenuItem)
+            .aria_label(spoken)
+            .aria_position_in_set(index + 1)
+            .aria_size_of_set(self.items.len())
+            .when_some(key, |d, key| d.aria_keyshortcuts(key))
+            .when_some(switch, |d, light| {
+                d.aria_value(if light {
+                    t!("menu-appearance-light")
+                } else {
+                    t!("menu-appearance-dark")
+                })
+            })
+            .when(self.arrows.contains(&index), |d| {
+                d.aria_expanded(self.sub_shown == Some(index) && self.active == Some(index))
+            })
+            // The lit item is said as focused, unless the menu it opened beside this one
+            // is showing: that one's lit item claims it then (one claim a frame).
+            .when(
+                enabled && self.active == Some(index) && self.sub_shown != Some(index),
+                |d| match &self.picker {
+                    // The search beside the labels has the keyboard (a combobox).
+                    Some(picker) => {
+                        d.aria_active_descendant_of(&picker.search.read(cx).focus_handle(cx))
+                    }
+                    None => d.aria_active_descendant(),
+                },
+            )
             .flex()
             .flex_none()
             .items_center()
@@ -2237,7 +2381,7 @@ impl MenuPopup {
                     None,
                 ))
             })
-            .when(!enabled, |d| d.text_color(t.text3))
+            .when(!enabled, |d| d.text_color(t.text3).aria_disabled(true))
             .when(enabled && self.active == Some(index), |d| d.bg(hover))
             .when(enabled, |d| {
                 d.cursor_pointer()
@@ -2368,6 +2512,12 @@ impl MenuPopup {
                     };
                     let row = self
                         .row(item, Some(fit(&label.own, room)), after, t, cx)
+                        // As the sidebar's tree: how deep, and whether its labels show.
+                        .aria_label(label.own.clone())
+                        .aria_level(label.depth + 1)
+                        .when(label.parent, |d| {
+                            d.aria_expanded(picker.open.contains(&item))
+                        })
                         .pl(dp(10. + sidebar::LABEL_INDENT * label.depth as f32))
                         .into_any_element();
                     match folding {
@@ -2394,6 +2544,7 @@ impl MenuPopup {
                 t,
                 cx,
             )
+            .aria_label(name)
         });
         card.child(
             div()
@@ -3164,13 +3315,22 @@ impl Nimbra {
         let dark = self.dark;
         let display_id = crate::popup::display_of(window, cx);
         let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
+        // A row's menu: the keys of what its items do, for a screen reader.
+        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_)) {
+            self.row_actions.iter().map(|a| a.key()).collect()
+        } else {
+            Vec::new()
+        };
         // In the main window itself on Linux (`NOTICES_IN_WINDOW`): a pop-up window's round
         // corners showed the desktop's blur behind them, and a scaled screen put it apart
         // from what opened it.
-        let inline = NOTICES_IN_WINDOW;
+        let inline = NOTICES_IN_WINDOW && !own_window_in_tests();
         // Beside a row's menu in the same window, opened by the pointer: its search leaves
         // the keyboard where it is, with the row's menu, until it is clicked.
         let search_focus = !(inline && sub) || self.sub_keys;
+        // A window of its own that takes the keyboard (`popup::open`'s `focus`, below): the
+        // menu itself holds the focus there, so a screen reader hears its lit item.
+        let takes_keys = !inline && (!sub || self.sub_keys);
         let build = move |window: &mut Window, cx: &mut App| {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`); drawn in
@@ -3226,8 +3386,13 @@ impl Nimbra {
                         _typing,
                     }
                 });
+                let focus = cx.focus_handle();
+                if takes_keys && picker.is_none() {
+                    window.focus(&focus, cx);
+                }
                 MenuPopup {
                     inline,
+                    focus,
                     picker,
                     queue: queue_rows,
                     owner,
@@ -3244,6 +3409,8 @@ impl Nimbra {
                     switch,
                     colors,
                     sub,
+                    keys: item_keys,
+                    sub_shown: None,
                     pointer: None,
                     last: None,
                     pending: None,
@@ -3330,8 +3497,7 @@ impl Nimbra {
             return;
         }
         // Opened by the pointer, the keyboard stays with the row's menu.
-        let focus = !sub || self.sub_keys;
-        let opened = crate::popup::open(cx, bounds, display_id, focus, true, build);
+        let opened = crate::popup::open(cx, bounds, display_id, takes_keys, true, build);
         match opened {
             Ok(handle) if sub => {
                 self.sub_window = Some((menu, handle));
@@ -3367,6 +3533,7 @@ impl Nimbra {
 
     /// The menu beside a row's menu goes (`row_sub`).
     pub(super) fn close_sub(&mut self, cx: &mut Context<Self>) {
+        let was_open = self.sub_menu().is_some();
         if let Some((_, handle)) = self.sub_window.take() {
             remove_popup(handle, cx);
         }
@@ -3374,6 +3541,29 @@ impl Nimbra {
             cx.notify();
         }
         self.sub_keys = false;
+        if was_open {
+            self.sub_closed(cx);
+        }
+    }
+
+    /// The row's menu is told its submenu went: its item is no longer said as expanded,
+    /// and its lit item claims the screen reader's focus again. After what is busy now,
+    /// which may be the row's menu itself.
+    fn sub_closed(&self, cx: &mut Context<Self>) {
+        let inline = self.menu_inline.as_ref().map(|m| m.0.clone());
+        let window = self.menu_window;
+        cx.defer(move |cx| {
+            let forget = |popup: &mut MenuPopup, cx: &mut Context<MenuPopup>| {
+                if popup.sub_shown.take().is_some() {
+                    cx.notify();
+                }
+            };
+            if let Some(popup) = inline {
+                popup.update(cx, forget);
+            } else if let Some(handle) = window {
+                handle.update(cx, |popup, _, cx| forget(popup, cx)).ok();
+            }
+        });
     }
 
     /// The menu open beside a row's menu, in a window of its own or drawn beside it.
@@ -4912,6 +5102,8 @@ impl Nimbra {
         let item = move |id: usize, icon_name: &str, label: SharedString, tint: Hsla| {
             div()
                 .id(("menu-item", id))
+                .role(gpui::Role::MenuItem)
+                .aria_label(label.clone())
                 .press(t)
                 .flex()
                 .items_center()
@@ -4926,6 +5118,8 @@ impl Nimbra {
         };
         let panel = div()
             .id("menu")
+            .role(gpui::Role::Menu)
+            .aria_label(menu.a11y_name())
             .absolute()
             .top(dp(50.))
             .flex()
@@ -5025,6 +5219,26 @@ impl Nimbra {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests of the Mac's and Windows' way: menus in windows of their own, not drawn in the
+    /// main window (`NOTICES_IN_WINDOW`).
+    pub(super) static OWN_WINDOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a test asked for menus in windows of their own (`OWN_WINDOW`); never outside
+/// tests.
+fn own_window_in_tests() -> bool {
+    #[cfg(test)]
+    {
+        OWN_WINDOW.get()
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
 /// Whether `at` is in `bounds` (design points).
 fn inside((x, y): (f32, f32), (left, top, width, height): Bounds4) -> bool {
     (left..=left + width).contains(&x) && (top..=top + height).contains(&y)
@@ -5075,6 +5289,10 @@ pub(super) fn signature_name(name: &str) -> SharedString {
 #[cfg(test)]
 #[path = "menus_tests.rs"]
 mod window_tests;
+
+#[cfg(test)]
+#[path = "overlays_a11y_tests.rs"]
+mod a11y_window_tests;
 
 #[cfg(test)]
 mod tests {

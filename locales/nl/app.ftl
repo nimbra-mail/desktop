@@ -262,3 +262,8 @@ app-cooldown-now = Opnieuw proberen…
 # The notification when that starts.
 app-cooldown-title = Synchronisatie gepauzeerd
 app-cooldown-body = { $account } heeft de limiet van zijn maildienst bereikt. Nimbra probeert het zelf opnieuw over { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Gesprekken

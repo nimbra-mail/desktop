@@ -16,6 +16,7 @@ settings-tab-assistants = Assistenten MCP
 settings-tab-shortcuts = Sneltoetsen
 settings-tab-about = Over
 settings-tab-diagnostics = Diagnose
+settings-sections-a11y = Onderdelen van Instellingen
 
 settings-cancel = Annuleer
 
@@ -435,6 +436,7 @@ settings-signature-delete = Verwijder handtekening
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Voorvertoning
+settings-signature-mode-a11y = Opmaak van handtekening
 settings-signature-text-hint = Opgemaakt als een bericht: { -mod }B, { -mod }I, { -mod }U en { -mod }K voor links.
 settings-signature-html-hint = Scripts, formulieren en onveilige links worden bij het bewaren verwijderd.
 settings-signature-preview-hint = Afbeeldingen worden op deze { -device } bewaard.

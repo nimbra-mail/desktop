@@ -221,3 +221,12 @@ actions-menu-send-now = Send nå
 
 actions-menu-view-source = Vis kildekode
 actions-menu-appearance = Utseende
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Handlinger for samtale
+actions-menu-mailbox-a11y = Handlinger for postkasse
+actions-menu-label-a11y = Handlinger for etikett
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Forrige måned
+actions-snooze-next-month-a11y = Neste måned

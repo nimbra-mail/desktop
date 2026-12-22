@@ -681,6 +681,8 @@ impl Nimbra {
     }
 
     pub(super) fn palette(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let field = self.palette_input.read(cx).focus_handle(cx);
+        let listening = crate::a11y::listening();
         let lit_color = t.violet;
         let path_color = t.text3;
         let rows = self
@@ -713,8 +715,29 @@ impl Nimbra {
                         .pb(dp(4.))
                         .child(overline(crate::i18n::upper(h), t.text3))
                 });
+                // For a screen reader: its name (the group it starts and its hint said
+                // after), where it is, its key, and whether it is lit: said as focused while
+                // the field beside the rows has the keyboard (a combobox).
                 let line = div()
                     .id(("palette-row", i))
+                    .role(gpui::Role::ListBoxOption)
+                    .aria_label(row.label.clone())
+                    .when(listening, |d| {
+                        let said = crate::a11y::spoken_join(
+                            row.head
+                                .iter()
+                                .map(|h| h.as_ref())
+                                .chain([row.hint.as_str()]),
+                        );
+                        d.when(!said.is_empty(), |d| d.aria_description(said))
+                            .when(!row.key.is_empty(), |d| {
+                                d.aria_keyshortcuts(crate::shortcuts::shown(&row.key))
+                            })
+                    })
+                    .aria_selected(active)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(self.palette_rows.len())
+                    .when(active, |d| d.aria_active_descendant_of(&field))
                     .flex()
                     .items_center()
                     .gap(dp(10.))
@@ -783,6 +806,12 @@ impl Nimbra {
             .child(
                 super::finder::panel(t, panel_w)
                     .id("palette")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(if moving {
+                        t!("palette-move-to-badge")
+                    } else {
+                        t!("palette-a11y")
+                    })
                     .on_click(|_, _, cx| cx.stop_propagation())
                     // The field as the search panel's: its size, space and icon.
                     .child(
@@ -824,9 +853,27 @@ impl Nimbra {
                                     .child(self.palette_input.clone()),
                             ),
                     )
+                    // How many rows the words found, said as they change.
+                    .child(
+                        div()
+                            .id("palette-count")
+                            .absolute()
+                            .size_0()
+                            .role(gpui::Role::Status)
+                            .aria_live(gpui::Live::Polite)
+                            .when(listening, |d| {
+                                d.aria_label(if empty {
+                                    t!("palette-no-matches")
+                                } else {
+                                    t!("palette-count-a11y", n = self.palette_rows.len())
+                                })
+                            }),
+                    )
                     .child(
                         div()
                             .id("palette-rows")
+                            .role(gpui::Role::ListBox)
+                            .aria_label(t!("palette-results-a11y"))
                             .flex()
                             .flex_col()
                             .max_h(dp(self.panel_rows_height(0.)))

@@ -103,7 +103,12 @@ fn shield() -> Div {
 
 impl Nimbra {
     pub(super) fn skeleton(&self, t: &Theme) -> impl IntoElement {
+        // Its shapes are decoration: a screen reader hears only that mail is loading.
         div()
+            .id("loading")
+            .role(gpui::Role::Status)
+            .aria_label(t!("list-loading-a11y"))
+            .aria_live(gpui::Live::Polite)
             .flex()
             .flex_1()
             .min_w(dp(0.))

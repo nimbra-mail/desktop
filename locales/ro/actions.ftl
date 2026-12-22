@@ -225,3 +225,12 @@ actions-menu-send-now = Trimite acum
 
 actions-menu-view-source = Vezi sursa
 actions-menu-appearance = Aspect
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Acțiuni pentru conversație
+actions-menu-mailbox-a11y = Acțiuni pentru căsuță
+actions-menu-label-a11y = Acțiuni pentru etichetă
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Luna anterioară
+actions-snooze-next-month-a11y = Luna următoare

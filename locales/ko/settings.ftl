@@ -16,6 +16,7 @@ settings-tab-assistants = 어시스턴트 MCP
 settings-tab-shortcuts = 단축키
 settings-tab-about = 정보
 settings-tab-diagnostics = 진단
+settings-sections-a11y = 설정 섹션
 
 settings-cancel = 취소
 
@@ -429,6 +430,7 @@ settings-signature-delete = 서명 삭제
 settings-signature-text = 텍스트
 settings-signature-html = HTML
 settings-signature-preview = 미리보기
+settings-signature-mode-a11y = 서명 형식
 settings-signature-text-hint = 메시지처럼 서식 지정: { -mod }B, { -mod }I, { -mod }U, 링크는 { -mod }K.
 settings-signature-html-hint = 저장할 때 스크립트, 양식 및 안전하지 않은 링크는 제거됩니다.
 settings-signature-preview-hint = 이미지는 이 { -device }에 보관됩니다.

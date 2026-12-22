@@ -16,6 +16,7 @@ settings-tab-assistants = Asistenți MCP
 settings-tab-shortcuts = Scurtături
 settings-tab-about = Despre
 settings-tab-diagnostics = Diagnosticare
+settings-sections-a11y = Secțiunile setărilor
 
 settings-cancel = Anulează
 
@@ -441,6 +442,7 @@ settings-signature-delete = Șterge semnătura
 settings-signature-text = Text
 settings-signature-html = HTML
 settings-signature-preview = Previzualizare
+settings-signature-mode-a11y = Formatul semnăturii
 settings-signature-text-hint = Formatată ca un mesaj: { -mod }B, { -mod }I, { -mod }U și { -mod }K pentru linkuri.
 settings-signature-html-hint = Scripturile, formularele și linkurile nesigure sunt eliminate la salvare.
 settings-signature-preview-hint = Imaginile sunt păstrate pe acest { -device }.

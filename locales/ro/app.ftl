@@ -272,3 +272,8 @@ app-cooldown-now = Se reîncearcă…
 # The notification when that starts.
 app-cooldown-title = Sincronizare întreruptă
 app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimbra reîncearcă singură în { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversații

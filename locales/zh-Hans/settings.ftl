@@ -16,6 +16,7 @@ settings-tab-assistants = 助手 MCP
 settings-tab-shortcuts = 快捷键
 settings-tab-about = 关于
 settings-tab-diagnostics = 诊断
+settings-sections-a11y = 设置分区
 
 settings-cancel = 取消
 
@@ -429,6 +430,7 @@ settings-signature-delete = 删除签名
 settings-signature-text = 文本
 settings-signature-html = HTML
 settings-signature-preview = 预览
+settings-signature-mode-a11y = 签名格式
 settings-signature-text-hint = 格式与邮件相同：{ -mod }B、{ -mod }I、{ -mod }U，{ -mod }K 添加链接。
 settings-signature-html-hint = 存储时会移除脚本、表单和不安全的链接。
 settings-signature-preview-hint = 图片保存在这台{ -device }上。

@@ -621,7 +621,9 @@ impl Nimbra {
                 .id("send-scheduled-now")
                 .press_soft()
                 .when(sending, |b| b.opacity(0.6))
-                .tooltip(tip(t.dark, t!("scheduling-send-it-now"), send_key))
+                .role(gpui::Role::Button)
+                .aria_disabled(sending)
+                .labelled_tip(t.dark, t!("scheduling-send-it-now"), send_key)
                 .on_click(cx.listener(|this, _, _, cx| this.send_scheduled_now(cx))),
             )
             .child(div().w(dp(6.)))
@@ -631,7 +633,8 @@ impl Nimbra {
                     .id("change-time")
                     .relative()
                     .press(t)
-                    .tooltip(tip(t.dark, t!("scheduling-change-time-tip"), time_key))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("scheduling-change-time-tip"), time_key)
                     // Where Change time's menu drops from, also when opened with H.
                     .child(
                         gpui::canvas(
@@ -654,12 +657,21 @@ impl Nimbra {
                 action_button(t, "x", &t!("scheduling-cancel"), !narrow)
                     .id("cancel-schedule")
                     .press(t)
-                    .tooltip(tip(t.dark, t!("scheduling-cancel-tip"), cancel_key))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("scheduling-cancel-tip"), cancel_key)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_schedule(cx))),
             )
             .child(div().flex_1())
             .when(!narrow, |d| {
-                d.child(div().flex_none().pr(dp(7.)).child(mono(when, t.text3)))
+                d.child(
+                    div()
+                        .id("scheduled-when")
+                        .role(gpui::Role::Label)
+                        .aria_label(when.clone())
+                        .flex_none()
+                        .pr(dp(7.))
+                        .child(mono(when, t.text3)),
+                )
             })
     }
 

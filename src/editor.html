@@ -144,12 +144,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 </head>
 <body>
 <div id="wrap">
-  <div id="editor" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
-  <div id="source" contenteditable="plaintext-only" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__BODY_LABEL__" aria-placeholder="__BODY_PLACEHOLDER__" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
+  <div id="source" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="__SOURCE_PLACEHOLDER__" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
   <button id="sighandle" title="__SIGNATURE_TIP__"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">__SIGNATURE_ADD__</span></button>
-  <div id="sigbox"><div id="signature" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
+  <div id="sigbox"><div id="signature" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__SIGNATURE_LABEL__" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
   <button id="more" title="__QUOTE_TIP__">•••</button>
-  <div id="quote" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
+  <div id="quote" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__QUOTE_LABEL__" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
 </div>
 <div id="linkpop"><span>__LINK_GO__</span><a id="linkurl" href="#"></a><span class="sep">|</span><button id="linkchange">__LINK_CHANGE__</button><span class="sep">|</span><button id="linkremove">__LINK_REMOVE__</button></div>
 <div id="dropcaret"></div>
@@ -178,8 +178,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   <button data-align="justifyCenter" title="__ALIGN_CENTER__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M17 12H7M19 19H5"/></svg></button>
   <button data-align="justifyRight" title="__ALIGN_RIGHT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M21 12H9M21 19H7"/></svg></button>
 </div>
-<div id="linkbar"><input id="url" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
-<div id="altbar"><input id="alt" placeholder="__IMAGE_ALT_PLACEHOLDER__" autocomplete="off"></div>
+<div id="linkbar"><input id="url" aria-label="__LINK_PLACEHOLDER__" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
+<div id="altbar"><input id="alt" aria-label="__IMAGE_ALT__" placeholder="__IMAGE_ALT_PLACEHOLDER__" autocomplete="off"></div>
 <script nonce="__NONCE__">
 (() => {
   const editor = document.getElementById('editor');
@@ -1621,7 +1621,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       shown.classList.add('reveal');
       shown.addEventListener('animationend', () => shown.classList.remove('reveal'), { once: true });
     },
-    placeholder(text) { editor.dataset.placeholder = String(text); },
+    placeholder(text) { editor.dataset.placeholder = String(text); editor.setAttribute('aria-placeholder', String(text)); },
+    // What a screen reader calls the editable text (the message's, unless set).
+    label(text) { editor.setAttribute('aria-label', String(text)); },
     theme(vars) {
       for (const [name, value] of Object.entries(vars)) {
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));

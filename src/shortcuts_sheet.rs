@@ -91,7 +91,7 @@ impl ShortcutsSheet {
 
     /// The tabs: a segmented control like the list's All / Unread, its highlight sliding from
     /// the old tab to the new one.
-    fn tabs(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
+    fn tabs(&self, t: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let widths: Vec<f32> = SHORTCUT_TABS
             .iter()
             .map(|(name, _)| {
@@ -140,6 +140,9 @@ impl ShortcutsSheet {
                 .into_any_element()
         };
         div()
+            .id("shortcut-tabs")
+            .role(gpui::Role::TabList)
+            .aria_label(t!("shortcuts-sheet-title"))
             .relative()
             .flex()
             .flex_none()
@@ -153,6 +156,14 @@ impl ShortcutsSheet {
             .children(SHORTCUT_TABS.iter().enumerate().map(|(i, (name, _))| {
                 div()
                     .id(("shortcut-tab", i))
+                    // The tab shown is said as focused: the window has the keyboard, and
+                    // ← and → move between them.
+                    .role(gpui::Role::Tab)
+                    .aria_label(crate::i18n::lookup(name, None))
+                    .aria_selected(i == self.tab)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(SHORTCUT_TABS.len())
+                    .when(i == self.tab, |d| d.aria_active_descendant())
                     .w(dp(widths[i]))
                     .h(dp(TAB_H))
                     .flex()
@@ -177,6 +188,9 @@ impl ShortcutsSheet {
                 .child(mono(label, t.text3).text_size(dp(10.5)))
         };
         let table = div()
+            .id("shortcut-table")
+            .role(gpui::Role::List)
+            .aria_label(crate::i18n::lookup(SHORTCUT_TABS[self.tab].0, None))
             .flex()
             .flex_col()
             .flex_none()
@@ -197,8 +211,15 @@ impl ShortcutsSheet {
                     .child(cell_head(t!("shortcuts-sheet-key")))
                     .child(cell_head(t!("shortcuts-sheet-action"))),
             )
-            .children(rows.iter().map(|(caps, action)| {
+            .children(rows.iter().enumerate().map(|(i, (caps, action))| {
                 div()
+                    .id(("shortcut-row", i))
+                    // What it does, and its keys as words ("G then I", "⌘K").
+                    .role(gpui::Role::ListItem)
+                    .aria_label(crate::i18n::lookup(action, None))
+                    .aria_keyshortcuts(spoken_keys(caps))
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(rows.len())
                     .flex()
                     .items_center()
                     .h(dp(ROW_H))
@@ -232,13 +253,47 @@ impl ShortcutsSheet {
     }
 }
 
+/// A row's keys as a screen reader is told them: each key as it is written here (⌘ as
+/// Ctrl off the Mac), the words between them as they are.
+fn spoken_keys(caps: &[crate::keyboard::Cap]) -> String {
+    pieces(caps)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Key(key) => crate::shortcuts::shown(&key),
+            Piece::Word(word) => word,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 impl Render for ShortcutsSheet {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
+        // The hint under the title, in one piece: "Press ? to open this again".
+        let hint: SharedString = {
+            let key = crate::shortcuts::label("shortcuts");
+            if key.is_empty() {
+                t!("shortcuts-sheet-open-from-help")
+            } else {
+                format!(
+                    "{} {} {}",
+                    t!("shortcuts-sheet-press-before"),
+                    crate::shortcuts::shown(&key),
+                    t!("shortcuts-sheet-press-after")
+                )
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .into()
+            }
+        };
         let root = div()
             .id("shortcuts-sheet")
+            .role(gpui::Role::Dialog)
+            .aria_label(t!("shortcuts-sheet-title"))
+            .aria_description(hint)
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
             .track_focus(&self.focus)
@@ -262,7 +317,13 @@ impl Render for ShortcutsSheet {
                     .flex()
                     .flex_col()
                     .gap(dp(6.))
-                    .child(title_text(&t!("shortcuts-sheet-title"), 22., t.text))
+                    .child(
+                        title_text(&t!("shortcuts-sheet-title"), 22., t.text)
+                            .id("shortcuts-title")
+                            .role(gpui::Role::Heading)
+                            .aria_level(1)
+                            .aria_label(t!("shortcuts-sheet-title")),
+                    )
                     .child(
                         div()
                             .flex()

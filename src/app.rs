@@ -9,6 +9,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 
+use crate::a11y::Accessible as _;
 use crate::arrival::{Arrival, drop_for};
 use crate::checking::{Asked, Checks, within, within_unless};
 use crate::data::{Mail, inbox};
@@ -161,6 +162,9 @@ pub use spaces::GoSpace;
 mod sample_spaces;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
+#[cfg(test)]
+#[path = "a11y_tests.rs"]
+pub(crate) mod a11y_tests;
 #[cfg(test)]
 #[path = "account_switch_tests.rs"]
 mod account_switch_tests;
@@ -3191,6 +3195,21 @@ impl Nimbra {
         this
     }
 
+    /// Whether the main window's panes may claim the screen reader's focus
+    /// (`aria_active_descendant`) for their selected row: not while a menu, the finder,
+    /// the palette, a Space's menu or a sheet is over them, which claims its own lit item.
+    /// GPUI keeps a claim only under the focused node, and those menus are drawn under the
+    /// window's focused root too: two claims there in one frame panic in debug builds.
+    pub(super) fn panes_claim_a11y_focus(&self) -> bool {
+        self.menu.is_none()
+            && !self.menu_open()
+            && !self.finder_open
+            && !self.palette
+            && self.space_menu.is_none()
+            && self.home_menu.is_none()
+            && !self.modal_open()
+    }
+
     /// A sheet or dialog is open over the main window's content (Add account or Sign in
     /// again, a confirmation, New label). While it is, it alone takes the keyboard: the
     /// window's shortcuts and the composer's keys are off (its key context is `shortcuts::MODAL`), and
@@ -3482,6 +3501,9 @@ impl Nimbra {
             .child(
                 div()
                     .id("confirm")
+                    .role(gpui::Role::AlertDialog)
+                    .aria_label(title.clone())
+                    .aria_description(body.clone())
                     .w(dp(width))
                     // A narrow window: narrower, its buttons wrapping (`ui::dialog_buttons`).
                     .max_w(gpui::relative(0.9))
@@ -3510,6 +3532,7 @@ impl Nimbra {
                                 Some(
                                     button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
                                         .id("confirm-cancel")
+                                        .a11y_button(t!("app-cancel"))
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.confirm = None;
@@ -3525,6 +3548,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id("confirm-edit")
+                                    .a11y_button(t!("app-assistant-edit"))
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Some(Ask::SendForAssistant(send)) =
@@ -3548,6 +3572,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id("confirm-yes")
+                                    .a11y_button(yes.clone())
                                     .press_soft()
                                     .when(!sending, |d| d.text_color(t.rose))
                                     // Nothing picked: nothing to delete.
@@ -4752,6 +4777,7 @@ impl Nimbra {
                 .child(crate::ui::glow(
                     button(t, ButtonKind::Primary, &label, None)
                         .id("status-action")
+                        .a11y_button(label.clone())
                         .press_soft()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if matches!(this.status, Status::Failed(_)) {
@@ -4775,6 +4801,7 @@ impl Nimbra {
                             None,
                         )
                         .id("status-other")
+                        .a11y_button(t!("app-status-other-address"))
                         .press_soft()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.open_account_sheet_for_address(cx)),
@@ -4800,6 +4827,8 @@ impl Nimbra {
                     .child(
                         div()
                             .id(id)
+                            .role(gpui::Role::Link)
+                            .aria_label(label.clone())
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(accent)
                             .cursor_pointer()
@@ -4944,6 +4973,8 @@ impl Render for Nimbra {
         self.ai_card_follow(cx);
         // Another conversation opens at its top, not where the last one was scrolled to.
         self.reader_follow();
+        // Before anything is built: whether to build what only a screen reader needs.
+        crate::a11y::note_listening(window);
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
@@ -5356,6 +5387,9 @@ impl Nimbra {
                 "Mail"
             })
             .track_focus(&self.focus)
+            // The node that holds keyboard focus in the main window: it needs a role to be
+            // in the tree, or GPUI ignores the selected row's `aria_active_descendant`.
+            .role(gpui::Role::Group)
             // A Space's menu takes the arrows, Return and Esc before anything else does.
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
@@ -5805,6 +5839,8 @@ impl Nimbra {
                 d.child(
                     div()
                         .id("offline-dot")
+                        .role(gpui::Role::Image)
+                        .aria_label(self.offline_label())
                         .absolute()
                         .left(dp(8.))
                         .top(dp(22.))

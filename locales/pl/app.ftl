@@ -282,3 +282,8 @@ app-cooldown-now = Ponawianie…
 # The notification when that starts.
 app-cooldown-title = Synchronizacja wstrzymana
 app-cooldown-body = Konto { $account } osiągnęło limit swojej usługi poczty. Nimbra sama spróbuje ponownie za { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Wątki

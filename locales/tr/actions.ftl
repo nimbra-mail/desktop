@@ -221,3 +221,12 @@ actions-menu-send-now = Şimdi gönder
 
 actions-menu-view-source = Kaynağı görüntüle
 actions-menu-appearance = Görünüm
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Görüşme eylemleri
+actions-menu-mailbox-a11y = Posta kutusu eylemleri
+actions-menu-label-a11y = Etiket eylemleri
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Önceki ay
+actions-snooze-next-month-a11y = Sonraki ay

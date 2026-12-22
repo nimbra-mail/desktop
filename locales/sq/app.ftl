@@ -265,3 +265,8 @@ app-cooldown-now = Po riprovohet…
 # The notification when that starts.
 app-cooldown-title = Sinkronizimi u pezullua
 app-cooldown-body = { $account } arriti kufirin e shërbimit të vet të postës. Nimbra riprovon vetë pas { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Biseda

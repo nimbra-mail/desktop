@@ -16,6 +16,7 @@ settings-tab-assistants = Asistanlar MCP
 settings-tab-shortcuts = Kısayollar
 settings-tab-about = Hakkında
 settings-tab-diagnostics = Tanılama
+settings-sections-a11y = Ayar bölümleri
 
 settings-cancel = Vazgeç
 
@@ -435,6 +436,7 @@ settings-signature-delete = İmzayı sil
 settings-signature-text = Metin
 settings-signature-html = HTML
 settings-signature-preview = Önizleme
+settings-signature-mode-a11y = İmza biçimi
 settings-signature-text-hint = İleti gibi biçimlendirilir: { -mod }B, { -mod }I, { -mod }U ve bağlantılar için { -mod }K.
 settings-signature-html-hint = Kaydedilirken betikler, formlar ve güvenli olmayan bağlantılar çıkarılır.
 settings-signature-preview-hint = Resimler bu { -device } üzerinde tutulur.

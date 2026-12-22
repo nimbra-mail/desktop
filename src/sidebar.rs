@@ -201,7 +201,8 @@ impl Nimbra {
             .cursor_pointer()
             .text_color(t.text3)
             .hover(move |s| s.bg(hover))
-            .tooltip(tip(t.dark, tooltip, ""))
+            .role(gpui::Role::Button)
+            .labelled_tip(t.dark, tooltip, "")
             .child("+")
             .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
     }
@@ -216,8 +217,15 @@ impl Nimbra {
     ) -> Stateful<Div> {
         let open = self.section_open(key);
         let bright = t.text2;
-        div()
+        let row = div()
             .id(("section", view_key_for_section(key)))
+            // For a screen reader, the top of its part of the sidebar's tree: its rows are a
+            // level in, and it says whether they show.
+            .role(gpui::Role::TreeItem)
+            .aria_label(label.clone())
+            .aria_level(1)
+            .aria_selected(false)
+            .aria_expanded(open)
             .group("section")
             .flex()
             .items_center()
@@ -232,7 +240,8 @@ impl Nimbra {
                 open,
                 self.fold_moving(key).map(|n| ("section-arrow", n)),
             ))
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key, cx)));
+        fold_actions(row, open, cx, move |this, cx| this.toggle_fold(key, cx))
     }
 
     /// The title of the labels' `section`, taking one of them dropped there back to the top.
@@ -877,11 +886,14 @@ impl Nimbra {
                     .press(t)
                     // Highlighted while the sidebar is hidden, like the list button.
                     .when(!self.sidebar_open, |d| d.bg(t.selected))
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .accessibility_id("toggle-sidebar")
+                    .aria_expanded(self.sidebar_open)
+                    .labelled_tip(
                         t.dark,
                         t!("sidebar-toggle"),
                         crate::shortcuts::label("toggle-sidebar"),
-                    ))
+                    )
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
             )
             .child(div().w(dp(6.)))
@@ -889,22 +901,24 @@ impl Nimbra {
                 control("back", self.can_go_back())
                     .id("go-back")
                     .press(t)
-                    .tooltip(tip(
-                        t.dark,
-                        t!("sidebar-back"),
-                        crate::shortcuts::label("back"),
-                    ))
+                    .role(gpui::Role::Button)
+                    .aria_disabled(!self.can_go_back())
+                    .accessibility_id("go-back")
+                    .labelled_tip(t.dark, t!("sidebar-back"), crate::shortcuts::label("back"))
                     .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
             )
             .child(
                 control("next", self.can_go_forward())
                     .id("go-forward")
                     .press(t)
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .aria_disabled(!self.can_go_forward())
+                    .accessibility_id("go-forward")
+                    .labelled_tip(
                         t.dark,
                         t!("sidebar-forward"),
                         crate::shortcuts::label("forward"),
-                    ))
+                    )
                     .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
             )
     }
@@ -928,7 +942,9 @@ impl Nimbra {
             .child(
                 div()
                     .id("reload")
-                    .tooltip(tip(
+                    .role(gpui::Role::Button)
+                    .accessibility_id("reload")
+                    .labelled_tip(
                         t.dark,
                         if self.offline {
                             self.offline_label().into()
@@ -936,7 +952,7 @@ impl Nimbra {
                             t!("sidebar-check-mail")
                         },
                         crate::shortcuts::label("reload"),
-                    ))
+                    )
                     .relative()
                     .flex()
                     .flex_none()
@@ -1010,6 +1026,8 @@ impl Nimbra {
         let toggled = key.to_string();
         div()
             .id(id)
+            .role(gpui::Role::Button)
+            .aria_expanded(!folded)
             .flex()
             .items_center()
             .h(dp(NAV_ROW))
@@ -1022,7 +1040,7 @@ impl Nimbra {
                     .filter(|(at, _)| at.elapsed() < FOLD)
                     .map(|(_, n)| ("label-arrow", *n)),
             ))
-            .tooltip(tip(
+            .labelled_tip(
                 t.dark,
                 match (folded, say_folder) {
                     (true, true) => t!("sidebar-show-folders-inside"),
@@ -1031,7 +1049,7 @@ impl Nimbra {
                     (false, false) => t!("sidebar-hide-labels-inside"),
                 },
                 "",
-            ))
+            )
             // Not a press on the row (which opens it, or drags it).
             .own_press()
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1106,9 +1124,18 @@ impl Nimbra {
         );
         let row = nav_in(t, "users", &group.name, None, false, None, 0., Some(arrow))
             .id(("shared-mailbox", at))
+            // Under the Shared section's title, its folders a level further in.
+            .map(|d| tree_item(d, group.name.clone(), 2, false, None))
+            .aria_expanded(!group.folded)
             .press(t)
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_label_fold(&key, cx)))
-            .into_any_element();
+            .on_click(cx.listener({
+                let key = key.clone();
+                move |this, _, _, cx| this.toggle_label_fold(&key, cx)
+            }));
+        let row = fold_actions(row, !group.folded, cx, move |this, cx| {
+            this.toggle_label_fold(&key, cx)
+        })
+        .into_any_element();
         self.fold_row("shared", group.kept, 960 + at, row)
     }
 
@@ -1126,6 +1153,7 @@ impl Nimbra {
         say_folder: bool,
         cursor: &Option<SidebarRow>,
         section: &'static str,
+        level: usize,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let kept = row.kept;
@@ -1237,9 +1265,31 @@ impl Nimbra {
             label.parent && !label.folded,
             std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
         );
+        let said = count_said(count.as_deref(), unread);
         let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
             .when(unread, bold)
             .id(("mailbox", view_key(view)))
+            // Its whole name, as deep in the tree as it is drawn in (`level` at the top of its
+            // section), and whether those under it show.
+            .map(|d| {
+                tree_item(
+                    d,
+                    name.clone(),
+                    level + label.depth + under as usize,
+                    selected,
+                    said,
+                )
+            })
+            .map(|d| self.keyed_row(d, cursor, &SidebarRow::Mailbox(view)))
+            .when(label.parent, |d| {
+                let key = label.fold_key.clone();
+                fold_actions(
+                    d.aria_expanded(!label.folded),
+                    !label.folded,
+                    cx,
+                    move |this, cx| this.toggle_label_fold(&key, cx),
+                )
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
             // Right-click: rename or delete the label; under All inboxes, delete it
             // from the accounts picked. Not one the server keeps (`Label::fixed`).
@@ -1333,6 +1383,28 @@ impl Nimbra {
         tinted.in_sidebar()
     }
 
+    /// The keyboard's cursor is in the sidebar (←), and nothing over the window claims it
+    /// (`panes_claim_a11y_focus`): the row it is on is what a screen reader is told has the focus
+    /// (`aria_active_descendant`), the window's focus staying where it is.
+    pub(super) fn sidebar_claims_focus(&self) -> bool {
+        self.pane == Pane::Sidebar && self.panes_claim_a11y_focus()
+    }
+
+    /// `el`, the sidebar's `row`, claiming the screen reader's focus while the keyboard's
+    /// cursor is on it (`sidebar_claims_focus`).
+    fn keyed_row<E: StatefulInteractiveElement>(
+        &self,
+        el: E,
+        cursor: &Option<SidebarRow>,
+        row: &SidebarRow,
+    ) -> E {
+        if cursor.as_ref() == Some(row) && self.sidebar_claims_focus() {
+            el.aria_active_descendant()
+        } else {
+            el
+        }
+    }
+
     /// The sidebar's search field, at the top of its rows (an empty Space's too): click or
     /// / to search, ✕ to end a search.
     pub(super) fn search_field(
@@ -1347,10 +1419,22 @@ impl Nimbra {
         let shown = !self.finder_open;
         let on = shown && self.mailbox.base() == View::Search;
         let focused = shown && cursor == Some(&SidebarRow::Search);
+        let key = crate::shortcuts::label("focus-search");
         crate::ui::search_frame(t, on, focused)
             .cursor_pointer()
             .id("jump")
             .debug_selector(|| "sidebar-search".into())
+            // A button that opens the search, saying the search that is on.
+            .role(gpui::Role::Button)
+            .aria_label(t!("sidebar-search"))
+            .accessibility_id("sidebar-search")
+            .when(!key.is_empty(), |d| {
+                d.aria_keyshortcuts(crate::shortcuts::shown(&key))
+            })
+            .when(!self.query.is_empty(), |d| d.aria_value(self.typed_query()))
+            .when_some(cursor.filter(|_| self.sidebar_claims_focus()), |d, row| {
+                d.when(*row == SidebarRow::Search, |d| d.aria_active_descendant())
+            })
             .cursor(gpui::CursorStyle::IBeam)
             .on_click(cx.listener(|this, _, _, cx| this.focus_search(cx)))
             .when(cursor == Some(&SidebarRow::Search), |d| {
@@ -1385,14 +1469,14 @@ impl Nimbra {
             )
             // A search is on: ✕ ends it (back to where it started), in place of /.
             .child(if self.query.is_empty() {
-                let key = crate::shortcuts::label("focus-search");
                 div()
                     .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
                     .into_any_element()
             } else {
                 crate::ui::search_end(t)
                     .id("search-clear")
-                    .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("sidebar-clear-search"), "Esc")
                     .own_press()
                     .on_click(cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
@@ -1448,6 +1532,17 @@ impl Nimbra {
         // An IMAP account: its inbox heads MAILBOX, and its labels are folders. Under All
         // inboxes, only when every account is.
         let folders = !demo && bar.folders;
+        // Not under All inboxes: that is every account's inbox already.
+        let split_titled = !folders && !self.every_mode();
+        // How deep a section's rows are in the sidebar's tree, for a screen reader: a level
+        // in from its title, or at the top where it has none (Split Inbox's, at times).
+        let level = |section: &str| {
+            if section == "split" && !split_titled {
+                1
+            } else {
+                2
+            }
+        };
         // Several accounts in the Space shown: All inboxes, and each account on its own.
         // The sample has them only with its Spaces (`NIMBRA_SPACES`).
         let many = (!demo || self.sample_spaces) && self.settings.space_accounts().count() >= 2;
@@ -1483,8 +1578,15 @@ impl Nimbra {
                         FontWeight::NORMAL
                     };
                     let hover = t.hover;
+                    let said = count_said(count.as_deref(), true);
                     let row = div()
                         .id(("account-row", i))
+                        // Under the Accounts title: its whole name, its unread, and whether
+                        // it is the one shown.
+                        .map(|d| tree_item(d, shown_name.clone(), 2, shown, said))
+                        .map(|d| {
+                            self.keyed_row(d, &cursor, &SidebarRow::Account(account.id.clone()))
+                        })
                         .font_weight(weight)
                         .flex()
                         .flex_none()
@@ -1710,8 +1812,17 @@ impl Nimbra {
                 )),
             )
             .id("inbox-labels")
+            // The labels inside the inbox are a level in from it.
+            .map(|d| tree_item(d, self.title(View::Inbox), 2, false, None))
+            .aria_expanded(!inbox_folded)
             .press(t)
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_label_fold(&key, cx)))
+            .on_click(cx.listener({
+                let key = key.clone();
+                move |this, _, _, cx| this.toggle_label_fold(&key, cx)
+            }));
+            let row = fold_actions(row, !inbox_folded, cx, move |this, cx| {
+                this.toggle_label_fold(&key, cx)
+            })
             .into_any_element();
             self.fold_row("labels", kept, 930, row)
         });
@@ -1767,9 +1878,22 @@ impl Nimbra {
                     cx,
                 )
             });
+            let said = count_said(count.as_deref(), unread);
             let row = nav_in(t, icon_name, &title, count, selected, None, 0., arrow)
                 .when(unread, bold)
                 .id(("mailbox", view_key(view)))
+                .map(|d| tree_item(d, title.clone(), level(section), selected, said))
+                .map(|d| self.keyed_row(d, &cursor, &SidebarRow::Mailbox(view)))
+                // The inbox holding labels says whether they show.
+                .when(holding, |d| {
+                    let key = inbox_key.clone();
+                    fold_actions(
+                        d.aria_expanded(!inbox_folded),
+                        !inbox_folded,
+                        cx,
+                        move |this, cx| this.toggle_label_fold(&key, cx),
+                    )
+                })
                 .press(t)
                 // Shown only while its section shows what it hides.
                 .when(hidden, |d| d.opacity(0.5))
@@ -1867,7 +1991,7 @@ impl Nimbra {
                 // The labels inside the inbox, under it.
                 if view == View::Inbox && holds == Some(key) {
                     rows.extend(inbox_lines.iter().cloned().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, key, cx)
+                        self.label_line(t, line, false, say_folder, &cursor, key, level(key), cx)
                     }));
                 }
             }
@@ -1896,6 +2020,14 @@ impl Nimbra {
                     Some(if showing { t.text3 } else { t.text2 }),
                 )
                 .id(("sidebar-hidden", view_key_for_section(key)))
+                // Its words, and whether the hidden mailboxes show for now.
+                .role(gpui::Role::Button)
+                .aria_label(if showing {
+                    t!("sidebar-hide-again")
+                } else {
+                    t!("sidebar-hidden", n = count)
+                })
+                .aria_expanded(showing)
                 // Right-click: show one of them again, or them all, or Settings.
                 .on_mouse_down(
                     MouseButton::Right,
@@ -1922,24 +2054,30 @@ impl Nimbra {
         let split_hidden = hidden_row("split", cx);
         let mailbox_hidden = hidden_row("mailbox", cx);
 
-        let scrolled = div()
-            .id("sidebar")
-            .track_scroll(&self.sidebar_scroll)
+        // The sample mail's own rows (screenshots), as a mailbox's are drawn and named.
+        let demo_row = |id: usize,
+                        section: &'static str,
+                        glyph: &str,
+                        name: SharedString,
+                        count: Option<String>,
+                        tint: Option<Hsla>| {
+            let said = count_said(count.as_deref(), true);
+            let row = nav(t, glyph, &name, count, false, tint)
+                .id(("demo-row", id))
+                .map(|d| tree_item(d, name.clone(), level(section), false, said));
+            self.fold_row(section, false, id, row.into_any_element())
+        };
+
+        // For a screen reader, the rows under the search field are a tree: each section's
+        // title at the top, folding its rows (a level in) away, labels nested in theirs.
+        let tree = div()
+            .id("sidebar-tree")
+            .role(gpui::Role::Tree)
+            .aria_label(t!("sidebar-tree-a11y"))
+            .accessibility_id("sidebar-tree")
             .flex()
             .flex_col()
-            .flex_1()
-            .min_h(dp(0.))
-            // With several accounts it can be taller than the window: it scrolls.
-            .overflow_y_scroll()
-            .px(dp(SIDEBAR_INSET))
-            .pb(dp(SIDEBAR_END))
-            .child(
-                div()
-                    .h(dp(search_clear()))
-                    .flex_none()
-                    .on_mouse_down(MouseButton::Left, drag_or_zoom),
-            )
-            .child(self.search_field(t, cursor.as_ref(), cx))
+            .flex_none()
             .when(many, |d| {
                 d.child(
                     nav(
@@ -1953,6 +2091,18 @@ impl Nimbra {
                     .when(all_unread > 0, bold)
                     .mt(dp(SEARCH_GAP))
                     .id("all-inboxes")
+                    .map(|d| {
+                        let said = (all_unread > 0)
+                            .then(|| t!("system-taskbar-unread", n = all_unread as u64));
+                        tree_item(
+                            d,
+                            t!("sidebar-all-inboxes"),
+                            1,
+                            self.mailbox.is_every(),
+                            said,
+                        )
+                    })
+                    .map(|d| self.keyed_row(d, &cursor, &SidebarRow::AllInboxes))
                     .press(t)
                     // Conversations dropped here go back to their inboxes.
                     .drag_over::<DraggedThreads>({
@@ -1980,60 +2130,41 @@ impl Nimbra {
                 .children(accounts_toggle)
                 .children(account_rows)
             })
-            // Not under All inboxes: that is every account's inbox already.
-            .when(!folders && !self.every_mode(), |d| d.child(split_toggle))
+            .when(split_titled, |d| d.child(split_toggle))
             .children(split_rows)
             .when(demo, |d| {
-                d.children(
-                    self.fold_row(
-                        "split",
-                        false,
-                        910,
-                        nav(t, "users", &t!("sidebar-demo-team"), fake("4"), false, None)
-                            .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "split",
-                        false,
-                        911,
-                        nav(
-                            t,
-                            "calendar",
-                            &t!("sidebar-demo-calendar"),
-                            fake("2"),
-                            false,
-                            None,
-                        )
-                        .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "split",
-                        false,
-                        912,
-                        nav(
-                            t,
-                            "news",
-                            &t!("sidebar-demo-newsletters"),
-                            fake("31"),
-                            false,
-                            None,
-                        )
-                        .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "split",
-                        false,
-                        913,
-                        nav(t, "zap", &t!("sidebar-demo-other"), fake("23"), false, None)
-                            .into_any_element(),
-                    ),
-                )
+                d.children(demo_row(
+                    910,
+                    "split",
+                    "users",
+                    t!("sidebar-demo-team"),
+                    fake("4"),
+                    None,
+                ))
+                .children(demo_row(
+                    911,
+                    "split",
+                    "calendar",
+                    t!("sidebar-demo-calendar"),
+                    fake("2"),
+                    None,
+                ))
+                .children(demo_row(
+                    912,
+                    "split",
+                    "news",
+                    t!("sidebar-demo-newsletters"),
+                    fake("31"),
+                    None,
+                ))
+                .children(demo_row(
+                    913,
+                    "split",
+                    "zap",
+                    t!("sidebar-demo-other"),
+                    fake("23"),
+                    None,
+                ))
             })
             .children(split_hidden)
             .child(mailbox_toggle)
@@ -2059,70 +2190,38 @@ impl Nimbra {
                     }),
             )
             .when(demo, |d| {
-                d.children(
-                    self.fold_row(
-                        "labels",
-                        false,
-                        920,
-                        nav(
-                            t,
-                            "tag",
-                            &t!("sidebar-demo-product"),
-                            None,
-                            false,
-                            Some(t.tints[0]),
-                        )
-                        .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "labels",
-                        false,
-                        921,
-                        nav(
-                            t,
-                            "tag",
-                            &t!("sidebar-demo-design"),
-                            None,
-                            false,
-                            Some(t.tints[1]),
-                        )
-                        .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "labels",
-                        false,
-                        922,
-                        nav(
-                            t,
-                            "tag",
-                            &t!("sidebar-demo-finance"),
-                            None,
-                            false,
-                            Some(t.tints[2]),
-                        )
-                        .into_any_element(),
-                    ),
-                )
-                .children(
-                    self.fold_row(
-                        "labels",
-                        false,
-                        923,
-                        nav(
-                            t,
-                            "tag",
-                            &t!("sidebar-demo-travel"),
-                            None,
-                            false,
-                            Some(t.tints[3]),
-                        )
-                        .into_any_element(),
-                    ),
-                )
+                d.children(demo_row(
+                    920,
+                    "labels",
+                    "tag",
+                    t!("sidebar-demo-product"),
+                    None,
+                    Some(t.tints[0]),
+                ))
+                .children(demo_row(
+                    921,
+                    "labels",
+                    "tag",
+                    t!("sidebar-demo-design"),
+                    None,
+                    Some(t.tints[1]),
+                ))
+                .children(demo_row(
+                    922,
+                    "labels",
+                    "tag",
+                    t!("sidebar-demo-finance"),
+                    None,
+                    Some(t.tints[2]),
+                ))
+                .children(demo_row(
+                    923,
+                    "labels",
+                    "tag",
+                    t!("sidebar-demo-travel"),
+                    None,
+                    Some(t.tints[3]),
+                ))
             })
             .when(!demo, |d| {
                 // In the order dragged (each account its own). Under All inboxes, every
@@ -2134,7 +2233,7 @@ impl Nimbra {
                 // a line, or the row lit, says where it goes (`drag_labels`).
                 d.children(inbox_head.flatten())
                     .children(label_lines.into_iter().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, "labels", cx)
+                        self.label_line(t, line, false, say_folder, &cursor, "labels", 2, cx)
                     }))
             })
             // Proton Mail Bridge's labels: a section of their own, under its folders.
@@ -2169,11 +2268,9 @@ impl Nimbra {
                         })
                     },
                 ))
-                .children(
-                    tag_lines.into_iter().filter_map(|line| {
-                        self.label_line(t, line, flat, false, &cursor, "tags", cx)
-                    }),
-                )
+                .children(tag_lines.into_iter().filter_map(|line| {
+                    self.label_line(t, line, flat, false, &cursor, "tags", 2, cx)
+                }))
             })
             // The shared mailboxes: each one's row, then its folders.
             .when_some(shared_toggle, |d, toggle| {
@@ -2181,11 +2278,31 @@ impl Nimbra {
                     .children(shared.into_iter().enumerate().flat_map(|(at, group)| {
                         let head = self.shared_head(t, at, &group, cx);
                         let folders = self.label_lines(group.rows).into_iter().filter_map(|line| {
-                            self.label_line(t, line, false, true, &cursor, "shared", cx)
+                            self.label_line(t, line, false, true, &cursor, "shared", 2, cx)
                         });
                         head.into_iter().chain(folders).collect::<Vec<_>>()
                     }))
-            })
+            });
+
+        let scrolled = div()
+            .id("sidebar")
+            .track_scroll(&self.sidebar_scroll)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            // With several accounts it can be taller than the window: it scrolls.
+            .overflow_y_scroll()
+            .px(dp(SIDEBAR_INSET))
+            .pb(dp(SIDEBAR_END))
+            .child(
+                div()
+                    .h(dp(search_clear()))
+                    .flex_none()
+                    .on_mouse_down(MouseButton::Left, drag_or_zoom),
+            )
+            .child(self.search_field(t, cursor.as_ref(), cx))
+            .child(tree)
             .child(div().flex_1());
 
         let page = div()
@@ -2321,6 +2438,10 @@ impl Nimbra {
                     - 1.;
                 div()
                     .id("update-ready")
+                    // Its button's word, and the version it is about.
+                    .role(gpui::Role::Button)
+                    .aria_label(action.clone())
+                    .aria_description(message.clone())
                     .flex()
                     .items_center()
                     .gap(dp(8.))
@@ -2351,10 +2472,14 @@ impl Nimbra {
                     }))
                     .child(div().size(dp(7.)).rounded_full().bg(t.mint))
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w(dp(0.))
-                            .child(one_line(meta(fit_at(&message, room, 12., cx), t.text2))),
+                        div().flex_1().min_w(dp(0.)).child(
+                            // Said when it comes, and when it turns from available to ready.
+                            one_line(meta(fit_at(&message, room, 12., cx), t.text2))
+                                .id("update-status")
+                                .role(gpui::Role::Status)
+                                .aria_label(message.clone())
+                                .aria_live(gpui::Live::Polite),
+                        ),
                     )
                     .child(
                         div()
@@ -2389,6 +2514,16 @@ impl Nimbra {
             let paused = self.fills_paused().filter(|_| !done);
             let note = div()
                 .id("downloading-mail")
+                // What it is doing, and how far (the bar says it too) or why it waits.
+                .role(gpui::Role::Button)
+                .aria_label(if done {
+                    t!("sidebar-downloaded")
+                } else if bar.is_none() {
+                    t!("sidebar-counting")
+                } else {
+                    t!("sidebar-downloading")
+                })
+                .when_some(paused.clone(), |d, paused| d.aria_description(paused))
                 .flex()
                 .flex_col()
                 .justify_center()
@@ -2421,17 +2556,22 @@ impl Nimbra {
                                 .items_center()
                                 .gap(dp(6.))
                                 .child(download_icon(t, done, paused.is_some(), 13.))
-                                .child(one_line(meta(
-                                    if done {
+                                .child({
+                                    let said = if done {
                                         t!("sidebar-downloaded")
                                     } else if bar.is_none() {
                                         // Its conversations still being listed: no total yet.
                                         t!("sidebar-counting")
                                     } else {
                                         t!("sidebar-downloading")
-                                    },
-                                    t.text2,
-                                ))),
+                                    };
+                                    // Said as it changes (counting, downloading, done).
+                                    one_line(meta(said.clone(), t.text2))
+                                        .id("downloading-status")
+                                        .role(gpui::Role::Status)
+                                        .aria_label(said)
+                                        .aria_live(gpui::Live::Polite)
+                                }),
                         )
                         .when(!done, |d| {
                             // How far, once there is a total; before, while the
@@ -2479,6 +2619,9 @@ impl Nimbra {
             });
             div()
                 .id("just-updated")
+                .role(gpui::Role::Button)
+                .aria_label(t!("sidebar-read-changelog"))
+                .aria_description(t!("sidebar-just-updated", version = &version))
                 .flex()
                 .items_center()
                 .gap(dp(8.))
@@ -2529,7 +2672,8 @@ impl Nimbra {
                         .hover(move |s| s.bg(close_hover))
                         .press(t)
                         .child(icon("x", 13., t.text3))
-                        .tooltip(tip(t.dark, t!("sidebar-dismiss"), ""))
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, t!("sidebar-dismiss"), "")
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.dismiss_release_notes(cx);
@@ -2588,11 +2732,16 @@ impl Nimbra {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
                 .press(t)
-                .tooltip(tip(
+                // Settings, and its second line: the account shown, or how many.
+                .role(gpui::Role::Button)
+                .accessibility_id("settings")
+                .aria_description(self.footer_line(every, &shown_email))
+                .map(|d| self.keyed_row(d, &cursor, &SidebarRow::Settings))
+                .labelled_tip(
                     t.dark,
                     t!("sidebar-settings"),
                     crate::shortcuts::label("settings"),
-                ))
+                )
                 .on_click(cx.listener(|this, _, _, cx| this.open_shown_account_settings(cx)))
                 // The footer's height for a docked reply's footer to meet it in one line
                 // (`compose_view`): this row's, the footer's padding (8 a side) and the 1 pt
@@ -3121,6 +3270,52 @@ pub(super) fn nav_in(
         .children(count.map(|n| mono(n, if selected { t.violet } else { t.text3 })))
 }
 
+/// A sidebar row as a screen reader has it: an item of the sidebar's tree, named `name`
+/// (whole, not cut to fit), `level` deep (1 for a section's title), selected while it is
+/// open, and its count after it (`count_said`).
+fn tree_item(
+    row: Stateful<Div>,
+    name: impl Into<SharedString>,
+    level: usize,
+    selected: bool,
+    said: Option<SharedString>,
+) -> Stateful<Div> {
+    row.role(gpui::Role::TreeItem)
+        .aria_label(name)
+        .aria_level(level)
+        .aria_selected(selected)
+        .when_some(said, |d, said| d.aria_description(said))
+}
+
+/// What a row's count says to a screen reader: "3 unread" for unread mail, else the number
+/// as it shows (Drafts' total, the messages waiting to be sent).
+fn count_said(count: Option<&str>, unread: bool) -> Option<SharedString> {
+    let count = count?;
+    Some(match count.parse::<u64>() {
+        Ok(n) if unread => t!("system-taskbar-unread", n = n),
+        _ => SharedString::from(count.to_string()),
+    })
+}
+
+/// A row that folds what is under it away and back (a section's title, a label with labels
+/// inside): a screen reader's Expand or Collapse does it, as a click on its arrow does.
+fn fold_actions<E: StatefulInteractiveElement>(
+    el: E,
+    open: bool,
+    cx: &Context<Nimbra>,
+    toggle: impl Fn(&mut Nimbra, &mut Context<Nimbra>) + 'static,
+) -> E {
+    let nimbra = cx.entity().downgrade();
+    let action = if open {
+        gpui::AccessibleAction::Collapse
+    } else {
+        gpui::AccessibleAction::Expand
+    };
+    el.on_a11y_action(action, move |_, _, cx| {
+        nimbra.update(cx, |this, cx| toggle(this, cx)).ok();
+    })
+}
+
 /// A row holding unread mail: its name in semibold, its count as it is.
 fn bold(row: Div) -> Div {
     row.font_weight(FontWeight::SEMIBOLD)
@@ -3295,3 +3490,7 @@ mod tests {
         assert_eq!(fit_by(name, 40., width), name);
     }
 }
+
+#[cfg(test)]
+#[path = "sidebar_a11y_tests.rs"]
+mod a11y_tests;

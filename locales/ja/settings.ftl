@@ -16,6 +16,7 @@ settings-tab-assistants = アシスタント MCP
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報
 settings-tab-diagnostics = 診断
+settings-sections-a11y = 設定のセクション
 
 settings-cancel = キャンセル
 
@@ -429,6 +430,7 @@ settings-signature-delete = 署名を削除
 settings-signature-text = テキスト
 settings-signature-html = HTML
 settings-signature-preview = プレビュー
+settings-signature-mode-a11y = 署名の形式
 settings-signature-text-hint = メッセージと同じように書式を設定できます：{ -mod }B、{ -mod }I、{ -mod }U、リンクは{ -mod }K。
 settings-signature-html-hint = 保存時にスクリプト、フォーム、安全でないリンクは取り除かれます。
 settings-signature-preview-hint = 画像はこの{ -device }に保存されます。
