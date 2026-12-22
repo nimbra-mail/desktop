@@ -289,7 +289,7 @@ index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a7
          assert_eq!(
              match &submenu {
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642d770d25a 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..1eac08ff442d22f335c7ffc97cf54d519d52691c 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
 @@ -3454,17 +3454,24 @@ impl Window {
@@ -320,7 +320,23 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642
  
          self.bounds_observers
              .clone()
-@@ -7661,6 +7668,13 @@ impl Window {
+@@ -6613,6 +6620,15 @@ impl Window {
+         self.last_input_modality = match &event {
+             PlatformInput::KeyDown(_) => InputModality::Keyboard,
+             PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
++            // Nimbra: a file dragged in from another app moves the pointer over the window,
++            // and is dispatched below as mouse moves and a mouse up. Left in the keyboard's
++            // modality (a key typed just before), no hitbox is hovered: nothing showed the
++            // drop and the first file dropped after typing was lost.
++            PlatformInput::FileDrop(
++                FileDropEvent::Entered { .. }
++                | FileDropEvent::Pending { .. }
++                | FileDropEvent::Submit { .. },
++            ) => InputModality::Mouse,
+             PlatformInput::Touch(_) => InputModality::Touch,
+             _ => self.last_input_modality,
+         };
+@@ -7661,6 +7677,13 @@ impl Window {
          self.platform_window.activate();
      }
  
@@ -1423,8 +1439,6 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
              }
 +            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
--                let bounds = Bounds {
--                    origin: Point {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
 +                // the window's place inside its frame (0,32 below the title bar), and only one
@@ -1435,17 +1449,18 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
 +                let synthetic = event.response_type & 0x80 != 0;
 +                let origin = if synthetic {
 +                    Some(Point {
-                         x: event.x.into(),
-                         y: event.y.into(),
--                    },
++                        x: event.x.into(),
++                        y: event.y.into(),
 +                    })
 +                } else {
 +                    window.root_origin()
 +                };
-+                let bounds = Bounds {
+                 let bounds = Bounds {
+-                    origin: Point {
 +                    origin: origin.unwrap_or(Point {
-+                        x: event.x.into(),
-+                        y: event.y.into(),
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
 +                    }),
                      size: Size {
                          width: event.width.into(),

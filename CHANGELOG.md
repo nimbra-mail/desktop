@@ -22,6 +22,7 @@
 - **A shorter swipe runs the full swipe action.** On a wide list, such as with Split Inbox off in a full-screen window, a full swipe no longer needs you to drag an email half way across the screen: about 300 points is enough, however wide the window. On a narrow list it works as before.
 
 ### Fixed
+- **A file dropped on a message after typing is attached.** Dragging a file from another app onto the message you were writing did nothing the first time after you had typed or used a shortcut, so on Linux it looked as if dropping files never worked. It is now attached at once, and the message shows where it will land while you drag.
 - **The way back sits at the top of About.** In a narrow Settings window, the Settings link on the About page now sits at the top-left, where every other page has it, instead of floating in the middle above the logo. The page stays centred.
 - **Nimbra's notices no longer pull it in front of other apps on Windows.** While you were using another app, a notice such as "Message sent" or a slow server's could bring Nimbra's window up over it. Notices now wait until you come back to Nimbra.
 - **Clicking a notification on Windows brings Nimbra to the front.** When Nimbra was minimized or in the tray, clicking a new-mail notification could leave its window behind others, or not show it at all, with only its taskbar button flashing. The window now comes forward with the email open, ready for the keyboard. Thanks, [Aerguy](https://github.com/Aerguy), for the report.
