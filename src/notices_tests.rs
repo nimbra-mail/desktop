@@ -252,6 +252,60 @@ fn a_failure_over_a_message_window_stays_is_said_there_and_esc_there_puts_it_awa
     assert!(!shown(cx), "Esc put it away");
 }
 
+/// The main window's notice, as a pop-up of its own (`OWN_WINDOW`).
+fn notice_popup(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> gpui::AnyWindowHandle {
+    nimbra
+        .read_with(cx, |n, _| match &n.notice_window {
+            Some(Floating::Window(handle)) => Some(gpui::AnyWindowHandle::from(*handle)),
+            _ => None,
+        })
+        .expect("the notice is a pop-up of its own")
+}
+
+/// The waits of the notices above in pop-ups of their own, as on the Mac and Windows: a
+/// failure stays, its Dismiss button in its pop-up, and Esc in the main window puts it
+/// away; a notice stands still while the pointer is over its pop-up.
+#[test]
+fn in_pop_ups_a_failure_stays_and_a_notice_waits_under_the_pointer() {
+    OWN_WINDOW.set(true);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    let text = "Couldn't empty Trash.";
+    say(&nimbra, cx, text, true);
+    wait(cx, Duration::from_secs(120));
+    assert!(showing(&nimbra, cx), "a failure stays");
+    let shown = popup_tree(notice_popup(&nimbra, cx), cx);
+    shown.expect("Button", &t!("actions-menu-dismiss"));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |n, _| n.notice.clone()), None);
+
+    let text = "Moved to Archive";
+    say(&nimbra, cx, text, false);
+    wait(cx, Duration::from_secs(1));
+    let handle = notice_popup(&nimbra, cx);
+    let mut popup = VisualTestContext::from_window(handle, &cx.cx);
+    crate::app::a11y_tests::screen_reader_on(&mut popup);
+    let scale = popup.update(|window, _| window.scale_factor());
+    let tree = A11yTree::of(&mut popup);
+    let card = tree
+        .find("Status", text)
+        .unwrap_or_else(|| panic!("no notice {text:?}: {}", tree.dump()));
+    let [x0, y0, x1, y1] = card.bounds().expect("its bounds");
+    popup.simulate_mouse_move(
+        point(
+            px(((x0 + x1) / 2.) as f32 / scale),
+            px(((y0 + y1) / 2.) as f32 / scale),
+        ),
+        None,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    wait(cx, Duration::from_secs(60));
+    assert!(showing(&nimbra, cx), "held under the pointer");
+    OWN_WINDOW.set(false);
+}
+
 /// The pop-up window `handle`'s tree, its screen reader on.
 fn popup_tree(handle: gpui::AnyWindowHandle, cx: &mut VisualTestContext) -> A11yTree {
     let mut popup = VisualTestContext::from_window(handle, &cx.cx);

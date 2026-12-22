@@ -230,7 +230,8 @@ pub(super) const MENU_WIDTH: f32 = 220.;
 /// (Hyprland by default, picom often), and an X11 window cannot opt out: a pop-up's
 /// see-through round corners showed as dark squares. In the main window they are drawn over
 /// the app like the floating sidebar, and the emails, native views above the app, leave a
-/// hole for them (`Nimbra::notice_holes`).
+/// hole for them (`Nimbra::notice_holes`). Tests choose either way (`drawn_in_window`).
+#[cfg_attr(test, allow(dead_code))]
 pub(super) const NOTICES_IN_WINDOW: bool = !POPUP_OWN_SHADOW;
 
 /// A notice at the bottom of the main window: in a pop-up window of its own, or drawn in the
@@ -311,7 +312,7 @@ pub(super) fn open_notice<V: 'static + Render>(
     enter: impl FnOnce(&gpui::Window),
     build: impl FnOnce(Option<&mut gpui::Window>, &mut App) -> gpui::Entity<V>,
 ) -> Option<Floating<V>> {
-    if let Some((size, above)) = inline.filter(|_| NOTICES_IN_WINDOW && !own_window_in_tests()) {
+    if let Some((size, above)) = inline.filter(|_| drawn_in_window()) {
         let view = build(None, cx);
         return Some(Floating::Inline { view, size, above });
     }
@@ -363,6 +364,12 @@ pub(super) const POPUP_OWN_SHADOW: bool = cfg!(any(target_os = "macos", target_o
 
 /// Transparent space around the menu inside its window, so its shadow is not cut off.
 pub(super) const MENU_MARGIN: f32 = if POPUP_OWN_SHADOW { 28. } else { 0. };
+
+/// The margin around a menu's or notice's card (`MENU_MARGIN`): none for one drawn in the
+/// main window (`drawn_in_window`), whose place is the card's own size.
+pub(super) fn card_margin(in_window: bool) -> f32 {
+    if in_window { 0. } else { MENU_MARGIN }
+}
 
 /// The shadow of a pop-up window's card (menus, the Undo and notice pills), none on Linux
 /// (`POPUP_OWN_SHADOW`). It has to fade out inside the window's margin: GPUI draws a shadow
@@ -952,13 +959,20 @@ pub(super) struct UpdatePill {
     /// When it opened: the checking bar moves by this clock, so it carries on unbroken
     /// while it fades out (an animation of its own would start over in the fading layer).
     pub(super) opened: std::time::Instant,
+    /// Drawn in the main window (`drawn_in_window`), not in a window of its own.
+    pub(super) inline: bool,
 }
 
 /// How long the card's content takes to fade from one stage to the next.
 const UPDATE_FADE: Duration = Duration::from_millis(240);
 
 impl UpdatePill {
-    pub(super) fn new(owner: gpui::WeakEntity<Nimbra>, progress: Pill, dark: bool) -> Self {
+    pub(super) fn new(
+        owner: gpui::WeakEntity<Nimbra>,
+        progress: Pill,
+        dark: bool,
+        inline: bool,
+    ) -> Self {
         Self {
             owner,
             progress,
@@ -966,6 +980,7 @@ impl UpdatePill {
             previous: None,
             changes: 0,
             opened: std::time::Instant::now(),
+            inline,
         }
     }
 
@@ -1055,7 +1070,7 @@ impl UpdatePill {
         let version = &progress.version;
         let frame = div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.inline)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -1205,7 +1220,7 @@ impl UpdatePill {
     ) -> AnyElement {
         let frame = div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.inline)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -1311,7 +1326,7 @@ impl Render for NoticeToast {
         let role = notice_role(self.failed);
         div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.live)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -1452,7 +1467,7 @@ impl Render for UndoToast {
         let live = self.live && self.job.is_none();
         div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.live)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -1651,7 +1666,7 @@ impl MenuPopup {
         };
         div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.inline)))
             .text_color(t.text)
             .child(super::queue::queue_card(t, &rows, press))
     }
@@ -2249,7 +2264,7 @@ impl MenuPopup {
         }
         div()
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.inline)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -2329,7 +2344,7 @@ impl Render for MenuPopup {
             .role(gpui::Role::Menu)
             .aria_label(self.menu.a11y_name())
             .size_full()
-            .p(dp(MENU_MARGIN))
+            .p(dp(card_margin(self.inline)))
             .font_family(crate::theme::SANS)
             .text_size(dp(13.))
             .line_height(dp(18.))
@@ -3351,7 +3366,7 @@ impl Nimbra {
         // In the main window itself on Linux (`NOTICES_IN_WINDOW`): a pop-up window's round
         // corners showed the desktop's blur behind them, and a scaled screen put it apart
         // from what opened it.
-        let inline = NOTICES_IN_WINDOW && !own_window_in_tests();
+        let inline = drawn_in_window();
         // Beside a row's menu in the same window, opened by the pointer: its search leaves
         // the keyboard where it is, with the row's menu, until it is clicked.
         let search_focus = !(inline && sub) || self.sub_keys;
@@ -5018,7 +5033,10 @@ impl Nimbra {
             self.display,
             // Comes in smoothly, and stays with the main window.
             |window| crate::popup::enter(window, true),
-            |_, cx| cx.new(|_| UpdatePill::new(owner, progress, dark)),
+            |window, cx| {
+                let inline = window.is_none();
+                cx.new(|_| UpdatePill::new(owner, progress, dark, inline))
+            },
         );
         self.update_window_for = opened.as_ref().and(placed);
         self.update_window = opened;
@@ -5224,21 +5242,22 @@ impl Nimbra {
 
 #[cfg(test)]
 thread_local! {
-    /// Tests of the Mac's and Windows' way: menus in windows of their own, not drawn in the
-    /// main window (`NOTICES_IN_WINDOW`).
+    /// Tests of the Mac's and Windows' way: menus and notices in windows of their own, not
+    /// drawn in the main window (`drawn_in_window`). Off, a test takes Linux's way.
     pub(super) static OWN_WINDOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Whether a test asked for menus in windows of their own (`OWN_WINDOW`); never outside
-/// tests.
-fn own_window_in_tests() -> bool {
+/// Whether the main window's menus and notices are drawn in it, not in pop-up windows of
+/// their own: on Linux (`NOTICES_IN_WINDOW`). A test says which way it takes
+/// (`OWN_WINDOW`), whatever it runs on, so it tests the same thing on every platform.
+fn drawn_in_window() -> bool {
     #[cfg(test)]
     {
-        OWN_WINDOW.get()
+        !OWN_WINDOW.get()
     }
     #[cfg(not(test))]
     {
-        false
+        NOTICES_IN_WINDOW
     }
 }
 

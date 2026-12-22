@@ -2030,7 +2030,14 @@ impl Nimbra {
         };
         // Sample copies show both sign-in buttons, as a release build does: Microsoft's own
         // setting when it is there, otherwise a placeholder (signing in with it fails).
-        let microsoft = crate::microsoft::Config::load().or_else(|| {
+        // Tests never read it either: whether a test sees Microsoft's sign-in must not hang
+        // on the machine's `oauth.env` or environment (`app_tests::as_microsoft` sets it up).
+        let installed = if cfg!(test) {
+            None
+        } else {
+            crate::microsoft::Config::load()
+        };
+        let microsoft = installed.or_else(|| {
             sample
                 .then(|| crate::microsoft::Config::new(crate::microsoft::Config::PLACEHOLDER))
                 .flatten()

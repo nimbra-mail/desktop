@@ -264,6 +264,9 @@ impl Nimbra {
                 ),
             )
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key, cx)));
+        // The keys stop on it as on a row: with them there, it is what a screen reader has
+        // in focus.
+        let row = self.keyed_row(row, cursor, &SidebarRow::Section(key));
         fold_actions(row, open, cx, move |this, cx| this.toggle_fold(key, cx))
     }
 

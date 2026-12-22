@@ -160,6 +160,34 @@ fn the_keyboard_s_row_in_the_sidebar_is_what_a_screen_reader_has_in_focus() {
     assert_eq!(focused.label(), Some(&*t!("app-view-inbox")));
 }
 
+/// A section's title is a stop for the keys too: on it, the title is in focus, and it stays
+/// so as Return folds it.
+#[test]
+fn the_keyboard_on_a_section_title_has_it_in_focus() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.focus_sidebar(cx);
+        let rows = nimbra.sidebar_now().rows();
+        nimbra.sidebar_cursor = rows
+            .iter()
+            .position(|r| *r == SidebarRow::Section("mailbox"))
+            .expect("Mailbox's title is a stop");
+    });
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let focused = tree.focused().expect("a focused node");
+    assert_eq!(focused.role(), "TreeItem", "{}", tree.dump());
+    assert_eq!(focused.label(), Some(&*t!("sidebar-section-mailbox")));
+    assert_eq!(focused.expanded(), Some(true));
+    nimbra.update(cx, |nimbra, cx| nimbra.open_sidebar_row(cx));
+    past_the_fold(cx);
+    let tree = A11yTree::of(cx);
+    let focused = tree.focused().expect("a focused node");
+    assert_eq!(focused.label(), Some(&*t!("sidebar-section-mailbox")));
+    assert_eq!(focused.expanded(), Some(false));
+}
+
 #[test]
 fn the_label_sheet_is_a_dialog_with_its_choices_named() {
     let mut app = gpui::TestAppContext::single();

@@ -4654,7 +4654,22 @@ mod a11y_tests {
     fn the_add_account_sheet_is_a_named_dialog_with_its_providers_as_buttons() {
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = launched_accessible(&mut app);
+        // Microsoft's card shows only where its sign-in is set up (`account_choices`): not
+        // here yet.
         nimbra.update(cx, |n, cx| n.open_account_sheet(None, cx));
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        tree.expect("Button", "Google");
+        assert!(
+            tree.find("Button", "Microsoft").is_none(),
+            "no Microsoft card without its sign-in: {}",
+            tree.dump()
+        );
+        nimbra.update(cx, |n, cx| {
+            n.close_account_sheet(cx);
+            n.microsoft = crate::microsoft::Config::new(crate::microsoft::Config::PLACEHOLDER);
+            n.open_account_sheet(None, cx);
+        });
         redraw(cx);
         let tree = A11yTree::of(cx);
         let title = t!("accounts-add-another-inbox");
