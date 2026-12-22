@@ -1,5 +1,5 @@
 //! What a right-click or a drag does, from the keyboard: the context menu of the thing the
-//! keys are on (Shift+F10, the Menu key, ⌃↩ on a Mac, or a screen reader's Show Menu), and
+//! keys are on (Shift+F10, the Menu key, or a screen reader's Show Menu), and
 //! the sidebar's order and nesting with ⌥ and the arrows. Each goes through the function the
 //! pointer's way uses (`open_row_menu`, `open_sidebar_menu`, `open_space_menu`,
 //! `move_in_sidebar`, `place_label`, `nest_view`), so both stay one.
@@ -11,7 +11,7 @@ use std::cell::Cell;
 actions!(
     nimbra,
     [
-        /// Shift+F10, the Menu key (⌃↩ on a Mac): the menu a right-click on the row the
+        /// Shift+F10 or the Menu key: the menu a right-click on the row the
         /// keys are on opens, at the row.
         ContextMenu,
         /// The list's Unread filter on or off, as its tabs do.
@@ -212,7 +212,7 @@ impl Nimbra {
         true
     }
 
-    /// Shift+F10, the Menu key (⌃↩ on a Mac) or a screen reader's Show Menu: the menu of the
+    /// Shift+F10, the Menu key or a screen reader's Show Menu: the menu of the
     /// thing the keys are on, at it, with the keys on its first item.
     pub(super) fn open_context_menu_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.palette

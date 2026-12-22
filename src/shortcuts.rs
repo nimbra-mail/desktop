@@ -139,13 +139,10 @@ const C: Option<&str> = Some(COMPOSER);
 const E: Option<&str> = Some(EDITOR);
 
 /// The context menu's keys: Shift+F10 and the Menu key on every system (a PC keyboard on a
-/// Mac has the Menu key too), and on a Mac first ⌃↩, the system's own Show Contextual Menu
-/// since macOS 15.
-const CONTEXT_MENU: &[&str] = if cfg!(target_os = "macos") {
-    &["ctrl-enter", "shift-f10", "menu"]
-} else {
-    &["shift-f10", "menu"]
-};
+/// Mac has the Menu key too). Not ⌃↩, macOS's Show Contextual Menu: on a Mac that is one of
+/// Send's keys, and the composer sits in the mail view, so it would open a menu or send by
+/// where the keys are.
+const CONTEXT_MENU: &[&str] = &["shift-f10", "menu"];
 
 /// Every action whose keys can be changed, in the order Settings lists them.
 pub static TABLE: &[Shortcut] = {
@@ -1463,8 +1460,6 @@ mod tests {
         ("l", M, "AddLabel"),
         // And without a mouse: the context menu, the Unread filter, the sidebar's order and
         // nesting, and the composer's Discard (`keyboard_menus`).
-        #[cfg(target_os = "macos")]
-        ("ctrl-enter", M, "ContextMenu"),
         ("shift-f10", M, "ContextMenu"),
         ("menu", M, "ContextMenu"),
         ("shift-u", M, "ToggleUnreadOnly"),

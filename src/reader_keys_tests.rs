@@ -128,7 +128,24 @@ fn tab_walks_the_conversation_in_reading_order_and_back_to_the_list() {
     let earlier = place(&forward, "\"earlier\"");
     let reply = place(&forward, "\"message-action\"");
     let agenda = place(&forward, "\"link\"");
-    let file = place(&forward, "\"attachment-open\"");
+    // Every stop is named.
+    assert!(!forward.iter().any(String::is_empty), "{forward:?}");
+    // The file's: its name opens it where there is no Quick Look; on a Mac it is not a stop,
+    // and Quick Look is the first.
+    let files: Vec<_> = forward
+        .iter()
+        .filter(|s| s.contains("\"attachment-"))
+        .map(|s| s.split('"').nth(1).unwrap_or_default())
+        .collect();
+    if cfg!(target_os = "macos") {
+        assert_eq!(files, ["attachment-preview", "attachment-save"]);
+    } else {
+        assert_eq!(
+            files,
+            ["attachment-open", "attachment-preview", "attachment-save"]
+        );
+    }
+    let file = place(&forward, "\"attachment-");
     assert!(
         earlier < reply && reply < agenda && agenda < file,
         "{forward:?}"

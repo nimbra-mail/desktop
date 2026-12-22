@@ -919,13 +919,9 @@ impl Theme {
             a: 1.,
             ..self.sidebar
         };
-        let theme = Self {
-            sidebar: Hsla {
-                a: sidebar_alpha(),
-                ..self.sidebar
-            },
-            ..self
-        };
+        // Opaque whatever the globals say (`sidebar_alpha` reads them), as increased
+        // contrast makes it on every system.
+        let theme = Self { sidebar, ..self };
         let behind = [self.surface, self.raised, sidebar];
         let main = theme.heightened_on(&behind, ink);
         // The sidebar's own text, on the sidebar.

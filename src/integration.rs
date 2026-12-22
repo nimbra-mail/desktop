@@ -599,8 +599,12 @@ mod platform {
     }
 
     /// Nimbra is the app in use: also while one of its pop-ups, not a main window, has the
-    /// keyboard for a moment. Main thread.
+    /// keyboard for a moment. Main thread. Always in tests, as on Windows: a test process is
+    /// no app AppKit makes active (a CI runner, a terminal), and the notices wait for one.
     pub fn app_is_active() -> bool {
+        if cfg!(test) {
+            return true;
+        }
         // SAFETY: main thread; NSApp exists once the app runs.
         unsafe {
             let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];

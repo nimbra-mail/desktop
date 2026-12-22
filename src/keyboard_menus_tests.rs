@@ -351,8 +351,8 @@ fn every_new_key_is_in_the_table_and_the_palette_runs_the_context_menu() {
         assert!(!shortcut.name().is_empty(), "{id} has a name");
     }
     let keys = crate::shortcuts::find("context-menu").unwrap().defaults;
-    assert!(keys.contains(&"shift-f10") && keys.contains(&"menu"));
-    assert_eq!(keys.contains(&"ctrl-enter"), cfg!(target_os = "macos"));
+    // Not ⌃↩ on a Mac either: that is Send's there.
+    assert_eq!(keys, ["shift-f10", "menu"]);
 }
 
 #[test]

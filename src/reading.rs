@@ -4913,12 +4913,15 @@ impl Nimbra {
                     .py(dp(6.))
                     .max_w(dp(CARD_MAX))
                     // The file itself: a click on a PDF or an image opens it in the system's
-                    // viewer, where there is no Quick Look.
+                    // viewer, where there is no Quick Look. A stop for the keys only when it
+                    // opens: else it would be one that does nothing, with no name.
                     .child(
                         div()
                             .id(("attachment-open", base + i))
                             .reader_stop(
-                                self.key_stop(("attachment-open", base + i), cx),
+                                opens
+                                    .then(|| self.key_stop(("attachment-open", base + i), cx))
+                                    .flatten(),
                                 8.,
                                 t.violet,
                             )
