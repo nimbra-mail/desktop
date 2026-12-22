@@ -408,3 +408,40 @@ fn an_action_names_each_of_its_threads_from_its_own_accounts_row() {
         assert_eq!(named, listed);
     });
 }
+
+#[test]
+fn undoing_a_snoozed_selection_changes_each_accounts_snoozed_list_once() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = two_accounts(&mut app);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.select_mailbox(View::ALL_INBOXES, cx)
+    });
+    cx.run_until_parked();
+    let snoozed = |nimbra: &Nimbra| {
+        let away = nimbra.snoozed_away.get(&ids[1]);
+        let (changes, away) = away.map_or((0, 0), |(changes, list)| (*changes, list.len()));
+        (changes, away, nimbra.snoozed.len())
+    };
+    let before = nimbra.update(cx, |nimbra, cx| {
+        nimbra.picked = nimbra.visible().into_iter().collect();
+        at_once(nimbra, Action::Snooze, cx);
+        snoozed(nimbra)
+    });
+    assert!(before.1 > 10 && before.2 > 10, "{before:?}");
+    cx.run_until_parked();
+    let after = nimbra.update(cx, |nimbra, cx| {
+        nimbra.undo(cx);
+        snoozed(nimbra)
+    });
+    assert_eq!(after, (before.0 + 1, 0, 0));
+    cx.run_until_parked();
+    // Gone from their stores too, for the next launch.
+    let kept = nimbra.read_with(cx, |nimbra, _| {
+        let stores = ids.iter().filter_map(|id| nimbra.store_of(id));
+        let lists = stores.map(|s| s.load::<Vec<Snooze>>(nimbra_core::snooze::LIST));
+        lists
+            .map(|list| list.unwrap_or_default().len())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(kept, [0, 0]);
+}
