@@ -8749,3 +8749,66 @@ fn all_inboxes_lists_each_category_of_the_accounts_that_have_it() {
         assert_eq!(n.every_count(people).as_deref(), Some("2"));
     });
 }
+
+#[test]
+fn a_docked_reply_opens_as_tall_as_the_last_one_was_left() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    fake.add_message("one", "one0", &["INBOX"], now - 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_the_top(cx);
+    cx.simulate_resize(gpui::size(px(1280.), px(1000.)));
+    cx.run_until_parked();
+    let reply = |cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+        cx.run_until_parked();
+    };
+    // How tall it is drawn, and the size its card would float at.
+    let tall = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.compose_docked());
+            let window = n.compose_window_height();
+            let card = n.compose.as_ref().expect("a reply").size;
+            (n.link_peek_bottom() - 8., card, window)
+        })
+    };
+    reply(cx);
+    let (height, card, window) = tall(cx);
+    assert!((height - window * 0.6).abs() < 1., "{height} of {window}");
+    // Its top edge dragged down by 100.
+    let edge = px(window - height);
+    let (from, to) = (
+        gpui::point(px(900.), edge),
+        gpui::point(px(900.), edge + px(100.)),
+    );
+    cx.simulate_mouse_down(from, gpui::MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(to, gpui::MouseButton::Left, Default::default());
+    cx.simulate_mouse_up(to, gpui::MouseButton::Left, Default::default());
+    let (dragged, after, _) = tall(cx);
+    assert!(
+        (height - dragged - 100.).abs() < 1.,
+        "{height} to {dragged}"
+    );
+    assert_eq!(after, card, "the floating card keeps its size");
+    // A window too short for it shows less of it, and what was left is kept.
+    cx.simulate_resize(gpui::size(px(1280.), px(560.)));
+    cx.run_until_parked();
+    let (short, _, window) = tall(cx);
+    assert!(short < dragged, "{short} of {window}");
+    assert!((window - short - 120.).abs() < 1., "{short} of {window}");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.composer_place.docked, Some(dragged));
+    });
+    cx.simulate_resize(gpui::size(px(1280.), px(1000.)));
+    cx.run_until_parked();
+    assert_eq!(tall(cx).0, dragged);
+    // The next one opens so.
+    nimbra.update(cx, |n, cx| {
+        n.compose = None;
+        n.composer_gone(cx);
+    });
+    cx.run_until_parked();
+    reply(cx);
+    assert_eq!(tall(cx).0, dragged);
+}

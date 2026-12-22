@@ -11,6 +11,8 @@ pub struct ComposerPlace {
     pub reply_floats: bool,
     /// The floating card as last left: x, y, width and height, in window points.
     pub card: Option<(f32, f32, f32, f32)>,
+    /// How tall a reply docked under its conversation was last dragged, in window points.
+    pub docked: Option<f32>,
 }
 
 impl ComposerPlace {
@@ -62,6 +64,7 @@ mod tests {
         let none: ComposerPlace = serde_json::from_str("{}").unwrap();
         assert_eq!(none, ComposerPlace::default());
         assert!(!none.reply_floats);
+        assert_eq!(none.docked, None);
         assert_eq!(none.card_in((1200., 800.), (460., 320.)), None);
     }
 
@@ -70,6 +73,7 @@ mod tests {
         let place = ComposerPlace {
             reply_floats: true,
             card: Some((900., 500., 700., 600.)),
+            docked: None,
         };
         // Room for it: where it was left.
         assert_eq!(
