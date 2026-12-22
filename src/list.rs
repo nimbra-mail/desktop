@@ -833,21 +833,14 @@ impl Nimbra {
         let el = if open { el } else { el.bg(t.hover) };
         // Its edge, two points of violet on the row's own shape: as Settings rings what
         // the keyboard is on, and as a search field shows a search on.
-        let el = el.relative().child(
-            div()
-                .absolute()
-                .inset_0()
-                .rounded(dp(radius))
-                .border_2()
-                .border_color(t.violet),
-        );
+        let el = el.relative().child(cursor_ring(t, radius));
         if !scrolled {
             return el;
         }
         el.child(reveal(
             self.sidebar_scroll.clone(),
             self.reveal_cursor.clone(),
-            SIDEBAR_CLEAR,
+            self.sidebar_margins(),
         ))
     }
 
@@ -3846,6 +3839,19 @@ impl Nimbra {
         };
         self.row_action(i, action, cx);
     }
+}
+
+/// The keyboard's cursor in the sidebar, laid over what it is on (with `relative`): two
+/// points of violet on its own shape, `radius` round. Its rows (`Nimbra::cursor_on`) and the
+/// Space switcher's items wear the same.
+pub(super) fn cursor_ring(t: &Theme, radius: f32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(dp(radius))
+        .border_2()
+        .border_color(t.violet)
+        .debug_selector(|| "sidebar-cursor".into())
 }
 
 #[cfg(test)]

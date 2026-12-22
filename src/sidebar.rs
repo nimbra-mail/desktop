@@ -497,6 +497,18 @@ impl Nimbra {
         }
     }
 
+    /// How far in from the top and bottom of the sidebar's scroll the keys keep the row
+    /// they are on (and its ring), in design points: clear of the fade at each end
+    /// (`SIDEBAR_FADE` screen points, which don't zoom; at the bottom only over the Space
+    /// switcher), and never nearer than its first item (the search field) and last row rest
+    /// with the sidebar at its ends. Within a fade of an end it goes all the way there
+    /// (`side_scroll::revealed_clear`), where that fade is gone.
+    pub(super) fn sidebar_margins(&self) -> (f32, f32) {
+        let fade = SIDEBAR_FADE / crate::ui::zoom();
+        let bottom = if self.band_shown() { fade } else { 0. };
+        (fade.max(search_clear()), bottom.max(SIDEBAR_END))
+    }
+
     /// As the sidebar is drawn: a step of its scroll, while something is held near its edge
     /// (`drag_over_sidebar`), and the next frame for the one after.
     pub(super) fn scroll_sidebar_at_edge(&mut self, window: &mut Window, cx: &App) {
@@ -1342,11 +1354,16 @@ impl Nimbra {
             .cursor(gpui::CursorStyle::IBeam)
             .on_click(cx.listener(|this, _, _, cx| this.focus_search(cx)))
             .when(cursor == Some(&SidebarRow::Search), |d| {
-                d.relative().child(reveal(
-                    self.sidebar_scroll.clone(),
-                    self.reveal_cursor.clone(),
-                    SIDEBAR_CLEAR,
-                ))
+                // Out over the field's 1 pt border, inside which it would be laid out.
+                d.relative().child(
+                    reveal(
+                        self.sidebar_scroll.clone(),
+                        self.reveal_cursor.clone(),
+                        self.sidebar_margins(),
+                    )
+                    .top(px(-1.))
+                    .bottom(px(-1.)),
+                )
             })
             .child(icon("search", 16., t.text3))
             .child(
@@ -1915,7 +1932,7 @@ impl Nimbra {
             // With several accounts it can be taller than the window: it scrolls.
             .overflow_y_scroll()
             .px(dp(SIDEBAR_INSET))
-            .pb(dp(10.))
+            .pb(dp(SIDEBAR_END))
             .child(
                 div()
                     .h(dp(search_clear()))
@@ -2745,8 +2762,11 @@ fn controls_top(inset: f32) -> f32 {
 /// the buttons or outside the floating panel's round corners.
 pub(super) const SIDEBAR_TOP: f32 = 40.;
 
-/// The room kept clear over the search field when the sidebar scrolls to a row.
+/// The room past the first (or last) thing scrolled within which the sidebar's fades go.
 pub(super) const SIDEBAR_CLEAR: f32 = 12.;
+
+/// The room under the sidebar's last row with the sidebar scrolled to its end.
+pub(super) const SIDEBAR_END: f32 = 10.;
 
 /// The room from `SIDEBAR_TOP` to the search field: its top edge is on the line under the
 /// toolbars to its right (whose height does not zoom, while the sidebar does).
@@ -3106,32 +3126,41 @@ fn bold(row: Div) -> Div {
     row.font_weight(FontWeight::SEMIBOLD)
 }
 
-/// Laid over a row: once `armed`, scrolls `handle` so the row is in view, at least `top`
-/// below the top (what a fade covers there).
+/// Laid over a row: once `armed`, scrolls `handle` the least that shows the row whole,
+/// `margins` (design points, top and bottom: `Nimbra::sidebar_margins`) in from its edges
+/// where it can be, and all the way to an end rather than a sliver short of it
+/// (`side_scroll::revealed_clear`).
 pub(super) fn reveal(
     handle: gpui::ScrollHandle,
     armed: std::rc::Rc<std::cell::Cell<bool>>,
-    top: f32,
-) -> impl IntoElement {
+    margins: (f32, f32),
+) -> gpui::Canvas<()> {
     gpui::canvas(
         move |bounds, window, _| {
             if !armed.replace(false) {
                 return;
             }
-            let view = handle.bounds();
-            // `top` is design points; the bounds are on the screen.
-            let above = f32::from(view.top()) + top * crate::ui::zoom() - f32::from(bounds.top());
-            let below = f32::from(bounds.bottom()) - f32::from(view.bottom());
-            let shift = if above > 0. {
-                above
-            } else if below > 0. {
-                -below
-            } else {
-                return;
-            };
-            let offset = handle.offset();
-            handle.set_offset(gpui::point(offset.x, offset.y + px(shift)));
-            window.refresh();
+            use crate::ui::{from_screen, to_screen};
+            let (view, offset) = (handle.bounds(), handle.offset());
+            // Where the row is laid out, as if not scrolled.
+            let y = crate::side_scroll::revealed_clear(
+                from_screen(offset.y),
+                (from_screen(view.top()), from_screen(view.bottom())),
+                (
+                    from_screen(bounds.top() - offset.y),
+                    from_screen(bounds.bottom() - offset.y),
+                ),
+                from_screen(handle.max_offset().y),
+                margins,
+            );
+            let y = to_screen(y);
+            if y != offset.y {
+                handle.set_offset(gpui::point(offset.x, y));
+                // This frame's rows are already placed: draw the next one at once. A
+                // refresh is dropped while drawing, so the row would show where it was
+                // until something else redrew the window.
+                window.request_animation_frame();
+            }
         },
         |_, _, _, _| {},
     )
