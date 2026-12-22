@@ -2848,6 +2848,28 @@ impl Nimbra {
             this.mails.clear();
             this.settings.accounts.clear();
         }
+        // NIMBRA_SCREEN=connect, signing-in or failed: the status screen past the welcome,
+        // its account kept (Connect your inbox, Waiting for Google, Couldn't connect).
+        match screen.as_str() {
+            "connect" => this.status = Status::SignedOut,
+            "signing-in" => this.status = Status::SigningIn,
+            "failed" => {
+                this.status = Status::Failed("The mail server didn't answer in time.".into())
+            }
+            _ => {}
+        }
+        if matches!(screen.as_str(), "connect" | "signing-in" | "failed") {
+            this.mails.clear();
+            // A Gmail account of the sample's, so it is not the first run's welcome.
+            if this.settings.accounts.is_empty()
+                && let Ok(account) = serde_json::from_value(serde_json::json!({
+                    "id": this.account_id.clone(),
+                    "email": "you@gmail.com",
+                }))
+            {
+                this.settings.accounts.push(account);
+            }
+        }
         // NIMBRA_SCREEN=palette: the command palette open (screenshots).
         // NIMBRA_SCREEN=palette-move: Move to.
         match screen.as_str() {
@@ -4820,14 +4842,21 @@ impl Nimbra {
                 element
             }
         };
-        let icon = welcome.then(|| enter(0, welcome_icon(t, motion)));
+        let layout = StatusLayout::at(self.status_width());
+        let icon = welcome.then(|| enter(0, welcome_icon(t, motion, layout.welcome_icon())));
+        // Narrow (a tiling window manager's tile): the buttons one above the other, as wide
+        // as each other; a little wider, side by side and wrapping when they must.
+        let stacked = !welcome && StatusLayout::at(self.status_width()).stacked;
         let action_row = action.map(|label| {
             div()
-                .pt(dp(10.))
+                .when(welcome, |d| d.pt(dp(10.)))
                 .flex()
                 .gap(dp(8.))
+                .when(!welcome, |d| d.flex_wrap().justify_center())
+                .when(stacked, |d| d.flex_col().w_full().max_w(dp(280.)))
                 .child(crate::ui::glow(
                     button(t, ButtonKind::Primary, &label, None)
+                        .when(stacked, |d| d.justify_center())
                         .id("status-action")
                         .a11y_button(label.clone())
                         .press_soft()
@@ -4852,6 +4881,7 @@ impl Nimbra {
                             &t!("app-status-other-address"),
                             None,
                         )
+                        .when(stacked, |d| d.justify_center())
                         .id("status-other")
                         .a11y_button(t!("app-status-other-address"))
                         .press_soft()
@@ -4909,35 +4939,342 @@ impl Nimbra {
                 ),
                 _ => div().into_any_element(),
             });
-        div()
-            .flex_1()
-            .min_w(dp(0.))
-            .h_full()
+        if welcome {
+            // Centred in the pane while it fits; in a short or narrow tile it scrolls, the
+            // icon and title step down and the cards take the width there is.
+            let content = div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(dp(14.))
+                // A title too long for one line wraps centred, clear of the pane's edges.
+                .px(dp(layout.side))
+                .text_center()
+                .children(icon)
+                .child(empty_heading(
+                    enter(
+                        1,
+                        title_text(&title, layout.welcome_title(), t.text).into_any_element(),
+                    ),
+                    enter(
+                        2,
+                        empty_line(message, t.text2)
+                            .max_w(dp(560.))
+                            .text_center()
+                            .into_any_element(),
+                    ),
+                ))
+                .children(action_row.map(|row| enter(3, row)))
+                .children(cards.map(|cards| {
+                    enter(
+                        3,
+                        div()
+                            .pt(dp(10.))
+                            .w_full()
+                            .flex()
+                            .justify_center()
+                            .child(cards)
+                            .into_any_element(),
+                    )
+                }))
+                .children(google_link.map(|link| enter(4, link)));
+            div()
+                .id("status-welcome")
+                .relative()
+                .flex_1()
+                .min_w(dp(0.))
+                .h_full()
+                .overflow_hidden()
+                .bg(t.surface)
+                .child(
+                    div()
+                        .id("status-welcome-scroll")
+                        .absolute()
+                        .inset_0()
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .w_full()
+                                .min_h(gpui::relative(1.))
+                                .py(dp(32.))
+                                .child(div().flex_1())
+                                .child(content)
+                                .child(div().flex_1()),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            self.status_pane(
+                t,
+                title,
+                message,
+                self.status_hero(t),
+                action_row,
+                google_link,
+            )
+            .into_any_element()
+        }
+    }
+
+    /// The pane's width, for the status screen's layout (`StatusLayout`): the window's,
+    /// less the sidebar beside it (there is no list on this screen; a floating sidebar
+    /// lies over the pane).
+    fn status_width(&self) -> f32 {
+        let side = if self.sidebar_open && !self.sidebar_floats() {
+            self.side_w()
+        } else {
+            0.
+        };
+        self.frame
+            .map_or(f32::MAX, |f| from_screen(f.size.width) - side)
+    }
+
+    /// The status screen's tile: who it signs in with (Google's or Microsoft's logo), or
+    /// what it is doing (a key for a password or token, the alert on a failure, a lock
+    /// while it waits for the keyring, the inbox while it fetches), with a turning badge
+    /// while it waits on something.
+    fn status_hero(&self, t: &Theme) -> StatusHero {
+        let microsoft = self.is_microsoft(&self.account_id);
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let google = !microsoft && !jmap && !self.own_servers();
+        let glyph = |name: &'static str, color: Hsla| StatusHero {
+            face: StatusFace::Icon(name),
+            color,
+            busy: false,
+        };
+        let logo = |face: StatusFace| StatusHero {
+            face,
+            color: t.violet,
+            busy: false,
+        };
+        match &self.status {
+            Status::SignedOut | Status::SigningIn => {
+                let mut hero = if microsoft {
+                    logo(StatusFace::Microsoft)
+                } else if google {
+                    logo(StatusFace::Google)
+                } else {
+                    glyph("key", t.violet)
+                };
+                hero.busy = self.status == Status::SigningIn;
+                hero
+            }
+            Status::Failed(_) => glyph("alert", t.amber),
+            _ if self.waiting_for_keychain() => StatusHero {
+                busy: true,
+                ..glyph("lock", t.violet)
+            },
+            _ => StatusHero {
+                busy: true,
+                ..glyph("inbox", t.violet)
+            },
+        }
+    }
+
+    /// The status screen past the welcome: as an empty Space's pane, a wash and a glowing
+    /// tile over the headline and its line, then what to do. It fits any width a tiling
+    /// window manager gives it: the tile and headline step down, the buttons stack, and
+    /// the pane scrolls when it is shorter than what it holds.
+    fn status_pane(
+        &self,
+        t: &Theme,
+        title: SharedString,
+        message: SharedString,
+        hero: StatusHero,
+        action_row: Option<AnyElement>,
+        google_link: Option<AnyElement>,
+    ) -> impl IntoElement {
+        let layout = StatusLayout::at(self.status_width());
+        let (side, radius, glyph, title_size) = if layout.small {
+            (56., 18., 26., 19.)
+        } else {
+            (72., 22., 32., 22.)
+        };
+        let color = hero.color;
+        let face = match hero.face {
+            StatusFace::Icon(name) => (
+                empty_space::Face::Tinted,
+                icon(name, glyph, empty_space::hero_ink(color)).into_any_element(),
+            ),
+            StatusFace::Google => (
+                empty_space::Face::Raised,
+                gpui::img(add_account::GOOGLE_LOGO.clone())
+                    .size(dp(glyph))
+                    .into_any_element(),
+            ),
+            StatusFace::Microsoft => (
+                empty_space::Face::Raised,
+                add_account::microsoft_logo((glyph / 2.).floor() - 1.).into_any_element(),
+            ),
+        };
+        let badge = hero.busy.then(|| {
+            div()
+                .absolute()
+                .right(dp(-6.))
+                .bottom(dp(-6.))
+                .size(dp(24.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(t.raised)
+                .border_1()
+                .border_color(t.border_strong)
+                .shadow(vec![shadow(
+                    c(0x000000, if t.dark { 0.35 } else { 0.12 }),
+                    4.,
+                    12.,
+                    -2.,
+                )])
+                .child(crate::ui::spinning(
+                    icon("loader-circle", 13., t.text2),
+                    Duration::from_millis(1100),
+                ))
+        });
+        let tile = empty_space::hero_tile(t, color, (side, radius), !layout.small, face.0, face.1)
+            .children(badge);
+        // The wash: from the top, gone at 55% of the height.
+        let wash = div().absolute().inset_0().bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(color.opacity(if t.dark { 0.05 } else { 0.10 }), 0.),
+            gpui::linear_color_stop(color.opacity(0.), 0.55),
+        ));
+        let heading = title_text(&title, title_size, t.text)
+            .id("status-title")
+            .role(gpui::Role::Heading)
+            .aria_level(1)
+            .aria_label(title.clone())
+            .max_w(dp(STATUS_COLUMN))
+            .text_center();
+        let line = empty_line(message.clone(), t.text2)
+            .id("status-line")
+            .role(gpui::Role::Paragraph)
+            .aria_label(message)
+            .max_w(dp(STATUS_COLUMN))
+            .text_center();
+        let content = div()
+            .debug_selector(|| "status-content".into())
             .flex()
             .flex_col()
             .items_center()
-            .justify_center()
-            .gap(dp(14.))
-            // A title too long for one line wraps centred, clear of the pane's edges.
-            .px(dp(EMPTY_SIDE))
-            .text_center()
+            .w_full()
+            .px(dp(layout.side))
+            .child(tile)
+            .child(div().h(dp(if layout.small { 20. } else { 26. })))
+            .child(heading)
+            .child(div().h(dp(8.)))
+            .child(line)
+            .children(action_row.map(|row| {
+                div()
+                    .pt(dp(if layout.small { 20. } else { 26. }))
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .child(row)
+            }))
+            .children(google_link);
+        div()
+            .id("status-pane")
+            .debug_selector(|| "status-pane".into())
+            .relative()
+            .flex_1()
+            .min_w(dp(0.))
+            .h_full()
+            .overflow_hidden()
             .bg(t.surface)
-            .children(icon)
-            .child(empty_heading(
-                enter(1, title_text(&title, 34., t.text).into_any_element()),
-                enter(
-                    2,
-                    empty_line(message, t.text2)
-                        .max_w(dp(560.))
-                        .text_center()
-                        .into_any_element(),
-                ),
-            ))
-            .children(action_row.map(|row| enter(3, row)))
-            .children(
-                cards.map(|cards| enter(3, div().pt(dp(10.)).child(cards).into_any_element())),
+            .child(wash)
+            .child(
+                div()
+                    .id("status-scroll")
+                    .absolute()
+                    .inset_0()
+                    .overflow_y_scroll()
+                    .child(
+                        // At least the pane's height, the content centred in it; taller
+                        // than the pane, it scrolls from the top.
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .w_full()
+                            .min_h(gpui::relative(1.))
+                            .py(dp(40.))
+                            .child(div().flex_1())
+                            .child(content)
+                            .child(div().flex_1()),
+                    ),
             )
-            .children(google_link.map(|link| enter(4, link)))
+    }
+}
+
+/// What the status screen's tile shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StatusFace {
+    Icon(&'static str),
+    Google,
+    Microsoft,
+}
+
+/// The status screen's tile: its face, its colour (the halo and the wash), and whether a
+/// turning badge says it waits on something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StatusHero {
+    face: StatusFace,
+    color: Hsla,
+    busy: bool,
+}
+
+/// The widest the status screen's headline and line get.
+const STATUS_COLUMN: f32 = 460.;
+
+/// How the status screen is laid out at a pane's width (design points).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StatusLayout {
+    /// The tile and the headline at their smaller size.
+    small: bool,
+    /// The buttons one above the other, as wide as the column.
+    stacked: bool,
+    /// The least room at the pane's sides.
+    side: f32,
+}
+
+impl StatusLayout {
+    /// The welcome's app icon: smaller in a narrow pane.
+    fn welcome_icon(self) -> f32 {
+        if self.stacked {
+            80.
+        } else if self.small {
+            96.
+        } else {
+            112.
+        }
+    }
+
+    /// The welcome's title: smaller in a narrow pane.
+    fn welcome_title(self) -> f32 {
+        if self.stacked {
+            24.
+        } else if self.small {
+            28.
+        } else {
+            34.
+        }
+    }
+
+    fn at(width: f32) -> Self {
+        StatusLayout {
+            small: width < 480.,
+            stacked: width < 380.,
+            side: if width < 380. {
+                20.
+            } else {
+                EMPTY_SIDE.min(width / 10.)
+            },
+        }
     }
 }
 
@@ -4970,25 +5307,25 @@ fn welcome_entrance(part: usize, element: AnyElement) -> AnyElement {
 
 /// The app icon over a soft glow that slowly breathes (still when the Mac asks for less
 /// motion).
-fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
-    const SIZE: f32 = 112.;
+fn welcome_icon(t: &Theme, motion: bool, size: f32) -> AnyElement {
+    let scale = size / 112.;
     let image = gpui::img(if t.dark {
         settings_window::APP_ICON_DARK.clone()
     } else {
         settings_window::APP_ICON.clone()
     })
     .size_full();
-    let glow = |level: f32| {
+    let glow = move |level: f32| {
         shadow(
             c(crate::theme::primary().0, 0.28 + 0.2 * level),
-            16.,
-            40. + 16. * level,
-            -8.,
+            16. * scale,
+            (40. + 16. * level) * scale,
+            -8. * scale,
         )
     };
     let icon = div()
-        .size(dp(SIZE))
-        .rounded(dp(SIZE / 4.))
+        .size(dp(size))
+        .rounded(dp(size / 4.))
         .shadow(vec![glow(0.)])
         .child(image);
     let icon = if motion {

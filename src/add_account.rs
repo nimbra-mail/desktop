@@ -33,12 +33,13 @@ fn next_attempt() -> u64 {
 /// Google’s "G", in its colours, for the Add account cards. A PNG made from
 /// `assets/google.svg` (`rsvg-convert -h 64 assets/google.svg -o assets/google.png`): GPUI
 /// draws an SVG image with its red and blue swapped.
-static GOOGLE_LOGO: std::sync::LazyLock<Arc<gpui::Image>> = std::sync::LazyLock::new(|| {
-    Arc::new(gpui::Image::from_bytes(
-        gpui::ImageFormat::Png,
-        include_bytes!("../assets/google.png").to_vec(),
-    ))
-});
+pub(super) static GOOGLE_LOGO: std::sync::LazyLock<Arc<gpui::Image>> =
+    std::sync::LazyLock::new(|| {
+        Arc::new(gpui::Image::from_bytes(
+            gpui::ImageFormat::Png,
+            include_bytes!("../assets/google.png").to_vec(),
+        ))
+    });
 
 /// Whether a new Gmail account signs in with Google in the browser. Off while Google
 /// reviews Nimbra: until then Google lets at most 100 people ever grant it access, and
@@ -207,7 +208,9 @@ impl Nimbra {
         self.account_sheet.as_ref().filter(|s| s.on_welcome)?;
         Some(
             div()
-                .w(dp(560.))
+                // As wide as there is room for, up to 560 (a narrow tile's whole width).
+                .w_full()
+                .max_w(dp(560.))
                 .flex()
                 .flex_col()
                 .gap(dp(14.))
@@ -2579,7 +2582,7 @@ fn text_link(
 }
 
 /// Microsoft's four squares, each `square` wide.
-fn microsoft_logo(square: f32) -> Div {
+pub(super) fn microsoft_logo(square: f32) -> Div {
     let tile = |hex: u32| div().size(dp(square)).bg(gpui::rgb(hex));
     let row = |a: u32, b: u32| div().flex().gap(dp(1.)).child(tile(a)).child(tile(b));
     div()

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **A calmer screen while an account needs you.** "Connect your inbox", "Sign in again", waiting for Google or Microsoft, a failed connection and loading now look like an empty Space: a soft glow behind Google's or Microsoft's logo (or a key, an alert or the inbox), a quieter headline and your choices under it, with a turning badge while Nimbra waits. It and the first-run welcome now fit any window, down to a narrow tile in a tiling window manager: the buttons stack, the text wraps and the screen scrolls when it's short.
+
 ### Fixed
 - **Long names in the email list end in an ellipsis.** When a sender's name or a subject didn't fit its row, such as while the quick actions show under the pointer, it was cut off sharply mid-letter. It now ends in "…".
 
