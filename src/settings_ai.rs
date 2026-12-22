@@ -217,37 +217,6 @@ impl SettingsWindow {
             ],
         ));
 
-        let detail = if settings.stays_local() {
-            t!("settings-ai-voice-detail-local")
-        } else {
-            t!("settings-ai-voice-detail", provider = where_to(&settings))
-        };
-        out.push(group(
-            t,
-            None,
-            vec![row(
-                t,
-                &setting!(
-                    Ai,
-                    "ai-voice",
-                    "settings-ai-voice",
-                    "settings-ai-voice-detail-local",
-                    keywords = ["voice", "style", "tone", "imitate"],
-                    target_id = |_| "ai-on".into()
-                )
-                .label(),
-                &detail,
-                switch(t, "ai-voice", settings.voice)
-                    .aria_label(t!("settings-ai-voice"))
-                    .aria_description(detail.clone())
-                    .stop(self.stops.get("ai-voice", cx).round(10.5), t)
-                    .on_click(cx.listener(|_, _, _, cx| {
-                        ai_settings::change(|s| s.voice = !s.voice);
-                        cx.notify();
-                    })),
-            )],
-        ));
-
         let mut rows = match provider {
             Provider::Local => self.ai_local_rows(t, &settings, cx),
             Provider::Anthropic | Provider::OpenAi => self.ai_key_rows(t, &settings, cx),
@@ -283,6 +252,38 @@ impl SettingsWindow {
         }
         let title = provider_name(provider);
         out.push(group(t, Some(&title), rows));
+
+        let detail = if settings.stays_local() {
+            t!("settings-ai-voice-detail-local")
+        } else {
+            t!("settings-ai-voice-detail", provider = where_to(&settings))
+        };
+        out.push(group(
+            t,
+            None,
+            vec![row(
+                t,
+                &setting!(
+                    Ai,
+                    "ai-voice",
+                    "settings-ai-voice",
+                    "settings-ai-voice-detail-local",
+                    keywords = ["voice", "style", "tone", "imitate"],
+                    target_id = |_| "ai-on".into()
+                )
+                .label(),
+                &detail,
+                switch(t, "ai-voice", settings.voice)
+                    .aria_label(t!("settings-ai-voice"))
+                    .aria_description(detail.clone())
+                    .stop(self.stops.get("ai-voice", cx).round(10.5), t)
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        ai_settings::change(|s| s.voice = !s.voice);
+                        cx.notify();
+                    })),
+            )],
+        ));
+
         out.push(self.ai_try_group(t, cx));
         out.push(self.ai_facts(t));
         out

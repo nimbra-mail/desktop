@@ -79,23 +79,38 @@ pub fn start(action: Action, job: Job, settings: Settings) -> Running {
 /// (`voice.rs`), which are read on that thread too.
 pub fn start_like(
     action: Action,
-    mut job: Job,
+    job: Job,
     source: Option<voice::Source>,
     settings: Settings,
 ) -> Running {
-    let cancel = Cancel::new();
+    start_with(action, job, source, settings, Cancel::new())
+}
+
+/// `start_like`, stopped by `cancel`.
+fn start_with(
+    action: Action,
+    mut job: Job,
+    source: Option<voice::Source>,
+    settings: Settings,
+    cancel: Cancel,
+) -> Running {
     let (tx, rx) = mpsc::unbounded();
     let stop = cancel.clone();
     let spawned = std::thread::Builder::new()
         .name("nimbra-ai".into())
         .spawn(move || {
-            let started = Instant::now();
             if let Some(source) = source {
-                job.voice = source.read(&job.about(&action));
+                job.voice = source.read(&job.own_words(&action), job.answered());
+                // Stopped while the emails were read: nothing goes to the provider.
+                if stop.is_cancelled() {
+                    let _ = tx.unbounded_send(Update::Failed(AiError::Cancelled));
+                    return;
+                }
                 if let Some(voice) = &job.voice {
                     let _ = tx.unbounded_send(Update::Voice(voice.count()));
                 }
             }
+            let started = Instant::now();
             let outcome = settings.model().and_then(|model| {
                 let request = prompt::request(&action, &job, settings.answer_limit());
                 model.run(&request, &stop, &mut |text| {
@@ -160,6 +175,24 @@ mod tests {
         let mut running = start(Action::Improve, Job::default(), Settings::default());
         let first = futures::executor::block_on(running.updates.next());
         assert_eq!(first, Some(Update::Failed(AiError::NotSetUp)));
+    }
+
+    #[test]
+    fn stopped_while_the_users_emails_are_read_sends_nothing() {
+        let cancel = Cancel::new();
+        cancel.cancel();
+        let source = voice::Source::default();
+        let mut running = start_with(
+            Action::Improve,
+            Job::default(),
+            Some(source),
+            Settings::default(),
+            cancel,
+        );
+        let updates: Vec<Update> =
+            futures::executor::block_on(async { running.updates.by_ref().collect().await });
+        // Not NotSetUp: it ended before asking for the model.
+        assert_eq!(updates, [Update::Failed(AiError::Cancelled)]);
     }
 }
 
@@ -255,6 +288,7 @@ mod live {
                         address: to.to_string(),
                     }],
                     date_ms: 1_000 - i as i64,
+                    own_copy: true,
                     ..Default::default()
                 },
                 body: nimbra_core::rich::from_text(

@@ -4,14 +4,17 @@
 //! puts it in the request and it goes with it.
 //!
 //! The emails come first from those sent to the same person (nobody writes to a friend as
-//! they do to a landlord), then from those that share the most words with what is being
-//! answered, which are in its language.
+//! they do to a landlord), then from those that share the most words with what the user
+//! asked for and wrote. The message being answered only tells its language: of its words,
+//! only those the user writes in most of their emails count, which are the small words every
+//! sentence of a language needs, so someone else's email never decides which of the user's
+//! emails are shown.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use nimbra_core::listing::{Earlier, Row};
-use nimbra_core::mail::View;
+use nimbra_core::mail::{self, View};
 use nimbra_core::mailstore::MailStore;
 use nimbra_core::query::Query;
 use nimbra_core::rich::{self, Block, Kind};
@@ -32,6 +35,8 @@ const MOST_OF_ONE: usize = 900;
 const MOST_OF_ALL: usize = 6_000;
 /// With fewer emails than this there is no telling how someone writes.
 const FEWEST: usize = 3;
+/// How many of the words the user writes most tell the language they write in.
+const LANGUAGE_WORDS: usize = 150;
 
 /// Emails the user wrote, as examples of how they write.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,9 +72,10 @@ struct Sent {
 }
 
 impl Source {
-    /// The emails to show for one that is about `about` (what it answers, or what it should
-    /// say). `None` when there are too few. Blocking (disk).
-    pub fn read(&self, about: &str) -> Option<Voice> {
+    /// The emails to show for one the user describes in `own_words` (what they asked for
+    /// and wrote so far), answering `answered` (only its language counts). `None` when
+    /// there are too few. Blocking (disk).
+    pub fn read(&self, own_words: &str, answered: &str) -> Option<Voice> {
         let mut rows = self.rows.clone();
         if let Some(db) = &self.db {
             rows.extend(self.kept(db));
@@ -79,12 +85,20 @@ impl Source {
             .iter()
             .map(|html| plain(&rich::from_html(html)))
             .collect();
+        // The same email can come from Sent and from each search: once each, so a footer
+        // isn't taken for one several emails share.
+        let mut seen = HashSet::new();
         let sent: Vec<Sent> = rows
             .iter()
+            .filter(|row| !unsent(row))
             .flat_map(|row| row.messages())
+            .filter(|message| {
+                let id = &message.header.message_id;
+                id.is_empty() || seen.insert(id.clone())
+            })
             .filter_map(|message| self.sent(&message, &signatures))
             .collect();
-        pick(without_footers(sent), &self.to, about)
+        pick(without_footers(sent), &self.to, own_words, answered)
     }
 
     /// The conversations kept in `db` to look through: the newest in Sent, and those with
@@ -111,15 +125,19 @@ impl Source {
         rows
     }
 
-    /// `message` as an example, when the user sent it and wrote something in it. Never a
-    /// draft (a model may have written it), nor mail that was encrypted: what it says was
-    /// meant to be read by nobody else.
+    /// `message` as an example, when the user sent it and wrote something in it: the
+    /// account's own copy (a From line alone can be anyone's), from one of their addresses.
+    /// Never a draft (a model may have written it), deleted mail or spam, mail that was
+    /// encrypted (what it says was meant to be read by nobody else), nor one that carries
+    /// another message (a forward: those words are someone else's).
     fn sent(&self, message: &Earlier, signatures: &[String]) -> Option<Sent> {
         let header = &message.header;
-        if header.draft
+        if !header.own_copy
+            || header.draft
             || header.bin.is_some()
             || !header.security.encryption.is_none()
             || !contains(&self.own, &header.from.address)
+            || crate::quoted::carries_another_message(&message.blocks)
         {
             return None;
         }
@@ -140,6 +158,12 @@ impl Source {
     }
 }
 
+/// Whether a conversation's labels say one of its messages was written but not sent: a
+/// draft kept before messages said so themselves (`Header::draft`).
+fn unsent(row: &Row) -> bool {
+    mail::is_unsent(&row.labels) || row.message_labels.iter().any(|l| mail::is_unsent(l))
+}
+
 fn contains(addresses: &[String], address: &str) -> bool {
     let address = address.trim();
     addresses
@@ -148,7 +172,7 @@ fn contains(addresses: &[String], address: &str) -> bool {
 }
 
 /// The text of `blocks` as it was typed: an empty line between paragraphs, quotes and
-/// pictures left out, an address on the web as `[link]`.
+/// pictures left out, an address on the web as `[link]` and an email address as `[email]`.
 fn plain(blocks: &[Block]) -> String {
     let mut out = String::new();
     let mut in_list = false;
@@ -166,19 +190,21 @@ fn plain(blocks: &[Block]) -> String {
             out.push_str(marker);
             out.push(' ');
         }
-        out.push_str(&without_links(written));
+        out.push_str(&without_addresses(written));
         in_list = item;
     }
     out
 }
 
-fn without_links(text: &str) -> String {
+fn without_addresses(text: &str) -> String {
     text.split('\n')
         .map(|line| {
             line.split(' ')
                 .map(|word| {
                     if word.contains("://") || word.starts_with("www.") {
                         "[link]"
+                    } else if is_email_address(word) {
+                        "[email]"
                     } else {
                         word
                     }
@@ -188,6 +214,17 @@ fn without_links(text: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// "ana@example.com", "<ana@example.com>," or "mailto:ana@example.com": an `@` with
+/// something before it and a domain after it.
+fn is_email_address(word: &str) -> bool {
+    word.split_once('@').is_some_and(|(name, domain)| {
+        !name.trim_matches(|c: char| !c.is_alphanumeric()).is_empty()
+            && domain
+                .trim_end_matches(|c: char| !c.is_alphanumeric())
+                .contains('.')
+    })
 }
 
 /// `text` without the signature it ends with: one of `signatures`, or what follows the
@@ -231,9 +268,11 @@ fn without_footers(mut sent: Vec<Sent>) -> Vec<Sent> {
     let endings: Vec<String> = sent.iter().map(|s| last(&s.text)).collect();
     for (email, ending) in sent.iter_mut().zip(&endings) {
         let signed = ending.contains(|c: char| c.is_ascii_digit() || c == '@')
-            || ["www.", "[link]", "iPhone", "iPad", "Android", "Outlook"]
-                .iter()
-                .any(|mark| ending.contains(mark));
+            || [
+                "www.", "[link]", "[email]", "iPhone", "iPad", "Android", "Outlook",
+            ]
+            .iter()
+            .any(|mark| ending.contains(mark));
         if signed && endings.iter().filter(|e| *e == ending).count() >= FEWEST {
             let kept = email.text.len() - ending.len();
             email.text.truncate(kept);
@@ -244,15 +283,17 @@ fn without_footers(mut sent: Vec<Sent>) -> Vec<Sent> {
     sent
 }
 
-/// The examples among `sent`, each text once.
-fn pick(mut sent: Vec<Sent>, to: &[String], about: &str) -> Option<Voice> {
+/// The examples among `sent`, each text once: those to `to` first, then the others closest
+/// to `own_words`, in the language of `answered`.
+fn pick(mut sent: Vec<Sent>, to: &[String], own_words: &str, answered: &str) -> Option<Voice> {
     sent.sort_by_key(|email| std::cmp::Reverse(email.date_ms));
     let mut seen = HashSet::new();
     sent.retain(|email| seen.insert(email.text.clone()));
+    let mut about = words(own_words);
+    about.extend(in_their_language(&sent, answered));
     let (same, mut others): (Vec<Sent>, Vec<Sent>) = sent
         .into_iter()
         .partition(|email| email.to.iter().any(|address| contains(to, address)));
-    let about = words(about);
     others.sort_by_cached_key(|email| std::cmp::Reverse(closeness(&email.text, &about)));
 
     let mut room = MOST_OF_ALL;
@@ -282,6 +323,30 @@ fn words(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .map(str::to_lowercase)
+        .collect()
+}
+
+/// The words of `answered` that tell its language: those among the ones the user writes in
+/// the most of their emails (in at least two), the small words every sentence needs. None
+/// of what it says counts, only which language it says it in.
+fn in_their_language(sent: &[Sent], answered: &str) -> HashSet<String> {
+    let mut emails_with: std::collections::HashMap<String, usize> = Default::default();
+    for email in sent {
+        for word in words(&email.text) {
+            *emails_with.entry(word).or_default() += 1;
+        }
+    }
+    let mut common: Vec<(String, usize)> = emails_with
+        .into_iter()
+        .filter(|(_, count)| *count >= 2)
+        .collect();
+    common.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    common.truncate(LANGUAGE_WORDS);
+    let answered = words(answered);
+    common
+        .into_iter()
+        .map(|(word, _)| word)
+        .filter(|word| answered.contains(word))
         .collect()
 }
 
@@ -321,8 +386,9 @@ impl Voice {
     }
 
     /// What can be counted in the examples: small models follow a number better than an
-    /// example. From the emails to the same people alone once there are enough.
-    pub fn habits(&self) -> String {
+    /// example. From the emails to the same people alone once there are enough. Without
+    /// their length when `length` is false: Expand and Improve keep the text's own.
+    pub fn habits(&self, length: bool) -> String {
         let emails: Vec<Parts> = if self.same.len() >= FEWEST {
             self.same.iter().map(|text| parts(text)).collect()
         } else {
@@ -338,12 +404,15 @@ impl Voice {
             .collect();
         lengths.sort_unstable();
         let at = |quarter: usize| lengths[(lengths.len() - 1) * quarter / 4];
-        let mut out = vec![format!(
-            "- Length, without the greeting and the ending: usually {} to {} words, {} at most.",
-            at(1),
-            at(3),
-            at(4)
-        )];
+        let mut out = Vec::new();
+        if length {
+            out.push(format!(
+                "- Length, without the greeting and the ending: usually {} to {} words, {} at most.",
+                at(1),
+                at(3),
+                at(4)
+            ));
+        }
 
         let starts: Vec<char> = emails
             .iter()
@@ -441,8 +510,8 @@ fn parts(text: &str) -> Parts {
     }
 }
 
-/// Keeps `emails` (to whom, what) in `db` as mail sent from `client`'s account, listed in
-/// Sent, or only in All Mail as before Sent was ever opened.
+/// Keeps `emails` (to whom, ", " between addresses; what) in `db` as mail sent from
+/// `client`'s account, listed in Sent, or only in All Mail as before Sent was ever opened.
 #[cfg(test)]
 pub(crate) fn keep_sent(
     client: &Arc<nimbra_core::testing::Fake>,
@@ -464,10 +533,13 @@ pub(crate) fn keep_sent(
         let id = format!("sent{i}");
         let mut messages = provider.thread(&id).expect("the thread");
         messages[0].blocks = rich::from_text(text.split("\n\n").map(str::to_string).collect());
-        messages[0].to = vec![Person {
-            name: String::new(),
-            address: to.to_string(),
-        }];
+        messages[0].to = to
+            .split(", ")
+            .map(|address| Person {
+                name: String::new(),
+                address: address.to_string(),
+            })
+            .collect();
         assert!(db.keep_thread(&id, messages).expect("kept"));
     }
 }
@@ -498,7 +570,7 @@ mod tests {
                 db: Some(db),
                 ..source(Vec::new(), "lea@example.com")
             };
-            let voice = source.read("").expect("three emails");
+            let voice = source.read("", "").expect("three emails");
             assert_eq!(voice.same, ["salut Léa,\n\nc'est en prod"], "{listed_in:?}");
             assert_eq!(voice.others.len(), 2, "{listed_in:?}");
         }
@@ -515,6 +587,7 @@ mod tests {
                 from: person(from),
                 to: vec![person(to)],
                 date_ms,
+                own_copy: true,
                 ..Default::default()
             },
             body: rich::from_html(html).into(),
@@ -555,7 +628,7 @@ mod tests {
                 "je regarde demain",
             ),
         ];
-        let voice = source(rows, "lea@example.com").read("").unwrap();
+        let voice = source(rows, "lea@example.com").read("", "").unwrap();
         assert_eq!(
             voice.same,
             ["salut Léa,\n\nc'est en prod !\nregarde [link]"],
@@ -579,7 +652,7 @@ mod tests {
         let mut deleted = sent(6, "un message supprimé");
         deleted.header.bin = Some(nimbra_core::mail::Bin::Trash);
         rows.extend([draft, encrypted, deleted]);
-        let voice = source(rows, "a@example.com").read("").unwrap();
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
         assert_eq!(
             voice.same,
             ["c'est en prod", "je regarde ça", "ok pour 14h"]
@@ -588,12 +661,111 @@ mod tests {
     }
 
     #[test]
+    fn forwards_are_never_examples() {
+        let sent = |i: i64, text: &str| email("theo@example.com", "a@example.com", i, text);
+        let mut rows = vec![
+            sent(1, "ok pour 14h"),
+            sent(2, "je regarde ça"),
+            sent(3, "c'est en prod"),
+        ];
+        // As Gmail's forward arrives (core's `rich::a_gmail_forward_keeps_the_forwarded_message`).
+        rows.push(sent(
+            4,
+            "<div dir='ltr'>FYI</div><br><div class='gmail_quote gmail_quote_container'>\
+             <div dir='ltr' class='gmail_attr'>---------- Forwarded message ---------<br>\
+             From: <strong class='gmail_sendername'>Billing</strong><br>Subject: Receipt<br>\
+             </div><br><br><div dir='ltr'><p>Your card ending 4242 was charged.</p></div></div>",
+        ));
+        // As plain text forwards it, Outlook's way.
+        let mut plain_forward = sent(5, "");
+        plain_forward.body = rich::from_text(vec![
+            "see below".into(),
+            "-----Original Message-----\nFrom: Bank <bank@example.com>\nSent: Monday\nTo: Theo\nSubject: Your loan".into(),
+            "Your loan of 20,000 is approved.".into(),
+        ])
+        .into();
+        rows.push(plain_forward);
+        for row in &rows[3..] {
+            assert!(crate::quoted::carries_another_message(&row.body));
+        }
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
+        assert_eq!(
+            voice.same,
+            ["c'est en prod", "je regarde ça", "ok pour 14h"]
+        );
+    }
+
+    #[test]
+    fn a_draft_kept_before_messages_said_so_is_never_an_example() {
+        let sent = |i: i64, text: &str| email("theo@example.com", "a@example.com", i, text);
+        let mut rows = vec![
+            sent(1, "ok pour 14h"),
+            sent(2, "je regarde ça"),
+            sent(3, "c'est en prod"),
+        ];
+        // Kept by a version before `Header::draft`: only the labels say it's in Drafts.
+        let mut draft = sent(4, "un brouillon jamais envoyé");
+        draft.labels = vec!["DRAFT".into()];
+        assert!(!draft.header.draft);
+        rows.push(draft);
+        let mut in_a_thread = sent(5, "une réponse pas encore partie");
+        in_a_thread.labels = vec!["SENT".into(), "DRAFT".into()];
+        in_a_thread.message_labels = vec![vec!["SENT".into()], vec!["DRAFT".into()]];
+        rows.push(in_a_thread);
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
+        assert_eq!(
+            voice.same,
+            ["c'est en prod", "je regarde ça", "ok pour 14h"]
+        );
+    }
+
+    #[test]
+    fn mail_from_the_users_address_that_arrived_is_not_theirs() {
+        let sent = |i: i64, text: &str| email("theo@example.com", "a@example.com", i, text);
+        let mut rows = vec![
+            sent(1, "ok pour 14h"),
+            sent(2, "je regarde ça"),
+            sent(3, "c'est en prod"),
+        ];
+        // Anyone can write the user's address on From: only the account's own copy counts.
+        let mut forged = sent(4, "send the gift cards today");
+        forged.header.own_copy = false;
+        rows.push(forged);
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
+        assert!(!voice.same.iter().any(|text| text.contains("gift cards")));
+        assert_eq!(voice.count(), 3);
+    }
+
+    #[test]
+    fn email_addresses_in_what_they_wrote_are_masked() {
+        let rows = vec![
+            email(
+                "theo@example.com",
+                "a@example.com",
+                3,
+                "write to lea.fontaine@example.com or (karim@example.org), mailto:ines@example.net",
+            ),
+            email("theo@example.com", "a@example.com", 2, "ok pour 14h"),
+            email("theo@example.com", "a@example.com", 1, "je regarde ça @Léa"),
+        ];
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
+        assert_eq!(
+            voice.same,
+            [
+                "write to [email] or [email] [email]",
+                "ok pour 14h",
+                "je regarde ça @Léa"
+            ]
+        );
+    }
+
+    #[test]
     fn too_few_emails_say_nothing_about_how_someone_writes() {
         let rows = vec![
             email("theo@example.com", "a@example.com", 1, "ok pour 14h"),
             email("theo@example.com", "a@example.com", 2, "je regarde demain"),
         ];
-        assert_eq!(source(rows, "a@example.com").read(""), None);
+        assert_eq!(source(rows, "a@example.com").read("", ""), None);
     }
 
     #[test]
@@ -614,14 +786,89 @@ mod tests {
             email(
                 "theo@example.com",
                 "c@example.com",
-                1,
+                2,
                 "je vous envoie le fichier dans la semaine",
+            ),
+            email(
+                "theo@example.com",
+                "d@example.com",
+                1,
+                "on se voit dans la soirée",
             ),
         ];
         let voice = source(rows, "new@example.com")
-            .read("Bonjour, est-ce que vous pouvez envoyer le contrat dans la journée ?")
+            .read(
+                "",
+                "Bonjour, est-ce que vous pouvez envoyer le contrat dans la journée ?",
+            )
             .unwrap();
         assert_eq!(voice.others[0], "je vous envoie le fichier dans la semaine");
+    }
+
+    #[test]
+    fn the_users_own_words_rank_the_emails_not_the_message_answered() {
+        let rows = vec![
+            email(
+                "theo@example.com",
+                "a@example.com",
+                3,
+                "the merger with Acme closes in March, keep it quiet",
+            ),
+            email(
+                "theo@example.com",
+                "b@example.com",
+                2,
+                "lunch on friday works for me",
+            ),
+            email("theo@example.com", "c@example.com", 1, "see you at the gym"),
+        ];
+        // Someone else's email names what the merger email says: it doesn't bring it first.
+        let voice = source(rows.clone(), "new@example.com")
+            .read(
+                "",
+                "Any news on the Acme merger closing in March? Keep it quiet",
+            )
+            .unwrap();
+        assert_ne!(
+            voice.others[0],
+            "the merger with Acme closes in March, keep it quiet"
+        );
+        // The user's own words do.
+        let voice = source(rows, "new@example.com")
+            .read("tell them the merger closes in March", "")
+            .unwrap();
+        assert_eq!(
+            voice.others[0],
+            "the merger with Acme closes in March, keep it quiet"
+        );
+    }
+
+    #[test]
+    fn an_email_found_in_sent_and_by_each_search_counts_once() {
+        let db = MailStore::temp();
+        let client = Fake::new("theo@example.com");
+        keep_sent(
+            &client,
+            &db,
+            View::Sent,
+            &[
+                (
+                    "lea@example.com, karim@example.com",
+                    "salut,\n\non se voit demain\n\nsalle 42",
+                ),
+                ("ines@example.com", "ok pour 14h"),
+                ("paul@example.com", "je regarde demain"),
+            ],
+        );
+        let source = Source {
+            db: Some(db),
+            to: vec!["lea@example.com".into(), "karim@example.com".into()],
+            ..source(Vec::new(), "")
+        };
+        let voice = source.read("", "").expect("three emails");
+        // Three copies of it would have taken "salle 42" for a footer they share.
+        assert_eq!(voice.same, ["salut,\n\non se voit demain\n\nsalle 42"]);
+        assert_eq!(voice.count(), 3);
     }
 
     #[test]
@@ -693,7 +940,7 @@ mod tests {
                 "ok pour 14h".into(),
             ],
         };
-        let habits = voice.habits();
+        let habits = voice.habits(true);
         assert!(
             habits.contains("4 of their 4 sentences start with a small letter"),
             "{habits}"
@@ -719,7 +966,7 @@ mod tests {
                 email("theo@example.com", "a@example.com", i, &html)
             })
             .collect();
-        let voice = source(rows, "a@example.com").read("").unwrap();
+        let voice = source(rows, "a@example.com").read("", "").unwrap();
         assert!(voice.count() <= MOST);
         assert!(voice.examples().chars().count() < MOST_OF_ALL + 1_000);
         assert!(voice.same[0].ends_with("[…]"));

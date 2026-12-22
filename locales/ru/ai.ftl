@@ -33,6 +33,7 @@ settings-ai-stays-local = Остаётся на этом { -device }: ваша �
 settings-ai-sends-to = Отправляет письма, о которых вы спрашиваете, в { $provider } на его условиях.
 settings-ai-voice = Писать как я
 settings-ai-voice-detail-local = Показывает модели до 10 отправленных вами писем, чтобы её тексты звучали как ваши. Они остаются на этом { -device }.
+# { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-voice-detail = Показывает модели до 10 отправленных вами писем, чтобы её тексты звучали как ваши. Они отправляются в { $provider } вместе с запросом.
 settings-ai-address = Адрес
 settings-ai-address-local-detail = Адрес, на котором Ollama, LM Studio, llama.cpp или Jan работает на этом { -device }.
@@ -101,6 +102,7 @@ ai-card-summary = Пересказ
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Перевод · { $language }
 ai-card-thinking = Думает…
+# After the model's name, on an answer written like the user's own emails ("Haiku · like 8 of your emails").
 ai-card-voice = { $count ->
     [one] по { $count } вашему письму
     [few] по { $count } вашим письмам
@@ -153,6 +155,7 @@ ai-chip-decline = Вежливо отказать
 ai-chip-more-time = Попросить больше времени
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Ваш текст и цепочка, на которую вы отвечаете, будут отправлены в { $provider } на его условиях. Это спрашивается только один раз.
+# The same, with Settings › AI › Write like me on.
 ai-review-notice-voice = Ваш текст, цепочка, на которую вы отвечаете, и до 10 ранее отправленных писем как примеры того, как вы пишете, будут отправлены в { $provider } на его условиях. Это спрашивается только один раз.
 ai-review-nothing = Сначала напишите что-нибудь или выделите текст, который нужно изменить.
 ai-review-replace = Заменить

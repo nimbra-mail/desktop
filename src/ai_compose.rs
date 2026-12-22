@@ -466,7 +466,7 @@ impl Nimbra {
             Target::Selection => composer.ai.pinned.clone(),
             Target::Body => composer.typed(cx),
         };
-        let notice = settings.needs_notice();
+        let notice = settings.needs_notice_for(&action);
         self.show_review_card(
             Some(action),
             if notice {
@@ -583,6 +583,14 @@ impl Nimbra {
         let Some(action) = card.action.clone() else {
             return;
         };
+        // Try again after Settings changed (Write like me turned on, another provider): its
+        // notice first.
+        if settings.needs_notice_for(&action) {
+            card.state = ReviewState::Notice;
+            card.text.clear();
+            cx.notify();
+            return;
+        }
         if card.input.trim().is_empty() && action.needs() == Needs::Text {
             card.state = ReviewState::Empty;
             card.text.clear();
@@ -654,14 +662,18 @@ impl Nimbra {
         .detach();
     }
 
-    /// The notice's Continue: the provider is remembered as agreed to, then it runs.
+    /// The notice's Continue: the provider is remembered as agreed to (with the user's own
+    /// emails, when the notice said so), then it runs.
     fn review_continue(&mut self, cx: &mut Context<Self>) {
-        let provider = ai_settings::load().provider;
-        ai_settings::change(|s| {
-            if !s.acknowledged.contains(&provider) {
-                s.acknowledged.push(provider);
-            }
-        });
+        let Some(action) = self
+            .compose
+            .as_ref()
+            .and_then(|c| c.ai.card.as_ref())
+            .and_then(|card| card.action.clone())
+        else {
+            return;
+        };
+        ai_settings::change(|s| s.accept_notice(&action));
         self.run_review(cx);
     }
 
@@ -915,7 +927,11 @@ impl Nimbra {
                 super::ai_ui::consent(
                     t,
                     "ai-review",
-                    if settings.voice {
+                    if card
+                        .action
+                        .as_ref()
+                        .is_some_and(|action| settings.notice_says_voice(action))
+                    {
                         t!(
                             "ai-review-notice-voice",
                             provider = settings_window::settings_ai::where_to(&settings)
@@ -1476,6 +1492,16 @@ mod window_tests {
         assert!(asked.contains("(to the person this email is for)\\nhey Mira,"));
         assert!(asked.contains("not sold on v2"));
         assert_eq!(shown(cx), 3);
+        // Their words go, never who they were sent to or what they were about.
+        for address in ["mira@example.com", "jonah@example.com", "ana@example.com"] {
+            assert!(!asked.contains(address), "{address}");
+        }
+        let kept = db.page(View::Sent, None, None, 10).expect("Sent").rows;
+        assert_eq!(kept.len(), 3);
+        for row in &kept {
+            assert!(row.subject.starts_with("Subject sent"));
+            assert!(!asked.contains(&row.subject), "{}", row.subject);
+        }
     }
 
     #[test]

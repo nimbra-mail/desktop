@@ -31,6 +31,7 @@ settings-ai-stays-local = Bu { -device } üzerinde kalır: postalarınız hiçbi
 settings-ai-sends-to = Sorduğunuz postayı kendi koşulları altında şu sağlayıcıya gönderir: { $provider }.
 settings-ai-voice = Benim gibi yaz
 settings-ai-voice-detail-local = Yazdıkları size benzesin diye modele gönderdiğiniz en fazla 10 e-postayı gösterir. Bu { -device } üzerinde kalırlar.
+# { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-voice-detail = Yazdıkları size benzesin diye modele gönderdiğiniz en fazla 10 e-postayı gösterir. İsteğinizle birlikte şu sağlayıcıya gönderilirler: { $provider }.
 settings-ai-address = Adres
 settings-ai-address-local-detail = Ollama, LM Studio, llama.cpp veya Jan’ın bu { -device } üzerinde dinlediği adres.
@@ -87,6 +88,7 @@ ai-card-summary = Özet
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Çeviri · { $language }
 ai-card-thinking = Düşünüyor…
+# After the model's name, on an answer written like the user's own emails ("Haiku · like 8 of your emails").
 ai-card-voice = { $count ->
     [one] { $count } e-postanız örnek alındı
    *[other] { $count } e-postanız örnek alındı
@@ -137,6 +139,7 @@ ai-chip-decline = Kibarca reddet
 ai-chip-more-time = Biraz daha zaman iste
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Bu, yazdıklarınızı ve yanıtladığınız görüşmeyi kendi koşulları altında şu sağlayıcıya gönderir: { $provider }. Bu yalnızca bir kez sorulur.
+# The same, with Settings › AI › Write like me on.
 ai-review-notice-voice = Bu, yazdıklarınızı, yanıtladığınız görüşmeyi ve nasıl yazdığınıza örnek olarak daha önce gönderdiğiniz en fazla 10 e-postayı kendi koşulları altında şu sağlayıcıya gönderir: { $provider }. Bu yalnızca bir kez sorulur.
 ai-review-nothing = Önce bir şey yazın ya da değiştirilecek metni seçin.
 ai-review-replace = Değiştir

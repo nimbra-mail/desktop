@@ -30,8 +30,9 @@ settings-ai-stays-local = Se queda en este { -device }: tu correo no se envía a
 # { $provider }: a company ("Anthropic") or a service's address.
 settings-ai-sends-to = Envía el correo sobre el que preguntas a { $provider }, según sus condiciones.
 settings-ai-voice = Escribir como yo
-settings-ai-voice-detail-local = Muestra al modelo hasta 10 correos que has enviado, para que lo que escribe suene a ti. Se quedan en este { -device }.
-settings-ai-voice-detail = Muestra al modelo hasta 10 correos que has enviado, para que lo que escribe suene a ti. Se envían a { $provider } con tu petición.
+settings-ai-voice-detail-local = Muestra al modelo hasta 10 correos que has enviado, para que lo que escribe suene como tú. Se quedan en este { -device }.
+# { $provider }: a company ("Anthropic") or a service's address.
+settings-ai-voice-detail = Muestra al modelo hasta 10 correos que has enviado, para que lo que escribe suene como tú. Se envían a { $provider } con tu petición.
 settings-ai-address = Dirección
 settings-ai-address-local-detail = Donde escucha Ollama, LM Studio, llama.cpp o Jan en este { -device }.
 settings-ai-address-detail = La dirección compatible con OpenAI del servicio, que empieza por https://.
@@ -87,6 +88,7 @@ ai-card-summary = Resumen
 # { $language }: the language's own name, "Deutsch".
 ai-card-translation = Traducción · { $language }
 ai-card-thinking = Pensando…
+# After the model's name, on an answer written like the user's own emails ("Haiku · like 8 of your emails").
 ai-card-voice = { $count ->
     [one] como { $count } de tus correos
    *[other] como { $count } de tus correos
@@ -137,6 +139,7 @@ ai-chip-decline = Rechazar con educación
 ai-chip-more-time = Pedir más tiempo
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Esto envía lo que escribiste, y la conversación a la que respondes, a { $provider }, según sus condiciones. Solo se te preguntará una vez.
+# The same, with Settings › AI › Write like me on.
 ai-review-notice-voice = Esto envía lo que escribiste, la conversación a la que respondes y hasta 10 correos que ya enviaste, como ejemplos de cómo escribes, a { $provider }, según sus condiciones. Solo se te preguntará una vez.
 ai-review-nothing = Escribe algo primero, o selecciona el texto que quieras cambiar.
 ai-review-replace = Reemplazar

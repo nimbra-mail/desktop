@@ -850,6 +850,7 @@ pub fn sample_sent(own: &str) -> Vec<Row> {
             from: person("Luan Gjokaj", own),
             to: vec![person("", to)],
             date_ms: 1_700_000_000_000 - i as i64 * 86_400_000,
+            own_copy: true,
             ..Header::default()
         },
         body: nimbra_core::rich::from_text(text.split("\n\n").map(str::to_string).collect()).into(),
