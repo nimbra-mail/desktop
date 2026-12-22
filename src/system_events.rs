@@ -504,6 +504,8 @@ impl Nimbra {
         cx.observe_self(|this, cx| {
             crate::quitting::set_would_lose(this.would_lose(cx));
             this.update_badge();
+            #[cfg(target_os = "macos")]
+            this.follow_widgets(cx);
             if !this.pending_notes.is_empty() {
                 this.retry_notifications(cx);
             }
@@ -563,6 +565,11 @@ impl Nimbra {
                     }
                     return;
                 }
+                // A desktop widget's, to an inbox (`widget_content`).
+                #[cfg(target_os = "macos")]
+                if urls.iter().any(|url| self.open_inbox_link(url, cx)) {
+                    return;
+                }
                 // A link to an email opens it in a window of its own (`message_links`).
                 if let Some(link) = urls.iter().find(|url| nimbra_core::links::is_link(url)) {
                     self.open_message_link(link, cx);
@@ -612,6 +619,10 @@ impl Nimbra {
                 self.update_badge();
                 cx.notify();
             }
+            #[cfg(target_os = "macos")]
+            Event::WidgetAsked { kind, answer } => self.widget_asked(kind, answer, cx),
+            #[cfg(target_os = "macos")]
+            Event::WidgetGone(kind) => self.widget_gone(kind),
             Event::McpAccounts(answer) => {
                 let linked = crate::mcp::linked(
                     &self.settings,
@@ -980,9 +991,13 @@ impl Nimbra {
         crate::tray::set_count(if menu_bar { count } else { 0 });
     }
 
-    /// Whether either icon counts unread mail: Badge counts and the Spaces on the badge
-    /// apply to both.
+    /// Whether either icon or a desktop widget counts unread mail: Badge counts and the
+    /// Spaces on the badge apply to all of them.
     pub(super) fn counts_unread(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.widgets_count() {
+            return true;
+        }
         self.settings.dock_badge || crate::tray::counts_unread()
     }
 

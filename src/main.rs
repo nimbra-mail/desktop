@@ -105,6 +105,8 @@ mod webkeys;
 #[cfg_attr(all(target_os = "macos", test), allow(dead_code))]
 mod webview;
 mod when;
+#[cfg(target_os = "macos")]
+mod widgets;
 mod window_frame;
 #[cfg(target_os = "windows")]
 mod windows_user;
@@ -806,6 +808,9 @@ fn main() {
     app::prefetch();
     // Assistants, if the user turned them on (`mcp`): their own thread.
     mcp::start_if_on();
+    // The desktop widgets ask the running app what to show.
+    #[cfg(target_os = "macos")]
+    widgets::start();
     memory::install();
     // Before any window builds its pipelines.
     erase::install();

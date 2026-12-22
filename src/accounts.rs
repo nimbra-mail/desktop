@@ -11,6 +11,11 @@ use crate::settings::AccountRef;
 #[cfg(not(test))]
 use nimbra_core::accounts::stored_credential;
 
+/// How long after Nimbra opens its accounts may still be opening (`accounts_opening`), and
+/// how often what waits for them looks again.
+const OPENING: Duration = Duration::from_secs(15);
+pub(super) const OPENING_LOOK: Duration = Duration::from_millis(100);
+
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
 fn no_microsoft() -> SharedString {
     t!("accounts-no-microsoft")
@@ -660,6 +665,18 @@ impl Nimbra {
             self.fetch_inbox(cx);
         }
         cx.notify();
+    }
+
+    /// Whether Nimbra was just opened and an account's mail or connection isn't there yet:
+    /// each opens in its own time. One that can't open is not waited for past `OPENING`.
+    pub(super) fn accounts_opening(&self) -> bool {
+        !self.is_demo()
+            && self.launched.elapsed() < OPENING
+            && self.settings.on_accounts().any(|account| {
+                self.client_for(Some(&account.id)).is_none()
+                    || self.store_of(&account.id).is_none()
+                    || self.db_of(&account.id).is_none()
+            })
     }
 
     /// Opens a connection to every signed-in account that is not shown (their sign-ins are

@@ -963,7 +963,12 @@ impl Nimbra {
         {
             return None;
         }
-        let id = self.account_of(mail);
+        crate::theme::hex_color(self.account_color(self.account_of(mail))?)
+    }
+
+    /// The colour an account is told apart by (`#rrggbb`): the one chosen for it, or else one
+    /// of the palette's that no account chose (`stripe_hex`).
+    pub(super) fn account_color(&self, id: &str) -> Option<&str> {
         let chosen: Vec<Option<&str>> = self
             .settings
             .accounts
@@ -975,8 +980,7 @@ impl Nimbra {
             .accounts
             .iter()
             .position(|account| account.id == id)?;
-        let hex = stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)?;
-        crate::theme::hex_color(hex)
+        stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)
     }
 
     /// Row `i`, `striped` when it is every other one of a striped list; `spoken`, its place

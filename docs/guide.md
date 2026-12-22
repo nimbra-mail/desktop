@@ -6,6 +6,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 
 - [Features](#features)
 - [Checking for mail](#checking-for-mail)
+- [Desktop widgets](#desktop-widgets)
 - [Reading](#reading)
 - [Spaces](#spaces)
 - [Organising](#organising)
@@ -45,6 +46,18 @@ On a Mac, Nimbra asks for permission the first time your mail opens. **Nimbra �
 Clicking a mailbox shows what is kept at once and asks Gmail only if something changed since it was last checked or that was over a minute ago. The content of the first 3 threads of the open mailbox is fetched ahead and stored, so opening those is instant (more would run into Gmail's limit of 6,000 units a minute). A full fetch only happens when there is no starting point yet, the point is older than Gmail keeps (about a week), or the mailbox is a search, and then only threads that changed since they were last listed are read again.
 
 Each account's mail is kept on this Mac in an encrypted database: every thread listed or opened, and, filled in slowly in the background, everything else back as far as **Settings › Privacy & Security › Mail on this Mac › Keep mail on this Mac for** says: 3 months, 6 months, 1 year (the default), 2 years, 5 years or Everything. Lists scroll from it and search finds it offline; the row says how far the fill has come. A thread whose latest message is older than that goes, except drafts, so a shorter window deletes what is older at once. Messages are kept up to 1 GB per account; past that, the threads opened least recently keep their rows and their messages are fetched again when opened. **Used on this Mac** shows how much every account's mail takes against the drive it is on, and **Clear all** deletes it for every account and gives the space back; your mail stays on the server and downloads again as needed. Each account's line in **Settings › Accounts** says how many messages it keeps and their size, and its page (the pencil) shows its share of the drive under **Storage**, with **Clear** for that account alone: it stays signed in, and the other accounts are left as they are. A Gmail account added with an app password (over IMAP) downloads its older messages more slowly once they are listed, ten conversations a minute, to stay under what Gmail lets an account download over IMAP (about 2,500 MB a day). If Gmail holds an account back all the same, a card at the bottom of the window says so and counts down to the next try, and Nimbra waits rather than reconnecting.
+
+## Desktop widgets
+
+On macOS 14 or later, Nimbra has three widgets for the desktop and Notification Center. Right-click the desktop, choose **Edit Widgets** and look for Nimbra:
+
+- **Unread** (small): how much unread mail you have, and in which accounts.
+- **Accounts** (small, medium): each account's unread mail, beside its color.
+- **Inbox** (medium, large): the newest conversations of every inbox.
+
+They count what the Dock badge counts, so a muted account, or a Space kept off the badge, is left out; they keep counting with the badge turned off. Click a conversation to open it, or an account to go to its inbox; a small widget opens Nimbra.
+
+They follow Nimbra while it is open: a change shows within moments, though macOS limits how often a widget is drawn again and may hold one back on a busy day. While Nimbra is closed they keep what they last showed, then ask you to open it. macOS keeps a copy of what each widget shows, so the Inbox widget's senders and subjects are kept outside Nimbra's encrypted store: see [Privacy](privacy.md#your-mail-and-your-mac).
 
 ## Reading
 

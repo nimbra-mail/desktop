@@ -102,6 +102,10 @@ mod kept;
 // Links to an email (`nimbra://message/…`): opening one from another app, and Copy Nimbra link.
 #[path = "message_links.rs"]
 mod message_links;
+// What the Mac's desktop widgets show (`widgets`).
+#[cfg(target_os = "macos")]
+#[path = "widget_content.rs"]
+mod widget_content;
 // `.eml` files opened from the file manager, and messages attached to others, each in a
 // window of its own (`eml_files`).
 #[path = "opened_emails.rs"]
@@ -210,6 +214,9 @@ mod sample_spaces_tests;
 mod spaces_tests;
 #[path = "swiping.rs"]
 mod swiping;
+#[cfg(all(test, target_os = "macos"))]
+#[path = "widget_content_tests.rs"]
+mod widget_content_tests;
 
 #[path = "desk.rs"]
 mod desk;
@@ -1199,6 +1206,11 @@ pub struct Nimbra {
     switch_began: Option<std::time::Instant>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
+    /// When the app opened (`accounts_opening`).
+    launched: std::time::Instant,
+    /// The desktop widgets that asked, and what each shows (`widget_content`).
+    #[cfg(target_os = "macos")]
+    widgets: widget_content::Widgets,
     /// Unread conversations in each account's own folders and labels and not in its inbox
     /// (`listing::unread_elsewhere`), the shown one's too: kept only while the Dock badge
     /// counts every folder (`wants_elsewhere`).
@@ -2483,6 +2495,9 @@ impl Nimbra {
             left_views: HashMap::new(),
             switch_began: None,
             account_unread: HashMap::new(),
+            launched: std::time::Instant::now(),
+            #[cfg(target_os = "macos")]
+            widgets: Default::default(),
             unread_elsewhere: HashMap::new(),
             tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
