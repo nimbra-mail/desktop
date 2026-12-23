@@ -14,6 +14,7 @@
 
 ### Changed
 - **Copy buttons show that they copied.** The AI card's Copy, and the Copy buttons in Settings › Assistants and Diagnostics, now turn into a check for a moment, and a screen reader says Copied. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **The sidebar and the command palette stay quick with many labels.** With a few hundred labels, opening the palette, each letter typed in it and every redraw of the window took several times longer. Only the rows in view are drawn now, and every row still is for a screen reader. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Fixed
 - **Mail with a file attached is no longer refused as spam by some providers.** Strict outgoing spam filters, such as Rackspace's, could refuse to send a message with an attachment (550 5.7.1). Nimbra now writes its text, subject and file names the way other mail programs do. Thanks, [cmarkj](https://github.com/cmarkj), for the report.
