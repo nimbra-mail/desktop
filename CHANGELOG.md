@@ -47,6 +47,7 @@
 - **An email can no longer pass for your words to an assistant.** An email could end the mark that tells assistants its text came from the sender, and some hidden characters got through. Both are now stopped. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The sheet that sends for an assistant shows all it sends.** It left out everything after a line that looked like a quote and cut long text at 1,200 characters, yet all of it went out. It now shows the whole text, quote included. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A message you schedule goes out as you left it.** An assistant could still change a draft it wrote after you chose Send later, and its new text and recipients went out at the time you set. Assistants can no longer change, delete or send it until you cancel the schedule. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **A conversation stays in its own account's Inbox after you switch.** A conversation marked done in All inboxes, then sent back to the inbox after switching accounts, showed up in the other account's Inbox until the next check. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.82] - 2026-12-22
 
