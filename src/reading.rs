@@ -2536,33 +2536,53 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
+                // However narrow the card: the count gives way first (cut short), then the
+                // keys go under the title, so nothing leaves the card.
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(dp(8.))
-                        .child(icon("sparkles", 16., t.mint))
                         .child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t!("reading-brief")),
+                                .flex()
+                                .flex_1()
+                                .min_w_0()
+                                .items_center()
+                                .gap(dp(8.))
+                                .child(div().flex_none().child(icon("sparkles", 16., t.mint)))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(t!("reading-brief")),
+                                )
+                                .child(
+                                    meta(
+                                        match m.thread.as_deref().map(str::parse::<u64>) {
+                                            Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                            Some(Err(_)) => t!(
+                                                "reading-brief-from",
+                                                n = m.thread.as_deref().unwrap_or_default()
+                                            ),
+                                            None => t!("reading-brief-from", n = 1),
+                                        },
+                                        t.text3,
+                                    )
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate(),
+                                ),
                         )
                         .child(
-                            meta(
-                                match m.thread.as_deref().map(str::parse::<u64>) {
-                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                    Some(Err(_)) => t!(
-                                        "reading-brief-from",
-                                        n = m.thread.as_deref().unwrap_or_default()
-                                    ),
-                                    None => t!("reading-brief-from", n = 1),
-                                },
-                                t.text3,
-                            )
-                            .flex_1(),
-                        )
-                        .child(kbd(t, "⌘"))
-                        .child(kbd(t, "J")),
+                            div()
+                                .flex()
+                                .flex_none()
+                                .gap(dp(8.))
+                                .child(kbd(t, "⌘"))
+                                .child(kbd(t, "J")),
+                        ),
                 )
                 // At the reader's text size, as the email under it is.
                 .child(

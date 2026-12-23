@@ -490,11 +490,15 @@ impl Nimbra {
                 .id((name_id, id))
                 .role(gpui::Role::Button)
                 .size(dp(26.))
+                .flex_none()
                 .press(t)
                 .labelled_tip(t.dark, label, "")
         };
+        // However narrow the card: where it came from gives way first (cut short), then the
+        // buttons go under the title, so nothing leaves the card.
         let mut head = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(dp(8.))
             .child(icon(
@@ -506,7 +510,12 @@ impl Nimbra {
                 16.,
                 t.mint,
             ))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
+            .child(
+                div()
+                    .flex_none()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title.clone()),
+            )
             .child(
                 meta(SharedString::from(card.source.clone()), t.text3)
                     .flex_1()
