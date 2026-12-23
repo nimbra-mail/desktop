@@ -3036,3 +3036,25 @@ fn clear_log_asks_first_and_empties_both_logs() {
         .unwrap();
     assert_eq!(log, Some(super::super::diagnostics::Log::Empty));
 }
+
+#[test]
+fn a_list_stays_on_the_screen() {
+    let screen = (-100., 900.);
+    // Room under the field: there, whole.
+    assert_eq!(list_place((200., 230.), 378., screen), (234., 378.));
+    // Only over it.
+    assert_eq!(list_place((700., 730.), 378., screen), (318., 378.));
+    // A short one still fits under the same field.
+    assert_eq!(list_place((700., 730.), 74., screen), (734., 74.));
+    // On neither side: the roomier one, as tall as that is.
+    let small = (0., 500.);
+    assert_eq!(list_place((180., 210.), 378., small), (214., 278.));
+    assert_eq!(list_place((300., 330.), 378., small), (8., 288.));
+
+    // Across: with its field, or as far left as it takes, never past the left edge.
+    assert_eq!(list_left(200., 280., (-100., 900.)), 200.);
+    assert_eq!(list_left(700., 280., (-100., 900.)), 612.);
+    assert_eq!(list_left(50., 600., (0., 500.)), 8.);
+    // A window hanging off the left keeps its list with it.
+    assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
+}

@@ -358,7 +358,7 @@ pub(super) struct SettingsWindow {
     /// come without the window).
     sig_tab: Option<bool>,
     /// The account field's place in the window (left, bottom, width), where its list opens.
-    sig_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    sig_anchor: ChoiceAnchor,
     /// The signature chips' row, scrolled sideways when they do not fit, and whether it has
     /// been drawn once since Composing opened (its width is known from the second frame).
     sig_chips_scroll: gpui::ScrollHandle,
@@ -388,7 +388,7 @@ pub(super) struct SettingsWindow {
     /// The account whose domain the address field's placeholder shows.
     alias_placeholder_for: Option<String>,
     alias_error: Option<crate::settings::AliasRefused>,
-    alias_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    alias_anchor: ChoiceAnchor,
     /// An account's page › Shared mailboxes (a Microsoft account's): the address field and
     /// the account it is for, why the last address typed was not added, and the account
     /// whose check with Microsoft is underway (Add is busy meanwhile).
@@ -420,7 +420,7 @@ pub(super) struct SettingsWindow {
     /// Each list field's place in the window (left, bottom, width), by the choice's id.
     choice_anchors: std::cell::RefCell<HashMap<&'static str, ChoiceAnchor>>,
     /// The "Send new messages from" field's place in the window, as `sig_anchor`.
-    send_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    send_anchor: ChoiceAnchor,
     /// A first click on a destructive button arms it; a second within 4 s does it.
     armed: Option<(&'static str, Instant)>,
     /// Settings › Assistants, once read (`settings_assistants`), and whether it is being.
@@ -2982,6 +2982,7 @@ impl SettingsWindow {
                             from_screen(bounds.origin.x),
                             from_screen(bounds.origin.y + bounds.size.height),
                             from_screen(bounds.size.width),
+                            from_screen(bounds.size.height),
                         ));
                     },
                     |_, _, _, _| {},
@@ -8374,6 +8375,7 @@ impl SettingsWindow {
                                     from_screen(bounds.origin.x),
                                     from_screen(bounds.origin.y + bounds.size.height),
                                     from_screen(bounds.size.width),
+                                    from_screen(bounds.size.height),
                                 ));
                             },
                             |_, _, _, _| {},
@@ -9593,7 +9595,7 @@ impl SettingsWindow {
         }
         let dark = self.owner.read(cx).dark;
         let chips = std::mem::take(&mut self.list_chips);
-        let (left, bottom, width) = anchor;
+        let (left, bottom, width, field) = anchor;
         // The keys start on the item picked, and the folders it is in are open.
         let at = accounts
             .iter()
@@ -9631,10 +9633,34 @@ impl SettingsWindow {
         };
         let margin = super::menus::MENU_MARGIN;
         let origin = window.bounds().origin;
+        let display_id = crate::popup::display_of(window, cx);
+        // GPUI's display bounds are true screen places only on Windows (`popup_frame`).
+        let screen = display_id
+            .filter(|_| cfg!(target_os = "windows"))
+            .and_then(|id| cx.find_display(id))
+            .map(|display| {
+                let seen = display.visible_bounds();
+                let across = (
+                    from_screen(seen.left() - origin.x),
+                    from_screen(seen.right() - origin.x),
+                );
+                let down = (
+                    from_screen(seen.top() - origin.y),
+                    from_screen(seen.bottom() - origin.y),
+                );
+                (across, down)
+            });
+        let (left, top, height) = match screen {
+            Some((across, down)) => {
+                let (top, height) = list_place((bottom - field, bottom), height, down);
+                (list_left(left, width, across), top, height)
+            }
+            None => (left, bottom + LIST_GAP, height),
+        };
         let bounds = gpui::Bounds::new(
             gpui::point(
                 origin.x + to_screen(left - margin),
-                origin.y + to_screen(bottom + 4. - margin),
+                origin.y + to_screen(top - margin),
             ),
             gpui::size(
                 to_screen(width + 2. * margin),
@@ -9642,7 +9668,6 @@ impl SettingsWindow {
             ),
         );
         let owner = cx.weak_entity();
-        let display_id = crate::popup::display_of(window, cx);
         let opened = crate::popup::open(cx, bounds, display_id, true, true, |window, cx| {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`).
@@ -12294,8 +12319,8 @@ fn address_placeholder(local: &str, email: &str) -> String {
 /// A choice's own `pick`, run with the option's index.
 type OptionPick = std::rc::Rc<dyn Fn(&mut SettingsWindow, usize, &mut Context<SettingsWindow>)>;
 
-/// Where a list field is in the window (left, bottom, width), set as it draws.
-type ChoiceAnchorPlace = (f32, f32, f32);
+/// Where a list field is in the window (left, bottom, width, height), set as it draws.
+type ChoiceAnchorPlace = (f32, f32, f32, f32);
 type ChoiceAnchor = std::rc::Rc<std::cell::Cell<ChoiceAnchorPlace>>;
 
 /// A row of a choice's list: its height, and what it has besides the label (its padding,
@@ -12305,6 +12330,35 @@ const OPTION_ROW_CHROME: f32 = 2. * 8. + 10. + 14. + 2. * (4. + 1.);
 /// The most rows a choice's list shows at once (the languages are more): the half row
 /// shows it scrolls.
 const MAX_OPTION_ROWS: f32 = 11.5;
+
+/// Between a field and its list, and the least there is between the list and the edge of
+/// the screen.
+const LIST_GAP: f32 = 4.;
+const LIST_EDGE: f32 = 8.;
+
+/// Where the list of a field goes (its top) and how tall it is, on a screen seen from
+/// `screen.0` to `screen.1`: under the field (from `field.0` to `field.1`), or over it when
+/// it fits only there. Where it fits on neither side it takes the roomier one and is as
+/// tall as that is; the rest scrolls.
+fn list_place(field: (f32, f32), height: f32, screen: (f32, f32)) -> (f32, f32) {
+    let under = screen.1 - LIST_EDGE - (field.1 + LIST_GAP);
+    let over = field.0 - LIST_GAP - (screen.0 + LIST_EDGE);
+    // Never less than a row, whatever a window hanging off the screen leaves.
+    let least = height.min(OPTION_ROW + super::menus::ACCOUNT_LIST_CHROME);
+    if height <= under || (height > over && under >= over) {
+        (field.1 + LIST_GAP, height.min(under).max(least))
+    } else {
+        let height = height.min(over).max(least);
+        (field.0 - LIST_GAP - height, height)
+    }
+}
+
+/// Where a list `width` wide starts: with its field, at `left`, or further left where it
+/// would run off a screen seen from `screen.0` to `screen.1`.
+fn list_left(left: f32, width: f32, screen: (f32, f32)) -> f32 {
+    left.min(screen.1 - LIST_EDGE - width)
+        .max(left.min(screen.0 + LIST_EDGE))
+}
 
 /// What a list under a Settings field picks.
 #[derive(Clone)]
