@@ -332,6 +332,7 @@ struct AccountsView: View {
 struct InboxView: View {
     let content: Content
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
 
     private var room: Int { family == .systemLarge ? 7 : 3 }
 
@@ -392,10 +393,10 @@ struct InboxView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Ink.second)
             }
-            if let color = conversation.color {
+            // Tells the account by its colour alone, so not where macOS paints all in one.
+            if let color = conversation.color, mode != .accented {
                 Capsule()
                     .fill(Color(hex: color) ?? Ink.accent)
-                    .widgetAccentable()
                     .frame(width: 3, height: 30)
             }
         }
@@ -475,9 +476,9 @@ struct Mark: View {
 /// Nimbra's own colours (`src/theme.rs`), light and dark.
 enum Ink {
     static let surface = pair(0xFFFFFF, 0x0E0E14)
-    static let first = pair(0x17161C, 0xF5F3EF)
-    static let second = pair(0x6A6872, 0x918F9A)
-    static let third = pair(0x6F6D7A, 0x898895)
+    static let first = Shade(color: pair(0x17161C, 0xF5F3EF), strength: 1)
+    static let second = Shade(color: pair(0x6A6872, 0x918F9A), strength: 0.7)
+    static let third = Shade(color: pair(0x6F6D7A, 0x898895), strength: 0.7)
     static let accent = pair(0x6E5CF6, 0x8B7CFF)
 
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -486,6 +487,17 @@ enum Ink {
                 let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
                 return NSColor(rgb: isDark ? dark : light)
             })
+    }
+}
+
+/// A colour of text. Behind a window, and in the clear and tinted styles, macOS paints a widget
+/// in one colour and keeps only how opaque each part is: there, what matters less is fainter.
+struct Shade: ShapeStyle {
+    let color: Color
+    let strength: Double
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.widgetRenderingMode == .accented ? .white.opacity(strength) : color
     }
 }
 
