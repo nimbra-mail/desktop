@@ -185,6 +185,9 @@ mod account_switch_tests;
 #[path = "app_tests.rs"]
 mod app_tests;
 #[cfg(test)]
+#[path = "bulk_tests.rs"]
+mod bulk_tests;
+#[cfg(test)]
 #[path = "certificates_tests.rs"]
 mod certificates_tests;
 #[cfg(test)]
@@ -1107,7 +1110,7 @@ pub struct Nimbra {
     saved_drafts: HashMap<ThreadKey, String>,
     /// Rows a change here took out of the lists kept for a return (`reflect`), for Undo
     /// to put back, by (thread id, account).
-    pruned: HashMap<ThreadKey, Vec<(View, Mail)>>,
+    pruned: crate::pending::Pruned,
     /// The height of an open earlier message as last laid out, by thread and place.
     fold_heights: reading::FoldHeights,
     /// What the reader works out of each message's text, kept between redraws.
@@ -1298,6 +1301,9 @@ pub struct Nimbra {
     /// While an action on a selection is made: the changes it would start one by one,
     /// started together after (`start_steps`).
     gathering: Option<Vec<mailbox::Gathered>>,
+    /// While an action on a selection is made: what its changes do to the lists kept for a
+    /// return, done in one pass over each after (`gather`).
+    reflecting: Option<Vec<crate::pending::Changed>>,
     /// While a label is put on a selection: the threads `label_row` would send one by one,
     /// sent together after (`label_picked`).
     labelling: Option<Vec<(Arc<mail::Client>, String, String)>>,
@@ -2350,6 +2356,7 @@ impl Nimbra {
             queue_gen: 0,
             turns: crate::turns::Lines::default(),
             gathering: None,
+            reflecting: None,
             labelling: None,
             must_show: None,
             saves: Underway::default(),
@@ -4268,6 +4275,15 @@ impl Nimbra {
             rows.sort_by_key(|&i| !self.mails[i].starred);
         }
         rows
+    }
+
+    /// Whether `visible` has this row, without working out the others.
+    fn is_visible(&self, i: usize) -> bool {
+        i < self.mails.len()
+            && self.shows(i, &self.demo_query())
+            && (i == self.selected
+                || !self.folded_away(list::Section::of(self.mails[i].starred))
+                || !self.in_sections())
     }
 
     /// How many listed threads are unread, a folded section's too.

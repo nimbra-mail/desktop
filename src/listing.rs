@@ -17,17 +17,18 @@ pub struct Relisted<T> {
 /// A thread cleared here (archived, trashed) is gone from Gmail's next listing. It stays in
 /// the list, hidden, where it was, so that Undo still has it and undoes that one, not the
 /// action before it. With a newer message it is not cleared any more.
-pub fn relist<T: Clone, K: Hash + Eq>(
+/// `key` is a thread's id, and its account when that is not the one shown.
+pub fn relist<T: Clone>(
     old: &[T],
-    mut fresh: Vec<T>,
+    fresh: Vec<T>,
     history: &[usize],
-    key: impl Fn(&T) -> K,
+    key: impl for<'a> Fn(&'a T) -> (&'a str, Option<&'a str>),
     at: impl Fn(&T) -> i64,
 ) -> Relisted<T> {
     let mut back = Vec::new();
     let mut absent = Vec::new();
-    {
-        let mut listed: HashMap<K, i64> = HashMap::new();
+    if !history.is_empty() {
+        let mut listed = HashMap::with_capacity(fresh.len());
         for thread in &fresh {
             listed.entry(key(thread)).or_insert_with(|| at(thread));
         }
@@ -42,19 +43,30 @@ pub fn relist<T: Clone, K: Hash + Eq>(
     }
     absent.sort_unstable();
     absent.dedup();
-    for row in absent {
-        fresh.insert(row.min(fresh.len()), old[row].clone());
-    }
-    let mut rows: HashMap<K, usize> = HashMap::new();
-    for (row, thread) in fresh.iter().enumerate() {
+    let list = put_back(old, fresh, &absent);
+    let mut rows = HashMap::with_capacity(list.len());
+    for (row, thread) in list.iter().enumerate() {
         rows.entry(key(thread)).or_insert(row);
     }
     let moved = old.iter().map(|t| rows.get(&key(t)).copied()).collect();
-    Relisted {
-        list: fresh,
-        moved,
-        back,
+    Relisted { list, moved, back }
+}
+
+/// `fresh` with the `absent` rows of `old` (ascending) each at the position it had, or at
+/// the end when the list is shorter now. In one pass: a list of thousands of rows would
+/// move once for each row put back, at every check.
+fn put_back<T: Clone>(old: &[T], fresh: Vec<T>, absent: &[usize]) -> Vec<T> {
+    if absent.is_empty() {
+        return fresh;
     }
+    let mut list = Vec::with_capacity(fresh.len() + absent.len());
+    let mut fresh = fresh.into_iter();
+    for &row in absent {
+        list.extend(fresh.by_ref().take(row.saturating_sub(list.len())));
+        list.push(old[row].clone());
+    }
+    list.extend(fresh);
+    list
 }
 
 /// Puts rows that came late (an account that answered a search after the others) into
@@ -146,7 +158,7 @@ mod tests {
     type Row = (&'static str, i64);
 
     fn relisted(old: &[Row], fresh: &[Row], history: &[usize]) -> Relisted<Row> {
-        relist(old, fresh.to_vec(), history, |r| r.0, |r| r.1)
+        relist(old, fresh.to_vec(), history, |r| (r.0, None), |r| r.1)
     }
 
     const OLD: [Row; 4] = [("a", 4), ("b", 3), ("c", 2), ("d", 1)];
@@ -174,6 +186,22 @@ mod tests {
         assert_eq!(now.list, OLD);
         assert_eq!(now.moved, [Some(0), Some(1), Some(2), Some(3)]);
         assert!(now.back.is_empty());
+    }
+
+    #[test]
+    fn rows_put_back_land_where_inserting_them_one_by_one_put_them() {
+        let old: Vec<usize> = (0..12).collect();
+        for picked in 0..1usize << old.len() {
+            let absent: Vec<usize> = (0..old.len()).filter(|i| picked >> i & 1 == 1).collect();
+            for listed in [0, 3, 12] {
+                let fresh: Vec<usize> = (100..100 + listed).collect();
+                let mut one_by_one = fresh.clone();
+                for &row in &absent {
+                    one_by_one.insert(row.min(one_by_one.len()), old[row]);
+                }
+                assert_eq!(put_back(&old, fresh, &absent), one_by_one, "{absent:?}");
+            }
+        }
     }
 
     #[test]

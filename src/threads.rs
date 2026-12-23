@@ -1198,7 +1198,7 @@ impl Nimbra {
             self.sync_thread(client, account, id, change, false, cx);
         }
         let bin = (change == mail::Change::Trash).then_some(mail::Bin::Trash);
-        let row = &mut self.mails[index].row;
+        let row: &mut crate::data::Row = &mut self.mails[index].row;
         // Its labels and the count as the server will list them (oldest first, as
         // `Row::messages`), so that listing keeps what is shown (`listing::merge`).
         let at = row.messages().iter().position(|m| m.header.key == key);
@@ -1375,13 +1375,13 @@ impl Nimbra {
         } else {
             self.account_labels.get(&account)
         };
-        let blocked = names
-            .into_iter()
-            .flatten()
-            .any(|l| crate::blocking::is_label(&l.name) && labels.contains(&l.id));
+        let blocked = || {
+            let mut names = names.into_iter().flatten();
+            names.any(|l| labels.contains(&l.id) && crate::blocking::is_label(&l.name))
+        };
         let elsewhere = crate::tally::elsewhere(&labels, mail.unread, inbox, folders, change);
         if elsewhere != 0
-            && !blocked
+            && !blocked()
             && let Some(count) = self.unread_elsewhere.get_mut(&account)
         {
             *count = count.saturating_add_signed(elsewhere);
@@ -1435,7 +1435,7 @@ impl Nimbra {
                 None
             };
         }
-        if self.visible().contains(&index) && self.mails[index].unread != unread {
+        if self.is_visible(index) && self.mails[index].unread != unread {
             let change = if unread {
                 mail::Change::MarkUnread
             } else {
@@ -1665,11 +1665,12 @@ impl Nimbra {
         })
     }
 
+    /// Forgets the snoozes of the threads in these rows, those no longer listed left out.
     fn forget_snoozes(&mut self, rows: &[usize]) {
         let threads: Vec<(String, String)> = rows
             .iter()
             .filter_map(|i| {
-                let mail = &self.mails[*i];
+                let mail = self.mails.get(*i)?;
                 let id = mail::thread_of_row(mail.id.as_deref()?).to_string();
                 Some((self.account_of(mail).to_string(), id))
             })
@@ -1968,17 +1969,20 @@ impl Nimbra {
             .pop()
             .unwrap_or(1)
             .clamp(1, self.history.len().max(1));
+        let mut rows = self
+            .history
+            .split_off(self.history.len().saturating_sub(group));
+        rows.reverse();
+        // Undoing a snooze cancels it: before anything goes back, and all of them at once,
+        // as their list is written each time.
+        self.forget_snoozes(&rows);
         // Sent back together too, a batch at a time (`gather`).
-        let mut last = None;
         self.gather(cx, |this, cx| {
-            for _ in 0..group {
-                if let Some(index) = this.history.pop() {
-                    this.undo_one(index, cx);
-                    last = Some(index);
-                }
+            for &index in &rows {
+                this.undo_one(index, cx);
             }
         });
-        let Some(index) = last else {
+        let Some(&index) = rows.last() else {
             return;
         };
         self.selected = index;
@@ -1993,7 +1997,7 @@ impl Nimbra {
         Some((mail.id.clone()?, self.account_of(mail).to_string()))
     }
 
-    /// Puts one removed thread back.
+    /// Puts one removed thread back, its snooze forgotten already (`undo`).
     fn undo_one(&mut self, index: usize, cx: &mut Context<Self>) {
         if index >= self.mails.len() {
             return;
@@ -2004,8 +2008,6 @@ impl Nimbra {
             .as_ref()
             .and_then(|key| self.removed_by.remove(key))
             .unwrap_or(mail::Change::Archive);
-        // Undoing a snooze cancels it.
-        self.forget_snoozes(&[index]);
         // Moved out of the open folder into another (`move_selected`): back in one change.
         if let Some(key) = &key
             && let Some(from) = self.left_folder.remove(key)

@@ -1009,7 +1009,7 @@ impl Nimbra {
                                 && !this.mails[row].loaded
                             {
                                 this.mails[row].fill(messages);
-                                this.keep_loaded(&account, this.mails[row].row.clone());
+                                this.keep_loaded(&account, &this.mails[row]);
                                 filled += 1;
                             }
                         }
@@ -1438,6 +1438,7 @@ impl Nimbra {
             .zip(&self.done)
             .filter(|(_, done)| !**done)
             .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
+            .take(listing::KEEP_THREADS)
             .map(|(mail, _)| super::outgoing::kept_row(&mail.row))
             .collect();
         let rows = listing::kept(keepable.iter().map(|row| &**row));
@@ -3622,7 +3623,7 @@ impl Nimbra {
                         if let Some(row) = this.row_of(&id, &account) {
                             this.mails[row].fill(messages);
                             this.open_found(row);
-                            this.keep_loaded(&account, this.mails[row].row.clone());
+                            this.keep_loaded(&account, &this.mails[row]);
                             this.persist(cx);
                         } else if let Some(mail) = this.cache.values_mut().flatten().find(|m| {
                             m.id.as_deref() == Some(id.as_str())
@@ -3633,7 +3634,7 @@ impl Nimbra {
                             // when it is left again (`listed_light`).
                             mail.fill(messages);
                             let row = mail.row.clone();
-                            this.keep_loaded(&account, row);
+                            this.keep_loaded(&account, &row);
                         }
                         cx.notify();
                     }
@@ -3706,15 +3707,11 @@ impl Nimbra {
             return;
         }
         let account = self.account_of(&self.mails[index]).to_string();
-        // `reflect` keeps no HTML of a thread the store has: copied without it.
-        let mail = if self.store_has(&account, &self.mails[index]) {
-            let html = self.mails[index].row.html.take();
-            let mail = self.mails[index].clone();
-            self.mails[index].row.html = html;
-            mail
-        } else {
-            self.mails[index].clone()
-        };
+        let mut mail = self.mails[index].clone();
+        // `reflect` keeps no HTML of a thread the store has.
+        if mail.html.is_some() && self.store_has(&account, &mail) {
+            mail.html = None;
+        }
         self.reflect(&account, &mail, change);
         self.sync_thread(client, account, id, change, removed, cx);
     }
@@ -3798,16 +3795,6 @@ impl Nimbra {
         if self.store_has(account, &now) {
             without_text(&mut now.row);
         }
-        let shown = self.account_id.clone();
-        for list in self.cache.values_mut() {
-            for kept in list.iter_mut().filter(|m| {
-                m.id.as_deref() == Some(thread.as_str())
-                    && m.account.as_deref().unwrap_or(&shown) == account
-            }) {
-                kept.starred = now.starred;
-                kept.unread = now.unread;
-            }
-        }
         let pending = &mut self.pending;
         for kept in pending.rows_of(account, &thread) {
             kept.starred = now.starred;
@@ -3838,28 +3825,29 @@ impl Nimbra {
         // Out of the lists kept for a return at once, not only when one is shown: a listing
         // of one of them can agree with the change (and end it in `pending`) before another
         // is shown from memory. Undo puts it back in them.
-        let key = (thread.clone(), account.to_string());
-        if matches!(change, Untrash | NotSpam | Unarchive) {
-            if let Some(taken) = self.pruned.remove(&key) {
-                crate::pending::put_back(&mut self.cache, taken);
-            }
-        } else if !out_of.is_empty() {
-            let taken = crate::pending::prune(
-                &mut self.cache,
-                out_of,
-                self.mailbox,
-                &shown,
-                account,
-                &thread,
-            );
-            if !taken.is_empty() {
-                // Kept for Undo, which is soon or not at all.
-                if self.pruned.len() >= 256 {
-                    self.pruned.clear();
-                }
-                self.pruned.entry(key).or_default().extend(taken);
-            }
+        let back = matches!(change, Untrash | NotSpam | Unarchive);
+        let changed = crate::pending::Changed {
+            thread: (thread, account.to_string()),
+            starred: now.starred,
+            unread: now.unread,
+            left: if back { &[] } else { out_of },
+            back,
+        };
+        match &mut self.reflecting {
+            Some(together) => together.push(changed),
+            None => self.reflect_kept(&[changed]),
         }
+    }
+
+    /// `reflect`'s changes in the lists kept for a return.
+    fn reflect_kept(&mut self, changes: &[crate::pending::Changed]) {
+        crate::pending::reflect(
+            &mut self.cache,
+            &mut self.pruned,
+            changes,
+            self.mailbox,
+            &self.account_id,
+        );
     }
 
     /// `sync` for a thread by its id and account, listed or not.
@@ -3986,7 +3974,14 @@ impl Nimbra {
         cx: &mut Context<Self>,
         f: impl FnOnce(&mut Self, &mut Context<Self>),
     ) {
-        self.gather_after(None, cx, f);
+        self.gather_after(None, cx, |this, cx| {
+            // The lists kept for a return are changed together too, once `f` is over:
+            // nothing it does looks at them.
+            this.reflecting.get_or_insert_default();
+            f(this, cx);
+            let together = this.reflecting.take().unwrap_or_default();
+            this.reflect_kept(&together);
+        });
     }
 
     /// `gather`, with the changes going out only once `after` is over (a move: its label
@@ -4675,7 +4670,7 @@ fn records_answered<S>(
                 mails
                     .iter()
                     .filter(|mail| !mail.id.as_deref().is_some_and(super::composer::made_up))
-                    .map(|mail| &mail.row),
+                    .map(|mail| &*mail.row),
             );
             Some((store, record, rows))
         })

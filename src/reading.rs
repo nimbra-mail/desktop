@@ -6377,8 +6377,7 @@ impl Nimbra {
             .iter_mut()
             .chain(self.cache.values_mut().flatten())
             .filter(move |m| {
-                message_window::key_of(m) == *key
-                    && m.account.as_deref().unwrap_or(shown) == account
+                message_window::has_key(m, key) && m.account.as_deref().unwrap_or(shown) == account
             })
     }
 
