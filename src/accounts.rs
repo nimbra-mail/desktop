@@ -1050,6 +1050,12 @@ impl Nimbra {
         self.done.clear();
         self.history.clear();
         self.history_groups.clear();
+        // Rows taken out of the lists let go of here would go back in this account's. Every
+        // account's lists stay, and so do theirs.
+        self.pruned.retain(|_, rows| {
+            rows.retain(|(view, _)| view.is_every());
+            !rows.is_empty()
+        });
         self.cache.clear();
         self.counts.clear();
         self.labels.clear();
