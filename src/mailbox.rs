@@ -3447,6 +3447,9 @@ impl Nimbra {
             };
             if changed {
                 self.tally.touch(&account);
+                // Kept too, as a server's answer is: else the next launch shows the count
+                // kept before (a draft long gone, say) until the server answers again.
+                self.keep_tally(&account);
             }
         }
     }

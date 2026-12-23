@@ -3329,6 +3329,31 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
     assert_eq!(drafts, Some((0, 0)), "asked again once Gmail caught up");
 }
 
+/// Drafts listed whole and empty says so, and keeps saying it from the next launch: the
+/// count kept for the account (a draft long gone, say) is replaced by the list's, as a
+/// server's answer would replace it, not only on screen.
+#[test]
+fn an_empty_drafts_list_keeps_its_count_for_the_next_launch() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, _| {
+        n.counts.insert("DRAFT".into(), (0, 1));
+    });
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    cx.run_until_parked();
+    let (shown, kept) = nimbra.read_with(cx, |n, _| {
+        let kept = n
+            .tallies_kept
+            .get(&n.account_id)
+            .and_then(|kept| kept.counts.get("DRAFT").copied());
+        (n.counts.get("DRAFT").copied(), kept)
+    });
+    assert_eq!(shown, Some((0, 0)));
+    assert_eq!(kept, Some((0, 0)), "kept for the next launch too");
+}
+
 #[test]
 fn with_conversations_off_deleting_a_draft_in_drafts_deletes_it() {
     let fake = Fake::new("me@example.com");
