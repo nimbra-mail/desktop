@@ -39,6 +39,7 @@
 - **Undo takes back picture sizes, alt text and text sizes.** In the composer, Undo skipped a picture's new size, its alt text, a text size or the Default colour, or took back the wrong step. Each now undoes and redoes in one step, in order with your typing. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Arrow keys move one option at a time in the Snooze menu on a Mac.** Up and Down skipped every other option, so the highlight seemed to jump around, and Esc in Pick a date closed the menu instead of going back to the quick times. Thanks, [cmer](https://github.com/cmer).
 - **Your other inboxes keep checking while one catches up.** With several accounts, one still sending changes you made offline, or a slow server, could hold up new mail and alerts in your other inboxes. Each account now checks on its own. Thanks, [MDrueke](https://github.com/MDrueke).
+- **Mail you trash or archive from its notification stays gone.** For an account you weren't looking at, new mail trashed or archived from its notification came back to that account's Inbox, still unread, if you opened it within a couple of minutes. It now leaves the list and the unread count at once. Thanks, [Overvault-64](https://github.com/Overvault-64).
 
 ## [0.1.82] - 2026-12-22
 
