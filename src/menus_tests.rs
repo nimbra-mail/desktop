@@ -1431,8 +1431,9 @@ fn a_longer_undo_or_cancel_widens_the_pill_not_cuts_its_words() {
     let cx = app.add_empty_window();
     cx.update(|_, cx| {
         // Just past the narrowest pill, whatever the fonts here: a shorter text is held at
-        // that width, and a longer button would not show in it whole.
-        let mut says = "Перемещено в папку Работа".to_string();
+        // that width, and a longer button would not show in it whole. Grown from nothing, as
+        // Ctrl+Z is wider than ⌘Z: a text already long there meets the widest with Cancel.
+        let mut says = String::new();
         while undo_width(&says, "Undo", None, false, cx) <= 300. {
             says.push('а');
         }
