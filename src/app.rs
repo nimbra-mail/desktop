@@ -1230,6 +1230,7 @@ pub struct Nimbra {
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// When the app opened (`accounts_opening`).
+    #[cfg(target_os = "macos")]
     launched: std::time::Instant,
     /// The desktop widgets that asked, and what each shows (`widget_content`).
     #[cfg(target_os = "macos")]
@@ -2532,6 +2533,7 @@ impl Nimbra {
             left_views: HashMap::new(),
             switch_began: None,
             account_unread: HashMap::new(),
+            #[cfg(target_os = "macos")]
             launched: std::time::Instant::now(),
             #[cfg(target_os = "macos")]
             widgets: Default::default(),

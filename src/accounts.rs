@@ -13,7 +13,9 @@ use nimbra_core::accounts::stored_credential;
 
 /// How long after Nimbra opens its accounts may still be opening (`accounts_opening`), and
 /// how often what waits for them looks again.
+#[cfg(target_os = "macos")]
 const OPENING: Duration = Duration::from_secs(15);
+#[cfg(target_os = "macos")]
 pub(super) const OPENING_LOOK: Duration = Duration::from_millis(100);
 
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
@@ -669,6 +671,7 @@ impl Nimbra {
 
     /// Whether Nimbra was just opened and an account's mail or connection isn't there yet:
     /// each opens in its own time. One that can't open is not waited for past `OPENING`.
+    #[cfg(target_os = "macos")]
     pub(super) fn accounts_opening(&self) -> bool {
         !self.is_demo()
             && self.launched.elapsed() < OPENING
