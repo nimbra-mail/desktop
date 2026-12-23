@@ -1430,18 +1430,22 @@ fn a_longer_undo_or_cancel_widens_the_pill_not_cuts_its_words() {
     let mut app = gpui::TestAppContext::single();
     let cx = app.add_empty_window();
     cx.update(|_, cx| {
-        // Between the narrowest pill and the widest, whatever its buttons.
-        let says = "Перемещено в папку Работа";
+        // Just past the narrowest pill, whatever the fonts here: a shorter text is held at
+        // that width, and a longer button would not show in it whole.
+        let mut says = "Перемещено в папку Работа".to_string();
+        while undo_width(&says, "Undo", None, false, cx) <= 300. {
+            says.push('а');
+        }
         let button = |label: &str| crate::app::reading::button_width(label, cx);
         let longer = button("Отменить") - button("Undo");
         assert!(longer > 0.);
         for (cancel, sending) in [(None, false), (None, true), (Some("Cancel"), false)] {
-            let width = |undo: &str| undo_width(says, undo, cancel, sending, cx);
+            let width = |undo: &str| undo_width(&says, undo, cancel, sending, cx);
             let wider = width("Отменить") - width("Undo");
             // Each width is rounded up to a whole point.
             assert!((wider - longer).abs() <= 1., "{wider} for {longer}");
         }
-        let cancel = |label: &str| undo_width(says, "Undo", Some(label), false, cx);
+        let cancel = |label: &str| undo_width(&says, "Undo", Some(label), false, cx);
         assert!(cancel("Скасувати") > cancel("Cancel"));
     });
 }
