@@ -284,15 +284,10 @@ pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
 /// shortcuts: its padding, the paperclip, `switches` and the bin, the two buttons with their
 /// keys, a little of what it says, and the 8pt gaps between them.
 fn foot_needs(switches: usize, later_key: Option<&str>, icons: f32, side: f32, cx: &App) -> f32 {
-    // A key hint (`ui::kbd`): its padding and border, the keys in Geist Mono 11, a little
-    // more for the symbols drawn as icons; with the button's gap, and 4 less of its padding.
-    let key = |key: &str| {
-        let shown = crate::shortcuts::shown(key);
-        10. + 2. + text_width(&shown, 11., crate::theme::MONO, cx) * 1.15 + 8. - 4.
-    };
+    use super::reading::{button_width, key_width};
     let later =
-        super::reading::button_width(&t!("compose-send-later"), cx) + later_key.map_or(0., key);
-    let send = super::reading::button_width(&t!("compose-send"), cx) + key("⌘↵");
+        button_width(&t!("compose-send-later"), cx) + later_key.map_or(0., |k| key_width(k, cx));
+    let send = button_width(&t!("compose-send"), cx) + key_width("⌘↵", cx);
     let items = 5 + switches;
     icons + side + 30. * (2 + switches) as f32 + later + send + 40. + 8. * (items - 1) as f32
 }

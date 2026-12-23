@@ -1420,6 +1420,22 @@ impl Render for NoticeToast {
     }
 }
 
+/// How wide the Undo pill is to show `says` whole beside its `undo` button: 300 at least.
+/// A bulk action's has `cancel` too; a message's (`sending`), Send now.
+fn undo_width(says: &str, undo: &str, cancel: Option<&str>, sending: bool, cx: &App) -> f32 {
+    use super::reading::{button_width, key_width};
+    let undo = button_width(undo, cx) + key_width(&t!("actions-menu-undo-key"), cx);
+    // The padding, the gaps and a little air; an action's ring and rule, Send now's icon.
+    let rest = match cancel {
+        Some(cancel) => 146. + button_width(cancel, cx),
+        None if sending => 152.,
+        None => 52.,
+    };
+    (text_width(says, 13., crate::theme::SANS, cx) + undo + rest)
+        .clamp(300., 560.)
+        .ceil()
+}
+
 /// The "Undo" pill shown after a thread is removed (see `Nimbra::offer_undo`).
 pub(super) struct UndoToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
@@ -4676,19 +4692,13 @@ impl Nimbra {
             }
             None => label.to_string(),
         };
-        // Wide enough for the label, the Undo button and the padding; 300 at least.
-        // A message's has Send now beside Undo; an action's, Cancel and its icon.
-        let buttons = if job.is_some() {
-            // Its ring, a rule, Cancel, and Undo with its key.
-            320.
-        } else if countdown.is_some() {
-            250.
-        } else {
-            150.
-        };
-        let width = (text_width(&widest, 13., crate::theme::SANS, cx) + buttons)
-            .clamp(300., 560.)
-            .ceil();
+        let width = undo_width(
+            &widest,
+            &t!("actions-menu-undo"),
+            job.is_some().then(|| t!("queue-cancel")).as_deref(),
+            countdown.is_some(),
+            cx,
+        );
         // Room for the bar under the label and the button.
         let size = (width, if countdown.is_some() { 62. } else { 44. });
         self.close_undo(cx);

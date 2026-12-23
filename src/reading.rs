@@ -7838,6 +7838,14 @@ pub(super) fn button_width(label: &str, cx: &App) -> f32 {
     14. + text_width(label, 13., crate::theme::SANS, cx) * 1.07 + 14. + 2.
 }
 
+/// How much wider a `button` is with a key hint (`ui::kbd`): its padding and border, the keys
+/// in Geist Mono 11, a little more for the symbols drawn as icons; with the button's gap, and
+/// 4 less of its padding.
+pub(super) fn key_width(key: &str, cx: &App) -> f32 {
+    let shown = crate::shortcuts::shown(key);
+    10. + 2. + text_width(&shown, 11., crate::theme::MONO, cx) * 1.15 + 8. - 4.
+}
+
 /// A toolbar action as an icon and a word (Done, Snooze, Reply, Forward); just the icon
 /// where the pane is narrow. Also drawn, dimmed, on the loading screen.
 pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) -> Div {
