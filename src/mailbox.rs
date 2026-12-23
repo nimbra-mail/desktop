@@ -908,6 +908,17 @@ impl Nimbra {
         true
     }
 
+    /// A draft of `account` was saved or deleted here: the open mailbox, whose row for its
+    /// conversation says Draft, is brought up to date now rather than at the next check.
+    pub(super) fn drafts_changed(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.in_drafts() {
+            self.refresh(cx);
+        } else if self.mailbox.is_every() || account == self.account_id {
+            self.sync_owed = true;
+            self.keep_up(cx);
+        }
+    }
+
     /// `keep_up` in a moment, once however many times it is asked meanwhile.
     fn keep_up_soon(&mut self, cx: &mut Context<Self>) {
         const SETTLE: Duration = Duration::from_secs(1);

@@ -3752,8 +3752,8 @@ impl Nimbra {
         if ok {
             self.drafts_ready.clear();
         }
-        if refresh && self.mailbox.base() == View::Drafts {
-            self.refresh(cx);
+        if refresh {
+            self.drafts_changed(&now_from, cx);
         }
         // The row was open while it saved, so its content was not asked for: now it is.
         if let Some(id) = row
@@ -4009,6 +4009,7 @@ impl Nimbra {
             // Saved already (as typing paused): in Drafts now all the same, its composer
             // kept for Edit draft on that row until Drafts is listed again.
             OnClose::Show => {
+                let account = composer.account.clone();
                 self.parked.push((Parked::Closing, composer));
                 self.show_in_drafts(serial, cx);
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
@@ -4020,20 +4021,26 @@ impl Nimbra {
                         self.closed_drafts.drain(..excess);
                     }
                 }
+                if !self.in_drafts() {
+                    let account = account.unwrap_or_else(|| self.account_id.clone());
+                    self.drafts_changed(&account, cx);
+                }
             }
             // A draft from Drafts, its edits saved as typing paused: its row there still
             // has what it had when it was opened. Brought up to date, and read again.
             OnClose::Update => {
+                let account = composer.account.clone();
                 self.parked.push((Parked::Closing, composer));
                 self.show_in_drafts(serial, cx);
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
                     let (_, composer) = self.parked.remove(pos);
                     self.keep_replaced(composer);
                 }
-                if self.mailbox.base() == View::Drafts {
+                if self.in_drafts() {
                     self.load_selected(cx);
-                    self.refresh(cx);
                 }
+                let account = account.unwrap_or_else(|| self.account_id.clone());
+                self.drafts_changed(&account, cx);
             }
             OnClose::Drop => {}
         }
@@ -4525,9 +4532,7 @@ impl Nimbra {
                                     }
                                 }
                             }
-                            if this.mailbox.base() == View::Drafts {
-                                this.refresh(cx);
-                            }
+                            this.drafts_changed(&whose, cx);
                             cx.notify();
                         })
                         .ok();

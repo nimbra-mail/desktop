@@ -691,6 +691,9 @@ impl Nimbra {
                 } else {
                     // Sent is listed again now, so it shows the message when it is opened.
                     self.refresh_sent(job.account.clone(), cx);
+                    if had_draft {
+                        self.drafts_changed(&job.account, cx);
+                    }
                 }
                 cx.notify();
                 return;
