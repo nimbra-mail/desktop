@@ -949,14 +949,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
             .displays()
             .into_iter()
             .find(|d| d.uuid().is_ok_and(|id| id.to_string() == saved.display))?;
-        let size = display.bounds().size;
-        let whole = window_frame::Frame {
-            x: 0.,
-            y: 0.,
-            width: size.width.into(),
-            height: size.height.into(),
-            maximized: false,
-        };
+        let whole = window_frame::Frame::of(display.bounds());
         Some((
             display.id(),
             window_frame::clamp(saved.frame, &[whole], min_size)?,
