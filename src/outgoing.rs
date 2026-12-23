@@ -1536,6 +1536,8 @@ pub(super) struct OnItsWay {
     before: HashSet<String>,
     /// The server took it: its own copy may be listed now.
     sent: bool,
+    /// Its draft was saved, and is listed in the conversation until it has gone.
+    drafted: bool,
 }
 
 /// What a message on its way is known by among a conversation's (`OnItsWay`): its
@@ -1697,18 +1699,20 @@ impl Nimbra {
             message,
             before,
             sent: false,
+            drafted: composer.draft_id.is_some() || composer.saving,
         });
         self.refill_on_its_way(&account, &thread, cx);
     }
 
-    /// Whether a reply is on its way to the conversation row `m` is of.
-    pub(super) fn has_on_its_way(&self, m: &Mail) -> bool {
+    /// How many drafts of the conversation row `m` is of are on their way, sent.
+    pub(super) fn drafts_on_their_way(&self, m: &Mail) -> usize {
         let account = self.account_of(m);
-        m.id.as_deref().is_some_and(|id| {
+        m.id.as_deref().map_or(0, |id| {
             let thread = mail::thread_of_row(id);
             self.on_its_way
                 .iter()
-                .any(|w| w.account == account && w.thread == thread)
+                .filter(|w| w.drafted && w.account == account && w.thread == thread)
+                .count()
         })
     }
 

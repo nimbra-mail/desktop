@@ -3154,18 +3154,48 @@ fn a_reply_on_its_way_does_not_make_its_row_say_draft() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     reply_waiting_to_go(&fake, &nimbra, cx);
-    let row_says = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+    let row_says = |messages: &[&str], cx: &mut gpui::VisualTestContext| {
         nimbra.update(cx, |n, _| {
             let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
             // As the server lists it while the saved draft is there.
-            n.mails[row].row.message_labels = vec![vec!["INBOX".into()], vec!["DRAFT".into()]];
-            n.latest_is_draft(&n.mails[row])
+            n.mails[row].row.message_labels =
+                messages.iter().map(|label| vec![(*label).into()]).collect();
+            n.holds_draft(&n.mails[row])
         })
     };
-    assert!(!row_says(&nimbra, cx), "on its way");
+    assert!(!row_says(&["INBOX", "DRAFT"], cx), "on its way");
+    assert!(row_says(&["INBOX", "DRAFT", "DRAFT"], cx), "another one");
     nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
     cx.run_until_parked();
-    assert!(row_says(&nimbra, cx), "taken back: a draft again");
+    assert!(
+        row_says(&["INBOX", "DRAFT"], cx),
+        "taken back: a draft again"
+    );
+}
+
+#[test]
+fn a_reply_sent_before_it_was_saved_leaves_another_draft_said_on_its_row() {
+    let fake = Fake::new("me@example.com");
+    let now = super::composer::now_ms();
+    fake.add_message("t1", "m1", &["INBOX"], now - 9_000);
+    fake.add_message("t1", "d1", &["DRAFT"], now - 8_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Yes");
+    cx.simulate_keystrokes("secondary-enter");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.compose.is_none(), "on its way");
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        assert!(n.holds_draft(&n.mails[row]));
+    });
 }
 
 #[test]
