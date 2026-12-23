@@ -1838,6 +1838,25 @@ impl Nimbra {
         }
     }
 
+    /// Copies the address of the person the thread at `row` is with (`related_person`: its
+    /// newest message's sender, or whom the user wrote to when that was them) and says so.
+    /// Nothing for a thread with no one else in it.
+    pub(super) fn copy_sender_address(&mut self, row: usize, cx: &mut Context<Self>) {
+        let Some(address) = self.sender_address_at(row) else {
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(address));
+        self.tell(t!("actions-address-copied"));
+        cx.notify();
+    }
+
+    /// The address `copy_sender_address` copies for the thread at `row`.
+    pub(super) fn sender_address_at(&self, row: usize) -> Option<String> {
+        let mail = self.mails.get(row)?;
+        let own = self.own_addresses(self.account_of(mail));
+        related_person(&mail.row, &own).map(str::to_string)
+    }
+
     /// The search `related` makes for the thread at `row`, if it has what it needs.
     pub(super) fn related_query_at(&self, row: usize, related: Related) -> Option<String> {
         let mail = self.mails.get(row)?;

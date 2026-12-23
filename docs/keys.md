@@ -49,6 +49,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
 | `⇧V` | Switch between the reader view and the email's original formatting |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
+| `⇧⌘C` | Copy the address of the open thread's sender (when the newest message is yours, of the person you wrote to) |
 | No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and can be given a key, and each message's ⋯ menu has **Translate** for that message. Several translations can be open side by side; each stays until you close it, and `esc` closes the newest |
 | No key | **View source** shows the open message as it arrived, headers and body, to copy or save as an `.eml` file; **Copy source** copies it straight away. Both are in `⌘K`, View Source is in the Message menu, and each message's ⋯ menu has **View source** for that message |
 | Right-click a thread, or `⇧F10` / the Menu key | More actions: mark read or unread, star, mark done, **Move to** and **Add a label** (point at one, or press `→` or `↵`, to pick a place; `←` goes back), find mail from the sender, open in Gmail, copy a link, report spam, trash |

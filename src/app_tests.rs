@@ -1117,6 +1117,25 @@ fn s_stars_the_thread_and_again_takes_the_star_off() {
 }
 
 #[test]
+fn ctrl_shift_c_copies_the_senders_address() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("ctrl-shift-c");
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some("t1@example.com")
+    );
+    assert_eq!(notice(&nimbra, cx).as_deref(), Some("Address copied"));
+    // Copying changes nothing on the server.
+    assert!(asked_of(&fake, "t1").is_empty());
+}
+
+#[test]
 fn u_marks_a_read_thread_unread() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();

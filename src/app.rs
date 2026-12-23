@@ -286,6 +286,8 @@ actions!(
         FindWithSender,
         /// Searches for mail with the thread's subject.
         FindSameSubject,
+        /// Copies the address of the thread's sender (`finder::related_person`).
+        CopySenderAddress,
         Compose,
         Reply,
         ReplyAll,
@@ -6026,6 +6028,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &FindSameSubject, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.find_related(this.selected, finder::Related::Subject, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &CopySenderAddress, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.copy_sender_address(this.selected, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
