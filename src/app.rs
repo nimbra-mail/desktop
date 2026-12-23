@@ -191,6 +191,9 @@ mod bulk_tests;
 #[path = "certificates_tests.rs"]
 mod certificates_tests;
 #[cfg(test)]
+#[path = "draft_once_tests.rs"]
+mod draft_once_tests;
+#[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
 #[cfg(test)]

@@ -148,6 +148,16 @@ impl Nimbra {
             .filter(|job| job.account == self.account_id)
     }
 
+    /// Whether the draft `id` of `account` is being sent, or was sent and waits to go.
+    pub(super) fn sends_draft(&self, account: &str, id: &str) -> bool {
+        let sent = |job: &Arc<Job>| job.account == account && job.mail().0.as_deref() == Some(id);
+        let due = || {
+            let mut waiting = self.waiting(true).into_iter();
+            waiting.any(|w| w.account == account && w.item.draft_id == id)
+        };
+        self.sends.iter().any(sent) || self.sending_scheduled.contains(id) && due()
+    }
+
     /// Adds to the queue of an account that is not shown, in its store (handed to its
     /// writer at once, so that it follows what is already there and quitting waits for it).
     /// Whether it has a store to keep it in.
