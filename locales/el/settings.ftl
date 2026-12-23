@@ -24,6 +24,7 @@ settings-cancel = Ακύρωση
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Χωρίς τίτλο
 settings-address-name-placeholder = Γιάννης Παπαδόπουλος
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Όνομα
 settings-search = Αναζήτηση ρυθμίσεων
 settings-shortcuts-search = Αναζήτηση συντομεύσεων
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Οι διευθύνσεις από τις οπ
 settings-addresses-account-other = Άλλες διευθύνσεις από τις οποίες στέλνει αυτός ο λογαριασμός. Μια απάντηση στέλνεται από τη διεύθυνση στην οποία είχε σταλεί το μήνυμα.
 settings-addresses-name = Το όνομά σας
 settings-addresses-name-detail = Τα μηνύματα από αυτή τη διεύθυνση στέλνονται με αυτό, όπως «Γιάννης Παπαδόπουλος <giannis@example.com>». Αφήστε το κενό για να στέλνεται μόνο η διεύθυνση.
+settings-always-bcc = Πάντα κρυφή κοινοποίηση
+settings-always-bcc-detail = Κάθε μήνυμα που στέλνει αυτός ο λογαριασμός, και οι απαντήσεις και οι προωθήσεις, πηγαίνει σε αυτές τις διευθύνσεις ως κρυφή κοινοποίηση. Χωρίστε τες με κόμματα. Αφαιρέστε μία από ένα μήνυμα στο πεδίο Κρυφή κοιν.
 # { $address } is where replies go.
 settings-addresses-reply-to = Οι απαντήσεις πηγαίνουν στο { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Μορφή υπογραφής
 settings-signature-text-hint = Μορφοποίηση όπως σε μήνυμα: { -mod }B, { -mod }I, { -mod }U και { -mod }K για συνδέσμους.
 settings-signature-html-hint = Τα σενάρια, οι φόρμες και οι μη ασφαλείς σύνδεσμοι αφαιρούνται κατά την αποθήκευση.
 settings-signature-preview-hint = Οι εικόνες φυλάσσονται σε αυτόν τον { -device }.
+settings-signature-image-private = Δεν ήταν δυνατή η φόρτωση μιας εικόνας: η διεύθυνσή της βρίσκεται σε ιδιωτικό δίκτυο. Προσθέστε την από αρχείο με το «Προσθήκη εικόνας…».
+settings-signature-image-failed = Δεν ήταν δυνατή η φόρτωση μιας εικόνας. Ελέγξτε τη διεύθυνσή της ή δοκιμάστε ξανά με το «Ανανέωση εικόνων».
 settings-signature-refresh-images = Ανανέωση εικόνων
 settings-signature-ai-tip = Δημιουργία με τη βοήθεια γραφής
 settings-signature-ai-placeholder = Περιγράψτε την υπογραφή σας: όνομα, τίτλος, τηλέφωνο, σύνδεσμοι…

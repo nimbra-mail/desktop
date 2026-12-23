@@ -24,6 +24,7 @@ settings-cancel = 取消
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = 未命名
 settings-address-name-placeholder = 张三
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = 名称
 settings-search = 搜索设置
 settings-shortcuts-search = 搜索快捷键
@@ -383,6 +384,8 @@ settings-addresses-account-jmap = 此账户可以用来发送邮件的地址，�
 settings-addresses-account-other = 此账户用来发送邮件的其他地址。回复会从原邮件的收件地址发出。
 settings-addresses-name = 你的名字
 settings-addresses-name-detail = 从此地址发出的邮件会带上它，例如“John Smith <john@smith.com>”。留空则只发送地址。
+settings-always-bcc = 始终密送
+settings-always-bcc-detail = 此账户发出的每封邮件（包括回复和转发）都会密送给这些地址。用逗号分隔。可在单封邮件的密送栏中移除。
 # { $address } is where replies go.
 settings-addresses-reply-to = 回复将发送至 { $address }
 # A pill beside an address that Gmail lists.
@@ -440,6 +443,8 @@ settings-signature-mode-a11y = 签名格式
 settings-signature-text-hint = 格式与邮件相同：{ -mod }B、{ -mod }I、{ -mod }U，{ -mod }K 添加链接。
 settings-signature-html-hint = 存储时会移除脚本、表单和不安全的链接。
 settings-signature-preview-hint = 图片保存在这台{ -device }上。
+settings-signature-image-private = 无法加载图片：其地址位于专用网络中。请使用“添加图片…”从文件添加。
+settings-signature-image-failed = 无法加载图片。请检查其地址，或使用“刷新图片”重试。
 settings-signature-refresh-images = 刷新图片
 settings-signature-ai-tip = 用写作辅助生成
 settings-signature-ai-placeholder = 描述你的签名：姓名、职位、电话、链接…

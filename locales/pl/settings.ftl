@@ -24,6 +24,7 @@ settings-cancel = Anuluj
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Bez nazwy
 settings-address-name-placeholder = Jan Kowalski
+settings-always-bcc-placeholder = archiwum@example.com
 settings-alias-name-placeholder = Nazwa
 settings-search = Szukaj ustawień
 settings-shortcuts-search = Szukaj skrótów
@@ -401,6 +402,8 @@ settings-addresses-account-jmap = Adresy, z których to konto może wysyłać, t
 settings-addresses-account-other = Inne adresy, z których to konto wysyła. Odpowiedź wychodzi z adresu, na który wysłano wiadomość.
 settings-addresses-name = Twoje imię i nazwisko
 settings-addresses-name-detail = Poczta z tego adresu wychodzi z nim, np. „Jan Kowalski <jan@kowalski.pl>”. Zostaw puste, aby wysyłać sam adres.
+settings-always-bcc = Zawsze UDW
+settings-always-bcc-detail = Każda wiadomość wysłana z tego konta, także odpowiedzi i przekazania, trafia na te adresy jako UDW. Oddziel je przecinkami. Z wiadomości usuniesz adres w polu UDW.
 # { $address } is where replies go.
 settings-addresses-reply-to = Odpowiedzi trafiają na { $address }
 # A pill beside an address that Gmail lists.
@@ -463,6 +466,8 @@ settings-signature-mode-a11y = Format podpisu
 settings-signature-text-hint = Formatowany jak wiadomość: { -mod }B, { -mod }I, { -mod }U oraz { -mod }K dla linków.
 settings-signature-html-hint = Skrypty, formularze i niebezpieczne linki są usuwane przy zapisie.
 settings-signature-preview-hint = Obrazy są przechowywane na tym { -device }.
+settings-signature-image-private = Nie udało się wczytać obrazu: jego adres jest w sieci prywatnej. Użyj „Dodaj obraz…”, aby dodać go z pliku.
+settings-signature-image-failed = Nie udało się wczytać obrazu. Sprawdź jego adres lub spróbuj ponownie, używając „Odśwież obrazy”.
 settings-signature-refresh-images = Odśwież obrazy
 settings-signature-ai-tip = Utwórz z pomocą w pisaniu
 settings-signature-ai-placeholder = Opisz swój podpis: imię i nazwisko, stanowisko, telefon, linki…

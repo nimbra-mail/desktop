@@ -2536,33 +2536,54 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
+                // However narrow the card: the count gives way first (cut short), then the
+                // keys go under the title, so nothing leaves the card.
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(dp(8.))
-                        .child(icon("sparkles", 16., t.mint))
+                        .child(
+                            // Never narrower than the sparkle and the title: below that the
+                            // keys go under it rather than over it.
+                            div()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .gap(dp(8.))
+                                .child(div().flex_none().child(icon("sparkles", 16., t.mint)))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(t!("reading-brief")),
+                                )
+                                .child(
+                                    meta(
+                                        match m.thread.as_deref().map(str::parse::<u64>) {
+                                            Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                            Some(Err(_)) => t!(
+                                                "reading-brief-from",
+                                                n = m.thread.as_deref().unwrap_or_default()
+                                            ),
+                                            None => t!("reading-brief-from", n = 1),
+                                        },
+                                        t.text3,
+                                    )
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate(),
+                                ),
+                        )
                         .child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t!("reading-brief")),
-                        )
-                        .child(
-                            meta(
-                                match m.thread.as_deref().map(str::parse::<u64>) {
-                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                    Some(Err(_)) => t!(
-                                        "reading-brief-from",
-                                        n = m.thread.as_deref().unwrap_or_default()
-                                    ),
-                                    None => t!("reading-brief-from", n = 1),
-                                },
-                                t.text3,
-                            )
-                            .flex_1(),
-                        )
-                        .child(kbd(t, "⌘"))
-                        .child(kbd(t, "J")),
+                                .flex()
+                                .flex_none()
+                                .gap(dp(8.))
+                                .child(kbd(t, "⌘"))
+                                .child(kbd(t, "J")),
+                        ),
                 )
                 // At the reader's text size, as the email under it is.
                 .child(
@@ -6377,8 +6398,7 @@ impl Nimbra {
             .iter_mut()
             .chain(self.cache.values_mut().flatten())
             .filter(move |m| {
-                message_window::key_of(m) == *key
-                    && m.account.as_deref().unwrap_or(shown) == account
+                message_window::has_key(m, key) && m.account.as_deref().unwrap_or(shown) == account
             })
     }
 

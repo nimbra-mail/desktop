@@ -1561,11 +1561,14 @@ impl Nimbra {
             .iter()
             .chain(self.cache.values().flatten())
             .flat_map(|mail| {
-                std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header))
+                let row = (mail.authenticity, mail.sender_address.as_str());
+                std::iter::once(&mail.header)
+                    .chain(mail.earlier.iter().map(|e| &e.header))
+                    .map(|header| (header.authenticity, header.from.address.as_str()))
+                    .chain([row])
             })
-            .any(|header| {
-                header.authenticity == mail::Authenticity::Pass
-                    && header.from.address.eq_ignore_ascii_case(address)
+            .any(|(authenticity, from)| {
+                authenticity == mail::Authenticity::Pass && from.eq_ignore_ascii_case(address)
             });
         if passed {
             mail::Authenticity::Pass
@@ -1836,6 +1839,25 @@ impl Nimbra {
         if let Some(query) = self.related_query_at(row, related) {
             self.search_for(&query, None, cx);
         }
+    }
+
+    /// Copies the address of the person the thread at `row` is with (`related_person`: its
+    /// newest message's sender, or whom the user wrote to when that was them) and says so.
+    /// Nothing for a thread with no one else in it.
+    pub(super) fn copy_sender_address(&mut self, row: usize, cx: &mut Context<Self>) {
+        let Some(address) = self.sender_address_at(row) else {
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(address));
+        self.tell(t!("actions-address-copied"));
+        cx.notify();
+    }
+
+    /// The address `copy_sender_address` copies for the thread at `row`.
+    pub(super) fn sender_address_at(&self, row: usize) -> Option<String> {
+        let mail = self.mails.get(row)?;
+        let own = self.own_addresses(self.account_of(mail));
+        related_person(&mail.row, &own).map(str::to_string)
     }
 
     /// The search `related` makes for the thread at `row`, if it has what it needs.
@@ -2972,6 +2994,7 @@ pub(super) fn related_person<'a>(row: &'a listing::Row, own: &[String]) -> Optio
         .to
         .iter()
         .chain(&row.header.cc)
+        .chain(&row.cast.recipients)
         .map(|person| person.address.trim())
         .find(|address| !address.is_empty() && !mine(address))
 }

@@ -295,6 +295,10 @@ pub(super) struct SettingsWindow {
     /// with (`AccountRef::name`), and which account it holds.
     own_name: Entity<TextInput>,
     own_name_for: Option<String>,
+    /// Composing › Addresses: the shown account's Always Bcc (`Settings::always_bcc_of`),
+    /// and which account it holds.
+    always_bcc: Entity<TextInput>,
+    always_bcc_for: Option<String>,
     /// Accounts › an account's page (its pencil): the account, by id.
     editing_account: Option<String>,
     /// Spaces › a card's ×: the Space asking to be deleted, in a dialog.
@@ -663,6 +667,7 @@ impl SettingsWindow {
         };
         let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
+        let always_bcc = field(cx, || t!("settings-always-bcc-placeholder"));
         let nickname = field(cx, SharedString::default);
         let smime_password = field(cx, || t!("settings-smime-password-placeholder"));
         smime_password.update(cx, |input, _| input.set_secret(true));
@@ -767,6 +772,13 @@ impl SettingsWindow {
                 this.own_name_changed(cx);
             }
         }));
+        subscriptions.push(
+            cx.subscribe(&always_bcc, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Changed) {
+                    this.always_bcc_changed(cx);
+                }
+            }),
+        );
         subscriptions.push(cx.subscribe(&nickname, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.nickname_changed(cx);
@@ -795,6 +807,8 @@ impl SettingsWindow {
             sig_name_for: None,
             own_name,
             own_name_for: None,
+            always_bcc,
+            always_bcc_for: None,
             editing_account,
             confirm_space_delete: None,
             space_drop: None,
@@ -2361,8 +2375,9 @@ fn switch_at(t: &Theme, at: f32) -> Div {
             a: t.hover.a + (t.violet.a - t.hover.a) * at,
             ..crate::theme::mixed(t.hover, t.violet, at)
         })
-        // Off, its edge shows it is there (`control_edge`), fading as it turns on.
-        .border_color(t.control_edge.opacity(1. - at))
+        // Off, its edge shows it is there, fading as it turns on: the secondary button's
+        // (`switch_edge`).
+        .border_color(switch_edge(t).opacity(1. - at))
         .child(
             div()
                 // The track's inside (32) less the knob.
@@ -2372,11 +2387,21 @@ fn switch_at(t: &Theme, at: f32) -> Div {
                 .bg(gpui::white())
                 // In light, the white knob on a near-white track: outlined too while off.
                 .when(!t.dark, |d| {
-                    d.border_1().border_color(t.control_edge.opacity(1. - at))
+                    d.border_1().border_color(switch_edge(t).opacity(1. - at))
                 })
                 // All round, not dropped below it, so it doesn't look set high.
                 .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
+}
+
+/// The edge of a switch that is off: a secondary button's (`border_strong`), so it sits as
+/// softly beside them, and `control_edge` when contrast is increased.
+fn switch_edge(t: &Theme) -> Hsla {
+    if t.heightened {
+        t.control_edge
+    } else {
+        t.border_strong
+    }
 }
 
 /// A switch's knob on its way from `from` (0 off, 1 on) to `to`, since it was clicked.
@@ -3560,7 +3585,7 @@ impl SettingsWindow {
             let address = selected.email.clone();
             let found = cx
                 .background_executor()
-                .spawn(async move { super::add_account::find_jmap(&address) })
+                .spawn(async move { crate::jmap::discover(&address) })
                 .await;
             this.update(cx, |this, cx| {
                 let check = match found {
@@ -6560,6 +6585,28 @@ impl SettingsWindow {
         });
     }
 
+    /// Keeps the addresses typed in Always Bcc for the shown account
+    /// (`Settings::set_always_bcc_of`): those that are addresses, each once.
+    fn always_bcc_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.always_bcc_for.clone() else {
+            return;
+        };
+        let typed: Vec<String> = self
+            .always_bcc
+            .read(cx)
+            .text()
+            .split([',', ';', ' '])
+            .map(str::to_string)
+            .collect();
+        // Saved only when what it keeps changes: not for an address half typed.
+        self.owner.update(cx, |n, cx| {
+            if n.settings.set_always_bcc_of(&account, &typed) {
+                n.save_settings(cx);
+                cx.notify();
+            }
+        });
+    }
+
     /// Keeps what is typed as the account's nickname (`AccountRef::set_nickname`).
     fn nickname_changed(&mut self, cx: &mut Context<Self>) {
         let Some(account) = self.nickname_for.clone() else {
@@ -7673,6 +7720,22 @@ impl SettingsWindow {
             .update(cx, |input, cx| input.set(name, usize::MAX, cx));
     }
 
+    /// The Always Bcc field holds the shown account's addresses.
+    fn sync_always_bcc(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.always_bcc_for.as_deref() == Some(account) {
+            return;
+        }
+        self.always_bcc_for = Some(account.to_string());
+        let text = self
+            .owner
+            .read(cx)
+            .settings
+            .always_bcc_of(account)
+            .join(", ");
+        self.always_bcc
+            .update(cx, |input, cx| input.set(text, usize::MAX, cx));
+    }
+
     /// Composing › Addresses: the account, its aliases (Remove for those typed, "From
     /// Gmail" for Gmail's), and a row to add one; with the caption under the card. A Gmail
     /// account lists what Gmail has and points to Gmail's settings to add one instead.
@@ -7771,6 +7834,41 @@ impl SettingsWindow {
                     .child(self.stops.reveal_for(&focus, 9., t)),
             ));
         }
+        // Always Bcc: every account has it, Gmail's too, for all its addresses.
+        self.sync_always_bcc(&account.id, cx);
+        let focus = self.always_bcc.read(cx).focus_handle(cx);
+        let bcc_label = setting!(
+            Composing,
+            "always-bcc",
+            "settings-always-bcc",
+            "settings-always-bcc-detail",
+            keywords = ["bcc", "copy", "archive", "crm"],
+            target_id = |_| "addresses".into(),
+            available = |n| !n.settings.accounts.is_empty()
+        )
+        .label();
+        self.always_bcc
+            .update(cx, |input, _| input.set_label(bcc_label.clone()));
+        rows.push(row(
+            t,
+            &bcc_label,
+            &t!("settings-always-bcc-detail"),
+            div()
+                .relative()
+                .flex()
+                .items_center()
+                .w(dp(220.))
+                .min_w(dp(0.))
+                .flex_shrink(1.)
+                .h(dp(34.))
+                .px(dp(12.))
+                .rounded(dp(9.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(div().w_full().child(self.always_bcc.clone()))
+                .child(self.stops.reveal_for(&focus, 9., t)),
+        ));
         // Gmail's reply-to address for the account's own address.
         if !account.own.reply_to.is_empty() {
             rows.push(row(
@@ -8799,15 +8897,28 @@ impl SettingsWindow {
         let sources = crate::signature::image_sources(&signature.html);
         if mode == SigMode::Preview {
             let this = cx.entity().downgrade();
-            crate::signature_images::ensure(sources.clone(), cx, move |cx| {
+            crate::signature_images::ensure(sources.clone(), cx, move |arrived, cx| {
                 this.update(cx, |this, cx| {
                     // Shown again, with the pictures that came.
-                    this.sig_loaded = None;
+                    if arrived {
+                        this.sig_loaded = None;
+                    }
                     cx.notify();
                 })
                 .ok();
             });
         }
+        // Why a picture is missing from the Preview, in place of the hint.
+        let failure = (mode == SigMode::Preview)
+            .then(|| crate::signature_images::failure(&sources))
+            .flatten();
+        let hint = match failure {
+            Some(crate::signature_images::Failure::Private) => {
+                t!("settings-signature-image-private")
+            }
+            Some(crate::signature_images::Failure::Other) => t!("settings-signature-image-failed"),
+            None => hint,
+        };
         // An icon, framed as Delete beside it is.
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
             let hover = t.hover;
@@ -9011,7 +9122,7 @@ impl SettingsWindow {
             .child(spoken_text(
                 "sig-hint",
                 hint.clone(),
-                meta(hint, t.text3).mt(dp(6.)),
+                meta(hint, if failure.is_some() { t.error } else { t.text3 }).mt(dp(6.)),
             ))
             .into_any_element()
     }

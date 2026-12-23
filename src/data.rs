@@ -7,13 +7,16 @@ use crate::theme::{Accent, Tone};
 use crate::{mail, openpgp, smime};
 
 // The stored rows are the engine's: both apps list and keep the same ones.
-pub use nimbra_core::listing::{Earlier, Header, Row};
+pub use nimbra_core::listing::{Earlier, Header, Row, Shared};
 
 /// A list row as the Mac draws it: the engine's `Row` (what is stored), with its avatar,
 /// time label and what the sample data shows beside it.
 #[derive(Clone, Default)]
 pub struct Mail {
-    pub row: Row,
+    /// Shared between the lists that hold it (the open mailbox, the cached ones, an
+    /// account's left aside), so keeping a list copies no text; its own copy is made when
+    /// one of them changes it.
+    pub row: Shared<Row>,
     pub initials: SharedString,
     pub tone: Tone,
     pub time: SharedString,
@@ -63,7 +66,7 @@ impl From<Row> for Mail {
             tone: tone_for(&row.sender),
             time: time.into(),
             age,
-            row,
+            row: row.into(),
             ..Mail::default()
         }
     }
@@ -179,8 +182,28 @@ pub fn with_messages_of(old: &Mail, now: &Mail) -> Option<Mail> {
 }
 
 /// Whether a thread has a draft in it (Gmail's DRAFT label on the thread).
-pub fn has_draft(mail: &Mail) -> bool {
-    mail.labels.iter().any(|label| label == "DRAFT")
+pub fn has_draft(row: &Row) -> bool {
+    row.labels.iter().any(|label| label == "DRAFT")
+}
+
+/// Whether the latest message of a row is the account's own copy (`Header::own_copy`). Its
+/// labels say so while the row is listed without its messages (`Row::loaded`).
+pub fn own_copy(row: &Row) -> bool {
+    let labelled = || {
+        row.message_labels
+            .iter()
+            .rfind(|labels| mail::Bin::of_labels(labels) == row.listed_in)
+            .is_some_and(|labels| labels.iter().any(|l| l == "SENT" || l == "DRAFT"))
+    };
+    row.header.own_copy || !row.loaded && labelled()
+}
+
+/// Who wrote a row's latest message, also while it is listed without its messages: its cast
+/// names its senders newest first.
+pub fn latest_writer(row: &Row) -> Option<&mail::Person> {
+    Some(&row.header.from)
+        .filter(|from| !from.address.is_empty())
+        .or_else(|| row.cast.senders.first())
 }
 
 /// Up to two initials: "Mira Kovač" gives "MK", "stripe" gives "S".
@@ -289,7 +312,8 @@ fn mail(
             participants: format!("{sender} and you"),
             loaded: true,
             ..Row::default()
-        },
+        }
+        .into(),
         initials: initials.into(),
         tone,
         time: time.into(),

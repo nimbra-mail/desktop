@@ -24,6 +24,7 @@ settings-cancel = Abbrechen
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Ohne Titel
 settings-address-name-placeholder = Max Mustermann
+settings-always-bcc-placeholder = archiv@example.com
 settings-alias-name-placeholder = Name
 settings-search = Einstellungen suchen
 settings-shortcuts-search = Kurzbefehle suchen
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Die Adressen, von denen dieses Konto senden ka
 settings-addresses-account-other = Weitere Adressen, von denen dieses Konto sendet. Eine Antwort geht von der Adresse aus, an die ihre Nachricht ging.
 settings-addresses-name = Dein Name
 settings-addresses-name-detail = E-Mails von dieser Adresse gehen mit diesem Namen raus, etwa „Max Mustermann <max@mustermann.de>“. Lass das Feld leer, um nur die Adresse zu senden.
+settings-always-bcc = Immer Bcc
+settings-always-bcc-detail = Jede Nachricht, die dieses Konto sendet, auch Antworten und Weiterleitungen, geht als Bcc an diese Adressen. Trenne sie mit Kommas. Aus einer Nachricht entfernst du eine im Bcc-Feld.
 # { $address } is where replies go.
 settings-addresses-reply-to = Antworten gehen an { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Signaturformat
 settings-signature-text-hint = Formatiert wie eine Nachricht: { -mod }B, { -mod }I, { -mod }U und { -mod }K für Links.
 settings-signature-html-hint = Skripte, Formulare und unsichere Links werden beim Speichern entfernt.
 settings-signature-preview-hint = Bilder werden auf diesem { -device } gespeichert.
+settings-signature-image-private = Ein Bild konnte nicht geladen werden: Seine Adresse liegt in einem privaten Netzwerk. Mit „Bild hinzufügen …“ fügst du es aus einer Datei hinzu.
+settings-signature-image-failed = Ein Bild konnte nicht geladen werden. Prüfe die Adresse oder versuche es mit „Bilder aktualisieren“ erneut.
 settings-signature-refresh-images = Bilder aktualisieren
 settings-signature-ai-tip = Mit Schreibhilfe erstellen
 settings-signature-ai-placeholder = Beschreibe deine Signatur: Name, Titel, Telefon, Links…

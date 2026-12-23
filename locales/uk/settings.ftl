@@ -24,6 +24,7 @@ settings-cancel = Скасувати
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Без назви
 settings-address-name-placeholder = Тарас Шевченко
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Ім’я
 settings-search = Пошук параметрів
 settings-shortcuts-search = Пошук скорочень
@@ -401,6 +402,8 @@ settings-addresses-account-jmap = Адреси, з яких цей обліко�
 settings-addresses-account-other = Інші адреси, з яких надсилає цей обліковий запис. Відповідь іде з тієї, на яку надійшов лист.
 settings-addresses-name = Ваше ім’я
 settings-addresses-name-detail = Листи з цієї адреси надсилаються з ним, як-от «Тарас Шевченко <taras@shevchenko.com>». Залиште порожнім, щоб надсилати лише адресу.
+settings-always-bcc = Завжди прихована копія
+settings-always-bcc-detail = Кожен лист з цього облікового запису, разом із відповідями й пересиланнями, іде на ці адреси прихованою копією. Розділяйте їх комами. Прибрати адресу з листа можна в полі «Прихована копія».
 # { $address } is where replies go.
 settings-addresses-reply-to = Відповіді йдуть на { $address }
 # A pill beside an address that Gmail lists.
@@ -458,6 +461,8 @@ settings-signature-mode-a11y = Формат підпису
 settings-signature-text-hint = Форматується як лист: { -mod }B, { -mod }I, { -mod }U і { -mod }K для посилань.
 settings-signature-html-hint = Скрипти, форми й небезпечні посилання вилучаються під час збереження.
 settings-signature-preview-hint = Зображення зберігаються на цьому { -device }.
+settings-signature-image-private = Не вдалося завантажити зображення: його адреса в приватній мережі. Додайте його з файлу за допомогою «Додати зображення…».
+settings-signature-image-failed = Не вдалося завантажити зображення. Перевірте його адресу або спробуйте ще раз за допомогою «Оновити зображення».
 settings-signature-refresh-images = Оновити зображення
 settings-signature-ai-tip = Створити з допомогою з текстом
 settings-signature-ai-placeholder = Опишіть підпис: ім’я, посада, телефон, посилання…

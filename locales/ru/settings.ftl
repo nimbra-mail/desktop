@@ -24,6 +24,7 @@ settings-cancel = Отменить
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Без названия
 settings-address-name-placeholder = Иван Иванов
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Имя
 settings-search = Поиск настроек
 settings-shortcuts-search = Поиск сочетаний клавиш
@@ -401,6 +402,8 @@ settings-addresses-account-jmap = Адреса, с которых этот ак�
 settings-addresses-account-other = Другие адреса, с которых отправляет этот аккаунт. Ответ уходит с того адреса, на который пришло письмо.
 settings-addresses-name = Ваше имя
 settings-addresses-name-detail = Письма с этого адреса уходят с этим именем, например «Иван Иванов <ivan@example.com>». Оставьте поле пустым, чтобы отправлять только адрес.
+settings-always-bcc = Всегда скрытая копия
+settings-always-bcc-detail = Каждое письмо с этого аккаунта, включая ответы и пересылки, уходит на эти адреса скрытой копией. Разделяйте их запятыми. Убрать адрес из письма можно в поле «Скрытая».
 # { $address } is where replies go.
 settings-addresses-reply-to = Ответы приходят на { $address }
 # A pill beside an address that Gmail lists.
@@ -458,6 +461,8 @@ settings-signature-mode-a11y = Формат подписи
 settings-signature-text-hint = Форматируется как письмо: { -mod }B, { -mod }I, { -mod }U и { -mod }K для ссылок.
 settings-signature-html-hint = Скрипты, формы и небезопасные ссылки удаляются при сохранении.
 settings-signature-preview-hint = Изображения хранятся на этом { -device }.
+settings-signature-image-private = Не удалось загрузить изображение: его адрес находится в частной сети. Добавьте его из файла с помощью «Добавить изображение…».
+settings-signature-image-failed = Не удалось загрузить изображение. Проверьте его адрес или повторите попытку с помощью «Обновить изображения».
 settings-signature-refresh-images = Обновить изображения
 settings-signature-ai-tip = Создать с помощью с текстом
 settings-signature-ai-placeholder = Опишите подпись: имя, должность, телефон, ссылки…

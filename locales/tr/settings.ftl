@@ -24,6 +24,7 @@ settings-cancel = Vazgeç
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Adsız
 settings-address-name-placeholder = Ayşe Yılmaz
+settings-always-bcc-placeholder = arsiv@example.com
 settings-alias-name-placeholder = Ad
 settings-search = Ayarlarda ara
 settings-shortcuts-search = Kısayollarda ara
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Bu hesabın gönderebildiği adresler, sunucus
 settings-addresses-account-other = Bu hesabın gönderdiği diğer adresler. Yanıt, iletinin gönderildiği adresten gider.
 settings-addresses-name = Adınız
 settings-addresses-name-detail = Bu adresten giden postalar bu adla gider, “Ayşe Yılmaz <ayse@yilmaz.com>” gibi. Yalnızca adresi göndermek için boş bırakın.
+settings-always-bcc = Her zaman gizli
+settings-always-bcc-detail = Bu hesabın gönderdiği her ileti, yanıtlar ve iletmeler de, bu adreslere gizli olarak gider. Adresleri virgülle ayırın. Bir iletiden Gizli alanında çıkarabilirsiniz.
 # { $address } is where replies go.
 settings-addresses-reply-to = Yanıtlar şu adrese gider: { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = İmza biçimi
 settings-signature-text-hint = İleti gibi biçimlendirilir: { -mod }B, { -mod }I, { -mod }U ve bağlantılar için { -mod }K.
 settings-signature-html-hint = Kaydedilirken betikler, formlar ve güvenli olmayan bağlantılar çıkarılır.
 settings-signature-preview-hint = Resimler bu { -device } üzerinde tutulur.
+settings-signature-image-private = Bir resim yüklenemedi: adresi özel bir ağda. Dosyadan eklemek için “Resim ekle…” seçeneğini kullanın.
+settings-signature-image-failed = Bir resim yüklenemedi. Adresini kontrol edin veya “Resimleri yenile” ile yeniden deneyin.
 settings-signature-refresh-images = Resimleri yenile
 settings-signature-ai-tip = Yazma yardımıyla oluştur
 settings-signature-ai-placeholder = İmzanı anlat: ad, unvan, telefon, bağlantılar…

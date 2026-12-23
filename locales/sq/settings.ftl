@@ -24,6 +24,7 @@ settings-cancel = Anulo
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Pa titull
 settings-address-name-placeholder = Arben Hoxha
+settings-always-bcc-placeholder = arkiva@example.com
 settings-alias-name-placeholder = Emri
 settings-search = Kërkoni preferencat
 settings-shortcuts-search = Kërkoni shkurtore
@@ -392,6 +393,8 @@ settings-addresses-account-jmap = Adresat nga të cilat kjo llogari mund të dë
 settings-addresses-account-other = Adresa të tjera nga të cilat dërgon kjo llogari. Një përgjigje dërgohet nga adresa ku u dërgua mesazhi i saj.
 settings-addresses-name = Emri juaj
 settings-addresses-name-detail = Posta nga kjo adresë dërgohet me të, si te “Arben Hoxha <arben@hoxha.com>”. Lëreni bosh për të dërguar vetëm adresën.
+settings-always-bcc = Gjithmonë Bcc
+settings-always-bcc-detail = Çdo mesazh që dërgon kjo llogari, edhe përgjigjet dhe përcjelljet, shkon te këto adresa si Bcc. Ndajini me presje. Hiqeni një nga një mesazh te fusha e tij Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Përgjigjet shkojnë te { $address }
 # A pill beside an address that Gmail lists.
@@ -449,6 +452,8 @@ settings-signature-mode-a11y = Formati i nënshkrimit
 settings-signature-text-hint = I formatuar si mesazh: { -mod }B, { -mod }I, { -mod }U dhe { -mod }K për lidhjet.
 settings-signature-html-hint = Skriptet, formularët dhe lidhjet e pasigurta hiqen kur ruhet.
 settings-signature-preview-hint = Imazhet mbahen në këtë { -device }.
+settings-signature-image-private = Një figurë nuk u ngarkua dot: adresa e saj është në një rrjet privat. Përdor “Shto figurë…” për ta shtuar nga një skedar.
+settings-signature-image-failed = Një figurë nuk u ngarkua dot. Kontrollo adresën e saj ose provo sërish me “Rifresko imazhet”.
 settings-signature-refresh-images = Rifresko imazhet
 settings-signature-ai-tip = Krijoje me ndihmën në shkrim
 settings-signature-ai-placeholder = Përshkruaj nënshkrimin: emri, titulli, telefoni, lidhjet…

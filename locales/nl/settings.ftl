@@ -24,6 +24,7 @@ settings-cancel = Annuleer
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Naamloos
 settings-address-name-placeholder = Jan Jansen
+settings-always-bcc-placeholder = archief@example.com
 settings-alias-name-placeholder = Naam
 settings-search = Zoek instellingen
 settings-shortcuts-search = Zoek sneltoetsen
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = De adressen waarvandaan dit account kan verstu
 settings-addresses-account-other = Andere adressen waarvandaan dit account verstuurt. Een antwoord gaat uit vanaf het adres waar het bericht naartoe was gestuurd.
 settings-addresses-name = Je naam
 settings-addresses-name-detail = E-mail vanaf dit adres gaat met deze naam de deur uit, zoals in “Jan Jansen <jan@jansen.nl>”. Laat het leeg om alleen het adres te versturen.
+settings-always-bcc = Altijd Bcc
+settings-always-bcc-detail = Elk bericht dat dit account verstuurt, ook antwoorden en doorgestuurde berichten, gaat als Bcc naar deze adressen. Scheid ze met komma’s. Haal er een uit een bericht weg in de Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Antwoorden gaan naar { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Opmaak van handtekening
 settings-signature-text-hint = Opgemaakt als een bericht: { -mod }B, { -mod }I, { -mod }U en { -mod }K voor links.
 settings-signature-html-hint = Scripts, formulieren en onveilige links worden bij het bewaren verwijderd.
 settings-signature-preview-hint = Afbeeldingen worden op deze { -device } bewaard.
+settings-signature-image-private = Een afbeelding kon niet worden geladen: het adres ligt op een privénetwerk. Gebruik ‘Voeg afbeelding toe…’ om haar uit een bestand toe te voegen.
+settings-signature-image-failed = Een afbeelding kon niet worden geladen. Controleer het adres of probeer het opnieuw met ‘Vernieuw afbeeldingen’.
 settings-signature-refresh-images = Vernieuw afbeeldingen
 settings-signature-ai-tip = Maken met schrijfhulp
 settings-signature-ai-placeholder = Beschrijf je handtekening: naam, functie, telefoon, links…

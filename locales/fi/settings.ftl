@@ -24,6 +24,7 @@ settings-cancel = Peruuta
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Nimetön
 settings-address-name-placeholder = Matti Meikäläinen
+settings-always-bcc-placeholder = arkisto@example.com
 settings-alias-name-placeholder = Nimi
 settings-search = Hae asetuksia
 settings-shortcuts-search = Hae pikanäppäimiä
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Osoitteet, joista tämä tili voi lähettää,
 settings-addresses-account-other = Muut osoitteet, joista tämä tili lähettää. Vastaus lähtee siitä osoitteesta, johon viesti lähetettiin.
 settings-addresses-name = Nimesi
 settings-addresses-name-detail = Tämän osoitteen viestit lähtevät tällä nimellä, kuten ”Matti Meikäläinen <matti@meikalainen.fi>”. Jätä tyhjäksi, jos haluat lähettää pelkällä osoitteella.
+settings-always-bcc = Aina piilokopio
+settings-always-bcc-detail = Jokainen tämän tilin lähettämä viesti, myös vastaukset ja edelleenlähetykset, menee näihin osoitteisiin piilokopiona. Erota ne pilkuilla. Poista osoite viestistä sen Piilokopio-kentästä.
 # { $address } is where replies go.
 settings-addresses-reply-to = Vastaukset osoitteeseen { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Allekirjoituksen muoto
 settings-signature-text-hint = Muotoillaan kuten viesti: { -mod }B, { -mod }I, { -mod }U ja { -mod }K linkeille.
 settings-signature-html-hint = Skriptit, lomakkeet ja vaaralliset linkit poistetaan tallennettaessa.
 settings-signature-preview-hint = Kuvat säilytetään tässä { -device }.
+settings-signature-image-private = Kuvaa ei voitu ladata: sen osoite on yksityisessä verkossa. Lisää se tiedostosta valitsemalla Lisää kuva…
+settings-signature-image-failed = Kuvaa ei voitu ladata. Tarkista sen osoite tai yritä uudelleen valitsemalla Päivitä kuvat.
 settings-signature-refresh-images = Päivitä kuvat
 settings-signature-ai-tip = Tee se kirjoitusavulla
 settings-signature-ai-placeholder = Kuvaile allekirjoituksesi: nimi, titteli, puhelin, linkit…

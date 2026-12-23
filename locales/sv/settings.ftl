@@ -24,6 +24,7 @@ settings-cancel = Avbryt
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Namnlös
 settings-address-name-placeholder = Anna Andersson
+settings-always-bcc-placeholder = arkiv@example.com
 settings-alias-name-placeholder = Namn
 settings-search = Sök inställningar
 settings-shortcuts-search = Sök kortkommandon
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Adresserna som kontot kan skicka från, som se
 settings-addresses-account-other = Andra adresser som kontot skickar från. Ett svar skickas från den adress som meddelandet skickades till.
 settings-addresses-name = Ditt namn
 settings-addresses-name-detail = E-post från den här adressen skickas med namnet, som i ”Anna Andersson <anna@andersson.se>”. Lämna tomt för att bara skicka adressen.
+settings-always-bcc = Alltid dold kopia
+settings-always-bcc-detail = Varje meddelande som kontot skickar, även svar och vidarebefordringar, går till de här adresserna som dold kopia. Skilj dem åt med kommatecken. Ta bort en från ett meddelande i fältet Dold kopia.
 # { $address } is where replies go.
 settings-addresses-reply-to = Svar går till { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Signaturformat
 settings-signature-text-hint = Formateras som ett meddelande: { -mod }B, { -mod }I, { -mod }U och { -mod }K för länkar.
 settings-signature-html-hint = Skript, formulär och osäkra länkar tas bort när den sparas.
 settings-signature-preview-hint = Bilder sparas på din { -device }.
+settings-signature-image-private = En bild kunde inte läsas in: adressen finns på ett privat nätverk. Använd Lägg till bild… för att lägga till den från en fil.
+settings-signature-image-failed = En bild kunde inte läsas in. Kontrollera adressen eller försök igen med Uppdatera bilder.
 settings-signature-refresh-images = Uppdatera bilder
 settings-signature-ai-tip = Gör den med skrivhjälp
 settings-signature-ai-placeholder = Beskriv din signatur: namn, titel, telefon, länkar…

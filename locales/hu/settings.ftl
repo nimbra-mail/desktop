@@ -24,6 +24,7 @@ settings-cancel = Mégsem
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Névtelen
 settings-address-name-placeholder = Kovács János
+settings-always-bcc-placeholder = archivum@example.com
 settings-alias-name-placeholder = Név
 settings-search = Beállítások keresése
 settings-shortcuts-search = Billentyűparancsok keresése
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = A címek, amelyekről ez a fiók küldhet, aho
 settings-addresses-account-other = Más címek, amelyekről ez a fiók küld. A válasz arról a címről megy el, amelyre az üzenetet küldték.
 settings-addresses-name = Az Ön neve
 settings-addresses-name-detail = Az erről a címről küldött levelek ezzel a névvel mennek el, például „Kovács János <janos@kovacs.hu>”. Hagyja üresen, ha csak a címet küldené.
+settings-always-bcc = Mindig titkos másolat
+settings-always-bcc-detail = A fiók minden elküldött levele, a válaszok és továbbítások is, titkos másolatként ezekre a címekre is elmegy. Vesszővel válassza el őket. Egy levélből a Titkos másolat mezőben veheti ki.
 # { $address } is where replies go.
 settings-addresses-reply-to = A válaszok ide mennek: { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Aláírás formátuma
 settings-signature-text-hint = Úgy formázható, mint egy üzenet: { -mod }B, { -mod }I, { -mod }U, és { -mod }K a hivatkozásokhoz.
 settings-signature-html-hint = A szkriptek, űrlapok és nem biztonságos hivatkozások mentéskor eltávolításra kerülnek.
 settings-signature-preview-hint = A képek ezen a { -device } vannak tárolva.
+settings-signature-image-private = Egy képet nem sikerült betölteni: a címe magánhálózaton van. A Kép hozzáadása… gombbal fájlból is hozzáadható.
+settings-signature-image-failed = Egy képet nem sikerült betölteni. Ellenőrizd a címét, vagy próbáld újra a Képek frissítése gombbal.
 settings-signature-refresh-images = Képek frissítése
 settings-signature-ai-tip = Elkészítés az írássegéddel
 settings-signature-ai-placeholder = Írd le az aláírásod: név, beosztás, telefon, linkek…

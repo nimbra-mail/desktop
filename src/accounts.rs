@@ -1117,6 +1117,7 @@ impl Nimbra {
         self.undo_nested = None;
         self.wake_failures.clear();
         self.search_opened = None;
+        self.search_found_here = None;
         self.html_shown = None;
         self.mail_views.clear();
         // Other accounts' changes stay (every account's mailboxes still list them); label
@@ -1552,6 +1553,21 @@ impl Nimbra {
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
         let mut fresh = fresh;
+        // The search result opened from the search panel, open while the servers' results
+        // it belongs to were on their way (the kept mail's came first, `search_kept_first`),
+        // stays listed and open though they do not have it.
+        if self.mailbox.base() == View::Search
+            && self.open_when_listed.is_none()
+            && let Some(opened) = &self.search_opened
+            && let Some(open) = self.mails.get(self.selected)
+            && self.done.get(self.selected) != Some(&true)
+            && self.thread_key(open) == self.thread_key(opened)
+            && !fresh
+                .iter()
+                .any(|m| self.thread_key(m) == self.thread_key(open))
+        {
+            fresh.insert(0, open.clone());
+        }
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1598,7 +1614,10 @@ impl Nimbra {
             &self.mails,
             fresh,
             &self.history,
-            |m| self.thread_key(m),
+            |m| {
+                let elsewhere = m.account.as_deref().filter(|account| *account != shown);
+                (message_window::key(m), elsewhere)
+            },
             |m| m.timestamp_ms,
         );
         // The open conversation as the reader shows it, should it be listed anew below.

@@ -24,6 +24,7 @@ settings-cancel = Annuller
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Uden navn
 settings-address-name-placeholder = Jens Hansen
+settings-always-bcc-placeholder = arkiv@example.com
 settings-alias-name-placeholder = Navn
 settings-search = Søg i indstillinger
 settings-shortcuts-search = Søg i genveje
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = De adresser, denne konto kan sende fra, som se
 settings-addresses-account-other = Andre adresser, denne konto sender fra. Et svar sendes fra den adresse, beskeden blev sendt til.
 settings-addresses-name = Dit navn
 settings-addresses-name-detail = Mail fra denne adresse sendes med navnet, som i “Jens Hansen <jens@hansen.dk>”. Lad feltet være tomt for kun at sende adressen.
+settings-always-bcc = Altid Bcc
+settings-always-bcc-detail = Alle beskeder, denne konto sender, også svar og videresendelser, går til disse adresser som Bcc. Adskil dem med kommaer. Fjern en fra en besked i dens Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Svar går til { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Signaturformat
 settings-signature-text-hint = Formateres som en besked: { -mod }B, { -mod }I, { -mod }U og { -mod }K til links.
 settings-signature-html-hint = Scripts, formularer og usikre links fjernes, når den gemmes.
 settings-signature-preview-hint = Billeder gemmes på denne { -device }.
+settings-signature-image-private = Et billede kunne ikke hentes: adressen er på et privat netværk. Brug Tilføj billede… til at tilføje det fra en fil.
+settings-signature-image-failed = Et billede kunne ikke hentes. Tjek adressen, eller prøv igen med Opdater billeder.
 settings-signature-refresh-images = Opdater billeder
 settings-signature-ai-tip = Lav den med skrivehjælp
 settings-signature-ai-placeholder = Beskriv din signatur: navn, titel, telefon, links…

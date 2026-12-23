@@ -24,6 +24,7 @@ settings-cancel = Cancel
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Untitled
 settings-address-name-placeholder = John Smith
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Name
 settings-search = Search settings
 settings-shortcuts-search = Search shortcuts
@@ -395,6 +396,9 @@ settings-addresses-account-jmap = The addresses this account can send from, as i
 settings-addresses-account-other = Other addresses this account sends from. A reply goes out from the one its message was sent to.
 settings-addresses-name = Your name
 settings-addresses-name-detail = Mail from this address goes out with it, as in “John Smith <john@smith.com>”. Leave it empty to send the address alone.
+# Settings › Composing › Addresses: addresses every message of the account goes to as Bcc.
+settings-always-bcc = Always Bcc
+settings-always-bcc-detail = Every message this account sends, replies and forwards too, goes to these addresses as Bcc. Separate them with commas. Remove one from a message in its Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Replies go to { $address }
 # A pill beside an address that Gmail lists.
@@ -453,6 +457,10 @@ settings-signature-mode-a11y = Signature format
 settings-signature-text-hint = Formatted like a message: { -mod }B, { -mod }I, { -mod }U and { -mod }K for links.
 settings-signature-html-hint = Scripts, forms and unsafe links are taken out as it is saved.
 settings-signature-preview-hint = Images are kept on this { -device }.
+# In place of the line above, when a picture the signature links to has no copy to show.
+# Add picture… and Refresh images are the buttons beside it.
+settings-signature-image-private = A picture couldn't be loaded: its address is on a private network. Use Add picture… to add it from a file.
+settings-signature-image-failed = A picture couldn't be loaded. Check its address, or try again with Refresh images.
 settings-signature-refresh-images = Refresh images
 # Writing help in Settings › Composing: the sparkles in the signature's toolbar turn
 # its body into a chat that makes the signature (a tooltip).

@@ -24,6 +24,7 @@ settings-cancel = Cancelar
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Sem título
 settings-address-name-placeholder = João Silva
+settings-always-bcc-placeholder = arquivo@example.com
 settings-alias-name-placeholder = Nome
 settings-search = Pesquisar definições
 settings-shortcuts-search = Pesquisar atalhos
@@ -389,6 +390,8 @@ settings-addresses-account-jmap = Os endereços a partir dos quais esta conta po
 settings-addresses-account-other = Outros endereços a partir dos quais esta conta envia. Uma resposta sai do endereço para o qual a mensagem foi enviada.
 settings-addresses-name = O seu nome
 settings-addresses-name-detail = O e-mail deste endereço sai com este nome, como em “João Silva <joao@silva.pt>”. Deixe em branco para enviar só o endereço.
+settings-always-bcc = Bcc sempre
+settings-always-bcc-detail = Cada mensagem que esta conta envia, incluindo respostas e reencaminhamentos, segue para estes endereços como Bcc. Separe-os com vírgulas. Retire um de uma mensagem no campo Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = As respostas vão para { $address }
 # A pill beside an address that Gmail lists.
@@ -446,6 +449,8 @@ settings-signature-mode-a11y = Formato da assinatura
 settings-signature-text-hint = Formatada como uma mensagem: { -mod }B, { -mod }I, { -mod }U e { -mod }K para ligações.
 settings-signature-html-hint = Scripts, formulários e ligações inseguras são removidos ao guardar.
 settings-signature-preview-hint = As imagens ficam guardadas neste { -device }.
+settings-signature-image-private = Não foi possível carregar uma imagem: o endereço está numa rede privada. Use Adicionar imagem… para a adicionar a partir de um ficheiro.
+settings-signature-image-failed = Não foi possível carregar uma imagem. Verifique o endereço ou tente novamente com Atualizar imagens.
 settings-signature-refresh-images = Atualizar imagens
 settings-signature-ai-tip = Criar com a ajuda na escrita
 settings-signature-ai-placeholder = Descreva a sua assinatura: nome, cargo, telefone, ligações…

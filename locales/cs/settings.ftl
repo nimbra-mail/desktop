@@ -28,6 +28,7 @@ settings-cancel = Zrušit
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Bez názvu
 settings-address-name-placeholder = Jan Novák
+settings-always-bcc-placeholder = archiv@example.com
 settings-alias-name-placeholder = Jméno
 settings-search = Hledat v nastavení
 settings-shortcuts-search = Hledat zkratky
@@ -409,6 +410,8 @@ settings-addresses-account-jmap = Adresy, ze kterých tento účet může odesí
 settings-addresses-account-other = Další adresy, ze kterých tento účet odesílá. Odpověď odchází z té, na kterou byla původní zpráva poslána.
 settings-addresses-name = Tvé jméno
 settings-addresses-name-detail = Pošta z této adresy odchází s ním, například „Jan Novák <jan@novak.cz>“. Nech prázdné, chceš-li posílat jen adresu.
+settings-always-bcc = Vždy skrytá kopie
+settings-always-bcc-detail = Každá zpráva, kterou tento účet odešle, i odpovědi a přeposlání, jde na tyto adresy jako skrytá kopie. Oddělte je čárkami. Ze zprávy ji odeberete v poli Skrytá kopie.
 # { $address } is where replies go.
 settings-addresses-reply-to = Odpovědi jdou na { $address }
 # A pill beside an address that Gmail lists.
@@ -475,6 +478,8 @@ settings-signature-preview-hint = Obrázky se ukládají na { $os ->
         [windows] tomto PC
        *[linux] tomto počítači
     }.
+settings-signature-image-private = Obrázek se nepodařilo načíst: jeho adresa je v soukromé síti. Přidejte ho ze souboru pomocí Přidat obrázek…
+settings-signature-image-failed = Obrázek se nepodařilo načíst. Zkontrolujte jeho adresu, nebo to zkuste znovu pomocí Obnovit obrázky.
 settings-signature-refresh-images = Obnovit obrázky
 settings-signature-ai-tip = Vytvořit s pomocí s psaním
 settings-signature-ai-placeholder = Popište svůj podpis: jméno, pozice, telefon, odkazy…

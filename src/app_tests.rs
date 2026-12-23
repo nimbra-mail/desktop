@@ -1117,6 +1117,25 @@ fn s_stars_the_thread_and_again_takes_the_star_off() {
 }
 
 #[test]
+fn ctrl_shift_c_copies_the_senders_address() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("ctrl-shift-c");
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some("t1@example.com")
+    );
+    assert_eq!(notice(&nimbra, cx).as_deref(), Some("Address copied"));
+    // Copying changes nothing on the server.
+    assert!(asked_of(&fake, "t1").is_empty());
+}
+
+#[test]
 fn u_marks_a_read_thread_unread() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
@@ -1641,6 +1660,70 @@ fn an_expired_sign_in_keeps_the_mail_kept_on_this_computer() {
         .load::<u32>("kept-mark");
     assert_eq!(kept, Some(7), "signing in again finds the kept mail");
     assert_eq!(saved_accounts(), ids);
+}
+
+/// The sign-in of the account shown ended, as its server says.
+fn expire_shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        // Nor does what is saved sign it in again.
+        sign_ins().retain(|(id, _)| *id != account);
+        n.fail(anyhow::Error::new(mail::SignedOut { account }), cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.status == Status::SignedOut));
+}
+
+#[test]
+fn all_inboxes_opens_from_an_account_that_needs_signing_in_again() {
+    // Left on its own Inbox or on All inboxes, with its sign-in ended or failed.
+    for (on_all, failed) in [(false, false), (true, false), (false, true)] {
+        let (work, home) = (
+            server_with("me@work.example", "w1"),
+            server_with("me@home.example", "h1"),
+        );
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+            if on_all {
+                left_on_all_inboxes(&ids[0]);
+            }
+        });
+        expire_shown(&nimbra, cx);
+        nimbra.update(cx, |n, cx| {
+            if failed {
+                n.status = Status::Failed("no".into());
+            }
+            n.go_to_row(crate::keyboard::Row::AllInboxes, cx);
+        });
+        cx.run_until_parked();
+        let (mailbox, ready) = nimbra.read_with(cx, |n, _| (n.mailbox, n.status == Status::Ready));
+        assert_eq!(mailbox, View::ALL_INBOXES);
+        assert!(ready);
+        // Over the connected account, with its mail; the other keeps its place in the list.
+        assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
+        assert_eq!(saved_accounts(), ids);
+    }
+}
+
+#[test]
+fn all_inboxes_with_no_account_connected_stays_on_signing_in() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    expire_shown(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        n.others.clear();
+        n.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    let (account, signed_out) = nimbra.read_with(cx, |n, _| {
+        (n.account_id.clone(), n.status == Status::SignedOut)
+    });
+    assert_eq!(account, ids[0]);
+    assert!(signed_out);
 }
 
 #[test]
@@ -3071,18 +3154,48 @@ fn a_reply_on_its_way_does_not_make_its_row_say_draft() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     reply_waiting_to_go(&fake, &nimbra, cx);
-    let row_says = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+    let row_says = |messages: &[&str], cx: &mut gpui::VisualTestContext| {
         nimbra.update(cx, |n, _| {
             let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
             // As the server lists it while the saved draft is there.
-            n.mails[row].row.message_labels = vec![vec!["INBOX".into()], vec!["DRAFT".into()]];
-            n.latest_is_draft(&n.mails[row])
+            n.mails[row].row.message_labels =
+                messages.iter().map(|label| vec![(*label).into()]).collect();
+            n.holds_draft(&n.mails[row])
         })
     };
-    assert!(!row_says(&nimbra, cx), "on its way");
+    assert!(!row_says(&["INBOX", "DRAFT"], cx), "on its way");
+    assert!(row_says(&["INBOX", "DRAFT", "DRAFT"], cx), "another one");
     nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
     cx.run_until_parked();
-    assert!(row_says(&nimbra, cx), "taken back: a draft again");
+    assert!(
+        row_says(&["INBOX", "DRAFT"], cx),
+        "taken back: a draft again"
+    );
+}
+
+#[test]
+fn a_reply_sent_before_it_was_saved_leaves_another_draft_said_on_its_row() {
+    let fake = Fake::new("me@example.com");
+    let now = super::composer::now_ms();
+    fake.add_message("t1", "m1", &["INBOX"], now - 9_000);
+    fake.add_message("t1", "d1", &["DRAFT"], now - 8_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Yes");
+    cx.simulate_keystrokes("secondary-enter");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.compose.is_none(), "on its way");
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        assert!(n.holds_draft(&n.mails[row]));
+    });
 }
 
 #[test]
@@ -3244,6 +3357,31 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
     wait(cx, Duration::from_secs(7));
     let drafts = nimbra.read_with(cx, |n, _| n.counts.get("DRAFT").copied());
     assert_eq!(drafts, Some((0, 0)), "asked again once Gmail caught up");
+}
+
+/// Drafts listed whole and empty says so, and keeps saying it from the next launch: the
+/// count kept for the account (a draft long gone, say) is replaced by the list's, as a
+/// server's answer would replace it, not only on screen.
+#[test]
+fn an_empty_drafts_list_keeps_its_count_for_the_next_launch() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, _| {
+        n.counts.insert("DRAFT".into(), (0, 1));
+    });
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    cx.run_until_parked();
+    let (shown, kept) = nimbra.read_with(cx, |n, _| {
+        let kept = n
+            .tallies_kept
+            .get(&n.account_id)
+            .and_then(|kept| kept.counts.get("DRAFT").copied());
+        (n.counts.get("DRAFT").copied(), kept)
+    });
+    assert_eq!(shown, Some((0, 0)));
+    assert_eq!(kept, Some((0, 0)), "kept for the next launch too");
 }
 
 #[test]
@@ -4215,6 +4353,125 @@ fn reply_all_in_the_composer_adds_everyone_and_reply_takes_out_only_those() {
         writing(&nimbra, cx).is_some_and(|w| w.2.starts_with("Sounds good")),
         "what was written stays"
     );
+}
+
+/// Always Bcc for the account shown (Settings › Composing › Addresses).
+fn always_bcc(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, addresses: &[&str]) {
+    nimbra.update(cx, |n, _| {
+        let id = n.account_id.clone();
+        let addresses: Vec<String> = addresses.iter().map(|a| a.to_string()).collect();
+        n.settings.set_always_bcc_of(&id, &addresses);
+    });
+}
+
+#[test]
+fn always_bcc_goes_on_new_messages_and_replies_once() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    always_bcc(&nimbra, cx, &["crm@example.com", "t1@example.com"]);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::New, cx));
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[2], ["crm@example.com", "t1@example.com"]);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.show_cc)),
+        "Bcc shows what goes out"
+    );
+    // A reply to t1 is to t1 already: only the other one goes as Bcc.
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[0], ["t1@example.com"]);
+    assert_eq!(pills(&nimbra, cx)[2], ["crm@example.com"]);
+    // Made a forward, it goes to no one yet: both again.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[2], ["crm@example.com", "t1@example.com"]);
+}
+
+/// `write_new`'s message, with the Cc and Bcc row open (Always Bcc opens it): Tab from To
+/// goes through Cc and Bcc, so Subject is gone to by itself.
+fn write_with_bcc_open(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    cx.simulate_keystrokes("c");
+    cx.simulate_input("mira@example.com");
+    nimbra.update(cx, |n, cx| n.focus_field(Field::Subject, None, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Lunch");
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("See you at noon");
+    cx.run_until_parked();
+}
+
+#[test]
+fn always_bcc_taken_out_of_one_message_is_sent_without_it() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    always_bcc(&nimbra, cx, &["crm@example.com"]);
+    write_with_bcc_open(&nimbra, cx);
+    cx.simulate_keystrokes("secondary-enter");
+    cx.run_until_parked();
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let bcc = |fake: &Fake| -> Vec<String> {
+        fake.sent
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|m| m.bcc.clone())
+            .collect()
+    };
+    assert_eq!(sent(&fake), mira());
+    assert_eq!(bcc(&fake), ["crm@example.com"]);
+    // The next one, with its Bcc pill taken out: to Mira alone.
+    write_with_bcc_open(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        if let Some(c) = &mut n.compose {
+            c.chips[2].clear();
+        }
+        n.composer_changed(cx);
+    });
+    cx.simulate_keystrokes("secondary-enter");
+    cx.run_until_parked();
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(bcc(&fake), ["crm@example.com", ""]);
+}
+
+#[test]
+fn always_bcc_follows_the_account_from_changes_to() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    let lists = [
+        vec!["crm@work.example".to_string()],
+        vec!["me@home.example".to_string()],
+    ];
+    nimbra.update(cx, |n, _| {
+        n.settings.set_always_bcc_of(&ids[0], &lists[0]);
+        n.settings.set_always_bcc_of(&ids[1], &lists[1]);
+    });
+    nimbra.update(cx, |n, cx| n.open_compose_from(ComposeKind::New, None, cx));
+    cx.run_until_parked();
+    let from = nimbra
+        .read_with(cx, |n, _| n.compose_from())
+        .expect("a composer");
+    let (now, other) = if from == ids[0] { (0, 1) } else { (1, 0) };
+    assert_eq!(pills(&nimbra, cx)[2], lists[now]);
+    // One added by hand stays; the first account's go, the other's come.
+    nimbra.update(cx, |n, cx| {
+        if let Some(c) = &mut n.compose {
+            c.chips[2].push("cy@example.com".into());
+        }
+        n.set_compose_account(ids[other].clone(), None, cx);
+    });
+    cx.run_until_parked();
+    let mut want = vec!["cy@example.com".to_string()];
+    want.extend(lists[other].iter().cloned());
+    assert_eq!(pills(&nimbra, cx)[2], want);
 }
 
 #[test]

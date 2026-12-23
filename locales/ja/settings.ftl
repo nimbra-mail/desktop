@@ -24,6 +24,7 @@ settings-cancel = キャンセル
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = 名称未設定
 settings-address-name-placeholder = 山田 太郎
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = 名前
 settings-search = 設定を検索
 settings-shortcuts-search = ショートカットを検索
@@ -383,6 +384,8 @@ settings-addresses-account-jmap = サーバーに登録されている、この�
 settings-addresses-account-other = このアカウントで使うほかの送信元アドレスです。返信は、元のメッセージの宛先だったアドレスから送信されます。
 settings-addresses-name = 名前
 settings-addresses-name-detail = このアドレスからのメールには、「山田 太郎 <taro@yamada.jp>」のように名前が付きます。空欄にするとアドレスのみで送信します。
+settings-always-bcc = 常にBcc
+settings-always-bcc-detail = このアカウントから送るすべてのメッセージ（返信と転送も）は、これらのアドレスにBccで届きます。カンマで区切ってください。メッセージごとにBcc欄から外せます。
 # { $address } is where replies go.
 settings-addresses-reply-to = 返信先：{ $address }
 # A pill beside an address that Gmail lists.
@@ -440,6 +443,8 @@ settings-signature-mode-a11y = 署名の形式
 settings-signature-text-hint = メッセージと同じように書式を設定できます：{ -mod }B、{ -mod }I、{ -mod }U、リンクは{ -mod }K。
 settings-signature-html-hint = 保存時にスクリプト、フォーム、安全でないリンクは取り除かれます。
 settings-signature-preview-hint = 画像はこの{ -device }に保存されます。
+settings-signature-image-private = 画像を読み込めませんでした。アドレスがプライベートネットワーク上にあります。「画像を追加…」でファイルから追加してください。
+settings-signature-image-failed = 画像を読み込めませんでした。アドレスを確認するか、「画像を更新」でもう一度お試しください。
 settings-signature-refresh-images = 画像を更新
 settings-signature-ai-tip = 文章作成サポートで作成
 settings-signature-ai-placeholder = 署名の内容を入力：名前、役職、電話番号、リンク…

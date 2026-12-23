@@ -24,6 +24,7 @@ settings-cancel = Anulează
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Fără titlu
 settings-address-name-placeholder = Ion Popescu
+settings-always-bcc-placeholder = arhiva@example.com
 settings-alias-name-placeholder = Nume
 settings-search = Caută setări
 settings-shortcuts-search = Caută scurtături
@@ -395,6 +396,8 @@ settings-addresses-account-jmap = Adresele de la care poate trimite acest cont, 
 settings-addresses-account-other = Alte adrese de la care trimite acest cont. Un răspuns pleacă de la adresa la care a fost trimis mesajul.
 settings-addresses-name = Numele dvs.
 settings-addresses-name-detail = E-mailurile de la această adresă pleacă cu el, ca în „Ion Popescu <ion@popescu.ro>”. Lăsați câmpul gol pentru a trimite doar adresa.
+settings-always-bcc = Întotdeauna Bcc
+settings-always-bcc-detail = Fiecare mesaj trimis de acest cont, inclusiv răspunsurile și redirecționările, merge și la aceste adrese ca Bcc. Despărțiți-le prin virgule. Scoateți una dintr-un mesaj din câmpul Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Răspunsurile merg la { $address }
 # A pill beside an address that Gmail lists.
@@ -452,6 +455,8 @@ settings-signature-mode-a11y = Formatul semnăturii
 settings-signature-text-hint = Formatată ca un mesaj: { -mod }B, { -mod }I, { -mod }U și { -mod }K pentru linkuri.
 settings-signature-html-hint = Scripturile, formularele și linkurile nesigure sunt eliminate la salvare.
 settings-signature-preview-hint = Imaginile sunt păstrate pe acest { -device }.
+settings-signature-image-private = O imagine nu a putut fi încărcată: adresa ei este într-o rețea privată. Folosește „Adaugă imagine…” ca să o adaugi dintr-un fișier.
+settings-signature-image-failed = O imagine nu a putut fi încărcată. Verifică adresa sau încearcă din nou cu „Reîmprospătează imaginile”.
 settings-signature-refresh-images = Reîmprospătează imaginile
 settings-signature-ai-tip = Creează cu ajutorul la scriere
 settings-signature-ai-placeholder = Descrie-ți semnătura: nume, funcție, telefon, linkuri…
