@@ -174,6 +174,42 @@ fn back_to_an_account_its_view_and_counts_are_as_they_were_left() {
 }
 
 #[test]
+fn a_conversation_done_before_a_switch_never_comes_back_in_the_other_accounts_inbox() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = two_connected(&mut app);
+    let show = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, view: View| {
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(view, cx));
+        cx.run_until_parked();
+    };
+    // Marks work's conversation `id` done, or not done any more, where it is listed.
+    let done = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str| {
+        nimbra.update(cx, |nimbra, cx| {
+            let listed = |mail: &Mail| mail.id.as_deref() == Some(id);
+            nimbra.selected = nimbra.mails.iter().position(listed).expect("listed");
+            nimbra.mark_done(cx);
+        });
+        cx.run_until_parked();
+    };
+    show(&nimbra, cx, View::Inbox);
+    let id = rows(&nimbra, cx)[0].clone();
+    show(&nimbra, cx, View::ALL_INBOXES);
+    done(&nimbra, cx, &id);
+    // Back in the inbox while the other account is shown, its own Inbox kept.
+    nimbra.update(cx, |nimbra, cx| nimbra.switch_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    let home = rows(&nimbra, cx);
+    show(&nimbra, cx, View::every(View::Done));
+    done(&nimbra, cx, &id);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(rows(&nimbra, cx), home);
+    // Every account's Inbox has it again at once.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.select_mailbox(View::ALL_INBOXES, cx)
+    });
+    assert!(rows(&nimbra, cx).contains(&id));
+}
+
+#[test]
 fn what_was_on_its_way_for_the_account_left_does_not_land_in_the_one_shown() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx) = two_connected(&mut app);
