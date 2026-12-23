@@ -21,6 +21,7 @@
 - **A draft can't be sent twice by mistake.** A draft opened again from Drafts while its Undo still showed could be sent a second time, or open in two windows at once. Nimbra now brings its window forward, or says it is being sent. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A reply kept as a draft shows on its row at once.** After you closed a reply and kept it, its row in the Inbox could take up to 30 seconds to say Draft, or to stop saying it once the draft was sent or discarded. It now changes right away. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A signature's picture that can't be loaded says why.** Settings left the picture out of the Preview without a word. It now says when the address is on a private network, which Nimbra never contacts, or that it couldn't be loaded and what to try. Thanks, [kua8](https://github.com/kua8).
+- **Windows checks attachments you save.** A file saved from an email wasn't marked as coming from the internet, so Windows opened it as if it were made on your computer. It is now marked as a browser's downloads are: SmartScreen checks programs before they run, and Office opens documents in Protected View. Thanks, [kurrat](https://github.com/kurrat), for the report.
 
 ## [0.1.83] - 2026-12-23
 

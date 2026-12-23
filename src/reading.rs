@@ -62,7 +62,7 @@ pub(crate) fn save_new(
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.into()),
         };
-        quarantine(&file);
+        quarantine(&file, &path);
         if let Err(e) = file.write_all(bytes) {
             let _ = std::fs::remove_file(&path);
             return Err(e.into());
@@ -187,7 +187,7 @@ pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut file = options.open(path)?;
-    quarantine(&file);
+    quarantine(&file, path);
     file.write_all(bytes)?;
     Ok(())
 }
@@ -197,7 +197,7 @@ pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()
 /// mailed in a zip would run unchecked. The value is flags (0x81: downloaded), the time
 /// in hex, and the agent; the event id that may follow is optional.
 #[cfg(target_os = "macos")]
-fn quarantine(file: &std::fs::File) {
+fn quarantine(file: &std::fs::File, _: &std::path::Path) {
     use std::ffi::{c_char, c_int, c_void};
     use std::os::fd::AsRawFd as _;
     unsafe extern "C" {
@@ -231,8 +231,21 @@ fn quarantine(file: &std::fs::File) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-fn quarantine(_: &std::fs::File) {}
+/// Marks a file as from the internet, as browsers and Outlook do, so SmartScreen checks a
+/// program before it runs and Office opens a document in Protected View. The mark is a
+/// stream of the file named `Zone.Identifier`; zone 3 is the internet. A disk that isn't
+/// NTFS or ReFS (a USB stick's, say) can't hold it, and the file is saved all the same.
+#[cfg(target_os = "windows")]
+fn quarantine(_: &std::fs::File, path: &std::path::Path) {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    if std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n").is_err() {
+        eprintln!("nimbra: a saved file could not be marked as downloaded");
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn quarantine(_: &std::fs::File, _: &std::path::Path) {}
 
 #[cfg(not(test))]
 fn previews_root() -> std::path::PathBuf {
@@ -8640,6 +8653,47 @@ mod tests {
             (path.file_name().unwrap(), std::fs::read(&path).unwrap()),
             ("Plan.pdf".as_ref(), b"pdf".to_vec())
         );
+    }
+
+    /// What Windows reads to tell where a file came from.
+    #[cfg(target_os = "windows")]
+    fn zone(path: &std::path::Path) -> String {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::read_to_string(stream).expect("marked as downloaded")
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn a_saved_file_is_marked_as_from_the_internet() {
+        let scratch = Scratch::new();
+        let path = save_new(&scratch.0, "Größe 表.docm", b"macros").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        assert_eq!(std::fs::read(&path).unwrap(), b"macros");
+        let again = save_new(&scratch.0, "Größe 表.docm", b"macros").unwrap();
+        assert_ne!(again, path);
+        assert_eq!(zone(&again), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn a_file_saved_over_another_is_marked_as_from_the_internet() {
+        let scratch = Scratch::new();
+        let path = scratch.0.join("plan.docm");
+        // One of the user's own, then one that said it came from this computer.
+        std::fs::write(&path, b"mine").unwrap();
+        save_at(&path, b"theirs").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::write(
+            stream,
+            "[ZoneTransfer]\r\nZoneId=0\r\nHostUrl=about:blank\r\n",
+        )
+        .unwrap();
+        save_at(&path, b"theirs").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        assert_eq!(std::fs::read(&path).unwrap(), b"theirs");
     }
 
     #[test]
