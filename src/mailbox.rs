@@ -2902,6 +2902,7 @@ impl Nimbra {
                     // them grew with every check.
                     let count = listing::all_inboxes_count(listed);
                     let listing = within_unless(&executor, stop, move || {
+                        let kept_mail = db.clone();
                         let (mut part, refills) = match db {
                             // Kept: the account's feed applied, then its kept rows.
                             Some(db)
@@ -2938,7 +2939,8 @@ impl Nimbra {
                         };
                         screened(store.as_deref(), view, &mut part.0);
                         // The sidebar's counts of every account's mailboxes, while here.
-                        Ok((part, client.counts(&ids), refills))
+                        let counts = kept::counts_of(&*client, kept_mail.as_deref(), &ids);
+                        Ok((part, counts, refills))
                     });
                     async move { (order, id, listing.await) }
                 })
@@ -3349,6 +3351,7 @@ impl Nimbra {
         if self.is_demo() {
             return;
         }
+        let db = self.db_of(account);
         let account = account.to_string();
         cx.spawn(async move |this, cx| {
             for wait in DRAFTS_SETTLE {
@@ -3356,10 +3359,12 @@ impl Nimbra {
                 let Ok(stamp) = this.update(cx, |this, _| this.tally.stamp()) else {
                     return;
                 };
-                let client = client.clone();
+                let (client, db) = (client.clone(), db.clone());
                 let counts = cx
                     .background_executor()
-                    .spawn(async move { client.counts(&["DRAFT".to_string()]) })
+                    .spawn(async move {
+                        kept::counts_of(&*client, db.as_deref(), &["DRAFT".to_string()])
+                    })
                     .await;
                 let taken = this.update(cx, |this, cx| {
                     // Gone, or not over a change made here since it was asked.
@@ -3399,13 +3404,14 @@ impl Nimbra {
         if ids.is_empty() || self.is_demo() {
             return;
         }
+        let db = self.db_of(&self.account_id);
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let asked = Asked::now(self.changes_seen());
         cx.spawn(async move |this, cx| {
             let counts = cx
                 .background_executor()
-                .spawn(async move { client.counts(&ids) })
+                .spawn(async move { kept::counts_of(&*client, db.as_deref(), &ids) })
                 .await;
             this.update(cx, |this, cx| {
                 // A different account was opened meanwhile: not its counts.
@@ -5671,12 +5677,12 @@ pub(super) fn catch_up_other(
     let mut counts = None;
     if changed && let Some(db) = db {
         match nimbra_core::mailstore::sync(client, db, ids) {
-            Ok(synced) => counts = synced.counts,
+            Ok(synced) => counts = synced.counts.map(|c| kept::drafts_listed(Some(db), c)),
             Err(_) => eprintln!("nimbra: could not bring an account's kept mail up to date"),
         }
     }
     if counts.is_none() && !ids.is_empty() && (changed || listing::counts_due(client, ids)) {
-        counts = Some(client.counts(ids)).filter(|counts| !counts.is_empty());
+        counts = Some(kept::counts_of(client, db, ids)).filter(|counts| !counts.is_empty());
     }
     counts
 }
@@ -6452,6 +6458,25 @@ mod other_account_tests {
         assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
         // No labels known: nothing to count.
         assert!(catch_up_other(&*client, None, &[], true).is_none());
+    }
+
+    #[test]
+    fn drafts_counts_no_more_than_it_lists_once_all_of_it_is_kept() {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("d", &["DRAFT"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let ids = listing::count_ids(std::iter::empty());
+        let db = MailStore::temp();
+        let drafts =
+            || catch_up_other(&*client, Some(&db), &ids, true).expect("counted")["DRAFT"].1;
+        assert_eq!(drafts(), 1, "Drafts never listed: the server's count");
+        let list = nimbra_core::mailstore::page;
+        list(&*client, &db, View::Drafts, None, None, 10).unwrap();
+        assert_eq!(drafts(), 1, "listed, and there");
+        // One the server still counts, which its change feed never named.
+        fake.add(Fake::thread("ghost", &["DRAFT"], 2));
+        assert_eq!(client.counts(&ids)["DRAFT"].1, 2);
+        assert_eq!(drafts(), 1);
     }
 
     #[test]

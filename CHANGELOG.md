@@ -25,6 +25,7 @@
 - **A reply kept as a draft shows on its row at once.** After you closed a reply and kept it, its row in the Inbox could take up to 30 seconds to say Draft, or to stop saying it once the draft was sent or discarded. It now changes right away. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A signature's picture that can't be loaded says why.** Settings left the picture out of the Preview without a word. It now says when the address is on a private network, which Nimbra never contacts, or that it couldn't be loaded and what to try. Thanks, [kua8](https://github.com/kua8).
 - **Windows checks attachments you save.** A file saved from an email wasn't marked as coming from the internet, so Windows opened it as if it were made on your computer. It is now marked as a browser's downloads are: SmartScreen checks programs before they run, and Office opens documents in Protected View. Thanks, [kurrat](https://github.com/kurrat), for the report.
+- **Drafts no longer shows a number when it's empty.** Gmail can go on counting a draft that was sent or deleted, so a 1 stayed beside Drafts, and came back after you opened it. The number now matches what Drafts lists.
 
 ## [0.1.83] - 2026-12-23
 
