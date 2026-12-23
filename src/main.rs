@@ -949,7 +949,12 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
             .displays()
             .into_iter()
             .find(|d| d.uuid().is_ok_and(|id| id.to_string() == saved.display))?;
-        let whole = window_frame::Frame::of(display.bounds());
+        let mut whole = window_frame::Frame::of(display.bounds());
+        // Wayland never says where a window is, so its place was not kept on this display
+        // (`keep_frame`): only its size counts, whichever display it was on.
+        if session::wayland() {
+            (whole.x, whole.y) = (0., 0.);
+        }
         Some((
             display.id(),
             window_frame::clamp(saved.frame, &[whole], min_size)?,
