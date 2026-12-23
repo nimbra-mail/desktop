@@ -357,7 +357,8 @@ pub(super) struct SettingsWindow {
     /// editor: the next control or the one before, at the next frame (the editor's events
     /// come without the window).
     sig_tab: Option<bool>,
-    /// The account field's place in the window (left, bottom, width), where its list opens.
+    /// The account field's place in the window (left, bottom, width, height), where its
+    /// list opens.
     sig_anchor: ChoiceAnchor,
     /// The signature chips' row, scrolled sideways when they do not fit, and whether it has
     /// been drawn once since Composing opened (its width is known from the second frame).
@@ -9785,8 +9786,8 @@ impl SettingsWindow {
         );
     }
 
-    /// Opens a list under a field at `anchor` (left, bottom, width): accounts, or a
-    /// choice's options (label, picked). Another list open closes instead.
+    /// Opens a list under a field at `anchor` (left, bottom, width, height): accounts, or
+    /// a choice's options (label, picked). Another list open closes instead.
     fn open_list(
         &mut self,
         pick: ListPick,
