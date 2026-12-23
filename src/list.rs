@@ -1512,28 +1512,52 @@ impl Nimbra {
                                 };
                                 let buttons = self.row_buttons(i, m);
                                 let this = cx.entity().downgrade();
+                                // On the row's own colour as it is under the pointer, fading
+                                // in to their left: a long name or a pill beside them goes
+                                // under them rather than into them.
+                                let strip = if selected || picked {
+                                    ring
+                                } else {
+                                    ring.blend(hover)
+                                };
+                                // Shown under the pointer. While a screen reader listens,
+                                // clear rather than hidden: GPUI paints no hidden element,
+                                // and its press would fall through to the row (opening
+                                // it). The same look and mouse.
+                                let shown_on_hover = |d: Div| {
+                                    if listening {
+                                        d.opacity(0.).group_hover("row", |s| s.opacity(1.))
+                                    } else {
+                                        d.invisible().group_hover("row", |s| s.visible())
+                                    }
+                                };
                                 d.relative().child(
                                     div()
                                         .absolute()
                                         .right_0()
                                         .top(dp(-1.))
                                         .flex()
-                                        .gap(dp(2.))
-                                        // Shown under the pointer. While a screen reader
-                                        // listens, clear rather than hidden: GPUI paints no
-                                        // hidden element, and its press would fall through
-                                        // to the row (opening it). The same look and mouse.
-                                        .map(|d| {
-                                            if listening {
-                                                d.opacity(0.).group_hover("row", |s| s.opacity(1.))
-                                            } else {
-                                                d.invisible().group_hover("row", |s| s.visible())
-                                            }
-                                        })
-                                        .children(buttons.into_iter().map(
-                                            |(button, name, label, key)| {
-                                                let this = this.clone();
-                                                quick(row_button_id(button), name)
+                                        .child(
+                                            div()
+                                                .w(dp(QUICK_FADE))
+                                                .h(dp(24.))
+                                                .bg(crate::theme::gradient(
+                                                    90.,
+                                                    Hsla { a: 0., ..strip },
+                                                    strip,
+                                                ))
+                                                .map(shown_on_hover),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .gap(dp(2.))
+                                                .bg(strip)
+                                                .map(shown_on_hover)
+                                                .children(buttons.into_iter().map(
+                                                    |(button, name, label, key)| {
+                                                        let this = this.clone();
+                                                        quick(row_button_id(button), name)
                                                     // Shown only under the pointer: a screen
                                                     // reader presses it without one, on the
                                                     // row it belongs to.
@@ -1574,8 +1598,9 @@ impl Nimbra {
                                                             );
                                                         },
                                                     ))
-                                            },
-                                        )),
+                                                    },
+                                                )),
+                                        ),
                                 )
                             }),
                     )
@@ -3971,6 +3996,8 @@ fn row_button_id(button: RowButton) -> &'static str {
 
 /// A row's corners.
 const ROW_RADIUS: f32 = 12.;
+/// How far the row's colour fades in to the left of its quick actions.
+const QUICK_FADE: f32 = 24.;
 
 impl Nimbra {
     /// Whether the list has the keyboard for a screen reader: its pane is the one the keys

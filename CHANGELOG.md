@@ -26,6 +26,7 @@
 - **Nimbra no longer stalls while older mail downloads.** Checking how far the download of older mail had got waited for the mail database, and could hold the window for up to ten seconds behind a slow write. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Fixed
+- **A row's buttons no longer collide with its pills.** In a narrow list, a Draft pill or a long name could run into the Done, Snooze and Remind me buttons that show under the pointer. The buttons now sit on the row's own colour, and what reaches them fades out underneath.
 - **Drafts stops showing a draft that's gone.** An account's Drafts count could keep a draft that no longer existed from one launch to the next, even after opening Drafts showed it empty. Opening Drafts now sets the count for good, until a new draft comes.
 - **All inboxes opens from an account that needs signing in again.** With such an account open, clicking All inboxes did nothing until you picked another account. It now opens with the mail of your other accounts.
 - **Esc closes Message source in a conversation's own window on Linux.** Opened from a conversation in a window of its own, the Message source sheet took no keys, so Esc did nothing until you clicked it. It now closes, as it does in the main window.
