@@ -2340,19 +2340,19 @@ fn waiting_row_of(
     })
 }
 
-/// `waiting_row_of` once it is there (`there`) or gone. Another account's queue is read back
-/// from its store on the store's own thread, which `run_until_parked` does not wait for: a
-/// slow machine answers after it returns.
+/// `waiting_row_of` once it says `count`, or is gone (`None`). Another account's queue is
+/// written and read back on its store's own thread, a change at a time, which
+/// `run_until_parked` does not wait for: a slow machine answers after it returns.
 fn waiting_row_once(
     nimbra: &Entity<Nimbra>,
     cx: &mut gpui::VisualTestContext,
     account: &str,
-    there: bool,
+    count: Option<&str>,
 ) -> Option<queue::Row> {
     for _ in 0..500 {
         cx.run_until_parked();
         let row = waiting_row_of(nimbra, cx, account);
-        if row.is_some() == there {
+        if row.as_ref().map(|row| row.count.as_ref()) == count {
             return row;
         }
         std::thread::sleep(Duration::from_millis(10));
@@ -2601,7 +2601,7 @@ fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
     pick(&nimbra, cx, &["h1", "h2"]);
     nimbra.update(cx, |nimbra, cx| nimbra.toggle_star(cx));
     cx.run_until_parked();
-    let row = waiting_row_once(&nimbra, cx, &ids[1], true).expect("listed in Actions");
+    let row = waiting_row_once(&nimbra, cx, &ids[1], Some("0 of 2")).expect("listed in Actions");
     assert_eq!(row.count, "0 of 2");
     assert!(
         row.line == queue::Line::Note("me@home.example".into()),
@@ -2614,12 +2614,11 @@ fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
     );
     let press = row.press.expect("it can be cancelled");
     nimbra.update(cx, |nimbra, cx| nimbra.queue_press(press, cx));
-    cx.run_until_parked();
+    assert!(waiting_row_once(&nimbra, cx, &ids[1], None).is_none());
     let starred = nimbra.read_with(cx, |nimbra, _| {
         nimbra.mails.iter().filter(|mail| mail.starred).count()
     });
     assert_eq!(starred, 0, "put back");
-    assert!(waiting_row_once(&nimbra, cx, &ids[1], false).is_none());
     assert!(!matches!(
         queue_pill(&nimbra, cx),
         Some(queue::Pill::Offline(_))
@@ -2649,14 +2648,15 @@ fn an_account_left_offline_keeps_its_changes_listed_until_they_go_out() {
     });
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx).0, ids[1]);
-    let row = waiting_row_once(&nimbra, cx, &ids[0], true).expect("still listed, from Home");
+    let row =
+        waiting_row_once(&nimbra, cx, &ids[0], Some("0 of 1")).expect("still listed, from Home");
     assert_eq!(row.count, "0 of 1");
     work.offline
         .store(false, std::sync::atomic::Ordering::SeqCst);
     wait(cx, crate::outbox::RETRY_EVERY * 2);
     assert_eq!(asked_of(&work, "w1"), ["Star"]);
     assert!(
-        waiting_row_once(&nimbra, cx, &ids[0], false).is_none(),
+        waiting_row_once(&nimbra, cx, &ids[0], None).is_none(),
         "gone once it went out"
     );
 }
