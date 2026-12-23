@@ -1,7 +1,7 @@
 //! The titles of the sidebar's sections stay in view: one scrolled past docks at the top, one
 //! still to come at the bottom, in order, and a click on a docked title scrolls to its
 //! section. The rows between are cut where the docked titles start, rather than covered, as
-//! the sidebar can be see-through.
+//! the sidebar can be see-through. Settings › Appearance › Sidebar turns it off.
 
 use super::*;
 use crate::ui::{from_screen, to_screen};
@@ -128,6 +128,9 @@ impl Nimbra {
     /// The room docked titles take at most at the top and bottom with `row` in view: those of
     /// its section and before it, and those after it (`sidebar_margins`).
     pub(super) fn docked_around(&self, row: &SidebarRow) -> (f32, f32) {
+        if !self.sidebar_prefs.titles_in_view {
+            return (0., 0.);
+        }
         let rows = self.sidebar_now().rows();
         let title = |r: &&SidebarRow| matches!(r, SidebarRow::Section(_));
         let all = rows.iter().filter(title).count();
@@ -146,9 +149,12 @@ impl Nimbra {
         &self,
         t: &Theme,
         scrolled: Stateful<Div>,
-        titles: Vec<(&'static str, SharedString)>,
+        mut titles: Vec<(&'static str, SharedString)>,
         cx: &mut Context<Self>,
     ) -> Div {
+        if !self.sidebar_prefs.titles_in_view {
+            titles.clear();
+        }
         let keys: Vec<&'static str> = titles.iter().map(|(key, _)| *key).collect();
         let (scroll, view) = self.sidebar_view();
         let (shown, fade) = match self.title_tops(&keys) {

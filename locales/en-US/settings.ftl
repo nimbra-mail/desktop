@@ -927,6 +927,8 @@ settings-assistants-fact-injection = An email can try to give an assistant instr
 
 settings-sidebar = Sidebar
 settings-sidebar-inbox-stays = With one account, this is the way to your inbox, so it stays.
+settings-sidebar-titles = Keep section titles in view
+settings-sidebar-titles-detail = Those scrolled out of view wait at the top or bottom of the sidebar. Click one to go to its section.
 settings-sidebar-hidden-row = Show a row for hidden mailboxes
 settings-sidebar-hidden-row-detail = Ends a section with “4 hidden”, to show them for now. Off, turn them back on here.
 settings-smime = S/MIME

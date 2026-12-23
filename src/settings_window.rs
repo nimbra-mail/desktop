@@ -5591,7 +5591,7 @@ impl SettingsWindow {
             "sidebar-show-22",
             "sidebar-show-23",
         ];
-        let (entries, hidden_row) = {
+        let (entries, hidden_row, titles_in_view) = {
             let owner = self.owner.read(cx);
             let bar = owner.sidebar_now();
             let entries: Vec<(View, SharedString, bool, bool)> = ["split", "mailbox"]
@@ -5606,7 +5606,8 @@ impl SettingsWindow {
                     )
                 })
                 .collect();
-            (entries, owner.sidebar_prefs.hidden_row)
+            let prefs = owner.sidebar_prefs;
+            (entries, prefs.hidden_row, prefs.titles_in_view)
         };
         let mut rows = Vec::new();
         for (index, (view, title, shown, can)) in entries.into_iter().enumerate() {
@@ -5657,6 +5658,24 @@ impl SettingsWindow {
                 crate::sidebar_prefs::save(prefs);
             },
         );
+        let titles_switch = self.toggle(
+            t,
+            setting!(
+                Appearance,
+                "sidebar-titles",
+                "settings-sidebar-titles",
+                "settings-sidebar-titles-detail",
+                keywords = ["sidebar", "section", "sticky", "folders", "tags"]
+            ),
+            titles_in_view,
+            cx,
+            |n| {
+                let mut prefs = n.sidebar_prefs;
+                prefs.titles_in_view = !prefs.titles_in_view;
+                n.sidebar_prefs = prefs;
+                crate::sidebar_prefs::save(prefs);
+            },
+        );
         vec![
             self.setting_group(
                 t,
@@ -5669,7 +5688,7 @@ impl SettingsWindow {
                 group(t, None, rows),
                 cx,
             ),
-            group(t, None, vec![row_switch]),
+            group(t, None, vec![titles_switch, row_switch]),
         ]
     }
 

@@ -557,6 +557,33 @@ fn each_account_docks_its_tags_after_all_inboxes_too(app: &mut gpui::TestAppCont
 }
 
 #[gpui::test]
+fn no_title_docks_with_the_setting_off(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    let set = |on: bool, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            let mut prefs = nimbra.sidebar_prefs;
+            prefs.titles_in_view = on;
+            nimbra.set_sidebar_prefs(prefs, cx);
+        });
+        frames(cx, 3);
+    };
+    scroll_to(&nimbra, cx, px(700.));
+    frames(cx, 2);
+    assert!(docked(cx, "mailbox").is_some() && docked(cx, "tags").is_some());
+    set(false, cx);
+    for key in ["mailbox", "labels", "tags"] {
+        assert_eq!(docked(cx, key), None, "{key}");
+    }
+    // The rows go up to the sidebar's own edges again.
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    let rows = made(cx, 60);
+    assert!(rows.first().expect("rows").1.top() <= view.top());
+    assert!(rows.last().expect("rows").1.bottom() >= view.bottom());
+    set(true, cx);
+    assert!(docked(cx, "mailbox").is_some() && docked(cx, "tags").is_some());
+}
+
+#[gpui::test]
 fn a_docked_title_unfolds_its_section(app: &mut gpui::TestAppContext) {
     let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
     nimbra.update(cx, |nimbra, cx| {
