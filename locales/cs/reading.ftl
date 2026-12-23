@@ -304,4 +304,12 @@ reading-source-saved = Uloženo: { $name }
 reading-message-a11y = Zpráva od { $sender }, { $when }
 reading-message-draft-a11y = Koncept od { $sender }, { $when }
 reading-attachments-a11y = Přílohy
+reading-more-files = +{ $n } další
+reading-more-files-a11y =
+    { $n ->
+        [one] Zobrazit { $n } další přílohu
+        [few] Zobrazit { $n } další přílohy
+        [many] Zobrazit { $n } další přílohy
+       *[other] Zobrazit { $n } dalších příloh
+    }
 reading-labels-a11y = Štítky

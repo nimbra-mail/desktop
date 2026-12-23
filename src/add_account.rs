@@ -1126,7 +1126,11 @@ impl Nimbra {
         {
             let account = self.settings.accounts.iter().find(|a| a.id == id).cloned();
             self.reset_account(id, cx);
-            self.connection = account.and_then(|account| signed_in(&account, credential));
+            self.connection = account.and_then(|account| {
+                let connection = signed_in(&account, credential)?;
+                connection.sort_inbox(crate::gmail_sorting::sorts(&self.settings, &account));
+                Some(connection)
+            });
             self.status = Status::Loading;
             self.open_store(cx);
         }
@@ -1315,6 +1319,9 @@ impl Nimbra {
         self.others.remove(&id);
         self.reset_account(id, cx);
         self.connection = nimbra_core::accounts::jmap_connection(&account, Some(token));
+        if let Some(connection) = &self.connection {
+            connection.sort_inbox(crate::gmail_sorting::sorts(&self.settings, &account));
+        }
         self.status = Status::Loading;
         self.open_store(cx);
         cx.notify();

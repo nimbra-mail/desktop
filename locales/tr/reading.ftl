@@ -269,4 +269,10 @@ reading-source-saved = { $name } kaydedildi
 reading-message-a11y = { $sender } kişisinden ileti, { $when }
 reading-message-draft-a11y = { $sender } kişisinin taslağı, { $when }
 reading-attachments-a11y = Ekler
+reading-more-files = +{ $n } daha
+reading-more-files-a11y =
+    { $n ->
+        [one] { $n } ek daha göster
+       *[other] { $n } ek daha göster
+    }
 reading-labels-a11y = Etiketler

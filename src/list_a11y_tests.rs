@@ -86,7 +86,7 @@ fn the_list_is_a_list_of_its_conversations_named_after_the_mailbox() {
 }
 
 #[test]
-fn a_row_says_its_latest_message_is_a_draft_but_not_in_drafts() {
+fn a_row_says_its_conversation_has_a_draft_but_not_in_drafts() {
     let fake = Fake::new("me@example.com");
     let now = super::composer::now_ms();
     // Saved by an assistant or another mail app: no composer here knows of it.
@@ -94,6 +94,7 @@ fn a_row_says_its_latest_message_is_a_draft_but_not_in_drafts() {
     fake.add_message("t1", "m2", &["DRAFT"], now - 1_000);
     fake.add_message("t2", "m3", &["INBOX"], now - 8_000);
     fake.add_message("t2", "m4", &["SENT"], now - 2_000);
+    // Answered since the draft was written.
     fake.add_message("t3", "m5", &["DRAFT"], now - 7_000);
     fake.add_message("t3", "m6", &["INBOX"], now - 3_000);
     let mut app = gpui::TestAppContext::single();
@@ -109,7 +110,7 @@ fn a_row_says_its_latest_message_is_a_draft_but_not_in_drafts() {
             })
             .collect()
     };
-    assert_eq!(says(cx), [true, false, false]);
+    assert_eq!(says(cx), [true, false, true]);
     // Every row there is one.
     nimbra.update(cx, |nimbra, cx| nimbra.go_to(View::Drafts, cx));
     cx.run_until_parked();

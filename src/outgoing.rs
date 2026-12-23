@@ -148,6 +148,16 @@ impl Nimbra {
             .filter(|job| job.account == self.account_id)
     }
 
+    /// Whether the draft `id` of `account` is being sent, or was sent and waits to go.
+    pub(super) fn sends_draft(&self, account: &str, id: &str) -> bool {
+        let sent = |job: &Arc<Job>| job.account == account && job.mail().0.as_deref() == Some(id);
+        let due = || {
+            let mut waiting = self.waiting(true).into_iter();
+            waiting.any(|w| w.account == account && w.item.draft_id == id)
+        };
+        self.sends.iter().any(sent) || self.sending_scheduled.contains(id) && due()
+    }
+
     /// Adds to the queue of an account that is not shown, in its store (handed to its
     /// writer at once, so that it follows what is already there and quitting waits for it).
     /// Whether it has a store to keep it in.
@@ -691,6 +701,9 @@ impl Nimbra {
                 } else {
                     // Sent is listed again now, so it shows the message when it is opened.
                     self.refresh_sent(job.account.clone(), cx);
+                    if had_draft {
+                        self.drafts_changed(&job.account, cx);
+                    }
                 }
                 cx.notify();
                 return;
@@ -1536,6 +1549,8 @@ pub(super) struct OnItsWay {
     before: HashSet<String>,
     /// The server took it: its own copy may be listed now.
     sent: bool,
+    /// Its draft was saved, and is listed in the conversation until it has gone.
+    drafted: bool,
 }
 
 /// What a message on its way is known by among a conversation's (`OnItsWay`): its
@@ -1697,18 +1712,20 @@ impl Nimbra {
             message,
             before,
             sent: false,
+            drafted: composer.draft_id.is_some() || composer.saving,
         });
         self.refill_on_its_way(&account, &thread, cx);
     }
 
-    /// Whether a reply is on its way to the conversation row `m` is of.
-    pub(super) fn has_on_its_way(&self, m: &Mail) -> bool {
+    /// How many drafts of the conversation row `m` is of are on their way, sent.
+    pub(super) fn drafts_on_their_way(&self, m: &Mail) -> usize {
         let account = self.account_of(m);
-        m.id.as_deref().is_some_and(|id| {
+        m.id.as_deref().map_or(0, |id| {
             let thread = mail::thread_of_row(id);
             self.on_its_way
                 .iter()
-                .any(|w| w.account == account && w.thread == thread)
+                .filter(|w| w.drafted && w.account == account && w.thread == thread)
+                .count()
         })
     }
 
@@ -1725,6 +1742,11 @@ impl Nimbra {
     /// wherever it is loaded: the list shown and those kept for a return.
     fn refill_on_its_way(&mut self, account: &str, thread: &str, cx: &mut Context<Self>) {
         let shown = self.account_id.clone();
+        // Open in the reader, its latest message stays open once the reply is under it.
+        let reading = self
+            .opened
+            .as_ref()
+            .is_some_and(|(id, of)| id == thread && of == account);
         let loaded: Vec<Vec<Earlier>> = self
             .mails
             .iter()
@@ -1734,7 +1756,15 @@ impl Nimbra {
                     && m.id.as_deref() == Some(thread)
                     && m.account.as_deref().unwrap_or(&shown) == account
             })
-            .map(|m| m.messages())
+            .map(|m| {
+                let mut messages = m.messages();
+                if reading {
+                    for e in &mut messages {
+                        e.expanded |= !e.header.key.is_empty() && e.header.key == m.header.key;
+                    }
+                }
+                messages
+            })
             .collect();
         if loaded.is_empty() {
             return;

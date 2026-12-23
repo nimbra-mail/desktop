@@ -11,7 +11,7 @@ use super::settings_keys::{
 use super::*;
 use crate::list_look::{Density, ListLook, Separation, ZeroLook};
 use crate::settings::{
-    BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
+    BadgeCount, CategoryStyle, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
 use crate::theme::Colors;
 use gpui::Role;
@@ -5994,12 +5994,13 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (mark, original, images, reader_images, space_next_unread) = (
+        let (mark, original, images, reader_images, space_next_unread, files_above) = (
             n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
             n.settings.reader_images,
             n.settings.space_next_unread,
+            n.settings.attachments_above,
         );
         let mark_label = setting!(
             Reading,
@@ -6029,6 +6030,33 @@ impl SettingsWindow {
                 },
                 cx,
                 |n, i| n.settings.mark_read = [MarkRead::Open, MarkRead::Delay, MarkRead::Never][i],
+            ),
+        );
+        // Where a message's attachments show: under its text, or between its sender and
+        // its text.
+        let files_label = setting!(
+            Reading,
+            "attachments",
+            "settings-attachments",
+            keywords = ["files", "top", "bottom", "position"]
+        );
+        let files_options = [
+            t!("settings-attachments-below"),
+            t!("settings-attachments-above"),
+        ];
+        let files_options: Vec<&str> = files_options.iter().map(|o| o.as_ref()).collect();
+        let files_row = row(
+            t,
+            &files_label.label(),
+            "",
+            self.choice(
+                t,
+                files_label.id,
+                &files_label.label(),
+                &files_options,
+                usize::from(files_above),
+                cx,
+                |n, i| n.settings.attachments_above = i == 1,
             ),
         );
         let rows = vec![
@@ -6090,6 +6118,7 @@ impl SettingsWindow {
                     n.reader_images_in = None;
                 },
             ),
+            files_row,
         ];
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
@@ -6642,6 +6671,30 @@ impl SettingsWindow {
         });
     }
 
+    /// An account's "Notify only for important mail" (`Settings::important_only`).
+    fn important_switch(
+        &self,
+        t: &Theme,
+        account: String,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let on = self
+            .owner
+            .read(cx)
+            .settings
+            .important_only
+            .contains(&account);
+        switch(t, "important-only", on)
+            .stop(self.stops.get("important-only", cx).round(10.5), t)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set(cx, |n| {
+                    if !n.settings.important_only.remove(&account) {
+                        n.settings.important_only.insert(account.clone());
+                    }
+                });
+            }))
+    }
+
     /// Both Settings pages edit the same account, even if the inbox on screen changes.
     fn mute_switch(
         &self,
@@ -6667,6 +6720,87 @@ impl SettingsWindow {
                         n.settings.muted_accounts.insert(account.clone());
                     }
                 });
+            }))
+    }
+
+    /// How the account's inbox is divided (`Settings::inbox_categories`): not, into People,
+    /// Notifications and Newsletters, or into Important and Other. Told to its connection,
+    /// which sorts it on this device when the server has no categories. With a mailbox open
+    /// that goes, its inbox opens.
+    fn categories_choice(
+        &self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let label = t!("settings-inbox-categories");
+        let options = [
+            t!("settings-inbox-categories-off"),
+            t!("settings-inbox-categories-categories"),
+            t!("settings-inbox-categories-important-other"),
+        ];
+        let options: Vec<&str> = options.iter().map(|o| o.as_ref()).collect();
+        const STYLES: [CategoryStyle; 3] = [
+            CategoryStyle::Off,
+            CategoryStyle::Categories,
+            CategoryStyle::ImportantOther,
+        ];
+        let now = self.owner.read(cx).settings.categories(account);
+        let id = account.id.clone();
+        self.choice_with(
+            t,
+            "inbox-categories",
+            &label,
+            &options,
+            STYLES.iter().position(|s| *s == now).unwrap_or(0),
+            cx,
+            move |this, i, cx| {
+                let style = STYLES[i];
+                let id = id.clone();
+                this.owner.update(cx, |n, cx| {
+                    n.settings.inbox_categories.insert(id.clone(), style);
+                    n.save_settings(cx);
+                    n.sorting_changed(&id);
+                    let open = n.mailbox;
+                    if super::mailbox::in_split(open.base())
+                        && open.base() != View::Inbox
+                        && !n.shown_split().contains(&open.base())
+                    {
+                        let inbox = if open.is_every() {
+                            View::ALL_INBOXES
+                        } else {
+                            View::Inbox
+                        };
+                        n.select_mailbox(inbox, cx);
+                    }
+                    if open.is_every() || id == n.account_id {
+                        n.reload(cx);
+                    }
+                    cx.notify();
+                });
+            },
+        )
+    }
+
+    /// A Gmail account's "Sort on Gmail too" (`gmail_sorting`).
+    fn gmail_sorting_switch(
+        &self,
+        t: &Theme,
+        account: String,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let on = crate::gmail_sorting::is_on(&account);
+        switch(t, "gmail-sorting", on)
+            .stop(self.stops.get("gmail-sorting", cx).round(10.5), t)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                crate::gmail_sorting::set(&account, !on);
+                this.owner.update(cx, |n, cx| {
+                    n.sorting_changed(&account);
+                    if n.mailbox.is_every() || account == n.account_id {
+                        n.reload(cx);
+                    }
+                });
+                cx.notify();
             }))
     }
 
@@ -6857,6 +6991,67 @@ impl SettingsWindow {
                     .spoken(t!("settings-mute-new-mail"), ""),
             ),
         ];
+        first.push(row(
+            t,
+            &setting!(
+                Accounts,
+                "inbox-categories",
+                "settings-inbox-categories",
+                "settings-inbox-categories-detail",
+                keywords = [
+                    "categories",
+                    "people",
+                    "notifications",
+                    "newsletters",
+                    "important"
+                ],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label(),
+            &t!("settings-inbox-categories-detail"),
+            self.categories_choice(t, &account, cx),
+        ));
+        let style = self.owner.read(cx).settings.categories(&account);
+        if style != CategoryStyle::Off && account.kind() == AccountKind::Gmail {
+            let detail = t!("settings-gmail-sorting-detail");
+            first.push(row(
+                t,
+                &setting!(
+                    Accounts,
+                    "gmail-sorting",
+                    "settings-gmail-sorting",
+                    "settings-gmail-sorting-detail",
+                    keywords = ["categories", "primary", "move"],
+                    target_id = edit_account_target,
+                    available = has_account
+                )
+                .label(),
+                &detail,
+                self.gmail_sorting_switch(t, account.id.clone(), cx),
+            ));
+        }
+        if style != CategoryStyle::Off {
+            let detail = if style == CategoryStyle::Categories {
+                t!("settings-important-only-categories")
+            } else {
+                t!("settings-important-only-important")
+            };
+            first.push(row(
+                t,
+                &setting!(
+                    Accounts,
+                    "important-only",
+                    "settings-important-only",
+                    keywords = ["notifications", "important"],
+                    target_id = edit_account_target,
+                    available = has_account
+                )
+                .label(),
+                &detail,
+                self.important_switch(t, account.id.clone(), cx),
+            ));
+        }
         // With Spaces, the one it is in.
         first.extend(self.account_space_row(t, &account.id, cx));
         let mut out = vec![
@@ -8897,15 +9092,28 @@ impl SettingsWindow {
         let sources = crate::signature::image_sources(&signature.html);
         if mode == SigMode::Preview {
             let this = cx.entity().downgrade();
-            crate::signature_images::ensure(sources.clone(), cx, move |cx| {
+            crate::signature_images::ensure(sources.clone(), cx, move |arrived, cx| {
                 this.update(cx, |this, cx| {
                     // Shown again, with the pictures that came.
-                    this.sig_loaded = None;
+                    if arrived {
+                        this.sig_loaded = None;
+                    }
                     cx.notify();
                 })
                 .ok();
             });
         }
+        // Why a picture is missing from the Preview, in place of the hint.
+        let failure = (mode == SigMode::Preview)
+            .then(|| crate::signature_images::failure(&sources))
+            .flatten();
+        let hint = match failure {
+            Some(crate::signature_images::Failure::Private) => {
+                t!("settings-signature-image-private")
+            }
+            Some(crate::signature_images::Failure::Other) => t!("settings-signature-image-failed"),
+            None => hint,
+        };
         // An icon, framed as Delete beside it is.
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
             let hover = t.hover;
@@ -9109,7 +9317,7 @@ impl SettingsWindow {
             .child(spoken_text(
                 "sig-hint",
                 hint.clone(),
-                meta(hint, t.text3).mt(dp(6.)),
+                meta(hint, if failure.is_some() { t.error } else { t.text3 }).mt(dp(6.)),
             ))
             .into_any_element()
     }

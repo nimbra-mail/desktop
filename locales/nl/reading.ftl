@@ -269,4 +269,10 @@ reading-source-saved = { $name } opgeslagen
 reading-message-a11y = Bericht van { $sender }, { $when }
 reading-message-draft-a11y = Concept van { $sender }, { $when }
 reading-attachments-a11y = Bijlagen
+reading-more-files = +{ $n } meer
+reading-more-files-a11y =
+    { $n ->
+        [one] Nog { $n } bijlage tonen
+       *[other] Nog { $n } bijlagen tonen
+    }
 reading-labels-a11y = Labels

@@ -260,4 +260,9 @@ reading-source-saved = { $name } 저장됨
 reading-message-a11y = { $sender }님의 메시지, { $when }
 reading-message-draft-a11y = { $sender }님의 임시 저장 메시지, { $when }
 reading-attachments-a11y = 첨부 파일
+reading-more-files = +{ $n }개 더
+reading-more-files-a11y =
+    { $n ->
+       *[other] 첨부파일 { $n }개 더 보기
+    }
 reading-labels-a11y = 라벨

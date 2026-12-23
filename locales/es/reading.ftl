@@ -269,4 +269,10 @@ reading-source-saved = Guardado: { $name }
 reading-message-a11y = Mensaje de { $sender }, { $when }
 reading-message-draft-a11y = Borrador de { $sender }, { $when }
 reading-attachments-a11y = Adjuntos
+reading-more-files = +{ $n } más
+reading-more-files-a11y =
+    { $n ->
+        [one] Mostrar { $n } adjunto más
+       *[other] Mostrar { $n } adjuntos más
+    }
 reading-labels-a11y = Etiquetas

@@ -269,4 +269,10 @@ reading-source-saved = Gemte { $name }
 reading-message-a11y = Besked fra { $sender }, { $when }
 reading-message-draft-a11y = Kladde fra { $sender }, { $when }
 reading-attachments-a11y = Bilag
+reading-more-files = +{ $n } mere
+reading-more-files-a11y =
+    { $n ->
+        [one] Vis { $n } vedhæftet fil mere
+       *[other] Vis { $n } vedhæftede filer mere
+    }
 reading-labels-a11y = Etiketter

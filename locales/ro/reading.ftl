@@ -278,4 +278,11 @@ reading-source-saved = Salvat: { $name }
 reading-message-a11y = Mesaj de la { $sender }, { $when }
 reading-message-draft-a11y = Ciornă de la { $sender }, { $when }
 reading-attachments-a11y = Atașamente
+reading-more-files = Încă { $n }
+reading-more-files-a11y =
+    { $n ->
+        [one] Arată încă { $n } atașament
+        [few] Arată încă { $n } atașamente
+       *[other] Arată încă { $n } de atașamente
+    }
 reading-labels-a11y = Etichete

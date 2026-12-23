@@ -272,4 +272,10 @@ reading-source-saved = U ruajt: { $name }
 reading-message-a11y = Mesazh nga { $sender }, { $when }
 reading-message-draft-a11y = Skicë nga { $sender }, { $when }
 reading-attachments-a11y = Bashkëngjitjet
+reading-more-files = +{ $n } të tjera
+reading-more-files-a11y =
+    { $n ->
+        [one] Shfaq edhe { $n } bashkëngjitje
+       *[other] Shfaq edhe { $n } bashkëngjitje
+    }
 reading-labels-a11y = Etiketat

@@ -269,4 +269,10 @@ reading-source-saved = Lagret { $name }
 reading-message-a11y = Melding fra { $sender }, { $when }
 reading-message-draft-a11y = Utkast fra { $sender }, { $when }
 reading-attachments-a11y = Vedlegg
+reading-more-files = +{ $n } til
+reading-more-files-a11y =
+    { $n ->
+        [one] Vis { $n } vedlegg til
+       *[other] Vis { $n } vedlegg til
+    }
 reading-labels-a11y = Etiketter

@@ -269,4 +269,10 @@ reading-source-saved = Enregistré : { $name }
 reading-message-a11y = Message de { $sender }, { $when }
 reading-message-draft-a11y = Brouillon de { $sender }, { $when }
 reading-attachments-a11y = Pièces jointes
+reading-more-files = +{ $n } autres
+reading-more-files-a11y =
+    { $n ->
+        [one] Afficher { $n } autre pièce jointe
+       *[other] Afficher { $n } autres pièces jointes
+    }
 reading-labels-a11y = Libellés

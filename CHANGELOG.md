@@ -2,9 +2,31 @@
 
 ## [Unreleased]
 
+### New
+
+- **The tray icon on Windows shows unread mail.** With Nimbra closed to the tray, its icon now has the same red badge and number as the taskbar button, and its tooltip has the exact count. It follows the Badge app icon setting. Thanks, [kua8](https://github.com/kua8), and [Fr0sk](https://github.com/Fr0sk) for the idea.
+- **Nimbra's widgets for the Mac's desktop.** On macOS 14 or later, right-click the desktop, choose Edit Widgets and look for Nimbra: Unread, Accounts and Inbox show your unread mail and newest conversations, and a click opens them. macOS keeps its own copy of what a widget shows, so with the Inbox widget, senders and subjects are kept outside Nimbra's encrypted store. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Inbox categories on every account.** Pick them for each account in Settings › Accounts: People, Notifications and Newsletters, or Important and Other, each with its unread count in the sidebar, and be notified only for important mail if you like. Always show in…, in a message's ⋯ menu, puts a sender's mail in the category you choose. Gmail's own categories now go by these names too, with Social under Notifications, and nothing moves in Gmail itself unless you turn on Sort on Gmail too. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Attachments above the message.** Settings › Reading › Show attachments can put an email's files between its sender and its text, so a long email no longer hides them at its end. More than two rows fold behind a button that shows the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Changed
+
+- **New mail arrives at once on your other accounts too.** Only the account you were looking at heard of new mail the moment it came; the others waited for their next check, up to 30 seconds with the default setting. Now up to five accounts, the one shown among them, hear at once where their server can say so (IMAP and JMAP), and so do their notifications. Gmail accounts, and any past the fifth, are checked as often as you set in Settings, as before. Thanks, [MDrueke](https://github.com/MDrueke).
+- **A row keeps saying Draft after an answer comes in.** The list said Draft only while the draft was the latest message, so one you had started was easy to forget once someone wrote back. It now says so until the draft is sent or deleted. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
 ### Fixed
 
+- **The messages you have open in a conversation stay open.** After you sent a reply, or when a new message came in, the ones you were reading folded away by themselves.
+- **Reading your last unread email keeps you in Unread.** Opening it switched the list back to All at once and lost your place. It now stays listed until you move on. Thanks, [jacobsilver2](https://github.com/jacobsilver2), for the report.
 - **The loading screen speaks your language.** While mail loads, its bars said All, Unread, Compose, Done, Snooze, Reply and Forward in English whatever your language; they now use the same words as the rest of Nimbra.
+- **The newest message in a very long Outlook conversation no longer shows as a blank space in the original view, or when printed.** Thanks, [chrisonline](https://github.com/chrisonline).
+- **On Windows, Nimbra opens on the monitor you left it on, not always on the main one.** Thanks, [kurrat](https://github.com/kurrat).
+- **Bookings and reports no longer show a sign-in code.** A hotel's or a rate's number in a reservation, or a message that only mentions Unicode, could show the card for a verification code. It now shows only for a code you sign in with. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A draft can't be sent twice by mistake.** A draft opened again from Drafts while its Undo still showed could be sent a second time, or open in two windows at once. Nimbra now brings its window forward, or says it is being sent. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **A reply kept as a draft shows on its row at once.** After you closed a reply and kept it, its row in the Inbox could take up to 30 seconds to say Draft, or to stop saying it once the draft was sent or discarded. It now changes right away. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **A signature's picture that can't be loaded says why.** Settings left the picture out of the Preview without a word. It now says when the address is on a private network, which Nimbra never contacts, or that it couldn't be loaded and what to try. Thanks, [kua8](https://github.com/kua8).
+- **Windows checks attachments you save.** A file saved from an email wasn't marked as coming from the internet, so Windows opened it as if it were made on your computer. It is now marked as a browser's downloads are: SmartScreen checks programs before they run, and Office opens documents in Protected View. Thanks, [kurrat](https://github.com/kurrat), for the report.
+- **Drafts no longer shows a number when it's empty.** Gmail can go on counting a draft that was sent or deleted, so a 1 stayed beside Drafts, and came back after you opened it. The number now matches what Drafts lists.
 
 ## [0.1.83] - 2026-12-23
 
