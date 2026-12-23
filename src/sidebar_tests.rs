@@ -78,6 +78,24 @@ fn painted(cx: &mut VisualTestContext, view: Bounds<Pixels>) -> Vec<String> {
         .collect()
 }
 
+/// Moves the start of every fold under way (sections' and labels') `by` ahead of now
+/// (`ahead`), so it is still folding, or back, so it is over: by the clock the test sets,
+/// not by how long the machine took to get here.
+fn fold_started(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, by: Duration, ahead: bool) {
+    nimbra.update(cx, |nimbra, cx| {
+        let now = std::time::Instant::now();
+        let at = if ahead { now + by } else { now - by };
+        for (start, _) in nimbra.folding.values_mut() {
+            *start = at;
+        }
+        for (start, _) in nimbra.label_folding.values_mut() {
+            *start = at;
+        }
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
 /// Makes every label's row whether it shows or not, as while a section folds, or no longer.
 fn make_every_row(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, every: bool) {
     nimbra.update(cx, |nimbra, cx| {
@@ -223,11 +241,11 @@ fn a_label_scrolled_to_folds_those_inside_it() {
         x += px(4.);
     };
     assert_eq!(folded.len(), 1);
-    // Every row is made while those under it fold, and no more once they have.
+    // Every row is made while those under it fold, and no more once they have. The fold's
+    // start is set here, so a slow machine can't let it end before the rows are counted.
+    fold_started(&nimbra, cx, Duration::from_secs(3600), true);
     assert_eq!(made(cx, 60).len(), 60);
-    std::thread::sleep(FOLD + Duration::from_millis(50));
-    nimbra.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
+    fold_started(&nimbra, cx, FOLD * 2, false);
     assert!(made(cx, 60).len() < 30);
 }
 
@@ -378,9 +396,7 @@ fn a_folded_section_keeps_only_the_open_label() {
         nimbra.mailbox = View::Label(20);
         nimbra.toggle_fold("labels", cx);
     });
-    std::thread::sleep(FOLD + Duration::from_millis(50));
-    nimbra.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
+    fold_started(&nimbra, cx, FOLD * 2, false);
     let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
     scroll_to(&nimbra, cx, scroll.max_offset().y);
     let rows: Vec<usize> = made(cx, N).into_iter().map(|(i, _)| i).collect();
