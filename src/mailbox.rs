@@ -1069,15 +1069,23 @@ impl Nimbra {
                 for ((id, account), result) in fetched {
                     match result {
                         Ok(Opened::Kept(kept)) => {
-                            this.take_kept(&account, *kept);
+                            let open = this
+                                .row_of(&id, &account)
+                                .map(|at| this.open_messages(at))
+                                .unwrap_or_default();
+                            if let Some(at) = this.take_kept(&account, *kept) {
+                                this.open_again(at, &open);
+                            }
                             filled += 1;
                         }
                         Ok(Opened::Fetched(messages)) => {
                             if let Some(row) = this.row_of(&id, &account)
                                 && !this.mails[row].loaded
                             {
+                                let open = this.open_messages(row);
                                 this.mails[row].fill(messages);
                                 this.keep_loaded(&account, &this.mails[row]);
+                                this.open_again(row, &open);
                                 filled += 1;
                             }
                         }
@@ -3887,7 +3895,12 @@ impl Nimbra {
                 }
                 let result = match result {
                     Ok(Opened::Kept(row)) => {
+                        let open = this
+                            .row_of(&id, &account)
+                            .map(|at| this.open_messages(at))
+                            .unwrap_or_default();
                         if let Some(at) = this.take_kept(&account, *row) {
+                            this.open_again(at, &open);
                             this.open_found(at);
                         }
                         this.answer_waiting(&key, cx);
@@ -3903,9 +3916,11 @@ impl Nimbra {
                         this.add_on_its_way(&account, &id, &mut messages);
                         // The inbox may have been reloaded meanwhile, so look the thread up again.
                         if let Some(row) = this.row_of(&id, &account) {
+                            let open = this.open_messages(row);
                             this.mails[row].fill(messages);
                             this.open_found(row);
                             this.keep_loaded(&account, &this.mails[row]);
+                            this.open_again(row, &open);
                             this.persist(cx);
                         } else if let Some(mail) = this.cache.values_mut().flatten().find(|m| {
                             m.id.as_deref() == Some(id.as_str())

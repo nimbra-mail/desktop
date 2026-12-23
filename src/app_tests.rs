@@ -3249,6 +3249,38 @@ fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
 }
 
 #[test]
+fn a_reply_folds_no_message_open_in_its_conversation_when_sent_or_listed() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m0", &["INBOX"], 500);
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    let open = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+            let earlier = n.mails[row].earlier.iter();
+            earlier
+                .map(|e| (e.header.key.clone(), e.expanded))
+                .collect::<Vec<_>>()
+        })
+    };
+    let said = |m0: bool, m1: bool| [("m1".to_string(), m1), ("m0".to_string(), m0)];
+    assert_eq!(open(cx), said(false, true), "the one answered stays open");
+    // The first one opened too, then the server's copy takes the reply's place.
+    nimbra.update(cx, |n, _| {
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        n.mails[row].earlier[1].expanded = true;
+    });
+    fake.add_message("t1", &draft, &["SENT"], 2_000);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(shown.contains(&draft) && !on_its_way(&shown), "{shown:?}");
+    assert_eq!(open(cx), said(true, true), "both still open");
+}
+
+#[test]
 fn a_reply_sent_gives_way_to_its_copy_from_the_address_it_went_from() {
     // Microsoft says nothing of the account's own copies: the one listed in the
     // conversation is known by its From.

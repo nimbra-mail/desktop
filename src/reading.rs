@@ -6572,6 +6572,42 @@ impl Nimbra {
         }
     }
 
+    /// The messages open in the conversation at `row`, by key, before it is read again: the
+    /// latest, always open, and the earlier ones opened. Only of the conversation open in the
+    /// reader, as it was listed or as the reader still shows it (`held`).
+    pub(super) fn open_messages(&self, row: usize) -> HashSet<String> {
+        let now = &self.mails[row];
+        let key = self.thread_key(now);
+        if self.opened.as_ref() != Some(&key) {
+            return HashSet::new();
+        }
+        let was = if now.loaded {
+            Some(now)
+        } else {
+            self.held.as_ref().filter(|m| self.thread_key(m) == key)
+        };
+        was.into_iter()
+            .flat_map(|m| {
+                let earlier = m.earlier.iter().filter(|e| e.expanded);
+                std::iter::once(&m.header).chain(earlier.map(|e| &e.header))
+            })
+            .map(|header| header.key.clone())
+            .filter(|key| !key.is_empty())
+            .collect()
+    }
+
+    /// Opens again the messages that were open (`open_messages`) in the conversation at
+    /// `row`, read again: a new message, or the server's copy of one just sent, folds none
+    /// being read.
+    pub(super) fn open_again(&mut self, row: usize, open: &HashSet<String>) {
+        if open.is_empty() {
+            return;
+        }
+        for e in self.mails[row].earlier.iter_mut() {
+            e.expanded |= open.contains(&e.header.key);
+        }
+    }
+
     /// Who the latest message is from, as its header says: the row names the recipient in
     /// Drafts and Sent. "Me" for one of the user's own addresses (an account's, or one of
     /// its aliases) sent without a name.

@@ -1742,6 +1742,11 @@ impl Nimbra {
     /// wherever it is loaded: the list shown and those kept for a return.
     fn refill_on_its_way(&mut self, account: &str, thread: &str, cx: &mut Context<Self>) {
         let shown = self.account_id.clone();
+        // Open in the reader, its latest message stays open once the reply is under it.
+        let reading = self
+            .opened
+            .as_ref()
+            .is_some_and(|(id, of)| id == thread && of == account);
         let loaded: Vec<Vec<Earlier>> = self
             .mails
             .iter()
@@ -1751,7 +1756,15 @@ impl Nimbra {
                     && m.id.as_deref() == Some(thread)
                     && m.account.as_deref().unwrap_or(&shown) == account
             })
-            .map(|m| m.messages())
+            .map(|m| {
+                let mut messages = m.messages();
+                if reading {
+                    for e in &mut messages {
+                        e.expanded |= !e.header.key.is_empty() && e.header.key == m.header.key;
+                    }
+                }
+                messages
+            })
             .collect();
         if loaded.is_empty() {
             return;
