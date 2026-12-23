@@ -48,6 +48,7 @@
 - **The sheet that sends for an assistant shows all it sends.** It left out everything after a line that looked like a quote and cut long text at 1,200 characters, yet all of it went out. It now shows the whole text, quote included. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A message you schedule goes out as you left it.** An assistant could still change a draft it wrote after you chose Send later, and its new text and recipients went out at the time you set. Assistants can no longer change, delete or send it until you cancel the schedule. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A conversation stays in its own account's Inbox after you switch.** A conversation marked done in All inboxes, then sent back to the inbox after switching accounts, showed up in the other account's Inbox until the next check. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Done and Undo on a large selection no longer freeze the window.** Marking thousands of picked conversations done, starred or read, or undoing it, looked through every list kept in memory once per conversation and could stop the window for seconds. It now takes one pass over each list. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.82] - 2026-12-22
 
