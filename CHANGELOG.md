@@ -34,6 +34,7 @@
 - **Done stays done on JMAP servers that keep each email in one place.** On a server such as Aster Bridge, a conversation you had only received left the list but came back when you opened Nimbra again. It now goes to Archive. Thanks, [mhmdxsadk](https://github.com/mhmdxsadk), for the report.
 - **An old conversation with a draft in it is listed in the Inbox again.** One older than the mail Nimbra keeps on your computer could be missing as you scrolled down to it. Thanks, [corentinclichy](https://github.com/corentinclichy), for the report.
 - **Checking for mail no longer fails on some IMAP servers.** Coremail and similar servers answered "Bad Response" each time a folder was opened or checked. Thanks, [xfblue](https://github.com/xfblue), for the report.
+- **Send later sends from every account.** A message scheduled while one account was shown went out only while that account was on screen, so it could be late after you switched, or after Nimbra opened on another account. It now goes out on time whichever account you're looking at, and one that came due while Nimbra was closed goes out as soon as you open it.
 - **The Snooze and Send later menus line up.** The suggestion under the field, and the times below it, are now as wide as the field.
 
 ## [0.1.83] - 2026-12-23

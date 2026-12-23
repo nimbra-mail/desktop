@@ -2668,6 +2668,50 @@ fn another_accounts_send_later_list_is_read_as_its_store_opens() {
 }
 
 #[test]
+fn another_accounts_due_message_is_sent_without_switching_to_it() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let outgoing = mail::Outgoing {
+        to: "mira@example.com".into(),
+        subject: "Lunch".into(),
+        body: "See you at noon".into(),
+        ..Default::default()
+    };
+    let draft = mail::Provider::save_draft(&*servers[1], None, &outgoing).expect("saved");
+    let mut app = gpui::TestAppContext::single();
+    // Scheduled with the other account shown, and due while Nimbra was closed.
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &servers, |ids| {
+        let store = crate::store::Store::open(&ids[1]).expect("its store");
+        let item = Scheduled {
+            draft_id: draft.id.clone(),
+            at_ms: chrono::Utc::now().timestamp_millis() - 60_000,
+            subject: "Lunch".into(),
+            account: None,
+        };
+        scheduled::add(&store, item).expect("scheduled");
+    });
+    cx.run_until_parked();
+    wait(cx, Duration::from_secs(25));
+    let shown = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    assert_ne!(shown, ids[1], "the other account stays where it is");
+    assert_eq!(
+        sent(&servers[1]),
+        vec![(
+            "mira@example.com".to_string(),
+            "Lunch".to_string(),
+            "See you at noon".to_string()
+        )]
+    );
+    assert!(sent(&servers[0]).is_empty(), "from its own account");
+    let left = nimbra.read_with(cx, |n, _| {
+        scheduled::list(n.other_stores.get(&ids[1]).expect("its store")).len()
+    });
+    assert_eq!(left, 0, "off the schedule");
+}
+
+#[test]
 fn another_accounts_offline_changes_show_in_actions_and_cancel_there() {
     let (work, home) = (
         server_with("me@work.example", "w1"),

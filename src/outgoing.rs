@@ -1381,21 +1381,38 @@ impl Nimbra {
             .any(|c| c.draft_id.as_deref() == Some(draft_id))
     }
 
+    /// Sends the scheduled messages that are due: the account shown's and every other
+    /// account's, each from its own store, whichever account is on screen.
     fn send_due(&mut self, cx: &mut Context<Self>) {
-        let (Some(store), Some(_)) = (self.store.clone(), &self.connection) else {
-            return;
-        };
         let now = chrono::Utc::now().timestamp_millis();
-        let due = due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
-            self.editing_draft(id)
-        });
-        for item in due {
-            // Sent from the draft's own account.
-            let Some(client) = self.client_for(item.account.as_deref()) else {
+        let mut due = Vec::new();
+        if let (Some(store), Some(_)) = (&self.store, &self.connection) {
+            for item in due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
+                self.editing_draft(id)
+            }) {
+                due.push((self.account_id.clone(), store.clone(), item));
+            }
+        }
+        for (account, list) in &self.scheduled_away {
+            let Some(store) = self.other_stores.get(account) else {
                 continue;
             };
-            self.sending_scheduled.insert(item.draft_id.clone());
-            let (owner, store) = (self.account_id.clone(), store.clone());
+            for item in due_now(list, now, &self.sending_scheduled, |id| {
+                self.editing_draft(id)
+            }) {
+                due.push((account.clone(), store.clone(), item));
+            }
+        }
+        for (owner, store, item) in due {
+            // Sent from the draft's own account, or else from the account it is kept in.
+            let from = item.account.as_deref().unwrap_or(&owner);
+            let Some(client) = self.client_for(Some(from)) else {
+                continue;
+            };
+            // Once, even if a switch of account lists it in both places for a moment.
+            if !self.sending_scheduled.insert(item.draft_id.clone()) {
+                continue;
+            }
             let working = self.writes.begin();
             cx.spawn(async move |this, cx| {
                 let id = item.draft_id.clone();
@@ -1411,6 +1428,8 @@ impl Nimbra {
                     // Whose list it was may no longer be the one shown.
                     if this.account_id == owner {
                         this.read_scheduled(false, cx);
+                    } else {
+                        this.read_scheduled_away(cx);
                     }
                     let subject = short(&item.subject, 40);
                     let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
