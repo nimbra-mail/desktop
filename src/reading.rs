@@ -2545,10 +2545,11 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(8.))
                         .child(
+                            // Never narrower than the sparkle and the title: below that the
+                            // keys go under it rather than over it.
                             div()
                                 .flex()
                                 .flex_1()
-                                .min_w_0()
                                 .items_center()
                                 .gap(dp(8.))
                                 .child(div().flex_none().child(icon("sparkles", 16., t.mint)))
