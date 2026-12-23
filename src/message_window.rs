@@ -28,6 +28,8 @@ pub(super) struct MessageWindow {
     focused_once: bool,
     /// A reply was open here at the last draw.
     had_reply: bool,
+    /// The message source sheet was open here at the last frame (`hosted_raw_source`).
+    had_source: bool,
     /// A reply was docked under the conversation at the last draw.
     had_dock: bool,
     /// The text blocks as last drawn here, for selecting (`selection.rs`).
@@ -122,6 +124,7 @@ impl MessageWindow {
             focus: cx.focus_handle(),
             focused_once: false,
             had_reply: false,
+            had_source: false,
             had_dock: false,
             layouts: Default::default(),
             fold_lead: Default::default(),
@@ -1043,7 +1046,15 @@ impl Render for MessageWindow {
                 }
             }));
         }
-        if !self.focused_once || reply_gone {
+        // The source sheet opening here takes the keyboard to the window's own view, as one
+        // over the main window does (`Nimbra::follow_modal`), so Esc closes it. And the
+        // keyboard never stays with nothing, as in the main window: on Linux an email drawn
+        // in the app lets go of it when the sheet hides it, and so does a menu drawn in the
+        // window when it goes; the window would then take no key until clicked again.
+        let source_opened =
+            !std::mem::replace(&mut self.had_source, raw_source.is_some()) && raw_source.is_some();
+        let keyboard_lost = compose.is_none() && window.focused(cx).is_none();
+        if !self.focused_once || reply_gone || source_opened || keyboard_lost {
             self.focused_once = true;
             window.focus(&self.focus, cx);
             self.mail_views.release_keyboard();
