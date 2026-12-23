@@ -2352,18 +2352,22 @@ impl Nimbra {
         else {
             return;
         };
-        let from = from.unwrap_or_else(|| mail.header.from.clone());
+        let whole = from.is_none();
+        let from = from
+            .or_else(|| crate::data::latest_writer(mail).cloned())
+            .unwrap_or_default();
         let address = from.address.trim().to_lowercase();
         if !mail::is_address(&address) {
             return refuse(self, &t!("labels-block-open-first"), cx);
         }
-        let latest = self
-            .message_header_at(0)
-            .unwrap_or_default()
-            .from
-            .address
-            .trim()
-            .eq_ignore_ascii_case(&address);
+        let latest = whole
+            || self
+                .message_header_at(0)
+                .unwrap_or_default()
+                .from
+                .address
+                .trim()
+                .eq_ignore_ascii_case(&address);
         let name = short(from.label(), 40);
         // Each account keeps its own blocked senders and Blocked label: the thread's.
         let account = self.account_of(mail).to_string();
@@ -2577,7 +2581,8 @@ impl Nimbra {
         let Some(store) = self.store_of(account).filter(|_| blocked) else {
             return;
         };
-        let address = mail.header.from.address.clone();
+        let address =
+            crate::data::latest_writer(mail).map_or_else(String::new, |from| from.address.clone());
         let working = self.writes.begin();
         cx.background_executor()
             .spawn(async move {

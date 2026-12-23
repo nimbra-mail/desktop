@@ -1561,11 +1561,14 @@ impl Nimbra {
             .iter()
             .chain(self.cache.values().flatten())
             .flat_map(|mail| {
-                std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header))
+                let row = (mail.authenticity, mail.sender_address.as_str());
+                std::iter::once(&mail.header)
+                    .chain(mail.earlier.iter().map(|e| &e.header))
+                    .map(|header| (header.authenticity, header.from.address.as_str()))
+                    .chain([row])
             })
-            .any(|header| {
-                header.authenticity == mail::Authenticity::Pass
-                    && header.from.address.eq_ignore_ascii_case(address)
+            .any(|(authenticity, from)| {
+                authenticity == mail::Authenticity::Pass && from.eq_ignore_ascii_case(address)
             });
         if passed {
             mail::Authenticity::Pass
@@ -2991,6 +2994,7 @@ pub(super) fn related_person<'a>(row: &'a listing::Row, own: &[String]) -> Optio
         .to
         .iter()
         .chain(&row.header.cc)
+        .chain(&row.cast.recipients)
         .map(|person| person.address.trim())
         .find(|address| !address.is_empty() && !mine(address))
 }

@@ -478,6 +478,9 @@ impl Nimbra {
         here: gpui::AnyWindowHandle,
         cx: &mut Context<Self>,
     ) {
+        if self.awaits_text(kind, source.as_ref(), Some(here), cx) {
+            return;
+        }
         // An email from a file is in no account: the answer goes from the one a new message
         // is from, threaded by its headers alone, and a forward takes its files along from
         // the file's own bytes.

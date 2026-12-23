@@ -3974,7 +3974,7 @@ impl Nimbra {
     /// what a reminder waits for.
     pub(super) fn sent_last(&self, row: usize) -> bool {
         self.mails.get(row).is_some_and(|mail| {
-            let from = mail.header.from.address.trim();
+            let from = crate::data::latest_writer(mail).map_or("", |from| from.address.trim());
             let account = self.account_of(mail);
             !from.is_empty()
                 && (from.eq_ignore_ascii_case(account)

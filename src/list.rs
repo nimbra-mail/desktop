@@ -238,10 +238,7 @@ impl Nimbra {
                     .press(t)
                     .role(gpui::Role::Button)
                     .labelled_tip(t.dark, t!("list-clear-selection"), "esc")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.picked.clear();
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(|this, _, _, cx| this.clear_picked(cx))),
             )
             .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
             .map(|d| self.first_actions(d, t, narrow, cx))
@@ -563,10 +560,7 @@ impl Nimbra {
                 .id("bulk-clear")
                 .a11y_button(t!("list-clear-selection"))
                 .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.picked.clear();
-                    cx.notify();
-                })),
+                .on_click(cx.listener(|this, _, _, cx| this.clear_picked(cx))),
             )
     }
 

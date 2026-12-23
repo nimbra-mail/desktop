@@ -194,6 +194,9 @@ mod certificates_tests;
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
 #[cfg(test)]
+#[path = "kept_rows_tests.rs"]
+mod kept_rows_tests;
+#[cfg(test)]
 #[path = "openpgp_keys_tests.rs"]
 mod openpgp_keys_tests;
 #[cfg(test)]
@@ -709,6 +712,8 @@ struct Source {
     /// Its place in the conversation, counted from the oldest: a reply docked there is
     /// written under it (`Nimbra::reply_place`).
     nth: usize,
+    /// Its message is here to quote (`Row::loaded`).
+    loaded: bool,
 }
 
 /// Which message a `Source` is, whatever mail it is (sample mail has no Message-ID): its
@@ -740,6 +745,7 @@ impl Source {
             account: mail.account.clone(),
             thread: mail.id.clone(),
             nth: mail.earlier.len(),
+            loaded: mail.loaded,
         }
     }
 
@@ -767,6 +773,7 @@ impl Source {
             account: mail.account.clone(),
             thread: mail.id.clone(),
             nth: mail.earlier.len() - 1 - k,
+            loaded: mail.loaded,
         })
     }
 }
@@ -1326,6 +1333,8 @@ pub struct Nimbra {
     /// The thread opened before its content was here: marked read once it is
     /// (`load_body`), so the server still says which of its messages are unread.
     read_on_load: Option<ThreadKey>,
+    /// A reply or forward asked for before its message was here (`awaits_text`).
+    answer_on_load: Option<composer::AnswerOnLoad>,
     /// Attachments being downloaded (by message and attachment id, `reading::attachment_key`:
     /// another message has attachments of the same ids), with what for, and the ones just
     /// saved. Shown on the attachment itself, not as a message at the bottom (which would
@@ -2366,6 +2375,7 @@ impl Nimbra {
             changing: Underway::default(),
             kept_unread: None,
             read_on_load: None,
+            answer_on_load: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
             attachment_files: HashMap::new(),
@@ -6182,8 +6192,7 @@ impl Nimbra {
                 } else if this.pane == Pane::Sidebar && !this.palette {
                     this.leave_sidebar(cx);
                 } else if !this.picked.is_empty() && !this.palette {
-                    this.picked.clear();
-                    cx.notify();
+                    this.clear_picked(cx);
                 } else if this.list_fills() && this.list_cursor && !this.palette {
                     // No split: the keyboard's lit row goes dark, as when the list first shows.
                     this.list_cursor = false;

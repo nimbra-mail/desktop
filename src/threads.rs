@@ -334,6 +334,14 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// None picked any more: the reader shows the last one picked, which may not have been
+    /// read yet.
+    pub(super) fn clear_picked(&mut self, cx: &mut Context<Self>) {
+        self.picked.clear();
+        self.load_selected(cx);
+        cx.notify();
+    }
+
     /// No thread is aimed at, and none is picked: with no split, no row is lit; beside the
     /// reader, none has been opened since the mailbox showed (`reader_idle`).
     pub(super) fn aimless(&self) -> bool {

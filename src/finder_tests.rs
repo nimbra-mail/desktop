@@ -41,6 +41,34 @@ fn open_thread(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Option<St
 }
 
 #[test]
+fn a_sender_listed_as_genuine_is_vouched_for_before_their_mail_is_read() {
+    let fake = Fake::new("me@work.example");
+    for (id, authenticity, at) in [
+        ("w1", mail::Authenticity::Pass, 2_000),
+        ("w2", mail::Authenticity::Unknown, 1_000),
+    ] {
+        let mut thread = Fake::thread(id, &["INBOX"], at);
+        thread.authenticity = authenticity;
+        fake.add(thread);
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[fake]);
+    nimbra.update(cx, |nimbra, _| {
+        for mail in &mut nimbra.mails {
+            mail.loaded = false;
+            mail.header = Default::default();
+        }
+        nimbra.cache.clear();
+        for (address, authenticity) in [
+            ("W1@example.com", mail::Authenticity::Pass),
+            ("w2@example.com", mail::Authenticity::Unknown),
+        ] {
+            assert_eq!(nimbra.vouched(address), authenticity, "{address}");
+        }
+    });
+}
+
+#[test]
 fn the_panel_offers_mail_found_on_the_server_and_return_lists_all_of_it() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);

@@ -224,6 +224,16 @@ pub(super) struct Composer {
     pub(super) _subscriptions: Vec<gpui::Subscription>,
 }
 
+/// An answer asked for before its message was here (`Nimbra::awaits_text`).
+pub(super) struct AnswerOnLoad {
+    thread: ThreadKey,
+    /// Which message it answers: the latest one, when none was read yet.
+    message: Option<MessageKey>,
+    kind: ComposeKind,
+    /// The message window it is asked for in; none in the main window.
+    pub(super) here: Option<gpui::AnyWindowHandle>,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum ComposeKind {
     New,
@@ -235,6 +245,13 @@ pub(super) enum ComposeKind {
 }
 
 impl ComposeKind {
+    fn forwards(self) -> bool {
+        matches!(
+            self,
+            ComposeKind::Forward | ComposeKind::ForwardAsAttachment
+        )
+    }
+
     /// What an answer of this kind is to the engine (a new message is none: `Reply`).
     pub(super) fn answer(self) -> nimbra_core::composing::Answer {
         use nimbra_core::composing::Answer;
@@ -1152,6 +1169,84 @@ impl Nimbra {
         self.open_compose_from(kind, source, cx);
     }
 
+    /// Whether an answer is to wait for its message (`load_body`), which it quotes and is
+    /// addressed from: a conversation opened a moment ago may still be on its way. It opens
+    /// once the message is here (`answer_waiting`), in the window `here` or the main one.
+    /// When it cannot come (offline), a reply goes without it; a forward never does.
+    pub(super) fn awaits_text(
+        &mut self,
+        kind: ComposeKind,
+        source: Option<&Source>,
+        here: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.answer_on_load = None;
+        let answers = kind != ComposeKind::New;
+        let Some(source) = source.filter(|source| answers && !source.loaded) else {
+            return false;
+        };
+        let Some(id) = source.thread.clone().filter(|id| !made_up(id)) else {
+            return false;
+        };
+        let account = source
+            .account
+            .clone()
+            .unwrap_or_else(|| self.account_id.clone());
+        let thread = (id.clone(), account.clone());
+        if !kind.forwards() && self.body_failed.contains(&thread) {
+            return false;
+        }
+        let known = !source.header.key.is_empty() || !source.header.message_id.is_empty();
+        self.answer_on_load = Some(AnswerOnLoad {
+            thread,
+            message: known.then(|| source.key()),
+            kind,
+            here,
+        });
+        self.load_body(id, account, cx);
+        true
+    }
+
+    /// Opens the answer that waited for `thread`'s message (`awaits_text`), now that it came,
+    /// or could not. Not when another conversation is open since.
+    pub(super) fn answer_waiting(&mut self, thread: &ThreadKey, cx: &mut Context<Self>) {
+        let Some(answer) = self.answer_on_load.take_if(|a| a.thread == *thread) else {
+            return;
+        };
+        let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        if answer.here.is_none() && open.as_ref() != Some(thread) {
+            return;
+        }
+        let Some(mail) = self.row_or_cached(&thread.0, &thread.1) else {
+            return;
+        };
+        let failed = self.body_failed.contains(thread);
+        if !mail.loaded && !failed {
+            self.answer_on_load = Some(answer);
+            return;
+        }
+        if !mail.loaded && answer.kind.forwards() {
+            return;
+        }
+        let source = std::iter::once(Source::latest(mail))
+            .chain((0..mail.earlier.len()).filter_map(|k| Source::earlier(mail, k)))
+            .find(|source| {
+                answer
+                    .message
+                    .as_ref()
+                    .is_none_or(|key| *key == source.key())
+            });
+        let Some(source) = source else {
+            return;
+        };
+        match answer.here {
+            Some(here) => self.reply_in_window(answer.kind, Some(source), here, cx),
+            None => self.on_desk(None, cx, |this, cx| {
+                this.open_compose_from(answer.kind, Some(source), cx)
+            }),
+        }
+    }
+
     /// Opens the composer to reply to, reply to all on, or forward one message. A message
     /// already being written in this window is put away first, as Close does, with Undo to
     /// bring it back (`replace_compose`).
@@ -1165,6 +1260,9 @@ impl Nimbra {
         // Not under a sheet or dialog (⌘N, the Dock): it would open beneath it. Nor while
         // "Save this draft?" waits for an answer.
         if self.palette || self.modal_open() || self.compose_ask {
+            return;
+        }
+        if self.awaits_text(kind, source.as_ref(), None, cx) {
             return;
         }
         // A composer's own window holds its message alone: a new one is written in the main
@@ -4506,14 +4604,7 @@ impl Nimbra {
             .mails
             .iter()
             .chain(self.cache.values().flatten())
-            .flat_map(|mail| {
-                std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header))
-            })
-            .flat_map(|header| {
-                std::iter::once(&header.from)
-                    .chain(&header.to)
-                    .chain(&header.cc)
-            });
+            .flat_map(|mail| mail.cast.senders.iter().chain(&mail.cast.recipients));
         // Apple Contacts, while it is on: they count for more and give the name shown.
         let saved = crate::system_contacts::matches(token, crate::contacts::SHOWN * 4);
         crate::contacts::rank_with(token, &from, saved, books, seen, &mine, present)

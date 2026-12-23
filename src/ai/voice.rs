@@ -112,7 +112,10 @@ impl Source {
         let mut rows = db
             .page(View::Sent, None, None, SENT_ROWS)
             .map(|page| page.rows)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|row| db.thread_listed(row).ok().flatten())
+            .collect::<Vec<_>>();
         // Sent is only listed once it was opened; its mail is kept before that.
         if rows.len() < FEWEST {
             for address in self.own.iter().take(MOST_PEOPLE) {
