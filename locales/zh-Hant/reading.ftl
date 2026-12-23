@@ -260,4 +260,9 @@ reading-source-saved = 已儲存 { $name }
 reading-message-a11y = 來自 { $sender } 的郵件，{ $when }
 reading-message-draft-a11y = { $sender } 的草稿，{ $when }
 reading-attachments-a11y = 附件
+reading-more-files = 另外 { $n } 個
+reading-more-files-a11y =
+    { $n ->
+       *[other] 顯示另外 { $n } 個附件
+    }
 reading-labels-a11y = 標籤

@@ -145,7 +145,9 @@ fn named_level(tool: &str) -> Option<Level> {
     Some(match tool {
         "list_accounts" | "list_mailboxes" | "list_threads" | "search_threads" | "read_thread"
         | "read_link" | "get_open" | "list_attachments" | "get_attachment" => Level::Read,
-        "change_threads" | "change_messages" | "label_threads" => Level::Triage,
+        "change_threads" | "change_messages" | "label_threads" | "set_sender_category" => {
+            Level::Triage
+        }
         "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
         "send_draft" => Level::Send,
         _ => return None,
@@ -240,8 +242,10 @@ pub struct MailboxOut {
     pub id: String,
     pub name: String,
     /// "tag" for a tag kept as an IMAP keyword: any number on a message, and putting one on
-    /// never moves it. "folder" for the rest (the standard mailboxes, folders, and labels
-    /// the server keeps as mailboxes, as Gmail's).
+    /// never moves it. "category" for one of the inbox categories (the inbox's mail sorted
+    /// into People, Notifications and Newsletters, or Important and Other). "folder" for
+    /// the rest (the standard mailboxes, folders, and labels the server keeps as mailboxes,
+    /// as Gmail's).
     pub kind: String,
 }
 
@@ -254,8 +258,10 @@ fn kind_of(label: &mail::Label) -> &'static str {
 pub struct ListIn {
     /// The account's email address.
     pub account: String,
-    /// inbox (the default), starred, sent, drafts, all, spam, trash, or a label or folder id
-    /// from list_mailboxes.
+    /// inbox (the default), starred, sent, drafts, all, spam, trash, an inbox category
+    /// (people, notifications, newsletters, important or other, as list_mailboxes names
+    /// them), or a
+    /// label or folder id from list_mailboxes.
     #[serde(default)]
     pub mailbox: Option<String>,
     /// How many threads, 1 to 50 (default 20).
@@ -312,6 +318,10 @@ pub struct ThreadSummary {
     /// Whether a message carries a calendar invitation (`get_attachment` reads it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub has_invite: Option<bool>,
+    /// The inbox category of a thread in the inbox: people, notifications or newsletters
+    /// (Gmail's, or as Nimbra sorts the account's inbox).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     /// A link to the thread's latest email (nimbra://message/…): it opens the email in
     /// Nimbra when clicked, on any device, and read_link reads it. Give it to the user to
     /// point at this email.
@@ -479,6 +489,10 @@ fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
         starred: s.starred,
         has_attachments: s.has_attachments,
         has_invite: s.has_invite,
+        category: CATEGORIES[..3]
+            .iter()
+            .find(|(_, view, _)| view.holds(&s.labels, None) == Some(true))
+            .map(|(id, _, _)| *id),
         link: s
             .message_ids
             .last()
@@ -500,9 +514,23 @@ fn limit(asked: Option<i32>) -> usize {
     asked.unwrap_or(20).clamp(1, MOST_THREADS as i32) as usize
 }
 
+/// The inbox categories by the name list_threads takes, and their names: the three of the
+/// Categories style, then Important and Other.
+const CATEGORIES: [(&str, View, &str); 5] = [
+    ("people", View::Primary, "People"),
+    ("notifications", View::Updates, "Notifications"),
+    ("newsletters", View::Promotions, "Newsletters"),
+    ("important", View::Priority, "Important"),
+    ("other", View::Other, "Other"),
+];
+
 /// A mailbox by the name list_threads takes, with its label id for `threads_page`.
 fn view_of(mailbox: &str, labels: &[mail::Label]) -> Result<(View, Option<String>), String> {
-    let view = match mailbox.trim().to_ascii_lowercase().as_str() {
+    let name = mailbox.trim().to_ascii_lowercase();
+    if let Some((_, view, _)) = CATEGORIES.iter().find(|(id, _, _)| *id == name) {
+        return Ok((*view, None));
+    }
+    let view = match name.as_str() {
         "" | "inbox" => View::Inbox,
         "starred" => View::Starred,
         "sent" => View::Sent,
@@ -519,6 +547,21 @@ fn view_of(mailbox: &str, labels: &[mail::Label]) -> Result<(View, Option<String
         }
     };
     Ok((view, None))
+}
+
+/// The account's inbox categories (`list_mailboxes`), in its style: none when it has none.
+fn split_out(linked: &super::Linked) -> Vec<MailboxOut> {
+    nimbra_core::listing::split_mailboxes(linked.settings.categories(&linked.account))
+        .into_iter()
+        .filter_map(|view| {
+            let (id, _, name) = CATEGORIES.iter().find(|(_, v, _)| *v == view)?;
+            Some(MailboxOut {
+                id: (*id).into(),
+                name: (*name).into(),
+                kind: "category".into(),
+            })
+        })
+        .collect()
 }
 
 const STANDARD: [(&str, &str); 7] = [
@@ -562,7 +605,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "An account's mailboxes: the standard ones and its own labels, folders or tags, with the ids list_threads takes and each one's kind (folder or tag).",
+        description = "An account's mailboxes: the standard ones, its inbox categories when it has them, and its own labels, folders or tags, with the ids list_threads takes and each one's kind (folder, category or tag).",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_mailboxes(
@@ -582,6 +625,7 @@ impl Tools {
                     kind: "folder".into(),
                 })
                 .collect();
+            mailboxes.extend(split_out(&linked));
             mailboxes.extend(labels.into_iter().map(|l| MailboxOut {
                 kind: kind_of(&l).into(),
                 id: l.id,
@@ -611,10 +655,13 @@ impl Tools {
             let client = linked.client.clone();
             let count = limit(input.limit);
             let cursor = input.cursor.clone();
+            let split = split_out(&linked);
             let (threads, next) = blocking(move || {
                 let labels = if STANDARD
                     .iter()
-                    .any(|(id, _)| mailbox.eq_ignore_ascii_case(id))
+                    .map(|(id, _)| *id)
+                    .chain(CATEGORIES.iter().map(|(id, _, _)| *id))
+                    .any(|id| mailbox.eq_ignore_ascii_case(id))
                     || mailbox.is_empty()
                 {
                     Vec::new()
@@ -622,6 +669,15 @@ impl Tools {
                     client.labels()?
                 };
                 let (view, label_id) = view_of(&mailbox, &labels).map_err(anyhow::Error::msg)?;
+                // A category only where list_mailboxes names it.
+                if label_id.is_none()
+                    && CATEGORIES.iter().any(|(_, v, _)| *v == view)
+                    && !split
+                        .iter()
+                        .any(|m| m.id.eq_ignore_ascii_case(mailbox.trim()))
+                {
+                    anyhow::bail!("no mailbox {mailbox} (list_mailboxes names them)");
+                }
                 client.threads_page(view, label_id.as_deref(), count, cursor.as_deref())
             })
             .await?;
@@ -1024,6 +1080,9 @@ mod tests {
         assert_eq!(view, View::Label(0));
         assert_eq!(id.as_deref(), Some("Label_7"));
         assert!(view_of("Label_8", &labels).is_err());
+        assert_eq!(view_of("Newsletters", &labels).unwrap().0, View::Promotions);
+        assert_eq!(view_of("important", &labels).unwrap().0, View::Priority);
+        assert_eq!(view_of("other", &labels).unwrap(), (View::Other, None));
     }
 
     #[test]

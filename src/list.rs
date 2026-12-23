@@ -957,7 +957,12 @@ impl Nimbra {
         {
             return None;
         }
-        let id = self.account_of(mail);
+        crate::theme::hex_color(self.account_color(self.account_of(mail))?)
+    }
+
+    /// The colour an account is told apart by (`#rrggbb`): the one chosen for it, or else one
+    /// of the palette's that no account chose (`stripe_hex`).
+    pub(super) fn account_color(&self, id: &str) -> Option<&str> {
         let chosen: Vec<Option<&str>> = self
             .settings
             .accounts
@@ -969,8 +974,7 @@ impl Nimbra {
             .accounts
             .iter()
             .position(|account| account.id == id)?;
-        let hex = stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)?;
-        crate::theme::hex_color(hex)
+        stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)
     }
 
     /// Row `i`, `striped` when it is every other one of a striped list; `spoken`, its place
@@ -1049,9 +1053,9 @@ impl Nimbra {
             Some(_) if width - 120. < 60. * 7.4 => (None, past + 1),
             second => (second, past),
         };
-        // The latest message, whose date and start it shows, was never sent. Drafts among a
-        // search's mailboxes says it already.
-        let draft = (self.latest_is_draft(m)
+        // One of its messages was never sent. Drafts among a search's mailboxes says it
+        // already.
+        let draft = (self.holds_draft(m)
             && place.as_ref().is_none_or(|(icon, _)| *icon != "draft"))
         .then(|| t!("list-row-draft"));
         let second = second.map(|(index, label)| {
@@ -1610,6 +1614,9 @@ impl Nimbra {
 
     /// Unread picked with nothing unread left (read here, elsewhere, or none in the
     /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
+    /// Not while the open thread, just read, is still listed (`shows`): the last unread one
+    /// opened stays where it is until it is left. In a mailbox just shown none is open
+    /// (`aimless`).
     /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
     /// to leave by, so it goes whatever the count says. Drawing can't switch it, so it is
     /// switched right after.
@@ -1621,7 +1628,10 @@ impl Nimbra {
         let this = cx.entity().downgrade();
         cx.defer(move |cx| {
             this.update(cx, |this, cx| {
-                let none = listed_empty || (this.unread_shown() == 0 && !this.fetching());
+                let none = listed_empty
+                    || (this.unread_shown() == 0
+                        && !this.fetching()
+                        && (this.aimless() || this.visible().is_empty()));
                 if this.unread_only && none {
                     this.set_unread_only(false, cx);
                 }
@@ -3976,7 +3986,7 @@ struct RowState {
     scheduled_at: Option<i64>,
     /// Its draft being saved.
     saving: bool,
-    /// Its latest message was never sent (`latest_is_draft`).
+    /// One of its messages was never sent (`holds_draft`).
     draft: bool,
     attached: Attached,
 }
@@ -4008,13 +4018,12 @@ impl Nimbra {
         self.pane == Pane::List && self.panes_claim_a11y_focus()
     }
 
-    /// Whether row `m` says its latest message is a draft (`tally::latest_is_draft`), whoever
-    /// saved it: here, an assistant or another mail app. Not in Drafts and Scheduled, where
-    /// each row is one, nor for a reply on its way, whose draft the server still lists.
-    pub(super) fn latest_is_draft(&self, m: &Mail) -> bool {
+    /// Whether row `m` says its conversation has a draft (`tally::drafts_in`), whoever saved
+    /// it: here, an assistant or another mail app. Not in Drafts and Scheduled, where each
+    /// row is one, nor for a reply on its way, whose draft the server still lists.
+    pub(super) fn holds_draft(&self, m: &Mail) -> bool {
         !matches!(self.mailbox.base(), View::Drafts | View::Scheduled)
-            && crate::tally::latest_is_draft(&m.message_labels, m.listed_in)
-            && !self.has_on_its_way(m)
+            && crate::tally::drafts_in(&m.message_labels, m.listed_in) > self.drafts_on_their_way(m)
     }
 
     /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,

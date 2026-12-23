@@ -96,12 +96,19 @@ mod apple_contacts;
 
 #[path = "mailbox.rs"]
 mod mailbox;
+// Listening for new mail on several accounts' servers at once.
+#[path = "server_waits.rs"]
+mod server_waits;
 
 #[path = "kept.rs"]
 mod kept;
 // Links to an email (`nimbra://message/…`): opening one from another app, and Copy Nimbra link.
 #[path = "message_links.rs"]
 mod message_links;
+// What the Mac's desktop widgets show (`widgets`).
+#[cfg(target_os = "macos")]
+#[path = "widget_content.rs"]
+mod widget_content;
 // `.eml` files opened from the file manager, and messages attached to others, each in a
 // window of its own (`eml_files`).
 #[path = "opened_emails.rs"]
@@ -191,6 +198,12 @@ mod bulk_tests;
 #[path = "certificates_tests.rs"]
 mod certificates_tests;
 #[cfg(test)]
+#[path = "conversation_draft_tests.rs"]
+mod conversation_draft_tests;
+#[cfg(test)]
+#[path = "draft_once_tests.rs"]
+mod draft_once_tests;
+#[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
 #[cfg(test)]
@@ -216,6 +229,9 @@ mod sample_spaces_tests;
 mod spaces_tests;
 #[path = "swiping.rs"]
 mod swiping;
+#[cfg(all(test, target_os = "macos"))]
+#[path = "widget_content_tests.rs"]
+mod widget_content_tests;
 
 #[path = "desk.rs"]
 mod desk;
@@ -1133,6 +1149,9 @@ pub struct Nimbra {
     opened_elsewhere: HashMap<(ThreadKey, usize), bool>,
     /// Conversations whose middle messages were shown (`reading::hidden`), by thread.
     revealed: std::collections::HashSet<ThreadKey>,
+    /// Messages whose attachments over their text all show (`reading::message_files`), by
+    /// thread and the message's row base.
+    all_files: std::collections::HashSet<(ThreadKey, usize)>,
     /// The conversation open in the reader, put back as it first shows once another is
     /// (`first_look`).
     opened: Option<ThreadKey>,
@@ -1204,6 +1223,8 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    /// The waits on their servers, and the shown one's, for a change.
+    server_waits: server_waits::ServerWaits,
     /// How each account not shown was left (`accounts::LeftView`), by account id: switching
     /// back to it shows that at once.
     left_views: HashMap<String, accounts::LeftView>,
@@ -1211,6 +1232,12 @@ pub struct Nimbra {
     switch_began: Option<std::time::Instant>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
+    /// When the app opened (`accounts_opening`).
+    #[cfg(target_os = "macos")]
+    launched: std::time::Instant,
+    /// The desktop widgets that asked, and what each shows (`widget_content`).
+    #[cfg(target_os = "macos")]
+    widgets: widget_content::Widgets,
     /// Unread conversations in each account's own folders and labels and not in its inbox
     /// (`listing::unread_elsewhere`), the shown one's too: kept only while the Dock badge
     /// counts every folder (`wants_elsewhere`).
@@ -2326,7 +2353,7 @@ impl Nimbra {
                 Status::SignedOut
             },
             // NIMBRA_MAILBOX=sent (or starred, snoozed, scheduled, drafts, done, all, important, spam, trash,
-            // or a Split Inbox tab: primary, updates, promotions, social) opens that mailbox first.
+            // or an inbox category: primary, updates, promotions, social, priority, other) opens that mailbox first.
             mailbox: match std::env::var("NIMBRA_MAILBOX").as_deref() {
                 Ok("starred") => View::Starred,
                 Ok("snoozed") => View::Snoozed,
@@ -2343,6 +2370,8 @@ impl Nimbra {
                 Ok("updates") => View::Updates,
                 Ok("promotions") => View::Promotions,
                 Ok("social") => View::Social,
+                Ok("priority") => View::Priority,
+                Ok("other") => View::Other,
                 _ => View::Inbox,
             },
             cache: HashMap::new(),
@@ -2505,9 +2534,14 @@ impl Nimbra {
             front: None,
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            server_waits: Default::default(),
             left_views: HashMap::new(),
             switch_began: None,
             account_unread: HashMap::new(),
+            #[cfg(target_os = "macos")]
+            launched: std::time::Instant::now(),
+            #[cfg(target_os = "macos")]
+            widgets: Default::default(),
             unread_elsewhere: HashMap::new(),
             tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
@@ -2585,6 +2619,7 @@ impl Nimbra {
             fold_lead: Default::default(),
             opened_elsewhere: HashMap::new(),
             revealed: Default::default(),
+            all_files: Default::default(),
             opened: None,
             display: None,
             pending: Default::default(),
@@ -3438,9 +3473,11 @@ impl Nimbra {
             View::Inbox if self.is_demo() => t!("app-view-important"),
             View::Inbox => t!("app-view-inbox"),
             View::Primary => t!("app-view-primary"),
+            View::Priority => t!("app-view-important"),
             View::Updates => t!("app-view-updates"),
             View::Promotions => t!("app-view-promotions"),
             View::Social => t!("app-view-social"),
+            View::Other => t!("app-view-other"),
             View::Starred => t!("app-view-starred"),
             View::Snoozed => t!("app-view-snoozed"),
             View::Reminders => t!("app-view-reminders"),
@@ -4333,10 +4370,10 @@ impl Nimbra {
         }
         let id = match view.base() {
             View::Inbox => return Some(self.inbox_unread()),
-            View::Primary => "CATEGORY_PERSONAL",
-            View::Updates => "CATEGORY_UPDATES",
-            View::Promotions => "CATEGORY_PROMOTIONS",
             View::Social => "CATEGORY_SOCIAL",
+            base if mailbox::in_split(base) => {
+                return sidebar::category_unread(base, &self.counts);
+            }
             View::Spam => "SPAM",
             View::Label(index) => return self.counts.get(&self.labels.get(index)?.id).map(|c| c.0),
             _ => return None,

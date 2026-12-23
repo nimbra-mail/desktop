@@ -3952,7 +3952,7 @@ dependencies = [
 [[package]]
 name = "imap-proto"
 version = "0.16.7"
-source = "git+https://github.com/nimbra-mail/core?rev=cd4dfababd6e5639f6639c8873c9697513e884b9#cd4dfababd6e5639f6639c8873c9697513e884b9"
+source = "git+https://github.com/nimbra-mail/core?rev=0ae88b3c769a68e082e4466e5b16aa5272facb00#0ae88b3c769a68e082e4466e5b16aa5272facb00"
 dependencies = [
  "nom 7.1.3",
 ]
@@ -4802,8 +4802,8 @@ dependencies = [
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.117"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.117#f745ea1e51b8148c8e92e62d200d5a128bb23ee1"
+version = "0.1.119"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.119#0ae88b3c769a68e082e4466e5b16aa5272facb00"
 dependencies = [
  "anyhow",
  "apple-native-keyring-store",
@@ -4841,6 +4841,7 @@ dependencies = [
  "tungstenite",
  "ureq",
  "url",
+ "webpki-root-certs",
  "webpki-roots",
  "windows-native-keyring-store",
  "windows-sys 0.61.2",

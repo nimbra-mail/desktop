@@ -269,4 +269,10 @@ reading-source-saved = Mentve: { $name }
 reading-message-a11y = Üzenet tőle: { $sender }, { $when }
 reading-message-draft-a11y = Piszkozat tőle: { $sender }, { $when }
 reading-attachments-a11y = Mellékletek
+reading-more-files = +{ $n } további
+reading-more-files-a11y =
+    { $n ->
+        [one] { $n } további melléklet megjelenítése
+       *[other] { $n } további melléklet megjelenítése
+    }
 reading-labels-a11y = Címkék

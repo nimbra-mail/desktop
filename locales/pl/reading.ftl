@@ -287,4 +287,12 @@ reading-source-saved = Zapisano: { $name }
 reading-message-a11y = Wiadomość od { $sender }, { $when }
 reading-message-draft-a11y = Wersja robocza od { $sender }, { $when }
 reading-attachments-a11y = Załączniki
+reading-more-files = +{ $n } więcej
+reading-more-files-a11y =
+    { $n ->
+        [one] Pokaż { $n } załącznik więcej
+        [few] Pokaż { $n } załączniki więcej
+        [many] Pokaż { $n } załączników więcej
+       *[other] Pokaż { $n } załącznika więcej
+    }
 reading-labels-a11y = Etykiety

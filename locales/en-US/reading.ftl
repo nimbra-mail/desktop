@@ -289,5 +289,13 @@ reading-message-a11y = Message from { $sender }, { $when }
 reading-message-draft-a11y = Draft from { $sender }, { $when }
 # A message's attached files.
 reading-attachments-a11y = Attachments
+# Over a message's text (Settings › Reading), the button after the attachments two lines
+# hold: it shows the rest.
+reading-more-files = +{ $n } more
+reading-more-files-a11y =
+    { $n ->
+        [one] Show { $n } more attachment
+       *[other] Show { $n } more attachments
+    }
 # The labels on a conversation, under its subject.
 reading-labels-a11y = Labels

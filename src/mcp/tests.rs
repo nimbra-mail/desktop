@@ -900,7 +900,7 @@ async fn only_nimbras_signed_helper_passes_the_signature_check() {
             .expect("the helper");
         let connection = listener.accept().await.expect("a connection");
         assert_eq!(
-            super::peer::signed_by_team_as_helper(&connection.stream),
+            super::peer::signed_by_team_as(&connection.stream, super::peer::HELPER),
             expected,
             "{}",
             helper.display()

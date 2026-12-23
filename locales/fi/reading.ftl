@@ -269,4 +269,10 @@ reading-source-saved = Tallennettu: { $name }
 reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
 reading-message-draft-a11y = Luonnos käyttäjältä { $sender }, { $when }
 reading-attachments-a11y = Liitteet
+reading-more-files = +{ $n } lisää
+reading-more-files-a11y =
+    { $n ->
+        [one] Näytä { $n } liite lisää
+       *[other] Näytä { $n } liitettä lisää
+    }
 reading-labels-a11y = Tunnisteet

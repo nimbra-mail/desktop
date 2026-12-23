@@ -269,4 +269,10 @@ reading-source-saved = Αποθηκεύτηκε: { $name }
 reading-message-a11y = Μήνυμα από { $sender }, { $when }
 reading-message-draft-a11y = Πρόχειρο από { $sender }, { $when }
 reading-attachments-a11y = Συνημμένα
+reading-more-files = +{ $n } ακόμη
+reading-more-files-a11y =
+    { $n ->
+        [one] Εμφάνιση { $n } ακόμη συνημμένου
+       *[other] Εμφάνιση { $n } ακόμη συνημμένων
+    }
 reading-labels-a11y = Ετικέτες

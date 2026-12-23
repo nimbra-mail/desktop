@@ -287,4 +287,12 @@ reading-source-saved = Збережено: { $name }
 reading-message-a11y = Лист від { $sender }, { $when }
 reading-message-draft-a11y = Чернетка від { $sender }, { $when }
 reading-attachments-a11y = Вкладення
+reading-more-files = Ще { $n }
+reading-more-files-a11y =
+    { $n ->
+        [one] Показати ще { $n } вкладення
+        [few] Показати ще { $n } вкладення
+        [many] Показати ще { $n } вкладень
+       *[other] Показати ще { $n } вкладення
+    }
 reading-labels-a11y = Мітки

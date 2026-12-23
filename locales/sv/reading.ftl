@@ -269,4 +269,10 @@ reading-source-saved = Sparade { $name }
 reading-message-a11y = Meddelande från { $sender }, { $when }
 reading-message-draft-a11y = Utkast från { $sender }, { $when }
 reading-attachments-a11y = Bilagor
+reading-more-files = +{ $n } till
+reading-more-files-a11y =
+    { $n ->
+        [one] Visa { $n } bilaga till
+       *[other] Visa { $n } bilagor till
+    }
 reading-labels-a11y = Etiketter

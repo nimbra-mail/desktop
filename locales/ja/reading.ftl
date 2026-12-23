@@ -260,4 +260,9 @@ reading-source-saved = { $name } を保存しました
 reading-message-a11y = { $sender } からのメッセージ、{ $when }
 reading-message-draft-a11y = { $sender } の下書き、{ $when }
 reading-attachments-a11y = 添付ファイル
+reading-more-files = 他{ $n }件
+reading-more-files-a11y =
+    { $n ->
+       *[other] 添付ファイルをあと{ $n }件表示
+    }
 reading-labels-a11y = ラベル
