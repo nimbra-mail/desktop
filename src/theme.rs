@@ -49,9 +49,10 @@ pub struct Theme {
     /// Where the keyboard is: the 2 pt edge inside the row or around the control a key moved
     /// to (`ui::keyboard_focus`), at `NON_TEXT_CONTRAST` on every background it sits on.
     pub focus: Hsla,
-    /// The edge of a text field, a secondary button and a switch that is off: the theme's ink
-    /// at the least opacity that shows it at `NON_TEXT_CONTRAST` (`control_edge_alpha`).
-    /// `border` and `border_strong` stay for dividers, cards and pills.
+    /// The edge of a text field, and of a switch that is off when contrast is increased: the
+    /// theme's ink at the least opacity that shows it at `NON_TEXT_CONTRAST`
+    /// (`control_edge_alpha`). `border` and `border_strong` stay for dividers, cards, pills,
+    /// secondary buttons and other switches.
     pub control_edge: Hsla,
     /// Rose for icons and fills.
     pub rose: Hsla,

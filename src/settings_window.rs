@@ -2361,8 +2361,9 @@ fn switch_at(t: &Theme, at: f32) -> Div {
             a: t.hover.a + (t.violet.a - t.hover.a) * at,
             ..crate::theme::mixed(t.hover, t.violet, at)
         })
-        // Off, its edge shows it is there (`control_edge`), fading as it turns on.
-        .border_color(t.control_edge.opacity(1. - at))
+        // Off, its edge shows it is there, fading as it turns on: the secondary button's
+        // (`switch_edge`).
+        .border_color(switch_edge(t).opacity(1. - at))
         .child(
             div()
                 // The track's inside (32) less the knob.
@@ -2372,11 +2373,21 @@ fn switch_at(t: &Theme, at: f32) -> Div {
                 .bg(gpui::white())
                 // In light, the white knob on a near-white track: outlined too while off.
                 .when(!t.dark, |d| {
-                    d.border_1().border_color(t.control_edge.opacity(1. - at))
+                    d.border_1().border_color(switch_edge(t).opacity(1. - at))
                 })
                 // All round, not dropped below it, so it doesn't look set high.
                 .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
+}
+
+/// The edge of a switch that is off: a secondary button's (`border_strong`), so it sits as
+/// softly beside them, and `control_edge` when contrast is increased.
+fn switch_edge(t: &Theme) -> Hsla {
+    if t.heightened {
+        t.control_edge
+    } else {
+        t.border_strong
+    }
 }
 
 /// A switch's knob on its way from `from` (0 off, 1 on) to `to`, since it was clicked.
