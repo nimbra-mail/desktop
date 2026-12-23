@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- **Reading your last unread email keeps you in Unread.** Opening it switched the list back to All at once and lost your place. It now stays listed until you move on. Thanks, [jacobsilver2](https://github.com/jacobsilver2), for the report.
 - **The loading screen speaks your language.** While mail loads, its bars said All, Unread, Compose, Done, Snooze, Reply and Forward in English whatever your language; they now use the same words as the rest of Nimbra.
 - **The newest message in a very long Outlook conversation no longer shows as a blank space in the original view, or when printed.** Thanks, [chrisonline](https://github.com/chrisonline).
 - **On Windows, Nimbra opens on the monitor you left it on, not always on the main one.** Thanks, [kurrat](https://github.com/kurrat).

@@ -1614,6 +1614,9 @@ impl Nimbra {
 
     /// Unread picked with nothing unread left (read here, elsewhere, or none in the
     /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
+    /// Not while the open thread, just read, is still listed (`shows`): the last unread one
+    /// opened stays where it is until it is left. In a mailbox just shown none is open
+    /// (`aimless`).
     /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
     /// to leave by, so it goes whatever the count says. Drawing can't switch it, so it is
     /// switched right after.
@@ -1625,7 +1628,10 @@ impl Nimbra {
         let this = cx.entity().downgrade();
         cx.defer(move |cx| {
             this.update(cx, |this, cx| {
-                let none = listed_empty || (this.unread_shown() == 0 && !this.fetching());
+                let none = listed_empty
+                    || (this.unread_shown() == 0
+                        && !this.fetching()
+                        && (this.aimless() || this.visible().is_empty()));
                 if this.unread_only && none {
                     this.set_unread_only(false, cx);
                 }
