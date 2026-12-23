@@ -1662,6 +1662,70 @@ fn an_expired_sign_in_keeps_the_mail_kept_on_this_computer() {
     assert_eq!(saved_accounts(), ids);
 }
 
+/// The sign-in of the account shown ended, as its server says.
+fn expire_shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        // Nor does what is saved sign it in again.
+        sign_ins().retain(|(id, _)| *id != account);
+        n.fail(anyhow::Error::new(mail::SignedOut { account }), cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.status == Status::SignedOut));
+}
+
+#[test]
+fn all_inboxes_opens_from_an_account_that_needs_signing_in_again() {
+    // Left on its own Inbox or on All inboxes, with its sign-in ended or failed.
+    for (on_all, failed) in [(false, false), (true, false), (false, true)] {
+        let (work, home) = (
+            server_with("me@work.example", "w1"),
+            server_with("me@home.example", "h1"),
+        );
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+            if on_all {
+                left_on_all_inboxes(&ids[0]);
+            }
+        });
+        expire_shown(&nimbra, cx);
+        nimbra.update(cx, |n, cx| {
+            if failed {
+                n.status = Status::Failed("no".into());
+            }
+            n.go_to_row(crate::keyboard::Row::AllInboxes, cx);
+        });
+        cx.run_until_parked();
+        let (mailbox, ready) = nimbra.read_with(cx, |n, _| (n.mailbox, n.status == Status::Ready));
+        assert_eq!(mailbox, View::ALL_INBOXES);
+        assert!(ready);
+        // Over the connected account, with its mail; the other keeps its place in the list.
+        assert_eq!(shown(&nimbra, cx), (ids[1].clone(), vec!["h1".to_string()]));
+        assert_eq!(saved_accounts(), ids);
+    }
+}
+
+#[test]
+fn all_inboxes_with_no_account_connected_stays_on_signing_in() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    expire_shown(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        n.others.clear();
+        n.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    let (account, signed_out) = nimbra.read_with(cx, |n, _| {
+        (n.account_id.clone(), n.status == Status::SignedOut)
+    });
+    assert_eq!(account, ids[0]);
+    assert!(signed_out);
+}
+
 #[test]
 fn removing_another_account_keeps_the_one_shown() {
     let (work, home) = (

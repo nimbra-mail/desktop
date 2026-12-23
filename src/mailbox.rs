@@ -248,7 +248,33 @@ impl Nimbra {
         self.switch_mailbox(view, true, cx);
     }
 
+    /// Every account's mailboxes are listed over the account shown. One that is signed out,
+    /// or whose sign-in failed, has no connection to list them over: another of the Space's
+    /// that is connected is shown in its place. With none connected, nothing changes.
+    fn leave_unconnected(&mut self, cx: &mut Context<Self>) {
+        if self.connection.is_some()
+            || !matches!(
+                self.status,
+                Status::SignedOut | Status::SigningIn | Status::Failed(_)
+            )
+        {
+            return;
+        }
+        let connected = self
+            .settings
+            .space_accounts()
+            .map(|account| &account.id)
+            .find(|id| **id != self.account_id && self.others.contains_key(*id))
+            .cloned();
+        if let Some(id) = connected {
+            self.switch_account(id, cx);
+        }
+    }
+
     fn switch_mailbox(&mut self, view: View, now: bool, cx: &mut Context<Self>) {
+        if view.is_every() {
+            self.leave_unconnected(cx);
+        }
         self.leave_sidebar(cx);
         self.show_list(true, cx);
         // Chosen now: where the window was last time no longer matters, nor a thread asked

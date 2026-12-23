@@ -26,6 +26,7 @@
 - **Nimbra no longer stalls while older mail downloads.** Checking how far the download of older mail had got waited for the mail database, and could hold the window for up to ten seconds behind a slow write. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Fixed
+- **All inboxes opens from an account that needs signing in again.** With such an account open, clicking All inboxes did nothing until you picked another account. It now opens with the mail of your other accounts.
 - **Search results stay when the server finds fewer.** On Gmail, a search showed what was found on your computer, then emptied to "No results" a moment later, even after you had opened one, as Gmail matches whole words only. What your computer found now stays, with the server's results added. Thanks, [vascobarbosa](https://github.com/vascobarbosa), for the report.
 - **The Brief stays inside its card in a narrow window.** Its keys went past the card's edge when the reading pane was narrow. Where it came from is cut short first, then the keys move under the title. The Summarize and Translate cards do the same with their buttons.
 - **Clicking a notification on Windows brings Nimbra to the front.** On Windows 10, a click on a new-mail notification often left Nimbra behind the other windows, or still minimized, with only its taskbar button flashing orange. Windows now hands the click to Nimbra itself, which lets it come to the front and open the email, installed or portable alike. Thanks, [Aerguy](https://github.com/Aerguy), for the report and the details.
