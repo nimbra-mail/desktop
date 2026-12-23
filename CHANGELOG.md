@@ -14,6 +14,7 @@
 
 ### Changed
 - **Copy buttons show that they copied.** The AI card's Copy, and the Copy buttons in Settings › Assistants and Diagnostics, now turn into a check for a moment, and a screen reader says Copied. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Checking for new mail no longer holds a long list.** With thousands of conversations listed, each check copied every row on the main thread, and opening a conversation copied them again. Rows are now shared, and only one that changes is copied. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Fixed
 - **Mail with a file attached is no longer refused as spam by some providers.** Strict outgoing spam filters, such as Rackspace's, could refuse to send a message with an attachment (550 5.7.1). Nimbra now writes its text, subject and file names the way other mail programs do. Thanks, [cmarkj](https://github.com/cmarkj), for the report.
