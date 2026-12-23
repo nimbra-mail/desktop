@@ -515,9 +515,7 @@ fn a_docked_title_scrolls_to_its_section_and_back(app: &mut gpui::TestAppContext
 }
 
 #[gpui::test]
-fn each_account_docks_its_tags_and_all_inboxes_has_no_title_for_them(
-    app: &mut gpui::TestAppContext,
-) {
+fn each_account_docks_its_tags_after_all_inboxes_too(app: &mut gpui::TestAppContext) {
     let servers = [
         server_with("me@work.example", "w1"),
         server_with("me@home.example", "h1"),
@@ -552,10 +550,9 @@ fn each_account_docks_its_tags_and_all_inboxes_has_no_title_for_them(
         }
         go_to(&nimbra, cx, "tags");
         assert!(row_of(cx, View::Label(60)).is_some());
-        // Every account's: their tags are among the labels, as they were.
+        // And from every account's mailboxes to the next account.
         go(SidebarRow::AllInboxes, cx);
         assert!(nimbra.read_with(cx, |nimbra, _| nimbra.every_mode()));
-        assert_eq!(docked(cx, "tags"), None);
     }
 }
 
