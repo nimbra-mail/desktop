@@ -943,9 +943,12 @@ impl Nimbra {
         let written = crate::store::flush(std::time::Instant::now());
         if !leaving.is_empty() || !written || self.changing.any() {
             // Nothing on screen can answer while this waits: off the screen now, not when
-            // the main thread is free again (`hide_now`).
-            cx.hide();
-            crate::quitting::hide_now();
+            // the main thread is free again (`hide_now`). Not in tests: their platform has no
+            // hiding, and a test whose writes were still going out would stop there.
+            if !cfg!(test) {
+                cx.hide();
+                crate::quitting::hide_now();
+            }
         }
         // Changes to threads still out are in the offline queue (`leaving.finish` keeps
         // them first): a moment for one about to land, then they go at the next launch.
