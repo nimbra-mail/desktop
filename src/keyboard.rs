@@ -327,6 +327,14 @@ impl Sidebar<'_> {
         }
     }
 
+    /// The sections with a title, in the order they are drawn.
+    pub fn titles(&self) -> Vec<&'static str> {
+        ["accounts", "split", "mailbox", "labels", "tags", "shared"]
+            .into_iter()
+            .filter(|section| self.titled(section))
+            .collect()
+    }
+
     /// The section's mailboxes in their default order. Under All inboxes, every account's,
     /// without the inbox and the Split Inbox: All inboxes is every account's inbox.
     fn defaults(&self, section: &str) -> Vec<View> {

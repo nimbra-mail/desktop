@@ -867,7 +867,7 @@ impl Nimbra {
         el.child(reveal(
             self.sidebar_scroll.clone(),
             self.reveal_cursor.clone(),
-            self.sidebar_margins(),
+            self.sidebar_margins(&row),
         ))
     }
 

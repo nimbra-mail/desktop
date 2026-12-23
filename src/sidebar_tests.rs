@@ -140,10 +140,21 @@ fn the_labels_in_view_are_drawn_as_when_every_one_is_made() {
             assert_eq!(painted(cx, view), shown, "zoom {zoom}, at {y:?}");
             make_every_row(&nimbra, cx, false);
             assert_eq!(every.len(), N);
-            // Exactly the rows that show, where they are when all are made.
+            // Exactly the rows that show between the docked titles, where they are when all
+            // are made.
+            let mut open = view;
+            for title in ["mailbox", "labels"].map(|key| docked(cx, key)) {
+                let Some(title) = title else { continue };
+                if title.center().y < view.center().y {
+                    open.size.height = open.bottom() - title.bottom();
+                    open.origin.y = title.bottom();
+                } else {
+                    open.size.height = open.size.height.min(title.top() - open.top());
+                }
+            }
             let in_view: Vec<_> = every
                 .into_iter()
-                .filter(|(_, row)| row.intersects(&view))
+                .filter(|(_, row)| row.intersects(&open))
                 .collect();
             assert_eq!(some, in_view, "zoom {zoom}, at {y:?}");
             assert!(some.len() < N / 2, "{} rows made", some.len());
@@ -448,4 +459,123 @@ fn all_inboxes_labels_are_made_in_view_too() {
     scroll_to(&nimbra, cx, end);
     assert!(row_of(cx, row(59)).is_some());
     assert_eq!(row_of(cx, row(0)), None);
+}
+
+/// Labels that fill more than the window, and a tag under them.
+fn labels_and_a_tag() -> Vec<mail::Label> {
+    let mut labels = a_tree_of(60);
+    let mut tag = mail::Label::new("T", "Todo");
+    tag.kind = mail::LabelKind::Tag;
+    labels.push(tag);
+    labels
+}
+
+/// Where the docked title of the section `key` was drawn last, if it is docked.
+fn docked(cx: &mut VisualTestContext, key: &str) -> Option<Bounds<Pixels>> {
+    cx.debug_bounds(format!("docked-{key}").leak())
+}
+
+/// Clicks the docked title of the section `key`, and waits until the sidebar is there.
+fn go_to(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, key: &str) {
+    let title = docked(cx, key).expect("docked");
+    cx.simulate_click(title.center(), Modifiers::default());
+    for _ in 0..500 {
+        if nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_glide.is_none()) {
+            break;
+        }
+        frames(cx, 1);
+    }
+    frames(cx, 2);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_glide.is_none()));
+}
+
+#[gpui::test]
+fn a_docked_title_scrolls_to_its_section_and_back(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    let tag = View::Label(60);
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    // The tags are far below: their title is at the bottom, and no label shows under it.
+    let title = docked(cx, "tags").expect("the tags' title is docked");
+    assert!((title.bottom() - view.bottom()).abs() < px(1.));
+    assert_eq!(docked(cx, "mailbox"), None);
+
+    go_to(&nimbra, cx, "tags");
+    assert_eq!(docked(cx, "tags"), None);
+    let row = row_of(cx, tag).expect("the tag is drawn");
+    assert!(row.top() >= view.top() && row.bottom() <= view.bottom());
+    // What is above is at the top now, in order.
+    let (mailbox, labels) = (docked(cx, "mailbox"), docked(cx, "labels"));
+    let (mailbox, labels) = (mailbox.expect("docked"), labels.expect("docked"));
+    assert_eq!(mailbox.bottom(), labels.top());
+
+    go_to(&nimbra, cx, "mailbox");
+    assert_eq!(docked(cx, "mailbox"), None);
+    assert!(docked(cx, "tags").is_some());
+}
+
+#[gpui::test]
+fn a_docked_title_unfolds_its_section(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.collapsed.push("tags".into());
+        cx.notify();
+    });
+    frames(cx, 3);
+    go_to(&nimbra, cx, "tags");
+    let open = nimbra.read_with(cx, |n, _| !n.settings.collapsed.iter().any(|k| k == "tags"));
+    assert!(open);
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    let row = row_of(cx, View::Label(60)).expect("the tag is drawn");
+    assert!(row.bottom() <= view.bottom());
+}
+
+#[gpui::test]
+fn the_wheel_scrolls_the_rows_over_a_docked_title_and_stops_its_glide(
+    app: &mut gpui::TestAppContext,
+) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    let title = docked(cx, "tags").expect("docked");
+    cx.simulate_click(title.center(), Modifiers::default());
+    cx.simulate_event(ScrollEvent {
+        position: title.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+        ..Default::default()
+    });
+    frames(cx, 3);
+    let (at, gliding) = nimbra.read_with(cx, |nimbra, _| {
+        (
+            nimbra.sidebar_scroll.offset().y,
+            nimbra.sidebar_glide.is_some(),
+        )
+    });
+    assert!(at <= px(-100.), "{at:?}");
+    assert!(!gliding);
+}
+
+#[gpui::test]
+fn the_keys_keep_their_row_clear_of_the_docked_titles(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    nimbra.update(cx, |nimbra, cx| nimbra.focus_sidebar(cx));
+    let rows = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_now().rows());
+    let steps = (0..rows.len()).chain((0..rows.len()).rev());
+    for at in steps {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.sidebar_cursor = at;
+            nimbra.reveal_cursor.set(true);
+            cx.notify();
+        });
+        frames(cx, 2);
+        let SidebarRow::Mailbox(view @ View::Label(_)) = rows[at] else {
+            continue;
+        };
+        let row = row_of(cx, view).expect("the row with the keys is made");
+        for key in ["mailbox", "labels", "tags"] {
+            if let Some(title) = docked(cx, key) {
+                assert!(!title.intersects(&row), "{key} covers row {at}");
+            }
+        }
+    }
 }
