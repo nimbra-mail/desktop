@@ -24,6 +24,8 @@ gpui_platform_windows:
   as Windows' own for a resize, ran a task with the app borrowed, and Nimbra crashed.
   What has Windows move or resize a window or open its menu meanwhile waits for the callback's
   end, and a new size that came anyway is said again then: the app kept the old one.
+  So does a key: GPUI reads keys in its own message loop, and one that another loop handed
+  out (typed while a web view is made) was lost, with a beep from Windows for one with Alt.
 - A click on the window's own drawing takes the keyboard back from a child window (a web
   view).
 - Pop-ups: one that is not to take the keyboard is never activated (WS_EX_NOACTIVATE, and
@@ -6156,10 +6158,19 @@ index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b00831
      fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
          let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
-index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc796b9ccd6 100644
+index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be318a214422 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/events.rs
-@@ -88,17 +88,34 @@ impl WindowsWindowInner {
+@@ -30,6 +30,8 @@ pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WIN
+ pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED + 1;
+ pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_GPUI_GPU_DEVICE_LOST + 1;
+ pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_GPUI_DISPLAYS_CHANGED + 1;
++/// Nimbra: the keys kept for this window (`keep_key`) are due.
++pub(crate) const WM_GPUI_KEPT_KEYS: u32 = WM_GPUI_PRESENTABILITY_CHANGED + 1;
+ 
+ const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
+ 
+@@ -88,17 +90,47 @@ impl WindowsWindowInner {
          lparam: LPARAM,
      ) -> LRESULT {
          let handled = match msg {
@@ -6177,6 +6188,19 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
 +            {
 +                Some(0)
 +            }
++            // Nimbra: a key handed out by another loop than the app's while the app is busy
++            // comes when it is not, and the character made of it with it.
++            WM_KEYDOWN | WM_SYSKEYDOWN | WM_KEYUP | WM_SYSKEYUP
++                if crate::platform::keep_key(handle, msg, wparam, lparam) =>
++            {
++                Some(0)
++            }
++            WM_CHAR | WM_SYSCHAR | WM_DEADCHAR | WM_SYSDEADCHAR
++                if crate::platform::keys_kept(handle) =>
++            {
++                Some(0)
++            }
++            WM_GPUI_KEPT_KEYS => self.handle_kept_keys(handle),
              // `DefWindowProc` answers `MA_NOACTIVATE` for a left click on `HTCAPTION`.
              // The activation is only triggered when `DefWindowProc` handles the following `WM_NCLBUTTONDOWN`.
              // The GPUI event is dispatched in between, so a click handler runs while `active_window` is still
@@ -6195,7 +6219,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
              WM_GETMINMAXINFO => self.handle_get_min_max_info_msg(lparam),
              WM_ENTERSIZEMOVE | WM_ENTERMENULOOP => self.handle_size_move_loop(handle),
              WM_EXITSIZEMOVE | WM_EXITMENULOOP => self.handle_size_move_loop_exit(handle),
-@@ -223,7 +240,7 @@ impl WindowsWindowInner {
+@@ -223,7 +255,7 @@ impl WindowsWindowInner {
          Some(0)
      }
  
@@ -6204,7 +6228,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
          // Minimizing and restoring both arrive as `WM_SIZE`; the deferred report
          // reads `IsIconic` at delivery, so one call covers both directions.
          self.report_visibility();
-@@ -253,6 +270,8 @@ impl WindowsWindowInner {
+@@ -253,6 +285,8 @@ impl WindowsWindowInner {
          }
  
          self.handle_size_change(new_size, scale_factor, should_resize_renderer);
@@ -6213,7 +6237,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
          Some(0)
      }
  
-@@ -301,9 +320,13 @@ impl WindowsWindowInner {
+@@ -301,9 +335,13 @@ impl WindowsWindowInner {
  
      fn handle_timer_msg(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
          if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
@@ -6230,7 +6254,32 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
              }
              self.handle_paint_msg(handle)
          } else {
-@@ -486,7 +509,14 @@ impl WindowsWindowInner {
+@@ -454,6 +492,24 @@ impl WindowsWindowInner {
+         if handled { Some(0) } else { Some(1) }
+     }
+ 
++    /// Nimbra: the keys kept while the app was busy, as the app's own loop handles keys, each
++    /// with Shift, Ctrl and Alt as they were when it was pressed.
++    fn handle_kept_keys(&self, handle: HWND) -> Option<isize> {
++        for key in crate::platform::take_keys(handle) {
++            key.with_its_modifiers(|message| {
++                let down = matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN);
++                if !(down && self.handle_keydown_msg(message.wParam, message.lParam) == Some(0)) {
++                    // SAFETY: as the app's loop, on its thread.
++                    unsafe {
++                        let _ = TranslateMessage(message);
++                        DispatchMessageW(message);
++                    }
++                }
++            });
++        }
++        Some(0)
++    }
++
+     fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+         let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
+             PlatformInput::KeyUp(KeyUpEvent { keystroke })
+@@ -486,7 +542,14 @@ impl WindowsWindowInner {
          button: MouseButton,
          lparam: LPARAM,
      ) -> Option<isize> {
@@ -6246,7 +6295,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc7
  
          let Some(mut func) = self.state.callbacks.input.take() else {
              return Some(1);
-@@ -1855,3 +1885,9 @@ fn notify_frame_changed(handle: HWND) {
+@@ -1855,3 +1918,9 @@ fn notify_frame_changed(handle: HWND) {
          .log_err();
      }
  }
@@ -6289,10 +6338,10 @@ index 8051572aa29ec7dbde6d4ff9d81c7d521b1b4d20..cbcd86f8c9bacc1b9d33e610405325db
  
      pub(crate) enum GraphicsRenderer {}
 diff --git a/third_party/gpui/gpui_platform_windows/src/platform.rs b/third_party/gpui/gpui_platform_windows/src/platform.rs
-index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb2d1192cc 100644
+index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b4793cc9c 100644
 --- a/third_party/gpui/gpui_platform_windows/src/platform.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/platform.rs
-@@ -181,6 +181,117 @@ impl Drop for PowerRequest {
+@@ -181,6 +181,213 @@ impl Drop for PowerRequest {
      }
  }
  
@@ -6304,6 +6353,8 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb
 +    static TASK_TARGET: std::cell::Cell<Option<(isize, usize)>> = const { std::cell::Cell::new(None) };
 +    /// The messages of `after_hold`: window, message and parameters.
 +    static LATER: std::cell::RefCell<Vec<(isize, u32, usize, isize)>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// The keys of `keep_key`, in the order pressed.
++    static KEYS: std::cell::RefCell<Vec<KeptKey>> = const { std::cell::RefCell::new(Vec::new()) };
 +    /// A grab of `LATER` was posted and has not come in yet.
 +    static GRABBED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 +}
@@ -6347,8 +6398,102 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb
 +    }
 +}
 +
-+/// Posts what `after_hold` kept.
++/// Nimbra: a key message kept for later, and the keyboard as it was with it.
++pub(crate) struct KeptKey {
++    message: MSG,
++    keyboard: [u8; 256],
++}
++
++impl KeptKey {
++    /// Runs `f` with the keyboard as it was, then sets it as it is by now.
++    pub(crate) fn with_its_modifiers(&self, f: impl FnOnce(&MSG)) {
++        const MODIFIERS: [VIRTUAL_KEY; 11] = [
++            VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU,
++            VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN,
++        ];
++        let mut now = [0; 256];
++        // SAFETY: plain calls for this thread's own keyboard state.
++        unsafe {
++            GetKeyboardState(&mut now).log_err();
++            SetKeyboardState(&self.keyboard).log_err();
++            f(&self.message);
++            // Asked of the keyboard itself: one let go meanwhile must not stay down.
++            for key in MODIFIERS {
++                let down = GetAsyncKeyState(key.0 as i32) < 0;
++                let state = &mut now[key.0 as usize];
++                *state = *state & 0x7f | if down { 0x80 } else { 0 };
++            }
++            SetKeyboardState(&now).log_err();
++        }
++    }
++}
++
++/// Nimbra: keeps a key for when the hold ends, if there is one. The app reads key presses in
++/// its own message loop only (`translate_accelerator`): one that another loop hands out, as
++/// WebView2 being made does, never reached it, and Windows beeped for one with Alt.
++pub(crate) fn keep_key(handle: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
++    // An input method's own keys are its to answer, and text sent as keys comes as text.
++    let key = VIRTUAL_KEY(wparam.0 as u16);
++    if HELD.with(|held| held.get()) == 0 || key == VK_PROCESSKEY || key == VK_PACKET {
++        return false;
++    }
++    let mut keyboard = [0; 256];
++    // SAFETY: a plain query for this thread.
++    if unsafe { GetKeyboardState(&mut keyboard) }.log_err().is_none() {
++        return false;
++    }
++    KEYS.with_borrow_mut(|keys| {
++        keys.push(KeptKey {
++            message: MSG {
++                hwnd: handle,
++                message,
++                wParam: wparam,
++                lParam: lparam,
++                ..Default::default()
++            },
++            keyboard,
++        })
++    });
++    true
++}
++
++/// Nimbra: whether keys of this window are kept, so that a character now is one of theirs:
++/// it is made again when they come.
++pub(crate) fn keys_kept(handle: HWND) -> bool {
++    KEYS.with_borrow(|keys| keys.iter().any(|key| key.message.hwnd == handle))
++}
++
++/// Nimbra: the keys kept for this window, unless the app is busy again (they are posted anew
++/// when that ends).
++pub(crate) fn take_keys(handle: HWND) -> Vec<KeptKey> {
++    if HELD.with(|held| held.get()) > 0 {
++        return Vec::new();
++    }
++    KEYS.with_borrow_mut(|keys| {
++        let (ours, others) = (keys.drain(..)).partition(|key| key.message.hwnd == handle);
++        *keys = others;
++        ours
++    })
++}
++
++/// Posts what `after_hold` and `keep_key` kept.
 +fn post_later() {
++    KEYS.with_borrow_mut(|keys| {
++        let mut told: Vec<HWND> = Vec::new();
++        keys.retain(|key| {
++            let window = key.message.hwnd;
++            if !told.contains(&window) {
++                // SAFETY: a plain call; one to a window that is gone only fails.
++                let posted =
++                    unsafe { PostMessageW(Some(window), WM_GPUI_KEPT_KEYS, WPARAM(0), LPARAM(0)) };
++                if posted.log_err().is_none() {
++                    return false;
++                }
++                told.push(window);
++            }
++            true
++        });
++    });
 +    for (hwnd, message, wparam, mut lparam) in LATER.with_borrow_mut(std::mem::take) {
 +        let window = HWND(hwnd as _);
 +        // SAFETY: plain Win32 calls; those to a window that is gone only fail.
@@ -6410,7 +6555,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb
  impl WindowsPlatform {
      pub fn new(headless: bool) -> Result<Self> {
          anyhow::ensure!(
-@@ -238,6 +349,9 @@ impl WindowsPlatform {
+@@ -238,6 +445,9 @@ impl WindowsPlatform {
              .inner
              .take()
              .context("CreateWindowExW did not run correctly")??;
@@ -6420,7 +6565,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb
          let mut power_status = SYSTEM_POWER_STATUS::default();
          match unsafe { GetSystemPowerStatus(&mut power_status) } {
              Ok(()) => inner
-@@ -1329,6 +1443,10 @@ impl WindowsPlatformInner {
+@@ -1329,6 +1539,10 @@ impl WindowsPlatformInner {
  
      #[inline]
      fn run_foreground_task(&self) -> Option<isize> {
