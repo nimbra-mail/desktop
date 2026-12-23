@@ -515,6 +515,51 @@ fn a_docked_title_scrolls_to_its_section_and_back(app: &mut gpui::TestAppContext
 }
 
 #[gpui::test]
+fn each_account_docks_its_tags_and_all_inboxes_has_no_title_for_them(
+    app: &mut gpui::TestAppContext,
+) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (_one, ids, nimbra, cx) = launched_with(app, &servers);
+    cx.simulate_resize(gpui::size(px(1200.), px(640.)));
+    let go = |row: SidebarRow, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.go_to_row(row, cx);
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.labels = labels_and_a_tag();
+            nimbra.every_labels = (0..60)
+                .map(|i| NamedLabel {
+                    name: format!("Label {i:02}"),
+                    ids: vec![(ids[0].clone(), format!("L{i}"))],
+                })
+                .collect();
+            nimbra.sidebar_scroll.set_offset(point(px(0.), px(0.)));
+            cx.notify();
+        });
+        frames(cx, 4);
+    };
+    for id in [&ids[1], &ids[0]] {
+        go(SidebarRow::Account(id.clone()), cx);
+        assert!(docked(cx, "tags").is_some(), "at the top");
+        scroll_to(&nimbra, cx, px(700.));
+        frames(cx, 2);
+        for key in ["accounts", "mailbox", "labels", "tags"] {
+            assert!(docked(cx, key).is_some(), "{key} halfway");
+        }
+        go_to(&nimbra, cx, "tags");
+        assert!(row_of(cx, View::Label(60)).is_some());
+        // Every account's: their tags are among the labels, as they were.
+        go(SidebarRow::AllInboxes, cx);
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.every_mode()));
+        assert_eq!(docked(cx, "tags"), None);
+    }
+}
+
+#[gpui::test]
 fn a_docked_title_unfolds_its_section(app: &mut gpui::TestAppContext) {
     let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
     nimbra.update(cx, |nimbra, cx| {
