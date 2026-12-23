@@ -137,6 +137,30 @@ fn an_answer_that_comes_late_never_takes_the_place_of_a_newer_one() {
 }
 
 #[test]
+fn a_widget_told_something_new_has_the_others_of_its_kind_drawn_again() {
+    let mut widgets = super::widget_content::Widgets::default();
+    let content = |count: &str| Content {
+        count: count.into(),
+        ..Content::default()
+    };
+    assert!(
+        !widgets.outdated(Kind::Inbox, 1, &content("5")),
+        "the first"
+    );
+    widgets.keep(Kind::Inbox, 2, content("5"));
+    assert!(!widgets.outdated(Kind::Inbox, 3, &content("5")), "the same");
+    assert!(widgets.outdated(Kind::Inbox, 3, &content("6")));
+    assert!(
+        !widgets.outdated(Kind::Inbox, 1, &content("4")),
+        "a late one"
+    );
+    assert!(
+        !widgets.outdated(Kind::Unread, 3, &content("6")),
+        "another kind"
+    );
+}
+
+#[test]
 fn a_widget_asking_as_nimbra_opens_waits_for_every_account() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx) = launched_with(&mut app, &two_accounts());

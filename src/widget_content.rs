@@ -57,6 +57,12 @@ impl Widgets {
         self.told.insert(kind, Some(told));
         content
     }
+
+    /// Whether the widgets of this kind were last told something else, and before `content`
+    /// was begun.
+    pub(super) fn outdated(&self, kind: Kind, begun: u64, content: &Content) -> bool {
+        matches!(self.told.get(&kind), Some(Some(told)) if told.begun < begun && told.content != *content)
+    }
 }
 
 /// What a widget shows, with the inboxes still to be read for its conversations.
@@ -101,9 +107,11 @@ impl Nimbra {
             let begun = draft.begun;
             let content = cx.background_spawn(async move { draft.finish() }).await;
             this.update(cx, |this, cx| {
+                let outdated = this.widgets.outdated(kind, begun, &content);
                 let content = this.widgets.keep(kind, begun, content);
-                // It gave up waiting, and shows what it did before: drawn again.
-                if answer.send(content).is_err() {
+                // It gave up waiting and shows what it did before, or another of its kind
+                // does: drawn again.
+                if answer.send(content).is_err() || outdated {
                     draw_again(kind, cx);
                 }
             })
@@ -172,11 +180,7 @@ impl Nimbra {
 
     /// What a widget would be told now: when it was told something else, it is drawn again.
     fn widget_compared(&mut self, kind: Kind, begun: u64, content: Content, cx: &mut App) {
-        let differs = match self.widgets.told.get(&kind) {
-            Some(Some(told)) => told.begun < begun && told.content != content,
-            _ => false,
-        };
-        if differs {
+        if self.widgets.outdated(kind, begun, &content) {
             self.widgets.keep(kind, begun, content);
             draw_again(kind, cx);
         }
