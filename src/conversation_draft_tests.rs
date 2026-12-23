@@ -77,7 +77,7 @@ fn row_says_draft(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> 
     nimbra.read_with(cx, |n, _| {
         let row = n.row_of("t1", &n.account_id)?;
         let on_screen = n.visible().contains(&row);
-        on_screen.then(|| n.latest_is_draft(&n.mails[row]))
+        on_screen.then(|| n.holds_draft(&n.mails[row]))
     })
 }
 
