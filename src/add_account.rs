@@ -25,7 +25,6 @@ mod convert;
 #[path = "add_account/foreign.rs"]
 mod foreign;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
-pub(super) use foreign::find_jmap;
 
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -628,8 +627,10 @@ impl Nimbra {
             }
             let agreed = sheet.agreed_host(&email);
             if let Some(conversion) = &sheet.conversion
-                && let Some(host) =
-                    foreign::unagreed_host(&conversion.server, &email, agreed.as_deref())
+                && let Some(host) = foreign::unagreed_host(
+                    crate::jmap::foreign_host(&conversion.server.session_url, &email),
+                    agreed.as_deref(),
+                )
             {
                 sheet.error = Some(foreign::problem(&email, host));
                 cx.notify();
@@ -2038,7 +2039,7 @@ fn find_and_check(
         if !jmap_allowed {
             return None;
         }
-        find_jmap(email)
+        crate::jmap::discover(email)
             .ok()
             .flatten()
             .filter(|found| none_typed || !found.fastmail)
@@ -2169,8 +2170,8 @@ fn check_jmap(
     };
     let (session, login) = match session {
         Some(kept) => kept,
-        None => match find_jmap(email) {
-            Ok(Some(found)) => match foreign::unagreed_host(&found, email, agreed) {
+        None => match crate::jmap::discover(email) {
+            Ok(Some(found)) => match foreign::unagreed_host(found.foreign, agreed) {
                 Some(host) => return JmapChecked::Foreign(host),
                 None => (found.session_url, None),
             },
@@ -3408,7 +3409,7 @@ impl Nimbra {
             let address = email.clone();
             let fastmail = cx
                 .background_executor()
-                .spawn(async move { find_jmap(&address).ok().flatten() })
+                .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
                 .await
                 .map(|found| found.fastmail);
             this.update(cx, |this, cx| this.jmap_looked_up(&email, fastmail, cx))
