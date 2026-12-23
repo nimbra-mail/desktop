@@ -5,6 +5,7 @@
 ### New
 
 - **The tray icon on Windows shows unread mail.** With Nimbra closed to the tray, its icon now has the same red badge and number as the taskbar button, and its tooltip has the exact count. It follows the Badge app icon setting. Thanks, [kua8](https://github.com/kua8), and [Fr0sk](https://github.com/Fr0sk) for the idea.
+- **Nimbra's widgets for the Mac's desktop.** On macOS 14 or later, right-click the desktop, choose Edit Widgets and look for Nimbra: Unread, Accounts and Inbox show your unread mail and newest conversations, and a click opens them. macOS keeps its own copy of what a widget shows, so with the Inbox widget, senders and subjects are kept outside Nimbra's encrypted store. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Changed
 
