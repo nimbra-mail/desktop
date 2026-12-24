@@ -1946,6 +1946,62 @@ impl Nimbra {
         .detach();
     }
 
+    /// Leaves a mailing list that takes it in one click (`Header::one_click`): Nimbra asks
+    /// it, and no page opens. What came of it is said in the window the button was in.
+    fn leave_list(
+        &mut self,
+        link: &str,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(
+            self.unsubscribing.get(link),
+            Some(Leaving::Asked | Leaving::Left)
+        ) {
+            return;
+        }
+        self.unsubscribing.insert(link.to_string(), Leaving::Asked);
+        cx.notify();
+        let link = link.to_string();
+        cx.spawn(async move |this, cx| {
+            let asked = link.clone();
+            let result = within(cx.background_executor(), move || {
+                nimbra_core::unsubscribe::leave(&asked)
+            })
+            .await;
+            this.update(cx, |this, cx| this.list_answered(link, result, host, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// What a list said to `leave_list`. After a no, the button opens its page instead;
+    /// when it could not be reached, the button asks again.
+    fn list_answered(
+        &mut self,
+        link: String,
+        result: anyhow::Result<()>,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        let site = site_of(&link);
+        match result {
+            Ok(()) => {
+                self.say_in(host, t!("reading-unsubscribe-sent", host = site));
+                self.unsubscribing.insert(link, Leaving::Left);
+            }
+            Err(error) if error.is::<nimbra_core::unsubscribe::Refused>() => {
+                self.say_failure_in(host, t!("reading-unsubscribe-refused", host = site));
+                self.unsubscribing.insert(link, Leaving::Refused);
+            }
+            Err(error) => {
+                self.say_failure_in(host, crate::app::error_text(&error));
+                self.unsubscribing.remove(&link);
+            }
+        }
+        cx.notify();
+    }
+
     /// Leaves a mailing list: an https link opens in the browser (where the list asks for
     /// confirmation); a mailto address opens a prepared message, from the account the mail
     /// came to, in the window the button was in (`host`; `None` is the main window).
@@ -6165,10 +6221,29 @@ impl Nimbra {
         // Its word whole beside the subject where the row has room for it (Spanish's is
         // twice English's), else on a line of its own under it; never narrower than
         // English's button.
+        let leaving = link
+            .as_ref()
+            .and_then(|l| self.unsubscribing.get(l))
+            .copied();
+        let one_click = mail.header.one_click && leaving != Some(Leaving::Refused);
+        let left = leaving == Some(Leaving::Left);
         let fit = link.as_ref().map(|_| {
-            unsubscribe_fit(&t!("reading-unsubscribe"), BUTTON_W, width, |s| {
-                text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
-            })
+            let fit = |label: &str| {
+                unsubscribe_fit(label, BUTTON_W, width, |s| {
+                    text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+                })
+            };
+            let ask = fit(&t!("reading-unsubscribe"));
+            if !mail.header.one_click {
+                return ask;
+            }
+            // Room for either word, so the button keeps its place once the list is left.
+            let done = fit(&t!("reading-unsubscribed"));
+            UnsubscribeFit {
+                width: ask.width.max(done.width),
+                own_line: ask.own_line || done.own_line,
+                label: if left { done.label } else { ask.label },
+            }
         });
         let own_line = fit.as_ref().is_some_and(|f| f.own_line);
         // Unsubscribe beside the subject, not on a line of its own.
@@ -6199,16 +6274,26 @@ impl Nimbra {
         let unsubscribe = link.zip(fit).map(|(link, fit)| {
             // Where it goes is the sender's choice, so the tooltip says.
             let hint = match url::Url::parse(&link).ok() {
+                Some(_) if left => t!("reading-unsubscribe-sent", host = site_of(&link)),
+                Some(_) if one_click => t!("reading-unsubscribe-asks", host = site_of(&link)),
                 Some(url) if url.scheme() == "https" => match url.host_str() {
                     Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
                     None => t!("reading-unsubscribe-opens-page"),
                 },
                 _ => t!("reading-unsubscribe-prepares"),
             };
+            let asked = leaving == Some(Leaving::Asked);
             button(t, ButtonKind::Secondary, &fit.label, None)
                 .id("unsubscribe")
                 .reader_stop(self.key_stop("unsubscribe", cx), 9., t.violet)
-                .a11y_button(t!("reading-unsubscribe"))
+                .a11y_button(if left {
+                    t!("reading-unsubscribed")
+                } else {
+                    t!("reading-unsubscribe")
+                })
+                .when(asked || left, |b| {
+                    b.aria_disabled(true).cursor_default().opacity(0.6)
+                })
                 .aria_description(hint.clone())
                 .justify_center()
                 .w(dp(fit.width))
@@ -6217,7 +6302,11 @@ impl Nimbra {
                 .tooltip(tip(t.dark, hint, ""))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let host = message_window_of(window);
-                    this.unsubscribe(&link, account.clone(), host, cx)
+                    if one_click {
+                        this.leave_list(&link, host, cx)
+                    } else {
+                        this.unsubscribe(&link, account.clone(), host, cx)
+                    }
                 }))
         });
         let (next_to, under) = if own_line {
@@ -7920,6 +8009,23 @@ pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {
         .bg(t.border_strong)
 }
 
+/// Where leaving a mailing list in one click has got to (`Nimbra::leave_list`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Leaving {
+    /// Asked, no answer yet.
+    Asked,
+    /// The list took the request.
+    Left,
+    /// The list did not: its page is left to try.
+    Refused,
+}
+
+/// The website of a link, as a hint or a notice names it.
+fn site_of(link: &str) -> SharedString {
+    let url = url::Url::parse(link).ok();
+    short(url.as_ref().and_then(|u| u.host_str()).unwrap_or(link), 48)
+}
+
 /// Where Unsubscribe goes in a subject row, and how it reads.
 #[derive(Debug, PartialEq)]
 struct UnsubscribeFit {
@@ -8309,6 +8415,65 @@ mod tests {
         let fit = unsubscribe_fit("Cancelar suscripción", 112., 120., seven_each);
         assert!(fit.own_line && fit.width == 120. && fit.label.ends_with('…'));
         assert!(seven_each(&fit.label) + 30. <= fit.width);
+    }
+
+    #[test]
+    fn unsubscribe_says_what_the_list_answered() {
+        use crate::app::a11y_tests::{A11yTree, launched_accessible, redraw};
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = launched_accessible(&mut app);
+        let link = "https://list.example/u?id=1".to_string();
+        let answer = |nimbra: &mut Nimbra, result, cx: &mut Context<Nimbra>| {
+            nimbra.list_answered(link.clone(), result, None, cx);
+            let notice = nimbra.notice.clone().unwrap_or_default().to_string();
+            (nimbra.unsubscribing.get(&link).copied(), notice)
+        };
+        // Not reached: the button asks again.
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.unsubscribing.insert(link.clone(), Leaving::Asked);
+            let (state, notice) = answer(nimbra, Err(mail::Offline.into()), cx);
+            assert_eq!(state, None);
+            assert!(nimbra.is_failure(&notice.into()));
+        });
+        // A no: the page is next.
+        nimbra.update(cx, |nimbra, cx| {
+            let refused = nimbra_core::unsubscribe::Refused;
+            let (state, notice) = answer(nimbra, Err(refused.into()), cx);
+            assert_eq!(state, Some(Leaving::Refused));
+            assert!(notice.contains("list.example"), "{notice}");
+        });
+        nimbra.update(cx, |nimbra, cx| {
+            let (state, notice) = answer(nimbra, Ok(()), cx);
+            assert_eq!(state, Some(Leaving::Left));
+            assert!(notice.contains("list.example"), "{notice}");
+            // Left once is enough: nothing is asked again.
+            nimbra.leave_list(&link, None, cx);
+            assert_eq!(nimbra.unsubscribing.get(&link), Some(&Leaving::Left));
+        });
+        // The button says each: left, then what a press would do.
+        crate::app::app_tests::open_the_top(cx);
+        let shown = |state: Option<Leaving>, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |nimbra, _| {
+                nimbra.mails[0].header.unsubscribe = Some(link.clone());
+                nimbra.mails[0].header.one_click = true;
+                nimbra.unsubscribing.clear();
+                nimbra
+                    .unsubscribing
+                    .extend(state.map(|state| (link.clone(), state)));
+            });
+            redraw(cx);
+            A11yTree::of(cx)
+        };
+        let tree = shown(Some(Leaving::Left), cx);
+        assert!(tree.expect("Button", "Unsubscribed").disabled());
+        for (state, hint) in [
+            (None, "Asks list.example to unsubscribe you"),
+            (Some(Leaving::Refused), "Opens list.example in your browser"),
+        ] {
+            let tree = shown(state, cx);
+            let button = tree.expect("Button", "Unsubscribe");
+            assert!(button.description().unwrap().starts_with(hint));
+        }
     }
 
     #[test]

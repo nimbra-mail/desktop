@@ -1686,6 +1686,7 @@ fn as_message(e: Earlier) -> mail::Message {
         reply_to: h.reply_to,
         attachments: h.attachments,
         unsubscribe: h.unsubscribe,
+        one_click: h.one_click,
         message_id: h.message_id,
         references: h.references,
         delivered_to: h.delivered_to,

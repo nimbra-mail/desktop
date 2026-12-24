@@ -1391,6 +1391,9 @@ pub struct Nimbra {
     /// hide the email's web view while it shows).
     attachment_busy: HashMap<(String, String), reading::Fetch>,
     attachment_saved: HashMap<(String, String), std::time::Instant>,
+    /// The mailing lists asked to take the user off this session (`leave_list`), by their
+    /// unsubscribe link.
+    unsubscribing: HashMap<String, reading::Leaving>,
     /// Where each attachment saved this session went (by message and attachment id), so Show
     /// in Folder shows that file again rather than saving another copy.
     attachment_files: HashMap<(String, String), std::path::PathBuf>,
@@ -2450,6 +2453,7 @@ impl Nimbra {
             answer_on_load: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
+            unsubscribing: HashMap::new(),
             attachment_files: HashMap::new(),
             invites: HashMap::new(),
             save_to: crate::saving::load(),
