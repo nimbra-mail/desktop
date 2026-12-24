@@ -438,7 +438,11 @@ pub fn with_messages_of(old: &Mail, now: &Mail) -> Option<Mail> {
     as_before.snippet = old.snippet.clone();
     as_before.thread = old.thread.clone();
     as_before.timestamp_ms = old.timestamp_ms;
-    merge(std::slice::from_ref(old), vec![as_before]).pop()
+    // Listed with a draft more, or less: its other messages are the same.
+    as_before.message_labels = old.message_labels.clone();
+    let mut shown = merge(std::slice::from_ref(old), vec![as_before]).pop()?;
+    shown.message_labels = now.message_labels.clone();
+    Some(shown)
 }
 
 /// Whether a thread has a draft in it (Gmail's DRAFT label on the thread).

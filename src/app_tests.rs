@@ -3316,6 +3316,44 @@ fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
 }
 
 #[test]
+fn a_reply_s_conversation_never_goes_blank_as_it_is_sent() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    // Every step of the app's work from here: what the reader draws of the conversation.
+    let watch = |cx: &mut gpui::VisualTestContext, when: &str| {
+        for _ in 0..5_000 {
+            let m1 = nimbra.update(cx, |n, _| {
+                n.with_held(|n| {
+                    let mail = &n.mails[n.selected];
+                    mail.loaded && mail.messages().iter().any(|m| m.header.key == "m1")
+                })
+            });
+            assert!(m1, "blank {when}");
+            if !cx.executor().tick() {
+                return;
+            }
+        }
+    };
+    // Listed again with its saved draft while Undo waits.
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    watch(cx, "listed with its draft");
+    // Sent, and listed again without it.
+    fake.add_message("t1", &draft, &["SENT"], 2_000);
+    let undo = undo_time(&nimbra, cx);
+    for _ in 0..(undo.as_millis() / 250 + 8) {
+        cx.executor().advance_clock(Duration::from_millis(250));
+        watch(cx, "being sent");
+    }
+    assert_eq!(sent(&fake).len(), 1);
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    watch(cx, "listed as sent");
+    assert!(shown_in_t1(&nimbra, cx).contains(&draft));
+}
+
+#[test]
 fn a_reply_folds_no_message_open_in_its_conversation_when_sent_or_listed() {
     let fake = Fake::new("me@example.com");
     fake.add_message("t1", "m0", &["INBOX"], 500);

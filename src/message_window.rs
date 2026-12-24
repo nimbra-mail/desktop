@@ -688,6 +688,7 @@ impl Render for MessageWindow {
             .into_iter()
             .collect();
         self.mail_views.set_notches(notches);
+        self.mail_views.take_over(&self.owner.read(cx).sent_copies);
         if !self.mail_views.sync(
             wanted,
             look,

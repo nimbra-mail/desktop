@@ -1138,8 +1138,33 @@ impl Nimbra {
         let held = self.held.as_ref()?;
         let now = self.mails.get(self.selected).filter(|m| !m.loaded)?;
         let same = self.thread_key(held) == self.thread_key(now);
-        let draft = crate::data::has_draft(held) || crate::data::has_draft(now);
-        (same && !draft).then(|| crate::data::with_messages_of(held, now))?
+        if !same {
+            return None;
+        }
+        // A draft in it may have been written on, or sent, since: its old text is not shown.
+        // The reply written here is no message of it yet (`leave_out_own_drafts`): saved, or
+        // on its way, it leaves the others as they are.
+        let messages = held.messages();
+        let draft = self.mailbox.base() == View::Drafts
+            || messages.iter().any(|m| m.header.draft)
+            || (crate::data::has_draft(held) || crate::data::has_draft(now))
+                && !self.answered_here(&self.thread_key(now), &messages);
+        (!draft).then(|| crate::data::with_messages_of(held, now))?
+    }
+
+    /// Whether a reply to `thread` is being written here, is on its way, or was just sent:
+    /// its own copy is among the conversation's `messages`.
+    fn answered_here(&self, thread: &ThreadKey, messages: &[crate::data::Earlier]) -> bool {
+        let (id, account) = thread;
+        self.composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .filter_map(|c| c.answers.as_ref())
+            .any(|(of, answered)| of == account && answered == id)
+            || self.on_its_way_to(account, id)
+            || messages.iter().any(|m| {
+                let sent = &m.header.message_id;
+                self.sent_copies.iter().any(|(_, copy)| copy == sent)
+            })
     }
 
     /// The open conversation as the reader shows it: what a click in it is about. Its row
@@ -1154,7 +1179,7 @@ impl Nimbra {
 
     /// Draws with the open conversation as it was, while it is read again (`held`): in its
     /// row for as long as `draw` runs and no longer, so nothing saves or copies the old
-    /// content as the new. Not a draft, whose old text is no longer it.
+    /// content as the new. Not one showing a draft, whose old text may no longer be it.
     pub(super) fn with_held<R>(&mut self, draw: impl FnOnce(&mut Self) -> R) -> R {
         let row = self.selected;
         let Some(shown) = self.held_open() else {
@@ -1341,6 +1366,7 @@ impl Nimbra {
         );
         let notches = self.notches(viewport);
         self.mail_views.set_notches(notches);
+        self.mail_views.take_over(&self.sent_copies);
         if !self
             .mail_views
             .sync(wanted, look, &account, zoom, shown, cover, window)

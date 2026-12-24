@@ -1582,6 +1582,9 @@ const ON_ITS_WAY: &str = "on-its-way:";
 /// conversation (a provider that files it elsewhere, or a slow Sent copy not read again).
 pub(super) const ON_ITS_WAY_FOR: Duration = Duration::from_secs(5 * 60);
 
+/// How many replies sent are remembered with their own copies (`Nimbra::sent_copies`).
+const SENT_COPIES: usize = 20;
+
 /// Whether `header` is a reply on its way's (`OnItsWay`), shown only in this run.
 fn on_its_way(header: &Header) -> bool {
     header.message_id.starts_with(ON_ITS_WAY)
@@ -1748,6 +1751,12 @@ impl Nimbra {
         })
     }
 
+    /// Whether a reply to `account`'s conversation `thread` is on its way.
+    pub(super) fn on_its_way_to(&self, account: &str, thread: &str) -> bool {
+        let mut going = self.on_its_way.iter();
+        going.any(|w| w.account == account && w.thread == thread)
+    }
+
     /// Takes the reply `serial` sent back out of its conversation: undone, or not sent.
     pub(super) fn drop_on_its_way(&mut self, serial: u64, cx: &mut Context<Self>) {
         let Some(at) = self.on_its_way.iter().position(|w| w.serial == serial) else {
@@ -1828,17 +1837,26 @@ impl Nimbra {
         thread: &str,
         messages: &mut Vec<mail::Message>,
     ) {
+        let sent_copies = &mut self.sent_copies;
         self.on_its_way.retain(|w| {
-            let from = &w.message.header.from.address;
-            w.account != account
-                || w.thread != thread
-                || !w.sent
-                || !messages.iter().any(|m| {
-                    !m.key.is_empty()
-                        && !w.before.contains(&m.key)
-                        && (m.own_copy || m.from.address.eq_ignore_ascii_case(from))
-                })
+            if w.account != account || w.thread != thread || !w.sent {
+                return true;
+            }
+            let header = &w.message.header;
+            let Some(copy) = messages.iter().find(|m| {
+                !m.key.is_empty()
+                    && !w.before.contains(&m.key)
+                    && (m.own_copy || m.from.address.eq_ignore_ascii_case(&header.from.address))
+            }) else {
+                return true;
+            };
+            if !copy.message_id.is_empty() {
+                sent_copies.push((header.message_id.clone(), copy.message_id.clone()));
+            }
+            false
         });
+        let old = self.sent_copies.len().saturating_sub(SENT_COPIES);
+        self.sent_copies.drain(..old);
         let ours = self
             .on_its_way
             .iter()
