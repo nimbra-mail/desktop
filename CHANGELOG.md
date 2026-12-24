@@ -6,6 +6,10 @@
 
 - **A see-through sidebar on Linux.** The desktop now shows softly blurred through the sidebar, as on the Mac. It needs a Wayland desktop that blurs behind windows, such as KDE Plasma, GNOME 51, Hyprland, niri or COSMIC. On X11, with the desktop's blur turned off or with increased contrast, the sidebar stays solid.
 
+### Fixed
+
+- **A first launch opens on Connect your inbox again.** With no account added yet, Nimbra stayed on the loading screen instead of asking which account to connect. Thanks, [SpaceMan2049](https://github.com/SpaceMan2049), for the report.
+
 ## [0.1.84] - 2026-12-24
 
 ### New

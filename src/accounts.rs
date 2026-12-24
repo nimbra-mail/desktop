@@ -625,7 +625,15 @@ impl Nimbra {
                 cx.notify();
                 return;
             }
-            None => return,
+            // No sign-in to read, as on a first launch, with no account yet: the welcome,
+            // never the loading screen for good.
+            None => {
+                if !self.is_demo() {
+                    self.status = Status::SignedOut;
+                    cx.notify();
+                }
+                return;
+            }
         };
         let prefetched = prefetch::reading(&id);
         let reading = self.read_keychain(cx);

@@ -5305,6 +5305,24 @@ fn choosing_a_sent_folder_files_the_kept_copies_at_once() {
 }
 
 #[test]
+fn a_first_launch_with_no_account_shows_the_welcome() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // As `Nimbra::new` leaves a release build (Google's sign-in set up) with no account.
+    nimbra.update(cx, |n, cx| {
+        n.config = gmail::Config::new("test.apps.googleusercontent.com", None);
+        assert!(n.config.is_some());
+        n.settings.accounts.clear();
+        n.mails.clear();
+        n.status = Status::Loading;
+        n.connect(false, cx);
+    });
+    frames(cx, 3);
+    assert!(nimbra.read_with(cx, |n, _| n.status == Status::SignedOut));
+    assert!(cx.debug_bounds("status-welcome").is_some(), "the welcome");
+}
+
+#[test]
 fn the_welcome_and_add_account_fit_a_narrow_tile() {
     use gpui::px;
     let mut app = gpui::TestAppContext::single();
