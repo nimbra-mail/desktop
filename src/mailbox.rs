@@ -1483,6 +1483,13 @@ impl Nimbra {
         } else {
             None
         };
+        // Every account's category that none of them lists any more: All inboxes instead.
+        let view = view.map(|view| {
+            let gone = view.is_every()
+                && in_split(view.base())
+                && !self.split_of(true).contains(&view.base());
+            if gone { View::ALL_INBOXES } else { view }
+        });
         // An inbox category the account no longer lists (`shown_split`): not opened.
         let listed =
             |view: &View| view.is_every() || !in_split(*view) || self.shown_split().contains(view);

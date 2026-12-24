@@ -1132,7 +1132,7 @@ impl Nimbra {
     /// threads, with a shared mailbox's key before it as its thread has (`b;T`).
     fn message_row_of(&self, mail: &Mail, header: &crate::data::Header) -> Option<String> {
         let thread = mail.id.as_deref().filter(|id| !mail::is_message_row(id))?;
-        let message = if self.has_folders(self.account_of(mail)) {
+        let message = if self.over_imap(self.account_of(mail)) {
             let id = header.message_id.trim();
             if id.is_empty() {
                 return None;
@@ -3003,5 +3003,27 @@ mod tests {
         assert!(soon.contains(':'), "{soon}");
         let later = snooze_time(at(20));
         assert!(!later.contains(':'), "{later}");
+    }
+
+    #[test]
+    fn gmail_over_imap_names_a_message_by_its_message_id() {
+        use crate::app::app_tests::{as_gmail_imap, launched_with, server_with};
+        let fake = server_with("me@gmail.com", "w1");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+        as_gmail_imap(&nimbra, cx);
+        // Its labels are Gmail's, but its messages go by IMAP's ids, not by the row's key.
+        nimbra.read_with(cx, |n, _| {
+            let header = crate::data::Header {
+                key: "key".into(),
+                message_id: "<m1@example.com>".into(),
+                ..Default::default()
+            };
+            let hash = nimbra_core::imap_mail::thread_id_for(&[], None, "<m1@example.com>");
+            assert_eq!(
+                n.message_row_of(&n.mails[0], &header),
+                Some(mail::message_row_id("w1", &hash))
+            );
+        });
     }
 }

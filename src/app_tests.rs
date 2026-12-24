@@ -131,6 +131,23 @@ pub(super) fn as_microsoft(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestCon
     })
 }
 
+/// Makes the account shown Gmail's with an app password (over IMAP, its servers Gmail's),
+/// still connected to the server in memory it was launched on. Its id.
+pub(super) fn as_gmail_imap(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+    nimbra.update(cx, |nimbra, cx| {
+        let id = nimbra.account_id.clone();
+        let entry = nimbra
+            .settings
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .expect("the account shown");
+        entry.servers = Some(crate::servers::gmail(&entry.email));
+        nimbra.save_settings(cx);
+        id
+    })
+}
+
 /// The app launched with an account for each of `servers`, as an earlier run saved them:
 /// accounts of their own servers (IMAP), each with its sign-in saved, the first shown. Their
 /// ids, in that order.
@@ -1320,6 +1337,24 @@ fn a_launch_left_on_all_inboxes_opens_there_at_once() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) =
         launched_after(&mut app, &[work, home], |ids| left_on_all_inboxes(&ids[0]));
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["h1", "w1"]);
+}
+
+#[test]
+fn a_launch_left_on_a_category_no_account_has_opens_all_inboxes() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+        let people = View::every(View::Primary);
+        let place = crate::place::Place::of(&ids[0], people, None).expect("a place");
+        crate::place::save(place);
+    });
     assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
     let mut listed = rows(&nimbra, cx);
     listed.sort();

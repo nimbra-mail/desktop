@@ -2636,6 +2636,7 @@ impl Nimbra {
             let hover = t.hover;
             // Why it waits, and when it goes on, under the bar.
             let paused = self.fills_paused().filter(|_| !done);
+            let waits = paused.is_some();
             let note = div()
                 .id("downloading-mail")
                 // What it is doing, and how far (the bar says it too) or why it waits.
@@ -2719,9 +2720,13 @@ impl Nimbra {
                             )
                         }),
                 )
-                .child(match bar {
-                    Some(bar) => crate::ui::progress_bar(t, "downloading-bar", bar, 3.),
-                    None => div().w_full().h(dp(3.)).rounded_full().bg(t.hover),
+                // With no total yet the bar goes back and forth, and there is none while that
+                // would be wrong (it waits) or unwanted (Reduce motion): an empty track
+                // looks stuck.
+                .children(match bar {
+                    Some(bar) => Some(crate::ui::progress_bar(t, "downloading-bar", bar, 3.)),
+                    None if waits || crate::system::reduces_motion() => None,
+                    None => Some(crate::ui::busy_bar(t, "counting-bar", 3.)),
                 })
                 .children(paused.map(|paused| meta(paused, t.text3)));
             let shown = div().pb(dp(6.)).child(note).into_any_element();

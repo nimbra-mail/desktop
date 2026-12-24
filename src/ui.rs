@@ -1016,6 +1016,39 @@ pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height:
     div().w_full().child(track)
 }
 
+/// `progress_bar` while there is no total yet: a short bar gliding from one end of the track
+/// to the other and back, so it never looks stuck. The text beside it says what is going on.
+pub fn busy_bar(t: &Theme, id: &'static str, height: f32) -> Div {
+    /// The bar's width, as a share of the track's.
+    const WIDTH: f32 = 0.35;
+    /// There and back.
+    const ROUND: std::time::Duration = std::time::Duration::from_millis(2600);
+    div()
+        .relative()
+        .w_full()
+        .h(dp(height))
+        .rounded_full()
+        .bg(t.hover)
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .h_full()
+                .w(gpui::relative(WIDTH))
+                .rounded_full()
+                .bg(bar_fill(t))
+                .with_animation(
+                    id,
+                    gpui::Animation::new(ROUND).repeat().with_max_fps(60.),
+                    |bar, delta| {
+                        // Slows into each end.
+                        let at = 0.5 - 0.5 * (std::f32::consts::TAU * delta).cos();
+                        bar.left(gpui::relative(at * (1. - WIDTH)))
+                    },
+                ),
+        )
+}
+
 /// Each primary button's glow, by key: whether the pointer is on it, and the fade toward
 /// that (from `from`, since `since`).
 #[derive(Clone, Copy, Default)]

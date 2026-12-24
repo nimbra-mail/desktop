@@ -226,7 +226,13 @@ impl Nimbra {
     /// The inbox categories the sidebar lists (`listing::split_mailboxes`): the shown
     /// account's, or under All inboxes every account's together (at least its inbox).
     pub(super) fn shown_split(&self) -> Vec<View> {
-        let styles: Vec<CategoryStyle> = if self.every_mode() {
+        self.split_of(self.every_mode())
+    }
+
+    /// The inbox categories of every account in the Space together (`every`), or of the
+    /// account shown.
+    pub(super) fn split_of(&self, every: bool) -> Vec<View> {
+        let styles: Vec<CategoryStyle> = if every {
             self.settings
                 .space_accounts()
                 .map(|a| self.settings.categories(a))
@@ -245,7 +251,6 @@ impl Nimbra {
                 .iter()
                 .any(|s| nimbra_core::listing::split_mailboxes(*s).contains(view))
         };
-        let every = self.every_mode();
         [
             View::Inbox,
             View::Priority,
@@ -287,8 +292,15 @@ impl Nimbra {
 
     /// The account keeps mail in folders (IMAP, Microsoft): a message is in one, so it is
     /// a folder the app names, not a label. Gmail's labels and JMAP's mailboxes can be
-    /// several on a message.
+    /// several on a message, Gmail's over IMAP too (an app password, `gmail_imap`): there
+    /// the engine puts them on a message where it is.
     pub(super) fn has_folders(&self, id: &str) -> bool {
+        self.over_imap(id) && !self.gmail_imap(id)
+    }
+
+    /// The account's mail is read over IMAP (Microsoft's and Gmail's with an app password
+    /// too), which names a message by its Message-ID, not by an id of the server's.
+    pub(super) fn over_imap(&self, id: &str) -> bool {
         matches!(
             self.kind_of(id),
             Some(AccountKind::Imap | AccountKind::Microsoft)
