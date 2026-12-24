@@ -223,6 +223,9 @@ mod place_tests;
 #[path = "pull_tests.rs"]
 mod pull_tests;
 #[cfg(test)]
+#[path = "quick_tests.rs"]
+mod quick_tests;
+#[cfg(test)]
 #[path = "reader_keys_tests.rs"]
 mod reader_keys_tests;
 #[cfg(test)]
@@ -259,6 +262,8 @@ mod panes;
 
 #[path = "pictures.rs"]
 mod pictures;
+#[path = "quick_run.rs"]
+mod quick_run;
 #[path = "row_people.rs"]
 mod row_people;
 
@@ -1609,6 +1614,13 @@ pub struct Nimbra {
     /// Threads snoozed from a mailbox that keeps listing them (All Mail, Starred, a label,
     /// search results): what Undo puts back, as `Z` would for a row taken out.
     undo_in_place: Option<Vec<threads::InPlace>>,
+    /// What the last quick action changed, for Undo (`quick_run`).
+    undo_quick: Option<quick_run::UndoQuick>,
+    /// The same for those before it whose rows Undo can still bring back.
+    quick_behind: Vec<quick_run::UndoQuick>,
+    /// Conversations a quick action could not put in their folder, and why: they do not
+    /// leave the inbox (`start_steps`).
+    unfiled: HashMap<ThreadKey, anyhow::Error>,
     /// A message deleted alone from its conversation (its own ⋯), for Undo: the thread
     /// and the message's key.
     undo_message: Option<(ThreadKey, String)>,
@@ -1683,6 +1695,8 @@ pub struct Nimbra {
     note_edits: Vec<note_card::NoteEdit>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
+    /// The quick actions their menu lists, by id (`Menu::Quick`).
+    menu_quick: Vec<String>,
     /// A thread to open once it appears in the list (from a clicked notification or a
     /// search result).
     open_when_listed: Option<mailbox::Wanted>,
@@ -1853,6 +1867,8 @@ pub struct Nimbra {
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
     more_on_start: bool,
+    /// NIMBRA_SCREEN=quick-actions or quick-actions-bulk: their menu, the same.
+    quick_on_start: bool,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
     queue_on_start: bool,
     /// NIMBRA_SCREEN=queue-toast: the move's Undo pill, not Actions (screenshots).
@@ -2522,6 +2538,9 @@ impl Nimbra {
             waking: HashSet::new(),
             wake_failures: HashMap::new(),
             undo_in_place: None,
+            undo_quick: None,
+            quick_behind: Vec::new(),
+            unfiled: HashMap::new(),
             undo_message: None,
             undo_nested: None,
             dragged_label: None,
@@ -2556,6 +2575,7 @@ impl Nimbra {
             _new_label_subscription: None,
             note_edits: Vec::new(),
             move_targets: Vec::new(),
+            menu_quick: Vec::new(),
             editor: None,
             editor_failed: false,
             certificates: Default::default(),
@@ -2716,6 +2736,7 @@ impl Nimbra {
             snooze_keys: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
+            quick_on_start: screen.starts_with("quick-actions"),
             queue_on_start: screen.starts_with("queue") && screen != "queue-toast",
             queue_toast_on_start: screen == "queue-toast",
             send_later_on_start: match screen.as_str() {
@@ -3131,7 +3152,7 @@ impl Nimbra {
             }
         }
         // NIMBRA_SCREEN=bulk picks three threads (screenshots).
-        if screen == "bulk" {
+        if matches!(screen.as_str(), "bulk" | "quick-actions-bulk") {
             this.picked = this.visible().into_iter().take(3).collect();
         }
         // NIMBRA_SCREEN=update: a new version is ready, with its card (screenshots).
@@ -5796,6 +5817,11 @@ impl Nimbra {
                 this.toggle_menu(Menu::More, window, cx)
             });
         }
+        if std::mem::take(&mut self.quick_on_start) {
+            cx.defer_in(window, |this, window, cx| {
+                this.toggle_menu(Menu::Quick, window, cx)
+            });
+        }
         if std::mem::take(&mut self.queue_toast_on_start)
             && let Some(job) = self.jobs.first()
         {
@@ -6235,6 +6261,13 @@ impl Nimbra {
                     cx.propagate();
                 }
             }))
+            .on_action(
+                cx.listener(|this, run: &crate::quick_actions::RunQuickAction, _, cx| {
+                    if !this.palette && this.aim(cx) {
+                        this.run_quick_action(&run.0, cx)
+                    }
+                }),
+            )
             .on_action(cx.listener(|this, _: &NextSpace, _, cx| this.step_space(1, cx)))
             .on_action(cx.listener(|this, _: &PrevSpace, _, cx| this.step_space(-1, cx)))
             // A click anywhere but the sidebar gives the keys back to the list.
