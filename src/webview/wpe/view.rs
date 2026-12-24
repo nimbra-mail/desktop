@@ -26,9 +26,10 @@ use gpui::{
     ScrollDelta, ScrollEvent, Window, point, px,
 };
 
-use super::frames::{Frame, PENDING};
 use super::{Event, Sink, VIEWS, fns, loader, run};
-use crate::webview::{Bounds as Rect, anchor_for, dark_script, document_with, head, mark};
+use crate::webview::menu::{EmailMenu, EmailMenuItem};
+use crate::webview::tiles::{Frame, PENDING};
+use crate::webview::{Bounds as Rect, anchor_for, dark_script_over, document_with, head, mark};
 
 /// The tallest the view is made, in points, and in device pixels: taller emails are shown
 /// through it, scrolled.
@@ -91,58 +92,6 @@ pub(super) struct Shared {
 /// The email's view on Linux through WPE.
 pub struct WpeView {
     shared: Rc<Shared>,
-}
-
-/// What a right-click in an email (or the message editor, `super::editor`) offers: Nimbra
-/// shows it in its own menu (`menus.rs`).
-pub struct EmailMenu {
-    /// The window the email is in, and where in it the menu opens (window points).
-    pub window: gpui::AnyWindowHandle,
-    pub at: gpui::Point<Pixels>,
-    pub items: Vec<EmailMenuItem>,
-    /// Does what an item says, in the view it was opened in.
-    picked: Picked,
-}
-
-/// What picking an item of an `EmailMenu` does.
-type Picked = Box<dyn Fn(&EmailMenuItem, &mut App)>;
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum EmailMenuItem {
-    /// The link under the pointer, to the system's browser (or Nimbra's composer).
-    OpenLink(String),
-    CopyLink(String),
-    /// A spelling suggestion for the word clicked in the editor: its place among the
-    /// suggestions, and the word.
-    Guess(usize, String),
-    /// The editor's: what is selected, and the clipboard.
-    Cut,
-    /// What is selected in the email.
-    Copy,
-    Paste,
-    SelectAll,
-}
-
-impl EmailMenu {
-    /// A menu for the view at `window`, `at`, whose items `picked` does.
-    pub(super) fn new(
-        window: gpui::AnyWindowHandle,
-        at: gpui::Point<Pixels>,
-        items: Vec<EmailMenuItem>,
-        picked: impl Fn(&EmailMenuItem, &mut App) + 'static,
-    ) -> Self {
-        Self {
-            window,
-            at,
-            items,
-            picked: Box::new(picked),
-        }
-    }
-
-    /// Does what `item` says, as the user picked it.
-    pub fn pick(&self, item: &EmailMenuItem, cx: &mut App) {
-        (self.picked)(item, cx);
-    }
 }
 
 impl Shared {
@@ -236,6 +185,17 @@ impl WpeView {
         // The app draws the page: its window's own presses reach the app.
         _pressed: impl Fn() + 'static,
     ) -> Option<Self> {
+        Self::with_events_over(window, loaded, ended, hovered, None)
+    }
+
+    /// As `with_events`, its darkening script made around `surface`.
+    pub fn with_events_over(
+        window: &gpui::Window,
+        loaded: impl Fn() + 'static,
+        ended: impl Fn() + 'static,
+        hovered: impl Fn(Option<String>) + 'static,
+        surface: Option<[u8; 3]>,
+    ) -> Option<Self> {
         if !super::installed() {
             return None;
         }
@@ -243,7 +203,7 @@ impl WpeView {
         let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let scale = super::page_scale(window.scale_factor());
         let mark = mark();
-        let script = c_string(&dark_script(&mark));
+        let script = c_string(&dark_script_over(&mark, surface));
         let made = run(move || {
             let Some(fns) = fns() else {
                 return;
@@ -514,9 +474,20 @@ impl WpeView {
     /// Makes the page see a light or dark colour scheme, following the app's theme; with
     /// `darken`, light emails get a dark page too. Takes effect at the next `show`.
     pub fn set_dark(&self, dark: bool, darken: bool) {
+        self.set_dark_over(dark, darken, None);
+    }
+
+    /// As `set_dark`, on `surface` where one is given.
+    pub fn set_dark_over(&self, dark: bool, darken: bool, surface: Option<[u8; 3]>) {
         let darkened = dark && darken;
         self.shared.darkened.set(darkened);
-        let (r, g, b) = if darkened {
+        let (r, g, b) = if let (true, Some([r, g, b])) = (darkened, surface) {
+            (
+                f64::from(r) / 255.,
+                f64::from(g) / 255.,
+                f64::from(b) / 255.,
+            )
+        } else if darkened {
             dark_surface()
         } else {
             (1., 1., 1.)
@@ -567,7 +538,12 @@ impl WpeView {
         }
         {
             let frame = s.frame.borrow();
-            frame.paint(point(px(full.0), px(full.1 + frame.tag)), None, window);
+            frame.paint(
+                point(px(full.0), px(full.1 + frame.tag)),
+                None,
+                super::page_scale(window.scale_factor()),
+                window,
+            );
         }
         if !s.click_through.get() {
             window.set_cursor_style(s.cursor.get(), &hitbox);
@@ -578,7 +554,12 @@ impl WpeView {
     fn listen(&self, hitbox: Hitbox, window: &mut Window) {
         let (s, over) = (self.shared.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || s.click_through.get() || !over.is_hovered(window) {
+            // Back and forward are the app's, not a click in the email.
+            if phase != DispatchPhase::Bubble
+                || s.click_through.get()
+                || !over.is_hovered(window)
+                || matches!(event.button, MouseButton::Navigate(_))
+            {
                 return;
             }
             if let Some(focus) = s.focus.borrow().as_ref() {
@@ -601,6 +582,9 @@ impl WpeView {
         });
         let s = self.shared.clone();
         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+            if matches!(event.button, MouseButton::Navigate(_)) {
+                return;
+            }
             let bit = button_bit(button(event.button));
             if phase != DispatchPhase::Bubble || s.pressed.get() & bit == 0 {
                 return;
@@ -621,8 +605,19 @@ impl WpeView {
             if phase != DispatchPhase::Bubble {
                 return;
             }
-            let inside = !s.click_through.get() && over.is_hovered(window);
             let (x, y) = s.local(event.position);
+            // A release the page never saw (a menu took it): its buttons are up, and a drag
+            // it was selecting by ends here.
+            if event.pressed_button.is_none() && s.pressed.get() != 0 {
+                let held = s.pressed.replace(0);
+                if held & button_bit(1) != 0 {
+                    let mods = modifiers(&event.modifiers, 0);
+                    s.send(move |fns, view| unsafe {
+                        (fns.nimbra_wpe_view_pointer)(view, 1, x, y, 1, 0, mods)
+                    });
+                }
+            }
+            let inside = !s.click_through.get() && over.is_hovered(window);
             if inside || s.pressed.get() != 0 {
                 s.inside.set(inside);
                 let mods = modifiers(&event.modifiers, s.pressed.get());

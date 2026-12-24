@@ -542,6 +542,14 @@ impl Slot {
         }
     }
 
+    /// Whether the app draws its email itself (Blitz's), and so can draw over it.
+    pub fn drawn_by_app(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.view.drawn_by_app();
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
     /// The link its page rings (`mark_link`).
     pub fn marked_link(&self) -> Option<usize> {
         self.marked.get()
@@ -600,6 +608,10 @@ pub struct MailViews {
     /// Where the app's notices sit over the emails (design points), cut out of every open
     /// one (`set_notches`).
     notches: Vec<(f32, f32, f32, f32)>,
+    /// The engine the views were made by (Linux): another one chosen lets them all go, in
+    /// every window, so they are made again by it (`sync`).
+    #[cfg(target_os = "linux")]
+    engine: Option<crate::webview::linux::Engine>,
 }
 
 impl Drop for Slot {
@@ -655,6 +667,8 @@ impl MailViews {
                 lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
+                #[cfg(target_os = "linux")]
+                engine: None,
             },
             events,
         )
@@ -694,6 +708,13 @@ impl MailViews {
         for image in self.dropped.borrow_mut().drain(..) {
             let _ = window.drop_image(image);
         }
+        #[cfg(target_os = "linux")]
+        {
+            let engine = crate::webview::linux::engine();
+            if self.engine.replace(engine).is_some_and(|was| was != engine) {
+                self.clear();
+            }
+        }
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
         // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
@@ -727,6 +748,9 @@ impl MailViews {
         }
         self.zoom = zoom;
         self.shown = shown;
+        // How much of an email shows at most, in window points as views are placed: what of
+        // a hidden one is painted ahead.
+        let screen = f32::from(window.viewport_size().height);
         // While an open email is still loading, the hidden ones (loaded ahead, for a fold
         // to open at once) wait: they share its web process and would hold it up.
         let open_loading = wanted
@@ -850,6 +874,7 @@ impl MailViews {
                 slot.measure();
             }
             if open {
+                slot.view.paint_ahead(None);
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
@@ -866,6 +891,12 @@ impl MailViews {
                 continue;
             }
             slot.view.set_visible(false);
+            // The latest email of a conversation beside it is painted ahead too, to open at
+            // once; a folded one only laid out.
+            // At the window's scale, as when it shows (the open one's is given as it is
+            // drawn), so it opens without being laid out again.
+            slot.view.set_scale(window.scale_factor());
+            slot.view.paint_ahead(latest.then_some(screen));
             // Laid out where it will show, so its height is known before it opens. (Once
             // placed, it keeps the frame its column gave it.)
             let column = self.column.get();
@@ -1000,9 +1031,15 @@ impl MailViews {
                 {
                     self.restarts.remove(&key);
                 }
+                // One that can never show its email (Blitz's, too big or failing) is not tried
+                // again: it would end the same way.
+                let for_good = self
+                    .slots
+                    .get(&key)
+                    .is_some_and(|slot| slot.view.ended_for_good());
                 let restarts = self.restarts.entry(key.clone()).or_default();
                 *restarts += 1;
-                if *restarts > RESTARTS {
+                if for_good || *restarts > RESTARTS {
                     if let Some(slot) = self.slots.get(&key) {
                         slot.gave_up.set(true);
                         slot.view.set_visible(false);

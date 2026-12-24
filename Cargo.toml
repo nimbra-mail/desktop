@@ -14,7 +14,7 @@ license = "GPL-3.0-or-later"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.124" }
+nimbra-core = { git = "https://github.com/MDrueke/core", branch = "composer-editor" }
 anyhow = "1.0.105"
 base64 = "0.23"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -57,6 +57,10 @@ scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.2"
+# Checks the native editor's spelling with the system's Hunspell dictionaries (`src/rich_editor/spelling.rs`).
+spellbook = "0.4"
+# Already in the tree: reads the Hunspell dictionaries that are not UTF-8.
+encoding_rs = "0.8"
 unicode-segmentation = "1.13.3"
 # Accent-insensitive search in the menus' pickers (labels, languages).
 unicode-normalization = "0.1.26"
@@ -73,7 +77,7 @@ rmcp = { version = "~3.15", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.124", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/MDrueke/core", branch = "composer-editor", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -170,6 +174,29 @@ gpui_platform_linux = "0.3.0"
 libc = "0.2"
 x11rb = "0.13"
 zbus = "6"
+# Blitz, the other engine emails in their own formatting can be drawn with
+# (`src/webview/blitz/`): HTML and CSS laid out in Rust and painted on the CPU by vello_cpu,
+# with no web process. Pinned exactly: Blitz is in beta and changes its API between them.
+# No SVG, web fonts in WOFF, accessibility tree, file inputs or custom widgets: mail needs
+# none of them.
+blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = [
+    "complex-scripts", "floats", "system-fonts", "text-transform-icu",
+] }
+blitz-html = "=0.3.0-beta.8"
+blitz-paint = { version = "=0.3.0-beta.8", default-features = false }
+blitz-traits = "=0.3.0-beta.8"
+anyrender = "=0.16.0"
+anyrender_vello_cpu = "=0.20.0"
+# What Blitz's painting and requests take, at the versions it uses: Stylo, Parley and
+# anyrender pinned with it, as a Blitz beta is made against exactly them.
+bytes = "1"
+cursor-icon = "1"
+data-url = "0.3"
+keyboard-types = "0.8"
+kurbo = "0.13"
+parley = { version = "=0.14.0", default-features = false }
+peniko = "0.6"
+style = { package = "stylo", version = "=0.26.0" }
 
 # The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
 # resource compiler. Only built when building on Windows.

@@ -111,6 +111,18 @@ pub fn document(body: &str, images: bool) -> String {
 /// before the mail. Web addresses the mail writes out as text are links, as in the reader
 /// (`rich::link_bare_urls`). Mail nested too deep to be drawn is brought up (`shallow`).
 fn document_with(body: &str, images: bool, head: &str) -> String {
+    page(body, images, geist(), head)
+}
+
+/// `document`, for an engine that has Geist without being given it (Blitz: `GEIST`).
+#[cfg(target_os = "linux")]
+pub(crate) fn document_without_fonts(body: &str, images: bool) -> String {
+    page(body, images, "", "")
+}
+
+/// The page of a mail: its policy, `fonts` (`@font-face` rules), the defaults, `head`, and
+/// the mail.
+fn page(body: &str, images: bool, fonts: &str, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
@@ -118,8 +130,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
-         <style>{}</style><style>{DEFAULTS}</style>{head}{}",
-        geist(),
+         <style>{fonts}</style><style>{DEFAULTS}</style>{head}{}",
         without_loading_tags(&nimbra_core::rich::link_bare_urls(&shallow(body)))
     )
 }
@@ -135,20 +146,18 @@ pub(crate) fn font_face(family: &str, weight: &str, bytes: &[u8]) -> String {
     )
 }
 
+/// Geist's regular and semibold, for emails that choose no font of their own.
+pub(crate) const GEIST: [&[u8]; 2] = [
+    include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+];
+
 /// Geist for emails that choose no font of their own (`DEFAULTS`): regular, and semibold
 /// for anything bolder (as the message editor has it), made once.
 fn geist() -> &'static str {
     static FACES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     FACES.get_or_init(|| {
-        font_face(
-            "Geist",
-            "100 500",
-            include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
-        ) + &font_face(
-            "Geist",
-            "600 900",
-            include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
-        )
+        font_face("Geist", "100 500", GEIST[0]) + &font_face("Geist", "600 900", GEIST[1])
     })
 }
 
@@ -335,9 +344,15 @@ fn head(mark: &str, darkened: bool) -> String {
 }
 
 /// `dark_mail.js`, made to darken only a page with `mark`.
-#[cfg(any(target_os = "windows", target_os = "linux", test))]
+#[cfg(any(target_os = "windows", test))]
 fn dark_script(mark: &str) -> String {
-    dark_mail().replacen(
+    dark_script_over(mark, None)
+}
+
+/// `dark_script` around `surface` (a page that stands on a colour of its own).
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn dark_script_over(mark: &str, surface: Option<[u8; 3]>) -> String {
+    dark_mail_over(surface).replacen(
         "const ONLY_WITH = null;",
         &format!("const ONLY_WITH = '{mark}';"),
         1,
@@ -345,9 +360,14 @@ fn dark_script(mark: &str) -> String {
 }
 
 /// `dark_mail.js` with the dark surface of the colours chosen.
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
+#[cfg(target_os = "macos")]
 fn dark_mail() -> String {
-    let [r, g, b] = crate::theme::Theme::dark_surface();
+    dark_mail_over(None)
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
+fn dark_mail_over(surface: Option<[u8; 3]>) -> String {
+    let [r, g, b] = surface.unwrap_or_else(crate::theme::Theme::dark_surface);
     DARK_MAIL.replacen(
         "const SURFACE = [14, 14, 20];",
         &format!("const SURFACE = [{r}, {g}, {b}];"),
@@ -556,9 +576,15 @@ pub(crate) use windows::name_for_screen_readers;
 pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+#[cfg(target_os = "linux")]
+pub mod blitz;
+#[cfg(target_os = "linux")]
+pub(crate) mod menu;
+#[cfg(target_os = "linux")]
+pub(crate) mod tiles;
 #[cfg(target_os = "linux")]
 pub mod wpe;
 
@@ -572,6 +598,25 @@ mod other;
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
 pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+
+/// Where a view stands on a colour of its own (the composer's quote), only Linux's
+/// views take it into account.
+#[cfg(not(target_os = "linux"))]
+impl HtmlView {
+    pub fn with_events_over(
+        window: &gpui::Window,
+        loaded: impl Fn() + 'static,
+        ended: impl Fn() + 'static,
+        hovered: impl Fn(Option<String>) + 'static,
+        _surface: Option<[u8; 3]>,
+    ) -> Option<Self> {
+        Self::with_events(window, loaded, ended, hovered, || {})
+    }
+
+    pub fn set_dark_over(&self, dark: bool, darken: bool, _surface: [u8; 3]) {
+        self.set_dark(dark, darken);
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -4965,7 +4965,8 @@ impl SettingsWindow {
             },
         );
         // Under the theme, as part of how the dark one looks: light emails darkened with it
-        // (`dark_mail.js`, on every platform), or left as their senders made them.
+        // (`dark_mail.js` on every platform, or Blitz's `dark.rs`), or left as their senders
+        // made them.
         let dark_emails_row = self.toggle(
             t,
             setting!(
@@ -6257,9 +6258,115 @@ impl SettingsWindow {
             files_row,
         ];
         rows.extend(duplicates_row);
+        #[cfg(target_os = "linux")]
+        rows.push(self.renderer_row(t, cx));
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
+    }
+
+    /// Reading › Email renderer (Linux): WebKit or Blitz. A change shows at once: the open
+    /// emails' views are let go of, and made again by the engine chosen.
+    #[cfg(target_os = "linux")]
+    fn renderer_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use crate::webview::linux::{Engine, forced, webkit_runs};
+        use nimbra_core::settings::HtmlRenderer;
+        let chosen = self.owner.read(cx).settings.html_renderer;
+        let meta = setting!(
+            Reading,
+            "renderer",
+            "settings-renderer",
+            "settings-renderer-detail",
+            keywords = ["blitz", "webkit", "engine", "html", "draw"]
+        );
+        let label = meta.label();
+        // Where WebKit can't run there is nothing to choose: Blitz draws, whatever was saved.
+        if !webkit_runs() {
+            let only = div().text_size(dp(13.)).text_color(t.text2).child("Blitz");
+            return row(
+                t,
+                &label,
+                &t!("settings-renderer-no-webkit"),
+                only.into_any_element(),
+            );
+        }
+        let detail = match forced() {
+            Some(Engine::Blitz) => t!("settings-renderer-forced", engine = "Blitz"),
+            Some(Engine::WebKit) => t!("settings-renderer-forced", engine = "WebKit"),
+            None => meta.detail(),
+        };
+        // Nothing chosen (`Default`) is WebKit on Linux for now.
+        let options = ["WebKit", "Blitz"];
+        row(
+            t,
+            &label,
+            &detail,
+            self.choice(
+                t,
+                meta.id,
+                &label,
+                &options,
+                usize::from(chosen == HtmlRenderer::Blitz),
+                cx,
+                |n, i| {
+                    let renderer = [HtmlRenderer::WebView, HtmlRenderer::Blitz][i];
+                    // Every window's emails are made again by it (`MailViews::sync`).
+                    if n.settings.html_renderer != renderer {
+                        n.settings.html_renderer = renderer;
+                        crate::webview::linux::choose(renderer);
+                    }
+                },
+            ),
+        )
+    }
+
+    /// Composing › Message editor (Linux): WebKit's page or Nimbra's own. An editor already
+    /// open keeps its kind until the message is opened again.
+    #[cfg(target_os = "linux")]
+    fn editor_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use nimbra_core::settings::ComposerEditor;
+        let chosen = self.owner.read(cx).settings.composer_editor;
+        let meta = setting!(
+            Composing,
+            "editor",
+            "settings-editor",
+            "settings-editor-detail",
+            keywords = ["native", "webkit", "composer", "rich text", "write"]
+        );
+        let label = meta.label();
+        // Where WebKit can't run there is nothing to choose: Nimbra's own editor writes.
+        if !crate::webview::wpe::chosen() {
+            let only = div().text_size(dp(13.)).text_color(t.text2).child("Nimbra");
+            return row(
+                t,
+                &label,
+                &t!("settings-editor-no-webkit"),
+                only.into_any_element(),
+            );
+        }
+        let detail = match crate::editor::forced() {
+            Some(true) => t!("settings-editor-forced", editor = "Nimbra"),
+            Some(false) => t!("settings-editor-forced", editor = "WebKit"),
+            None => meta.detail(),
+        };
+        let options = ["WebKit", "Nimbra"];
+        row(
+            t,
+            &label,
+            &detail,
+            self.choice(
+                t,
+                meta.id,
+                &label,
+                &options,
+                usize::from(chosen == ComposerEditor::Native),
+                cx,
+                |n, i| {
+                    n.settings.composer_editor =
+                        [ComposerEditor::WebView, ComposerEditor::Native][i]
+                },
+            ),
+        )
     }
 
     /// Reading › Always load images from: the senders and domains whose remote images load
@@ -6422,6 +6529,8 @@ impl SettingsWindow {
             |n| n.settings.compose_in_window = !n.settings.compose_in_window,
         );
         let mut rows = vec![undo_row, quote_row, done_row, remind_row, window_row];
+        #[cfg(target_os = "linux")]
+        rows.push(self.editor_row(t, cx));
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
         if n.settings.on_accounts().count() >= 2
@@ -9445,7 +9554,7 @@ impl SettingsWindow {
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
-                            move |bounds, window, _| {
+                            move |bounds, window, cx| {
                                 if let Some(editor) = &editor {
                                     editor.set_scale(window.scale_factor());
                                     // Inset past the frame's rounded corners (radius 10:
@@ -9460,7 +9569,7 @@ impl SettingsWindow {
                                         f32::from(bounds.size.width) - 2. * inset,
                                         f32::from(bounds.size.height) - 2. * inset,
                                     );
-                                    editor.prepaint(window)
+                                    editor.prepaint(window, cx)
                                 } else {
                                     None
                                 }
@@ -9775,7 +9884,9 @@ impl SettingsWindow {
         };
         if self.sig_editor.is_none() && !self.sig_editor_failed {
             let (events, mut incoming) = futures::channel::mpsc::unbounded();
-            match crate::editor::EditorView::new(window, events) {
+            let native = self.owner.read(cx).settings.composer_editor
+                == nimbra_core::settings::ComposerEditor::Native;
+            match crate::editor::EditorView::new(window, events, native) {
                 Some(view) => {
                     self.sig_editor = Some(std::rc::Rc::new(view));
                     cx.spawn(async move |this, cx| {
