@@ -2248,8 +2248,11 @@ impl Nimbra {
             .when(switch, |d| {
                 let thread = thread.to_string();
                 // The other way for this conversation; back to Settings' way, nothing kept.
-                let flip =
-                    cx.listener(move |this, _, _, cx| this.flip_reader_images(thread.clone(), cx));
+                let flip = cx.listener(move |this, _, _, cx| {
+                    // Not a click on a draft's text, which would open it.
+                    cx.stop_propagation();
+                    this.flip_reader_images(thread.clone(), cx)
+                });
                 d.child(if shown {
                     images_on(t, ("hide-images", base), flip, cx)
                 } else {
@@ -2260,7 +2263,10 @@ impl Nimbra {
                 d.child(images_hidden(
                     t,
                     ("load-images", base),
-                    cx.listener(move |this, _, _, cx| this.load_images(sources.clone(), cx)),
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.load_images(sources.clone(), cx)
+                    }),
                     always,
                     cx,
                 ))
@@ -3297,13 +3303,7 @@ impl Nimbra {
                                 }
                             }))
                         })
-                        // Clicking a draft's text opens it in the editor (in the reader: a
-                        // web view keeps its clicks).
-                        .when(is_draft, |d| {
-                            d.cursor_pointer().on_click(cx.listener(|this, _, _, cx| {
-                                this.open_draft(this.selected, false, cx)
-                            }))
-                        })
+                        // (A draft's own text opens it in the editor: `edits_on_click`.)
                         .child(self.conversation(t, &conversation, under, reply, cx)),
                 )
                 .child(crate::scrollbars::bar(t, &self.reader_scroll))
@@ -6311,8 +6311,11 @@ impl Nimbra {
                         ),
                 );
         }
+        let edits = self.draft_message(m) == Some(index);
         let (body, history, indent) = match slot {
             Some(slot) => {
+                // A draft's clicks are the app's, which opens it (`edits_on_click`).
+                slot.view.set_click_through(edits);
                 let has = slot.has_history();
                 // The email's words for a screen reader, its own and its quoted history's
                 // apart as its views show them, wherever the page itself is not read in its
@@ -6414,6 +6417,8 @@ impl Nimbra {
                 let show_whole = start.is_some().then(|| {
                     let key = key.clone();
                     cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
+                        // Not a click on a draft's text, which would open it.
+                        cx.stop_propagation();
                         this.whole_shown.insert(key.clone());
                         cx.notify();
                     })
@@ -6434,12 +6439,13 @@ impl Nimbra {
                     .pl(dp(40.))
                 };
                 if let (Some(start), Some(show_whole)) = (start, show_whole) {
-                    return body(&start, index * BLOCK_IDS).child(clipped_note(
+                    let body = body(&start, index * BLOCK_IDS).child(clipped_note(
                         t,
                         ("show-whole", index),
                         self.key_stop(("show-whole", index), cx),
                         show_whole,
                     ));
+                    return edits_on_click(body, edits, index, &conv.selectable.place, cx);
                 }
                 match self.text_cuts.history(&key, blocks) {
                     Some(cut) => (
@@ -6451,6 +6457,7 @@ impl Nimbra {
                 }
             }
         };
+        let body = edits_on_click(body, edits, index, &conv.selectable.place, cx);
         let Some(history) = history else {
             return body;
         };
@@ -6491,6 +6498,29 @@ impl Nimbra {
             .child(body)
             .child(div().flex().pl(dp(indent)).child(toggle))
             .children(history)
+    }
+
+    /// The message of `mail` that Edit draft opens, by its place (0 the latest, k + 1 is
+    /// `earlier[k]`): its newest draft, in whichever mailbox. In Drafts the latest message
+    /// when none says it is one (kept before `Header::draft` was). None in Scheduled, whose
+    /// rows have their own actions.
+    pub(super) fn draft_message(&self, mail: &Mail) -> Option<usize> {
+        if self.is_demo() || self.in_scheduled() || crate::eml_files::is_file_mail(mail) {
+            return None;
+        }
+        std::iter::once(&mail.header)
+            .chain(mail.earlier.iter().map(|e| &e.header))
+            .position(|header| header.draft && header.bin.is_none())
+            .or_else(|| (self.in_drafts() && mail.loaded).then_some(0))
+    }
+
+    /// Opens message `at` of the open conversation in the editor, when it is its draft
+    /// (`draft_message`); `in_window`: in a window of its own.
+    pub(super) fn edit_message(&mut self, at: usize, in_window: bool, cx: &mut Context<Self>) {
+        let draft = self.open_mail().and_then(|mail| self.draft_message(&mail));
+        if draft == Some(at) {
+            self.on_desk(None, cx, |n, cx| n.open_draft(n.selected, in_window, cx));
+        }
     }
 
     /// The latest message's blocks as the reader draws them. In Drafts, the thread's draft
@@ -7522,6 +7552,45 @@ pub(super) fn attachments_indent(under_email: bool) -> f32 {
 
 /// The blank edge inside a 16pt icon (Lucide draws in 2 of its 24 units from each side).
 const GLYPH_INSET: f32 = 16. * 2. / 24.;
+
+/// A draft's text (`edits`), as message `index` of the conversation in `place`: a click on
+/// it opens it in the editor. Not one on a link in it, nor the end of a drag that picked
+/// some of its text.
+fn edits_on_click(
+    body: Stateful<Div>,
+    edits: bool,
+    index: usize,
+    place: &super::selection::Place,
+    cx: &mut Context<Nimbra>,
+) -> Stateful<Div> {
+    let body = body.debug_selector(|| format!("message-body-{index}"));
+    if !edits {
+        return body;
+    }
+    let place = place.clone();
+    body.cursor_pointer()
+        .on_click(cx.listener(move |this, _, window, cx| {
+            let picked = this.selection_in(&place).is_some_and(|s| !s.is_empty());
+            if picked || this.peeked_link(&place).is_some() {
+                return;
+            }
+            cx.stop_propagation();
+            let Some(host) = window.root::<MessageWindow>().flatten() else {
+                return this.edit_message(index, false, cx);
+            };
+            // In a message window: its thread is made the open one first, once this click
+            // is over, as for its menus (`menu_from_reader`).
+            let here = window.window_handle();
+            cx.defer(move |cx| {
+                here.update(cx, |_, window, cx| {
+                    host.update(cx, |host, cx| {
+                        host.on_thread(window, cx, |n, _, cx| n.edit_message(index, true, cx))
+                    })
+                })
+                .ok();
+            });
+        }))
+}
 
 /// A divider in a toolbar, with as much room on each side as Compose has from the list's
 /// line (LIST_RIGHT), counted to the glyphs: `before` and `after` are the inner padding of

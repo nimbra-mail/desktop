@@ -17,9 +17,11 @@
 - **New mail arrives at once on your other accounts too.** Only the account you were looking at heard of new mail the moment it came; the others waited for their next check, up to 30 seconds with the default setting. Now up to five accounts, the one shown among them, hear at once where their server can say so (IMAP and JMAP), and so do their notifications. Gmail accounts, and any past the fifth, are checked as often as you set in Settings, as before. Thanks, [MDrueke](https://github.com/MDrueke).
 - **A row keeps saying Draft after an answer comes in.** The list said Draft only while the draft was the latest message, so one you had started was easy to forget once someone wrote back. It now says so until the draft is sent or deleted. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Make a Space from the keyboard alone.** In New Space and Edit Space, Tab now goes through the icons, the colors, the accounts and the buttons. The arrows pick an icon or a color and move between accounts, Space ticks one, and Enter creates or saves.
+- **Edit a draft from its own text or its menu, in any mailbox.** A draft's ⋯ menu now starts with Edit draft, and a click on a draft's text opens it in the editor wherever its conversation is, a reply waiting in an Inbox conversation too, even when it shows in its original formatting. With several drafts, the newest opens; from a message window, in a window of its own.
 
 ### Fixed
 
+- **Opening another email in a draft's conversation no longer opens the editor.** In Drafts, a click anywhere in the conversation opened the draft, even one that only opened or folded another email. Now only a click on the draft's own text does.
 - **A click no longer leaves the keyboard's focus ring showing.** After you moved through a sheet such as New label with Tab, clicking in it kept the ring around what you clicked. It now shows only while you use the keyboard.
 - **On Linux, the email you're reading stays in view behind menus and sheets.** Its text disappeared while New Space, New label, the command palette or a question was open.
 - **The messages you have open in a conversation stay open.** After you sent a reply, or when a new message came in, the ones you were reading folded away by themselves.

@@ -30,6 +30,8 @@ pub(super) enum MoreAction {
 /// What a message's own ⋯ menu (in its header, beside Reply) can do, to that message.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MessageAction {
+    /// A draft, opened to be written (`edit_message`).
+    EditDraft,
     /// To Trash, the rest of the conversation staying (`delete_message`).
     Delete,
     /// A message deleted alone, back among the others (`restore_message`).
@@ -63,7 +65,7 @@ impl MessageAction {
     /// message on, how it reads, what is seldom wanted, and what removes it.
     fn group(self) -> u8 {
         match self {
-            Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
+            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
             Self::Category | Self::Block | Self::Delete | Self::Restore => 3,
@@ -3959,6 +3961,9 @@ impl Nimbra {
         // In groups (`MessageAction::group`), each under a line: what keeps or passes it on,
         // how it reads, what is seldom wanted, then what removes it last, away from the
         // harmless ones.
+        if self.draft_message(mail) == Some(at) {
+            items.push((MessageAction::EditDraft, "pencil", t!("reading-edit-draft")));
+        }
         if !draft {
             items.push((
                 MessageAction::MarkUnreadFromHere,
@@ -4170,7 +4175,7 @@ impl Nimbra {
         })
     }
 
-    fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
+    pub(super) fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
         // Chosen beside a row's menu, which goes too; chosen in that menu, the one beside
         // it goes.
         if self.sub_menu() == Some(menu) {
@@ -4314,6 +4319,13 @@ impl Nimbra {
                 None => {}
             },
             (Menu::Message(at), index) => match self.message_actions.get(index).copied() {
+                Some(MessageAction::EditDraft) => {
+                    // From a message window: in a window of its own, not under that one.
+                    let in_window = self
+                        .more_from
+                        .is_some_and(|h| h.downcast::<MessageWindow>().is_some());
+                    self.edit_message(at, in_window, cx)
+                }
                 Some(MessageAction::Delete) => self.delete_message(at, cx),
                 Some(MessageAction::Restore) => self.restore_message(at, cx),
                 Some(MessageAction::MarkUnreadFromHere) => self.mark_unread_from(at, cx),
