@@ -13,7 +13,7 @@
 //!   Keys go to WebKit as X keysyms and keycodes (`super::keys`).
 //! - The system's clipboard is put in WebKit's before a paste (`seed_clipboard`); what the
 //!   page copies comes back with its HTML (`super::Event::CopiedHtml`).
-//! - A right-click opens Nimbra's own menu (`super::EmailMenu`): spelling suggestions, Cut,
+//! - A right-click opens Nimbra's own menu (`crate::webview::menu::EmailMenu`): spelling suggestions, Cut,
 //!   Copy, Paste and Select all.
 
 use std::cell::{Cell, RefCell};
@@ -30,9 +30,9 @@ use gpui::{
 
 use gpui::AppContext as _;
 
-use super::frames::{Frame, PENDING};
 use super::keys;
 use super::{Event, Sink, fns, loader, run};
+use crate::webview::tiles::{Frame, PENDING};
 
 /// WebKit's colour until the theme arrives: the page's own default `--bg` (`editor.html`).
 const PAGE: (u8, u8, u8) = (0x16, 0x15, 0x1c);
@@ -337,7 +337,12 @@ impl WpeEditor {
         if s.opaque.get() {
             // Cut to where it is.
             let frame = s.frame.borrow();
-            frame.paint(hitbox.bounds.origin, Some(hitbox.bounds), window);
+            frame.paint(
+                hitbox.bounds.origin,
+                Some(hitbox.bounds),
+                super::page_scale(window.scale_factor()),
+                window,
+            );
         }
         window.set_cursor_style(s.cursor.get(), &hitbox);
         window.handle_input(focus, Input(s.clone()), cx);
@@ -596,9 +601,9 @@ impl Shared {
         });
     }
 
-    fn menu(self: &Rc<Self>, flags: i32) -> super::EmailMenu {
+    fn menu(self: &Rc<Self>, flags: i32) -> crate::webview::menu::EmailMenu {
         let editor = Rc::downgrade(self);
-        super::EmailMenu::new(
+        crate::webview::menu::EmailMenu::new(
             self.window,
             self.right_click.get(),
             menu_items(&self.guesses.take(), flags),
@@ -610,8 +615,8 @@ impl Shared {
         )
     }
 
-    fn pick(&self, item: &super::EmailMenuItem, cx: &mut App) {
-        use super::EmailMenuItem;
+    fn pick(&self, item: &crate::webview::menu::EmailMenuItem, cx: &mut App) {
+        use crate::webview::menu::EmailMenuItem;
         match item {
             EmailMenuItem::Guess(index, _) => {
                 let index = *index as c_int;
@@ -634,8 +639,8 @@ impl Shared {
 
 /// The items of the editor's right-click menu: the spelling suggestions for the word under
 /// it, then Cut, Copy and Paste where they apply, and Select all.
-fn menu_items(guesses: &[String], flags: i32) -> Vec<super::EmailMenuItem> {
-    use super::EmailMenuItem;
+fn menu_items(guesses: &[String], flags: i32) -> Vec<crate::webview::menu::EmailMenuItem> {
+    use crate::webview::menu::EmailMenuItem;
     let mut items: Vec<_> = guesses
         .iter()
         .enumerate()
@@ -761,12 +766,7 @@ pub(super) fn handle(
             editor.guesses.replace(words);
         }
         Event::Menu(_, _, flags) => {
-            let menu = editor.menu(flags);
-            super::MENU.with(|handler| {
-                if let Some(handler) = handler.borrow().as_ref() {
-                    handler(menu, cx);
-                }
-            });
+            crate::webview::menu::open_menu(editor.menu(flags), cx);
         }
         // Nothing of its own loads, and nothing in it is followed.
         Event::Loaded(_) | Event::Hovered(..) | Event::Open(..) => {}
@@ -961,7 +961,7 @@ fn modifiers(modifiers: &gpui::Modifiers, pressed: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::webview::wpe::EmailMenuItem;
+    use crate::webview::menu::EmailMenuItem;
 
     #[test]
     fn the_menu_offers_suggestions_then_what_applies() {

@@ -941,6 +941,17 @@ fn sample_threads() -> Vec<Mail> {
                  <p>Reply to this email directly or view it in Linear.</p>"
                     .into(),
             );
+            // NIMBRA_DEMO_HTML=<file> shows that file's HTML here instead, to try an email
+            // in the sample (tests/blitz-corpus holds some).
+            if let Some(file) = std::env::var_os("NIMBRA_DEMO_HTML") {
+                match std::fs::read_to_string(&file) {
+                    Ok(html) => m.html = Some(html.into()),
+                    Err(error) => eprintln!(
+                        "nimbra: NIMBRA_DEMO_HTML={} not read: {error}",
+                        file.to_string_lossy()
+                    ),
+                }
+            }
             m
         },
         {

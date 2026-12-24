@@ -4965,7 +4965,8 @@ impl SettingsWindow {
             },
         );
         // Under the theme, as part of how the dark one looks: light emails darkened with it
-        // (`dark_mail.js`, on every platform), or left as their senders made them.
+        // (`dark_mail.js` on every platform, or Blitz's `dark.rs`), or left as their senders
+        // made them.
         let dark_emails_row = self.toggle(
             t,
             setting!(
@@ -6257,9 +6258,66 @@ impl SettingsWindow {
             files_row,
         ];
         rows.extend(duplicates_row);
+        #[cfg(target_os = "linux")]
+        rows.push(self.renderer_row(t, cx));
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
+    }
+
+    /// Reading › Email renderer (Linux): WebKit or Blitz. A change shows at once: the open
+    /// emails' views are let go of, and made again by the engine chosen.
+    #[cfg(target_os = "linux")]
+    fn renderer_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use crate::webview::linux::{Engine, forced, webkit_runs};
+        use nimbra_core::settings::HtmlRenderer;
+        let chosen = self.owner.read(cx).settings.html_renderer;
+        let meta = setting!(
+            Reading,
+            "renderer",
+            "settings-renderer",
+            "settings-renderer-detail",
+            keywords = ["blitz", "webkit", "engine", "html", "draw"]
+        );
+        let label = meta.label();
+        // Where WebKit can't run there is nothing to choose: Blitz draws, whatever was saved.
+        if !webkit_runs() {
+            let only = div().text_size(dp(13.)).text_color(t.text2).child("Blitz");
+            return row(
+                t,
+                &label,
+                &t!("settings-renderer-no-webkit"),
+                only.into_any_element(),
+            );
+        }
+        let detail = match forced() {
+            Some(Engine::Blitz) => t!("settings-renderer-forced", engine = "Blitz"),
+            Some(Engine::WebKit) => t!("settings-renderer-forced", engine = "WebKit"),
+            None => meta.detail(),
+        };
+        // Nothing chosen (`Default`) is WebKit on Linux for now.
+        let options = ["WebKit", "Blitz"];
+        row(
+            t,
+            &label,
+            &detail,
+            self.choice(
+                t,
+                meta.id,
+                &label,
+                &options,
+                usize::from(chosen == HtmlRenderer::Blitz),
+                cx,
+                |n, i| {
+                    let renderer = [HtmlRenderer::WebView, HtmlRenderer::Blitz][i];
+                    // Every window's emails are made again by it (`MailViews::sync`).
+                    if n.settings.html_renderer != renderer {
+                        n.settings.html_renderer = renderer;
+                        crate::webview::linux::choose(renderer);
+                    }
+                },
+            ),
+        )
     }
 
     /// Reading › Always load images from: the senders and domains whose remote images load
