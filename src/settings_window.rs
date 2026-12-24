@@ -5033,7 +5033,13 @@ impl SettingsWindow {
                             "nord",
                             "jetbrains",
                             "mono",
-                            "meridian"
+                            "meridian",
+                            "catppuccin",
+                            "mocha",
+                            "latte",
+                            "tokyo night",
+                            "gruvbox",
+                            "rose pine"
                         ],
                         target_id = |_| ("colors-tile", 0usize).into()
                     )
@@ -5354,13 +5360,17 @@ impl SettingsWindow {
             self.custom_hex
                 .update(cx, |input, cx| input.set(text, usize::MAX, cx));
         }
-        const PRESETS: [Colors; 6] = [
+        const PRESETS: [Colors; 10] = [
             Colors::Nimbra,
             Colors::Mono,
             Colors::One,
             Colors::Nord,
             Colors::JetBrains,
             Colors::Meridian,
+            Colors::Catppuccin,
+            Colors::TokyoNight,
+            Colors::Gruvbox,
+            Colors::RosePine,
         ];
         let names: Vec<SharedString> = std::iter::once(t!("settings-custom-start-pick"))
             .chain(PRESETS.iter().map(|c| colors_name(*c)))
@@ -12017,6 +12027,10 @@ fn colors_name(colors: Colors) -> SharedString {
         Colors::Nord => t!("settings-colors-nord"),
         Colors::JetBrains => t!("settings-colors-jetbrains"),
         Colors::Meridian => t!("settings-colors-meridian"),
+        Colors::Catppuccin => t!("settings-colors-catppuccin"),
+        Colors::TokyoNight => t!("settings-colors-tokyonight"),
+        Colors::Gruvbox => t!("settings-colors-gruvbox"),
+        Colors::RosePine => t!("settings-colors-rosepine"),
         Colors::Custom => t!("settings-colors-custom"),
     }
 }
