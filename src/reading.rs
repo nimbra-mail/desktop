@@ -1480,42 +1480,7 @@ impl Nimbra {
             .iter()
             .map(|&index| self.print_message(mail, index, original))
             .collect();
-        // Remote images as the reading view has them: the original view's setting (or
-        // every one printed from a sender whose images always load: the page allows them
-        // all or none), or in the reader only when every one printed has been loaded
-        // already.
-        // An email from a file prints without its remote images: no one vouches for it.
-        let images = if crate::eml_files::is_file_mail(mail) {
-            false
-        } else if original {
-            let (bin, drafts) = (in_bin(mail), self.in_drafts());
-            // Asked for in the open conversation, not in one printed from its own window.
-            let shown = if self.html_shown.as_ref() == Some(&self.original_thread(mail)) {
-                self.original_images
-            } else {
-                self.settings.load_images && !bin
-            };
-            shown
-                || messages
-                    .iter()
-                    .all(|m| sender_trusted(&self.settings.images_from, m.header, drafts || bin))
-        } else {
-            let mut remote = messages
-                .iter()
-                .filter_map(|m| match m.body {
-                    print::Body::Blocks(blocks) => Some(blocks),
-                    print::Body::Html(_) => None,
-                })
-                .flatten()
-                .filter_map(|block| match &block.kind {
-                    Kind::Image { src, .. } if src.starts_with("https:") => Some(src),
-                    _ => None,
-                })
-                .peekable();
-            self.reader_images_shown(&self.original_thread(mail))
-                && remote.peek().is_some()
-                && remote.all(|src| self.images.contains_key(src))
-        };
+        let images = self.prints_images(mail, &messages, original);
         self.print_job += 1;
         let job = self.print_job;
         let subject = mail.shown_subject();
@@ -1606,8 +1571,52 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether `messages` of `mail` print with their remote images: as the reading view has
+    /// them. In the original view that is its setting (or every one printed from a sender
+    /// whose images always load: the page allows them all or none), in the reader only when
+    /// every one printed has been loaded already. An email from a file prints without its
+    /// remote images: no one vouches for it.
+    pub(super) fn prints_images(
+        &self,
+        mail: &Mail,
+        messages: &[print::Message],
+        original: bool,
+    ) -> bool {
+        if crate::eml_files::is_file_mail(mail) {
+            false
+        } else if original {
+            let (bin, drafts) = (in_bin(mail), self.in_drafts());
+            // Asked for in the open conversation, not in one printed from its own window.
+            let shown = if self.html_shown.as_ref() == Some(&self.original_thread(mail)) {
+                self.original_images
+            } else {
+                self.settings.load_images && !bin
+            };
+            shown
+                || messages
+                    .iter()
+                    .all(|m| sender_trusted(&self.settings.images_from, m.header, drafts || bin))
+        } else {
+            let mut remote = messages
+                .iter()
+                .filter_map(|m| match m.body {
+                    print::Body::Blocks(blocks) => Some(blocks),
+                    print::Body::Html(_) => None,
+                })
+                .flatten()
+                .filter_map(|block| match &block.kind {
+                    Kind::Image { src, .. } if src.starts_with("https:") => Some(src),
+                    _ => None,
+                })
+                .peekable();
+            self.reader_images_shown(&self.original_thread(mail))
+                && remote.peek().is_some()
+                && remote.all(|src| self.images.contains_key(src))
+        }
+    }
+
     /// One message of `mail` for the printed page (`index` as in `print_selected`).
-    fn print_message<'a>(
+    pub(super) fn print_message<'a>(
         &self,
         mail: &'a Mail,
         index: usize,

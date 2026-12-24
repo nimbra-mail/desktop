@@ -6272,12 +6272,10 @@ fn images_load_in(view: View, labels: &[&str]) -> (bool, bool) {
         cx.notify();
     });
     cx.run_until_parked();
-    nimbra.update(cx, |n, cx| {
-        let opened = n.original_images;
-        let mail = n.mails[n.selected].clone();
-        n.print_mail(&mail, crate::print::Scope::Message, None, true, cx);
-        let page = n.print_pending.take().expect("a page to print");
-        (opened, page.contains("img-src data: https:"))
+    nimbra.update(cx, |n, _| {
+        let mail = &n.mails[n.selected];
+        let printed = [n.print_message(mail, 0, true)];
+        (n.original_images, n.prints_images(mail, &printed, true))
     })
 }
 
