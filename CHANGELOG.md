@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+
+- **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
+
 ## [0.1.85] - 2026-12-24
 
 ### New
