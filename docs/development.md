@@ -96,7 +96,7 @@ Code that differs between macOS, Windows and other systems sits behind one modul
 
 ## Sidebar glass
 
-The sidebar is glass over the desktop picture. `src/wallpaper.rs` puts a native layer with the desktop picture, blurred, under the app's drawing, placed where the picture is on screen, so the glass shows the desktop and never another app's window; macOS moves it with the window, so it never lags. Under it, `src/blur.rs` still asks the window server for a backdrop blur, because GPUI's own blurred window mode did not blur on macOS 27. That call is a private API: fine for now, but a risk for App Store review. Windows and Linux fall back to GPUI's built-in behaviour.
+The sidebar is glass over the desktop picture. `src/wallpaper.rs` puts a native layer with the desktop picture, blurred, under the app's drawing, placed where the picture is on screen, so the glass shows the desktop and never another app's window; macOS moves it with the window, so it never lags. Under it, `src/blur.rs` still asks the window server for a backdrop blur, because GPUI's own blurred window mode did not blur on macOS 27. That call is a private API: fine for now, but a risk for App Store review. On Linux a Wayland window can't know where it is on the screen, so the desktop blurs what is behind the sidebar (`ext-background-effect-v1`, or KDE's older protocol); on X11, or where the desktop has no blur or it is off, the sidebar is solid. It is solid on Windows.
 
 ## App icon
 

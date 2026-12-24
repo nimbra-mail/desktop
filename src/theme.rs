@@ -78,13 +78,12 @@ pub struct Theme {
     pub heightened: bool,
 }
 
-/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS,
-/// none once the system reduces transparency or contrast is increased
-/// (`display_prefs::opaque_sidebar`). Elsewhere the main window is opaque
-/// (`ui::main_window_background`): Linux compositors give it no blur, and Windows draws its
-/// content opaque. There the sidebar is solid.
+/// How opaque the sidebar is: 88% over the blur on macOS, and on Linux where the desktop
+/// blurs what is behind windows; solid once the system reduces transparency, the desktop has
+/// no blur or contrast is increased (`display_prefs::opaque_sidebar`). On Windows the window
+/// is opaque (`ui::main_window_background`), and the sidebar solid.
 fn sidebar_alpha() -> f32 {
-    if cfg!(target_os = "macos") && !crate::display_prefs::opaque_sidebar() {
+    if !cfg!(target_os = "windows") && !crate::display_prefs::opaque_sidebar() {
         0.88
     } else {
         1.

@@ -6065,6 +6065,10 @@ impl Nimbra {
         self.watch_edge(window, cx);
         self.open_new_unread(cx);
         let place = self.sidebar_place(0.);
+        if place.is_none() {
+            // Nothing see-through to blur behind (`erase::sidebar` says where it is).
+            window.set_background_blur_bounds(gpui::Bounds::default());
+        }
         // 1 while the sidebar floats, down to 0 as it docks.
         let afloat = place.map_or(0., |place| place.inset / FLOAT_INSET);
         // The traffic lights travel with the sidebar (the inset is macOS's, the sidebar's
@@ -6638,16 +6642,27 @@ impl Nimbra {
                             .rounded(dp(radius))
                             .shadow(vec![shadow(t.shadow.opacity(afloat), 10., 30., -6.)]),
                     )
-                    .child(
-                        div()
-                            .absolute()
-                            .left(dp(place.x))
-                            .top(dp(place.inset))
-                            .w(dp(self.side_w()))
-                            .h(dp(height))
-                            .child(crate::erase::rounded(radius, t.surface)),
-                    )
                 })
+                // On Linux, docked too, while it is see-through: the window has its own colour
+                // under everything there (`ui::backdrop`), and its frame's shadow (`csd`).
+                .when(
+                    if cfg!(target_os = "linux") {
+                        t.sidebar.a < 1.
+                    } else {
+                        floating
+                    },
+                    |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left(dp(place.x))
+                                .top(dp(place.inset))
+                                .w(dp(self.side_w()))
+                                .h(dp(height))
+                                .child(crate::erase::sidebar(radius, t.surface)),
+                        )
+                    },
+                )
                 .child(
                     div()
                         .absolute()

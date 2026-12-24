@@ -222,9 +222,10 @@ pub fn app_window(
     }
 }
 
-/// The main window's background: blurred on a Mac, where the sidebar lets the desktop
-/// through. Opaque elsewhere, where the sidebar is solid (`theme::SIDEBAR_ALPHA`) and nothing
-/// shows through, so the system is told no pixel of it is see-through.
+/// The main window's background: blurred on a Mac, and on Linux while the sidebar lets the
+/// desktop through (`display_prefs::opaque_sidebar`). Opaque elsewhere, where the sidebar is
+/// solid (`theme::sidebar_alpha`) and nothing shows through, so the system is told no pixel of
+/// it is see-through.
 ///
 /// Windows draws the window without DirectComposition (`GPUI_DISABLE_DIRECT_COMPOSITION`,
 /// for WebView2), so its content is opaque whatever this says: blurred, only the system's
@@ -241,7 +242,8 @@ pub fn sidebar_blur() -> i64 {
 }
 
 pub fn main_window_background() -> gpui::WindowBackgroundAppearance {
-    if cfg!(target_os = "macos") {
+    let glass = cfg!(target_os = "linux") && !crate::display_prefs::opaque_sidebar();
+    if cfg!(target_os = "macos") || glass {
         gpui::WindowBackgroundAppearance::Blurred
     } else {
         gpui::WindowBackgroundAppearance::Opaque

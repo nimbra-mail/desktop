@@ -1,7 +1,8 @@
 Nimbra's patch to GPUI, and to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use).
 
 Base: GPUI 0.3.0 from crates.io: gpui, gpui_platform_apple, gpui_platform_linux,
-gpui_platform_macos, gpui_platform_windows and gpui_renderer_d3d11; and accesskit_unix 0.22.1
+gpui_platform_macos, gpui_platform_windows, gpui_renderer_d3d11 and gpui_renderer_wgpu; and
+accesskit_unix 0.22.1
 (versions and checksums in scripts/gpui-patch.sh).
 scripts/gpui-patch.sh sync unpacks each into third_party/gpui/<crate> (gitignored) and applies
 this patch; Cargo uses those folders through [patch.crates-io] in Cargo.toml.
@@ -101,6 +102,16 @@ gpui_platform_linux (platform.rs): compositor_gpu() gives the device of the GPU 
 server draws with (the Wayland dmabuf feedback's main device, or X11's DRI3 one), which GPUI
 already reads to pick the GPU its windows draw on, so the app can draw its WebKit views on
 the same one (src/webview/wpe/gpu.rs).
+
+gpui, gpui_platform_linux (Wayland) and gpui_renderer_wgpu, for the see-through sidebar:
+- background_blur() says whether the desktop blurs what is behind windows now, from the
+  capabilities event of ext-background-effect-v1 (GPUI ignored it) or KDE's older protocol
+  being there; on_background_blur_changed hears it change.
+- Window::set_background_blur_bounds: the one see-through part of a blurred window. Only that
+  is blurred, and the rest is given to the compositor as opaque.
+- Window::erase_path takes away what is painted under a path (its own pipeline, path_erase).
+- An underline's opacity was applied twice (shaders.wgsl), so a see-through one came out too
+  faint; Metal's shader applies it once.
 
 gpui (accessibility: view.rs, element.rs, elements/div.rs, window.rs, window/a11y.rs, the test
 platform), for screen readers in Nimbra's windows:
@@ -2037,7 +2048,7 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
          keystrokes: &'a str,
          action: Box<dyn Action>,
 diff --git a/third_party/gpui/gpui/src/platform.rs b/third_party/gpui/gpui/src/platform.rs
-index 5607135c957c8cdea4416833bf61834366b82fdf..5b277ea5a670106c051f77d850c3c68766a4e724 100644
+index 5607135c957c8cdea4416833bf61834366b82fdf..97106ae57310f46ad9ffbc23613d13e4fd9dc3db 100644
 --- a/third_party/gpui/gpui/src/platform.rs
 +++ b/third_party/gpui/gpui/src/platform.rs
 @@ -314,6 +314,30 @@ pub enum WindowingRequest {
@@ -2092,7 +2103,16 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..5b277ea5a670106c051f77d850c3c687
      /// Requests that the operating system draw attention to this window.
      fn request_attention(&self) {}
      fn is_active(&self) -> bool;
-@@ -3379,6 +3410,9 @@ pub enum ClipboardEntry {
+@@ -1344,6 +1375,8 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+     fn background_appearance(&self) -> WindowBackgroundAppearance;
+     fn set_title(&mut self, title: &str);
+     fn set_background_appearance(&self, background_appearance: WindowBackgroundAppearance);
++    /// Nimbra: see [`Window::set_background_blur_bounds`].
++    fn set_background_blur_bounds(&self, _bounds: Bounds<Pixels>) {}
+     fn minimize(&self);
+     fn zoom(&self);
+     fn toggle_fullscreen(&self);
+@@ -3379,6 +3412,9 @@ pub enum ClipboardEntry {
      ExternalPaths(crate::ExternalPaths),
  }
  
@@ -2102,7 +2122,7 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..5b277ea5a670106c051f77d850c3c687
  impl ClipboardItem {
      /// Create a new ClipboardItem::String with no associated metadata
      pub fn new_string(text: String) -> Self {
-@@ -3406,6 +3440,18 @@ impl ClipboardItem {
+@@ -3406,6 +3442,18 @@ impl ClipboardItem {
          }
      }
  
@@ -2174,6 +2194,41 @@ index 23603daa0e51476c8a06324efec6af87e09ed873..1a059c14d0aae05ac4ab912cb4a3398e
      #[cfg(any(test, feature = "test-support"))]
      pub(crate) fn simulate_accessibility_activation(&self) {
          let callbacks = self.0.lock().a11y_callbacks.take();
+diff --git a/third_party/gpui/gpui/src/scene.rs b/third_party/gpui/gpui/src/scene.rs
+index b9f2d823e78be238364d7b3809af8992a0d5fedd..625fb9c38af1d19a378d1898b8bb7eb2c5ee6d06 100644
+--- a/third_party/gpui/gpui/src/scene.rs
++++ b/third_party/gpui/gpui/src/scene.rs
+@@ -1254,6 +1254,7 @@ pub struct PaintedPath {
+     bounds: Bounds<ScaledPixels>,
+     tiles: Rc<PathTiles>,
+     paint: PathPaint,
++    erases: bool,
+ }
+ 
+ #[expect(missing_docs)]
+@@ -1280,9 +1281,22 @@ impl PaintedPath {
+             bounds: tiles.painted_bounds(),
+             tiles: Rc::new(tiles),
+             paint,
++            erases: false,
+         }
+     }
+ 
++    /// Nimbra: takes away what is under the path, by its colour's opacity, instead of
++    /// painting it. Only the wgpu renderer knows it; others paint the path.
++    pub fn erasing(mut self) -> Self {
++        self.erases = true;
++        self
++    }
++
++    /// Nimbra: whether the path erases (`erasing`).
++    pub fn erases(&self) -> bool {
++        self.erases
++    }
++
+     pub fn tile_count(&self) -> usize {
+         self.tiles.tiles().len()
+     }
 diff --git a/third_party/gpui/gpui/src/view.rs b/third_party/gpui/gpui/src/view.rs
 index 8173b28fdd4f641830333013764d2547be1651f1..36e21f7c40dce20507455b8c16801923023720f4 100644
 --- a/third_party/gpui/gpui/src/view.rs
@@ -2193,7 +2248,7 @@ index 8173b28fdd4f641830333013764d2547be1651f1..36e21f7c40dce20507455b8c16801923
                      let prepaint_start = window.prepaint_index();
                      window.reuse_prepaint(element_state.prepaint_range.clone());
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a59662426f85bb1 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708441c322f 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
 @@ -3454,17 +3454,24 @@ impl Window {
@@ -2224,7 +2279,41 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a596624
  
          self.bounds_observers
              .clone()
-@@ -6613,6 +6620,15 @@ impl Window {
+@@ -3762,6 +3769,13 @@ impl Window {
+             .set_background_appearance(background_appearance);
+     }
+ 
++    /// Nimbra: the only part of a `Blurred` window that is see-through, empty for none: the
++    /// desktop blurs just that, and is told the rest is opaque. All of it until this is
++    /// called. Wayland only.
++    pub fn set_background_blur_bounds(&self, bounds: Bounds<Pixels>) {
++        self.platform_window.set_background_blur_bounds(bounds);
++    }
++
+     /// Mark the window as dirty at the platform level.
+     pub fn set_window_edited(&mut self, edited: bool) {
+         self.platform_window.set_edited(edited);
+@@ -5617,6 +5631,19 @@ impl Window {
+         ));
+     }
+ 
++    /// Nimbra: takes away what is painted under `path`, all of it at an `amount` of 1, down to
++    /// what is behind a see-through window. Only with the wgpu renderer (`PaintedPath::erasing`).
++    pub fn erase_path(&mut self, path: Path, amount: f32) {
++        self.invalidator.debug_assert_paint();
++
++        let scale_factor = self.scale_factor();
++        let content_mask = self.content_mask();
++        let color: Background = crate::black().opacity(amount * self.element_opacity()).into();
++        self.next_frame.scene.insert_primitive(
++            PaintedPath::new(path, scale_factor, content_mask, color).erasing(),
++        );
++    }
++
+     /// Paint an underline into the scene for the next frame at the current z-index.
+     ///
+     /// This method should only be called as part of the paint phase of element drawing.
+@@ -6613,6 +6640,15 @@ impl Window {
          self.last_input_modality = match &event {
              PlatformInput::KeyDown(_) => InputModality::Keyboard,
              PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
@@ -2240,7 +2329,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a596624
              PlatformInput::Touch(_) => InputModality::Touch,
              _ => self.last_input_modality,
          };
-@@ -7661,6 +7677,13 @@ impl Window {
+@@ -7661,6 +7697,13 @@ impl Window {
          self.platform_window.activate();
      }
  
@@ -2254,7 +2343,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a596624
      /// Requests that the operating system draw attention to this window.
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
-@@ -8088,7 +8111,16 @@ impl Window {
+@@ -8088,7 +8131,16 @@ impl Window {
  
          // Fall back to built-in action handling.
          match request.action {
@@ -2271,7 +2360,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..9017dafc2c40a86ae4306ac43a596624
                  if let Some(bounds) = self.a11y.node_bounds.get(&request.target_node).copied() {
                      let center = bounds.center();
                      let mouse_down = PlatformInput::MouseDown(crate::MouseDownEvent {
-@@ -8128,6 +8160,106 @@ impl Window {
+@@ -8128,6 +8180,106 @@ impl Window {
          }
      }
  
@@ -2839,7 +2928,7 @@ index 58286d27e63ce8c3de2c679a4a2631d0fc942797..03c2335954ff81943af4bed7fdb9a9f1
      "async-io",
      "inhibit",
 diff --git a/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs b/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
-index a5390e77f87710f448cabda4d802253a66ea74ee..b3d9246adfc232024b62fbb8d9fd8551ff917b7c 100644
+index a5390e77f87710f448cabda4d802253a66ea74ee..77b8ce35038121e3504f2e32e846cc7339c2d3dd 100644
 --- a/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/gpui_platform_linux.rs
 @@ -1,4 +1,4 @@
@@ -2847,21 +2936,21 @@ index a5390e77f87710f448cabda4d802253a66ea74ee..b3d9246adfc232024b62fbb8d9fd8551
  mod linux;
  
 -pub use linux::{current_platform, linux_platform};
-+pub use linux::{compositor_gpu, current_platform, linux_platform};
++pub use linux::{background_blur, compositor_gpu, on_background_blur_changed, current_platform, linux_platform};
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux.rs b/third_party/gpui/gpui_platform_linux/src/linux.rs
-index 7d434d8b67db1a0e5b3712fd99ccf57d008b7dda..a9a409e6743e9839780a4b4eb84be62dc19d5133 100644
+index 7d434d8b67db1a0e5b3712fd99ccf57d008b7dda..47e84b5666026a6a8275bb65ec656e3f4145b207 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux.rs
 @@ -21,6 +21,7 @@ pub(crate) use display_connection::{Backend, DisplayConnection, select_backend};
  pub(crate) use headless::*;
  pub(crate) use keyboard::*;
  pub(crate) use platform::*;
-+pub use platform::compositor_gpu;
++pub use platform::{background_blur, compositor_gpu, on_background_blur_changed};
  #[cfg(any(feature = "wayland", feature = "x11"))]
  pub(crate) use text_system::*;
  #[cfg(feature = "wayland")]
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
-index f5d8bcccb0aec7895d5322220b81195c3c71081e..0edd2dbfdbc099448bf5595989494f4ec9cb20ba 100644
+index f5d8bcccb0aec7895d5322220b81195c3c71081e..8d48e2614fb5b9ca774427e7f7b054c6b12d85e2 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
 @@ -14,12 +14,9 @@ use std::{io::Read as _, os::fd::AsRawFd};
@@ -2880,7 +2969,7 @@ index f5d8bcccb0aec7895d5322220b81195c3c71081e..0edd2dbfdbc099448bf5595989494f4e
  };
  use calloop::{EventLoop, LoopHandle, LoopSignal, channel::Sender};
  use futures::channel::oneshot;
-@@ -1673,10 +1670,19 @@ pub(super) fn capslock_from_xkb(keymap_state: &State) -> gpui::Capslock {
+@@ -1673,10 +1670,44 @@ pub(super) fn capslock_from_xkb(keymap_state: &State) -> gpui::Capslock {
  /// Resolve a Linux `dev_t` to PCI vendor/device IDs via sysfs, returning a
  /// [`CompositorGpuHint`] that the GPU adapter selection code can use to
  /// prioritize the compositor's rendering device.
@@ -2892,6 +2981,31 @@ index f5d8bcccb0aec7895d5322220b81195c3c71081e..0edd2dbfdbc099448bf5595989494f4e
 +
 +static COMPOSITOR_GPU: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
 +
++/// Nimbra: whether the desktop blurs what is behind a window that asks for it
++/// (`WindowBackgroundAppearance::Blurred`) now: its compositor says so, and again when it
++/// changes. Never on X11.
++pub fn background_blur() -> bool {
++    BACKGROUND_BLUR.load(std::sync::atomic::Ordering::Relaxed)
++}
++
++/// Nimbra: calls `changed` when `background_blur` does, from the platform's event loop. Once.
++pub fn on_background_blur_changed(changed: fn()) {
++    let _ = BACKGROUND_BLUR_CHANGED.set(changed);
++}
++
++#[cfg(feature = "wayland")]
++pub(super) fn set_background_blur(available: bool) {
++    let was = BACKGROUND_BLUR.swap(available, std::sync::atomic::Ordering::Relaxed);
++    if was != available
++        && let Some(changed) = BACKGROUND_BLUR_CHANGED.get()
++    {
++        changed();
++    }
++}
++
++static BACKGROUND_BLUR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++static BACKGROUND_BLUR_CHANGED: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
++
  #[cfg(any(feature = "wayland", feature = "x11"))]
  pub(super) fn compositor_gpu_hint_from_dev_t(
      dev: u64,
@@ -2900,7 +3014,7 @@ index f5d8bcccb0aec7895d5322220b81195c3c71081e..0edd2dbfdbc099448bf5595989494f4e
      fn dev_major(dev: u64) -> u32 {
          ((dev >> 8) & 0xfff) as u32 | (((dev >> 32) & !0xfff) as u32)
      }
-@@ -1720,7 +1726,7 @@ async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Res
+@@ -1720,7 +1751,7 @@ async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Res
      let request = proxy
          .inhibit(
              None,
@@ -2947,7 +3061,7 @@ index cbc962bcffe742c4a2f7ba84906eaf68aa3ff77d..e7ac5463213fe4796447a10b01a2e83c
  mod serial;
  mod window;
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
-index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a10b7108e 100644
+index 8b509e8b720b6b2123fba80b026cec869d9d013a..e21a585e49d7a9a8c9afe4df401880cf07b593a4 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
 @@ -19,6 +19,9 @@ use calloop::{
@@ -2969,7 +3083,34 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
          cursor::Cursor,
          serial::{ActivationContext, Serial, SerialKind, SerialTracker},
          to_shape,
-@@ -402,6 +405,14 @@ pub(crate) struct WaylandClientState {
+@@ -276,6 +279,15 @@ impl Globals {
+         frame_ping: Ping,
+     ) -> anyhow::Result<Self> {
+         let dialog_v = XdgWmDialogV1::interface().version;
++        let kde_blur_manager = globals.bind(&qh, 1..=1, ()).ok();
++        let background_effects_manager: Option<
++            ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1,
++        > = globals.bind(&qh, 1..=1, ()).ok();
++        // Nimbra: KDE's own protocol is there only while its blur is on; the other one says
++        // (its `capabilities` event).
++        if background_effects_manager.is_none() && kde_blur_manager.is_some() {
++            crate::linux::platform::set_background_blur(true);
++        }
+         Ok(Globals {
+             activation: globals.bind(&qh, 1..=1, ()).ok(),
+             compositor: globals
+@@ -308,8 +320,8 @@ impl Globals {
+             fractional_scale_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             decoration_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             layer_shell: globals.bind(&qh, 1..=5, ()).ok(),
+-            kde_blur_manager: globals.bind(&qh, 1..=1, ()).ok(),
+-            background_effects_manager: globals.bind(&qh, 1..=1, ()).ok(),
++            kde_blur_manager,
++            background_effects_manager,
+             text_input_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             gesture_manager: globals.bind(&qh, 1..=3, ()).ok(),
+             dialog: globals.bind(&qh, dialog_v..=dialog_v, ()).ok(),
+@@ -402,6 +414,14 @@ pub(crate) struct WaylandClientState {
      vertical_modifier: f32,
      horizontal_modifier: f32,
      scroll_event_received: bool,
@@ -2984,7 +3125,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
      enter_token: Option<()>,
      button_pressed: Option<MouseButton>,
      mouse_focused_window: Option<WaylandWindowStatePtr>,
-@@ -1119,6 +1130,11 @@ impl WaylandConnection {
+@@ -1119,6 +1139,11 @@ impl WaylandConnection {
              },
              capslock: Capslock { on: false },
              scroll_event_received: false,
@@ -2996,7 +3137,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
              axis_source: AxisSource::Wheel,
              mouse_location: None,
              continuous_scroll_delta: None,
-@@ -1502,6 +1518,9 @@ impl WaylandConnection {
+@@ -1502,6 +1527,9 @@ impl WaylandConnection {
              for mime_type in TEXT_MIME_TYPES {
                  data_source.offer(mime_type.to_string());
              }
@@ -3006,7 +3147,41 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
              data_source.offer(state.clipboard.self_mime());
              data_device.set_selection(Some(&data_source), serial.as_raw());
          }
-@@ -2471,6 +2490,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+@@ -1696,13 +1724,32 @@ delegate_noop!(WaylandClientStatePtr: ignore zxdg_decoration_manager_v1::ZxdgDec
+ delegate_noop!(WaylandClientStatePtr: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
+ delegate_noop!(WaylandClientStatePtr: ignore xdg_positioner::XdgPositioner);
+ delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur_manager::OrgKdeKwinBlurManager);
+-delegate_noop!(WaylandClientStatePtr: ignore ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1);
+ delegate_noop!(WaylandClientStatePtr: ignore ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1);
+ delegate_noop!(WaylandClientStatePtr: ignore zwp_text_input_manager_v3::ZwpTextInputManagerV3);
+ delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur::OrgKdeKwinBlur);
+ delegate_noop!(WaylandClientStatePtr: ignore wp_viewporter::WpViewporter);
+ delegate_noop!(WaylandClientStatePtr: ignore wp_viewport::WpViewport);
+ 
++/// Nimbra: whether the compositor blurs now (`background_blur`).
++impl Dispatch<ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1, ()>
++    for WaylandClientStatePtr
++{
++    fn event(
++        _: &mut Self,
++        _: &ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1,
++        event: ext_background_effect_manager_v1::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        if let ext_background_effect_manager_v1::Event::Capabilities { flags } = event {
++            let blurs = matches!(flags, WEnum::Value(flags)
++                if flags.contains(ext_background_effect_manager_v1::Capability::Blur));
++            crate::linux::platform::set_background_blur(blurs);
++        }
++    }
++}
++
+ impl Dispatch<WlCallback, ObjectId> for WaylandClientStatePtr {
+     fn event(
+         state: &mut WaylandClientStatePtr,
+@@ -2471,6 +2518,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                      state.mouse_location = None;
                      state.button_pressed = None;
                      state.cursor_hidden_window = None;
@@ -3015,7 +3190,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
  
                      drop(state);
                      focused_window.handle_input(input);
-@@ -2556,6 +2577,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+@@ -2556,6 +2605,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                  }
                  match button_state {
                      wl_pointer::ButtonState::Pressed => {
@@ -3024,7 +3199,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
                          if let Some(window) = state.keyboard_focused_window.clone() {
                              if state.composing && state.text_input.is_some() {
                                  drop(state);
-@@ -2640,6 +2663,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+@@ -2640,6 +2691,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                  if state.axis_source == AxisSource::Wheel {
                      return;
                  }
@@ -3033,7 +3208,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
                  let axis = if state.modifiers.shift {
                      wl_pointer::Axis::HorizontalScroll
                  } else {
-@@ -2665,6 +2690,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+@@ -2665,6 +2718,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                      _ => unreachable!(),
                  }
              }
@@ -3045,7 +3220,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
              wl_pointer::Event::AxisDiscrete {
                  axis: WEnum::Value(axis),
                  discrete,
-@@ -2721,36 +2751,86 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+@@ -2721,36 +2779,86 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                  }
              }
              wl_pointer::Event::Frame => {
@@ -3156,7 +3331,7 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a
              }
              _ => {}
          }
-@@ -3540,3 +3620,60 @@ mod tests {
+@@ -3540,3 +3648,60 @@ mod tests {
          );
      }
  }
@@ -3501,10 +3676,27 @@ index 0000000000000000000000000000000000000000..52ea55cfb4a3f377424f8a258e57793f
 +    }
 +}
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
-index d3df641e19c1717b94cf0fd83d1de8899c7b6546..a83f803caa6e06a869c5effdf6ef8ea5e56c35d5 100644
+index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c08373144786 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -1930,6 +1930,14 @@ impl PlatformWindow for WaylandWindow {
+@@ -128,6 +128,8 @@ pub struct WaylandWindowState {
+     input_handler: Option<PlatformInputHandler>,
+     decorations: WindowDecorations,
+     background_appearance: WindowBackgroundAppearance,
++    /// Nimbra: the see-through part of a blurred window (`set_background_blur_bounds`).
++    background_blur_bounds: Option<Bounds<Pixels>>,
+     fullscreen: bool,
+     maximized: bool,
+     /// `Hidden` while the `xdg_toplevel` `suspended` state (xdg-shell v6) is set.
+@@ -633,6 +635,7 @@ impl WaylandWindowState {
+             input_handler: None,
+             decorations: WindowDecorations::Client,
+             background_appearance: WindowBackgroundAppearance::Opaque,
++            background_blur_bounds: None,
+             fullscreen: false,
+             maximized: false,
+             visibility: WindowVisibility::Visible,
+@@ -1930,6 +1933,14 @@ impl PlatformWindow for WaylandWindow {
          }
      }
  
@@ -3519,6 +3711,103 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..a83f803caa6e06a869c5effdf6ef8ea5
      fn request_attention(&self) {}
  
      fn is_active(&self) -> bool {
+@@ -1968,6 +1979,15 @@ impl PlatformWindow for WaylandWindow {
+         self.0.request_redraw();
+     }
+ 
++    fn set_background_blur_bounds(&self, bounds: Bounds<Pixels>) {
++        let mut state = self.borrow_mut();
++        if state.background_blur_bounds != Some(bounds) {
++            state.background_blur_bounds = Some(bounds);
++            // Goes with the frame being drawn, at its commit.
++            update_window(state);
++        }
++    }
++
+     fn background_appearance(&self) -> WindowBackgroundAppearance {
+         self.borrow().background_appearance
+     }
+@@ -2500,9 +2520,23 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+         .compositor
+         .create_region(&state.globals.qh, ());
+ 
++    // Nimbra: the see-through part of a blurred window, out to whole points.
++    let see_through = state.background_blur_bounds.map(|bounds| {
++        let (left, top) = (bounds.left().as_f32().floor(), bounds.top().as_f32().floor());
++        let (right, bottom) = (bounds.right().as_f32().ceil(), bounds.bottom().as_f32().ceil());
++        (
++            left as i32,
++            top as i32,
++            ((right - left) as i32).max(0),
++            ((bottom - top) as i32).max(0),
++        )
++    });
++    let blurred = state.background_appearance == WindowBackgroundAppearance::Blurred;
++
+     // Client decorations include transparent shadows and antialiased corners,
+     // so don't promise the compositor an opaque region.
+-    if state.background_appearance == WindowBackgroundAppearance::Opaque
++    if (state.background_appearance == WindowBackgroundAppearance::Opaque
++        || (blurred && see_through.is_some()))
+         && state.decorations == WindowDecorations::Server
+     {
+         region.add(
+@@ -2512,6 +2546,10 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+             area.size.height,
+         );
+ 
++        if blurred && let Some((x, y, width, height)) = see_through {
++            region.subtract(x, y, width, height);
++        }
++
+         // Promise the compositor that this region of the window surface
+         // contains no transparent pixels. This allows the compositor to skip
+         // updating whatever is behind the surface for better performance.
+@@ -2536,15 +2574,24 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+                 state.background_effects = Some(background_effects);
+             }
+ 
+-            add_rounded_rect(area, state.client_corner_radii, |x, y, width, height| {
+-                region.add(x, y, width, height);
+-            });
++            // Its own region: `region` may hold the opaque part.
++            let blur = state
++                .globals
++                .compositor
++                .create_region(&state.globals.qh, ());
++            match see_through {
++                Some((x, y, width, height)) => blur.add(x, y, width, height),
++                None => add_rounded_rect(area, state.client_corner_radii, |x, y, width, height| {
++                    blur.add(x, y, width, height);
++                }),
++            }
+ 
+             state
+                 .background_effects
+                 .as_ref()
+                 .unwrap()
+-                .set_blur_region(Some(&region));
++                .set_blur_region(Some(&blur));
++            blur.destroy();
+         } else if let Some(background_effects) = state.background_effects.take() {
+             background_effects.destroy();
+         }
+@@ -2555,6 +2602,15 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+                 let blur = blur_manager.create(&state.surface, &state.globals.qh, ());
+                 state.kde_blur = Some(blur);
+             }
++            if let Some((x, y, width, height)) = see_through {
++                let blur = state
++                    .globals
++                    .compositor
++                    .create_region(&state.globals.qh, ());
++                blur.add(x, y, width, height);
++                state.kde_blur.as_ref().unwrap().set_region(Some(&blur));
++                blur.destroy();
++            }
+             state.kde_blur.as_ref().unwrap().commit();
+         } else {
+             blur_manager.unset(&state.surface);
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
 index f9b97273309b4a344a1312cc22bc3c47bc227783..c4e6c4fc8ea3d1112a52467bd2122359f540f4be 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
@@ -6438,3 +6727,117 @@ index ae8cac64608a7d7f76df44db7abe5b6e2f1b09d0..961e56b9f03720f17324640c2e5aad59
              font_params,
              self.invalidate_devices.clone(),
          )
+diff --git a/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl b/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl
+index 8dd2d02232995c162ac8d4bed05016368cccefda..cfe7e70f16742f072ff62b0d7a9d2e2a106d8d6a 100644
+--- a/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl
++++ b/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl
+@@ -1342,7 +1342,8 @@ fn fs_underline(input: UnderlineVarying) -> @location(0) vec4<f32> {
+     const WAVE_HEIGHT_RATIO: f32 = 0.8;
+ 
+     if ((input.underline_id & SIMPLE_PRIMITIVE_FLAG) != 0u) {
+-        return blend_color(input.color, input.color.a);
++        // Nimbra: blend_color applies the colour's own alpha; given here too, it was squared.
++        return blend_color(input.color, 1.0);
+     }
+ 
+     let underline = load_underline(input.underline_id);
+@@ -1359,7 +1360,7 @@ fn fs_underline(input: UnderlineVarying) -> @location(0) vec4<f32> {
+     let distance_from_top_border = distance_in_pixels - half_thickness;
+     let distance_from_bottom_border = distance_in_pixels + half_thickness;
+     let alpha = saturate(0.5 - max(-distance_from_bottom_border, distance_from_top_border));
+-    return blend_color(input.color, alpha * input.color.a);
++    return blend_color(input.color, alpha);
+ }
+ 
+ // --- monochrome sprites --- //
+diff --git a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
+index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f7cc461a1 100644
+--- a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -127,6 +127,8 @@ struct WgpuPipelines {
+     opaque_quads: wgpu::RenderPipeline,
+     shadows: wgpu::RenderPipeline,
+     path_tiles: wgpu::RenderPipeline,
++    /// Nimbra: paths that erase (`PaintedPath::erases`).
++    path_erase: wgpu::RenderPipeline,
+     underlines: wgpu::RenderPipeline,
+     mono_sprites: wgpu::RenderPipeline,
+     subpixel_sprites: Option<wgpu::RenderPipeline>,
+@@ -897,6 +899,32 @@ impl WgpuRendererCore {
+             &shader_module,
+         );
+ 
++        // Nimbra: nothing of the path, and what is there less the path's coverage.
++        let erase = wgpu::BlendComponent {
++            src_factor: wgpu::BlendFactor::Zero,
++            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
++            operation: wgpu::BlendOperation::Add,
++        };
++        let path_erase = create_pipeline(
++            "path_erase",
++            "vs_path_tile",
++            "fs_path_tile",
++            &layouts.globals,
++            &layouts.path_tiles,
++            None,
++            wgpu::PrimitiveTopology::TriangleStrip,
++            &[Some(wgpu::ColorTargetState {
++                format: surface_format,
++                blend: Some(wgpu::BlendState {
++                    color: erase,
++                    alpha: erase,
++                }),
++                write_mask: wgpu::ColorWrites::ALL,
++            })],
++            false,
++            &shader_module,
++        );
++
+         let underlines = create_pipeline(
+             "underlines",
+             "vs_underline",
+@@ -988,6 +1016,7 @@ impl WgpuRendererCore {
+             opaque_quads,
+             shadows,
+             path_tiles,
++            path_erase,
+             underlines,
+             mono_sprites,
+             subpixel_sprites,
+@@ -1507,17 +1536,25 @@ impl WgpuRendererCore {
+                         &mut pass,
+                     ),
+                     PrimitiveBatch::Paths(range) => {
+-                        let tiles_start = path_tile_cursor;
+-                        path_tile_cursor += scene.paths[range]
+-                            .iter()
+-                            .map(PaintedPath::tile_count)
+-                            .sum::<usize>();
+-                        self.draw_instances(
+-                            &instance_bindings.path_tiles.tiles,
+-                            &self.resources().pipelines.path_tiles,
+-                            instance_range(tiles_start..path_tile_cursor),
+-                            &mut pass,
+-                        )
++                        // Nimbra: in runs, as those that erase have a pipeline of their own.
++                        for run in
++                            scene.paths[range].chunk_by(|a, b| a.erases() == b.erases())
++                        {
++                            let tiles_start = path_tile_cursor;
++                            path_tile_cursor +=
++                                run.iter().map(PaintedPath::tile_count).sum::<usize>();
++                            let pipelines = &self.resources().pipelines;
++                            self.draw_instances(
++                                &instance_bindings.path_tiles.tiles,
++                                if run[0].erases() {
++                                    &pipelines.path_erase
++                                } else {
++                                    &pipelines.path_tiles
++                                },
++                                instance_range(tiles_start..path_tile_cursor),
++                                &mut pass,
++                            )
++                        }
+                     }
+                     PrimitiveBatch::Underlines(range) => self.draw_instances(
+                         &instance_bindings.underlines,

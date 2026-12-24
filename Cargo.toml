@@ -207,6 +207,7 @@ gpui_platform_linux = { path = "third_party/gpui/gpui_platform_linux" }
 gpui_platform_macos = { path = "third_party/gpui/gpui_platform_macos" }
 gpui_platform_windows = { path = "third_party/gpui/gpui_platform_windows" }
 gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
+gpui_renderer_wgpu = { path = "third_party/gpui/gpui_renderer_wgpu" }
 accesskit_unix = { path = "third_party/gpui/accesskit_unix" }
 accesskit_atspi_common = { path = "third_party/gpui/accesskit_atspi_common" }
 # imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted, the PREVIEW fetch

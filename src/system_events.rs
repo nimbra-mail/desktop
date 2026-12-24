@@ -1235,6 +1235,8 @@ impl Nimbra {
             cx.defer(move |cx| {
                 main.update(cx, |_, window, _| {
                     crate::blur::apply(window, crate::ui::sidebar_blur());
+                    #[cfg(target_os = "linux")]
+                    window.set_background_appearance(crate::ui::main_window_background());
                 })
                 .ok();
             });
