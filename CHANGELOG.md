@@ -15,6 +15,7 @@
 
 - **A first launch opens on Connect your inbox again.** With no account added yet, Nimbra stayed on the loading screen instead of asking which account to connect. Thanks, [SpaceMan2049](https://github.com/SpaceMan2049), for the report.
 - **Counting mail no longer looks stuck.** While Nimbra counted an account's mail, the bar in the sidebar stayed empty and gray. It now moves back and forth until there is a total to show. While the server asks Nimbra to wait, only the reason shows.
+- **Keys pressed while an email opens count on Windows.** A shortcut typed quickly, such as J several times or S right after opening an email, could be lost while the email was being drawn. Thanks, [kurrat](https://github.com/kurrat).
 - **Pasting a long text no longer freezes the message you're writing.** Several hundred lines could take ten seconds or more to appear. They now show at once. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 
 ## [0.1.84] - 2026-12-24

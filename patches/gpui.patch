@@ -6158,7 +6158,7 @@ index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b00831
      fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
          let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
-index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be318a214422 100644
+index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186b6ad8adb 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/events.rs
 @@ -30,6 +30,8 @@ pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WIN
@@ -6254,7 +6254,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be31
              }
              self.handle_paint_msg(handle)
          } else {
-@@ -454,6 +492,24 @@ impl WindowsWindowInner {
+@@ -454,6 +492,39 @@ impl WindowsWindowInner {
          if handled { Some(0) } else { Some(1) }
      }
  
@@ -6265,11 +6265,26 @@ index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be31
 +            key.with_its_modifiers(|message| {
 +                let down = matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN);
 +                if !(down && self.handle_keydown_msg(message.wParam, message.lParam) == Some(0)) {
-+                    // SAFETY: as the app's loop, on its thread.
++                    // Characters of keys kept since are dropped (`keys_kept`): they come again
++                    // with their keys.
++                    each_character(handle, |typed| {
++                        // SAFETY: as the app's loop, on its thread.
++                        unsafe { DispatchMessageW(typed) };
++                    });
++                    // SAFETY: as above.
 +                    unsafe {
 +                        let _ = TranslateMessage(message);
 +                        DispatchMessageW(message);
 +                    }
++                    // The character this key made, before the next key (a Tab, a Backspace).
++                    each_character(handle, |typed| {
++                        if typed.message == WM_CHAR {
++                            self.handle_char_msg(typed.wParam);
++                        } else {
++                            // SAFETY: as above.
++                            unsafe { DispatchMessageW(typed) };
++                        }
++                    });
 +                }
 +            });
 +        }
@@ -6279,7 +6294,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be31
      fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
          let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
              PlatformInput::KeyUp(KeyUpEvent { keystroke })
-@@ -486,7 +542,14 @@ impl WindowsWindowInner {
+@@ -486,7 +557,14 @@ impl WindowsWindowInner {
          button: MouseButton,
          lparam: LPARAM,
      ) -> Option<isize> {
@@ -6295,7 +6310,25 @@ index b28715e329040cff78bad8f03e398da0d3976041..53580fe354fb03a76b9fbb80e474be31
  
          let Some(mut func) = self.state.callbacks.input.take() else {
              return Some(1);
-@@ -1855,3 +1918,9 @@ fn notify_frame_changed(handle: HWND) {
+@@ -1540,6 +1618,17 @@ impl Drop for ImeContext {
+     }
+ }
+ 
++/// Nimbra: takes the characters waiting for this window, in order, and gives each to `f`.
++fn each_character(handle: HWND, f: impl Fn(&MSG)) {
++    for (first, last) in [(WM_CHAR, WM_DEADCHAR), (WM_SYSCHAR, WM_SYSDEADCHAR)] {
++        let mut typed = MSG::default();
++        // SAFETY: a plain call for this thread's own messages.
++        while unsafe { PeekMessageW(&mut typed, Some(handle), first, last, PM_REMOVE) }.as_bool() {
++            f(&typed);
++        }
++    }
++}
++
+ fn handle_key_event<F>(
+     wparam: WPARAM,
+     lparam: LPARAM,
+@@ -1855,3 +1944,9 @@ fn notify_frame_changed(handle: HWND) {
          .log_err();
      }
  }
@@ -6338,10 +6371,10 @@ index 8051572aa29ec7dbde6d4ff9d81c7d521b1b4d20..cbcd86f8c9bacc1b9d33e610405325db
  
      pub(crate) enum GraphicsRenderer {}
 diff --git a/third_party/gpui/gpui_platform_windows/src/platform.rs b/third_party/gpui/gpui_platform_windows/src/platform.rs
-index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b4793cc9c 100644
+index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..49d7a7aad26e7a333bd50cd017507341e74d0337 100644
 --- a/third_party/gpui/gpui_platform_windows/src/platform.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/platform.rs
-@@ -181,6 +181,213 @@ impl Drop for PowerRequest {
+@@ -181,6 +181,239 @@ impl Drop for PowerRequest {
      }
  }
  
@@ -6355,6 +6388,8 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b
 +    static LATER: std::cell::RefCell<Vec<(isize, u32, usize, isize)>> = const { std::cell::RefCell::new(Vec::new()) };
 +    /// The keys of `keep_key`, in the order pressed.
 +    static KEYS: std::cell::RefCell<Vec<KeptKey>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// While a kept key is handled: the keyboard shown for it, and the real one before.
++    static REPLAYED: std::cell::Cell<Option<([u8; 256], [u8; 256])>> = const { std::cell::Cell::new(None) };
 +    /// A grab of `LATER` was posted and has not come in yet.
 +    static GRABBED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 +}
@@ -6404,26 +6439,45 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b
 +    keyboard: [u8; 256],
 +}
 +
++/// The keyboard as this thread knows it, which follows the messages it has read.
++fn thread_keyboard() -> Option<[u8; 256]> {
++    let mut keyboard = [0; 256];
++    // SAFETY: a plain query for this thread.
++    unsafe { GetKeyboardState(&mut keyboard) }.log_err()?;
++    Some(keyboard)
++}
++
++/// `keyboard` with each key that is still as in `shown` as it is in `real`: what changed
++/// while `shown` stood in for `real` stays.
++fn unshown(mut keyboard: [u8; 256], shown: &[u8; 256], real: &[u8; 256]) -> [u8; 256] {
++    for ((key, shown), real) in keyboard.iter_mut().zip(shown).zip(real) {
++        if key == shown {
++            *key = *real;
++        }
++    }
++    keyboard
++}
++
 +impl KeptKey {
-+    /// Runs `f` with the keyboard as it was, then sets it as it is by now.
++    /// Runs `f` with the keyboard as it was, then sets it back, with what changed meanwhile.
++    /// Not as the keys are held by now: that is ahead of the messages still to be read, and a
++    /// Ctrl+F among them would be read as an F.
 +    pub(crate) fn with_its_modifiers(&self, f: impl FnOnce(&MSG)) {
-+        const MODIFIERS: [VIRTUAL_KEY; 11] = [
-+            VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU,
-+            VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN,
-+        ];
-+        let mut now = [0; 256];
-+        // SAFETY: plain calls for this thread's own keyboard state.
-+        unsafe {
-+            GetKeyboardState(&mut now).log_err();
-+            SetKeyboardState(&self.keyboard).log_err();
-+            f(&self.message);
-+            // Asked of the keyboard itself: one let go meanwhile must not stay down.
-+            for key in MODIFIERS {
-+                let down = GetAsyncKeyState(key.0 as i32) < 0;
-+                let state = &mut now[key.0 as usize];
-+                *state = *state & 0x7f | if down { 0x80 } else { 0 };
-+            }
-+            SetKeyboardState(&now).log_err();
++        let Some(before) = thread_keyboard() else {
++            return f(&self.message);
++        };
++        let real = REPLAYED.with(|replayed| match replayed.get() {
++            Some((shown, real)) => unshown(before, &shown, &real),
++            None => before,
++        });
++        let outer = REPLAYED.with(|replayed| replayed.replace(Some((self.keyboard, real))));
++        // SAFETY: a plain call for this thread's own keyboard state.
++        unsafe { SetKeyboardState(&self.keyboard) }.log_err();
++        f(&self.message);
++        REPLAYED.with(|replayed| replayed.set(outer));
++        if let Some(after) = thread_keyboard() {
++            // SAFETY: as above.
++            unsafe { SetKeyboardState(&unshown(after, &self.keyboard, &before)) }.log_err();
 +        }
 +    }
 +}
@@ -6437,10 +6491,15 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b
 +    if HELD.with(|held| held.get()) == 0 || key == VK_PROCESSKEY || key == VK_PACKET {
 +        return false;
 +    }
-+    let mut keyboard = [0; 256];
-+    // SAFETY: a plain query for this thread.
-+    if unsafe { GetKeyboardState(&mut keyboard) }.log_err().is_none() {
++    // One held down repeats: kept, the repeats would go on after it is let go.
++    if matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN) && lparam.0 & (1 << 30) != 0 {
++        return true;
++    }
++    let Some(mut keyboard) = thread_keyboard() else {
 +        return false;
++    };
++    if let Some((shown, real)) = REPLAYED.with(|replayed| replayed.get()) {
++        keyboard = unshown(keyboard, &shown, &real);
 +    }
 +    KEYS.with_borrow_mut(|keys| {
 +        keys.push(KeptKey {
@@ -6555,7 +6614,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b
  impl WindowsPlatform {
      pub fn new(headless: bool) -> Result<Self> {
          anyhow::ensure!(
-@@ -238,6 +445,9 @@ impl WindowsPlatform {
+@@ -238,6 +471,9 @@ impl WindowsPlatform {
              .inner
              .take()
              .context("CreateWindowExW did not run correctly")??;
@@ -6565,7 +6624,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..b340035c80dcfdcb0d1aa78c50aac77b
          let mut power_status = SYSTEM_POWER_STATUS::default();
          match unsafe { GetSystemPowerStatus(&mut power_status) } {
              Ok(()) => inner
-@@ -1329,6 +1539,10 @@ impl WindowsPlatformInner {
+@@ -1329,6 +1565,10 @@ impl WindowsPlatformInner {
  
      #[inline]
      fn run_foreground_task(&self) -> Option<isize> {
