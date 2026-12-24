@@ -17,6 +17,7 @@
 - **Counting mail no longer looks stuck.** While Nimbra counted an account's mail, the bar in the sidebar stayed empty and gray. It now moves back and forth until there is a total to show. While the server asks Nimbra to wait, only the reason shows.
 - **Pasting a long text no longer freezes the message you're writing.** Several hundred lines could take ten seconds or more to appear. They now show at once. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 - **Labels on Gmail added with an app password.** These accounts showed your Gmail labels as folders, with no Label button, so filing an email always took it out of the inbox. They now have Labels, as with Google's sign-in: press L to put one or more on a conversation, and it stays in the inbox. Thanks, Pathik, for the report.
+- **Sent shows people's names.** An email written in Nimbra was listed in Sent and Drafts by the address alone. It now shows the person's name from Apple Contacts, when that is on, or else as Nimbra learned it from your mail, for emails you already sent too. This changes only what you see: the names are not added to the emails you send.
 
 ## [0.1.84] - 2026-12-24
 
