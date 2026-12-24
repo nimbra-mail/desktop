@@ -1180,6 +1180,20 @@ mod tests {
     }
 
     #[test]
+    fn letters_typed_while_the_editor_loads_are_not_answers() {
+        let keymap = keymap();
+        for key in ["r", "a", "f"] {
+            let loading = ["Composer", shortcuts::EDITOR_LOADING];
+            assert!(run(&keymap, &loading, &[key]).is_empty(), "{key}");
+            // Outside the message, or with the editor there (an email clicked keeps the
+            // app's own focus in it), they answer.
+            for path in [&["Composer"][..], &["Composer", shortcuts::EDITOR]] {
+                assert_eq!(run(&keymap, path, &[key]).len(), 1, "{key} {path:?}");
+            }
+        }
+    }
+
+    #[test]
     fn the_same_keys_act_without_a_sheet() {
         // What a sheet turns off, so that the test above checks something.
         let keymap = keymap();

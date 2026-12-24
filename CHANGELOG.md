@@ -14,6 +14,7 @@
 ### Fixed
 
 - **A first launch opens on Connect your inbox again.** With no account added yet, Nimbra stayed on the loading screen instead of asking which account to connect. Thanks, [SpaceMan2049](https://github.com/SpaceMan2049), for the report.
+- **Typing right after R no longer changes who a reply goes to.** Until the message was ready to write in, an A typed there could turn the reply into Reply all, and an F into a forward.
 - **Counting mail no longer looks stuck.** While Nimbra counted an account's mail, the bar in the sidebar stayed empty and gray. It now moves back and forth until there is a total to show. While the server asks Nimbra to wait, only the reason shows.
 - **Pasting a long text no longer freezes the message you're writing.** Several hundred lines could take ten seconds or more to appear. They now show at once. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 - **Labels on Gmail added with an app password.** These accounts showed your Gmail labels as folders, with no Label button, so filing an email always took it out of the inbox. They now have Labels, as with Google's sign-in: press L to put one or more on a conversation, and it stays in the inbox. Thanks, Pathik, for the report.

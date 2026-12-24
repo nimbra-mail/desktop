@@ -7282,7 +7282,11 @@ impl Nimbra {
                                 },
                             ))
                         })
-                        .key_context("Editor")
+                        .key_context(if self.editor_ready {
+                            crate::shortcuts::EDITOR
+                        } else {
+                            crate::shortcuts::EDITOR_LOADING
+                        })
                         .track_focus(&self.editor_focus)
                         .child(
                             gpui::canvas(
