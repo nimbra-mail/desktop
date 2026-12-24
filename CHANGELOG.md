@@ -12,6 +12,7 @@
 - **An email full of blank lines no longer freezes Nimbra.** One made of nothing else could stop the window for a minute or more, even when only the email next to it was open. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A moving picture can't fill the memory.** In the reader view, a small GIF or WebP with thousands of frames could take all of it. A picture that large now shows its first frame only. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A draft can't stop the message editor.** Some HTML quoted in a draft kept the editor from working, or opened the draft empty. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Undo of a move puts the email back in the inbox only.** It could stay in the folder as well, on servers without an Archive folder, or go back to a folder it had been in before. Thanks, [kurrat](https://github.com/kurrat).
 
 ## [0.1.85] - 2026-12-24
 
