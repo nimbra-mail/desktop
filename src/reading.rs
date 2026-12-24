@@ -488,15 +488,41 @@ fn link_parts(link: &str) -> (String, String, String) {
 /// and did not fail DMARC for its sender, a domain only for mail that passed
 /// (`remote_images::trusted`), so a From forged where it can be told never loads a tracking
 /// pixel in the name of someone trusted. The account's own copy (Sent, and
-/// anything in Drafts, `own`) is not mail received: its images follow Load remote images
-/// alone.
-pub(super) fn sender_trusted(images_from: &[String], header: &Header, own: bool) -> bool {
-    !(own || header.own_copy)
+/// anything in Drafts) is not mail received: its images follow Load remote images alone.
+/// Those of mail in Spam or Trash (`in_bin`) always wait. Both are `unlisted`: the list is not for
+/// them.
+pub(super) fn sender_trusted(images_from: &[String], header: &Header, unlisted: bool) -> bool {
+    !(unlisted || header.own_copy)
         && nimbra_core::remote_images::trusted(
             images_from,
             &header.from.address,
             header.authenticity,
         )
+}
+
+/// Whether a conversation is in Spam, or a message of it is, or what is shown of it is all
+/// in Trash, wherever it is shown (a search finds it too). Trash counts because spam is
+/// deleted into it, and most servers then forget that it was spam. One with only some
+/// message deleted does not, but where Trash lists that one.
+pub(super) fn in_bin(mail: &Mail) -> bool {
+    let has = |labels: &[String], label: &str| labels.iter().any(|l| l == label);
+    let shown = std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
+    has(&mail.labels, "SPAM")
+        || (!mail.message_labels.is_empty() && mail.message_labels.iter().all(|m| has(m, "TRASH")))
+        || shown.into_iter().all(|header| header.bin.is_some())
+}
+
+/// Whether the remote images of a message of `mail` load without being asked for: as Load
+/// remote images says, or its sender's always do (`sender_trusted`, `own`: in Drafts). Never
+/// in Spam or Trash (`in_bin`), where loading one tells a spammer that someone reads the
+/// address.
+fn loads_unasked(
+    settings: &nimbra_core::settings::Settings,
+    mail: &Mail,
+    header: &Header,
+    own: bool,
+) -> bool {
+    !in_bin(mail) && (settings.load_images || sender_trusted(&settings.images_from, header, own))
 }
 
 /// What the strip over a message with its images held back offers besides loading them
@@ -519,9 +545,10 @@ pub(super) enum Offer {
 }
 
 /// What the strip offers for `header`'s sender (`Offer`): nothing for the account's own
-/// copy (Sent, and anything in Drafts, `own`), which is not mail received.
-pub(super) fn always_offer(header: &Header, own: bool) -> Option<Offer> {
-    if own || header.own_copy {
+/// copy (Sent, and anything in Drafts), which is not mail received, nor for mail in Spam or Trash
+/// (`unlisted`, as `sender_trusted` has it).
+pub(super) fn always_offer(header: &Header, unlisted: bool) -> Option<Offer> {
+    if unlisted || header.own_copy {
         return None;
     }
     let address = &header.from.address;
@@ -1268,13 +1295,14 @@ impl Nimbra {
         };
         let thread = self.original_thread(mail);
         // A different thread starts with its own images setting.
+        let bin = in_bin(mail);
         if self.html_shown.as_ref() != Some(&thread) {
-            self.original_images = self.settings.load_images;
+            self.original_images = self.settings.load_images && !bin;
             self.html_shown = Some(thread.clone());
         }
         // Each message's images load as the thread's setting says, or by its sender's.
         let (images_from, drafts) = (&self.settings.images_from, self.in_drafts());
-        let trusted = |header: &Header| sender_trusted(images_from, header, drafts);
+        let trusted = |header: &Header| sender_trusted(images_from, header, drafts || bin);
         let latest_images = trusted(&mail.header);
         let mut wanted = crate::mail_views::wanted(
             mail,
@@ -1306,7 +1334,7 @@ impl Nimbra {
                     // By field (not `account_of`): the views are changed below.
                     account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
                     history: false,
-                    images: trusted(&other.header),
+                    images: sender_trusted(images_from, &other.header, drafts || in_bin(other)),
                     ahead: true,
                 });
             }
@@ -1460,11 +1488,17 @@ impl Nimbra {
         let images = if crate::eml_files::is_file_mail(mail) {
             false
         } else if original {
-            let drafts = self.in_drafts();
-            self.original_images
+            let (bin, drafts) = (in_bin(mail), self.in_drafts());
+            // Asked for in the open conversation, not in one printed from its own window.
+            let shown = if self.html_shown.as_ref() == Some(&self.original_thread(mail)) {
+                self.original_images
+            } else {
+                self.settings.load_images && !bin
+            };
+            shown
                 || messages
                     .iter()
-                    .all(|m| sender_trusted(&self.settings.images_from, m.header, drafts))
+                    .all(|m| sender_trusted(&self.settings.images_from, m.header, drafts || bin))
         } else {
             let mut remote = messages
                 .iter()
@@ -1970,10 +2004,10 @@ impl Nimbra {
     pub(super) fn always_from(
         &self,
         header: &Header,
-        own: bool,
+        unlisted: bool,
         cx: &mut Context<Self>,
     ) -> Option<Trust> {
-        let offer = always_offer(header, own)?;
+        let offer = always_offer(header, unlisted)?;
         let sender = header.from.address.clone();
         let owner = cx.entity().downgrade();
         Some(Trust::of(
@@ -2191,7 +2225,8 @@ impl Nimbra {
     /// A message's text, selectable where it is drawn (`selectable`).
     /// `header` is its message's. Remote images load as in the message's own formatting:
     /// by themselves when Settings loads them (`load_images`) or the sender's always do
-    /// (`sender_trusted`), otherwise with the button. With images left out of the reader
+    /// (`sender_trusted`), otherwise, and always in Spam and Trash (`mail`, the conversation it is
+    /// of), with the button. With images left out of the reader
     /// (`Settings::reader_images` off), none is fetched or drawn, and a strip offers its
     /// conversation's (`thread`, as `original_thread` names it): asking for them is asking
     /// for them to load as well.
@@ -2203,6 +2238,7 @@ impl Nimbra {
         base: usize,
         selectable: &super::selection::Selectable,
         account: &str,
+        mail: &Mail,
         header: &Header,
         thread: &str,
         cx: &mut Context<Self>,
@@ -2212,11 +2248,7 @@ impl Nimbra {
         let asked = shown && !self.settings.reader_images;
         let mut pending = shown && sources.iter().any(|src| self.image_waits(src));
         let drafts = self.in_drafts();
-        if pending
-            && (self.settings.load_images
-                || asked
-                || sender_trusted(&self.settings.images_from, header, drafts))
-        {
+        if pending && (asked || loads_unasked(&self.settings, mail, header, drafts)) {
             // Fetched as the button would, once this frame is drawn (drawing cannot).
             let sources = sources.clone();
             cx.spawn(async move |this, cx| {
@@ -2227,7 +2259,7 @@ impl Nimbra {
             pending = false;
         }
         let always = pending
-            .then(|| self.always_from(header, drafts, cx))
+            .then(|| self.always_from(header, drafts || in_bin(mail), cx))
             .flatten();
         // A strip only where the images are not as usual: hidden (by Settings or ⋯ Hide
         // images), or shown against Settings, with the way back. Never with the privacy
@@ -3147,11 +3179,11 @@ impl Nimbra {
         // for this conversation (the next one starts held back again), and the ones that
         // load its newest held message's sender's from now on. Those of senders whose
         // images always load are in already.
-        let drafts = self.in_drafts();
+        let unlisted = self.in_drafts() || in_bin(m);
         let held = (original && !self.original_images)
             .then(|| {
                 first_held(m, |header| {
-                    sender_trusted(&self.settings.images_from, header, drafts)
+                    sender_trusted(&self.settings.images_from, header, unlisted)
                 })
             })
             .flatten();
@@ -3164,7 +3196,7 @@ impl Nimbra {
                         this.original_images = true;
                         cx.notify();
                     }),
-                    self.always_from(header, drafts, cx),
+                    self.always_from(header, unlisted, cx),
                     cx,
                 )
                 .into_any_element(),
@@ -6432,6 +6464,7 @@ impl Nimbra {
                         base,
                         conv.selectable,
                         account,
+                        m,
                         header,
                         &thread,
                         cx,
@@ -8293,6 +8326,46 @@ mod tests {
             authenticity,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn images_in_spam_and_trash_never_load_unasked() {
+        use mail::Authenticity::Pass;
+        let mut settings = nimbra_core::settings::Settings {
+            load_images: true,
+            ..Default::default()
+        };
+        let mut mail = crate::data::inbox().remove(0);
+        mail.header = from("news@shop.com", Pass);
+        let loads = |settings: &nimbra_core::settings::Settings, mail: &Mail| {
+            loads_unasked(settings, mail, &mail.header, false)
+        };
+        mail.row.labels = vec!["INBOX".into()];
+        assert!(loads(&settings, &mail));
+        // Wherever it is shown, and with another label on it.
+        mail.row.labels = vec!["Label_1".into(), "SPAM".into()];
+        assert!(!loads(&settings, &mail));
+        // Deleted from Spam; not a conversation with only some message deleted.
+        mail.row.labels = vec!["TRASH".into()];
+        mail.row.message_labels = vec![vec!["TRASH".into()]];
+        assert!(!loads(&settings, &mail));
+        mail.row.labels = vec!["INBOX".into(), "TRASH".into()];
+        mail.row.message_labels = vec![vec!["INBOX".into()], vec!["TRASH".into()]];
+        assert!(loads(&settings, &mail));
+        // Where Trash lists that message alone.
+        mail.earlier.clear();
+        mail.header.bin = Some(mail::Bin::Trash);
+        assert!(!loads(&settings, &mail));
+        mail.header.bin = None;
+        mail.row.message_labels.clear();
+        mail.row.labels = vec!["SPAM".into()];
+        // Nor when its sender's always load: a spammer writes as anyone.
+        settings.load_images = false;
+        settings.images_from = vec!["news@shop.com".into()];
+        assert!(!loads(&settings, &mail));
+        assert!(always_offer(&mail.header, in_bin(&mail)).is_none());
+        mail.row.labels = vec!["INBOX".into()];
+        assert!(loads(&settings, &mail));
     }
 
     #[test]

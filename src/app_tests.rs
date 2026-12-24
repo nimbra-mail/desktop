@@ -6249,3 +6249,46 @@ fn a_message_menu_left_open_acts_on_its_message_once_a_newer_one_comes() {
         assert_eq!(n.menu_message_at(0), None);
     });
 }
+
+/// Opens a conversation with `labels` in `view`, with Load remote images on, and says
+/// whether its images load as it opens, and whether they do as it is printed.
+fn images_load_in(view: View, labels: &[&str]) -> (bool, bool) {
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", labels, 1));
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    nimbra.update(cx, |n, cx| {
+        n.settings.load_images = true;
+        n.select_mailbox(view, cx);
+    });
+    cx.run_until_parked();
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| {
+        n.original = true;
+        let mail = &mut n.mails[n.selected];
+        assert_eq!(mail.id.as_deref(), Some("t1"));
+        mail.loaded = true;
+        mail.html = Some("<img src=\"https://track.example/seen.gif\">".into());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let opened = n.original_images;
+        let mail = n.mails[n.selected].clone();
+        n.print_mail(&mail, crate::print::Scope::Message, None, true, cx);
+        let page = n.print_pending.take().expect("a page to print");
+        (opened, page.contains("img-src data: https:"))
+    })
+}
+
+#[test]
+fn remote_images_wait_in_spam_with_load_remote_images_on() {
+    assert_eq!(images_load_in(View::Inbox, &["INBOX"]), (true, true));
+    assert_eq!(images_load_in(View::Spam, &["SPAM"]), (false, false));
+}
+
+/// Most servers forget that a deleted email was in Spam: it is only in Trash then.
+#[test]
+fn remote_images_wait_in_trash_where_deleted_spam_goes() {
+    assert_eq!(images_load_in(View::Trash, &["TRASH"]), (false, false));
+}

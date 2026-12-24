@@ -615,12 +615,13 @@ impl Render for MessageWindow {
         }
         self.fold_lead.set(None);
         let m = self.mail(cx);
+        let bin = super::reading::in_bin(&m);
         let (dark, darkened, images, text_scale, moving, folders) = {
             let n = self.owner.read(cx);
             (
                 n.dark,
                 n.darkens_mail(),
-                (n.settings.load_images && !self.from_file) || self.images_loaded,
+                (n.settings.load_images && !self.from_file && !bin) || self.images_loaded,
                 crate::webview::zoom_for(n.settings.reader_text),
                 n.folds_moving(),
                 n.only_folders(&self.account),
@@ -662,7 +663,7 @@ impl Render for MessageWindow {
                 false,
                 &owner.history_shown,
                 &owner.light_shown,
-                |header| !from_file && super::reading::sender_trusted(images_from, header, false),
+                |header| !from_file && super::reading::sender_trusted(images_from, header, bin),
             )
         } else {
             Vec::new()
@@ -992,7 +993,7 @@ impl Render for MessageWindow {
                 .then(|| {
                     let images_from = &self.owner.read(cx).settings.images_from;
                     super::reading::first_held(&m, |header| {
-                        !from_file && super::reading::sender_trusted(images_from, header, false)
+                        !from_file && super::reading::sender_trusted(images_from, header, bin)
                     })
                     .cloned()
                 })
@@ -1000,7 +1001,7 @@ impl Render for MessageWindow {
             if let Some(header) = held {
                 // Never "always" for a sender no one vouches for.
                 let always = (!from_file)
-                    .then(|| super::reading::always_offer(&header, false))
+                    .then(|| super::reading::always_offer(&header, bin))
                     .flatten()
                     .map(|offer| {
                         let sender = header.from.address.clone();
