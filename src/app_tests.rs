@@ -5008,6 +5008,35 @@ fn reply_all_in_the_composer_adds_everyone_and_reply_takes_out_only_those() {
     );
 }
 
+#[test]
+fn the_cc_and_bcc_shortcut_hides_them_again_only_while_they_are_empty() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    let shown = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.show_cc))
+    };
+    cx.simulate_keystrokes("c");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("alt-t");
+    cx.run_until_parked();
+    assert!(shown(cx));
+    // From Cc, hiding them takes the keyboard to To.
+    cx.simulate_keystrokes("alt-t");
+    cx.run_until_parked();
+    assert!(!shown(cx));
+    cx.simulate_input("ana@example.com");
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[0], ["ana@example.com"]);
+    // From the subject, they come and go, and with someone in Cc they stay.
+    cx.simulate_keystrokes("alt-t");
+    cx.simulate_input("bo@example.com");
+    cx.simulate_keystrokes("tab tab alt-t");
+    cx.run_until_parked();
+    assert!(shown(cx));
+    assert_eq!(pills(&nimbra, cx)[1], ["bo@example.com"]);
+}
+
 /// Always Bcc for the account shown (Settings › Composing › Addresses).
 fn always_bcc(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, addresses: &[&str]) {
     nimbra.update(cx, |n, _| {

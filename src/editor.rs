@@ -50,7 +50,7 @@ pub enum EditorEvent {
     SendLater,
     Attach,
     /// The shortcut for Cc and Bcc, pressed in the editor.
-    AddCcBcc,
+    ToggleCcBcc,
     /// ⇧⌘⌫ (or the key Settings gives Discard draft): the composer's Discard.
     Discard,
     Save,
@@ -233,7 +233,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "save" => EditorEvent::Save,
             "later" => EditorEvent::SendLater,
             "attach" => EditorEvent::Attach,
-            "cc" => EditorEvent::AddCcBcc,
+            "cc" => EditorEvent::ToggleCcBcc,
             "discard" => EditorEvent::Discard,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,

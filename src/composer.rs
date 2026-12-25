@@ -661,6 +661,14 @@ impl Composer {
         }
     }
 
+    /// Whether Cc and Bcc are both empty, so that hiding them hides nobody.
+    fn cc_empty(&self, cx: &App) -> bool {
+        self.chips[1].is_empty()
+            && self.chips[2].is_empty()
+            && self.cc.read(cx).text().trim().is_empty()
+            && self.bcc.read(cx).text().trim().is_empty()
+    }
+
     /// Where a recipient field keeps its pills.
     pub(super) fn slot(field: Field) -> Option<usize> {
         match field {
@@ -1104,7 +1112,7 @@ pub(super) enum Stop {
     /// The Reply / Reply all switch, on a reply that has one.
     Answer,
     /// The "Cc Bcc" button, while the two fields are hidden. Tab goes past it (it has its own
-    /// shortcut, `add-cc-bcc`), and on from it once a click has the keyboard there.
+    /// shortcut, `toggle-cc-bcc`), and on from it once a click has the keyboard there.
     ShowCc,
     Cc,
     Bcc,
@@ -1944,7 +1952,7 @@ impl Nimbra {
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
-            EditorEvent::AddCcBcc => self.open_cc(cx),
+            EditorEvent::ToggleCcBcc => self.toggle_cc(None, cx),
             EditorEvent::Discard => self.discard_compose(cx),
             // The menu opens in the window, which this event does not come with.
             EditorEvent::SendLater => {
@@ -2297,7 +2305,11 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
-                .on_action(cx.listener(|this, _: &AddCcBcc, _, cx| this.open_cc(cx)))
+                .on_action(
+                    cx.listener(|this, _: &ToggleCcBcc, window, cx| {
+                        this.toggle_cc(Some(window), cx)
+                    }),
+                )
                 // The Discard button's key (`keyboard_menus`).
                 .on_action(
                     cx.listener(|this, _: &super::keyboard_menus::DiscardDraft, _, cx| {
@@ -5406,7 +5418,30 @@ impl Nimbra {
         }
     }
 
-    /// "Cc Bcc" pressed, or its shortcut: the two fields show, with the keyboard in Cc.
+    /// The shortcut for Cc and Bcc: shows them, or hides them again. With something in
+    /// either they stay, and the keyboard goes to Cc: nobody is written to unseen. Hidden,
+    /// the keyboard goes to To if it was in one of them, and stays where it was otherwise
+    /// (in the message's editor, which reports the key without a `window`).
+    pub(super) fn toggle_cc(&mut self, window: Option<&Window>, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if !composer.show_cc || !composer.cc_empty(cx) {
+            return self.open_cc(cx);
+        }
+        let inside = window.is_some_and(|window| {
+            [&composer.cc, &composer.bcc]
+                .iter()
+                .any(|input| input.read(cx).focus_handle(cx).is_focused(window))
+        });
+        composer.show_cc = false;
+        if inside {
+            self.focus_field(Field::To, None, cx)
+        }
+        cx.notify();
+    }
+
+    /// "Cc Bcc" pressed: the two fields show, with the keyboard in Cc.
     pub(super) fn open_cc(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &mut self.compose else {
             return;
@@ -6167,7 +6202,7 @@ impl Nimbra {
                 .labelled_tip(
                     t.dark,
                     t!("compose-add-cc-bcc"),
-                    crate::shortcuts::label("add-cc-bcc"),
+                    crate::shortcuts::label("toggle-cc-bcc"),
                 )
                 .aria_expanded(false)
                 .child(t!("compose-cc-bcc"))
@@ -6296,11 +6331,7 @@ impl Nimbra {
         };
         // An arrow on the line between Cc and Bcc folds the two away again; only while both
         // are empty, so no recipient is ever hidden.
-        let cc_empty = composer.chips[1].is_empty()
-            && composer.chips[2].is_empty()
-            && composer.cc.read(cx).text().trim().is_empty()
-            && composer.bcc.read(cx).text().trim().is_empty();
-        let cc_fold = (composer.show_cc && cc_empty).then(|| {
+        let cc_fold = (composer.show_cc && composer.cc_empty(cx)).then(|| {
             let (hover, ring, bright) = (t.hover, t.border_strong, t.text);
             let card = t.raised;
             // Solid, so the line under it does not show through; the hover tint is a layer
@@ -6322,7 +6353,11 @@ impl Nimbra {
                 .justify_center()
                 .cursor_pointer()
                 .role(gpui::Role::Button)
-                .labelled_tip(t.dark, t!("compose-hide-cc-bcc"), "")
+                .labelled_tip(
+                    t.dark,
+                    t!("compose-hide-cc-bcc"),
+                    crate::shortcuts::label("toggle-cc-bcc"),
+                )
                 .child(
                     div()
                         .size(dp(22.))

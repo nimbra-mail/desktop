@@ -24,14 +24,14 @@ use crate::app::keyboard_menus::{
     ToggleUnreadOnly,
 };
 use crate::app::{
-    AddCcBcc, AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo,
-    AttachFiles, Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject,
-    FindWithSender, First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts,
-    GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone,
-    MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
-    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload,
-    Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu,
-    SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
+    AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles,
+    Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
+    First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
+    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread,
+    Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
+    PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll,
+    ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
+    SendScheduledNow, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
     ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
@@ -378,7 +378,13 @@ pub static TABLE: &[Shortcut] = {
             boxed::<ToggleFullCompose>,
         ),
         // The same key as the search panel's switch (`meet`): what each place has more of.
-        s("add-cc-bcc", Writing, &["alt-t"], C, boxed::<AddCcBcc>),
+        s(
+            "toggle-cc-bcc",
+            Writing,
+            &["alt-t"],
+            C,
+            boxed::<ToggleCcBcc>,
+        ),
         s(
             "bold",
             Writing,
@@ -701,7 +707,7 @@ pub fn editor_keys() -> serde_json::Value {
         "save": of("save-draft"),
         "later": of("send-later"),
         "attach": of("attach-files"),
-        "cc": of("add-cc-bcc"),
+        "cc": of("toggle-cc-bcc"),
         "discard": of("discard-draft"),
         "full": of("full-compose"),
         "bold": of("bold"),
@@ -962,7 +968,7 @@ pub fn taken(
 fn meet(a: &Shortcut, b: &Shortcut) -> bool {
     const ONE_KEY: [(&str, &str); 2] = [
         ("ai-summarize", "ai-compose"),
-        ("add-cc-bcc", "search-anywhere"),
+        ("toggle-cc-bcc", "search-anywhere"),
     ];
     if ONE_KEY
         .iter()
@@ -1513,7 +1519,7 @@ mod tests {
         ("cmd-shift-backspace", Some("Composer"), "DiscardDraft"),
         ("ctrl-shift-backspace", Some("Composer"), "DiscardDraft"),
         // And one key for Cc and Bcc, and for the search panel's Trash and Spam.
-        ("alt-t", Some("Composer"), "AddCcBcc"),
+        ("alt-t", Some("Composer"), "ToggleCcBcc"),
         ("alt-t", Some("Finder"), "SearchAnywhere"),
         // And copying the sender's address.
         ("cmd-shift-c", M, "CopySenderAddress"),
@@ -1865,7 +1871,7 @@ mod tests {
         assert!(!fits(bold, "b") && !fits(send, "g s") && !fits(send, "shift-s"));
         assert!(fits(find("mark-done").unwrap(), "g e"));
         // ⌥ will do in the composer and the search panel, not for the page's formatting.
-        for id in ["add-cc-bcc", "search-anywhere"] {
+        for id in ["toggle-cc-bcc", "search-anywhere"] {
             let shortcut = find(id).unwrap();
             assert!(fits(shortcut, "alt-t") && !fits(shortcut, "t"), "{id}");
             assert_eq!(context_for(shortcut, "alt-t"), shortcut.chord);

@@ -345,8 +345,8 @@ actions!(
         SaveDraft,
         ToggleFullCompose,
         AttachFiles,
-        /// Shows the message's Cc and Bcc fields, with the keyboard in Cc.
-        AddCcBcc,
+        /// Shows the message's Cc and Bcc fields, with the keyboard in Cc, or hides them.
+        ToggleCcBcc,
         /// The search panel's Trash and Spam switch (`finder.rs`).
         SearchAnywhere,
         SendLaterMenu,
@@ -6369,7 +6369,9 @@ impl Nimbra {
                     this.pick_files(cx)
                 }
             }))
-            .on_action(cx.listener(|this, _: &AddCcBcc, _, cx| this.open_cc(cx)))
+            .on_action(
+                cx.listener(|this, _: &ToggleCcBcc, window, cx| this.toggle_cc(Some(window), cx)),
+            )
             .on_action(
                 cx.listener(|this, _: &SendLaterMenu, window, cx| this.open_send_later(window, cx)),
             )
