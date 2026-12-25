@@ -71,6 +71,7 @@
 - **All inboxes stays open when the account last shown leaves.** Signing out of it, or turning it off, took you to another account's Inbox, and Undo no longer brought back what you had just archived or deleted in your other accounts.
 - **What you type in To right after starting a new message is there on Windows.** In the first message after Nimbra started, the keyboard went to the message's text while its editor loaded, and the address you typed was lost.
 - **Clicks made while an email opens count on Windows.** One made just as an email was loading could do nothing, so you had to click again.
+- **Notices go with Nimbra's window on Windows.** Closing the window while a message was being sent left "Sending" and "Sent" on the desktop on their own. They now go with it, and come back with it if there is still time to undo.
 
 ## [0.1.85] - 2026-12-24
 
