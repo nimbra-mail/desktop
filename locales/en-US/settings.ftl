@@ -247,6 +247,14 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Custom
+settings-theme-json = Theme as JSON
+settings-theme-json-detail = Copy these colors to share them, or paste a theme someone shared
+settings-theme-json-copied = Copied. Paste it anywhere to share it.
+settings-theme-json-pasted = The theme you pasted is now your Custom colors
+settings-theme-json-pasted-name = “{ $name }” is now your Custom colors
+settings-theme-json-none = There is no theme on the clipboard. Copy its JSON, then paste it here.
+# $field is the colour's place in the JSON (dark.accent), $value what it says.
+settings-theme-json-bad-color = { $field } is “{ $value }”, not a color like #6e5cf6
 settings-custom-start = Start from
 settings-custom-start-detail = Copies a set's light and dark colors, to change from there
 settings-custom-start-pick = Choose…

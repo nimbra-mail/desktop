@@ -98,6 +98,7 @@ mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
 mod theme;
+mod theme_json;
 mod toast;
 mod tooltip;
 mod tray;

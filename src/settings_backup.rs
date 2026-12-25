@@ -63,9 +63,7 @@ impl Nimbra {
         backup.apply(&mut next);
         // Those that do more than keep a value go through their own setters first.
         self.set_theme(next.theme, cx);
-        self.settings.custom_colors = next.custom_colors.clone();
-        crate::theme::set_custom(next.custom_colors.clone());
-        self.set_theme_colors(next.theme_colors, cx);
+        self.replace_colors(next.theme_colors, next.custom_colors.clone(), cx);
         self.set_interface_zoom(next.interface_zoom, cx);
         self.set_text_size(next.reader_text, cx);
         self.set_avatar_sources(next.avatar_sources.clone(), cx);

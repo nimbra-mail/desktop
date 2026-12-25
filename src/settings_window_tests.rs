@@ -3092,3 +3092,61 @@ fn a_list_stays_on_the_screen() {
     // A window hanging off the left keeps its list with it.
     assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
 }
+
+#[test]
+fn a_theme_is_pasted_undone_and_copied_as_json() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-3");
+    let clip = |cx: &mut VisualTestContext, text: &str| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.into()));
+    };
+    let shown = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            (n.settings.theme_colors, n.settings.custom_colors.clone())
+        })
+    };
+    let undo = |cx: &mut VisualTestContext| {
+        let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+        settle(&mut scx, 2);
+        scx.debug_bounds("theme-json-undo").is_some()
+    };
+    let before = shown(cx);
+
+    // Words that are no theme, and one with a wrong colour, change nothing.
+    for text in ["hello", r##"{"dark":{"text":"#ffffff","accent":"teal"}}"##] {
+        clip(cx, text);
+        press(settings, cx, "theme-json-paste", "space");
+        assert_eq!(shown(cx), before, "{text}");
+        assert!(!undo(cx));
+    }
+
+    // A theme becomes Custom at once, and is saved.
+    clip(cx, r##"{"name":"Teal","dark":{"accent":"#00aaaa"}}"##);
+    press(settings, cx, "theme-json-paste", "space");
+    let pasted = shown(cx);
+    assert_eq!(pasted.0, Colors::Custom);
+    assert_eq!(pasted.1.as_ref().unwrap().dark.accent, "#00aaaa");
+    assert_eq!(saved().custom_colors, pasted.1);
+    assert!(undo(cx));
+
+    // Undo puts back what it replaced.
+    press(settings, cx, "theme-json-undo", "space");
+    assert_eq!(shown(cx), before);
+    assert_eq!(saved().theme_colors, before.0);
+    assert!(!undo(cx));
+
+    // A colour changed since is not thrown away by an Undo.
+    press(settings, cx, "theme-json-paste", "space");
+    nimbra.update(cx, |n, cx| n.set_custom_color(true, 0, 0x101010, cx));
+    assert!(!undo(cx));
+
+    // Copy gives JSON that Paste takes, with every colour in it.
+    press(settings, cx, "theme-json-copy", "space");
+    let text = cx.read_from_clipboard().and_then(|item| item.text());
+    let read = crate::theme_json::read(&text.expect("copied")).expect("a theme");
+    assert_eq!(read.colors.dark.background, "#101010");
+    assert_eq!(read.colors.dark.accent, "#00aaaa");
+    assert!(!read.colors.light.done.is_empty());
+}

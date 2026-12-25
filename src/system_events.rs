@@ -1275,6 +1275,19 @@ impl Nimbra {
         cx.refresh_windows();
     }
 
+    /// The colours chosen and the custom ones, both at once (a pasted theme, or what it
+    /// replaced).
+    pub(super) fn replace_colors(
+        &mut self,
+        colors: crate::theme::Colors,
+        custom: Option<crate::settings::CustomColors>,
+        cx: &mut Context<Self>,
+    ) {
+        crate::theme::set_custom(custom.clone());
+        self.settings.custom_colors = custom;
+        self.set_theme_colors(colors, cx);
+    }
+
     fn set_custom_colors(&mut self, custom: crate::settings::CustomColors) {
         crate::theme::set_custom(Some(custom.clone()));
         self.settings.custom_colors = Some(custom);
