@@ -3231,13 +3231,24 @@ impl SettingsWindow {
             "tray",
             "settings-tray",
             "settings-tray-detail",
-            keywords = ["menu bar", "background"]
+            keywords = ["menu bar", "background"],
+            available = |_| crate::tray::available()
         );
-        let (tray_label, tray_detail) = if crate::tray::available() {
-            (tray.label(), t!("settings-tray-detail"))
+        // Its words where the desktop has no tray (Linux).
+        let no_tray = setting!(
+            General,
+            "no-tray",
+            "settings-tray-none",
+            "settings-tray-none-detail",
+            keywords = ["tray"],
+            available = |_| !crate::tray::available()
+        );
+        let tray = if crate::tray::available() {
+            tray
         } else {
-            (t!("settings-tray-none"), t!("settings-tray-none-detail"))
+            no_tray
         };
+        let (tray_label, tray_detail) = (tray.label(), tray.detail());
         let tray_row = row(
             t,
             &tray_label,
