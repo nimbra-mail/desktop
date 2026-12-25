@@ -4,6 +4,7 @@
 
 ### New
 
+- **Share your colors as a theme.** In Settings › Appearance › Colors, Theme as JSON has Copy, which puts the colors you see on the clipboard, and Paste, which makes a theme someone shared your Custom colors, with Undo. Community themes opens a gallery to pick one from. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Drafts are kept on your computer while the server can't be reached.** Closing a draft with no connection, or when the server didn't answer, put it back on screen with an error. It now stays closed and shows in Drafts, and in its conversation if it is a reply, with a struck-through cloud. You can open, edit, send or delete it as usual, quitting doesn't lose it, and Nimbra saves it to your account once the server answers. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed

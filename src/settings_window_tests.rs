@@ -3161,6 +3161,6 @@ fn community_themes_open_in_the_browser() {
     let opened = cx.opened_url();
     assert_eq!(
         opened.as_deref(),
-        Some("https://corentinclichy.github.io/nimbra-themes/")
+        Some("https://nimbra-mail.github.io/themes/")
     );
 }
