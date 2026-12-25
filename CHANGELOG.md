@@ -8,6 +8,7 @@
 - **Cancel stays inside the progress pill.** While many emails were being marked as read or starred, the Cancel button stuck out past the pill's edge. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **The Draft label on an open message is no longer cut off.** When there was little room beside the sender's name, only part of the label showed. The name now fades out in front of it, and in a very narrow window the label shrinks to its icon.
 - **Nimbra stays where it is when an assistant starts.** With Let assistants use Nimbra off and its window closed, an assistant set up to use Nimbra opened the window and put it in front of what you were doing, each time it started. Thanks, [nils-fl](https://github.com/nils-fl).
+- **An open email takes new colors right away.** With a dark theme, an email that Nimbra darkens kept its old background when you chose other colors in Settings › Appearance. On Windows and Linux, emails opened afterwards could keep it too. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.86] - 2026-12-25
 
