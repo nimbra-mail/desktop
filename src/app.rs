@@ -78,6 +78,8 @@ pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
 pub(crate) use labels::sheet_bindings as label_sheet_bindings;
 
+#[path = "local_drafts.rs"]
+mod local_drafts;
 #[path = "outgoing.rs"]
 mod outgoing;
 
@@ -226,6 +228,9 @@ mod first_sync_tests;
 #[path = "kept_rows_tests.rs"]
 mod kept_rows_tests;
 #[cfg(test)]
+#[path = "local_drafts_tests.rs"]
+mod local_drafts_tests;
+#[cfg(test)]
 #[path = "mail_safety_tests.rs"]
 mod mail_safety_tests;
 #[cfg(test)]
@@ -345,6 +350,10 @@ actions!(
         SaveDraft,
         ToggleFullCompose,
         AttachFiles,
+        /// Shows the message's Cc and Bcc fields, with the keyboard in Cc, or hides them.
+        ToggleCcBcc,
+        /// The search panel's Trash and Spam switch (`finder.rs`).
+        SearchAnywhere,
         SendLaterMenu,
         ToggleOriginal,
         /// A summary of the open conversation from the user's own model (`ai_ui`).
@@ -1175,6 +1184,12 @@ pub struct Nimbra {
     /// until Drafts is listed again, by row id: Edit draft on such a row brings its
     /// composer back, as Gmail does not know the row's id.
     closed_drafts: Vec<(String, Composer)>,
+    /// The closed drafts kept on this computer that their server has not taken yet.
+    local_drafts: Vec<local_drafts::LocalDraft>,
+    /// Those being saved at this moment, and whether each was deleted meanwhile.
+    local_asked: Vec<(Arc<Job>, bool)>,
+    /// The open ones are saved again on a timer (`retry_local_later`).
+    local_retrying: bool,
     /// The message the last one opened here took the place of, while Undo can bring it
     /// back (`replace_compose`).
     replaced: Option<composer::Replaced>,
@@ -1659,6 +1674,11 @@ pub struct Nimbra {
     /// A message deleted alone from its conversation (its own ⋯), for Undo: the thread
     /// and the message's key.
     undo_message: Option<(ThreadKey, String)>,
+    /// A draft discarded from its conversation (its own ⋯), for Undo (`discard_message`).
+    undo_discard: Option<ThreadKey>,
+    /// The drafts discarded from their conversations, by conversation: not shown there again
+    /// when it is read before they are gone, and put back if they could not be deleted.
+    discarded: HashMap<ThreadKey, threads::Discarded>,
     /// A label dropped in another (`drag_labels`): where Undo puts it back.
     undo_nested: Option<drag_labels::Nested>,
     /// The label being dragged in the sidebar, for its rows to show where it would go.
@@ -2334,7 +2354,6 @@ impl Nimbra {
             InputEvent::Up => this.finder_step(-1, cx),
             InputEvent::Enter => this.finder_open_selected(cx),
             InputEvent::BackspaceAtStart => this.drop_place(cx),
-            InputEvent::AltTab => this.toggle_anywhere(cx),
             _ => {}
         });
         let palette_input = cx.new(|cx| {
@@ -2354,7 +2373,7 @@ impl Nimbra {
                     InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
-                    InputEvent::Blur | InputEvent::AltTab => {}
+                    InputEvent::Blur => {}
                 },
             );
         // As it was left. NIMBRA_SIDEBAR=closed or open overrides that (screenshots).
@@ -2583,6 +2602,8 @@ impl Nimbra {
             wake_failures: HashMap::new(),
             undo_in_place: None,
             undo_message: None,
+            undo_discard: None,
+            discarded: HashMap::new(),
             undo_nested: None,
             dragged_label: None,
             nest_holding: Default::default(),
@@ -2708,6 +2729,9 @@ impl Nimbra {
             drafts_fetching: Default::default(),
             draft_wanted: None,
             closed_drafts: Vec::new(),
+            local_drafts: Vec::new(),
+            local_asked: Vec::new(),
+            local_retrying: false,
             replaced: None,
             hidden_drafts: HashMap::new(),
             sent_drafts: HashSet::new(),
@@ -6367,6 +6391,9 @@ impl Nimbra {
                 }
             }))
             .on_action(
+                cx.listener(|this, _: &ToggleCcBcc, window, cx| this.toggle_cc(Some(window), cx)),
+            )
+            .on_action(
                 cx.listener(|this, _: &SendLaterMenu, window, cx| this.open_send_later(window, cx)),
             )
             .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
@@ -6889,7 +6916,7 @@ impl Nimbra {
             // A press on a row, with Swipe with the mouse on, followed anywhere in the
             // window (`swiping.rs`). Whether or not the sidebar is on screen.
             .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
-            .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
+            .when(self.palette, |d| d.child(self.palette(&t, cx)))
             .when(
                 self.compose.is_some() && !composing_elsewhere && !self.compose_docked(),
                 |d| d.child(self.compose_view(&t, viewport, None, false, cx)),

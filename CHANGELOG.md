@@ -2,17 +2,31 @@
 
 ## [Unreleased]
 
+### New
+
+- **Drafts are kept on your computer while the server can't be reached.** Closing a draft with no connection, or when the server didn't answer, put it back on screen with an error. It now stays closed and shows in Drafts, and in its conversation if it is a reply, with a struck-through cloud. You can open, edit, send or delete it as usual, quitting doesn't lose it, and Nimbra saves it to your account once the server answers. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ### Changed
 
 - **Settings says where your Archive folder went.** On IMAP and Microsoft accounts, the folder used for Archive shows as Done in the sidebar and leaves the Folders list, which looked as if it was missing. Settings › Accounts › Mailbox behaviors now says so under Archive.
+- **Nimbra keeps running on Linux desktops without a tray.** On GNOME without an extension, closing the window quit Nimbra, so new mail went unnoticed. It now runs on, checking for mail and notifying you, and starts without a window when it opens at login. Open Nimbra again to bring the window back, or press Ctrl+Q in it to quit. Turn it off in Settings › General. Thanks, [rafaelmardojai](https://github.com/rafaelmardojai), for the idea.
+- **Linux: Nimbra's tray icon shows when the tray starts after Nimbra,** or is started again.
+- **Alt+T shows or hides Cc and Bcc.** While writing a message, press Alt+T (⌥T on a Mac) to show both fields and type in Cc, from the message's text too. Press it again to hide them while they are empty. You can change the key in Settings › Shortcuts.
+- **Tab goes from To straight to Subject.** It stopped on the Cc Bcc button in between. With Cc and Bcc open, it goes through them first.
+- **⌘K finds everything in the sidebar, folded or not.** Type a name in the command palette to open any account, mailbox or label, even in a section you folded away or one you hid from the sidebar. With nothing typed, it lists what the sidebar shows, as before.
+- **Your other Spaces are easier to find with ⌘K.** Typing a Space's name now matches the name itself, so its “Go to Space” row comes up higher.
 
 ### Fixed
 
 - **A bank's tax number is no longer shown as a verification code.** Emails from OTP Bank could show the Verification code card with the company number from their footer, as the bank's name was read as "one-time password". Real codes still show.
 - **Cancel stays inside the progress pill.** While many emails were being marked as read or starred, the Cancel button stuck out past the pill's edge. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **The Draft label on an open message is no longer cut off.** When there was little room beside the sender's name, only part of the label showed. The name now fades out in front of it, and in a very narrow window the label shrinks to its icon.
+- **A draft in a conversation can be discarded, like any draft.** Outside Drafts, a draft's ⋯ menu had Delete this message, which moved it to Trash, and actions that make no sense for a message not sent yet. It now has the same menu as in Drafts, with Discard draft, which deletes it for good after a few seconds to undo. In Drafts, the Delete button and menu item now say Discard too. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Nimbra stays where it is when an assistant starts.** With Let assistants use Nimbra off and its window closed, an assistant set up to use Nimbra opened the window and put it in front of what you were doing, each time it started. Thanks, [nils-fl](https://github.com/nils-fl).
 - **An open email takes new colors right away.** With a dark theme, an email that Nimbra darkens kept its old background when you chose other colors in Settings › Appearance. On Windows and Linux, emails opened afterwards could keep it too. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **The Trash and Spam shortcut in search works on Windows and Linux.** It was Alt+Tab, which switches windows there. It is now Alt+T, and ⌥T on a Mac, where ⌥⇥ still works too. You can change it in Settings › Shortcuts.
+- **⌘K works in an empty mailbox.** With nothing in the list, such as in Spam or at Inbox zero, the command palette opened without showing, and no shortcut worked until you clicked. Thanks, [JayChauhan2](https://github.com/JayChauhan2).
+- **⌘K offers a conversation's commands only when you're on one.** With none open or selected, it still listed Mark done, Reply and the rest, and they acted on a conversation you hadn't picked.
 
 ## [0.1.86] - 2026-12-25
 

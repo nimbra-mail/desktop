@@ -175,8 +175,9 @@ settings-tray-detail =
         [macos] A menüsorban lévő ikonjáról megnyithatja a Nimbrát, ellenőrizheti a leveleket, vagy kiléphet belőle.
        *[other] Az ablak bezárása után a Nimbra tovább fut az értesítési területen, ellenőrzi a leveleket és értesíti Önt. Kilépni az ikon menüjéből lehet.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Az asztali környezetnek nincs értesítési területe, ahol a Nimbra maradhatna, ezért az ablak bezárásakor a Nimbra kilép.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = A Nimbra futtatása a háttérben
+settings-tray-none-detail = Az ablak bezárása után a Nimbra tovább fut, ellenőrzi a leveleket és értesíti Önt. Az ablak visszahozásához nyissa meg újra a Nimbrát, a kilépéshez pedig nyomja meg benne a { -mod }Q billentyűket.
 settings-auto-update = Automatikus frissítés
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

@@ -3231,24 +3231,35 @@ impl SettingsWindow {
         // Nimbra in the tray (the menu bar on a Mac): its own preference (`tray`), saved at
         // once, and the icon comes or goes with it.
         let kept = crate::tray::kept_in_tray();
-        let tray_detail = if crate::tray::available() {
-            t!("settings-tray-detail")
-        } else {
-            t!("settings-tray-none")
-        };
         let tray = setting!(
             General,
             "tray",
             "settings-tray",
             "settings-tray-detail",
-            keywords = ["menu bar", "background"]
+            keywords = ["menu bar", "background"],
+            available = |_| crate::tray::available()
         );
+        // Its words where the desktop has no tray (Linux).
+        let no_tray = setting!(
+            General,
+            "no-tray",
+            "settings-tray-none",
+            "settings-tray-none-detail",
+            keywords = ["tray"],
+            available = |_| !crate::tray::available()
+        );
+        let tray = if crate::tray::available() {
+            tray
+        } else {
+            no_tray
+        };
+        let (tray_label, tray_detail) = (tray.label(), tray.detail());
         let tray_row = row(
             t,
-            &tray.label(),
+            &tray_label,
             &tray_detail,
             switch(t, tray.id, kept)
-                .spoken(tray.label(), tray_detail.clone())
+                .spoken(tray_label.clone(), tray_detail.clone())
                 .stop(self.stops.get(tray.id, cx).round(10.5), t)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     crate::tray::set_kept_in_tray(!kept);

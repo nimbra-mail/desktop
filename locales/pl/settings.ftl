@@ -203,8 +203,9 @@ settings-tray-detail =
         [macos] Z ikony na pasku menu otworzysz Nimbrę, sprawdzisz pocztę lub ją zakończysz.
        *[other] Po zamknięciu okna Nimbra działa dalej w zasobniku systemowym, sprawdza pocztę i powiadamia cię. Zakończysz ją z menu ikony.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Twoje środowisko pulpitu nie ma zasobnika systemowego, w którym Nimbra mogłaby zostać, więc zamknięcie okna kończy Nimbrę.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Pozwól Nimbrze działać w tle
+settings-tray-none-detail = Po zamknięciu okna Nimbra działa dalej, sprawdza pocztę i powiadamia cię. Otwórz Nimbrę ponownie, aby przywrócić okno, lub naciśnij w nim { -mod }Q, aby ją zakończyć.
 settings-auto-update = Uaktualniaj automatycznie
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

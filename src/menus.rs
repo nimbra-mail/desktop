@@ -34,6 +34,8 @@ pub(super) enum MessageAction {
     EditDraft,
     /// To Trash, the rest of the conversation staying (`delete_message`).
     Delete,
+    /// A draft, deleted for good, the rest of the conversation staying (`discard_message`).
+    DiscardDraft,
     /// A message deleted alone, back among the others (`restore_message`).
     Restore,
     /// It and every later one unread, then back to the list (`mark_unread_from`).
@@ -68,7 +70,7 @@ impl MessageAction {
             Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category | Self::Block | Self::Delete | Self::Restore => 3,
+            Self::Category | Self::Block | Self::Delete | Self::DiscardDraft | Self::Restore => 3,
         }
     }
 }
@@ -84,6 +86,8 @@ pub(super) enum RowAction {
     MoveToInbox,
     Trash,
     DeleteForever,
+    /// In Drafts: the draft, deleted for good (`sync`).
+    DiscardDraft,
     ReportSpam,
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
@@ -110,6 +114,7 @@ impl RowAction {
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
             RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
+            RowAction::DiscardDraft => ("trash", t!("reading-discard-draft")),
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
@@ -129,7 +134,7 @@ impl RowAction {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
-            RowAction::Trash => "trash",
+            RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
@@ -3158,6 +3163,8 @@ impl Nimbra {
                 }
                 if self.mailbox.base() == View::Trash {
                     actions.push(RowAction::DeleteForever);
+                } else if self.mailbox.base() == View::Drafts {
+                    actions.push(RowAction::DiscardDraft);
                 } else {
                     actions.push(RowAction::Trash);
                 }
@@ -3977,12 +3984,14 @@ impl Nimbra {
         let Some(header) = self.message_header_at(at) else {
             return Vec::new();
         };
-        let draft = self.mailbox.base() == View::Drafts && !demo;
+        // A draft, in Drafts or in its conversation elsewhere: written, not yet sent.
+        let is_draft = self.draft_message(mail) == Some(at);
+        let draft = is_draft || (self.mailbox.base() == View::Drafts && !demo);
         let mut items = Vec::new();
         // In groups (`MessageAction::group`), each under a line: what keeps or passes it on,
         // how it reads, what is seldom wanted, then what removes it last, away from the
         // harmless ones.
-        if self.draft_message(mail) == Some(at) {
+        if is_draft {
             items.push((MessageAction::EditDraft, "pencil", t!("reading-edit-draft")));
         }
         if !draft {
@@ -4069,7 +4078,22 @@ impl Nimbra {
         // Last. With others beside it, this one alone, out of a bin (there the conversation
         // goes, as the toolbar's Delete); a lone message is its conversation.
         let in_bin = matches!(self.mailbox.base(), View::Trash | View::Spam);
-        if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
+        // A lone draft outside Drafts is its conversation: deleted as one (`delete_message`).
+        // One beside another draft goes to Trash: only that is sure to be the one picked.
+        let discards = !mail.earlier.is_empty() && self.discards(mail, at);
+        if is_draft && (self.mailbox.base() == View::Drafts || discards) {
+            items.push((
+                MessageAction::DiscardDraft,
+                "trash",
+                t!("reading-discard-draft"),
+            ));
+        } else if is_draft && (mail.earlier.is_empty() || !header.key.is_empty()) {
+            items.push((
+                MessageAction::Delete,
+                "trash",
+                t!("actions-menu-delete-message"),
+            ));
+        } else if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
             // One deleted alone, shown with the others ("Show"): back among them.
             items.push((
                 MessageAction::Restore,
@@ -4348,6 +4372,7 @@ impl Nimbra {
                     self.edit_message(at, in_window, cx)
                 }
                 Some(MessageAction::Delete) => self.delete_message(at, cx),
+                Some(MessageAction::DiscardDraft) => self.discard_message(at, cx),
                 Some(MessageAction::Restore) => self.restore_message(at, cx),
                 Some(MessageAction::MarkUnreadFromHere) => self.mark_unread_from(at, cx),
                 Some(MessageAction::Block) => {
@@ -4604,7 +4629,7 @@ impl Nimbra {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
-            RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
+            RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
@@ -4629,12 +4654,13 @@ impl Nimbra {
             | RowAction::MoveToInbox
             | RowAction::Trash
             | RowAction::DeleteForever
+            | RowAction::DiscardDraft
             | RowAction::ReportSpam => {
                 // That row alone. Only if it is the open one does the next open, as with E;
                 // any other leaves what is open as it is, and nothing else is marked read.
                 let open = row == self.selected && self.picked.len() < 2;
                 match action {
-                    RowAction::Trash | RowAction::DeleteForever => {
+                    RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => {
                         self.trash_thread(row, cx);
                     }
                     RowAction::ReportSpam => self.remove_thread(row, mail::Change::Spam, cx),
@@ -4726,6 +4752,7 @@ impl Nimbra {
         // A new pill is for what it says: a message deleted before it is not undone, nor one
         // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.undo_discard = None;
         self.replaced = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.

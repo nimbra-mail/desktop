@@ -190,8 +190,9 @@ settings-tray-detail =
         [macos] Hapni Nimbra-n, kontrolloni postën ose dilni prej saj nga ikona në shiritin e menyve.
        *[other] Kur mbyllni dritaren, Nimbra vazhdon të punojë në zonën e njoftimeve, kontrollon postën dhe ju njofton. Dilni prej saj nga menyja e ikonës.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Desktopi juaj nuk ka zonë njoftimesh ku të mbetet Nimbra, ndaj mbyllja e dritares e mbyll Nimbra-n.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Mbaje Nimbra-n në punë në sfond
+settings-tray-none-detail = Kur mbyllni dritaren, Nimbra vazhdon të punojë, kontrollon postën dhe ju njofton. Hapeni sërish Nimbra-n për ta rikthyer dritaren, ose shtypni { -mod }Q në të për të dalë.
 settings-auto-update = Përditëso automatikisht
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

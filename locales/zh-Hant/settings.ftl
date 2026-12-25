@@ -173,8 +173,9 @@ settings-tray-detail =
         [macos] 透過選單列中的圖像打開 Nimbra、收取郵件或結束。
        *[other] 關閉視窗後，Nimbra 會繼續在系統匣中執行，收取郵件並通知你。從系統匣圖像的選單中結束。
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = 你的桌面環境沒有可以保留 Nimbra 的系統匣，因此關閉視窗會結束 Nimbra。
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = 讓 Nimbra 在背景繼續執行
+settings-tray-none-detail = 關閉視窗後，Nimbra 會繼續執行，收取郵件並通知你。再次打開 Nimbra 可恢復視窗，在視窗中按 { -mod }Q 可結束。
 settings-auto-update = 自動更新
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

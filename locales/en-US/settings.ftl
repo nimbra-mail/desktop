@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Open Nimbra, check for mail or quit from its icon in the menu bar.
        *[other] Closing the window leaves Nimbra running in the tray, checking for mail and notifying you. Quit from the tray icon's menu.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Your desktop has no tray to keep Nimbra in, so closing the window quits Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Keep Nimbra running in the background
+settings-tray-none-detail = Closing the window leaves Nimbra running, checking for mail and notifying you. Open Nimbra again to bring the window back, or press { -mod }Q in it to quit.
 settings-auto-update = Update automatically
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

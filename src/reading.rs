@@ -2999,13 +2999,14 @@ impl Nimbra {
                 .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
         )
         .child({
-            // In Drafts it deletes the draft itself (`sync`).
-            let trash = if self.mailbox.base() == View::Drafts {
+            // In Drafts it deletes the draft itself (`sync`), and says so.
+            let drafts = self.mailbox.base() == View::Drafts;
+            let trash = if drafts {
                 "reading-discard-draft"
             } else {
                 "reading-move-to-trash"
             };
-            action_button(t, "trash", &t!("reading-delete"), !narrow)
+            action_button(t, "trash", &trash_word(drafts), !narrow)
                 .id("trash")
                 .accessibility_id("reader-trash")
                 .press(t)
@@ -8231,7 +8232,7 @@ fn worded_toolbar(draft: bool, cx: &App) -> f32 {
         + 30.
         + rule(7., 9.)
         + word(&t!("reading-done"))
-        + word(&t!("reading-delete"))
+        + word(&trash_word(draft))
         + word(&t!("reading-snooze"))
         + 5. * 30.
         + rule(7., 7.)
@@ -8246,6 +8247,15 @@ fn worded_toolbar(draft: bool, cx: &App) -> f32 {
     width
 }
 
+/// The toolbar's Delete as a word: Discard in Drafts, where it deletes the drafts for good.
+pub(super) fn trash_word(drafts: bool) -> SharedString {
+    if drafts {
+        t!("compose-discard")
+    } else {
+        t!("reading-delete")
+    }
+}
+
 /// How wide a `toolbar_rule` is, with its room on either side.
 fn rule(before: f32, after: f32) -> f32 {
     1. + (LIST_RIGHT - before - 2. - GLYPH_INSET) + (LIST_RIGHT - after - 2. - GLYPH_INSET)
@@ -8254,12 +8264,12 @@ fn rule(before: f32, after: f32) -> f32 {
 /// How wide the toolbar for several picked threads is with Done, Delete and Snooze as words, and
 /// `extra` (how many are picked, Select all) before the space that pushes the icons over:
 /// a pane narrower than this drops the words.
-pub(super) fn worded_bulk(extra: f32, cx: &App) -> f32 {
+pub(super) fn worded_bulk(extra: f32, drafts: bool, cx: &App) -> f32 {
     2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
         + worded_action(&t!("reading-done"), cx)
-        + worded_action(&t!("reading-delete"), cx)
+        + worded_action(&trash_word(drafts), cx)
         + worded_action(&t!("reading-snooze"), cx)
         + extra
         + 5. * 30.

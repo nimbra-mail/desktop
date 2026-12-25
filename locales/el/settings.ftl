@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Ανοίξτε το Nimbra, ελέγξτε για νέα μηνύματα ή κλείστε το από το εικονίδιό του στη γραμμή μενού.
        *[other] Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται στην περιοχή ειδοποιήσεων, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Για έξοδο, χρησιμοποιήστε το μενού του εικονιδίου.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Η επιφάνεια εργασίας σας δεν έχει περιοχή ειδοποιήσεων για το Nimbra, οπότε το κλείσιμο του παραθύρου κλείνει και το Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Το Nimbra να συνεχίζει να εκτελείται στο παρασκήνιο
+settings-tray-none-detail = Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Ανοίξτε ξανά το Nimbra για να επανέλθει το παράθυρο ή πατήστε { -mod }Q σε αυτό για έξοδο.
 settings-auto-update = Αυτόματη ενημέρωση
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

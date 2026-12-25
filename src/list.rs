@@ -215,7 +215,8 @@ impl Nimbra {
             } else {
                 word(&t!("list-select-all"))
             };
-        let narrow = width < super::reading::worded_bulk(extra, cx);
+        let drafts = self.mailbox.base() == View::Drafts;
+        let narrow = width < super::reading::worded_bulk(extra, drafts, cx);
         let words = |label: String, color: Hsla| {
             div()
                 .flex_none()
@@ -1007,9 +1008,12 @@ impl Nimbra {
         let stand_out = self.look.unread_stand_out;
         // Every row has them under the pointer, each acting on its own row: the open one,
         // and the others too (they are not opened for it). Not while several are picked,
-        // whose actions are the toolbar's, nor on a scheduled message.
+        // whose actions are the toolbar's, nor on a scheduled message, nor on a draft kept on
+        // this computer only, whose cloud stays in sight.
+        let kept_here = self.kept_locally(m);
         let quick = (selected || self.picked.len() < 2)
             && !self.in_scheduled()
+            && !kept_here
             && !self.settings.row_buttons.is_empty();
         let scheduled_at = self.scheduled_draft_at(m);
         let hover = if self.look.separation == Separation::Stripes {
@@ -1419,7 +1423,20 @@ impl Nimbra {
                                 // How many messages, in a pill so it is never read as
                                 // more people ("+2").
                                 let count = m.thread.clone().map(|n| count_pill(t, n));
-                                let draft = draft.map(|word| place_chip(t, "draft", &word));
+                                // Kept on this computer only, its server not answering: a
+                                // cloud struck through, said in its tooltip.
+                                let draft = draft.map(|word| {
+                                    if self.local_draft_in(m) {
+                                        div()
+                                            .id(("draft-local", i))
+                                            .flex_none()
+                                            .child(place_chip(t, "cloud-off", &word))
+                                            .tooltip(tip(t.dark, t!("list-saved-locally"), ""))
+                                            .into_any_element()
+                                    } else {
+                                        place_chip(t, "draft", &word).into_any_element()
+                                    }
+                                });
                                 if text.one_line {
                                     d.child(
                                         div()
@@ -1504,6 +1521,22 @@ impl Nimbra {
                                                     .text_color(t.text3)
                                                     .tooltip(tip(t.dark, label, ""))
                                                     .child(format!("+{}", m.duplicates.len())),
+                                            )
+                                        })
+                                        // A draft kept on this computer only.
+                                        .when(kept_here, |d| {
+                                            d.child(
+                                                div()
+                                                    .id(("local-draft", i))
+                                                    .debug_selector(|| "row-kept-cloud".into())
+                                                    .flex_none()
+                                                    .mr(dp(6.))
+                                                    .child(icon("cloud-off", 12., t.text3))
+                                                    .tooltip(tip(
+                                                        t.dark,
+                                                        t!("list-saved-locally"),
+                                                        "",
+                                                    )),
                                             )
                                         })
                                         .child(mono(
@@ -4119,8 +4152,9 @@ impl Nimbra {
     /// from before still lists.
     pub(super) fn holds_draft(&self, m: &Mail) -> bool {
         !matches!(self.mailbox.base(), View::Drafts | View::Scheduled)
-            && crate::tally::drafts_in(&m.message_labels, m.listed_in)
+            && (crate::tally::drafts_in(&m.message_labels, m.listed_in)
                 > self.drafts_on_their_way(m).max(self.draft_went(m).into())
+                || self.local_draft_in(m))
     }
 
     /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,
@@ -4133,6 +4167,10 @@ impl Nimbra {
         }
         if state.draft {
             parts.push(t!("list-row-draft").to_string());
+        }
+        // What its struck-through cloud says in its tooltip.
+        if self.kept_locally(m) || (state.draft && self.local_draft_in(m)) {
+            parts.push(t!("list-saved-locally").to_string());
         }
         if m.unread {
             parts.push(t!("list-row-unread-a11y").to_string());
@@ -4266,6 +4304,9 @@ impl Nimbra {
                     RowButton::Trash if base == View::Trash => {
                         ("trash", t!("actions-menu-delete-forever"), key("trash"))
                     }
+                    RowButton::Trash if self.mailbox.base() == View::Drafts => {
+                        ("trash", t!("reading-discard-draft"), key("trash"))
+                    }
                     RowButton::Trash => ("trash", t!("actions-menu-move-to-trash"), key("trash")),
                     RowButton::Spam => {
                         if self.is_demo() || matches!(base, View::Spam | View::Trash) {
@@ -4300,6 +4341,7 @@ impl Nimbra {
             RowButton::Star if starred => RowAction::Unstar,
             RowButton::Star => RowAction::Star,
             RowButton::Trash if self.mailbox.base() == View::Trash => RowAction::DeleteForever,
+            RowButton::Trash if self.mailbox.base() == View::Drafts => RowAction::DiscardDraft,
             RowButton::Trash => RowAction::Trash,
             RowButton::Spam => RowAction::ReportSpam,
             RowButton::Snooze => {

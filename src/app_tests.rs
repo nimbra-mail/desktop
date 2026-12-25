@@ -699,12 +699,12 @@ fn signed_in_the_inbox_lists_the_accounts_mail() {
     assert_eq!(ids, ["t1", "t2"]);
 }
 
-/// A new message, written as a user does: `c`, the address, Tab past the "Cc Bcc" button
-/// to the subject, Tab to the text.
+/// A new message, written as a user does: `c`, the address, Tab to
+/// the subject, Tab to the text.
 pub(super) fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &str, text: &str) {
     cx.simulate_keystrokes("c");
     cx.simulate_input(to);
-    cx.simulate_keystrokes("tab tab");
+    cx.simulate_keystrokes("tab");
     cx.simulate_input(subject);
     cx.simulate_keystrokes("tab");
     cx.simulate_input(text);
@@ -3669,7 +3669,7 @@ fn a_reply_closed_to_keep_shows_as_its_draft_at_once_until_the_server_lists_it()
 }
 
 #[test]
-fn a_reply_whose_draft_is_not_saved_goes_from_its_conversation_and_comes_back_to_say_so() {
+fn a_reply_whose_draft_cannot_reach_the_server_stays_in_its_conversation_kept_locally() {
     let fake = Fake::new("me@example.com");
     fake.add_message("t1", "m1", &["INBOX"], 1_000);
     let mut app = gpui::TestAppContext::single();
@@ -3677,10 +3677,12 @@ fn a_reply_whose_draft_is_not_saved_goes_from_its_conversation_and_comes_back_to
     let shown = reply_kept(&fake, &nimbra, false, true, cx);
     assert!(on_its_way(&shown), "shown from Close: {shown:?}");
     cx.run_until_parked();
-    assert_eq!(shown_in_t1(&nimbra, cx), ["m1"], "not saved");
+    // Kept on this computer (`local_drafts_tests`): still its draft in the conversation,
+    // and not back on screen with an error.
+    assert!(on_its_way(&shown_in_t1(&nimbra, cx)), "still shown");
     nimbra.read_with(cx, |n, _| {
-        let composer = n.compose.as_ref().expect("back on screen");
-        assert!(composer.error.is_some(), "saying why");
+        assert!(n.compose.is_none(), "stays closed");
+        assert_eq!(n.local_waiting(), 1);
     });
 }
 
@@ -5006,6 +5008,35 @@ fn reply_all_in_the_composer_adds_everyone_and_reply_takes_out_only_those() {
         writing(&nimbra, cx).is_some_and(|w| w.2.starts_with("Sounds good")),
         "what was written stays"
     );
+}
+
+#[test]
+fn the_cc_and_bcc_shortcut_hides_them_again_only_while_they_are_empty() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    let shown = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.show_cc))
+    };
+    cx.simulate_keystrokes("c");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("alt-t");
+    cx.run_until_parked();
+    assert!(shown(cx));
+    // From Cc, hiding them takes the keyboard to To.
+    cx.simulate_keystrokes("alt-t");
+    cx.run_until_parked();
+    assert!(!shown(cx));
+    cx.simulate_input("ana@example.com");
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[0], ["ana@example.com"]);
+    // From the subject, they come and go, and with someone in Cc they stay.
+    cx.simulate_keystrokes("alt-t");
+    cx.simulate_input("bo@example.com");
+    cx.simulate_keystrokes("tab tab alt-t");
+    cx.run_until_parked();
+    assert!(shown(cx));
+    assert_eq!(pills(&nimbra, cx)[1], ["bo@example.com"]);
 }
 
 /// Always Bcc for the account shown (Settings › Composing › Addresses).
