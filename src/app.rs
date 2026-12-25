@@ -345,6 +345,10 @@ actions!(
         SaveDraft,
         ToggleFullCompose,
         AttachFiles,
+        /// Shows the message's Cc and Bcc fields, with the keyboard in Cc.
+        AddCcBcc,
+        /// The search panel's Trash and Spam switch (`finder.rs`).
+        SearchAnywhere,
         SendLaterMenu,
         ToggleOriginal,
         /// A summary of the open conversation from the user's own model (`ai_ui`).
@@ -2334,7 +2338,6 @@ impl Nimbra {
             InputEvent::Up => this.finder_step(-1, cx),
             InputEvent::Enter => this.finder_open_selected(cx),
             InputEvent::BackspaceAtStart => this.drop_place(cx),
-            InputEvent::AltTab => this.toggle_anywhere(cx),
             _ => {}
         });
         let palette_input = cx.new(|cx| {
@@ -2354,7 +2357,7 @@ impl Nimbra {
                     InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
-                    InputEvent::Blur | InputEvent::AltTab => {}
+                    InputEvent::Blur => {}
                 },
             );
         // As it was left. NIMBRA_SIDEBAR=closed or open overrides that (screenshots).
@@ -6366,6 +6369,7 @@ impl Nimbra {
                     this.pick_files(cx)
                 }
             }))
+            .on_action(cx.listener(|this, _: &AddCcBcc, _, cx| this.open_cc(cx)))
             .on_action(
                 cx.listener(|this, _: &SendLaterMenu, window, cx| this.open_send_later(window, cx)),
             )

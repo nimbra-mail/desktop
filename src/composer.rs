@@ -46,7 +46,7 @@ pub(super) struct Composer {
     pub(super) bcc: Entity<TextInput>,
     /// The Cc and Bcc fields are shown (after "Cc Bcc" is pressed, or when they have text).
     pub(super) show_cc: bool,
-    /// The "Cc Bcc" button, which Tab stops on.
+    /// The "Cc Bcc" button.
     pub(super) cc_pill: FocusHandle,
     /// A reply's or forward's Reply / Reply all / Forward switch, which Tab stops on too.
     pub(super) answer_pill: FocusHandle,
@@ -1103,7 +1103,8 @@ pub(super) enum Stop {
     To,
     /// The Reply / Reply all switch, on a reply that has one.
     Answer,
-    /// The "Cc Bcc" button, while the two fields are hidden.
+    /// The "Cc Bcc" button, while the two fields are hidden. Tab goes past it (it has its own
+    /// shortcut, `add-cc-bcc`), and on from it once a click has the keyboard there.
     ShowCc,
     Cc,
     Bcc,
@@ -1134,14 +1135,13 @@ pub(super) struct Places {
 }
 
 impl Stop {
-    /// Every place in order. `buttons` false leaves From, Reply / Reply all and "Cc Bcc"
-    /// out: Return and the arrows go field to field.
+    /// Every place in order. `buttons` false leaves From and Reply / Reply all out:
+    /// Return and the arrows go field to field.
     fn order(places: Places, buttons: bool) -> Vec<Stop> {
         [
             (Stop::From, buttons && places.from),
             (Stop::To, true),
             (Stop::Answer, buttons && places.answer),
-            (Stop::ShowCc, buttons && !places.cc),
             (Stop::Cc, places.cc),
             (Stop::Bcc, places.cc),
             (Stop::Subject, true),
@@ -1156,7 +1156,8 @@ impl Stop {
     }
 
     /// The place `by` steps from this one (1 next, -1 before), round from the end to the
-    /// start. A place not in the order (a button just hidden) counts from To.
+    /// start. A place not in the order (the "Cc Bcc" button) counts
+    /// from To.
     pub(super) fn step(self, places: Places, buttons: bool, by: isize) -> Stop {
         let order = Self::order(places, buttons);
         let at = order
@@ -1943,6 +1944,7 @@ impl Nimbra {
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
+            EditorEvent::AddCcBcc => self.open_cc(cx),
             EditorEvent::Discard => self.discard_compose(cx),
             // The menu opens in the window, which this event does not come with.
             EditorEvent::SendLater => {
@@ -2295,6 +2297,7 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                .on_action(cx.listener(|this, _: &AddCcBcc, _, cx| this.open_cc(cx)))
                 // The Discard button's key (`keyboard_menus`).
                 .on_action(
                     cx.listener(|this, _: &super::keyboard_menus::DiscardDraft, _, cx| {
@@ -5285,8 +5288,8 @@ impl Nimbra {
     }
 
     /// From `from`, `by` places along the composer's Tab order (1 next, -1 before);
-    /// `buttons` false skips From and the Reply / Reply all and "Cc Bcc" buttons, for Return
-    /// and the arrows.
+    /// `buttons` false skips From and the Reply / Reply all button, for Return and the
+    /// arrows.
     pub(super) fn step_stop(
         &mut self,
         from: Stop,
@@ -5403,7 +5406,7 @@ impl Nimbra {
         }
     }
 
-    /// "Cc Bcc" pressed: the two fields show, with the keyboard in Cc.
+    /// "Cc Bcc" pressed, or its shortcut: the two fields show, with the keyboard in Cc.
     pub(super) fn open_cc(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &mut self.compose else {
             return;
@@ -5413,8 +5416,8 @@ impl Nimbra {
     }
 
     /// Enter, arrows, Tab and Backspace-at-start make the separate fields behave like one
-    /// form with a multi-line body. Tab and Shift-Tab walk every place in order (`Stop`),
-    /// the "Cc" and "Bcc" buttons too; Return and the arrows go field to field.
+    /// form with a multi-line body. Tab and Shift-Tab walk every place in order (`Stop`);
+    /// Return and the arrows go field to field.
     fn field_event(&mut self, field: Field, event: &InputEvent, cx: &mut Context<Self>) {
         let Some(line_count) = self.compose.as_ref().map(|c| c.lines.len()) else {
             return;
@@ -6139,8 +6142,8 @@ impl Nimbra {
                 })
                 .collect()
         };
-        // "Cc Bcc" opens the two extra recipient fields: a small pill the keyboard stops on
-        // (Tab), pressed with Space or Return; gone once they show.
+        // "Cc Bcc" opens the two extra recipient fields: a small pill with its own
+        // shortcut, which Tab goes past; gone once they show.
         let cc_toggle = (!composer.show_cc).then(|| {
             let (hover, ring, bright, held) = (t.hover, t.border_strong, t.text, t.selected);
             let accent = t.violet;
@@ -6161,7 +6164,11 @@ impl Nimbra {
                 .active(move |s| s.bg(held))
                 .focus(move |s| s.border_color(accent).text_color(bright))
                 .role(gpui::Role::Button)
-                .labelled_tip(t.dark, t!("compose-add-cc-bcc"), "")
+                .labelled_tip(
+                    t.dark,
+                    t!("compose-add-cc-bcc"),
+                    crate::shortcuts::label("add-cc-bcc"),
+                )
                 .aria_expanded(false)
                 .child(t!("compose-cc-bcc"))
                 .on_action(cx.listener(|this, _: &PillOpen, _, cx| this.open_cc(cx)))
@@ -6202,7 +6209,7 @@ impl Nimbra {
                         .ok();
                 })
                 .debug_selector(|| "reply-kind".into())
-                // A Tab stop, as "Cc Bcc" is: Space or Return opens its menu.
+                // A Tab stop: Space or Return opens its menu.
                 .key_context("ComposePill")
                 .track_focus(&composer.answer_pill)
                 .relative()
@@ -9057,12 +9064,12 @@ mod tests {
     #[test]
     fn tab_walks_every_place_in_order() {
         use Stop::*;
-        assert_eq!(tab_walk(false, false, 1), [To, ShowCc, Subject, Body]);
+        assert_eq!(tab_walk(false, false, 1), [To, Subject, Body]);
         assert_eq!(tab_walk(false, true, 1), [To, Cc, Bcc, Subject, Body]);
-        assert_eq!(tab_walk(true, false, 1), [To, ShowCc, Subject, Body, From]);
+        assert_eq!(tab_walk(true, false, 1), [To, Subject, Body, From]);
         assert_eq!(tab_walk(true, true, 1), [To, Cc, Bcc, Subject, Body, From]);
         // Shift-Tab is the same order backwards: From before To, round to the body.
-        assert_eq!(tab_walk(true, false, -1), [To, From, Body, Subject, ShowCc]);
+        assert_eq!(tab_walk(true, false, -1), [To, From, Body, Subject]);
         let (one, several) = (
             Places {
                 from: false,
@@ -9079,13 +9086,13 @@ mod tests {
         );
         assert_eq!(To.step(one, true, -1), Body);
         assert_eq!(Body.step(several, true, -1), Subject);
-        assert_eq!(Subject.step(one, true, -1), ShowCc);
+        assert_eq!(Subject.step(one, true, -1), To);
         assert_eq!(Subject.step(several, true, -1), Bcc);
         assert_eq!(From.step(several, true, 1), To);
     }
 
     #[test]
-    fn tab_stops_on_a_replys_switch_between_to_and_cc_bcc() {
+    fn tab_stops_on_a_replys_switch_after_to() {
         use Stop::*;
         let reply = |cc| Places {
             from: false,
@@ -9093,18 +9100,12 @@ mod tests {
             answer: true,
             ..Default::default()
         };
-        assert_eq!(
-            tab_walk_with(reply(false), 1),
-            [To, Answer, ShowCc, Subject, Body]
-        );
+        assert_eq!(tab_walk_with(reply(false), 1), [To, Answer, Subject, Body]);
         assert_eq!(
             tab_walk_with(reply(true), 1),
             [To, Answer, Cc, Bcc, Subject, Body]
         );
-        assert_eq!(
-            tab_walk_with(reply(false), -1),
-            [To, Body, Subject, ShowCc, Answer]
-        );
+        assert_eq!(tab_walk_with(reply(false), -1), [To, Body, Subject, Answer]);
         // Return and the arrows go field to field, past it.
         assert_eq!(To.step(reply(false), false, 1), Subject);
     }
@@ -9128,8 +9129,9 @@ mod tests {
         assert_eq!(To.step(shown, false, 1), Cc);
         assert_eq!(Subject.step(shown, false, -1), Bcc);
         assert_eq!(Subject.step(hidden, false, -1), To);
-        // The button that just went away (the fields shown) counts from To.
+        // The "Cc Bcc" button, clicked, counts from To.
         assert_eq!(ShowCc.step(shown, true, 1), Cc);
+        assert_eq!(ShowCc.step(hidden, true, 1), Subject);
     }
 
     #[derive(Debug)]

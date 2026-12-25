@@ -1044,6 +1044,8 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("compose")], "keyboard-new-message"),
             (&[a("reply"), w("/"), a("reply-all")], "keyboard-reply"),
             (&[a("forward-message")], "keyboard-forward"),
+            // Here, as the Compose tab has its ten rows.
+            (&[a("add-cc-bcc")], "shortcuts-action-add-cc-bcc"),
             (&[a("undo")], "keyboard-undo-send"),
             (&[a("send-scheduled-now")], "keyboard-send-scheduled"),
             (&[a("unread-only")], "keyboard-unread-only"),
