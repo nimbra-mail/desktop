@@ -255,6 +255,9 @@ settings-theme-json-pasted-name = “{ $name }” is now your Custom colors
 settings-theme-json-none = There is no theme on the clipboard. Copy its JSON, then paste it here.
 # $field is the colour's place in the JSON (dark.accent), $value what it says.
 settings-theme-json-bad-color = { $field } is “{ $value }”, not a color like #6e5cf6
+settings-community-themes = Community themes
+settings-community-themes-detail = A gallery in your browser: copy a theme there, then paste it here
+settings-community-themes-open = Browse
 settings-custom-start = Start from
 settings-custom-start-detail = Copies a set's light and dark colors, to change from there
 settings-custom-start-pick = Choose…

@@ -3150,3 +3150,14 @@ fn a_theme_is_pasted_undone_and_copied_as_json() {
     assert_eq!(read.colors.dark.accent, "#00aaaa");
     assert!(!read.colors.light.done.is_empty());
 }
+
+#[test]
+fn community_themes_open_in_the_browser() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-3");
+    press(settings, cx, "community-themes", "space");
+    let opened = cx.opened_url();
+    assert_eq!(opened.as_deref(), Some("https://nimbra-themes.vercel.app"));
+}

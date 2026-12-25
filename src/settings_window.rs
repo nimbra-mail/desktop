@@ -5118,15 +5118,19 @@ impl SettingsWindow {
                     )
                     .label(),
                 ),
-                [colors_tiles, self.theme_json_row(t, cx)]
-                    .into_iter()
-                    .chain(
-                        (colors == Colors::Custom)
-                            .then(|| self.custom_editor(t, cx))
-                            .into_iter()
-                            .flatten(),
-                    )
-                    .collect(),
+                [
+                    colors_tiles,
+                    self.community_themes_row(t, cx),
+                    self.theme_json_row(t, cx),
+                ]
+                .into_iter()
+                .chain(
+                    (colors == Colors::Custom)
+                        .then(|| self.custom_editor(t, cx))
+                        .into_iter()
+                        .flatten(),
+                )
+                .collect(),
             ),
             group(
                 t,

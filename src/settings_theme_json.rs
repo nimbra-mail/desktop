@@ -17,7 +17,33 @@ pub(super) enum ThemeNote {
     Refused(NotATheme),
 }
 
+/// Where people share the themes they made.
+const COMMUNITY_THEMES: &str = "https://nimbra-themes.vercel.app";
+
 impl SettingsWindow {
+    /// The gallery of themes to paste, in the browser: nothing is asked of it from here.
+    pub(super) fn community_themes_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        self.setting_row(
+            t,
+            setting!(
+                Appearance,
+                "community-themes",
+                "settings-community-themes",
+                "settings-community-themes-detail",
+                keywords = ["colors", "custom", "gallery", "share"]
+            ),
+            |id| {
+                let words = t!("settings-community-themes-open");
+                button(t, ButtonKind::Secondary, &words, None)
+                    .id(id)
+                    .map(|b| setting_button(b, id))
+                    .stop(self.stops.get(id, cx), t)
+                    .press_soft()
+                    .on_click(|_, _, cx| cx.open_url(COMMUNITY_THEMES))
+            },
+        )
+    }
+
     pub(super) fn theme_json_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         // A pasted theme changed since, or left for a preset: there is nothing to undo.
         let gone = matches!(&self.theme_note, Some(ThemeNote::Pasted { colors, .. }) if {
