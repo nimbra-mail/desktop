@@ -1392,7 +1392,7 @@ impl Nimbra {
         let look = crate::mail_views::Look {
             images: self.original_images,
             dark: self.dark,
-            darkened: self.darkens_mail(),
+            darkened: self.darkens_mail().then(crate::theme::Theme::dark_surface),
         };
         // The window's first frame: last time's picture of the email, its view made at
         // the next one (making one takes a while).
