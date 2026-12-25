@@ -25,7 +25,10 @@ impl Nimbra {
                 .filter(|(keeper, _)| keeper.as_str() != shown)
                 .map(|(keeper, list)| (keeper.as_str(), list.as_slice())),
         );
-        scheduled_box::waiting(lists, shown, every)
+        let mut found = scheduled_box::waiting(lists, shown, every);
+        // Not one of an account signed out, kept with the account shown as it was written.
+        found.retain(|w| w.account == shown || self.keeps(&w.account));
+        found
     }
 
     /// The drafts of `account` set to go out later: those waiting, and those still being
@@ -310,7 +313,7 @@ impl Nimbra {
             .collect();
         let generation = self.account_gen;
         cx.spawn(async move |this, cx| {
-            let lists = cx
+            let mut lists = cx
                 .background_executor()
                 .spawn(async move {
                     stores
@@ -321,6 +324,8 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 if this.account_gen == generation {
+                    // Not one signed out or turned off meanwhile.
+                    lists.retain(|account, _| this.other_stores.contains_key(account));
                     this.scheduled_away = lists;
                     // Sent when due whichever account is shown, as soon as Nimbra opens.
                     if this.scheduled_away.values().any(|list| !list.is_empty()) {

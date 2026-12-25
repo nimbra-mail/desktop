@@ -414,6 +414,21 @@ impl Jobs {
         self.list.retain(|job| job.id != id);
     }
 
+    /// `account` was signed out or turned off: none of its threads is listed any more. One
+    /// still on its way only loses its name, as its answer (or cancel) is yet to come.
+    pub(super) fn forget_account(&mut self, account: &str) {
+        for job in &mut self.list {
+            job.threads.retain_mut(|((of, _), thread)| {
+                if of == account {
+                    thread.from.clear();
+                    thread.subject.clear();
+                }
+                of != account || thread.pending > 0
+            });
+        }
+        self.list.retain(|job| !job.threads.is_empty());
+    }
+
     /// Those on their way or waiting their turn.
     pub(super) fn active(&self) -> impl Iterator<Item = &Job> {
         self.list

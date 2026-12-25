@@ -5930,7 +5930,11 @@ impl Nimbra {
         self.last_frame = Some(now);
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
-        self.with_held(|this| this.sync_html_view(window));
+        self.with_held(|this| this.sync_html_view(window, cx));
+        // An email kept for a return goes with its account.
+        let (shown, settings) = (&self.account_id, &self.settings);
+        self.mail_views
+            .keep_left_of(|id| id == shown || settings.on_accounts().any(|a| a.id == id));
         if !composing_elsewhere {
             self.sync_editor(window, cx);
         }

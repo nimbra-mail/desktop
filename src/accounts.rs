@@ -561,6 +561,7 @@ impl Nimbra {
             |a| spaces::in_shown_space(&self.settings, a),
         );
         self.leave_out_hidden_drafts(mailbox, &id, &mut mails);
+        self.leave_out_gone(&mut mails);
         self.cache.insert(mailbox, mails.clone());
         let (mails, overlap) = self.deduplicate_rows(mailbox, mails);
         if mailbox == View::ALL_INBOXES {
@@ -569,11 +570,13 @@ impl Nimbra {
         self.mailbox = mailbox;
         self.done = vec![false; mails.len()];
         self.mails = mails;
+        // Its conversation gone with its account: no other opens in its place.
+        let gone = |(_, of): &(String, String)| !self.is_on(of);
+        self.reader_idle = left.reader_idle || left.open.as_ref().is_some_and(gone);
         self.selected = left
             .open
             .and_then(|(thread, account)| self.row_of(&thread, &account))
             .unwrap_or_else(|| left.selected.min(self.mails.len().saturating_sub(1)));
-        self.reader_idle = left.reader_idle;
         self.list_scroll.set_offset(left.scroll);
         self.loaded();
         self.load_selected(cx);
@@ -1711,6 +1714,7 @@ impl Nimbra {
             }
             fresh.sort_by_key(|m| std::cmp::Reverse(m.timestamp_ms));
         }
+        self.leave_out_gone(&mut fresh);
         if inbox_like(self.mailbox) {
             self.unsnooze_answered(&fresh);
         }
@@ -1986,6 +1990,36 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Deletes what this computer keeps of an account signed out or removed: its sign-in, its
+    /// store, and its mail in the other accounts' stores. Off the main thread (keychain, disk).
+    fn wipe_account(&self, account: &str) {
+        let gone = account.to_string();
+        let others: Vec<_> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| a.id != gone && !self.is_demo())
+            .map(|a| (a.id.clone(), self.store_of(&a.id)))
+            .collect();
+        std::thread::spawn(move || {
+            crate::notes::forget_account(&gone);
+            nimbra_core::accounts::sign_out(&gone);
+            forget_previews(&gone);
+            for (id, store) in others {
+                // One turned off has no store open: it is opened for this.
+                let open = || crate::store::Store::open_quietly(&id).map(Arc::new);
+                let store = store.map_or_else(open, Ok);
+                // One that can't be is passed over: `leave_out_gone` hides what is left in it.
+                if store
+                    .and_then(|store| forget_mail_in(&store, &gone))
+                    .is_err()
+                {
+                    eprintln!("nimbra: could not clear a signed-out account from another's lists");
+                }
+            }
+        });
+    }
+
     /// Settings › Accounts › Remove: takes an account off this Mac. Its sign-in (Google's, the
     /// password, or Microsoft's), the mail kept for it and its key are deleted; the mail on
     /// its server is not touched. The account shown signs out as before; any other goes
@@ -2011,15 +2045,10 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
-        let gone = account.clone();
-        std::thread::spawn(move || {
-            crate::notes::forget_account(&gone);
-            nimbra_core::accounts::sign_out(&gone);
-            forget_previews(&gone);
-        });
+        self.wipe_account(&account);
         nimbra_core::accounts::remove(&mut self.settings, &account);
         crate::gmail_sorting::set(&account, false);
-        self.detach_account(&account);
+        self.detach_account(&account, cx);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
         self.forget_every();
@@ -2073,7 +2102,7 @@ impl Nimbra {
         if !nimbra_core::accounts::turn_off(&mut self.settings, &account) {
             return;
         }
-        self.detach_account(&account);
+        self.detach_account(&account, cx);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
         self.forget_every();
@@ -2105,7 +2134,10 @@ impl Nimbra {
         cx.notify();
     }
 
-    pub(super) fn detach_account(&mut self, account: &str) {
+    /// An account signed out or turned off: nothing of it stays that the app could still
+    /// show, or act on. The account shown's own list goes as another is shown
+    /// (`reset_account`), or with the last one.
+    pub(super) fn detach_account(&mut self, account: &str, cx: &mut Context<Self>) {
         self.drop_note_edits(account);
         self.forget_space_rows(account);
         self.forget_db(account);
@@ -2129,6 +2161,81 @@ impl Nimbra {
         self.forget_openpgp_of(account);
         self.snoozed_elsewhere
             .retain(|s| s.mail.account.as_deref() != Some(account));
+        self.forget_mail_of(account, cx);
+    }
+
+    /// `account`'s mail goes from what the other accounts' views, Undo, Actions, the search
+    /// and the message windows hold, and from the list on screen.
+    fn forget_mail_of(&mut self, account: &str, cx: &mut Context<Self>) {
+        let others = |mail: &Mail| mail.account.as_deref() != Some(account);
+        for kept in self.cache.values_mut() {
+            kept.retain(others);
+        }
+        self.pending.forget_account(account);
+        self.pruned.retain(|(_, of), _| of != account);
+        let message = self.undo_message.take_if(|((_, of), _)| of == account);
+        let unscheduled = self.undo_unscheduled.take_if(|(keeper, item)| {
+            keeper == account || item.account.as_deref() == Some(account)
+        });
+        let in_place = self.undo_in_place.take_if(|threads| {
+            threads.retain(|thread| thread.account != account);
+            threads.is_empty()
+        });
+        if message.is_some() || unscheduled.is_some() || in_place.is_some() {
+            self.close_undo(cx);
+        }
+        self.jobs.forget_account(account);
+        self.queue_changed();
+        // Where its next pages start: a page on its way is dropped too (`load_more_of_all`).
+        for (view, mut pages) in self.all_next.clone() {
+            if pages.remove(account).is_some() {
+                self.set_all_pages(view, pages);
+            }
+        }
+        // The search panel's results are found again when it is next opened.
+        if self.finder_open {
+            self.close_finder(cx);
+        }
+        self.finder_scope = None;
+        if self.search_scope == Scope::Account(account.to_string()) {
+            self.search_scope = Scope::All;
+        }
+        self.search_opened.take_if(|mail| !others(mail));
+        self.open_when_listed
+            .take_if(|wanted| wanted.account == account);
+        self.close_raw_source(cx);
+        self.close_windows_of(account, cx);
+        if account != self.account_id {
+            self.unlist(account, cx);
+        }
+        // What a cleared row still needs of them has its own key by now (`hand_over`).
+        self.removed_duplicates.retain(|(_, of), copies| {
+            copies.retain(|copy| copy.account != account);
+            of != account
+        });
+    }
+
+    /// Closes the windows of `account`'s conversations and of the messages attached to them,
+    /// but for one a reply is being written in: what was typed is nowhere else.
+    fn close_windows_of(&mut self, account: &str, cx: &mut Context<Self>) {
+        let windows: Vec<_> = self
+            .message_windows
+            .iter()
+            .copied()
+            .filter(|window| {
+                window
+                    .read(cx)
+                    .is_ok_and(|w| w.mail_account() == Some(account))
+            })
+            .filter(|window| !self.desk_busy(Some((*window).into())))
+            .collect();
+        cx.defer(move |cx| {
+            for window in windows {
+                window
+                    .update(cx, |_, window, _| window.remove_window())
+                    .ok();
+            }
+        });
     }
 
     /// Signs out: ends a Google sign-in at Google, forgets the sign-in (Google's, the password,
@@ -2143,14 +2250,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
-        let gone = account.clone();
-        std::thread::spawn(move || {
-            crate::notes::forget_account(&gone);
-            nimbra_core::accounts::sign_out(&gone);
-            forget_previews(&gone);
-        });
-        self.drop_note_edits(&account);
-        self.forget_space_rows(&account);
+        self.wipe_account(&account);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
         self.settings.off_accounts.remove(&account);
@@ -2162,21 +2262,7 @@ impl Nimbra {
             nimbra_core::accounts::turn_on(&mut self.settings, &first);
             self.save_settings(cx);
         }
-        self.forget_db(&account);
-        self.left_views.remove(&account);
-        self.others.remove(&account);
-        self.notify_feeds.remove(&account);
-        self.forget_photo(&account);
-        self.other_stores.remove(&account);
-        self.snoozed_away.remove(&account);
-        self.away_waiting.remove(&account);
-        self.away_queue.remove(&account);
-        self.account_unread.remove(&account);
-        self.unread_elsewhere.remove(&account);
-        self.tallies_kept.remove(&account);
-        self.account_counts.remove(&account);
-        self.tally.forget(&account);
-        self.inboxes_saved_empty.remove(&account);
+        self.detach_account(&account, cx);
         // Another account is signed in: show that one.
         // Another of its Space's first, else any (the Space follows it).
         let next = self
@@ -2223,6 +2309,7 @@ impl Nimbra {
         self.scheduled.clear();
         self.parked.clear();
         self.drop_composers(cx);
+        self.close_windows_of(&account, cx);
         self.selected = 0;
         self.palette = false;
         self.account = "".into();
@@ -2477,6 +2564,25 @@ fn clear_store(store: &Arc<crate::store::Store>) {
     }
     // Its database whether or not it is open: through its writer, or its files.
     nimbra_core::mailstore::clear(store);
+}
+
+/// Takes `account`'s mail out of what another account's `store` keeps: the rows of its Snoozed
+/// and Reminders, which list every account's, and messages to send later. Blocking (disk).
+pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyhow::Result<()> {
+    for view in [View::Snoozed, View::Reminders] {
+        // After any save on its way. A list never kept stays nothing: it still needs loading.
+        let others = |rows: &mut Option<Vec<crate::data::Row>>| {
+            if let Some(rows) = rows {
+                rows.retain(|row| row.account.as_deref() != Some(account));
+            }
+        };
+        store.update(&record(view, false), others)?;
+    }
+    // By account: another's draft can have the same id.
+    store.update("scheduled", |list: &mut Vec<Scheduled>| {
+        list.retain(|item| item.account.as_deref() != Some(account));
+    })?;
+    Ok(())
 }
 
 /// Reads an account's connection (`Nimbra::reader`). Blocking: the keychain.

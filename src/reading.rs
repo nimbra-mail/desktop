@@ -1278,7 +1278,7 @@ impl Nimbra {
     }
 
     /// Creates, loads, shows or hides the web view to match the current state.
-    pub(super) fn sync_html_view(&mut self, window: &mut Window) {
+    pub(super) fn sync_html_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_folds();
         self.fold_lead.set(None);
         // A print job has a view of its own, so the email shown does not replace it, and it
@@ -1302,7 +1302,16 @@ impl Nimbra {
             .get(self.selected)
             .filter(|_| self.original_on() && !self.reader_waits())
         else {
-            self.mail_views.clear();
+            // A mail is open that has no HTML, or whose content is not here yet.
+            if self.original
+                && matches!(self.status, Status::Demo | Status::Ready)
+                && !self.reader_waits()
+                && self.selected < self.mails.len()
+            {
+                self.mail_views.rest(window, cx);
+            } else {
+                self.mail_views.clear();
+            }
             return;
         };
         let thread = self.original_thread(mail);

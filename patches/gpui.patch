@@ -82,6 +82,9 @@ something else had read into xcb's queue, where they don't wake the event loop: 
 read after each of the loop's turns, and the GPU driver, whose threads read the connection they
 present on, has one of its own (render_connection). On ours it took a window's new size, which
 then wasn't drawn until the next event.
+A frame the renderer dropped, as it does with a new window's second one under XWayland, is
+presented again at the next tick, once: GPUI counted it as shown, so the window stayed one step
+behind until something else in it changed.
 
 gpui (platform.rs) and gpui_platform_linux (X11 and Wayland clipboards): ClipboardItem::new_html
 makes text with its HTML form, kept in the item's metadata, and ClipboardItem::html reads it
@@ -5559,7 +5562,7 @@ index 61b43c634f2fc4d5be49cb62269802886b8356b0..bb39cd0e7157678f1590cda2f0101ec9
          })
      }
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
-index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5a4f48bcf 100644
+index f86d6094cd213bc77a9b78c1454277b3b5632d88..09a03d3062055c8317da687cd5d29029a1f8e0e7 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 @@ -32,7 +32,8 @@ use std::{
@@ -5596,10 +5599,12 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      display: Rc<dyn PlatformDisplay>,
      input_handler: Option<PlatformInputHandler>,
      appearance: WindowAppearance,
-@@ -284,6 +299,10 @@ pub struct X11WindowState {
+@@ -284,6 +299,12 @@ pub struct X11WindowState {
      visibility: WindowVisibility,
      hovered: bool,
      force_render_after_recovery: bool,
++    /// Nimbra: the last frame did not reach the screen (`draw`), so it is presented again, once.
++    frame_refused: bool,
 +    /// After a recovery from a lost GPU failed: when to try again, and how long the wait
 +    /// after that one is. Each try blocks this thread for a while (`recover` waits for the
 +    /// driver), so trying on every frame leaves no time for input or anything else.
@@ -5607,7 +5612,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      fullscreen: bool,
      client_side_decorations_supported: bool,
      decorations: WindowDecorations,
-@@ -317,6 +336,7 @@ pub(crate) struct X11WindowStatePtr {
+@@ -317,6 +338,7 @@ pub(crate) struct X11WindowStatePtr {
      pub(crate) callbacks: Rc<RefCell<Callbacks>>,
      xcb: Rc<XCBConnection>,
      pub(crate) x_window: xproto::Window,
@@ -5615,7 +5620,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
  }
  
  impl rwh::HasWindowHandle for RawWindow {
-@@ -468,16 +488,40 @@ impl X11WindowState {
+@@ -468,16 +490,40 @@ impl X11WindowState {
          compositor_gpu: Option<CompositorGpuHint>,
          params: WindowParams,
          xcb: &Rc<XCBConnection>,
@@ -5656,7 +5661,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
          // Native popups are not implemented on X11 yet. Rejecting lets callers fall back to
          // gpui's in-window popovers.
          if let WindowKind::AnchoredPopup(_) = params.kind {
-@@ -527,6 +571,14 @@ impl X11WindowState {
+@@ -527,6 +573,14 @@ impl X11WindowState {
              );
  
          let mut bounds = params.bounds.to_device_pixels(scale_factor);
@@ -5671,7 +5676,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
          if bounds.size.width.0 == 0 || bounds.size.height.0 == 0 {
              log::warn!(
                  "Window bounds contain a zero value. height={}, width={}. Falling back to defaults.",
-@@ -763,7 +815,7 @@ impl X11WindowState {
+@@ -763,7 +817,7 @@ impl X11WindowState {
              let mut renderer = {
                  let raw_window = RawWindow {
                      connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
@@ -5680,7 +5685,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
                      ) as *mut _,
                      screen_id: x_screen_index,
                      window_id: x_window,
-@@ -827,7 +879,13 @@ impl X11WindowState {
+@@ -827,7 +881,13 @@ impl X11WindowState {
                  )?;
              }
  
@@ -5695,7 +5700,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
  
              Ok(Self {
                  parent,
-@@ -838,9 +896,16 @@ impl X11WindowState {
+@@ -838,9 +898,16 @@ impl X11WindowState {
                  x_root_window: visual_set.root,
                  x_screen_index,
                  visual_id: visual.id,
@@ -5713,15 +5718,16 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
                  atoms: *atoms,
                  input_handler: None,
                  active: false,
-@@ -848,6 +913,7 @@ impl X11WindowState {
+@@ -848,6 +915,8 @@ impl X11WindowState {
                  visibility: WindowVisibility::Hidden,
                  hovered: false,
                  force_render_after_recovery: false,
++                frame_refused: false,
 +                recovery_retry: None,
                  fullscreen: false,
                  maximized_vertical: false,
                  maximized_horizontal: false,
-@@ -879,6 +945,58 @@ impl X11WindowState {
+@@ -879,6 +948,58 @@ impl X11WindowState {
      fn content_size(&self) -> Size<Pixels> {
          self.bounds.size
      }
@@ -5780,7 +5786,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
  }
  
  pub(crate) struct X11Window(pub X11WindowStatePtr);
-@@ -894,6 +1012,9 @@ impl Drop for X11Window {
+@@ -894,6 +1015,9 @@ impl Drop for X11Window {
          // The renderer's GPU objects use the X connection, and a display mode switch closes the
          // connection once no window is left in the client's window map, so both go now.
          state.renderer.take();
@@ -5790,7 +5796,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
  
          maybe!({
              check_reply(
-@@ -930,15 +1051,18 @@ impl X11Window {
+@@ -930,15 +1054,18 @@ impl X11Window {
          compositor_gpu: Option<CompositorGpuHint>,
          params: WindowParams,
          xcb: &Rc<XCBConnection>,
@@ -5809,7 +5815,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      ) -> anyhow::Result<Self> {
          let ptr = X11WindowStatePtr {
              state: Rc::new(RefCell::new(X11WindowState::new(
-@@ -949,11 +1073,13 @@ impl X11Window {
+@@ -949,11 +1076,13 @@ impl X11Window {
                  compositor_gpu,
                  params,
                  xcb,
@@ -5823,7 +5829,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
                  appearance,
                  parent_window,
                  supports_xinput_gestures,
-@@ -962,6 +1088,7 @@ impl X11Window {
+@@ -962,6 +1091,7 @@ impl X11Window {
              callbacks: Rc::new(RefCell::new(Callbacks::default())),
              xcb: xcb.clone(),
              x_window,
@@ -5831,7 +5837,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
          };
  
          let state = ptr.state.borrow_mut();
-@@ -1053,6 +1180,22 @@ impl X11Window {
+@@ -1053,6 +1183,22 @@ impl X11Window {
  }
  
  impl X11WindowStatePtr {
@@ -5854,7 +5860,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      pub fn should_close(&self) -> bool {
          let mut cb = self.callbacks.borrow_mut();
          if let Some(mut should_close) = cb.should_close.take() {
-@@ -1203,6 +1346,7 @@ impl X11WindowStatePtr {
+@@ -1203,12 +1349,14 @@ impl X11WindowStatePtr {
      }
  
      pub fn refresh(&self, mut request_frame_options: RequestFrameOptions) {
@@ -5862,7 +5868,14 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
          let callback = self.callbacks.borrow_mut().request_frame.take();
          if let Some(mut fun) = callback {
              // Expose events can present a frame before the refresh timer runs,
-@@ -1311,17 +1455,32 @@ impl X11WindowStatePtr {
+             // so every frame request must rebuild stale atlas references after recovery.
+             request_frame_options.force_render |=
+                 std::mem::take(&mut self.state.borrow_mut().force_render_after_recovery);
++            request_frame_options.require_presentation |= self.state.borrow().frame_refused;
+             fun(request_frame_options);
+             self.callbacks.borrow_mut().request_frame = Some(fun);
+         }
+@@ -1311,17 +1459,32 @@ impl X11WindowStatePtr {
          bounds.map(|b| b.scale(scale_factor))
      }
  
@@ -5900,7 +5913,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
                  state.bounds.size = bounds.size;
              } else {
                  state.bounds = bounds;
-@@ -1353,6 +1512,75 @@ impl X11WindowStatePtr {
+@@ -1353,6 +1516,75 @@ impl X11WindowStatePtr {
          Ok(())
      }
  
@@ -5976,7 +5989,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      fn notify_resize(&self) {
          let (content_size, scale_factor) = {
              let state = self.state.borrow();
-@@ -1727,6 +1955,15 @@ impl PlatformWindow for X11Window {
+@@ -1727,6 +1959,15 @@ impl PlatformWindow for X11Window {
          self.0.state.borrow().fullscreen
      }
  
@@ -5992,11 +6005,12 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
      fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
          self.0.callbacks.borrow_mut().request_frame = Some(callback);
      }
-@@ -1784,20 +2021,37 @@ impl PlatformWindow for X11Window {
+@@ -1784,20 +2025,38 @@ impl PlatformWindow for X11Window {
          let Some(renderer) = &mut inner.renderer else {
              return;
          };
-+        // Nimbra: one more tick, to draw again what this can't (`force_render_after_recovery`).
++        // Nimbra: one more tick, to draw again what this can't (`force_render_after_recovery`,
++        // `frame_refused`).
 +        self.0.frame_timer.wake();
  
          if renderer.device_lost() {
@@ -6033,6 +6047,19 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2dde4a62070ce9da81167a303b0577b5
                  }
              }
  
+@@ -1805,7 +2064,11 @@ impl PlatformWindow for X11Window {
+             return;
+         }
+ 
+-        renderer.draw(scene);
++        // Nimbra: the renderer drops a frame when the driver wants other buffers for the window,
++        // as it does right after a window's first frame under Xwayland. GPUI counts that frame as
++        // shown, so nothing would draw it again until the window changes.
++        // Once: a try can block this thread for a second, and a driver can refuse them all.
++        inner.frame_refused = !renderer.draw(scene) && !inner.frame_refused;
+ 
+         if renderer.needs_redraw() {
+             inner.force_render_after_recovery = true;
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
 index 82b7c96312b3b0bdc95b42fd8acbd7b93acbfb06..e5ffb36cadde76289d06b9a553b4eb12a5f72e3d 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs

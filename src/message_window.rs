@@ -239,6 +239,15 @@ impl MessageWindow {
         &self.account
     }
 
+    /// The account the mail shown came from: none for a file on this computer.
+    pub(super) fn mail_account(&self) -> Option<&str> {
+        if self.from_file {
+            crate::eml_files::account_of(&self.key)
+        } else {
+            Some(&self.account)
+        }
+    }
+
     /// The thread's copy in the app, when it still has it.
     fn found<'a>(&self, n: &'a Nimbra) -> Option<&'a Mail> {
         n.mails

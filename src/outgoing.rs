@@ -1302,6 +1302,10 @@ impl Nimbra {
 
     /// Puts a message in the send-later list of the account shown.
     pub(super) fn add_scheduled(&mut self, item: Scheduled, cx: &mut Context<Self>) {
+        // Its account signed out while it was being saved: it stays in Drafts.
+        if item.account.as_deref().is_some_and(|id| !self.keeps(id)) {
+            return;
+        }
         let (owner, store) = (self.account_id.clone(), self.store.clone());
         let (at, subject) = (item.at_ms, short(&item.subject, 40));
         if let Some(store) = store {
