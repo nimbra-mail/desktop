@@ -30,6 +30,7 @@
 - **The Trash and Spam shortcut in search works on Windows and Linux.** It was Alt+Tab, which switches windows there. It is now Alt+T, and ⌥T on a Mac, where ⌥⇥ still works too. You can change it in Settings › Shortcuts.
 - **⌘K works in an empty mailbox.** With nothing in the list, such as in Spam or at Inbox zero, the command palette opened without showing, and no shortcut worked until you clicked. Thanks, [JayChauhan2](https://github.com/JayChauhan2).
 - **⌘K offers a conversation's commands only when you're on one.** With none open or selected, it still listed Mark done, Reply and the rest, and they acted on a conversation you hadn't picked.
+- **Opening an email no longer crashes Nimbra on NixOS.** In the AppImage, WebKit's sandbox could be there but unable to start, and showing an email's original view closed Nimbra. Nimbra now finds out first, and shows emails in its own reader.
 
 ## [0.1.86] - 2026-12-25
 
