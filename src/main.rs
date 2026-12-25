@@ -339,8 +339,8 @@ pub(crate) fn show_main_window(cx: &mut App) {
 }
 
 /// The main window's close button (the desktop's, or the app's own frame's, `csd`). On a
-/// Mac it hides the window, as ⌘W does: the Dock brings it back. Elsewhere it goes to the
-/// tray when there is one (`tray`), still checking for mail, and otherwise quits, the same
+/// Mac it hides the window, as ⌘W does: the Dock brings it back. Elsewhere Nimbra runs on
+/// without it, still checking for mail (`tray::keeps`), or, with that turned off, quits, the same
 /// way as Ctrl+Q (what has to be finished first still is: `Nimbra::finish_before_quit`).
 pub(crate) fn close_main_window(window: &mut gpui::Window, cx: &mut App) {
     if cfg!(target_os = "macos") {

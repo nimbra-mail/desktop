@@ -5,6 +5,8 @@
 ### Changed
 
 - **Settings says where your Archive folder went.** On IMAP and Microsoft accounts, the folder used for Archive shows as Done in the sidebar and leaves the Folders list, which looked as if it was missing. Settings › Accounts › Mailbox behaviors now says so under Archive.
+- **Nimbra keeps running on Linux desktops without a tray.** On GNOME without an extension, closing the window quit Nimbra, so new mail went unnoticed. It now runs on, checking for mail and notifying you, and starts without a window when it opens at login. Open Nimbra again to bring the window back, or press Ctrl+Q in it to quit. Turn it off in Settings › General. Thanks, [rafaelmardojai](https://github.com/rafaelmardojai), for the idea.
+- **Linux: Nimbra's tray icon shows when the tray starts after Nimbra,** or is started again.
 
 ### Fixed
 

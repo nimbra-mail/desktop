@@ -553,6 +553,8 @@ impl Nimbra {
             }
             // As Ctrl+Q: what has to be finished first still is (`finish_before_quit`).
             Event::Tray(crate::tray::Clicked::Quit) => cx.quit(),
+            #[cfg(target_os = "linux")]
+            Event::TrayCame => crate::tray::tray_came(),
             Event::OpenUrls(urls) => {
                 // `.eml` files (Open with, a double-click), each in a window of its own.
                 let files: Vec<std::path::PathBuf> = urls

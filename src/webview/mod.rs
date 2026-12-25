@@ -353,7 +353,7 @@ fn dark_script(mark: &str) -> String {
 }
 
 /// `dark_mail.js` with the dark surface of the colours chosen.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 fn dark_mail() -> String {
     let [r, g, b] = crate::theme::Theme::dark_surface();
     DARK_MAIL.replacen(

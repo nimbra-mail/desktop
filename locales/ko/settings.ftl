@@ -170,8 +170,9 @@ settings-tray-detail =
         [macos] 메뉴 막대의 아이콘에서 Nimbra를 열거나, 새로운 메일을 확인하거나, 종료할 수 있습니다.
        *[other] 윈도우를 닫아도 Nimbra는 알림 영역에서 계속 실행되며 새로운 메일을 확인하고 알려 줍니다. 종료하려면 아이콘의 메뉴를 사용하십시오.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = 데스크톱에 Nimbra를 둘 알림 영역이 없으므로 윈도우를 닫으면 Nimbra가 종료됩니다.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = 백그라운드에서 Nimbra 계속 실행
+settings-tray-none-detail = 윈도우를 닫아도 Nimbra는 계속 실행되며 새로운 메일을 확인하고 알려 줍니다. 윈도우를 다시 표시하려면 Nimbra를 다시 여십시오. 종료하려면 윈도우에서 { -mod }Q를 누르십시오.
 settings-auto-update = 자동으로 업데이트
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

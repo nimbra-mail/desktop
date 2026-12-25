@@ -203,8 +203,9 @@ settings-tray-detail =
         [macos] Відкривайте Nimbra, перевіряйте пошту або виходьте з неї через значок на смузі меню.
        *[other] Після закриття вікна Nimbra працює далі в області сповіщень, перевіряє пошту й надсилає сповіщення. Вийти з неї можна через меню значка.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = На вашому робочому столі немає області сповіщень, де могла б залишитися Nimbra, тому після закриття вікна Nimbra закривається.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Залишати Nimbra працювати у фоні
+settings-tray-none-detail = Після закриття вікна Nimbra працює далі, перевіряє пошту й надсилає сповіщення. Щоб повернути вікно, відкрийте Nimbra знову, а щоб вийти з неї, натисніть у ньому { -mod }Q.
 settings-auto-update = Оновлювати автоматично
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

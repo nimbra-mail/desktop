@@ -211,8 +211,9 @@ settings-tray-detail =
         [macos] Z ikony v řádku nabídek otevřeš Nimbru, zkontroluješ poštu nebo ji ukončíš.
        *[other] Po zavření okna Nimbra dál běží v oznamovací oblasti, kontroluje poštu a upozorní tě. Ukončit ji můžeš z nabídky její ikony.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Tvoje prostředí nemá oznamovací oblast, kde by Nimbra mohla zůstat, takže zavřením okna se Nimbra ukončí.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Nechávat Nimbru běžet na pozadí
+settings-tray-none-detail = Po zavření okna Nimbra běží dál, kontroluje poštu a upozorní tě. Okno vrátíš, když Nimbru znovu otevřeš, a ukončíš ji v něm klávesami { -mod }Q.
 settings-auto-update = Aktualizovat automaticky
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

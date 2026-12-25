@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Ouvrez Nimbra, relevez le courrier ou quittez depuis son icône dans la barre des menus.
        *[other] Fermer la fenêtre laisse Nimbra ouvert dans la zone de notification, où il relève le courrier et vous prévient. Quittez depuis le menu de son icône.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Votre bureau n’a pas de zone de notification où garder Nimbra, donc fermer la fenêtre quitte Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Garder Nimbra ouvert en arrière-plan
+settings-tray-none-detail = Fermer la fenêtre laisse Nimbra ouvert : il relève le courrier et vous prévient. Ouvrez à nouveau Nimbra pour retrouver la fenêtre, ou appuyez sur { -mod }Q dans celle-ci pour quitter.
 settings-auto-update = Mettre à jour automatiquement
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
