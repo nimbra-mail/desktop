@@ -841,6 +841,16 @@ impl Sidebar<'_> {
         rows
     }
 
+    /// `rows` with nothing folded away or hidden: everywhere the sidebar can go.
+    pub fn every_row(self) -> Vec<Row> {
+        Sidebar {
+            collapsed: &[],
+            hidden: &[],
+            ..self
+        }
+        .rows()
+    }
+
     /// The open label is inside the inbox: the Inbox row it is under stays with it, in a
     /// folded section too, as a label's parents do.
     pub fn inbox_kept(&self) -> bool {

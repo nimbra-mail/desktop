@@ -75,6 +75,51 @@ fn the_palette_opens_over_an_empty_mailbox() {
     assert!(nimbra.read_with(cx, |n, _| n.mailbox.base() == View::Sent));
 }
 
+/// The mailboxes ⌘K lists for `words`.
+fn mailboxes_found(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, words: &str) -> Vec<View> {
+    nimbra.read_with(cx, |nimbra, _| {
+        let rows = nimbra.command_rows(words).into_iter();
+        rows.filter_map(|row| match row.run {
+            PaletteRun::Go(SidebarRow::Mailbox(view)) => Some(view.base()),
+            _ => None,
+        })
+        .collect()
+    })
+}
+
+#[test]
+fn words_find_what_the_sidebar_folds_away_or_hides() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.settings.collapsed = vec!["mailbox".into()];
+        nimbra.settings.sidebar_hidden = vec!["trash".into()];
+    });
+    // With nothing typed, as the sidebar shows.
+    let listed = mailboxes_found(&nimbra, cx, "");
+    assert!(!listed.contains(&View::Sent), "{listed:?}");
+    assert!(!listed.contains(&View::Trash), "{listed:?}");
+    assert!(mailboxes_found(&nimbra, cx, "sent").contains(&View::Sent));
+    assert!(mailboxes_found(&nimbra, cx, "trash").contains(&View::Trash));
+    palette(&nimbra, cx, "sent");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.mailbox.base() == View::Sent));
+}
+
+#[test]
+fn a_space_found_by_its_name_opens_on_return() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, home) = launched_in_spaces(&mut app);
+    assert_eq!(
+        palette(&nimbra, cx, "space home"),
+        PaletteRun::GoSpace(home.clone())
+    );
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.settings.active_space_id() == home));
+}
+
 #[test]
 fn words_no_command_has_search_the_mail() {
     let mut app = gpui::TestAppContext::single();
