@@ -18,7 +18,7 @@ pub(super) enum ThemeNote {
 }
 
 /// Where people share the themes they made.
-const COMMUNITY_THEMES: &str = "https://nimbra-themes.vercel.app";
+const COMMUNITY_THEMES: &str = "https://corentinclichy.github.io/nimbra-themes/";
 
 impl SettingsWindow {
     /// The gallery of themes to paste, in the browser: nothing is asked of it from here.

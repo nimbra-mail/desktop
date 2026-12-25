@@ -3159,5 +3159,8 @@ fn community_themes_open_in_the_browser() {
     keys(settings, cx, "secondary-3");
     press(settings, cx, "community-themes", "space");
     let opened = cx.opened_url();
-    assert_eq!(opened.as_deref(), Some("https://nimbra-themes.vercel.app"));
+    assert_eq!(
+        opened.as_deref(),
+        Some("https://corentinclichy.github.io/nimbra-themes/")
+    );
 }
