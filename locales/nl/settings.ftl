@@ -753,6 +753,7 @@ settings-important-only-important = Alleen Belangrijk.
 settings-mailbox-behaviors = Gedrag van mailboxen
 settings-mailbox-behavior = Gedrag van mailbox
 settings-mailbox-archive = Archief
+settings-mailbox-archive-detail = Hier komt e-mail die je als klaar markeert. In de zijbalk staat deze map als Klaar, niet onder Mappen.
 settings-mailbox-trash = Prullenmand
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Verstuurd

@@ -753,6 +753,7 @@ settings-important-only-important = Μόνο Σημαντικά.
 settings-mailbox-behaviors = Συμπεριφορές γραμματοκιβωτίου
 settings-mailbox-behavior = Συμπεριφορά γραμματοκιβωτίου
 settings-mailbox-archive = Αρχείο
+settings-mailbox-archive-detail = Εδώ πηγαίνει η αλληλογραφία που ολοκληρώνετε. Στην πλαϊνή στήλη εμφανίζεται ως Ολοκληρωμένα, όχι στους Φακέλους.
 settings-mailbox-trash = Κάδος
 settings-mailbox-spam = Ανεπιθύμητα
 settings-mailbox-sent = Απεσταλμένα

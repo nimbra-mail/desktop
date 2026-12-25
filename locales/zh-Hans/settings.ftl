@@ -730,6 +730,7 @@ settings-important-only-important = 仅限重要。
 settings-mailbox-behaviors = 邮箱行为
 settings-mailbox-behavior = 邮箱行为
 settings-mailbox-archive = 归档
+settings-mailbox-archive-detail = 标记为完成的邮件会移到这里。它在侧边栏中显示为“已完成”，不在“文件夹”下。
 settings-mailbox-trash = 废纸篓
 settings-mailbox-spam = 垃圾邮件
 settings-mailbox-sent = 已发送

@@ -2890,7 +2890,9 @@ impl SettingsWindow {
         };
         let named = if name.is_empty() { beside } else { name };
         if natural + label > self.room {
-            return self.choice_tree(t, id, named, disabled, options, None, selected, cx, pick);
+            return self.choice_tree(
+                t, id, named, "", disabled, options, None, selected, cx, pick,
+            );
         }
         let (name, detail) = choice_words(id, named);
         let pill = div()
@@ -3002,18 +3004,20 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
-        self.choice_tree(t, id, "", false, options, None, selected, cx, pick)
+        self.choice_tree(t, id, "", "", false, options, None, selected, cx, pick)
     }
 
     /// `choice_list` with the options laid out as a tree of folders (`tree`, one per
     /// option), each parent folding the folders inside it, as Move to's. `beside` is the
-    /// row's title, which names it for a screen reader ("" for its setting's).
+    /// row's title, which names it for a screen reader ("" for its setting's), and `detail`
+    /// the explanation shown under it, its description ("" for its setting's).
     #[allow(clippy::too_many_arguments)]
     fn choice_tree(
         &self,
         t: &Theme,
         id: &'static str,
         beside: &str,
+        detail: &str,
         disabled: bool,
         options: &[&str],
         tree: Option<Vec<OptionTree>>,
@@ -3030,7 +3034,12 @@ impl SettingsWindow {
         let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
         let current = labels.get(selected).cloned().unwrap_or_default();
         let place = anchor.clone();
-        let (name, detail) = choice_words(id, beside);
+        let (name, own) = choice_words(id, beside);
+        let detail = if detail.is_empty() || !speaking() {
+            own
+        } else {
+            detail.to_string().into()
+        };
         let expanded = self.sig_picker.is_some() && self.list_from == Some(id);
         div()
             .id(id)
@@ -6667,6 +6676,7 @@ impl SettingsWindow {
                 t,
                 alias_signature_id(i),
                 &alias.address,
+                "",
                 false,
                 &options,
                 None,
@@ -7428,7 +7438,7 @@ impl SettingsWindow {
                         Accounts,
                         "mailbox-archive",
                         "settings-mailbox-archive",
-                        keywords = ["mailbox", "folder", "label"],
+                        keywords = ["mailbox", "folder", "label", "done"],
                         target_id = edit_account_target,
                         available = has_account
                     ),
@@ -7521,6 +7531,10 @@ impl SettingsWindow {
                     t!("settings-mailbox-emptied").to_string()
                 } else if gmail {
                     t!("settings-mailbox-gmail-detail").to_string()
+                } else if role == Role::Archive && account.kind() != AccountKind::Jmap {
+                    // The folder doing this job leaves the Folders list for Done (over JMAP,
+                    // Done is more than that folder).
+                    t!("settings-mailbox-archive-detail").to_string()
                 } else {
                     String::new()
                 };
@@ -7535,6 +7549,7 @@ impl SettingsWindow {
                         t,
                         id,
                         &label,
+                        &detail,
                         false,
                         &options,
                         Some(tree),

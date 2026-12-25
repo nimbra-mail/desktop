@@ -726,6 +726,7 @@ settings-important-only-important = 重要のみ。
 settings-mailbox-behaviors = メールボックスの動作
 settings-mailbox-behavior = メールボックスの動作
 settings-mailbox-archive = アーカイブ
+settings-mailbox-archive-detail = 完了にしたメールの移動先です。サイドバーでは「フォルダ」ではなく「完了」として表示されます。
 settings-mailbox-trash = ゴミ箱
 settings-mailbox-spam = 迷惑メール
 settings-mailbox-sent = 送信済み

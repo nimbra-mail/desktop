@@ -741,6 +741,7 @@ settings-important-only-important = Yalnızca Önemli.
 settings-mailbox-behaviors = Posta kutusu davranışları
 settings-mailbox-behavior = Posta kutusu davranışı
 settings-mailbox-archive = Arşiv
+settings-mailbox-archive-detail = Bitti olarak işaretlenen postalar buraya gider. Kenar çubuğunda Klasörler altında değil, Bitenler olarak görünür.
 settings-mailbox-trash = Çöp Kutusu
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Gönderilenler

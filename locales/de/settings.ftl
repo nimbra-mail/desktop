@@ -753,6 +753,7 @@ settings-important-only-important = Nur Wichtig.
 settings-mailbox-behaviors = Postfachverhalten
 settings-mailbox-behavior = Postfachverhalten
 settings-mailbox-archive = Archiv
+settings-mailbox-archive-detail = Hierhin kommen als erledigt markierte E-Mails. In der Seitenleiste steht er als Erledigt, nicht unter Ordner.
 settings-mailbox-trash = Papierkorb
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Gesendet

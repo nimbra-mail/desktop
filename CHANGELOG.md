@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings says where your Archive folder went.** On IMAP and Microsoft accounts, the folder used for Archive shows as Done in the sidebar and leaves the Folders list, which looked as if it was missing. Settings › Accounts › Mailbox behaviors now says so under Archive.
+
 ### Fixed
 
 - **A bank's tax number is no longer shown as a verification code.** Emails from OTP Bank could show the Verification code card with the company number from their footer, as the bank's name was read as "one-time password". Real codes still show.

@@ -756,6 +756,7 @@ settings-important-only-important = Vetëm Të rëndësishme.
 settings-mailbox-behaviors = Sjellja e kutive
 settings-mailbox-behavior = Sjellja e kutisë
 settings-mailbox-archive = Arkivi
+settings-mailbox-archive-detail = Këtu shkon posta që shënohet si e kryer. Në shiritin anësor shfaqet si Kryer, jo te Dosjet.
 settings-mailbox-trash = Koshi
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Të dërguarat

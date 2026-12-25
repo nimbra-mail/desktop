@@ -753,6 +753,7 @@ settings-important-only-important = Só Importante.
 settings-mailbox-behaviors = Comportamento das caixas
 settings-mailbox-behavior = Comportamento da caixa
 settings-mailbox-archive = Arquivo
+settings-mailbox-archive-detail = É para onde vai o correio marcado como concluído. Na barra lateral, aparece como Concluídos, não em Pastas.
 settings-mailbox-trash = Lixo
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Enviados

@@ -760,6 +760,7 @@ settings-important-only-important = Solo Importanti.
 settings-mailbox-behaviors = Comportamenti delle caselle
 settings-mailbox-behavior = Comportamento della casella
 settings-mailbox-archive = Archivio
+settings-mailbox-archive-detail = Qui va la posta segnata come fatta. Nella barra laterale appare come Fatti, non in Cartelle.
 settings-mailbox-trash = Cestino
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Inviati

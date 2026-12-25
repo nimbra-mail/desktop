@@ -726,6 +726,7 @@ settings-important-only-important = 중요만.
 settings-mailbox-behaviors = 메일함 동작
 settings-mailbox-behavior = 메일함 동작
 settings-mailbox-archive = 보관함
+settings-mailbox-archive-detail = 완료로 표시한 메일이 이동하는 곳입니다. 사이드바에서 폴더 아래가 아니라 완료로 표시됩니다.
 settings-mailbox-trash = 휴지통
 settings-mailbox-spam = 스팸
 settings-mailbox-sent = 보낸 편지함

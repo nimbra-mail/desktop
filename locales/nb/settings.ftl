@@ -753,6 +753,7 @@ settings-important-only-important = Bare Viktig.
 settings-mailbox-behaviors = Postkasseatferd
 settings-mailbox-behavior = Postkasseatferd
 settings-mailbox-archive = Arkiv
+settings-mailbox-archive-detail = Hit går e-post du markerer som ferdig. Den vises som Ferdig i sidepanelet, ikke under Mapper.
 settings-mailbox-trash = Papirkurv
 settings-mailbox-spam = Søppelpost
 settings-mailbox-sent = Sendt

@@ -753,6 +753,7 @@ settings-important-only-important = Solo Importantes.
 settings-mailbox-behaviors = Comportamiento de los buzones
 settings-mailbox-behavior = Comportamiento del buzón
 settings-mailbox-archive = Archivo
+settings-mailbox-archive-detail = Aquí va el correo que marcas como hecho. En la barra lateral aparece como Hechos, no en Carpetas.
 settings-mailbox-trash = Papelera
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Enviados

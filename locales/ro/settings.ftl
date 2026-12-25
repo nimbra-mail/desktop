@@ -771,6 +771,7 @@ settings-important-only-important = Doar Importante.
 settings-mailbox-behaviors = Comportamentul căsuțelor
 settings-mailbox-behavior = Comportamentul căsuței
 settings-mailbox-archive = Arhivă
+settings-mailbox-archive-detail = Aici ajung e-mailurile marcate ca finalizate. În bara laterală apare ca Finalizate, nu la Dosare.
 settings-mailbox-trash = Coș de gunoi
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Trimise

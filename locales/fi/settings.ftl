@@ -753,6 +753,7 @@ settings-important-only-important = Vain Tärkeät.
 settings-mailbox-behaviors = Postilaatikon toiminnot
 settings-mailbox-behavior = Postilaatikon toiminto
 settings-mailbox-archive = Arkisto
+settings-mailbox-archive-detail = Tänne siirtyy valmiiksi merkitty posti. Se näkyy sivupalkissa nimellä Valmiit, ei kohdassa Kansiot.
 settings-mailbox-trash = Roskakori
 settings-mailbox-spam = Roskaposti
 settings-mailbox-sent = Lähetetyt

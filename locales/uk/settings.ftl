@@ -793,6 +793,7 @@ settings-important-only-important = Лише Важливі.
 settings-mailbox-behaviors = Поведінка скриньок
 settings-mailbox-behavior = Поведінка скриньки
 settings-mailbox-archive = Архів
+settings-mailbox-archive-detail = Сюди потрапляють листи, позначені як готові. На бічній панелі ця папка показана як «Готові», а не в розділі «Папки».
 settings-mailbox-trash = Кошик
 settings-mailbox-spam = Спам
 settings-mailbox-sent = Надіслані

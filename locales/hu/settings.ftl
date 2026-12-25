@@ -741,6 +741,7 @@ settings-important-only-important = Csak Fontos.
 settings-mailbox-behaviors = Postafiók viselkedése
 settings-mailbox-behavior = Postafiók viselkedése
 settings-mailbox-archive = Archívum
+settings-mailbox-archive-detail = Ide kerülnek a késznek jelölt levelek. Az oldalsávon Kész néven látszik, nem a Mappák alatt.
 settings-mailbox-trash = Kuka
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Elküldött

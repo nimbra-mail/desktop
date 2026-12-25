@@ -794,6 +794,7 @@ settings-important-only-important = Tylko Ważne.
 settings-mailbox-behaviors = Działanie skrzynek
 settings-mailbox-behavior = Działanie skrzynki
 settings-mailbox-archive = Archiwum
+settings-mailbox-archive-detail = Tu trafia poczta oznaczona jako gotowa. Na pasku bocznym widać ją jako Gotowe, a nie w sekcji Foldery.
 settings-mailbox-trash = Kosz
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Wysłane

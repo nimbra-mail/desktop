@@ -732,6 +732,7 @@ settings-important-only-important = 只限重要郵件。
 settings-mailbox-behaviors = 郵件匣行為
 settings-mailbox-behavior = 郵件匣行為
 settings-mailbox-archive = 封存
+settings-mailbox-archive-detail = 標示為完成的郵件會移到這裡。它在側邊欄中顯示為「完成」，不在「資料夾」下。
 settings-mailbox-trash = 垃圾桶
 settings-mailbox-spam = 垃圾郵件
 settings-mailbox-sent = 寄件備份

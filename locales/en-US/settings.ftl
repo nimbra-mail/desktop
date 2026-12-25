@@ -776,6 +776,7 @@ settings-important-only-important = Only Important.
 settings-mailbox-behaviors = Mailbox behaviors
 settings-mailbox-behavior = Mailbox behavior
 settings-mailbox-archive = Archive
+settings-mailbox-archive-detail = Where mail you mark done goes. It shows as Done in the sidebar, not under Folders.
 settings-mailbox-trash = Trash
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Sent

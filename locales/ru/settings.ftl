@@ -790,6 +790,7 @@ settings-important-only-important = Только Важные.
 settings-mailbox-behaviors = Поведение ящиков
 settings-mailbox-behavior = Поведение ящика
 settings-mailbox-archive = Архив
+settings-mailbox-archive-detail = Сюда попадают письма, отмеченные готовыми. На боковой панели эта папка показана как «Готово», а не в разделе «Папки».
 settings-mailbox-trash = Корзина
 settings-mailbox-spam = Спам
 settings-mailbox-sent = Отправленные

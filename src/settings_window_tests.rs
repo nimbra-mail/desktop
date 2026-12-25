@@ -2273,6 +2273,19 @@ fn mailbox_asked(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestCont
 }
 
 #[test]
+fn archive_says_it_shows_as_done_also_to_a_screen_reader() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = account_page(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    crate::app::a11y_tests::screen_reader_on(&mut scx);
+    let archive = crate::app::a11y_tests::A11yTree::of(&mut scx)
+        .expect("ComboBox", &t!("settings-mailbox-archive"));
+    let detail = t!("settings-mailbox-archive-detail");
+    assert_eq!(archive.description(), Some(detail.as_ref()));
+}
+
+#[test]
 fn a_folder_picked_for_trash_asks_first_and_cancel_keeps_the_one_before() {
     use nimbra_core::mail::Role;
     let mut app = gpui::TestAppContext::single();

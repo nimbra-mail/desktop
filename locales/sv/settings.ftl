@@ -753,6 +753,7 @@ settings-important-only-important = Bara Viktigt.
 settings-mailbox-behaviors = Brevlådebeteenden
 settings-mailbox-behavior = Brevlådebeteende
 settings-mailbox-archive = Arkiv
+settings-mailbox-archive-detail = Hit går e-post du markerar som klar. Den visas som Klart i sidofältet, inte under Mappar.
 settings-mailbox-trash = Papperskorg
 settings-mailbox-spam = Skräppost
 settings-mailbox-sent = Skickat

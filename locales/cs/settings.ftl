@@ -831,6 +831,7 @@ settings-important-only-important = Jen Důležité.
 settings-mailbox-behaviors = Chování schránek
 settings-mailbox-behavior = Chování schránky
 settings-mailbox-archive = Archiv
+settings-mailbox-archive-detail = Sem se přesouvá pošta označená jako hotová. V postranním panelu se zobrazuje jako Hotovo, ne pod Složkami.
 settings-mailbox-trash = Koš
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Odeslané
