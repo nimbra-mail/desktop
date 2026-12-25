@@ -25,6 +25,7 @@
 - **An open email takes new colors right away.** With a dark theme, an email that Nimbra darkens kept its old background when you chose other colors in Settings › Appearance. On Windows and Linux, emails opened afterwards could keep it too. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The Trash and Spam shortcut in search works on Windows and Linux.** It was Alt+Tab, which switches windows there. It is now Alt+T, and ⌥T on a Mac, where ⌥⇥ still works too. You can change it in Settings › Shortcuts.
 - **⌘K works in an empty mailbox.** With nothing in the list, such as in Spam or at Inbox zero, the command palette opened without showing, and no shortcut worked until you clicked. Thanks, [JayChauhan2](https://github.com/JayChauhan2).
+- **⌘K offers a conversation's commands only when you're on one.** With none open or selected, it still listed Mark done, Reply and the rest, and they acted on a conversation you hadn't picked.
 
 ## [0.1.86] - 2026-12-25
 

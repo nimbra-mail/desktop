@@ -75,6 +75,26 @@ fn the_palette_opens_over_an_empty_mailbox() {
     assert!(nimbra.read_with(cx, |n, _| n.mailbox.base() == View::Sent));
 }
 
+#[test]
+fn a_conversations_commands_are_listed_only_with_one_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let offered = |cx: &mut VisualTestContext, words: &str| {
+        nimbra.read_with(cx, |nimbra, _| {
+            let rows = nimbra.command_rows(words);
+            rows.iter()
+                .any(|row| row.run == PaletteRun::Command("toggle-star"))
+        })
+    };
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    assert!(nimbra.read_with(cx, |n, _| n.aimless()), "none opened yet");
+    assert!(!offered(cx, ""));
+    assert!(!offered(cx, "star"));
+    open_the_top(cx);
+    assert!(offered(cx, ""));
+    assert!(offered(cx, "star"));
+}
+
 /// The mailboxes ⌘K lists for `words`.
 fn mailboxes_found(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, words: &str) -> Vec<View> {
     nimbra.read_with(cx, |nimbra, _| {
