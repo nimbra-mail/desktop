@@ -431,8 +431,13 @@ fn the_file_lit_is_of_the_conversation_a_key_acts_on() {
     };
     nimbra.update(cx, |n, cx| n.click_file(2, ctrl, cx));
     assert_eq!(on_and_lit(&nimbra, cx), same("t-old"));
-    // Space too, and Trash takes what is lit; the next is lit after.
-    nimbra.update(cx, |n, cx| n.files_look(cx));
+    // Space too, and Trash takes what is lit; the next is lit after. (Its file counts as on
+    // its way already, so none is saved in this computer's Downloads and shown there.)
+    nimbra.update(cx, |n, cx| {
+        let key = super::reading::attachment_key(&n.files.shown[2].file.attachment);
+        n.attachment_busy.insert(key, Fetch::Show);
+        assert!(n.files_look(cx));
+    });
     assert_eq!(on_and_lit(&nimbra, cx), same("t-old"));
     nimbra.update(cx, |n, cx| n.remove_selected(mail::Change::Trash, cx));
     cx.run_until_parked();
