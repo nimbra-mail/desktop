@@ -17,6 +17,11 @@ const ANSWER: Duration = Duration::from_secs(3);
 /// The forms the text is offered in, as GPUI offers what it copies.
 const FORMS: [&str; 3] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
 
+/// Offered beside them, with this answer, it asks clipboard histories not to keep what is
+/// copied: KDE's own mark, which others follow.
+const HINT: &str = "x-kde-passwordManagerHint";
+const SECRET: &[u8] = b"secret";
+
 /// The way to the clipboard this session has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Way {
@@ -119,7 +124,7 @@ mod data_control {
                     .bind::<$manager, _, _>(&handle, 1..=1, ())
                     .map(|manager| {
                         let source = manager.create_data_source(&handle, ());
-                        for form in FORMS {
+                        for form in FORMS.into_iter().chain([HINT]) {
                             source.offer(form.to_string());
                         }
                         manager
@@ -148,9 +153,14 @@ mod data_control {
     }
 
     impl Copied {
-        fn give(&self, to: OwnedFd) {
+        fn give(&self, form: &str, to: OwnedFd) {
+            let data = if form == HINT {
+                SECRET
+            } else {
+                self.text.as_bytes()
+            };
             // An app that stopped listening gets nothing: not worth a line.
-            std::fs::File::from(to).write_all(self.text.as_bytes()).ok();
+            std::fs::File::from(to).write_all(data).ok();
         }
     }
 
@@ -179,7 +189,9 @@ mod data_control {
                     _: &QueueHandle<Self>,
                 ) {
                     match event {
-                        $protocol::$source::Event::Send { fd, .. } => copied.give(fd),
+                        $protocol::$source::Event::Send { mime_type, fd } => {
+                            copied.give(&mime_type, fd)
+                        }
                         $protocol::$source::Event::Cancelled => copied.replaced = true,
                         _ => {}
                     }
@@ -278,6 +290,7 @@ mod x {
             Some(asked.reply().ok()?.atom)
         };
         let (clipboard, targets) = (atom("CLIPBOARD")?, atom("TARGETS")?);
+        let hint = atom(HINT)?;
         let mut forms = Vec::new();
         for form in FORMS {
             forms.push(atom(form)?);
@@ -319,7 +332,7 @@ mod x {
                     };
                     let given = if asked.target == targets {
                         let list: Vec<Atom> =
-                            std::iter::once(targets).chain(forms.clone()).collect();
+                            [targets, hint].into_iter().chain(forms.clone()).collect();
                         x.change_property32(
                             PropMode::REPLACE,
                             asked.requestor,
@@ -329,13 +342,18 @@ mod x {
                         )
                         .is_ok()
                     } else {
-                        forms.contains(&asked.target)
+                        let data = if asked.target == hint {
+                            SECRET
+                        } else {
+                            text.as_bytes()
+                        };
+                        (asked.target == hint || forms.contains(&asked.target))
                             && x.change_property8(
                                 PropMode::REPLACE,
                                 asked.requestor,
                                 property,
                                 asked.target,
-                                text.as_bytes(),
+                                data,
                             )
                             .is_ok()
                     };

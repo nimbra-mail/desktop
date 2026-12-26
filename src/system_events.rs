@@ -874,9 +874,9 @@ impl Nimbra {
                 return;
             }
             let id = format!("acct:{account}:{thread}");
-            let code = t!("system-notification-code", code = code);
-            crate::notify::show(&id, &said, &code, false);
             // Not copied, it stays: the code is there to type.
+            let body = if copied { "" } else { code.as_str() };
+            crate::notify::show(&id, &said, body, false);
             if copied {
                 cx.background_executor().timer(SAID_FOR).await;
                 crate::notify::withdraw(&account, &thread);

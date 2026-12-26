@@ -68,7 +68,6 @@ system-notification-trash = 刪除
 system-notification-mark-read-failed = 無法將郵件標示為已讀。
 system-notification-archive-failed = 無法封存郵件。
 system-notification-trash-failed = 無法刪除郵件。
-system-notification-code = 驗證碼：{ $code }
 system-notification-code-copied = 已拷貝驗證碼
 system-notification-code-failed = 無法拷貝驗證碼。
 

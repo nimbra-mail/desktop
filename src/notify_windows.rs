@@ -46,7 +46,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{GUID, HSTRING, PCWSTR, w};
 
-use super::{ALERTS, Sender, about, action_of, buttons, code_of, copy_action, event_of};
+use super::{ALERTS, Sender, about, action_of, buttons, code_line, code_of, copy_action, event_of};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -279,9 +279,8 @@ fn toast_xml(
         escape(title),
         escape(body),
     );
-    if let Some(code) = code {
-        let code = t!("system-notification-code", code = code);
-        xml.push_str(&format!("<text>{}</text>", escape(&code)));
+    if let Some(code) = code_line(body, code) {
+        xml.push_str(&format!("<text>{}</text>", escape(code)));
     }
     if let Some(picture) = picture {
         xml.push_str(&format!(
@@ -975,7 +974,7 @@ mod tests {
     #[test]
     fn copy_code_carries_the_code_through_the_link() {
         let xml = toast_xml("acct:a:t", "Ann", "Hi", Some("482913"), true, None, true);
-        assert!(xml.contains("482913</text>"));
+        assert!(xml.contains("<text>482913</text>"));
         assert!(xml.contains("action=copy-code%3A482913&amp;id="));
         assert!(xml.contains("content=\"Archive\""));
         let link = "nimbra:notification?action=copy-code%3A482913&id=acct%3Aa%3At&key=k1";

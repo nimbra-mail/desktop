@@ -695,11 +695,21 @@ fn mail_sound() -> Option<&'static str> {
     installed.then_some(INSTALLED_SOUND)
 }
 
-/// A notification's text, with the mail's verification code on a line of its own.
+/// The line a notification shows the mail's verification code on: the code alone, or none
+/// when `body` (the subject) has it already.
+pub(crate) fn code_line<'a>(body: &str, code: Option<&'a str>) -> Option<&'a str> {
+    code.filter(|code| {
+        !body
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| w == *code)
+    })
+}
+
+/// A notification's text, with the mail's verification code under it (`code_line`).
 #[cfg(not(target_os = "windows"))]
 pub(crate) fn with_code(body: &str, code: Option<&str>) -> String {
-    match code {
-        Some(code) => format!("{body}\n{}", t!("system-notification-code", code = code)),
+    match code_line(body, code) {
+        Some(code) => format!("{body}\n{code}"),
         None => body.to_string(),
     }
 }
@@ -1255,8 +1265,14 @@ mod tests {
     #[test]
     fn a_code_is_shown_under_the_subject() {
         assert_eq!(with_code("Sign in", None), "Sign in");
-        let shown = with_code("Sign in", Some("482913"));
-        assert!(shown.starts_with("Sign in\n") && shown.contains("482913"));
+        assert_eq!(with_code("Sign in", Some("482913")), "Sign in\n482913");
+        // Once is enough.
+        let subject = "482913 is your login code";
+        assert_eq!(with_code(subject, Some("482913")), subject);
+        assert_eq!(
+            with_code("Order 14829130", Some("482913")),
+            "Order 14829130\n482913"
+        );
     }
 
     #[test]

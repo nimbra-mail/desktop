@@ -68,7 +68,6 @@ system-notification-trash = Удалить
 system-notification-mark-read-failed = Не удалось отметить письмо как прочитанное.
 system-notification-archive-failed = Не удалось архивировать письмо.
 system-notification-trash-failed = Не удалось удалить письмо.
-system-notification-code = Код подтверждения: { $code }
 system-notification-code-copied = Код подтверждения скопирован
 system-notification-code-failed = Не удалось скопировать код.
 

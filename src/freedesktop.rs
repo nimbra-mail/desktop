@@ -599,7 +599,8 @@ pub mod notifications {
     /// Shows a notification `id` (see `notify`), replacing the one shown before under the
     /// same id. `picture` is a file with the sender's picture; `actions`, whether it has
     /// the buttons (`notify::buttons`). `code` is the mail's verification code, shown under
-    /// `body` and with Copy code where that can work (`background_copy`).
+    /// `body` and with Copy code where that can work (`background_copy`) and the desktop
+    /// doesn't add its own (`omarchy`).
     pub fn show(
         id: &str,
         title: &str,
@@ -615,10 +616,8 @@ pub mod notifications {
         }
         let (id, title) = (id.to_string(), title.to_string());
         let body = crate::notify::with_code(body, code);
-        let copy = code.map(|code| {
-            let label = t!("reading-copy-code").to_string();
-            (crate::notify::copy_action(code), label)
-        });
+        let code = code.map(str::to_string);
+        let copy = t!("reading-copy-code").to_string();
         // The buttons, in the language shown now.
         let open = t!("system-notification-open").to_string();
         let buttons: Vec<(&str, String)> = if actions {
@@ -639,12 +638,17 @@ pub mod notifications {
                 .unwrap_or(0);
             let markup =
                 capabilities(bus).is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
+            let copy_action = code
+                .filter(|code| {
+                    crate::background_copy::possible()
+                        && !(crate::omarchy::will_offer(&title, &body, code)
+                            && server_name(bus).is_some_and(crate::omarchy::finds_codes))
+                })
+                .map(|code| crate::notify::copy_action(&code));
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
-            if let Some((action, label)) = &copy
-                && crate::background_copy::possible()
-            {
-                list.extend([action.as_str(), label.as_str()]);
+            if let Some(action) = &copy_action {
+                list.extend([action.as_str(), copy.as_str()]);
             }
             for (id, label) in &buttons {
                 list.extend([*id, label.as_str()]);
@@ -733,6 +737,28 @@ pub mod notifications {
             .ok()
         })
         .map(Vec::as_slice)
+    }
+
+    /// The notification server's name, kept after the first successful query.
+    fn server_name(bus: &Connection) -> Option<&'static str> {
+        static NAME: OnceLock<String> = OnceLock::new();
+        cached(&NAME, || {
+            zbus::block_on(bus.call_method(
+                Some(NOTIFICATIONS),
+                PATH,
+                Some(NOTIFICATIONS),
+                "GetServerInformation",
+                &(),
+            ))
+            .and_then(|reply| {
+                reply
+                    .body()
+                    .deserialize::<(String, String, String, String)>()
+            })
+            .map(|(name, ..)| name)
+            .ok()
+        })
+        .map(String::as_str)
     }
 
     /// Text for a body that is read as markup: mail never adds any.

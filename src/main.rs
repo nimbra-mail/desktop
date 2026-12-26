@@ -61,6 +61,8 @@ mod network_windows;
 mod news;
 mod notes;
 mod notify;
+#[cfg(target_os = "linux")]
+mod omarchy;
 mod one_instance;
 mod paste_media;
 mod pending;

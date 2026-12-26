@@ -68,7 +68,6 @@ system-notification-trash = Smazat
 system-notification-mark-read-failed = Zprávu nešlo označit jako přečtenou.
 system-notification-archive-failed = Zprávu nešlo archivovat.
 system-notification-trash-failed = Zprávu nešlo smazat.
-system-notification-code = Ověřovací kód: { $code }
 system-notification-code-copied = Ověřovací kód zkopírován
 system-notification-code-failed = Kód nešlo zkopírovat.
 

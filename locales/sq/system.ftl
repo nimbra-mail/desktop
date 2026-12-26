@@ -68,7 +68,6 @@ system-notification-trash = Fshi
 system-notification-mark-read-failed = Mesazhi nuk u shënua dot si i lexuar.
 system-notification-archive-failed = Mesazhi nuk u arkivua dot.
 system-notification-trash-failed = Mesazhi nuk u fshi dot.
-system-notification-code = Kodi i verifikimit: { $code }
 system-notification-code-copied = Kodi i verifikimit u kopjua
 system-notification-code-failed = Kodi nuk u kopjua dot.
 

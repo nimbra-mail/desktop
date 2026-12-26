@@ -68,7 +68,6 @@ system-notification-trash = Slett
 system-notification-mark-read-failed = Kunne ikke markere meldingen som lest.
 system-notification-archive-failed = Kunne ikke arkivere meldingen.
 system-notification-trash-failed = Kunne ikke slette meldingen.
-system-notification-code = Bekreftelseskode: { $code }
 system-notification-code-copied = Bekreftelseskoden er kopiert
 system-notification-code-failed = Kunne ikke kopiere koden.
 

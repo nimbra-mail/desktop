@@ -68,7 +68,6 @@ system-notification-trash = Eliminar
 system-notification-mark-read-failed = No se pudo marcar el mensaje como leído.
 system-notification-archive-failed = No se pudo archivar el mensaje.
 system-notification-trash-failed = No se pudo eliminar el mensaje.
-system-notification-code = Código de verificación: { $code }
 system-notification-code-copied = Código de verificación copiado
 system-notification-code-failed = No se pudo copiar el código.
 

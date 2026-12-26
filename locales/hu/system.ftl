@@ -68,7 +68,6 @@ system-notification-trash = Törlés
 system-notification-mark-read-failed = Nem sikerült olvasottnak jelölni az üzenetet.
 system-notification-archive-failed = Nem sikerült archiválni az üzenetet.
 system-notification-trash-failed = Nem sikerült törölni az üzenetet.
-system-notification-code = Ellenőrző kód: { $code }
 system-notification-code-copied = Ellenőrző kód kimásolva
 system-notification-code-failed = Nem sikerült kimásolni a kódot.
 

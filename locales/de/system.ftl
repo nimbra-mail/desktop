@@ -68,7 +68,6 @@ system-notification-trash = Löschen
 system-notification-mark-read-failed = Die Nachricht konnte nicht als gelesen markiert werden.
 system-notification-archive-failed = Die Nachricht konnte nicht archiviert werden.
 system-notification-trash-failed = Die Nachricht konnte nicht gelöscht werden.
-system-notification-code = Bestätigungscode: { $code }
 system-notification-code-copied = Bestätigungscode kopiert
 system-notification-code-failed = Der Code konnte nicht kopiert werden.
 

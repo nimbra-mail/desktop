@@ -68,7 +68,6 @@ system-notification-trash = 删除
 system-notification-mark-read-failed = 无法将邮件标记为已读。
 system-notification-archive-failed = 无法归档邮件。
 system-notification-trash-failed = 无法删除邮件。
-system-notification-code = 验证码：{ $code }
 system-notification-code-copied = 已拷贝验证码
 system-notification-code-failed = 无法拷贝验证码。
 

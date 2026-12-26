@@ -72,9 +72,7 @@ system-notification-trash = Delete
 system-notification-mark-read-failed = Could not mark the message as read.
 system-notification-archive-failed = Could not archive the message.
 system-notification-trash-failed = Could not delete the message.
-# A verification code in new mail: the line of the notification that shows it, and what
-# is said once its Copy code button was clicked.
-system-notification-code = Verification code: { $code }
+# Said once the Copy code button of a new mail's notification was clicked.
 system-notification-code-copied = Verification code copied
 system-notification-code-failed = Could not copy the code.
 

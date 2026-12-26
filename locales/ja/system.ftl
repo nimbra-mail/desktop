@@ -68,7 +68,6 @@ system-notification-trash = 削除
 system-notification-mark-read-failed = メッセージを既読にできませんでした。
 system-notification-archive-failed = メッセージをアーカイブできませんでした。
 system-notification-trash-failed = メッセージを削除できませんでした。
-system-notification-code = 確認コード：{ $code }
 system-notification-code-copied = 確認コードをコピーしました
 system-notification-code-failed = コードをコピーできませんでした。
 

@@ -68,7 +68,6 @@ system-notification-trash = Poista
 system-notification-mark-read-failed = Viestiä ei voitu merkitä luetuksi.
 system-notification-archive-failed = Viestiä ei voitu arkistoida.
 system-notification-trash-failed = Viestiä ei voitu poistaa.
-system-notification-code = Vahvistuskoodi: { $code }
 system-notification-code-copied = Vahvistuskoodi kopioitu
 system-notification-code-failed = Koodia ei voitu kopioida.
 

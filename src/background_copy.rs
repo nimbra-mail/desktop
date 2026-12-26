@@ -17,7 +17,8 @@ pub fn possible() -> bool {
     !crate::session::wayland() || linux::possible()
 }
 
-/// Puts `text` on the clipboard, whichever app is in front. False when it could not.
+/// Puts `text`, a code, on the clipboard, whichever app is in front. False when it could not.
+/// Under Wayland clipboard histories are asked not to keep it.
 pub fn copy(text: String, cx: &App) -> Task<bool> {
     #[cfg(target_os = "linux")]
     if crate::session::wayland() {
