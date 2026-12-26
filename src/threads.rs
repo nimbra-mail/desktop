@@ -2523,13 +2523,18 @@ impl Nimbra {
         {
             let (thread, account) = key.clone();
             self.undo_block(index, &label, cx);
-            // Some of it was there before: the thread keeps the label, here and there.
-            let part = self.moved_part.remove(key).flatten();
-            if part.is_none() {
+            // Some of it was there before: the thread keeps the label, here and there. Not
+            // known yet which, that is read once it is (`unlabel_undone`).
+            let partly = self.moved_part.contains_key(key);
+            let part = match self.moved_part.get(key) {
+                Some(Some(_)) => self.moved_part.remove(key).flatten(),
+                _ => None,
+            };
+            if !partly {
                 self.mails[index].labels.retain(|id| *id != label);
             }
             // Out of the label's mailbox again too, where the move put it (`label_row`).
-            if part.is_none()
+            if !partly
                 && account == self.account_id
                 && let Some(position) = self.labels.iter().position(|l| l.id == label)
             {

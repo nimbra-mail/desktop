@@ -284,6 +284,30 @@ fn an_accounts_ring_is_its_bars_colour_and_shows_only_with_account_colors_on() {
 }
 
 #[test]
+fn settings_shows_an_accounts_chosen_colour_even_with_account_colors_off() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@example.com", "t1"),
+        server_with("work@example.com", "t2"),
+    ];
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &servers);
+    nimbra.update(cx, |n, cx| {
+        let ids: Vec<String> = n.settings.accounts.iter().map(|a| a.id.clone()).collect();
+        n.set_account_color(&ids[0], Some("#a479e2"), cx);
+        n.look.account_colors = false;
+        let purple = crate::theme::hex_color("#a479e2");
+        assert_eq!(n.account_settings_ring(&ids[0]), purple);
+        assert_eq!(n.account_settings_ring(&ids[1]), None);
+        n.look.account_colors = true;
+        assert_eq!(n.account_settings_ring(&ids[0]), purple);
+        assert_eq!(n.account_settings_ring(&ids[1]), n.account_ring(&ids[1]));
+        n.set_account_color(&ids[0], None, cx);
+        n.look.account_colors = false;
+        assert_eq!(n.account_settings_ring(&ids[0]), None);
+    });
+}
+
+#[test]
 fn alt_arrows_move_a_folder_and_the_keys_go_with_it() {
     let mut app = gpui::TestAppContext::single();
     let fake = Fake::new("me@example.com");

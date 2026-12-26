@@ -733,6 +733,31 @@ fn move_to_inbox_out_of_a_label_takes_the_label_off_and_undo_puts_it_back() {
     assert_eq!(fake.labels_of("t1"), ["Label_9"]);
 }
 
+/// Undone at once, before the server has said which messages were in the label.
+#[test]
+fn undo_at_once_of_a_move_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    // As it is while that is being asked, and its answer after: an Undo in the same moment as
+    // its move would hold the test's one thread, which the move needs to go first.
+    nimbra.update(cx, |n, cx| {
+        let key = ("t1".to_string(), n.account_id.clone());
+        let answer = n.moved_part.insert(key.clone(), None).expect("asked");
+        n.undo(cx);
+        assert_eq!(n.moved_part.get(&key), Some(&None), "still waited for");
+        n.moved_part.insert(key, answer);
+    });
+    cx.run_until_parked();
+    let now = each_of(&fake, "t1");
+    assert!(now[0].contains(&"Label_9".to_string()), "{now:?}");
+    assert_eq!(now[1], ["INBOX"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+}
+
 /// Two accounts, `w1` at work and `h1` at home, both in All inboxes and both picked.
 fn both_inboxes_picked(
     app: &mut gpui::TestAppContext,

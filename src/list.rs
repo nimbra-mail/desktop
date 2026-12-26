@@ -981,6 +981,15 @@ impl Nimbra {
         crate::theme::hex_color(self.account_color(id)?)
     }
 
+    /// The ring around account `id`'s face in Settings › Accounts: the sidebar's
+    /// (`account_ring`), and with account colours off, still the colour chosen for it.
+    pub(super) fn account_settings_ring(&self, id: &str) -> Option<Hsla> {
+        self.account_ring(id).or_else(|| {
+            let account = self.settings.accounts.iter().find(|a| a.id == id)?;
+            crate::theme::hex_color(account.color.as_deref()?)
+        })
+    }
+
     /// The colour an account is told apart by (`#rrggbb`): the one chosen for it, or else one
     /// of the palette's that no account chose (`stripe_hex`).
     pub(super) fn account_color(&self, id: &str) -> Option<&str> {

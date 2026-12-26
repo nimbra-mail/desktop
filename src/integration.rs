@@ -32,6 +32,12 @@ pub enum Event {
         thread: String,
         action: NoteAction,
     },
+    /// A click on Copy code, on the notification of mail with a verification code.
+    CopyCode {
+        account: Option<String>,
+        thread: String,
+        code: String,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,

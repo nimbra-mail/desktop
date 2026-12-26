@@ -609,6 +609,11 @@ impl Nimbra {
                 thread,
                 action,
             } => self.answer_notification(account, thread, action, cx),
+            Event::CopyCode {
+                account,
+                thread,
+                code,
+            } => self.copy_notified_code(account, thread, code, cx),
             Event::QuitPutOff => {
                 self.tell(t!("system-quit-would-lose"));
                 cx.notify();
@@ -840,6 +845,46 @@ impl Nimbra {
 
     /// Archive or Mark as Read from a notification does what the same action does in the
     /// app, to the thread and account the notification is about; a click opens it.
+    /// Copy code on a new mail's notification: Nimbra stays where it is, and says whether the
+    /// code was copied. The click took the notification away, so on Windows and Linux another
+    /// says so in its place, for a moment; a Mac's would be one banner too many.
+    fn copy_notified_code(
+        &mut self,
+        account: Option<String>,
+        thread: String,
+        code: String,
+        cx: &mut Context<Self>,
+    ) {
+        const SAID_FOR: Duration = Duration::from_secs(4);
+        let account = account.unwrap_or_else(|| self.account_id.clone());
+        let copying = crate::background_copy::copy(code.clone(), cx);
+        cx.spawn(async move |this, cx| {
+            let copied = copying.await;
+            let said = if copied {
+                t!("system-notification-code-copied")
+            } else {
+                t!("system-notification-code-failed")
+            };
+            this.update(cx, |this, cx| {
+                this.tell(said.clone());
+                cx.notify();
+            })
+            .ok();
+            if cfg!(target_os = "macos") {
+                return;
+            }
+            let id = format!("acct:{account}:{thread}");
+            // Not copied, it stays: the code is there to type.
+            let body = if copied { "" } else { code.as_str() };
+            crate::notify::show(&id, &said, body, false);
+            if copied {
+                cx.background_executor().timer(SAID_FOR).await;
+                crate::notify::withdraw(&account, &thread);
+            }
+        })
+        .detach();
+    }
+
     pub(super) fn answer_notification(
         &mut self,
         account: Option<String>,
@@ -1884,6 +1929,24 @@ mod window_tests {
         // "more" stands for several threads: only opening it means something.
         event(&nimbra, cx, note(None, "more", NoteAction::Archive));
         assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn copy_code_on_a_notification_copies_the_code_and_says_so() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        let copy = Event::CopyCode {
+            account: None,
+            thread: "t1".into(),
+            code: "482913".into(),
+        };
+        event(&nimbra, cx, copy);
+        let copied = cx.read_from_clipboard().and_then(|item| item.text());
+        assert_eq!(copied.as_deref(), Some("482913"));
+        assert_eq!(
+            notice(&nimbra, cx),
+            Some(t!("system-notification-code-copied"))
+        );
     }
 
     #[test]

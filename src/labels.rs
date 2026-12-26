@@ -1179,6 +1179,8 @@ impl Nimbra {
         if self.moved.get(&key) == Some(&label) {
             return;
         }
+        // Undone before it was known, which it is by now.
+        let part = part.or_else(|| self.moved_part.remove(&key).flatten());
         let ids = part.unwrap_or_else(|| vec![key.0]);
         self.unlabel_moved(account, ids, label, cx);
     }
