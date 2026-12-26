@@ -1172,16 +1172,102 @@ impl Nimbra {
     /// message in no folder goes to Archive, which not every server has or lets be made.
     pub(super) fn unlabel_undone(&mut self, account: &str, id: &str, cx: &mut Context<Self>) {
         let key = (id.to_string(), account.to_string());
-        let Some(label) = self.unlabelling.remove(&key) else {
+        let Some((label, part)) = self.unlabelling.remove(&key) else {
             return;
         };
         // Moved there again meanwhile: it stays.
         if self.moved.get(&key) == Some(&label) {
             return;
         }
-        if let Some(client) = self.client_for(Some(account)) {
-            drop(self.unlabel(client, key.1, vec![key.0], label, cx));
+        // Undone before it was known, which it is by now.
+        let part = part.or_else(|| self.moved_part.remove(&key).flatten());
+        let ids = part.unwrap_or_else(|| vec![key.0]);
+        self.unlabel_moved(account, ids, label, cx);
+    }
+
+    /// Takes the label a move put on off `ids` again: the thread, or the messages the move
+    /// put there (`moved_part`), of which there may be none.
+    pub(super) fn unlabel_moved(
+        &mut self,
+        account: &str,
+        ids: Vec<String>,
+        label: String,
+        cx: &mut Context<Self>,
+    ) {
+        if ids.is_empty() {
+            return;
         }
+        if let Some(client) = self.client_for(Some(account)) {
+            drop(self.unlabel(client, account.to_string(), ids, label, cx));
+        }
+    }
+
+    /// Asks which messages of `threads` are not in `label` yet, before a move puts them all
+    /// there (`moved_part`). Over once that is known; `None` when there is nothing to ask.
+    fn filed_before(
+        &mut self,
+        account: &str,
+        threads: Vec<String>,
+        label: &str,
+        after: Option<super::mailbox::Over>,
+        cx: &mut Context<Self>,
+    ) -> Option<super::mailbox::Over> {
+        // A message listed on its own was in it whole: the move puts nothing there.
+        let (messages, threads): (Vec<String>, Vec<String>) = threads
+            .into_iter()
+            .partition(|id| mail::message_row(id).is_some());
+        for message in messages {
+            self.moved_part
+                .insert((message, account.to_string()), Some(Vec::new()));
+        }
+        let client = self
+            .client_for(Some(account))
+            .filter(|_| !threads.is_empty())?;
+        for thread in &threads {
+            self.moved_part
+                .insert((thread.clone(), account.to_string()), None);
+        }
+        let (end, over) = super::mailbox::over();
+        let (account, label) = (account.to_string(), label.to_string());
+        cx.spawn(async move |this, cx| {
+            // A label just ticked is on by then, so it was there before.
+            if let Some(after) = after {
+                after.await.ok();
+            }
+            let asked = threads.clone();
+            let rows = cx
+                .background_executor()
+                .spawn(async move { client.message_rows(&asked, false) })
+                .await
+                .unwrap_or_default();
+            this.update(cx, |this, _| {
+                for (n, thread) in threads.into_iter().enumerate() {
+                    let key = (thread, account.clone());
+                    // Undone or moved again meanwhile: not this answer's.
+                    if this.moved_part.get(&key) != Some(&None) {
+                        continue;
+                    }
+                    match rows.get(n).cloned().flatten().filter(|r| !r.is_empty()) {
+                        Some(rows) => {
+                            let put = rows
+                                .into_iter()
+                                .filter(|row| !row.labels.contains(&label))
+                                .map(|row| row.id)
+                                .collect();
+                            this.moved_part.insert(key, Some(put));
+                        }
+                        // Not known (offline, say): Undo takes the label off them all.
+                        None => {
+                            this.moved_part.remove(&key);
+                        }
+                    }
+                }
+            })
+            .ok();
+            end.send(()).ok();
+        })
+        .detach();
+        Some(over)
     }
 
     /// Opens the label sheet to edit a label: its own name in the field, the label it is
@@ -2133,7 +2219,26 @@ impl Nimbra {
                     });
                 // The label goes first, and the threads leave after it, so none is
                 // archived before it is in the label.
+                // Those with a message in it already: which of their messages are not is
+                // asked first, and the label waits for the answer, so that Undo takes it
+                // off those alone.
+                let partly: Vec<String> = rows
+                    .iter()
+                    .filter(|&&row| self.mails[row].labels.contains(&label_id))
+                    .filter_map(|&row| self.mails[row].id.clone())
+                    .collect();
+                for thread in &threads {
+                    self.moved_part.remove(&(thread.clone(), account.clone()));
+                }
+                let outer = self.tick_after.take();
+                self.tick_after = if leaves || from.is_some() {
+                    self.filed_before(&account, partly, &label_id, outer.clone(), cx)
+                } else {
+                    None
+                }
+                .or(outer.clone());
                 let after = self.labelled(label_id.clone(), false, cx);
+                self.tick_after = outer;
                 if let Some(from) = from.filter(|_| !leaves) {
                     let shown = aside == Some(self.selected);
                     for (&row, thread) in rows.iter().zip(&threads) {
@@ -2557,7 +2662,9 @@ impl Nimbra {
         let after = self.label_row(index, label.clone(), None, cx);
         if leaves {
             // Archived once it is in Blocked, as a move is (`move_selected`).
-            self.moved.insert((thread, account), label);
+            let key = (thread, account);
+            self.moved_part.remove(&key);
+            self.moved.insert(key, label);
             self.gather_after(Some(after), cx, |this, cx| {
                 this.remove_selected(mail::Change::Archive, cx)
             });

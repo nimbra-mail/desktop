@@ -1783,9 +1783,15 @@ pub struct Nimbra {
     /// Threads moved out of the inbox to a label, so Undo can take the label off again.
     /// By thread and account: two accounts can know one message by the same thread id.
     moved: HashMap<ThreadKey, String>,
-    /// Threads whose move to a label is being undone, with that label: it comes off on the
-    /// server once they are back in the inbox (`Nimbra::unlabel_undone`).
-    unlabelling: HashMap<ThreadKey, String>,
+    /// Threads moved to a label some of their messages were in already (`moved`), with the
+    /// rows of the messages the move put there: Undo and Cancel take the label off those
+    /// alone. `None` until the server has said which. Not here when it could not: then off
+    /// the whole thread.
+    moved_part: HashMap<ThreadKey, Option<Vec<String>>>,
+    /// Threads whose move to a label is being undone, with that label and the messages it
+    /// comes off (`moved_part`; `None` for all): it does on the server once they are back
+    /// in the inbox (`Nimbra::unlabel_undone`).
+    unlabelling: HashMap<ThreadKey, (String, Option<Vec<String>>)>,
     /// Threads moved out of a label to the inbox, with that label and the sender it
     /// unblocked (once known), so Undo puts the label back and blocks them again.
     left_label: HashMap<ThreadKey, (String, Option<String>)>,
@@ -2715,6 +2721,7 @@ impl Nimbra {
             held: None,
             loading_more: false,
             moved: HashMap::new(),
+            moved_part: HashMap::new(),
             unlabelling: HashMap::new(),
             left_label: HashMap::new(),
             left_folder: HashMap::new(),

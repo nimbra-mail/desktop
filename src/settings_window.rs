@@ -4059,6 +4059,10 @@ impl SettingsWindow {
         // Google's sign-in needs its setup; any other address does not.
         let can_add = true;
         let photos = n.photos.clone();
+        let rings: Vec<Option<gpui::Hsla>> = accounts
+            .iter()
+            .map(|a| n.account_settings_ring(&a.id))
+            .collect();
         let chosen = n.chosen_photos.clone();
         let picture_error = n.picture_error.clone();
         let account_hint = n.account_hint.clone();
@@ -4111,6 +4115,7 @@ impl SettingsWindow {
                     .filter(|(id, _)| *id == account.id)
                     .map(|(_, error)| error.clone());
                 let initials = crate::data::account_initials(account);
+                let ring = rings[i];
                 let grip_id = account.id.clone();
                 let (kind, provider) = provider_of(account);
                 // What it keeps on this device, once measured: after the provider, in the row
@@ -4142,7 +4147,7 @@ impl SettingsWindow {
                     std::rc::Rc::new(move || {
                         let t = Theme::of(dark);
                         let face =
-                            super::menus::account_face(&initials, &email, photo.as_ref(), 36.);
+                            super::menus::ringed_face(&initials, &email, photo.as_ref(), 36., ring);
                         let badge = div()
                             .absolute()
                             .right(dp(-4.))
@@ -4259,11 +4264,12 @@ impl SettingsWindow {
                                     .update(cx, |n, cx| n.choose_account_picture(id, cx));
                             }))
                     })
-                    .child(super::menus::account_face(
+                    .child(super::menus::ringed_face(
                         &initials,
                         &account.email,
                         photos.get(&account.id),
                         36.,
+                        ring,
                     ))
                     .child(
                         div()

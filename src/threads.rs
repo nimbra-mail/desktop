@@ -2483,8 +2483,12 @@ impl Nimbra {
             && let Some(to) = self.moved.remove(key)
         {
             let (thread, account) = key.clone();
+            // Some of it was there before: the thread keeps that label too.
+            let part = self.moved_part.remove(key).flatten();
             let mail = &mut self.mails[index];
-            mail.labels.retain(|l| *l != to);
+            if part.is_none() {
+                mail.labels.retain(|l| *l != to);
+            }
             if !mail.labels.contains(&from) {
                 mail.labels.push(from.clone());
             }
@@ -2494,7 +2498,7 @@ impl Nimbra {
             if account == self.account_id {
                 let now = self.mails[index].clone();
                 let at = |label: &str| self.labels.iter().position(|l| l.id == label);
-                if let Some(position) = at(&to) {
+                if let Some(position) = at(&to).filter(|_| part.is_none()) {
                     self.pending
                         .remove(View::Label(position), &account, &thread);
                 }
@@ -2503,7 +2507,10 @@ impl Nimbra {
                 }
             }
             let order = (after.get(&account).cloned(), Some(done.clone()));
-            self.relabel_on_server(&account, thread, from, to, order, cx);
+            for id in part.unwrap_or_else(|| vec![thread]) {
+                let (from, to, order) = (from.clone(), to.clone(), order.clone());
+                self.relabel_on_server(&account, id, from, to, order, cx);
+            }
             return;
         }
         // The label it was moved to comes off here first: going back to its mailbox (`sync`
@@ -2516,16 +2523,26 @@ impl Nimbra {
         {
             let (thread, account) = key.clone();
             self.undo_block(index, &label, cx);
-            self.mails[index].labels.retain(|id| *id != label);
+            // Some of it was there before: the thread keeps the label, here and there. Not
+            // known yet which, that is read once it is (`unlabel_undone`).
+            let partly = self.moved_part.contains_key(key);
+            let part = match self.moved_part.get(key) {
+                Some(Some(_)) => self.moved_part.remove(key).flatten(),
+                _ => None,
+            };
+            if !partly {
+                self.mails[index].labels.retain(|id| *id != label);
+            }
             // Out of the label's mailbox again too, where the move put it (`label_row`).
-            if account == self.account_id
+            if !partly
+                && account == self.account_id
                 && let Some(position) = self.labels.iter().position(|l| l.id == label)
             {
                 self.pending
                     .remove(View::Label(position), &account, &thread);
             }
             // The thread's own account: in All inboxes it may be another than the one shown.
-            self.unlabelling.insert((thread, account), label);
+            self.unlabelling.insert((thread, account), (label, part));
         }
         // Moved out of a label to the inbox (`leave_label`): back in the label. Not what was
         // archived or moved since: that goes back to the inbox.

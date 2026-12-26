@@ -565,7 +565,11 @@ impl Nimbra {
                 leaving.push(row);
                 if let (Some(folder), Some(key)) = (&plan.folder, self.undo_key(row)) {
                     // One that had the label already keeps it when undone.
-                    if !before.contains(folder) {
+                    // What an earlier move put there is not this one's.
+                    self.moved_part.remove(&key);
+                    if before.contains(folder) {
+                        self.moved.remove(&key);
+                    } else {
                         self.moved.insert(key.clone(), folder.clone());
                     }
                     if let Some(left) = left {

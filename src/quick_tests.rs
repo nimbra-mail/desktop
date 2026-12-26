@@ -770,6 +770,26 @@ fn each_undo_takes_back_the_whole_action_before() {
     });
 }
 
+/// What an earlier move put in the folder (`moved_part`) is not what this action did.
+#[test]
+fn undo_takes_off_the_folder_whatever_an_earlier_move_put_there() {
+    let servers = servers();
+    let work = &servers[0];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = both_connected(&mut app, &servers);
+    show(&nimbra, View::Inbox, cx);
+    nimbra.update(cx, |n, _| {
+        let key = n.undo_key(row(n, "w0")).expect("its key");
+        n.moved_part.insert(key, Some(Vec::new()));
+    });
+    run(&nimbra, &["w0"], &to_github(), cx);
+    assert!(work.labels_of("w0").contains(&"github".to_string()));
+    undo(&nimbra, cx);
+    let labels = work.labels_of("w0");
+    assert!(!labels.contains(&"github".to_string()), "{labels:?}");
+    assert!(labels.contains(&"INBOX".to_string()), "{labels:?}");
+}
+
 #[test]
 fn cancelled_before_it_went_out_nothing_of_it_is_left() {
     let mut app = gpui::TestAppContext::single();

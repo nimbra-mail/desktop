@@ -9,11 +9,17 @@
 - **Templates for messages you write often.** The Templates button beside Attach files saves a message, with its formatting and pictures, and starts others from it. Rename or delete them in Settings › Composing. Backing up your settings keeps your templates, and importing adds them to the ones you have. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Start a new message from Nimbra's icon on Linux.** Right-click the icon in the dock or the app grid and choose New Message.
 - **Quick actions run several steps with one key.** Mark read, star, label, set a reminder, then archive or move, on one conversation or all those you selected. Make them in Settings › Shortcuts. One Undo takes the whole action back. Thanks, [kurrat](https://github.com/kurrat).
+- **Copy a verification code straight from its notification.** When a new email has a code to sign in or confirm something, its notification shows the code with a Copy code button, so you can paste it without opening Nimbra. On Linux desktops that don't let apps copy in the background, the code is shown without the button. Thanks, [vnguyen00](https://github.com/vnguyen00).
 
 ### Changed
 
 - **See which account each color belongs to.** With Account colors on, each account's picture in the sidebar has a ring in the color of its emails' bar. Right-click an account to change its color or edit it. Automatic colors now come in an order that is easier to tell apart, so an account you chose no color for may change once. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Minor UI improvements and consistency in Settings.** Deleting a Space now shows a trash icon, and Esc and Enter answer its question.
+- **Settings › Accounts shows each account's color** as a ring around its picture. A color you chose shows there even with Account colors off. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
+### Fixed
+
+- **Undoing a move leaves emails where they were before it.** If some of a conversation's emails were in the folder already, Undo took them out too. Thanks, [kurrat](https://github.com/kurrat).
 
 ## [0.1.87] - 2026-12-26
 
