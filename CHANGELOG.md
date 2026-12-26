@@ -9,6 +9,7 @@
 - **Templates for messages you write often.** The Templates button beside Attach files saves a message, with its formatting and pictures, and starts others from it. Rename or delete them in Settings › Composing. Backing up your settings keeps your templates, and importing adds them to the ones you have. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Start a new message from Nimbra's icon on Linux.** Right-click the icon in the dock or the app grid and choose New Message.
 - **Quick actions run several steps with one key.** Mark read, star, label, set a reminder, then archive or move, on one conversation or all those you selected. Make them in Settings › Shortcuts. One Undo takes the whole action back. Thanks, [kurrat](https://github.com/kurrat).
+- **Copy a verification code straight from its notification.** When a new email has a code to sign in or confirm something, its notification shows the code with a Copy code button, so you can paste it without opening Nimbra. On Linux desktops that don't let apps copy in the background, the code is shown without the button. Thanks, [vnguyen00](https://github.com/vnguyen00).
 
 ### Changed
 

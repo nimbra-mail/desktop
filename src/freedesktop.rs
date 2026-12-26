@@ -568,36 +568,19 @@ pub mod notifications {
             let shown = shown().lock().unwrap_or_else(PoisonError::into_inner);
             shown.by_server.get(&server).cloned()
         };
-        let Some(note) = note else {
-            return;
-        };
-        if note == crate::tray::STILL_RUNNING {
+        if note.as_deref() == Some(crate::tray::STILL_RUNNING) {
             post(Event::Tray(crate::tray::Clicked::Open));
             return;
         }
-        if action == crate::notify::COPY_CODE {
-            let Some(code) = crate::notify::saved_code(&note) else {
-                return;
-            };
-            // Copying acts in the background: the click's token is not for the window.
-            crate::activation::take();
-            post(Event::CopyCode { id: note, code });
-            return;
-        }
-        let Some(about) = crate::notify::about_note(&note) else {
+        let Some(event) = note.and_then(|note| crate::notify::answer(&note, action)) else {
             return;
         };
-        let action = crate::notify::action_of(action);
         // A button acts in the background: the token the server sent for it must not let
         // something else bring the window forward in the meantime.
-        if !action.brings_forward() {
+        if !matches!(&event, Event::Notification { action, .. } if action.brings_forward()) {
             crate::activation::take();
         }
-        post(Event::Notification {
-            account: about.0,
-            thread: about.1,
-            action,
-        });
+        post(event);
     }
 
     /// Whether the server's notification `server` is one of Nimbra's.
@@ -615,27 +598,14 @@ pub mod notifications {
 
     /// Shows a notification `id` (see `notify`), replacing the one shown before under the
     /// same id. `picture` is a file with the sender's picture; `actions`, whether it has
-    /// the buttons (`notify::buttons`).
+    /// the buttons (`notify::buttons`). `code` is the mail's verification code, shown under
+    /// `body` and with Copy code where that can work (`background_copy`).
     pub fn show(
         id: &str,
         title: &str,
         body: &str,
+        code: Option<&str>,
         actions: bool,
-        picture: Option<PathBuf>,
-        sound: bool,
-    ) {
-        show_with_code(id, title, body, actions, None, picture, sound);
-    }
-
-    /// `show`, with a Copy code button (its action identifier and label) when the mail has
-    /// a code. A server without the `actions` capability leaves the button out; the code
-    /// is still in the body ("show the detected code in the toast text").
-    pub fn show_with_code(
-        id: &str,
-        title: &str,
-        body: &str,
-        actions: bool,
-        copy: Option<(String, String)>,
         picture: Option<PathBuf>,
         sound: bool,
     ) {
@@ -643,7 +613,12 @@ pub mod notifications {
         if cfg!(test) {
             return;
         }
-        let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
+        let (id, title) = (id.to_string(), title.to_string());
+        let body = crate::notify::with_code(body, code);
+        let copy = code.map(|code| {
+            let label = t!("reading-copy-code").to_string();
+            (crate::notify::copy_action(code), label)
+        });
         // The buttons, in the language shown now.
         let open = t!("system-notification-open").to_string();
         let buttons: Vec<(&str, String)> = if actions {
@@ -662,20 +637,17 @@ pub mod notifications {
                 .get(&id)
                 .copied()
                 .unwrap_or(0);
-            let caps = capabilities(bus);
-            let markup = caps.is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
-            let actions_supported = caps.is_none_or(|caps| caps.iter().any(|c| c == "actions"));
+            let markup =
+                capabilities(bus).is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
-            if actions_supported {
-                if let Some((action, label)) = &copy {
-                    if action.as_str() != "default" {
-                        list.extend([action.as_str(), label.as_str()]);
-                    }
-                }
-                for (id, label) in &buttons {
-                    list.extend([*id, label.as_str()]);
-                }
+            if let Some((action, label)) = &copy
+                && crate::background_copy::possible()
+            {
+                list.extend([action.as_str(), label.as_str()]);
+            }
+            for (id, label) in &buttons {
+                list.extend([*id, label.as_str()]);
             }
             let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
             hints.insert("desktop-entry", Variant::from(APP_ID));

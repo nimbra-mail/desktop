@@ -46,7 +46,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{GUID, HSTRING, PCWSTR, w};
 
-use super::{ALERTS, COPY_CODE, Sender, about, action_of, buttons};
+use super::{ALERTS, Sender, about, action_of, buttons, code_of, copy_action, event_of};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -170,23 +170,16 @@ fn play(sound: &'static [u8]) {
 }
 
 /// Shows a toast for `id` (see the module above `notify`). A toast already shown for the
-/// same thread is replaced, not stacked.
-pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
-    show_notice(id, title, body, None, false, sound, sender);
-}
-
-/// As `show_from`, with a detected verification code (and whether it was already copied
-/// for the user) so the toast shows the code and a Copy button.
-pub fn show_notice(
+/// same thread is replaced, not stacked. A verification `code` in the mail is shown under
+/// the subject, with Copy code.
+pub fn show_from(
     id: &str,
     title: &str,
     body: &str,
     code: Option<&str>,
-    copied: bool,
     sound: bool,
     sender: Option<Sender<'_>>,
 ) {
-    super::remember_notice(id, title, body, code, copied, sound, sender.as_ref());
     let Some(notifier) = notifier() else {
         return;
     };
@@ -199,16 +192,14 @@ pub fn show_notice(
         .as_ref()
         .and_then(|sender| sender.picture)
         .and_then(picture_file);
-    let shown_body = super::body_with_code(body, code, copied);
-    let xml = toast_xml_with(
+    let xml = toast_xml(
         id,
         title,
-        &shown_body,
+        body,
+        code,
         about.as_ref().is_some_and(|a| a.thread != "more"),
         picture.as_deref(),
         ACTIVATOR_READY.load(Ordering::Acquire),
-        code,
-        copied,
     );
     let shown = (|| -> windows::core::Result<()> {
         let document = XmlDocument::new()?;
@@ -231,28 +222,8 @@ pub fn show_notice(
     }
 }
 
-/// Shows the toast for `id` again with its code copied, as its Copy button asks.
-pub fn copied(id: &str) {
-    let Some(saved) = super::recalled_notice(id) else {
-        return;
-    };
-    let sender = saved.sender();
-    show_notice(
-        id,
-        &saved.title,
-        &saved.body,
-        Some(&saved.code),
-        true,
-        false,
-        sender,
-    );
-}
-
 /// Takes a thread's toast out of the notification center (read, archived or deleted here).
 pub fn withdraw(account: &str, thread: &str) {
-    for id in super::ids_of(account, thread) {
-        super::forget_notice(&id);
-    }
     let removed = ToastNotificationManager::History().and_then(|history| {
         history.RemoveGroupedTagWithId(
             &HSTRING::from(short_id(thread)),
@@ -290,23 +261,10 @@ fn toast_xml(
     id: &str,
     title: &str,
     body: &str,
-    actions: bool,
-    picture: Option<&str>,
-    called: bool,
-) -> String {
-    toast_xml_with(id, title, body, actions, picture, called, None, false)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn toast_xml_with(
-    id: &str,
-    title: &str,
-    body: &str,
-    actions: bool,
-    picture: Option<&str>,
-    called: bool,
     code: Option<&str>,
-    copied: bool,
+    actions: bool,
+    picture: Option<&str>,
+    called: bool,
 ) -> String {
     let link = |action: &str| escape(&link(action, id));
     let (open, button) = if called {
@@ -321,6 +279,10 @@ fn toast_xml_with(
         escape(title),
         escape(body),
     );
+    if let Some(code) = code {
+        let code = t!("system-notification-code", code = code);
+        xml.push_str(&format!("<text>{}</text>", escape(&code)));
+    }
     if let Some(picture) = picture {
         xml.push_str(&format!(
             "<image placement=\"appLogoOverride\" hint-crop=\"circle\" src=\"{}\"/>",
@@ -328,26 +290,20 @@ fn toast_xml_with(
         ));
     }
     xml.push_str("</binding></visual>");
-    let mut all: Vec<(String, String)> = Vec::new();
+    let mut shown: Vec<(String, gpui::SharedString)> = Vec::new();
     if let Some(code) = code {
-        let (_, label) = super::code_action(copied);
-        all.push((
-            label.to_string(),
-            escape(&link_with(COPY_CODE, id, Some(code))),
-        ));
+        shown.push((copy_action(code), t!("reading-copy-code")));
     }
     if actions {
-        for (action, label) in buttons() {
-            all.push((label.to_string(), link(action)));
-        }
+        shown.extend(buttons().into_iter().map(|(id, label)| (id.into(), label)));
     }
-    if !all.is_empty() {
+    if !shown.is_empty() {
         xml.push_str("<actions>");
-        for (label, arguments) in all {
+        for (action, label) in shown {
             xml.push_str(&format!(
                 "<action content=\"{}\" activationType=\"{button}\" arguments=\"{}\"/>",
                 escape(&label),
-                arguments,
+                link(&action),
             ));
         }
         xml.push_str("</actions>");
@@ -376,17 +332,9 @@ fn escape(text: &str) -> String {
 
 /// The link for `action` on the toast `id`, with this user's key.
 fn link(action: &str, id: &str) -> String {
-    link_with(action, id, None)
-}
-
-/// The same, carrying a code for the Copy code action.
-fn link_with(action: &str, id: &str, code: Option<&str>) -> String {
-    let mut query = url::form_urlencoded::Serializer::new(String::new());
-    query.append_pair("action", action).append_pair("id", id);
-    if let Some(code) = code {
-        query.append_pair("code", code);
-    }
-    let query = query
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("action", action)
+        .append_pair("id", id)
         .append_pair("key", &key().unwrap_or_default())
         .finish();
     format!("{SCHEME}:notification?{query}")
@@ -461,13 +409,12 @@ fn parse(link: &str, key: Option<&str>) -> Option<crate::integration::Event> {
     if !url.scheme().eq_ignore_ascii_case(SCHEME) || url.path() != "notification" {
         return None;
     }
-    let (mut action, mut id, mut given, mut code) = (None, None, None, None);
+    let (mut action, mut id, mut given) = (None, None, None);
     for (name, value) in url.query_pairs() {
         match name.as_ref() {
             "action" => action = Some(value.into_owned()),
             "id" => id = Some(value.into_owned()),
             "key" => given = Some(value.into_owned()),
-            "code" => code = Some(value.into_owned()),
             _ => {}
         }
     }
@@ -475,21 +422,12 @@ fn parse(link: &str, key: Option<&str>) -> Option<crate::integration::Event> {
     if !same(given?.as_bytes(), key.as_bytes()) {
         return None;
     }
-    let id = id?;
-    let about = about(&id)?;
-    if action.as_deref() == Some(COPY_CODE) {
-        let code = code.filter(|code| !code.is_empty())?;
-        return Some(crate::integration::Event::CopyCode { id, code });
-    }
-    Some(crate::integration::Event::Notification {
-        account: about.account,
-        thread: about.thread,
-        action: action_of(action.as_deref().unwrap_or_default()),
-    })
+    let about = about(&id?)?;
+    Some(event_of(about, action.as_deref().unwrap_or_default()))
 }
 
 /// Whether the running Nimbra comes forward for `link`: for all but a notification's
-/// buttons (Archive, Mark as Read, Trash), which act in the background. Asked by the second
+/// buttons (Archive, Mark as Read, Trash, Copy code), which act in the background. Asked by the second
 /// Nimbra that hands it over (`one_instance`), which has no key: the running one still
 /// checks it before acting.
 pub fn brings_forward(link: &str) -> bool {
@@ -502,9 +440,9 @@ pub fn brings_forward(link: &str) -> bool {
     let action = url
         .query_pairs()
         .find(|(name, _)| name == "action")
-        .map(|(_, value)| value.into_owned())
-        .unwrap_or_default();
-    action != COPY_CODE && action_of(&action).brings_forward()
+        .map(|(_, value)| value.into_owned());
+    let action = action.unwrap_or_default();
+    code_of(&action).is_none() && action_of(&action).brings_forward()
 }
 
 /// Nimbra's main window (GPUI's window class, titled Nimbra), shown if hidden in the tray,
@@ -995,47 +933,10 @@ mod tests {
             "nimbra:notification?action=trash&id=t&key=k"
         ));
         assert!(!brings_forward(
-            "nimbra:notification?action=copy-code&id=t&code=123456&key=k"
+            "nimbra:notification?action=copy-code%3A482913&id=t&key=k"
         ));
         assert!(brings_forward("mailto:ann@example.com"));
         assert!(brings_forward("nimbra://message/abc"));
-    }
-
-    #[test]
-    fn a_code_toast_carries_its_code_and_copy_action() {
-        let xml = toast_xml_with(
-            "acct:a:t",
-            "Ann",
-            "Your code\nVerification code: 123456",
-            true,
-            None,
-            true,
-            Some("123456"),
-            false,
-        );
-        assert!(xml.contains("123456"));
-        let (_, label) = super::super::code_action(false);
-        assert!(xml.contains(&format!("content=\"{}\"", escape(&label))));
-        assert!(xml.contains("action=copy-code"));
-        assert!(xml.contains("code=123456"));
-    }
-
-    #[test]
-    fn a_copy_link_gives_back_the_code() {
-        let link = "nimbra:notification?action=copy-code&id=acct%3Aa%3At&code=123456&key=k1";
-        let Some(Event::CopyCode { id, code }) = parse(link, Some("k1")) else {
-            panic!("the copy action was not taken");
-        };
-        assert_eq!(id, "acct:a:t");
-        assert_eq!(code, "123456");
-        // A copy action without its code does nothing.
-        assert!(
-            parse(
-                "nimbra:notification?action=copy-code&id=acct%3Aa%3At&key=k1",
-                Some("k1")
-            )
-            .is_none()
-        );
     }
 
     #[test]
@@ -1059,6 +960,7 @@ mod tests {
             "acct:a:t",
             "Ann <ann@x>",
             "Q&A \"today\"",
+            None,
             true,
             None,
             false,
@@ -1066,18 +968,32 @@ mod tests {
         assert!(xml.contains("Ann &lt;ann@x&gt;"));
         assert!(xml.contains("Q&amp;A &quot;today&quot;"));
         assert!(xml.contains("content=\"Archive\""));
-        let more = toast_xml("acct:a:more", "Nimbra", "2 more", false, None, false);
+        let more = toast_xml("acct:a:more", "Nimbra", "2 more", None, false, None, false);
         assert!(!more.contains("<actions>"));
     }
 
     #[test]
+    fn copy_code_carries_the_code_through_the_link() {
+        let xml = toast_xml("acct:a:t", "Ann", "Hi", Some("482913"), true, None, true);
+        assert!(xml.contains("482913</text>"));
+        assert!(xml.contains("action=copy-code%3A482913&amp;id="));
+        assert!(xml.contains("content=\"Archive\""));
+        let link = "nimbra:notification?action=copy-code%3A482913&id=acct%3Aa%3At&key=k1";
+        let Some(Event::CopyCode { thread, code, .. }) = parse(link, Some("k1")) else {
+            panic!("the link was not taken");
+        };
+        assert_eq!((thread.as_str(), code.as_str()), ("t", "482913"));
+        assert!(parse(link, Some("k2")).is_none());
+    }
+
+    #[test]
     fn a_click_goes_to_the_activator_once_windows_calls_it_and_else_opens_the_link() {
-        let called = toast_xml("acct:a:t", "Ann", "Hi", true, None, true);
+        let called = toast_xml("acct:a:t", "Ann", "Hi", None, true, None, true);
         assert!(called.starts_with("<toast launch=\"nimbra:notification?"));
         assert!(called.contains("activationType=\"foreground\""));
         assert!(called.contains("<action content=\"Archive\" activationType=\"background\""));
         assert!(!called.contains("protocol"));
-        let linked = toast_xml("acct:a:t", "Ann", "Hi", true, None, false);
+        let linked = toast_xml("acct:a:t", "Ann", "Hi", None, true, None, false);
         assert!(linked.contains("activationType=\"protocol\""));
         assert!(!linked.contains("foreground") && !linked.contains("background"));
     }

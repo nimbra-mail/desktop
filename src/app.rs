@@ -2224,8 +2224,6 @@ pub struct Nimbra {
     swipes: crate::swipe::Swipes,
     /// The desktop's own sidebar preferences (`sidebar_prefs`).
     pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
-    /// The desktop's own notification preferences (`notification_prefs`).
-    pub(super) notification_prefs: crate::notification_prefs::NotificationPrefs,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
@@ -3024,7 +3022,6 @@ impl Nimbra {
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             sidebar_prefs: crate::sidebar_prefs::load(),
-            notification_prefs: crate::notification_prefs::load(),
             swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,
@@ -4494,19 +4491,6 @@ impl Nimbra {
     pub(super) fn set_save_to(&mut self, to: crate::saving::SaveTo, cx: &mut Context<Self>) {
         self.save_to = to.clone();
         cx.background_spawn(async move { crate::saving::save(to) })
-            .detach();
-        cx.notify();
-    }
-
-    /// Settings › Notifications: the desktop's own notification preferences
-    /// (`notification_prefs`).
-    pub(super) fn set_notification_prefs(
-        &mut self,
-        prefs: crate::notification_prefs::NotificationPrefs,
-        cx: &mut Context<Self>,
-    ) {
-        self.notification_prefs = prefs;
-        cx.background_spawn(async move { crate::notification_prefs::save(prefs) })
             .detach();
         cx.notify();
     }

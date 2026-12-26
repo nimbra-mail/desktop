@@ -10779,14 +10779,13 @@ impl SettingsWindow {
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (on, sound, badge, pictures, counts, about, auto_copy) = (
+        let (on, sound, badge, pictures, counts, about) = (
             n.settings.notifications,
             n.settings.notify_sound,
             n.settings.dock_badge,
             n.settings.notification_pictures,
             n.settings.badge_count,
             n.settings.notify_about,
-            n.notification_prefs.auto_copy_codes,
         );
         let shown = n.settings.notification_actions.clone();
         // The system can block alerts even when the app has them on.
@@ -10941,30 +10940,6 @@ impl SettingsWindow {
                 }
             },
         );
-        let auto_copy_row = self.setting_row(
-            t,
-            setting!(
-                Notifications,
-                "auto-copy-codes",
-                "settings-notification-auto-copy-codes",
-                keywords = ["otp", "verification", "2fa", "mfa", "clipboard", "code"]
-            ),
-            |id| {
-                if on {
-                    switch(t, id, auto_copy)
-                        .stop(self.stops.get(id, cx).round(10.5), t)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.owner.update(cx, |n, cx| {
-                                let mut next = n.notification_prefs;
-                                next.auto_copy_codes = !next.auto_copy_codes;
-                                n.set_notification_prefs(next, cx);
-                            });
-                        }))
-                } else {
-                    self.disabled_toggle(t, id, auto_copy, cx)
-                }
-            },
-        );
         let badge_row = row(
             t,
             &setting!(
@@ -11115,7 +11090,7 @@ impl SettingsWindow {
                 })
             })
             .collect();
-        rows.extend([about_row, sound_row, pictures_row, auto_copy_row, badge_row]);
+        rows.extend([about_row, sound_row, pictures_row, badge_row]);
         #[cfg(target_os = "macos")]
         rows.push(menu_bar_row);
         rows.push(counts_row);

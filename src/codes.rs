@@ -30,9 +30,6 @@ const NAMES: &[(&str, bool, bool)] = &[
     ("one-time password", false, false),
     ("otp", true, true),
     ("pin", true, true),
-    // "Verify your email", "Your verification code".
-    ("verification", true, true),
-    ("verify", true, true),
     // Spanish and Portuguese, Italian ("codice"), Romanian ("codul").
     ("código", true, false),
     ("cod", true, false),
@@ -145,12 +142,7 @@ pub fn code(subject: &str, blocks: &[Block]) -> Option<String> {
         // A paragraph's lines (plain text's, or an HTML <br>'s) are read one by one.
         lines.extend(text.split('\n').map(str::to_string));
     }
-    let mut naming: Vec<bool> = lines.iter().map(|line| !names(line).is_empty()).collect();
-    // A subject that asks the reader to verify their email or sign in counts as naming a
-    // code even without the word "code" ("Verify your email", "Confirm your identity").
-    if subject_names_code(&lines[0]) {
-        naming[0] = true;
-    }
+    let naming: Vec<bool> = lines.iter().map(|line| !names(line).is_empty()).collect();
     if !naming.contains(&true) {
         return None;
     }
@@ -173,42 +165,6 @@ pub fn code(subject: &str, blocks: &[Block]) -> Option<String> {
         None => None,
     };
     pick(alone).or_else(|| pick(inline)).flatten()
-}
-
-/// The code in a notification: the message's subject and the start of its body (its
-/// snippet). Read as plain text; nothing is sent anywhere.
-pub fn notification_code(subject: &str, snippet: &str) -> Option<String> {
-    let blocks = crate::rich::from_text(vec![snippet.to_string()]);
-    code(subject, &blocks)
-}
-
-/// Whether a message's subject names a sign-in or verification even without "code" in it:
-/// "Verify your email", "Complete your sign-in", "Confirm your identity", "Reset your
-/// password", "Two-factor authentication".
-fn subject_names_code(subject: &str) -> bool {
-    let lower = subject.to_lowercase();
-    let text = if lower.len() == subject.len() {
-        lower.as_str()
-    } else {
-        subject
-    };
-    [
-        "verify",
-        "verification",
-        "sign in",
-        "sign-in",
-        "confirm your identity",
-        "confirm identity",
-        "reset your password",
-        "password reset",
-        "two-factor",
-        "two factor",
-        "authentication",
-        "one-time",
-        "passcode",
-    ]
-    .iter()
-    .any(|cue| text.contains(cue))
 }
 
 /// How many lines with words on them, before a code's own line, may name it.
@@ -269,46 +225,24 @@ fn unlinked(block: &Block, max: usize) -> String {
         .collect()
 }
 
-/// The code on a line that is only a code ("319132", "319 132", "3 1 9 1 3 2", "ABC-123").
+/// The digits of a line that is only a code ("319132", "319 132", "3 1 9 1 3 2").
 fn whole_line(line: &str) -> Option<String> {
     let line = line.trim().trim_end_matches('.');
-    if line.is_empty() {
+    if line.is_empty()
+        || !line
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == ' ' || c == '-')
+    {
         return None;
     }
-    if line
-        .chars()
-        .all(|c| c.is_ascii_digit() || c == ' ' || c == '-')
-    {
-        let digits: String = line.chars().filter(char::is_ascii_digit).collect();
-        let groups: Vec<&str> = line.split([' ', '-']).filter(|g| !g.is_empty()).collect();
-        let even = match groups[..] {
-            [_] => true,
-            [a, b] => a.len() == b.len(),
-            _ => groups.iter().all(|g| g.len() == 1),
-        };
-        // A lone year ("2026") is a date, not a code.
-        let lone_year = groups.len() == 1 && year(&digits);
-        return ((4..=8).contains(&digits.len()) && even && !lone_year).then_some(digits);
-    }
-    alphanumeric_code(line).then(|| line.to_string())
-}
-
-/// Whether `token` looks like an alphanumeric code rather than a word or a date: letters
-/// and digits together, 4 to 10 characters, with at most one hyphen inside ("ABC-123").
-fn alphanumeric_code(token: &str) -> bool {
-    let (mut letters, mut digits, mut hyphens) = (0usize, 0usize, 0usize);
-    for (i, c) in token.char_indices() {
-        if c.is_ascii_alphabetic() {
-            letters += 1;
-        } else if c.is_ascii_digit() {
-            digits += 1;
-        } else if c == '-' && i > 0 && i + 1 < token.len() && hyphens == 0 {
-            hyphens += 1;
-        } else {
-            return false;
-        }
-    }
-    (4..=10).contains(&(letters + digits)) && letters > 0 && digits > 0
+    let digits: String = line.chars().filter(char::is_ascii_digit).collect();
+    let groups: Vec<&str> = line.split([' ', '-']).filter(|g| !g.is_empty()).collect();
+    let even = match groups[..] {
+        [_] => true,
+        [a, b] => a.len() == b.len(),
+        _ => groups.iter().all(|g| g.len() == 1),
+    };
+    ((4..=8).contains(&digits.len()) && even).then_some(digits)
 }
 
 /// Where the line names a code: the byte range of each such word.
@@ -381,29 +315,30 @@ fn other_kind(text: &str, at: usize, end: usize) -> bool {
     OTHER.contains(&word_after) || before.any(|o| *o == word_before || text[..at].ends_with(o))
 }
 
-/// A code found in a line: where it is, and the text to copy.
-struct Found {
-    range: std::ops::Range<usize>,
-    code: String,
-}
-
-/// The code a sentence names: its one number or alphanumeric code, near the word for a
-/// code, with no sentence's end between them.
+/// The code a sentence names: its one number, near the word for a code, with no
+/// sentence's end between them.
 fn in_sentence(line: &str) -> Option<String> {
     let names = names(line);
     if names.is_empty() {
         return None;
     }
-    // A line of several codes (backup codes, an order and its total) names none of them.
-    let standing = standing_codes(line);
+    // A line of several numbers (backup codes, an order and its total) names none of them.
+    let standing: Vec<_> = numbers(line)
+        .into_iter()
+        .filter(|m| {
+            stands_alone(line, m.start, m.end)
+                && !year(&line[m.clone()])
+                && !company_number(line, m.start)
+        })
+        .collect();
     let [m] = &standing[..] else {
         return None;
     };
     let near = names.iter().any(|name| {
-        let between = if name.end <= m.range.start {
-            line.get(name.end..m.range.start)
+        let between = if name.end <= m.start {
+            line.get(name.end..m.start)
         } else {
-            line.get(m.range.end..name.start)
+            line.get(m.end..name.start)
         };
         between.is_some_and(|between| {
             between.chars().count() <= NEAR
@@ -412,72 +347,12 @@ fn in_sentence(line: &str) -> Option<String> {
                     .any(|c| c.is_ascii_digit() || matches!(c, '.' | '!' | '?' | '。' | '\n'))
         })
     });
-    near.then(|| m.code.clone())
-}
-
-/// The codes on a line that stand alone: 4 to 8 digits (or two even groups) and
-/// alphanumeric codes. A number inside an alphanumeric code is copied without its prefix
-/// when it stands alone ("G-123456" gives "123456", as Google's mail writes it); otherwise
-/// the whole alphanumeric code is copied ("ABC-123").
-fn standing_codes(line: &str) -> Vec<Found> {
-    let mut found = Vec::new();
-    let mut numeric = Vec::new();
-    for range in numbers(line) {
-        if stands_alone(line, range.start, range.end)
-            && !year(&line[range.clone()])
-            && !company_number(line, range.start)
-        {
-            let digits: String = line[range.clone()]
-                .chars()
-                .filter(char::is_ascii_digit)
-                .collect();
-            numeric.push(range.clone());
-            found.push(Found {
-                range,
-                code: digits,
-            });
-        }
-    }
-    for range in alphanumerics(line) {
-        if numeric
-            .iter()
-            .any(|n| n.start < range.end && range.start < n.end)
-        {
-            continue;
-        }
-        if stands_alone(line, range.start, range.end) && !company_number(line, range.start) {
-            let code = line[range.clone()].to_string();
-            found.push(Found { range, code });
-        }
-    }
-    found.sort_by_key(|found| found.range.start);
-    found
-}
-
-/// Byte ranges of alphanumeric code-shaped tokens on the line (letters and digits, with
-/// at most one inner hyphen).
-fn alphanumerics(line: &str) -> Vec<std::ops::Range<usize>> {
-    let bytes = line.as_bytes();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        if !bytes[at].is_ascii_alphanumeric() {
-            at += 1;
-            continue;
-        }
-        let start = at;
-        while at < bytes.len() && (bytes[at].is_ascii_alphanumeric() || bytes[at] == b'-') {
-            at += 1;
-        }
-        let mut end = at;
-        while end > start && bytes[end - 1] == b'-' {
-            end -= 1;
-        }
-        if alphanumeric_code(&line[start..end]) {
-            found.push(start..end);
-        }
-    }
-    found
+    near.then(|| {
+        line[m.clone()]
+            .chars()
+            .filter(char::is_ascii_digit)
+            .collect()
+    })
 }
 
 /// Where the line has 4 to 8 digits, or two even groups ("123 456", "1234-5678").
@@ -792,90 +667,5 @@ mod tests {
             found("482913 is your code", &["Your code is 482913.", "482913"]),
             Some("482913".into())
         );
-    }
-
-    #[test]
-    fn notification_formats_and_alphanumeric_codes_are_found() {
-        let cases: &[(&str, &str, &str)] = &[
-            ("", "Your verification code is 123456", "123456"),
-            ("", "123456 is your Google verification code.", "123456"),
-            ("", "G-123456 is your Google verification code.", "123456"),
-            (
-                "",
-                "Use verification code 123456 to verify your email address.",
-                "123456",
-            ),
-            ("", "Your sign-in code is 123456", "123456"),
-            ("", "Enter this code to sign in: 123456", "123456"),
-            ("", "Your one-time passcode (OTP) is 123456", "123456"),
-            (
-                "",
-                "Your OTP is 123456. It expires in 10 minutes. Do not share it with anyone.",
-                "123456",
-            ),
-            ("", "Your security code is 123456", "123456"),
-            ("", "Your login code is 123456", "123456"),
-            ("", "Your authentication code is 123456", "123456"),
-            ("", "Your confirmation code is 123456", "123456"),
-            ("", "Your 2FA code is 123456", "123456"),
-            ("", "Your MFA code is 123456", "123456"),
-            ("", "Your password reset code is 123456", "123456"),
-            ("", "Use code 123456 to verify your account", "123456"),
-            ("", "Your temporary code is 123456", "123456"),
-            ("", "Your access code is 123456", "123456"),
-            ("", "Your recovery code is 123456", "123456"),
-            ("", "123456 is your account verification code", "123456"),
-            ("", "Your code: 482 913", "482913"),
-            ("", "Your verification code: ABC-123", "ABC-123"),
-            ("Verify your email", "123456", "123456"),
-            ("Complete your sign-in", "482 913", "482913"),
-            ("Confirm your identity", "ABC-123", "ABC-123"),
-            ("Reset your password", "123456", "123456"),
-        ];
-        for (subject, line, want) in cases {
-            assert_eq!(
-                found(subject, &[line]),
-                Some((*want).to_string()),
-                "{subject} {line}"
-            );
-        }
-        assert_eq!(
-            notification_code(
-                "Your verification code",
-                "Use verification code 482913 to continue."
-            ),
-            Some("482913".into())
-        );
-        assert_eq!(
-            notification_code("Confirm your identity", "ABC-123"),
-            Some("ABC-123".into())
-        );
-    }
-
-    #[test]
-    fn notification_numbers_that_are_not_codes_are_left() {
-        let cases: &[(&str, &str)] = &[
-            ("Your order has shipped", "Order number 48291367"),
-            (
-                "Your order has shipped",
-                "Tracking number 1Z999AA10123456784",
-            ),
-            ("Your verification code", "Your invoice is 482913"),
-            (
-                "Your verification code",
-                "Call 555-1234 if it does not arrive",
-            ),
-            ("Your verification code", "Total: $1234.00"),
-            ("Your verification code", "On 12/04/2026 at 10:30"),
-            ("Your verification code", "Postal code 90210"),
-            ("Your verification code", "Visit example.com/verify/482913"),
-            (
-                "Your verification code",
-                "Unsubscribe from these emails at example.com/482913",
-            ),
-        ];
-        for (subject, line) in cases {
-            assert_eq!(notification_code(subject, line), None, "{subject} {line}");
-        }
     }
 }
