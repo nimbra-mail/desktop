@@ -3159,8 +3159,5 @@ fn community_themes_open_in_the_browser() {
     keys(settings, cx, "secondary-3");
     press(settings, cx, "community-themes", "space");
     let opened = cx.opened_url();
-    assert_eq!(
-        opened.as_deref(),
-        Some("https://nimbra-mail.github.io/themes/")
-    );
+    assert_eq!(opened.as_deref(), Some("https://themes.nimbra.me/"));
 }
