@@ -1007,7 +1007,6 @@ settings-filter-new = Filtër i ri
 settings-filter-edit = Ndrysho filtrin
 settings-filter-edit-button = Ndrysho
 settings-filter-delete = Fshi
-settings-filter-account = Llogaria
 settings-filter-matches = Kur posta e re përputhet me
 settings-filter-do = Bëj këtë
 settings-filter-from = Nga

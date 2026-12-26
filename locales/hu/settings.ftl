@@ -1008,7 +1008,6 @@ settings-filter-new = Új szűrő
 settings-filter-edit = Szűrő szerkesztése
 settings-filter-edit-button = Szerkesztés
 settings-filter-delete = Törlés
-settings-filter-account = Fiók
 settings-filter-matches = Ha az új levél megfelel ennek
 settings-filter-do = Művelet
 settings-filter-from = Feladó

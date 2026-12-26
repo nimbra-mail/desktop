@@ -1059,7 +1059,6 @@ settings-filter-new = Новый фильтр
 settings-filter-edit = Изменить фильтр
 settings-filter-edit-button = Изменить
 settings-filter-delete = Удалить
-settings-filter-account = Аккаунт
 settings-filter-matches = Если новое письмо соответствует
 settings-filter-do = Действия
 settings-filter-from = От

@@ -980,7 +980,6 @@ settings-filter-new = 新建过滤器
 settings-filter-edit = 编辑过滤器
 settings-filter-edit-button = 编辑
 settings-filter-delete = 删除
-settings-filter-account = 账户
 settings-filter-matches = 当新邮件符合以下条件时
 settings-filter-do = 执行操作
 settings-filter-from = 发件人

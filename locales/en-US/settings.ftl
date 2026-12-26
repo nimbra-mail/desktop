@@ -1037,7 +1037,6 @@ settings-filter-new = New filter
 settings-filter-edit = Edit filter
 settings-filter-edit-button = Edit
 settings-filter-delete = Delete
-settings-filter-account = Account
 # Headings of the filter's page.
 settings-filter-matches = When new mail matches
 settings-filter-do = Do this

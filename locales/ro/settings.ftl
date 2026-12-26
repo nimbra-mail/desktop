@@ -1023,7 +1023,6 @@ settings-filter-new = Filtru nou
 settings-filter-edit = Editează filtrul
 settings-filter-edit-button = Editează
 settings-filter-delete = Șterge
-settings-filter-account = Cont
 settings-filter-matches = Când un e-mail nou se potrivește cu
 settings-filter-do = Fă asta
 settings-filter-from = De la

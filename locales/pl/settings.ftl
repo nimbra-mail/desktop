@@ -1047,7 +1047,6 @@ settings-filter-new = Nowy filtr
 settings-filter-edit = Edytuj filtr
 settings-filter-edit-button = Edytuj
 settings-filter-delete = Usuń
-settings-filter-account = Konto
 settings-filter-matches = Gdy nowa poczta pasuje do
 settings-filter-do = Wykonaj
 settings-filter-from = Od

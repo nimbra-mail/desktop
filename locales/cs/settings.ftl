@@ -1116,7 +1116,6 @@ settings-filter-new = Nový filtr
 settings-filter-edit = Upravit filtr
 settings-filter-edit-button = Upravit
 settings-filter-delete = Smazat
-settings-filter-account = Účet
 settings-filter-matches = Když nová pošta odpovídá
 settings-filter-do = Provést
 settings-filter-from = Od

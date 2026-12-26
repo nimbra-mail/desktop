@@ -1062,7 +1062,6 @@ settings-filter-new = Новий фільтр
 settings-filter-edit = Змінити фільтр
 settings-filter-edit-button = Змінити
 settings-filter-delete = Видалити
-settings-filter-account = Обліковий запис
 settings-filter-matches = Коли новий лист відповідає
 settings-filter-do = Дії
 settings-filter-from = Від

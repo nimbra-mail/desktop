@@ -1004,7 +1004,6 @@ settings-filter-new = Nytt filter
 settings-filter-edit = Rediger filter
 settings-filter-edit-button = Rediger
 settings-filter-delete = Slett
-settings-filter-account = Konto
 settings-filter-matches = Når ny e-post samsvarer med
 settings-filter-do = Gjør dette
 settings-filter-from = Fra

@@ -1020,7 +1020,6 @@ settings-filter-new = Νέο φίλτρο
 settings-filter-edit = Επεξεργασία φίλτρου
 settings-filter-edit-button = Επεξεργασία
 settings-filter-delete = Διαγραφή
-settings-filter-account = Λογαριασμός
 settings-filter-matches = Όταν νέο μήνυμα ταιριάζει με
 settings-filter-do = Ενέργειες
 settings-filter-from = Από

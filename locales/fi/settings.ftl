@@ -1020,7 +1020,6 @@ settings-filter-new = Uusi suodatin
 settings-filter-edit = Muokkaa suodatinta
 settings-filter-edit-button = Muokkaa
 settings-filter-delete = Poista
-settings-filter-account = Tili
 settings-filter-matches = Kun uusi viesti vastaa ehtoja
 settings-filter-do = Tee tämä
 settings-filter-from = Lähettäjä

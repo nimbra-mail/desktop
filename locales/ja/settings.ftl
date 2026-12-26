@@ -976,7 +976,6 @@ settings-filter-new = 新しいフィルタ
 settings-filter-edit = フィルタを編集
 settings-filter-edit-button = 編集
 settings-filter-delete = 削除
-settings-filter-account = アカウント
 settings-filter-matches = 新着メールが次に一致したとき
 settings-filter-do = 実行する処理
 settings-filter-from = 差出人

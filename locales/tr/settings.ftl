@@ -992,7 +992,6 @@ settings-filter-new = Yeni filtre
 settings-filter-edit = Filtreyi düzenle
 settings-filter-edit-button = Düzenle
 settings-filter-delete = Sil
-settings-filter-account = Hesap
 settings-filter-matches = Yeni posta şununla eşleştiğinde
 settings-filter-do = Şunu yap
 settings-filter-from = Kimden

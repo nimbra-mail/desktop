@@ -982,7 +982,6 @@ settings-filter-new = 新增篩選器
 settings-filter-edit = 編輯篩選器
 settings-filter-edit-button = 編輯
 settings-filter-delete = 刪除
-settings-filter-account = 帳號
 settings-filter-matches = 當新郵件符合以下條件時
 settings-filter-do = 執行動作
 settings-filter-from = 寄件者

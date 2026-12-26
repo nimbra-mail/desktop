@@ -8993,6 +8993,30 @@ impl SettingsWindow {
             .update(cx, |input, cx| input.set(name, usize::MAX, cx));
     }
 
+    /// Where the account field for `pick` is in the window, set as it draws.
+    fn account_anchor(&self, pick: AccountPick) -> &ChoiceAnchor {
+        match pick {
+            AccountPick::Signatures => &self.sig_anchor,
+            AccountPick::SendFrom => &self.send_anchor,
+            AccountPick::Addresses => &self.alias_anchor,
+            AccountPick::Filter => &self.filters.account_anchor,
+        }
+    }
+
+    /// The accounts (id, address) the list for `pick` offers, `selected` the one picked.
+    fn accounts_for(&self, pick: AccountPick, selected: &str, cx: &App) -> Vec<(String, String)> {
+        let n = self.owner.read(cx);
+        let mut accounts = n.signature_accounts();
+        accounts.retain(|(id, _)| match pick {
+            AccountPick::Signatures | AccountPick::Addresses => true,
+            // New messages are never from an account turned off.
+            AccountPick::SendFrom => !n.settings.is_off(id),
+            // One signed out keeps no filters for now.
+            AccountPick::Filter => id == selected || n.store_of(id).is_some(),
+        });
+        accounts
+    }
+
     /// An account's photo and address in a field; with several accounts, a click opens the
     /// list to pick another (for `pick`).
     fn account_field(
@@ -9007,16 +9031,8 @@ impl SettingsWindow {
         let initials =
             crate::data::account_initials_of(&self.owner.read(cx).settings.accounts, email);
         let face = super::menus::account_face(&initials, email, photo, 24.);
-        let anchor = match pick {
-            AccountPick::Signatures => self.sig_anchor.clone(),
-            AccountPick::SendFrom => self.send_anchor.clone(),
-            AccountPick::Addresses => self.alias_anchor.clone(),
-        };
-        let field_id = match pick {
-            AccountPick::Signatures => "signature-account",
-            AccountPick::SendFrom => "send-from-account",
-            AccountPick::Addresses => "addresses-account",
-        };
+        let anchor = self.account_anchor(pick).clone();
+        let field_id = pick.field_id();
         let expanded = self.sig_picker.is_some() && self.list_from == Some(field_id);
         div()
             .id(field_id)
@@ -10252,13 +10268,12 @@ impl SettingsWindow {
             AccountPick::Signatures => self.sig_account(cx).map(|(id, _)| id),
             AccountPick::SendFrom => n.settings.default_account().map(str::to_string),
             AccountPick::Addresses => self.alias_account(cx).map(|a| a.id),
+            AccountPick::Filter => self.filters.account().map(str::to_string),
         }
         .unwrap_or_default();
-        let accounts: Vec<super::menus::AccountChoice> = n
-            .signature_accounts()
+        let accounts: Vec<super::menus::AccountChoice> = self
+            .accounts_for(pick, &selected, cx)
             .into_iter()
-            // New messages are never from an account turned off.
-            .filter(|(id, _)| pick != AccountPick::SendFrom || !n.settings.is_off(id))
             .map(|(id, email)| super::menus::AccountChoice {
                 initials: crate::data::account_initials_of(&n.settings.accounts, &email),
                 photo: n.photos.get(&id).cloned(),
@@ -10267,11 +10282,7 @@ impl SettingsWindow {
                 email,
             })
             .collect();
-        let anchor = match pick {
-            AccountPick::Signatures => self.sig_anchor.get(),
-            AccountPick::SendFrom => self.send_anchor.get(),
-            AccountPick::Addresses => self.alias_anchor.get(),
-        };
+        let anchor = self.account_anchor(pick).get();
         self.open_list(
             ListPick::Account(pick),
             accounts,
@@ -12996,6 +13007,20 @@ enum AccountPick {
     SendFrom,
     /// The account whose other addresses Settings › Composing shows.
     Addresses,
+    /// The account a new filter is for (Settings › Filters).
+    Filter,
+}
+
+impl AccountPick {
+    /// The id of its field.
+    fn field_id(self) -> &'static str {
+        match self {
+            AccountPick::Signatures => "signature-account",
+            AccountPick::SendFrom => "send-from-account",
+            AccountPick::Addresses => "addresses-account",
+            AccountPick::Filter => "filter-account",
+        }
+    }
 }
 
 /// Gmail's settings, on the accounts tab, where "Send mail as" addresses are added.
@@ -13249,6 +13274,7 @@ impl AccountPicker {
                     .update(cx, |settings, cx| match pick {
                         AccountPick::Signatures => settings.pick_account(picked, cx),
                         AccountPick::Addresses => settings.pick_alias_account(picked, cx),
+                        AccountPick::Filter => settings.pick_filter_account(picked, cx),
                         AccountPick::SendFrom => settings
                             .owner
                             .update(cx, |n, cx| n.set_default_account(picked, cx)),

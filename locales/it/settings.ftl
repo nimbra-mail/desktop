@@ -1027,7 +1027,6 @@ settings-filter-new = Nuovo filtro
 settings-filter-edit = Modifica filtro
 settings-filter-edit-button = Modifica
 settings-filter-delete = Elimina
-settings-filter-account = Account
 settings-filter-matches = Quando la nuova posta corrisponde a
 settings-filter-do = Fai questo
 settings-filter-from = Da

@@ -1004,7 +1004,6 @@ settings-filter-new = Nuevo filtro
 settings-filter-edit = Editar filtro
 settings-filter-edit-button = Editar
 settings-filter-delete = Eliminar
-settings-filter-account = Cuenta
 settings-filter-matches = Cuando el correo nuevo coincida con
 settings-filter-do = Hacer esto
 settings-filter-from = De

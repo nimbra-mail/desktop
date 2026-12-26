@@ -976,7 +976,6 @@ settings-filter-new = 새 필터
 settings-filter-edit = 필터 편집
 settings-filter-edit-button = 편집
 settings-filter-delete = 삭제
-settings-filter-account = 계정
 settings-filter-matches = 새 메일이 다음과 일치하면
 settings-filter-do = 실행할 작업
 settings-filter-from = 보낸사람

@@ -48,6 +48,8 @@ pub(super) struct FiltersPane {
     subject: Entity<TextInput>,
     words: Entity<TextInput>,
     without: Entity<TextInput>,
+    /// The account field's place in the window, as `SettingsWindow::sig_anchor`.
+    pub(super) account_anchor: ChoiceAnchor,
     /// What was last done ("Done to 12 conversations", or why not), under the list.
     note: Option<SharedString>,
 }
@@ -89,8 +91,14 @@ impl FiltersPane {
             subject,
             words,
             without,
+            account_anchor: Default::default(),
             note: None,
         }
+    }
+
+    /// The account of the filter being made or edited.
+    pub(super) fn account(&self) -> Option<&str> {
+        self.edit.as_ref().map(|edit| edit.account.as_str())
     }
 
     /// Leaves the filter's page; whether one was open.
@@ -356,6 +364,20 @@ impl SettingsWindow {
             saving: false,
         });
         self.count_filter(cx);
+        cx.notify();
+    }
+
+    /// The filter being made is for this account.
+    pub(super) fn pick_filter_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if let Some(edit) = &mut self.filters.edit
+            && edit.account != id
+        {
+            edit.account = id;
+            // Labels are each account's own.
+            edit.places.clear();
+            edit.counted.clear();
+            self.count_filter(cx);
+        }
         cx.notify();
     }
 
@@ -737,14 +759,6 @@ impl SettingsWindow {
         let mut labels = n.labels_of(&account).to_vec();
         // A tag is no folder to move to.
         labels.retain(|l| !(folders && l.is_tag()));
-        let accounts: Vec<(String, String)> = n
-            .settings
-            .accounts
-            .iter()
-            // One signed out keeps none for now.
-            .filter(|a| a.id == account || n.store_of(&a.id).is_some())
-            .map(|a| (a.id.clone(), a.email.clone()))
-            .collect();
         let (archive, read, star, trash, attachment, also) = (
             edit.archive,
             edit.read,
@@ -760,47 +774,15 @@ impl SettingsWindow {
         let mut out = Vec::new();
 
         // Whose filter: picked only while making one, and only with several accounts.
-        if new && accounts.len() > 1 {
-            let names: Vec<&str> = accounts.iter().map(|(_, e)| e.as_str()).collect();
-            let selected = accounts
-                .iter()
-                .position(|(id, _)| *id == account)
-                .unwrap_or(0);
-            let ids: Vec<String> = accounts.iter().map(|(id, _)| id.clone()).collect();
-            let label = t!("settings-filter-account");
-            out.push(group(
-                t,
-                None,
-                vec![row(
-                    t,
-                    &label,
-                    "",
-                    self.choice_tree(
-                        t,
-                        "filter-account",
-                        &label,
-                        "",
-                        false,
-                        &names,
-                        None,
-                        selected,
-                        cx,
-                        move |this, i, cx| {
-                            if let Some(edit) = &mut this.filters.edit
-                                && let Some(id) = ids.get(i)
-                                && edit.account != *id
-                            {
-                                edit.account = id.clone();
-                                // Labels are each account's own.
-                                edit.places.clear();
-                                edit.counted.clear();
-                                this.count_filter(cx);
-                            }
-                            cx.notify();
-                        },
-                    ),
-                )],
-            ));
+        if new && self.accounts_for(AccountPick::Filter, &account, cx).len() > 1 {
+            let label = t!("settings-addresses-account");
+            let n = self.owner.read(cx);
+            let email = n.email_of(&account).unwrap_or_default();
+            let photo = n.photos.get(&account).cloned();
+            let field = self
+                .account_field(t, AccountPick::Filter, &email, photo.as_ref(), true, cx)
+                .spoken(label.clone(), "");
+            out.push(group(t, None, vec![row(t, &label, "", field)]));
         }
 
         // When new mail matches.
